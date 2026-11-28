@@ -817,7 +817,7 @@ public sealed class ConnectorFlowTests
         {
             JsonElement[] muscles = planned.RootElement.GetProperty("muscles").EnumerateArray().ToArray();
             Assert.HasCount(18, muscles);
-            Assert.IsTrue(muscles.Any(item => item.GetProperty("muscle").GetString() == "rotatorCuff"));
+            Assert.Contains("rotatorCuff", muscles.Select(item => item.GetProperty("muscle").GetString()).ToList());
             Assert.AreEqual("chest", muscles[0].GetProperty("muscle").GetString());
             Assert.AreEqual(4m, muscles[0].GetProperty("sets").GetDecimal());
             Assert.AreEqual("Medium", muscles[0].GetProperty("level").GetString());
