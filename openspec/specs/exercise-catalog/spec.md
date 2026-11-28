@@ -112,6 +112,11 @@ Der Basiskatalog SHALL gängige Übungen mit deutschem Namen, Equipment, Kategor
 - **WHEN** der neue Katalog ausgeliefert ist
 - **THEN** zeigt der Katalog dieselbe Übung als „Bankdrücken (Langhantel)“ und das Training behält seinen Namen
 
+#### Scenario: Katalogkorrektur Butterfly
+- **GIVEN** die Basisübung „Butterfly (Maschine)“ mit vorderer Schulter als Hilfsmuskel
+- **WHEN** die Katalogversion `2026.11.1` ausgeliefert ist
+- **THEN** hat sie nur Brust als Hauptmuskel und keine Hilfsmuskeln, und die App zeigt diesen Stand nach dem nächsten Laden des Katalogs
+
 ### Requirement: Muskel-Vorschlag beim Anlegen
 
 Solange eine eigene Übung keine Muskeln hat, SHALL der Editor die Muskeln der Übung mit dem ähnlichsten Namen vorschlagen. Equipment allein MUST NOT zu einem Vorschlag führen.
@@ -128,22 +133,37 @@ Solange eine eigene Übung keine Muskeln hat, SHALL der Editor die Muskeln der �
 
 ### Requirement: Muskeln einer Übung
 
-Jede Übung SHALL bis zu 3 Hauptmuskeln und bis zu 6 Hilfsmuskeln aus einer festen Liste von 18 Regionen haben können. App und Backend MUST die Liste in derselben Reihenfolge führen. Ein Muskel MUST NOT gleichzeitig Haupt- und Hilfsmuskel derselben Übung sein. Eigene Übungen SHALL im Übungseditor bearbeitbar sein, Basisübungen MUST ihre Katalogwerte nur anzeigen. Das Backend MUST unbekannte Schlüssel, Wiederholungen und Überschneidungen ablehnen.
+Jede Übung SHALL bis zu 3 Hauptmuskeln und bis zu 6 Hilfsmuskeln aus einer festen Liste von 18 Regionen haben können. App und Backend MUST die Liste in derselben Reihenfolge führen. Ein Muskel MUST NOT gleichzeitig Haupt- und Hilfsmuskel derselben Übung sein. Eigene Übungen SHALL im Übungseditor per Tipp auf Muskel-Chip oder Körperkarte bearbeitbar sein, Basisübungen MUST ihre Katalogwerte nur anzeigen. Das Backend MUST unbekannte Schlüssel, Wiederholungen und Überschneidungen ablehnen.
 
 #### Scenario: Muskeln wählen
 - **GIVEN** eine eigene Übung „Schrägbankdrücken“ ohne Muskeln
 - **WHEN** der Nutzer Brust als Hauptmuskel sowie Trizeps und vordere Schulter als Hilfsmuskeln wählt und speichert
 - **THEN** zeigt der Editor die Brust voll und Trizeps und vordere Schulter halb eingefärbt, und die Werte werden synchronisiert
 
+#### Scenario: Ein Tipp je Rolle
+- **GIVEN** eine eigene Übung ohne Muskeln
+- **WHEN** der Nutzer den Chip „Brust“ dreimal antippt
+- **THEN** zeigt er nacheinander „Brust · Primär“ (gefüllt), „Brust · Sekundär“ (umrandet) und „Brust“ ohne Rolle, und die Körperkarte färbt die Brust jeweils gleich ein
+
 #### Scenario: Überschneidung gesperrt
-- **GIVEN** Brust ist Hauptmuskel
-- **WHEN** der Nutzer die Hilfsmuskeln auswählt
-- **THEN** ist Brust dort gesperrt und als „Hauptmuskel“ beschriftet
+- **GIVEN** Brust ist primär
+- **WHEN** der Nutzer den Chip „Brust“ antippt
+- **THEN** ist Brust nur noch sekundär und steht nie in beiden Listen
+
+#### Scenario: Primär voll
+- **GIVEN** drei primäre Muskeln
+- **WHEN** der Nutzer den Chip „Bizeps“ antippt
+- **THEN** wird Bizeps sekundär, und der Hinweis „Höchstens 3 primäre Muskeln. Bizeps ist jetzt sekundär.“ erscheint
+
+#### Scenario: Beide voll
+- **GIVEN** drei primäre und sechs sekundäre Muskeln
+- **WHEN** der Nutzer einen Muskel ohne Rolle antippt
+- **THEN** bleibt er ohne Rolle, und der Hinweis bittet, zuerst einen Muskel zu entfernen
 
 #### Scenario: Rotatorenmanschette zuordnen
 - **GIVEN** eine eigene Übung „Außenrotation (Kabelzug)“ ohne Muskeln
 - **WHEN** der Nutzer die Rotatorenmanschette als Hauptmuskel und die hintere Schulter als Hilfsmuskel wählt und speichert
-- **THEN** steht die Rotatorenmanschette in der Auswahl unter „Rücken“ direkt nach der hinteren Schulter
+- **THEN** steht die Rotatorenmanschette unter „Rücken“ direkt nach der hinteren Schulter
 - **AND** das Backend akzeptiert die Auswahl, die Rückansicht der Körperkarte färbt die Fläche auf dem Schulterblatt ein, und Muskelübersicht sowie `get_muscle_volume` zählen die Sätze bei der Rotatorenmanschette
 
 #### Scenario: Unbekannte Muskeln bleiben erhalten

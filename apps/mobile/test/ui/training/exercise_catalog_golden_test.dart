@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/category_library_screen.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
@@ -76,6 +77,59 @@ void main() {
       await expectLater(
         find.byType(CupertinoPageScaffold),
         matchesGoldenFile('goldens/exercise_editor_$name.png'),
+      );
+    }, tags: ['golden']);
+
+    testWidgets('Muskeln im Übungseditor $name', (tester) async {
+      usePhoneSize(tester);
+      final harness = await tester.runAsync(CatalogHarness.create);
+      if (harness == null) throw StateError('Harness nicht erstellt.');
+      addTearDown(() => tester.runAsync(harness.dispose));
+      final exercise = await tester.runAsync(
+        () => harness.repository.createCustomExercise(
+          CatalogExercise(
+            id: harness.repository.newId(),
+            name: 'Landmine Press',
+            exerciseType: ExerciseKind.strength,
+            primaryMuscles: const [
+              Muscle.chest,
+              Muscle.frontDelts,
+              Muscle.triceps,
+            ],
+            secondaryMuscles: const [Muscle.sideDelts],
+            isBase: false,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: ExerciseEditorScreen(
+            repository: harness.repository,
+            exercise: exercise,
+          ),
+        ),
+      );
+      await settle(tester);
+      // Primär ist voll: Bizeps wird sekundär und der Hinweis erscheint.
+      final biceps = find.byKey(const ValueKey('muscle-option-biceps'));
+      await scrollIntoView(tester, biceps);
+      await tester.tap(biceps);
+      await tester.pump();
+      // Oberkante der Chips mit den Gruppen „Oberkörper“ und „Rücken“.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('exercise-muscle-roles')),
+      );
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, 480),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CupertinoPageScaffold),
+        matchesGoldenFile('goldens/exercise_editor_muscles_$name.png'),
       );
     }, tags: ['golden']);
 

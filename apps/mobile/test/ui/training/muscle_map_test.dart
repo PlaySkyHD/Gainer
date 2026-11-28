@@ -102,18 +102,10 @@ void main() {
     expect(find.byType(ExerciseEditorScreen), findsOneWidget);
     await scrollIntoView(
       tester,
-      find.byKey(const ValueKey('exercise-primary-muscles')),
-    );
-    await tester.tap(find.byKey(const ValueKey('exercise-primary-muscles')));
-    await settle(tester);
-    await scrollIntoView(
-      tester,
       find.byKey(const ValueKey('muscle-option-biceps')),
     );
     await tester.tap(find.byKey(const ValueKey('muscle-option-biceps')));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
-    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('exercise-save')));
     await settle(tester);
 
@@ -305,34 +297,24 @@ void main() {
     );
     await openEditorFor(tester, harness, exercise!);
 
+    final chest = find.byKey(const ValueKey('muscle-option-chest'));
+    await scrollIntoView(tester, chest);
+    await tester.tap(chest);
+    await tester.pump();
+    // Zweimal tippen: primär, dann sekundär.
+    final triceps = find.byKey(const ValueKey('muscle-option-triceps'));
+    await scrollIntoView(tester, triceps);
+    await tester.tap(triceps);
+    await tester.pump();
+    await tester.tap(triceps);
+    await tester.pump();
+
     await scrollIntoView(
       tester,
-      find.byKey(const ValueKey('exercise-primary-muscles')),
+      find.byKey(const ValueKey('exercise-secondary-muscles')),
     );
-    await tester.tap(find.byKey(const ValueKey('exercise-primary-muscles')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('muscle-option-chest')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
-    await settle(tester);
-
-    await tester.tap(find.byKey(const ValueKey('exercise-secondary-muscles')));
-    await settle(tester);
-    // Brust ist schon Hauptmuskel und hier gesperrt.
-    expect(find.text('Hauptmuskel'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('muscle-option-chest')));
-    await tester.pump();
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('muscle-option-triceps')),
-    );
-    await tester.tap(find.byKey(const ValueKey('muscle-option-triceps')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
-    await settle(tester);
-
-    expect(find.text('Brust'), findsOneWidget);
-    expect(find.text('Trizeps'), findsOneWidget);
+    expect(rowValue(tester, 'exercise-primary-muscles'), 'Brust');
+    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Trizeps');
 
     await tester.tap(find.byKey(const ValueKey('exercise-save')));
     await settle(tester);
@@ -363,18 +345,12 @@ void main() {
     );
     await openEditorFor(tester, harness, exercise!);
 
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-secondary-muscles')),
-    );
-    await tester.tap(find.byKey(const ValueKey('exercise-secondary-muscles')));
-    await settle(tester);
     final triceps = find.byKey(const ValueKey('muscle-option-triceps'));
     await scrollIntoView(tester, triceps);
     await tester.tap(triceps);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
-    await settle(tester);
+    await tester.tap(triceps);
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('exercise-save')));
     await settle(tester);
 
@@ -393,29 +369,21 @@ void main() {
     );
     await openEditorFor(tester, harness, exercise!);
 
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-primary-muscles')),
-    );
-    await tester.tap(find.byKey(const ValueKey('exercise-primary-muscles')));
-    await settle(tester);
     // In der Gruppe „Rücken“ direkt nach der hinteren Schulter.
     final option = find.byKey(const ValueKey('muscle-option-rotatorCuff'));
     await scrollIntoView(tester, option);
+    final rotator = tester.getTopLeft(option);
+    final rear = tester.getTopLeft(
+      find.byKey(const ValueKey('muscle-option-rearDelts')),
+    );
     expect(
-      tester.getTopLeft(option).dy,
-      greaterThan(
-        tester
-            .getTopLeft(find.byKey(const ValueKey('muscle-option-rearDelts')))
-            .dy,
-      ),
+      rotator.dy > rear.dy || (rotator.dy == rear.dy && rotator.dx > rear.dx),
+      isTrue,
     );
     await tester.tap(option);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
-    await settle(tester);
 
-    expect(find.text('Rotatorenmanschette'), findsOneWidget);
+    expect(rowValue(tester, 'exercise-primary-muscles'), 'Rotatorenmanschette');
     final map = tester.widget<BodyMap>(
       find.byKey(const ValueKey('exercise-muscle-map')),
     );
@@ -453,23 +421,13 @@ void main() {
       await tester.pump();
     }
 
-    String value(String key) {
-      final texts = tester.widgetList<Text>(
-        find.descendant(
-          of: find.byKey(ValueKey(key)),
-          matching: find.byType(Text),
-        ),
-      );
-      return texts.last.data!;
-    }
-
     await tapChest();
-    expect(value('exercise-primary-muscles'), 'Brust');
+    expect(rowValue(tester, 'exercise-primary-muscles'), 'Brust');
     await tapChest();
-    expect(value('exercise-primary-muscles'), 'Keine');
-    expect(value('exercise-secondary-muscles'), 'Brust');
+    expect(rowValue(tester, 'exercise-primary-muscles'), 'Keine');
+    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Brust');
     await tapChest();
-    expect(value('exercise-secondary-muscles'), 'Keine');
+    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Keine');
   });
 
   testWidgets('Basisübung zeigt ihre Muskeln nur an', (tester) async {
@@ -547,4 +505,12 @@ void main() {
     );
     expect(find.text('Stange zur Brust senken und drücken.'), findsOneWidget);
   });
+}
+
+/// Letzter Text einer Listenzeile, also ihr Wert.
+String rowValue(WidgetTester tester, String key) {
+  final texts = tester.widgetList<Text>(
+    find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)),
+  );
+  return texts.last.data!;
 }
