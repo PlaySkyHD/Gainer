@@ -67,7 +67,7 @@ LoggedSet loggedSet(
   SetType type = SetType.normal,
   double? kg,
   int? reps,
-  int? rir,
+  double? rir,
   String? notes,
 }) => LoggedSet(
   setId: id,

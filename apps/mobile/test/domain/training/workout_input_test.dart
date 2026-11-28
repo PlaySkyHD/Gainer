@@ -64,11 +64,17 @@ void main() {
       expect(() => parseRepetitionsInput('-1'), throwsFormatException);
     });
 
-    test('rir is limited to 0 through 10', () {
+    test('rir is limited to 0 through 10 with two decimals', () {
       expect(parseRirInput('0'), 0);
       expect(parseRirInput('10'), 10);
+      expect(parseRirInput('2,5'), 2.5);
+      expect(parseRirInput('0.25'), 0.25);
+      expect(parseRirInput(''), isNull);
       expect(() => parseRirInput('11'), throwsFormatException);
-      expect(() => parseRirInput('2.5'), throwsFormatException);
+      expect(() => parseRirInput('1,255'), throwsFormatException);
+      expect(() => parseRirInput('-1'), throwsFormatException);
+      expect(formatRir(2), '2');
+      expect(formatRir(1.5), '1,5');
     });
   });
 }

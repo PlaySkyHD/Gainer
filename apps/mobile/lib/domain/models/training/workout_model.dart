@@ -62,7 +62,7 @@ class LoggedSet {
     setType: SetType.fromWireValue(json['setType'] as String?),
     weightKg: (json['weightKg'] as num?)?.toDouble(),
     repetitions: (json['repetitions'] as num?)?.toInt(),
-    rir: (json['rir'] as num?)?.toInt(),
+    rir: (json['rir'] as num?)?.toDouble(),
     notes: json['notes'] as String?,
   );
 
@@ -70,7 +70,10 @@ class LoggedSet {
   final SetType setType;
   final double? weightKg;
   final int? repetitions;
-  final int? rir;
+
+  /// Wiederholungen in Reserve, 0 bis 10 mit bis zu zwei Nachkommastellen
+  /// wie auf dem Server.
+  final double? rir;
   final String? notes;
 
   LoggedSet copyWith({
@@ -78,7 +81,7 @@ class LoggedSet {
     SetType? setType,
     double? Function()? weightKg,
     int? Function()? repetitions,
-    int? Function()? rir,
+    double? Function()? rir,
     String? Function()? notes,
   }) => LoggedSet(
     setId: setId ?? this.setId,

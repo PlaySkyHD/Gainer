@@ -224,24 +224,31 @@ List<ExerciseStats> workoutExerciseStats(
   required List<CatalogExercise> catalog,
   LocalDayOf localDayOf = deviceLocalDay,
   bool includeWarmups = false,
-}) {
-  final catalogById = _catalogIndex(catalog);
-  final bodyweightKg = bodyweightForWorkout(
-    workout,
-    checkIns,
-    localDayOf: localDayOf,
-  );
-  return [
-    for (final block in workout.exercises)
-      _blockStats(
-        workout,
-        block,
-        bodyweightKg: bodyweightKg,
-        catalogById: catalogById,
-        includeWarmups: includeWarmups,
-      ),
-  ];
-}
+}) => blockStatsOf(
+  workout,
+  bodyweightKg: bodyweightForWorkout(workout, checkIns, localDayOf: localDayOf),
+  catalogById: catalogIndex(catalog),
+  includeWarmups: includeWarmups,
+);
+
+/// Wie [workoutExerciseStats] mit schon bestimmtem Körpergewicht und einem
+/// einmal gebauten Katalogindex ([catalogIndex]), für Schleifen über viele
+/// Trainings.
+List<ExerciseStats> blockStatsOf(
+  Workout workout, {
+  required double? bodyweightKg,
+  required Map<String, CatalogExercise> catalogById,
+  bool includeWarmups = false,
+}) => [
+  for (final block in workout.exercises)
+    _blockStats(
+      workout,
+      block,
+      bodyweightKg: bodyweightKg,
+      catalogById: catalogById,
+      includeWarmups: includeWarmups,
+    ),
+];
 
 /// Kennzahlen je Training und Übung (`sourceExerciseId`), chronologisch. Nur
 /// beendete, nicht gelöschte Trainings; Trainings ohne gezählten Satz fehlen.
@@ -294,7 +301,7 @@ Map<String, List<ExerciseWorkoutTotals>> _exerciseHistory(
   required LocalDayOf localDayOf,
   required bool includeWarmups,
 }) {
-  final catalogById = _catalogIndex(catalog);
+  final catalogById = catalogIndex(catalog);
   final history = <String, List<ExerciseWorkoutTotals>>{};
   for (final workout in _finishedChronological(workouts)) {
     final bodyweightKg = bodyweightForWorkout(
@@ -579,7 +586,8 @@ ExerciseStats _blockStats(
 double _defaultBodyweightFactor(ExerciseKind kind) =>
     kind == ExerciseKind.strength ? 0 : 1;
 
-Map<String, CatalogExercise> _catalogIndex(List<CatalogExercise> catalog) => {
+/// Katalog nach ID.
+Map<String, CatalogExercise> catalogIndex(List<CatalogExercise> catalog) => {
   for (final exercise in catalog) exercise.id: exercise,
 };
 

@@ -437,7 +437,7 @@ class WorkoutViewModel extends ChangeNotifier {
         (set) => set.copyWith(repetitions: () => repetitions),
       );
 
-  Future<void> setRir(String blockId, String setId, int? rir) =>
+  Future<void> setRir(String blockId, String setId, double? rir) =>
       _editSet(blockId, setId, (set) => set.copyWith(rir: () => rir));
 
   Future<void> setSetNotes(String blockId, String setId, String? notes) {
