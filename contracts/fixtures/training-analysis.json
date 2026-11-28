@@ -10,6 +10,8 @@
     "Empfehlung (letzte Einheit): Ermüdungssignal oder regressing: deload mit 90 % des eingetragenen Gewichts, auf das nächste Vielfache der Stufe gerundet (Hälfte aufwärts, in Cent ganzzahlig); weightChangePercent ist die tatsächliche Änderung und steht im Text. stagnating mit mindestens 4 Einheiten seit dem Bestwert: changeStimulus. Sonst doppelte Progression im Bereich nach der größten Topsatz-Wdh.: bis 5 → 3–5, bis 12 → 6–12, darüber 13–20. Erreichen alle Topsätze das obere Ende: increaseWeight um die Stufe mit dem unteren Ende als Wdh. (Kraft, Körpergewicht mit Zusatzgewicht), bei Körpergewicht ohne Zusatz und assistiert changeStimulus mit Bereich. Liegt ein Topsatz unter dem unteren Ende: keepWeight mit dem unteren Ende. Sonst increaseReps auf kleinste Topsatz-Wdh. + 1.",
     "Stufe (weightStepKg, nur Kraft und Körpergewicht mit Zusatzgewicht): kleinster Abstand von mindestens 1 kg zwischen den eingetragenen Gewichten aller Arbeitssätze der Übung im Zeitraum (kleinere Abstände gelten als Tippfehler), höchstens 2,5 kg; ohne Abstand 2,5 kg. Gewichte werden in Cent gerechnet.",
     "Gesamt: 7-Tage-Abschnitte ab start (der letzte enthält today; complete, wenn er vor oder mit today endet) mit Volumen und Arbeitssätzen aller Übungen. weeklyVolumeChangePercent wie Trends über die vollständigen Abschnitte. eligibleExercises = Übungen mit mindestens 3 Trend-Einheiten; exercisesWithFatigue = davon die mit Signal; fatigued, wenn eligibleExercises > 0, exercisesWithFatigue > 0 und exercisesWithFatigue × 3 ≥ eligibleExercises.",
+    "Gründe (causes, nur bei stagnating und regressing): Muskeln der Übung aus dem Katalog (bekannt, ohne Wiederholungen, ein Muskel in beiden Listen zählt als Hauptmuskel), erst Haupt-, dann Hilfsmuskeln. Der Zeitraum wird bei Tage / 2 (abgerundet) geteilt; die erste Hälfte hat so viele Tage, die zweite den Rest. Je Hälfte die gewichteten Arbeitssätze des Muskels aus allen Einheiten aller Übungen (Hauptmuskel ganz, Hilfsmuskel halb). changePercent = (zweite × Tage der ersten − erste × Tage der zweiten) / (erste × Tage der zweiten) × 100, auf 2 Nachkommastellen (Hälfte weg von 0) gerundet; null bei 0 Sätzen in der ersten Hälfte. ≤ −20 %: muscleVolumeDecreased, ≥ +20 %: muscleVolumeIncreased, jeweils mit Sätzen je Woche je Hälfte (Sätze × 7 / Tage der Hälfte). Danach sharedMuscleFatigue für jede andere Übung mit mindestens 3 Trend-Einheiten und Ermüdungssignal, die einen Hauptmuskel der Übung als Hauptmuskel hat (muscle = erster solcher Hauptmuskel der Übung), nach Name (ordinal), dann ID. Zuletzt overallFatigue, wenn gesamt fatigued.",
+    "Alternativen (recommendation.alternatives): nur bei changeStimulus und wenn die Übung im Katalog steht, die ersten 3 nach exercise-alternatives.json; sonst leer.",
     "Reihenfolge: letzte Einheit zuerst, dann Name (ordinal). Zahlen werden auf 2 Nachkommastellen (Hälfte aufrunden) verglichen; null muss null sein. text ist der deutsche Begründungstext der Empfehlung und muss exakt gleich sein."
   ],
   "cases": [
@@ -471,8 +473,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 92,5 kg mit 6 Wdh."
-            }
+              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 92,5 kg mit 6 Wdh.",
+              "alternatives": []
+            },
+            "causes": []
           }
         ],
         "overall": {
@@ -1040,8 +1044,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Im Bereich 6–12 Wdh.: 60 kg halten und auf 9 Wdh. je Satz steigern."
-            }
+              "text": "Im Bereich 6–12 Wdh.: 60 kg halten und auf 9 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "squat",
@@ -1146,8 +1152,10 @@
               "repetitionRangeHigh": null,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Seit 6 Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln."
-            }
+              "text": "Seit 6 Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln.",
+              "alternatives": []
+            },
+            "causes": []
           }
         ],
         "overall": {
@@ -1509,8 +1517,23 @@
               "repetitionRangeHigh": null,
               "weightStepKg": 2.5,
               "weightChangePercent": -9.26,
-              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 122,5 kg (−9,26 %) und nicht bis zum Muskelversagen."
-            }
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 122,5 kg (−9,26 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": [
+              {
+                "kind": "overallFatigue",
+                "muscle": null,
+                "role": null,
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": 1,
+                "eligibleExercises": 1
+              }
+            ]
           }
         ],
         "overall": {
@@ -1880,8 +1903,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": null,
               "weightChangePercent": null,
-              "text": "Im Bereich 6–12 Wdh.: auf 11 Wdh. je Satz steigern."
-            }
+              "text": "Im Bereich 6–12 Wdh.: auf 11 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "dips",
@@ -1931,8 +1956,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2,
               "weightChangePercent": null,
-              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 14 kg mit 6 Wdh."
-            }
+              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 14 kg mit 6 Wdh.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "press",
@@ -1971,8 +1998,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Unter 6 Wdh. im Bereich 6–12 Wdh.: 40 kg halten, bis alle Sätze 6 Wdh. schaffen."
-            }
+              "text": "Unter 6 Wdh. im Bereich 6–12 Wdh.: 40 kg halten, bis alle Sätze 6 Wdh. schaffen.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "assisted",
@@ -2011,8 +2040,10 @@
               "repetitionRangeHigh": 20,
               "weightStepKg": null,
               "weightChangePercent": null,
-              "text": "Oberes Ende von 13–20 Wdh. erreicht: schwerere Variante wählen oder Unterstützung verringern."
-            }
+              "text": "Oberes Ende von 13–20 Wdh. erreicht: schwerere Variante wählen oder Unterstützung verringern.",
+              "alternatives": []
+            },
+            "causes": []
           }
         ],
         "overall": {
@@ -2818,8 +2849,10 @@
               "repetitionRangeHigh": null,
               "weightStepKg": 2.5,
               "weightChangePercent": -10.0,
-              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 45 kg (−10 %) und nicht bis zum Muskelversagen."
-            }
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 45 kg (−10 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "typo",
@@ -2880,8 +2913,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 65 kg mit 6 Wdh."
-            }
+              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 65 kg mit 6 Wdh.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "down",
@@ -2942,8 +2977,10 @@
               "repetitionRangeHigh": null,
               "weightStepKg": 2,
               "weightChangePercent": -9.74,
-              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 176 kg (−9,74 %) und nicht bis zum Muskelversagen."
-            }
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 176 kg (−9,74 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": []
           },
           {
             "exerciseId": "up",
@@ -3004,8 +3041,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 1,
               "weightChangePercent": null,
-              "text": "Im Bereich 6–12 Wdh.: 123 kg halten und auf 9 Wdh. je Satz steigern."
-            }
+              "text": "Im Bereich 6–12 Wdh.: 123 kg halten und auf 9 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": []
           }
         ],
         "overall": {
@@ -3321,8 +3360,10 @@
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
               "weightChangePercent": null,
-              "text": "Im Bereich 6–12 Wdh.: 10 kg halten und auf 9 Wdh. je Satz steigern."
-            }
+              "text": "Im Bereich 6–12 Wdh.: 10 kg halten und auf 9 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": []
           }
         ],
         "overall": {
@@ -3410,6 +3451,1132 @@
           "exercisesWithFatigue": 0,
           "eligibleExercises": 1,
           "fatigued": false
+        }
+      }
+    },
+    {
+      "name": "ursachen-und-alternativen",
+      "description": "Latzug stagniert seit fünf Einheiten (Reiz wechseln mit drei Alternativen, archivierte und die Übung selbst fehlen). In der zweiten Zeitraumhälfte sinken Latissimus- und Bizeps-Sätze, hintere Schulter steigt; Klimmzug (gleicher Hauptmuskel) ist ermüdet, gesamt ermüdet. Rudern hat zu wenig Daten und keine Gründe; das Training vor dem Zeitraum zählt nicht.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exercises": [
+        {
+          "id": "pulldown",
+          "name": "Latzug",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "row",
+          "name": "Rudern",
+          "exerciseType": "strength",
+          "equipment": "kabelzug ",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats",
+            "traps"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "pullup",
+          "name": "Klimmzug",
+          "exerciseType": "strength",
+          "equipment": "Klimmzugstange",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "facepull",
+          "name": "Face Pull",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "rearDelts"
+          ],
+          "secondaryMuscles": [
+            "traps"
+          ]
+        },
+        {
+          "id": "pullover",
+          "name": "Pullover",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "chest"
+          ]
+        },
+        {
+          "id": "onearm",
+          "name": "Einarmiges Rudern",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "narrow",
+          "name": "Lat-Maschine eng",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": true,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "old",
+          "title": "old",
+          "startedAtUtc": "2026-11-01T17:00:00Z",
+          "endedAtUtc": "2026-11-01T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "old-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "old-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-3",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-4",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd3",
+          "title": "pd3",
+          "startedAtUtc": "2026-11-03T17:00:00Z",
+          "endedAtUtc": "2026-11-03T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd3-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd3-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw4",
+          "title": "rw4",
+          "startedAtUtc": "2026-11-04T17:00:00Z",
+          "endedAtUtc": "2026-11-04T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw4-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw4-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu5",
+          "title": "pu5",
+          "startedAtUtc": "2026-11-05T17:00:00Z",
+          "endedAtUtc": "2026-11-05T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu5-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu5-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu5-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd6",
+          "title": "pd6",
+          "startedAtUtc": "2026-11-06T17:00:00Z",
+          "endedAtUtc": "2026-11-06T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd6-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd6-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd10",
+          "title": "pd10",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd10-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd10-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw11",
+          "title": "rw11",
+          "startedAtUtc": "2026-11-11T17:00:00Z",
+          "endedAtUtc": "2026-11-11T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw11-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw11-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu12",
+          "title": "pu12",
+          "startedAtUtc": "2026-11-12T17:00:00Z",
+          "endedAtUtc": "2026-11-12T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu12-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu12-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu12-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp15",
+          "title": "fp15",
+          "startedAtUtc": "2026-11-15T17:00:00Z",
+          "endedAtUtc": "2026-11-15T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp15-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp15-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd17",
+          "title": "pd17",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd17-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd17-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd17-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp18",
+          "title": "fp18",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp18-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp18-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu19",
+          "title": "pu19",
+          "startedAtUtc": "2026-11-19T17:00:00Z",
+          "endedAtUtc": "2026-11-19T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu19-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu19-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu19-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd20",
+          "title": "pd20",
+          "startedAtUtc": "2026-11-20T17:00:00Z",
+          "endedAtUtc": "2026-11-20T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd20-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd20-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd20-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp22",
+          "title": "fp22",
+          "startedAtUtc": "2026-11-22T17:00:00Z",
+          "endedAtUtc": "2026-11-22T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp22-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp22-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd24",
+          "title": "pd24",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd24-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd24-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd24-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-11-02",
+        "exercises": [
+          {
+            "exerciseId": "pulldown",
+            "name": "Latzug",
+            "exerciseType": "strength",
+            "status": "stagnating",
+            "sessions": [
+              {
+                "workoutId": "pd3",
+                "day": "2026-11-03",
+                "workingSets": 3,
+                "volumeKg": 1800,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pd6",
+                "day": "2026-11-06",
+                "workingSets": 3,
+                "volumeKg": 1800,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pd10",
+                "day": "2026-11-10",
+                "workingSets": 3,
+                "volumeKg": 1800,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pd17",
+                "day": "2026-11-17",
+                "workingSets": 2,
+                "volumeKg": 1200,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pd20",
+                "day": "2026-11-20",
+                "workingSets": 2,
+                "volumeKg": 1200,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pd24",
+                "day": "2026-11-24",
+                "workingSets": 2,
+                "volumeKg": 1200,
+                "estimatedOneRepMaxKg": 80,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 80,
+            "sessionsSinceBest": 5,
+            "estimatedOneRepMaxFirstKg": 80,
+            "estimatedOneRepMaxLastKg": 80,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": -33.33,
+            "volumePerWeekKg": 2625,
+            "workingSetsPerWeek": 4.38,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "changeStimulus",
+              "suggestedWeightKg": null,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "text": "Seit 5 Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln.",
+              "alternatives": [
+                {
+                  "exerciseId": "row",
+                  "score": 6,
+                  "sameEquipment": true,
+                  "isCustom": false,
+                  "sharedPrimaryMuscles": [
+                    "lats"
+                  ],
+                  "sharedOtherMuscles": [
+                    "rearDelts",
+                    "biceps"
+                  ],
+                  "otherPrimaryMuscles": [
+                    "traps"
+                  ]
+                },
+                {
+                  "exerciseId": "onearm",
+                  "score": 5,
+                  "sameEquipment": false,
+                  "isCustom": true,
+                  "sharedPrimaryMuscles": [
+                    "lats"
+                  ],
+                  "sharedOtherMuscles": [
+                    "biceps"
+                  ],
+                  "otherPrimaryMuscles": []
+                },
+                {
+                  "exerciseId": "pullup",
+                  "score": 5,
+                  "sameEquipment": false,
+                  "isCustom": false,
+                  "sharedPrimaryMuscles": [
+                    "lats"
+                  ],
+                  "sharedOtherMuscles": [
+                    "biceps"
+                  ],
+                  "otherPrimaryMuscles": []
+                }
+              ]
+            },
+            "causes": [
+              {
+                "kind": "muscleVolumeDecreased",
+                "muscle": "lats",
+                "role": "primary",
+                "firstHalfSetsPerWeek": 11.08,
+                "secondHalfSetsPerWeek": 4.67,
+                "changePercent": -57.89,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "muscleVolumeDecreased",
+                "muscle": "biceps",
+                "role": "secondary",
+                "firstHalfSetsPerWeek": 5.54,
+                "secondHalfSetsPerWeek": 2.33,
+                "changePercent": -57.89,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "muscleVolumeIncreased",
+                "muscle": "rearDelts",
+                "role": "secondary",
+                "firstHalfSetsPerWeek": 4.38,
+                "secondHalfSetsPerWeek": 7,
+                "changePercent": 60,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "sharedMuscleFatigue",
+                "muscle": "lats",
+                "role": "primary",
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": "pullup",
+                "otherExerciseName": "Klimmzug",
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "overallFatigue",
+                "muscle": null,
+                "role": null,
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": 1,
+                "eligibleExercises": 3
+              }
+            ]
+          },
+          {
+            "exerciseId": "facepull",
+            "name": "Face Pull",
+            "exerciseType": "strength",
+            "status": "stagnating",
+            "sessions": [
+              {
+                "workoutId": "fp15",
+                "day": "2026-11-15",
+                "workingSets": 3,
+                "volumeKg": 675,
+                "estimatedOneRepMaxKg": 22.5,
+                "topWeightKg": 15,
+                "topSetMinRepetitions": 15,
+                "topSetMaxRepetitions": 15,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "fp18",
+                "day": "2026-11-18",
+                "workingSets": 3,
+                "volumeKg": 675,
+                "estimatedOneRepMaxKg": 22.5,
+                "topWeightKg": 15,
+                "topSetMinRepetitions": 15,
+                "topSetMaxRepetitions": 15,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "fp22",
+                "day": "2026-11-22",
+                "workingSets": 3,
+                "volumeKg": 675,
+                "estimatedOneRepMaxKg": 22.5,
+                "topWeightKg": 15,
+                "topSetMinRepetitions": 15,
+                "topSetMaxRepetitions": 15,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 22.5,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 22.5,
+            "estimatedOneRepMaxLastKg": 22.5,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0,
+            "volumePerWeekKg": 590.63,
+            "workingSetsPerWeek": 2.63,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "increaseReps",
+              "suggestedWeightKg": 15,
+              "suggestedRepetitions": 16,
+              "repetitionRangeLow": 13,
+              "repetitionRangeHigh": 20,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "text": "Im Bereich 13–20 Wdh.: 15 kg halten und auf 16 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": [
+              {
+                "kind": "muscleVolumeIncreased",
+                "muscle": "rearDelts",
+                "role": "primary",
+                "firstHalfSetsPerWeek": 4.38,
+                "secondHalfSetsPerWeek": 7,
+                "changePercent": 60,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "muscleVolumeDecreased",
+                "muscle": "traps",
+                "role": "secondary",
+                "firstHalfSetsPerWeek": 3.5,
+                "secondHalfSetsPerWeek": 2.63,
+                "changePercent": -25,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "overallFatigue",
+                "muscle": null,
+                "role": null,
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": 1,
+                "eligibleExercises": 3
+              }
+            ]
+          },
+          {
+            "exerciseId": "pullup",
+            "name": "Klimmzug",
+            "exerciseType": "strength",
+            "status": "stagnating",
+            "sessions": [
+              {
+                "workoutId": "pu5",
+                "day": "2026-11-05",
+                "workingSets": 2,
+                "volumeKg": 320,
+                "estimatedOneRepMaxKg": 25.33,
+                "topWeightKg": 20,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pu12",
+                "day": "2026-11-12",
+                "workingSets": 2,
+                "volumeKg": 320,
+                "estimatedOneRepMaxKg": 25.33,
+                "topWeightKg": 20,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "pu19",
+                "day": "2026-11-19",
+                "workingSets": 2,
+                "volumeKg": 320,
+                "estimatedOneRepMaxKg": 25.33,
+                "topWeightKg": 20,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 25.33,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 25.33,
+            "estimatedOneRepMaxLastKg": 25.33,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0,
+            "volumePerWeekKg": 280,
+            "workingSetsPerWeek": 1.75,
+            "fatigueSignals": [
+              {
+                "kind": "failureOnMostSets",
+                "sessions": 2,
+                "fromRepetitions": null,
+                "toRepetitions": null,
+                "weightKg": null,
+                "zeroRirSets": 2,
+                "ratedSets": 2,
+                "volumeChangePercent": null,
+                "estimatedOneRepMaxChangePercent": null
+              }
+            ],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 17.5,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -12.5,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 17,5 kg (−12,5 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": [
+              {
+                "kind": "muscleVolumeDecreased",
+                "muscle": "lats",
+                "role": "primary",
+                "firstHalfSetsPerWeek": 11.08,
+                "secondHalfSetsPerWeek": 4.67,
+                "changePercent": -57.89,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "muscleVolumeDecreased",
+                "muscle": "biceps",
+                "role": "secondary",
+                "firstHalfSetsPerWeek": 5.54,
+                "secondHalfSetsPerWeek": 2.33,
+                "changePercent": -57.89,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": null,
+                "eligibleExercises": null
+              },
+              {
+                "kind": "overallFatigue",
+                "muscle": null,
+                "role": null,
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": 1,
+                "eligibleExercises": 3
+              }
+            ]
+          },
+          {
+            "exerciseId": "row",
+            "name": "Rudern",
+            "exerciseType": "strength",
+            "status": "insufficientData",
+            "sessions": [
+              {
+                "workoutId": "rw4",
+                "day": "2026-11-04",
+                "workingSets": 3,
+                "volumeKg": 1680,
+                "estimatedOneRepMaxKg": 88.67,
+                "topWeightKg": 70,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "rw11",
+                "day": "2026-11-11",
+                "workingSets": 3,
+                "volumeKg": 1680,
+                "estimatedOneRepMaxKg": 88.67,
+                "topWeightKg": 70,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 88.67,
+            "sessionsSinceBest": 1,
+            "estimatedOneRepMaxFirstKg": 88.67,
+            "estimatedOneRepMaxLastKg": 88.67,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0,
+            "volumePerWeekKg": 980,
+            "workingSetsPerWeek": 1.75,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "increaseReps",
+              "suggestedWeightKg": 70,
+              "suggestedRepetitions": 9,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "text": "Im Bereich 6–12 Wdh.: 70 kg halten und auf 9 Wdh. je Satz steigern.",
+              "alternatives": []
+            },
+            "causes": []
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 5600,
+              "workingSets": 11
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 4475,
+              "workingSets": 11
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 4070,
+              "workingSets": 12
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 1200,
+              "workingSets": 2
+            }
+          ],
+          "weeklyVolumeChangePercent": -27.32,
+          "exercisesWithFatigue": 1,
+          "eligibleExercises": 3,
+          "fatigued": true
         }
       }
     }

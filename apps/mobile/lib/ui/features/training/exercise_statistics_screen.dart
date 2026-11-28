@@ -1,19 +1,23 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../progress/bodyweight_missing_hint.dart';
+import 'exercise_links_widgets.dart';
 import 'exercise_statistics_view_model.dart';
-import 'training_format.dart' show formatStatisticsVolume;
+import 'training_analysis_screen.dart'
+    show analysisStatusLabel, recommendationLabel;
+import 'training_format.dart' show formatShortDate, formatStatisticsVolume;
 import 'training_statistics_view_model.dart' show formatStatisticsWeight;
 import 'warmup_sets_row.dart';
 
 /// Tab der Übungsstatistik. Die Übungskarte öffnet den passenden Tab direkt.
-enum ExerciseStatisticsTab { history, chart, records }
+enum ExerciseStatisticsTab { history, chart, records, context }
 
 /// Öffnet die Statistik einer Übung. Der Aufruf ist stabil, weil die Übungskarten
 /// im Training darüber auf Verlauf, Graph und Rekorde verweisen.
@@ -22,16 +26,20 @@ Future<void> openExerciseStatistics(
   required TrainingLogRepository repository,
   required String exerciseId,
   ExerciseStatisticsTab initialTab = ExerciseStatisticsTab.chart,
+  bool replace = false,
 }) {
-  return Navigator.of(context).push<void>(
-    CupertinoPageRoute<void>(
-      builder: (_) => ExerciseStatisticsScreen(
-        repository: repository,
-        exerciseId: exerciseId,
-        initialTab: initialTab,
-      ),
+  final route = CupertinoPageRoute<void>(
+    builder: (_) => ExerciseStatisticsScreen(
+      repository: repository,
+      exerciseId: exerciseId,
+      initialTab: initialTab,
     ),
   );
+  final navigator = Navigator.of(context);
+  // Von Alternative zu Alternative ersetzen, damit sich keine Seiten stapeln.
+  return replace
+      ? navigator.pushReplacement<void, void>(route)
+      : navigator.push<void>(route);
 }
 
 const _maxWeightLabel = 'Max. Gewicht';
@@ -65,6 +73,12 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
       repository: widget.repository,
       exerciseId: widget.exerciseId,
     )..load();
+    if (_tab == ExerciseStatisticsTab.context) _viewModel.loadContext();
+  }
+
+  void _selectTab(ExerciseStatisticsTab tab) {
+    setState(() => _tab = tab);
+    if (tab == ExerciseStatisticsTab.context) _viewModel.loadContext();
   }
 
   @override
@@ -87,16 +101,20 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
                 ExerciseStatisticsTab.history: 'Verlauf',
                 ExerciseStatisticsTab.chart: 'Graph',
                 ExerciseStatisticsTab.records: 'Rekorde',
+                ExerciseStatisticsTab.context: 'Kontext',
               },
               value: _tab,
-              onChanged: (tab) => setState(() => _tab = tab),
+              onChanged: _selectTab,
             ),
             const SizedBox(height: GainerSpacing.s),
-            WarmupSetsRow(
-              value: model.includeWarmups,
-              onChanged: model.setIncludeWarmups,
-            ),
-            const SizedBox(height: GainerSpacing.s),
+            // Der Kontext zählt nie Aufwärmsätze; der Schalter wirkt dort nicht.
+            if (_tab != ExerciseStatisticsTab.context) ...[
+              WarmupSetsRow(
+                value: model.includeWarmups,
+                onChanged: model.setIncludeWarmups,
+              ),
+              const SizedBox(height: GainerSpacing.s),
+            ],
             ..._body(context, model),
           ],
         );
@@ -105,6 +123,20 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
   }
 
   List<Widget> _body(BuildContext context, ExerciseStatisticsViewModel model) {
+    if (_tab == ExerciseStatisticsTab.context) {
+      return [
+        _ContextBody(
+          model: model,
+          onOpen: (exerciseId) => openExerciseStatistics(
+            context,
+            repository: widget.repository,
+            exerciseId: exerciseId,
+            initialTab: ExerciseStatisticsTab.context,
+            replace: true,
+          ),
+        ),
+      ];
+    }
     final colors = GainerDesign.colorsOf(context);
     if (model.isLoading && !model.hasLoaded) {
       return const [
@@ -145,6 +177,7 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
         ExerciseStatisticsTab.history => _HistoryBody(model: model),
         ExerciseStatisticsTab.chart => _ChartBody(model: model),
         ExerciseStatisticsTab.records => _RecordsBody(model: model),
+        ExerciseStatisticsTab.context => const SizedBox.shrink(),
       },
     ];
   }
@@ -761,4 +794,86 @@ String _formatDate(DateTime utc) {
   final local = utc.toLocal();
   return '${local.day.toString().padLeft(2, '0')}.'
       '${local.month.toString().padLeft(2, '0')}.${local.year}';
+}
+
+/// Kontext der Übung: Muskeln, Wochenanteile, Pläne, Analyse und Alternativen,
+/// wie `get_exercise_context` und `get_exercise_alternatives`.
+class _ContextBody extends StatelessWidget {
+  const _ContextBody({required this.model, required this.onOpen});
+
+  final ExerciseStatisticsViewModel model;
+  final void Function(String exerciseId) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final exerciseContext = model.exerciseContext;
+    if (!model.hasLoadedContext) {
+      return const SizedBox(
+        height: 160,
+        child: Center(child: CupertinoActivityIndicator()),
+      );
+    }
+    if (model.contextErrorMessage case final message?) {
+      return GainerCard(
+        child: Text(
+          message,
+          style: GainerTypography.body.copyWith(color: colors.destructive),
+        ),
+      );
+    }
+    if (exerciseContext == null) {
+      return GainerCard(
+        padding: const EdgeInsets.all(GainerSpacing.l),
+        child: Text(
+          'Die Übung steht nicht mehr im Katalog.',
+          textAlign: TextAlign.center,
+          style: GainerTypography.body.copyWith(color: colors.secondaryText),
+        ),
+      );
+    }
+    final analysis = exerciseContext.analysis;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerGroupedSection(
+          key: const ValueKey('context-analysis'),
+          header: 'Entwicklung (3 Monate)',
+          children: [
+            if (analysis == null)
+              const GainerListRow(title: 'Keine Einheit im Zeitraum')
+            else ...[
+              GainerListRow(
+                title: 'Status',
+                subtitle: recommendationLabel(analysis.recommendation.kind),
+                value: analysisStatusLabel(analysis.status),
+              ),
+              for (final session in exerciseContext.recentSessions)
+                GainerListRow(
+                  title: formatShortDate(session.day.toDateTime()),
+                  subtitle:
+                      '${session.workingSets} Sätze · Volumen '
+                      '${formatStatisticsVolume(session.volumeKg, model.weightUnit)}',
+                  value:
+                      '1RM ${formatStatisticsWeight(session.estimatedOneRepMaxKg, model.weightUnit)}',
+                ),
+            ],
+          ],
+        ),
+        if (analysis != null &&
+            analysis.status != ExerciseProgressStatus.progressing &&
+            analysis.status != ExerciseProgressStatus.insufficientData) ...[
+          const SizedBox(height: GainerSpacing.m),
+          AnalysisCausesSection(causes: analysis.causes),
+        ],
+        const SizedBox(height: GainerSpacing.m),
+        ExerciseContextSections(context: exerciseContext),
+        const SizedBox(height: GainerSpacing.m),
+        ExerciseAlternativesSection(
+          alternatives: model.alternatives,
+          onOpen: (alternative) => onOpen(alternative.exerciseId),
+        ),
+      ],
+    );
+  }
 }

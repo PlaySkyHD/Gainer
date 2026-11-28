@@ -24,7 +24,7 @@ public sealed class TrainingAnalysisFixtureTests
         TrainingAnalysisSnapshot analysis = Compute(fixtureCase, ids);
 
         JsonObject actual = ToJson(analysis, ids);
-        AssertMatches("expected", fixtureCase.GetProperty("expected"), actual);
+        AssertJsonMatches("expected", fixtureCase.GetProperty("expected"), actual);
     }
 
     [TestMethod]
@@ -41,12 +41,17 @@ public sealed class TrainingAnalysisFixtureTests
                 {
                     seen.Add(signal.GetProperty("kind").GetString()!);
                 }
+                foreach (JsonElement cause in exercise.GetProperty("causes").EnumerateArray())
+                {
+                    seen.Add(cause.GetProperty("kind").GetString()!);
+                }
             }
         }
 
         foreach (string value in Enum.GetNames<ExerciseProgressStatus>()
                      .Concat(Enum.GetNames<FatigueSignalKind>())
-                     .Concat(Enum.GetNames<RecommendationKind>()))
+                     .Concat(Enum.GetNames<RecommendationKind>())
+                     .Concat(Enum.GetNames<AnalysisCauseKind>()))
         {
             Assert.Contains(Camel(value), seen);
         }
@@ -68,7 +73,7 @@ public sealed class TrainingAnalysisFixtureTests
         Assert.AreEqual("120", TrainingAnalysis.FormatNumber(120.00m));
     }
 
-    private static TrainingAnalysisSnapshot Compute(JsonElement fixtureCase, FixtureNames ids)
+    internal static TrainingAnalysisSnapshot Compute(JsonElement fixtureCase, FixtureNames ids)
     {
         TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(fixtureCase.GetProperty("timeZone").GetString()!);
         CheckInWeight[] checkIns = fixtureCase.GetProperty("checkIns").EnumerateArray()
@@ -82,7 +87,9 @@ public sealed class TrainingAnalysisFixtureTests
             .Select(item => ToWorkout(item, ids))
             .ToArray();
         TrendPeriod period = Enum.Parse<TrendPeriod>(fixtureCase.GetProperty("period").GetString()!, ignoreCase: true);
-        return TrainingAnalysis.Compute(workouts, checkIns, factors, timeZone, period, Date(fixtureCase.GetProperty("today")));
+        return TrainingAnalysis.Compute(
+            workouts, checkIns, factors, timeZone, period, Date(fixtureCase.GetProperty("today")),
+            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)));
     }
 
     private static JsonObject ToJson(TrainingAnalysisSnapshot analysis, FixtureNames ids) => new()
@@ -105,24 +112,26 @@ public sealed class TrainingAnalysisFixtureTests
         },
     };
 
+    internal static JsonObject SessionJson(AnalysisSession session, FixtureNames ids) => new()
+    {
+        ["workoutId"] = ids.NameOf(session.WorkoutId),
+        ["day"] = Iso(session.Day),
+        ["workingSets"] = session.WorkingSets,
+        ["volumeKg"] = Round(session.VolumeKg),
+        ["estimatedOneRepMaxKg"] = Round(session.EstimatedOneRepMaxKg),
+        ["topWeightKg"] = Round(session.TopWeightKg),
+        ["topSetMinRepetitions"] = session.TopSetMinRepetitions,
+        ["topSetMaxRepetitions"] = session.TopSetMaxRepetitions,
+        ["bodyweightMissing"] = session.BodyweightMissing,
+    };
+
     private static JsonObject ExerciseJson(ExerciseAnalysis item, FixtureNames ids) => new()
     {
         ["exerciseId"] = ids.NameOf(item.ExerciseId),
         ["name"] = item.Name,
         ["exerciseType"] = ExerciseTypes.ToStorageValue(item.ExerciseType),
         ["status"] = Camel(item.Status.ToString()),
-        ["sessions"] = new JsonArray(item.Sessions.Select(session => (JsonNode)new JsonObject
-        {
-            ["workoutId"] = ids.NameOf(session.WorkoutId),
-            ["day"] = Iso(session.Day),
-            ["workingSets"] = session.WorkingSets,
-            ["volumeKg"] = Round(session.VolumeKg),
-            ["estimatedOneRepMaxKg"] = Round(session.EstimatedOneRepMaxKg),
-            ["topWeightKg"] = Round(session.TopWeightKg),
-            ["topSetMinRepetitions"] = session.TopSetMinRepetitions,
-            ["topSetMaxRepetitions"] = session.TopSetMaxRepetitions,
-            ["bodyweightMissing"] = session.BodyweightMissing,
-        }).ToArray()),
+        ["sessions"] = new JsonArray(item.Sessions.Select(session => (JsonNode)SessionJson(session, ids)).ToArray()),
         ["bestEstimatedOneRepMaxKg"] = Round(item.BestEstimatedOneRepMaxKg),
         ["sessionsSinceBest"] = item.SessionsSinceBest,
         ["estimatedOneRepMaxFirstKg"] = Round(item.EstimatedOneRepMaxFirstKg),
@@ -155,49 +164,24 @@ public sealed class TrainingAnalysisFixtureTests
             ["weightStepKg"] = Round(item.Recommendation.WeightStepKg),
             ["weightChangePercent"] = Round(item.Recommendation.WeightChangePercent),
             ["text"] = item.Recommendation.Text,
+            ["alternatives"] = new JsonArray(
+                item.Recommendation.Alternatives.Select(alternative => (JsonNode)AlternativeJson(alternative, ids)).ToArray()),
         },
+        ["causes"] = new JsonArray(item.Causes.Select(cause => (JsonNode)new JsonObject
+        {
+            ["kind"] = Camel(cause.Kind.ToString()),
+            ["muscle"] = cause.Muscle,
+            ["role"] = cause.Role is { } role ? Camel(role.ToString()) : null,
+            ["firstHalfSetsPerWeek"] = Round(cause.FirstHalfSetsPerWeek),
+            ["secondHalfSetsPerWeek"] = Round(cause.SecondHalfSetsPerWeek),
+            ["changePercent"] = cause.ChangePercent,
+            ["otherExerciseId"] = cause.OtherExerciseId is { } other ? ids.NameOf(other) : null,
+            ["otherExerciseName"] = cause.OtherExerciseName,
+            ["exercisesWithFatigue"] = cause.ExercisesWithFatigue,
+            ["eligibleExercises"] = cause.EligibleExercises,
+        }).ToArray()),
     };
 
-    /// <summary>Every expected property must match the computed one and no computed property may be missing.</summary>
-    private static void AssertMatches(string path, JsonElement expected, JsonNode? actual)
-    {
-        switch (expected.ValueKind)
-        {
-            case JsonValueKind.Object:
-                JsonObject actualObject = actual!.AsObject();
-                string[] expectedNames = expected.EnumerateObject().Select(item => item.Name).Order(StringComparer.Ordinal).ToArray();
-                Assert.AreSequenceEqual(expectedNames, actualObject.Select(item => item.Key).Order(StringComparer.Ordinal).ToArray(), path);
-                foreach (JsonProperty property in expected.EnumerateObject())
-                {
-                    AssertMatches($"{path}.{property.Name}", property.Value, actualObject[property.Name]);
-                }
-                break;
-            case JsonValueKind.Array:
-                JsonArray actualArray = actual!.AsArray();
-                JsonElement[] items = expected.EnumerateArray().ToArray();
-                Assert.HasCount(items.Length, actualArray, path);
-                for (int i = 0; i < items.Length; i++) AssertMatches($"{path}[{i}]", items[i], actualArray[i]);
-                break;
-            case JsonValueKind.Number:
-                Assert.AreEqual(expected.GetDecimal(), JsonSerializer.Deserialize<decimal>(actual!.ToJsonString()), path);
-                break;
-            case JsonValueKind.Null:
-                Assert.IsNull(actual, path);
-                break;
-            case JsonValueKind.String:
-                Assert.AreEqual(expected.GetString(), actual!.GetValue<string>(), path);
-                break;
-            default:
-                Assert.AreEqual(expected.GetBoolean(), actual!.GetValue<bool>(), path);
-                break;
-        }
-    }
-
-    private static string Camel(string value) => JsonNamingPolicy.CamelCase.ConvertName(value);
-
-    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    private static decimal? Round(decimal? value) => TrainingStatistics.RoundForOutput(value);
 
     private static TrainingWorkoutInput ToWorkout(JsonElement item, FixtureNames ids) => new(
         ids.Of(item.GetProperty("workoutId")),

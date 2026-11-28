@@ -1,9 +1,20 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/exercise_alternatives.dart';
+import '../../../domain/models/training/exercise_context.dart';
+import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_statistics.dart';
+import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import 'training_statistics_view_model.dart';
+
+/// Zeitraum des Kontexts, wie der Standard von `get_exercise_context`.
+const contextPeriod = TrendPeriod.threeMonths;
+
+/// Alternativen im Kontext, wie der Standard von `get_exercise_alternatives`.
+const contextAlternatives = 5;
 
 enum ChartMetric { estimatedOneRepMax, maxWeight, volume }
 
@@ -38,6 +49,18 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
   List<ExerciseWorkoutTotals> sessions = const [];
   final Map<String, String> _titles = {};
   ExerciseRecords? records;
+
+  /// Muskeln, Pläne, Analyse und Wochenanteile der letzten 3 Monate; `null`,
+  /// solange nicht geladen oder wenn die Übung nicht im Katalog steht. Der
+  /// Kontext lädt erst mit [loadContext] und unabhängig von Verlauf, Graph und
+  /// Rekorden; ein Fehler dort betrifft die anderen Tabs nicht.
+  ExerciseContext? exerciseContext;
+
+  /// Alternativen nach Muskelüberschneidung (wie `get_exercise_alternatives`).
+  List<ExerciseAlternative> alternatives = const [];
+  bool isContextLoading = false;
+  bool hasLoadedContext = false;
+  String? contextErrorMessage;
   bool includeWarmups = false;
 
   /// Gewichtseinheit des Kontos für die Anzeige.
@@ -129,13 +152,71 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       includeWarmups: includeWarmups,
     );
     sessions = totals[exerciseId] ?? const [];
-    exerciseName = sessions.isEmpty ? null : sessions.last.exerciseName;
+    // Ohne Einheit bleibt der Katalogname aus dem Kontext stehen.
+    if (sessions.isNotEmpty) exerciseName = sessions.last.exerciseName;
     records = exerciseRecords(
       inputs.workouts,
       checkIns: inputs.checkIns,
       catalog: inputs.catalog,
       includeWarmups: includeWarmups,
     )[exerciseId];
+  }
+
+  /// Lädt den Kontext beim ersten Öffnen des Tabs. Der Schalter für
+  /// Aufwärmsätze ändert ihn nicht und lädt ihn deshalb nicht neu.
+  Future<void> loadContext() async {
+    if (_disposed || isContextLoading || hasLoadedContext) return;
+    isContextLoading = true;
+    contextErrorMessage = null;
+    _notify();
+    try {
+      final (inputs, plans) = await (
+        loadStatisticsInputs(repository),
+        repository.readPlans(),
+      ).wait;
+      if (_disposed) return;
+      _applyContext(inputs, plans);
+    } catch (_) {
+      if (!_disposed) {
+        contextErrorMessage = 'Der Kontext konnte nicht berechnet werden.';
+      }
+    } finally {
+      if (!_disposed) {
+        isContextLoading = false;
+        hasLoadedContext = true;
+        _notify();
+      }
+    }
+  }
+
+  void _applyContext(StatisticsInputs inputs, List<TrainingPlanModel> plans) {
+    final index = ExerciseCatalogIndex.of(inputs.catalog);
+    final exercise = index.find(exerciseId);
+    if (exercise == null) {
+      exerciseContext = null;
+      alternatives = const [];
+      return;
+    }
+    exerciseName ??= exercise.name;
+    final analysis = TrainingAnalysis.compute(
+      inputs.workouts,
+      checkIns: inputs.checkIns,
+      catalog: inputs.catalog,
+      period: contextPeriod,
+      today: repository.schedule.today(),
+      index: index,
+    );
+    exerciseContext = ExerciseContext.compute(
+      analysis,
+      exercise,
+      catalog: index,
+      plans: plans,
+    );
+    alternatives = rankExerciseAlternatives(
+      exercise,
+      index,
+      limit: contextAlternatives,
+    );
   }
 
   DateTime? _cutoff() {

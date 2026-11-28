@@ -7,6 +7,7 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_format.dart' show formatCardioNumber;
+import 'exercise_links_widgets.dart';
 import 'training_analysis_view_model.dart';
 import 'training_format.dart';
 import 'training_statistics_view_model.dart' show formatStatisticsWeight;
@@ -315,6 +316,17 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (recommendation.kind == RecommendationKind.changeStimulus) ...[
+          const SizedBox(height: GainerSpacing.m),
+          ExerciseAlternativesSection(
+            alternatives: recommendation.alternatives,
+          ),
+        ],
+        if (exercise.status == ExerciseProgressStatus.stagnating ||
+            exercise.status == ExerciseProgressStatus.regressing) ...[
+          const SizedBox(height: GainerSpacing.m),
+          AnalysisCausesSection(causes: exercise.causes),
+        ],
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
           header: 'Entwicklung',
