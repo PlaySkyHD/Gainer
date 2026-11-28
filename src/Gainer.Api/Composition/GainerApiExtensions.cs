@@ -1,6 +1,7 @@
 using Gainer.Api.Errors;
 using Gainer.Api.Middleware;
 using Gainer.Api.Controllers;
+using Gainer.Api.Operations;
 using Gainer.Api.Security;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Integrations;
@@ -97,6 +98,7 @@ public static class GainerApiExtensions
         builder.Services.AddScoped<IUserContext, HttpUserContext>();
         // Also registered by the persistence module; the API needs them for the user context and the worker.
         builder.Services.TryAddScoped<BackgroundUserScope>();
+        builder.Services.AddScoped<ExerciseMuscleCorrectionRunner>();
         builder.Services.TryAddSingleton<StravaExportSignal>();
         builder.Services.AddOptions<StravaOptions>();
         builder.Services.AddHostedService<StravaExportWorker>();

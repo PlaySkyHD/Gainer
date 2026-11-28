@@ -512,7 +512,8 @@ public sealed class SyncMutationExecutor(
         }).ToList());
     }
 
-    private static SyncMutationExecutionResult Result(ChangeCollector collector) =>
+    /// <summary>Turns the captured changes of one mutation into the changes the change feed stores.</summary>
+    internal static SyncMutationExecutionResult Result(ChangeCollector collector) =>
         new(collector.Changes.Select(change => change switch
         {
             UpsertedResourceChange upsert => new ExecutedSyncChange(upsert.Resource, upsert.Version, upsert.Snapshot),

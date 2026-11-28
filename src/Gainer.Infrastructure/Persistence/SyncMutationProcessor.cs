@@ -1,7 +1,6 @@
 using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Mutations;
@@ -24,7 +23,7 @@ public sealed class SyncMutationProcessor(
     TimeProvider timeProvider,
     ILogger<SyncMutationProcessor>? logger = null) : ISyncMutationProcessor
 {
-    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+    private static readonly JsonSerializerOptions JsonOptions = SyncChangeFeedWriter.JsonOptions;
     private readonly ILogger log = logger ?? NullLogger<SyncMutationProcessor>.Instance;
 
     /// <summary>Operations of the rebuilt training contract and of the contract it replaces; older clients must upgrade before sending them.</summary>
@@ -60,11 +59,10 @@ public sealed class SyncMutationProcessor(
             SyncClient client = await context.SyncClients.SingleOrDefaultAsync(
                 item => item.Id == command.Content.ClientId,
                 cancellationToken) ?? throw new SyncMutationConflictException("client_not_registered", "The sync client is not registered.");
-            UserSyncState state = await context.UserSyncStates
-                .FromSqlInterpolated($"SELECT * FROM sync.user_state WHERE \"UserId\" = {userId} FOR UPDATE")
-                .SingleAsync(cancellationToken);
+            UserSyncState state = await SyncChangeFeedWriter.LockStateAsync(context, userId, cancellationToken)
+                ?? throw new InvalidOperationException("The user has no sync state.");
             DateTime now = timeProvider.GetUtcNow().UtcDateTime;
-            await EnsureNoHandoverInProgressAsync(userId, now, cancellationToken);
+            await SyncChangeFeedWriter.EnsureNoHandoverInProgressAsync(context, userId, now, cancellationToken);
             if (state.ActiveClientId != client.Id)
             {
                 throw new SyncMutationConflictException("inactive_client", "This client is not the active writing device.");
@@ -76,25 +74,8 @@ public sealed class SyncMutationProcessor(
             }
 
             SyncMutationExecutionResult execution = await ExecuteDomainAsync(command, cancellationToken);
-            if (execution.Changes.Count is < 1 or > 100)
-            {
-                throw new InvalidOperationException("A sync mutation must emit between one and 100 changes.");
-            }
-            long revision = checked(state.CurrentRevision + 1);
-            state.CurrentRevision = revision;
-            state.UpdatedAtUtc = now;
-            state.Version++;
+            long revision = SyncChangeFeedWriter.Append(context, state, command.MutationId, execution.Changes, now);
             client.LastSeenAtUtc = state.UpdatedAtUtc;
-
-            Guid batchId = Guid.NewGuid();
-            context.ChangeBatches.Add(new ChangeBatch
-            {
-                Id = batchId,
-                Revision = revision,
-                MutationId = command.MutationId,
-                CreatedAtUtc = state.UpdatedAtUtc,
-            });
-            AddChangeItems(batchId, execution.Changes);
             var storedResult = new StoredMutationResult(revision, ToStoredChanges(execution.Changes));
             context.ProcessedMutations.Add(new ProcessedMutation
             {
@@ -220,30 +201,6 @@ public sealed class SyncMutationProcessor(
         }
     }
 
-    private async Task EnsureNoHandoverInProgressAsync(Guid userId, DateTime now, CancellationToken cancellationToken)
-    {
-        List<SyncHandover> expiredHandovers = await context.SyncHandovers
-            .Where(item => item.UserId == userId
-                && item.Status == SyncHandoverStatuses.Pending
-                && item.ExpiresAtUtc <= now)
-            .ToListAsync(cancellationToken);
-        foreach (SyncHandover expired in expiredHandovers)
-        {
-            expired.Status = SyncHandoverStatuses.Expired;
-            expired.ProtectedCode = null;
-        }
-        if (await context.SyncHandovers.AnyAsync(
-                item => item.UserId == userId
-                    && item.Status == SyncHandoverStatuses.Pending
-                    && item.ExpiresAtUtc > now,
-                cancellationToken))
-        {
-            throw new SyncMutationConflictException(
-                "handover_in_progress",
-                "Writes are paused while a device handover is in progress.");
-        }
-    }
-
     /// <summary>
     /// Reports the server's latest version of the single resource of a rejected mutation. A lost
     /// response leaves the writing device one version behind its own change; with this version it
@@ -280,25 +237,6 @@ public sealed class SyncMutationProcessor(
 
     private static SyncMutationConflictException Stale() =>
         new("stale_base_version", "The resource changed since the supplied base version.");
-
-    private void AddChangeItems(Guid batchId, IReadOnlyList<ExecutedSyncChange> changes)
-    {
-        for (int position = 0; position < changes.Count; position++)
-        {
-            ExecutedSyncChange change = changes[position];
-            context.ChangeItems.Add(new ChangeItem
-            {
-                Id = Guid.NewGuid(),
-                BatchId = batchId,
-                Position = position,
-                ResourceType = change.Resource.Kind.ToString(),
-                ResourceId = change.Resource.ResourceId,
-                ResourceVersion = change.Version,
-                IsTombstone = change.IsTombstone,
-                SnapshotJson = change.IsTombstone ? null : JsonSerializer.Serialize(change.Snapshot, JsonOptions),
-            });
-        }
-    }
 
     private static List<StoredChange> ToStoredChanges(IReadOnlyList<ExecutedSyncChange> changes) =>
         changes.Select(change => new StoredChange(
@@ -399,13 +337,6 @@ public sealed class SyncMutationProcessor(
             nameof(ProcessedMutation.UserId),
             nameof(ProcessedMutation.ClientId),
             nameof(ProcessedMutation.ClientSequence));
-
-    private static JsonSerializerOptions CreateJsonOptions()
-    {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        options.Converters.Add(new JsonStringEnumConverter());
-        return options;
-    }
 
     private sealed record StoredMutationResult(long Revision, IReadOnlyList<StoredChange> Changes);
     private sealed record StoredChange(

@@ -103,6 +103,19 @@ Do not use `preload` until every subdomain is permanently HTTPS-only.
 
 Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. Invite colleagues through the operator endpoints; this role never grants access to fitness data.
 
+### Correct exercise muscles
+
+The account owner can correct the primary and secondary muscles of their own custom exercises without database access. Never use a raw SQL `UPDATE`: it bypasses the sync change feed, so devices never receive the change and can overwrite it. The API image's `--apply-exercise-muscles` command updates each exercise through the regular custom-exercise update, raises its version and writes one change-feed batch.
+
+1. Store the payload as the repository secret `EXERCISE_MUSCLE_FIX` (single-line JSON):
+   `{"email":"<account email>","changes":[{"name":"Latzug","primary":["lats"],"secondary":["biceps","forearms"]}]}`.
+   Names match the account's own, non-archived exercises exactly after trimming, ignoring case. Both lists are required and replace the stored ones; use `[]` for none. Keys are those of `MuscleKeys` (at most 3 primary, 6 secondary, no repetition).
+2. Run the workflow "Admin correct exercise muscles" on `main` without `apply`. The log lists every change as `matched` (old -> new keys), `unchanged`, `unmatched`, `ambiguous` or `invalid`; the email is never printed.
+3. Run it again with `apply`. Invalid, ambiguous or unmatched entries fail the run and nothing is written; otherwise all changes commit in one transaction. Close the app on all devices first or let them sync; a pending local edit of the same exercise becomes a conflict.
+4. Delete the secret afterwards.
+
+The workflow runs `docker compose --project-name gainer --env-file /etc/gainer/deployment.env --file /srv/gainer/current/deploy/compose.yaml exec -T -e Logging__LogLevel__Default=Warning api dotnet Gainer.Api.dll --apply-exercise-muscles` over SSH and sends the payload on standard input. The command also reads the payload from `GAINER_EXERCISE_MUSCLE_FIX`.
+
 ## Backup and isolated restore
 
 `RESTIC_REPOSITORY` uses `azure:<container>:/<path>`. Restic encrypts data client-side with `restic_password`; Azure encryption at rest is an additional layer. The backup job publishes no port.
