@@ -103,7 +103,7 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 #### Scenario: Muskelvolumen
 - **GIVEN** Nutzer A hat einen aktiven Plan mit 4 Arbeitssätzen einer Brustübung mit Trizeps als Hilfsmuskel und einen archivierten Plan
 - **WHEN** die verbundene App `get_muscle_volume` ohne Argumente aufruft
-- **THEN** enthält die Antwort alle 17 Muskeln, zuerst Brust mit 4 Sätzen (Stufe medium) und Trizeps mit 2, sowie die Übungen ohne Muskeln
+- **THEN** enthält die Antwort alle 18 Muskeln einschließlich der Rotatorenmanschette (`rotatorCuff`), zuerst Brust mit 4 Sätzen (Stufe medium) und Trizeps mit 2, sowie die Übungen ohne Muskeln
 - **AND** `trained` zählt die erfassten Arbeitssätze der letzten 7 Tage oder je Woche der letzten 28 Tage
 - **AND** der Plan von Nutzer B, eine unbekannte Quelle oder ein Plan bei `trained` ergeben einen Tool-Fehler
 

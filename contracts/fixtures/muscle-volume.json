@@ -5,7 +5,7 @@
     "Sätze derselben Übung werden summiert. Name: Katalogname, sonst exerciseNameSnapshot des ersten Blocks, sonst \"Übung\".",
     "Primärmuskel zählt die Sätze ganz, Hilfsmuskel zur Hälfte. Unbekannte Muskelschlüssel und Wiederholungen fallen weg.",
     "Übungen, die nicht im Katalog stehen oder weder Primär- noch Hilfsmuskeln haben, stehen in exercisesWithoutMuscles, sortiert nach kleingeschriebenem Namen (ordinal).",
-    "Beiträge je Muskel absteigend nach gewichteten Sätzen, bei Gleichstand nach Name (ordinal). ranked: alle 17 Muskeln absteigend nach Sätzen, Gleichstand in der festen Reihenfolge der Muskelliste.",
+    "Beiträge je Muskel absteigend nach gewichteten Sätzen, bei Gleichstand nach Name (ordinal). ranked: alle 18 Muskeln absteigend nach Sätzen, Gleichstand in der festen Reihenfolge der Muskelliste.",
     "level: none bei 0, low unter 4, medium unter 10, high bis einschließlich 20, sonst veryHigh.",
     "muscles enthält nur Muskeln mit Sätzen > 0, in der Reihenfolge von ranked. Zahlen werden auf 2 Nachkommastellen verglichen."
   ],
@@ -120,6 +120,7 @@
           "hamstrings",
           "sideDelts",
           "rearDelts",
+          "rotatorCuff",
           "biceps",
           "forearms",
           "abs",
@@ -237,7 +238,7 @@
     },
     {
       "name": "geplant-stufen",
-      "description": "Stufengrenzen 4, 10, 20 und über 20 sowie ein reiner Hilfsmuskel.",
+      "description": "Stufengrenzen 4, 10, 20 und über 20 sowie reine Hilfsmuskeln; Gleichstand von Rotatorenmanschette und Bauch in der Reihenfolge der Muskelliste.",
       "source": "planned",
       "exercises": [
         {
@@ -282,7 +283,8 @@
           "exerciseType": "strength",
           "primaryMuscles": [],
           "secondaryMuscles": [
-            "abs"
+            "abs",
+            "rotatorCuff"
           ]
         }
       ],
@@ -320,6 +322,7 @@
           "lats",
           "biceps",
           "calves",
+          "rotatorCuff",
           "abs",
           "frontDelts",
           "sideDelts",
@@ -388,6 +391,20 @@
                 "role": "primary",
                 "workingSets": 4,
                 "sets": 4
+              }
+            ]
+          },
+          {
+            "muscle": "rotatorCuff",
+            "sets": 0.5,
+            "level": "low",
+            "contributions": [
+              {
+                "exerciseId": "e",
+                "exerciseName": "E",
+                "role": "secondary",
+                "workingSets": 1,
+                "sets": 0.5
               }
             ]
           },
@@ -672,6 +689,7 @@
           "frontDelts",
           "sideDelts",
           "rearDelts",
+          "rotatorCuff",
           "biceps",
           "forearms",
           "abs",
@@ -898,6 +916,7 @@
           "frontDelts",
           "sideDelts",
           "rearDelts",
+          "rotatorCuff",
           "biceps",
           "triceps",
           "forearms",

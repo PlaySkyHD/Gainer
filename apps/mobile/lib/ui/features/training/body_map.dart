@@ -148,7 +148,10 @@ abstract final class _BodyMapGeometry {
   static Muscle? hit(Offset position) {
     for (final figure in figures) {
       final local = position.translate(-figure.offsetX, 0);
-      for (final MapEntry(key: muscle, value: path) in figure.muscles.entries) {
+      // Von oben nach unten: Getroffen ist die Fläche, die zuletzt gemalt
+      // wurde und damit sichtbar über den anderen liegt.
+      for (final MapEntry(key: muscle, value: path)
+          in figure.muscles.entries.toList().reversed) {
         if (path.contains(local)) return muscle;
       }
     }
@@ -374,6 +377,17 @@ abstract final class _BodyMapGeometry {
       Offset(86, 366),
       Offset(77, 368),
       Offset(69, 346),
+    ]),
+    // Rotatorenmanschette (Infraspinatus auf dem Schulterblatt): zuletzt,
+    // damit sie über Trapez und Latissimus liegt.
+    Muscle.rotatorCuff: _pair(const [
+      Offset(74, 97),
+      Offset(81, 95),
+      Offset(86, 101),
+      Offset(85, 111),
+      Offset(79, 116),
+      Offset(74, 111),
+      Offset(73, 103),
     ]),
   };
 

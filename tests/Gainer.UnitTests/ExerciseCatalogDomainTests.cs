@@ -96,7 +96,15 @@ public sealed class ExerciseCatalogDomainTests
     {
         Assert.IsNull(MuscleKeys.Validate(["chest"], ["triceps", "frontDelts"]));
         Assert.IsNull(MuscleKeys.Validate([], []));
-        Assert.HasCount(17, MuscleKeys.Known);
+        Assert.HasCount(18, MuscleKeys.Known);
+    }
+
+    [TestMethod]
+    public void RotatorCuffIsKnownAndFollowsTheRearDelts()
+    {
+        Assert.IsTrue(MuscleKeys.IsKnown("rotatorCuff"));
+        Assert.IsNull(MuscleKeys.Validate(["rotatorCuff"], ["rearDelts"]));
+        Assert.AreEqual(MuscleKeys.Known.ToList().IndexOf("rearDelts") + 1, MuscleKeys.Known.ToList().IndexOf("rotatorCuff"));
     }
 
     [TestMethod]

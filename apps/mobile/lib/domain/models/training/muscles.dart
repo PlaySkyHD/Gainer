@@ -5,6 +5,7 @@ enum Muscle {
   frontDelts('Vordere Schulter'),
   sideDelts('Seitliche Schulter'),
   rearDelts('Hintere Schulter'),
+  rotatorCuff('Rotatorenmanschette'),
   biceps('Bizeps'),
   triceps('Trizeps'),
   forearms('Unterarme'),
@@ -56,7 +57,16 @@ const maxSecondaryMuscles = 6;
 /// Muskelgruppen für Auswahllisten, in Anzeigereihenfolge.
 const muscleGroups = <(String, List<Muscle>)>[
   ('Oberkörper', [Muscle.chest, Muscle.frontDelts, Muscle.sideDelts]),
-  ('Rücken', [Muscle.lats, Muscle.traps, Muscle.rearDelts, Muscle.lowerBack]),
+  (
+    'Rücken',
+    [
+      Muscle.lats,
+      Muscle.traps,
+      Muscle.rearDelts,
+      Muscle.rotatorCuff,
+      Muscle.lowerBack,
+    ],
+  ),
   ('Arme', [Muscle.biceps, Muscle.triceps, Muscle.forearms]),
   ('Rumpf', [Muscle.abs, Muscle.obliques]),
   (

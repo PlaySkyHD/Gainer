@@ -207,6 +207,26 @@ void main() {
     expect(Muscle.listFromJson(null), isEmpty);
   });
 
+  test('rotator cuff follows the rear delts and has a German label', () {
+    final muscle = Muscle.fromWireValue('rotatorCuff');
+    expect(muscle, Muscle.rotatorCuff);
+    expect(Muscle.rotatorCuff.label, 'Rotatorenmanschette');
+    expect(Muscle.values.indexOf(Muscle.rotatorCuff), 4);
+    expect(Muscle.values[3], Muscle.rearDelts);
+    expect(Muscle.values, hasLength(18));
+  });
+
+  test('every muscle appears in exactly one picker group', () {
+    final grouped = [for (final (_, muscles) in muscleGroups) ...muscles];
+    expect(grouped.toSet(), Muscle.values.toSet());
+    expect(grouped, hasLength(Muscle.values.length));
+    final back = muscleGroups.firstWhere((group) => group.$1 == 'Rücken').$2;
+    expect(
+      back.indexOf(Muscle.rotatorCuff),
+      back.indexOf(Muscle.rearDelts) + 1,
+    );
+  });
+
   test('catalog exercise round-trips muscles', () {
     final json = _bench.toJson();
     expect(json['primaryMuscles'], ['chest']);
