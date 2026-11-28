@@ -41,10 +41,10 @@ if (ExerciseMuscleCorrection.IsRequested(args))
 {
     await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
     ExerciseMuscleCorrectionRunner runner = scope.ServiceProvider.GetRequiredService<ExerciseMuscleCorrectionRunner>();
-    // The environment variable wins; otherwise the payload comes on redirected standard input, so it stays out of
-    // process environments and command lines.
-    string? payload = Environment.GetEnvironmentVariable(ExerciseMuscleCorrection.PayloadEnvironmentVariable)
-        ?? (Console.IsInputRedirected ? await Console.In.ReadToEndAsync() : null);
+    string? payload = await ExerciseMuscleCorrection.ReadPayloadAsync(
+        Environment.GetEnvironmentVariable(ExerciseMuscleCorrection.PayloadEnvironmentVariable),
+        Console.IsInputRedirected,
+        Console.In);
     Environment.ExitCode = await runner.RunAsync(payload, Console.Out);
     return;
 }

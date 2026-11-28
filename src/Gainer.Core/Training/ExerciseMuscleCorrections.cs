@@ -1,3 +1,5 @@
+using Gainer.Core.Sync;
+
 namespace Gainer.Core.Training;
 
 /// <summary>Requested muscles of one own exercise, found by its name.</summary>
@@ -36,6 +38,9 @@ public enum ExerciseMuscleCorrectionStatus
 
     /// <summary>The request itself is invalid.</summary>
     Invalid,
+
+    /// <summary>The regular update rejected the matched exercise, for example because of an archived category.</summary>
+    Rejected,
 }
 
 /// <summary>Outcome of one requested correction; old and new muscles are set once an exercise matched.</summary>
@@ -48,9 +53,9 @@ public sealed record ExerciseMuscleCorrectionItem(
 
 public sealed record ExerciseMuscleCorrectionPlan(IReadOnlyList<ExerciseMuscleCorrectionItem> Items)
 {
-    /// <summary>Invalid or ambiguous requests; such a plan is never applied.</summary>
+    /// <summary>Invalid, ambiguous or rejected requests; such a plan is never applied.</summary>
     public bool HasErrors => Items.Any(item => item.Status is ExerciseMuscleCorrectionStatus.Invalid
-        or ExerciseMuscleCorrectionStatus.Ambiguous);
+        or ExerciseMuscleCorrectionStatus.Ambiguous or ExerciseMuscleCorrectionStatus.Rejected);
 
     public bool HasUnmatched => Items.Any(item => item.Status == ExerciseMuscleCorrectionStatus.Unmatched);
 
@@ -64,9 +69,12 @@ public sealed record ExerciseMuscleCorrectionPlan(IReadOnlyList<ExerciseMuscleCo
 /// <summary>Result of a correction run; <paramref name="Revision"/> is the change-feed revision of an applied run.</summary>
 public sealed record ExerciseMuscleCorrectionResult(ExerciseMuscleCorrectionPlan Plan, bool Applied, long? Revision);
 
+/// <summary>The correction cannot run for this account, for example because no device ever registered.</summary>
+public sealed class ExerciseMuscleCorrectionStateException(string message) : InvalidOperationException(message);
+
 /// <summary>
 /// Corrects the muscles of the current user's own exercises through the regular update path, so the change reaches
-/// the change feed of every device. Without <c>apply</c> the run only reports what it would change.
+/// the change feed of every device. Without <c>apply</c> the run takes the same path and rolls back.
 /// </summary>
 public interface IExerciseMuscleCorrector
 {
@@ -79,8 +87,8 @@ public interface IExerciseMuscleCorrector
 /// <summary>Matches requested corrections to own exercises by trimmed, case-insensitive name and validates the keys.</summary>
 public static class ExerciseMuscleCorrectionPlanner
 {
-    /// <summary>One run is one change batch, which holds at most 100 changes.</summary>
-    public const int MaximumChanges = 100;
+    /// <summary>One run is one change batch.</summary>
+    public const int MaximumChanges = SyncChangeBatchLimits.MaximumChanges;
 
     public static ExerciseMuscleCorrectionPlan Plan(
         IReadOnlyList<ExerciseMuscleChange> changes,

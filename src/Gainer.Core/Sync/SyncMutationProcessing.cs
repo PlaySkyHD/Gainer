@@ -3,6 +3,13 @@ using Gainer.Core.Mutations;
 
 namespace Gainer.Core.Sync;
 
+/// <summary>Limits of one batch in the change feed.</summary>
+public static class SyncChangeBatchLimits
+{
+    /// <summary>A batch, and therefore one mutation or one server-side correction, holds at most this many changes.</summary>
+    public const int MaximumChanges = 100;
+}
+
 public sealed record ProcessSyncMutationCommand(
     Guid MutationId,
     CanonicalMutationContent Content);

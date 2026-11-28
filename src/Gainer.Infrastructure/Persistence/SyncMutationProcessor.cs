@@ -323,11 +323,9 @@ public sealed class SyncMutationProcessor(
     /// violation stays on every retry. Rejections this processor already classified are never retried.
     /// </summary>
     private bool IsRetryableConcurrency(Exception exception) =>
-        exception is not SyncMutationException &&
-        PersistenceErrors.FindPostgres(exception) is { } postgres && (
-            postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected ||
+        exception is not SyncMutationException && (
+            context.IsConcurrentChangeFeedWrite(exception) ||
             context.IsKeyViolation<ProcessedMutation>(exception) ||
-            context.IsUniqueIndexViolation<ChangeBatch>(exception, nameof(ChangeBatch.UserId), nameof(ChangeBatch.Revision)) ||
             context.IsUniqueIndexViolation<ChangeBatch>(exception, nameof(ChangeBatch.UserId), nameof(ChangeBatch.MutationId)));
 
     /// <summary>The unique index on user, client and client sequence of the mutation receipts.</summary>

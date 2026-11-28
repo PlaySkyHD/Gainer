@@ -11,8 +11,6 @@ namespace Gainer.Infrastructure.Persistence;
 /// </summary>
 internal static class SyncChangeFeedWriter
 {
-    internal const int MaximumChangesPerBatch = 100;
-
     internal static JsonSerializerOptions JsonOptions { get; } = CreateJsonOptions();
 
     /// <summary>Locks the user's sync state for the rest of the transaction; null when no device ever registered.</summary>
@@ -61,9 +59,10 @@ internal static class SyncChangeFeedWriter
         IReadOnlyList<ExecutedSyncChange> changes,
         DateTime now)
     {
-        if (changes.Count is < 1 or > MaximumChangesPerBatch)
+        if (changes.Count is < 1 or > SyncChangeBatchLimits.MaximumChanges)
         {
-            throw new InvalidOperationException("A sync mutation must emit between one and 100 changes.");
+            throw new InvalidOperationException(
+                $"A change batch must hold between one and {SyncChangeBatchLimits.MaximumChanges} changes.");
         }
         long revision = checked(state.CurrentRevision + 1);
         state.CurrentRevision = revision;

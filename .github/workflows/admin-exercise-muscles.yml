@@ -2,7 +2,7 @@ name: Admin correct exercise muscles
 
 # One-shot correction of the muscles of a user's own exercises in production. The payload, including the email,
 # comes only from the repository secret EXERCISE_MUSCLE_FIX and reaches the API container on standard input.
-# Runs as a dry run unless "apply" is checked. See deploy/RUNBOOK.md, "Correct exercise muscles".
+# Runs as a dry run (full update, rolled back) unless "apply" is checked. See deploy/RUNBOOK.md, "Correct exercise muscles".
 
 on:
   workflow_dispatch:
@@ -16,9 +16,10 @@ on:
 permissions:
   contents: read
 
-# Never runs during a deployment, which replaces the API container.
+# Own group: sharing the deployment group would let a pending run replace a pending deployment.
+# A running deployment is checked explicitly below.
 concurrency:
-  group: production-deployment
+  group: admin-exercise-muscles
   cancel-in-progress: false
 
 jobs:
@@ -31,8 +32,25 @@ jobs:
       name: production
     permissions:
       contents: read
+      actions: read
 
     steps:
+      - name: Fail fast while a deployment runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          active=0
+          for status in queued in_progress waiting pending requested; do
+            count="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status "$status" --json databaseId --jq 'length')"
+            active=$((active + count))
+          done
+          if (( active > 0 )); then
+            echo '::error::A production deployment is queued or running; run this workflow after it finished.'
+            exit 1
+          fi
+
       - name: Configure SSH
         shell: bash
         env:
@@ -62,8 +80,13 @@ jobs:
             echo '::error::EXERCISE_MUSCLE_FIX must be a JSON object with an email.'
             exit 1
           fi
-          # The secret as a whole is masked, the email alone is not.
+          # The secret as a whole is masked, its parts are not. The command prints no names; mask them anyway.
           echo "::add-mask::${email}"
+          while IFS= read -r name; do
+            if [[ -n "${name// /}" ]]; then
+              echo "::add-mask::${name}"
+            fi
+          done < <(jq -r '.changes[]?.name | strings' <<< "$PAYLOAD")
           case "$APPLY" in
             true) apply_json=true ;;
             false) apply_json=false ;;
