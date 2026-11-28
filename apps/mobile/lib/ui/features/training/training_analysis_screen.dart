@@ -38,16 +38,19 @@ String recommendationLabel(RecommendationKind kind) => switch (kind) {
   RecommendationKind.keepWeight => 'Gewicht halten',
   RecommendationKind.deload => 'Deload',
   RecommendationKind.changeStimulus => 'Reiz wechseln',
-  RecommendationKind.noRecommendation => 'Keine Empfehlung',
 };
 
+const _fatigueLabel = 'Ermüdung';
+
+/// Zahl mit Vorzeichen und einer Nachkommastelle, z. B. „+3“; ohne Wert „–“.
+String formatAnalysisChange(double? value, {String suffix = ''}) =>
+    value == null
+    ? '–'
+    : formatSigned(value, suffix: suffix, format: formatCardioNumber);
+
 /// Änderung mit Vorzeichen und einer Nachkommastelle: „+17,9 %“, „−3,6 %“.
-String formatAnalysisPercent(double? value) {
-  if (value == null) return '–';
-  final rounded = (value * 10).round() / 10;
-  final sign = rounded > 0 ? '+' : (rounded < 0 ? '−' : '');
-  return '$sign${formatCardioNumber(rounded.abs())} %';
-}
+String formatAnalysisPercent(double? value) =>
+    formatAnalysisChange(value, suffix: ' %');
 
 /// Begründung in der Kontoeinheit; in kg exakt wie auf dem Server.
 String recommendationText(
@@ -148,6 +151,12 @@ class _TrainingAnalysisScreenState extends State<TrainingAnalysisScreen> {
   }
 }
 
+String _fatiguedExercises(int count) => switch (count) {
+  0 => 'Keine Übung mit Hinweisen',
+  1 => '1 Übung mit Hinweisen',
+  _ => '$count Übungen mit Hinweisen',
+};
+
 class _OverallSection extends StatelessWidget {
   const _OverallSection({required this.overall});
 
@@ -167,12 +176,8 @@ class _OverallSection extends StatelessWidget {
         ),
         GainerListRow(
           key: const ValueKey('analysis-fatigue'),
-          title: 'Ermüdung',
-          subtitle: fatigued == 0
-              ? 'Keine Übung mit Hinweisen'
-              : fatigued == 1
-              ? '1 Übung mit Hinweisen'
-              : '$fatigued Übungen mit Hinweisen',
+          title: _fatigueLabel,
+          subtitle: _fatiguedExercises(fatigued),
           value: overall.fatigued ? 'Erhöht' : 'Unauffällig',
         ),
       ],
@@ -192,7 +197,7 @@ class _ExerciseRow extends StatelessWidget {
     final parts = [
       if (stacked) analysisStatusLabel(exercise.status),
       recommendationLabel(exercise.recommendation.kind),
-      if (exercise.fatigueSignals.isNotEmpty) 'Ermüdung',
+      if (exercise.fatigueSignals.isNotEmpty) _fatigueLabel,
     ];
     return GainerListRow(
       key: ValueKey('analysis-exercise-${exercise.exerciseId}'),
@@ -344,7 +349,7 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
             ),
             GainerListRow(
               title: 'Wdh. im Topsatz',
-              value: _signedNumber(exercise.topRepetitionsChange),
+              value: formatAnalysisChange(exercise.topRepetitionsChange),
             ),
             GainerListRow(
               title: 'Volumen je Woche',
@@ -361,7 +366,7 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
         ),
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
-          header: 'Ermüdung',
+          header: _fatigueLabel,
           children: [
             if (exercise.fatigueSignals.isEmpty)
               const GainerListRow(title: 'Keine Hinweise')
@@ -393,13 +398,6 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  String _signedNumber(double? value) {
-    if (value == null) return '–';
-    final rounded = (value * 10).round() / 10;
-    final sign = rounded > 0 ? '+' : (rounded < 0 ? '−' : '');
-    return '$sign${formatCardioNumber(rounded.abs())}';
   }
 
   String _signalTitle(FatigueSignalKind kind) => switch (kind) {

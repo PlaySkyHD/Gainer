@@ -121,6 +121,7 @@ public sealed class TrainingAnalysisFixtureTests
             ["topWeightKg"] = Round(session.TopWeightKg),
             ["topSetMinRepetitions"] = session.TopSetMinRepetitions,
             ["topSetMaxRepetitions"] = session.TopSetMaxRepetitions,
+            ["bodyweightMissing"] = session.BodyweightMissing,
         }).ToArray()),
         ["bestEstimatedOneRepMaxKg"] = Round(item.BestEstimatedOneRepMaxKg),
         ["sessionsSinceBest"] = item.SessionsSinceBest,
@@ -152,6 +153,7 @@ public sealed class TrainingAnalysisFixtureTests
             ["repetitionRangeLow"] = item.Recommendation.RepetitionRangeLow,
             ["repetitionRangeHigh"] = item.Recommendation.RepetitionRangeHigh,
             ["weightStepKg"] = Round(item.Recommendation.WeightStepKg),
+            ["weightChangePercent"] = Round(item.Recommendation.WeightChangePercent),
             ["text"] = item.Recommendation.Text,
         },
     };

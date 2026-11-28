@@ -77,7 +77,7 @@ class SetRow extends StatelessWidget {
   final FocusNode rirFocus;
   final ValueChanged<double?> onWeightChanged;
   final ValueChanged<int?> onRepetitionsChanged;
-  final ValueChanged<int?> onRirChanged;
+  final ValueChanged<double?> onRirChanged;
   final VoidCallback onLabelTap;
   final VoidCallback onNotesTap;
   final VoidCallback onMenuTap;
@@ -140,13 +140,13 @@ class SetRow extends StatelessWidget {
           const SizedBox(width: GainerSpacing.xxs),
           Expanded(
             flex: 2,
-            child: _NumberInput<int>(
+            child: _NumberInput<double>(
               label: 'RIR',
-              text: set.rir?.toString() ?? '',
-              keyboard: TextInputType.number,
+              text: set.rir == null ? '' : formatRir(set.rir!),
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
               focusNode: rirFocus,
               parse: (text, {required committing}) => _parseRir(text),
-              format: (value) => value?.toString() ?? '',
+              format: (value) => value == null ? '' : formatRir(value),
               onCommit: onRirChanged,
               onFocusChanged: _focusChanged,
             ),
@@ -223,7 +223,7 @@ _Parsed<int> _parseRepetitions(String text) {
   }
 }
 
-_Parsed<int> _parseRir(String text) {
+_Parsed<double> _parseRir(String text) {
   try {
     return (value: parseRirInput(text), error: null, pending: false);
   } on FormatException {

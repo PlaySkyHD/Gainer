@@ -19,6 +19,7 @@ enum WeightUnit {
 
 final RegExp _decimalPattern = RegExp(r'^\d+(\.\d+)?$');
 final RegExp _integerPattern = RegExp(r'^\d+$');
+final RegExp _rirPattern = RegExp(r'^\d+(\.\d{1,2})?$');
 
 /// Anzeige mit Komma als Dezimaltrennzeichen, ohne unnötige Nachkommastellen.
 String formatWeight(double kg, WeightUnit unit) {
@@ -28,6 +29,13 @@ String formatWeight(double kg, WeightUnit unit) {
         .replaceFirst(RegExp(r'0+$'), '')
         .replaceFirst(RegExp(r'\.$'), '');
   }
+  return text.replaceFirst('.', ',');
+}
+
+/// RIR mit Komma und ohne unnötige Nachkommastellen, z. B. „2“ oder „1,5“.
+String formatRir(double rir) {
+  var text = rir.toStringAsFixed(2);
+  text = text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   return text.replaceFirst('.', ',');
 }
 
@@ -60,14 +68,15 @@ int? parseRepetitionsInput(String input) {
   return value;
 }
 
-/// Liefert den RIR-Wert oder `null` für ein leeres Feld.
-int? parseRirInput(String input) {
-  final text = input.trim();
-  if (text.isEmpty) return null;
-  if (!_integerPattern.hasMatch(text)) {
-    throw FormatException('RIR muss ganzzahlig sein: $input');
+/// Liefert den RIR-Wert oder `null` für ein leeres Feld. Bis zu zwei
+/// Nachkommastellen mit Komma oder Punkt, wie der Server speichert.
+double? parseRirInput(String input) {
+  final text = _normalizedNumber(input);
+  if (text == null) return null;
+  if (!_rirPattern.hasMatch(text)) {
+    throw FormatException('Ungültiger RIR: $input');
   }
-  final value = int.parse(text);
+  final value = double.parse(text);
   if (value > maxRir) {
     throw FormatException('RIR liegt über $maxRir: $input');
   }

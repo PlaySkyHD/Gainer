@@ -20,18 +20,11 @@ public sealed class GainerStatisticsTools(ITrainingAnalysisQueries analysis, Tim
         "get_workout_summary: warm-ups are excluded unless includeWarmups is true.")]
     public async Task<TrainingTrendsResult> GetTrainingTrends(
         [Description("fourWeeks (4 weeks from Monday), threeMonths (13 weeks), year (12 months) or all (from the " +
-            "month of the first workout or check-in).")] string period = "threeMonths",
+            "month of the first workout or check-in).")] string? period = "threeMonths",
         [Description("Count warm-up sets in sets, repetitions and volume.")] bool includeWarmups = false,
         CancellationToken cancellationToken = default)
     {
-        TrendPeriod parsed = period.Trim().ToLowerInvariant() switch
-        {
-            "fourweeks" => TrendPeriod.FourWeeks,
-            "threemonths" => TrendPeriod.ThreeMonths,
-            "year" => TrendPeriod.Year,
-            "all" => TrendPeriod.All,
-            _ => throw new McpException("period must be fourWeeks, threeMonths, year or all."),
-        };
+        TrendPeriod parsed = McpPeriods.Parse(period, allowAll: true);
         DateOnly today = McpDates.Today(timeProvider);
         TrainingTrendsSnapshot trends = await analysis.TrendsAsync(parsed, includeWarmups, today, McpDates.TimeZone, cancellationToken);
         return new TrainingTrendsResult(

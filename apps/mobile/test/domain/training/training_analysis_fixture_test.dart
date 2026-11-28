@@ -56,6 +56,18 @@ void main() {
     );
   });
 
+  test('RIR mit Nachkommastellen bleibt erhalten', () {
+    final set = LoggedSet.fromJson({'setId': 's', 'rir': 0.25});
+    expect(set.rir, 0.25);
+    expect(set.toJson()['rir'], 0.25);
+  });
+
+  test('Vorzeichen mit typografischem Minus', () {
+    expect(formatSigned(-9.26, suffix: ' %'), '−9,26 %');
+    expect(formatSigned(3), '+3');
+    expect(formatSigned(0), '0');
+  });
+
   test('Zahlen deutsch formatiert', () {
     expect(formatAnalysisNumber(1002.5), '1.002,5');
     expect(formatAnalysisNumber(92.5), '92,5');
@@ -122,6 +134,7 @@ Map<String, Object?> _exerciseJson(ExerciseAnalysis item) => {
         'topWeightKg': session.topWeightKg,
         'topSetMinRepetitions': session.topSetMinRepetitions,
         'topSetMaxRepetitions': session.topSetMaxRepetitions,
+        'bodyweightMissing': session.bodyweightMissing,
       },
   ],
   'bestEstimatedOneRepMaxKg': item.bestEstimatedOneRepMaxKg,
@@ -156,6 +169,7 @@ Map<String, Object?> _exerciseJson(ExerciseAnalysis item) => {
     'repetitionRangeLow': item.recommendation.repetitionRangeLow,
     'repetitionRangeHigh': item.recommendation.repetitionRangeHigh,
     'weightStepKg': item.recommendation.weightStepKg,
+    'weightChangePercent': item.recommendation.weightChangePercent,
     'text': item.recommendation.text(),
   },
 };

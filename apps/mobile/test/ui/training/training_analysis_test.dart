@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_analysis_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 
@@ -107,8 +108,8 @@ void main() {
     expect(find.byType(TrainingAnalysisExerciseScreen), findsOneWidget);
     expect(
       find.text(
-        'Ermüdung oder Leistungsabfall: nächstes Mal 120 kg (−10 %) und nicht '
-        'bis zum Muskelversagen.',
+        'Ermüdung oder Leistungsabfall: nächstes Mal 122,5 kg (−9,26 %) und '
+        'nicht bis zum Muskelversagen.',
       ),
       findsOneWidget,
     );
@@ -122,6 +123,38 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text('Keine Trainings im Zeitraum'), findsOneWidget);
+  });
+
+  testWidgets('nur Aufwärmsätze ergeben keine Übung', (tester) async {
+    await tester.runAsync(() async {
+      final start = analysisNow.subtract(const Duration(days: 2));
+      await harness.seedWorkout(
+        title: 'Warm',
+        start: start,
+        end: start.add(const Duration(hours: 1)),
+        blocks: [
+          WorkoutBlock(
+            workoutExerciseId: 'warm',
+            sourceExerciseId: 'warm-source',
+            exerciseNameSnapshot: 'Curls',
+            exerciseTypeSnapshot: ExerciseKind.strength,
+            sets: const [
+              LoggedSet(
+                setId: 'warm-0',
+                setType: SetType.warmup,
+                weightKg: 10,
+                repetitions: 15,
+              ),
+            ],
+          ),
+        ],
+      );
+      harness.now = analysisNow;
+    });
+    await pumpScreen(tester);
+
+    expect(find.text('Keine Trainings im Zeitraum'), findsOneWidget);
+    expect(find.text('Curls'), findsNothing);
   });
 
   for (final scale in [1.3, 2.0]) {

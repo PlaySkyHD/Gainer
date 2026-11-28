@@ -14,7 +14,7 @@ WorkoutBlock _block(
   String name,
   double kg,
   List<int> reps, {
-  int? rir,
+  double? rir,
   bool warmup = false,
 }) => WorkoutBlock(
   workoutExerciseId: id,
@@ -70,9 +70,9 @@ Future<void> seedAnalysisScenario(TrainingHarness harness) async {
   }
   const deadlift = [
     (22, 140.0, [6, 6, 6], null),
-    (15, 140.0, [5, 5, 5], 1),
-    (8, 140.0, [4, 4, 4], 0),
-    (1, 135.0, [3, 3, 3], 0),
+    (15, 140.0, [5, 5, 5], 1.0),
+    (8, 140.0, [4, 4, 4], 0.0),
+    (1, 135.0, [3, 3, 3], 0.0),
   ];
   for (final (index, (days, kg, reps, rir)) in deadlift.indexed) {
     final start = analysisNow

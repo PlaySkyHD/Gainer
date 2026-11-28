@@ -31,10 +31,13 @@ public enum RecommendationKind
     KeepWeight,
     Deload,
     ChangeStimulus,
-    NoRecommendation,
 }
 
-/// <summary>One workout of an exercise in the period with its recorded working sets (no warm-ups).</summary>
+/// <summary>
+/// One workout of an exercise in the period with its recorded working sets (no warm-ups).
+/// <paramref name="BodyweightMissing"/>: the exercise has a body-weight share but no check-in on or before the
+/// day, so the effective weight is incomplete and the session stays out of trends, status and fatigue.
+/// </summary>
 public sealed record AnalysisSession(
     Guid WorkoutId,
     DateOnly Day,
@@ -46,7 +49,8 @@ public sealed record AnalysisSession(
     int TopSetMaxRepetitions,
     decimal? TopLoggedWeightKg,
     int RatedSets,
-    int ZeroRirSets);
+    int ZeroRirSets,
+    bool BodyweightMissing);
 
 /// <summary>A fatigue signal with its evidence; fields that do not belong to the kind are null.</summary>
 public sealed record FatigueSignal(
@@ -68,7 +72,8 @@ public sealed record TrainingRecommendation(
     int? RepetitionRangeLow = null,
     int? RepetitionRangeHigh = null,
     decimal? WeightStepKg = null,
-    int SessionsSinceBest = 0)
+    int SessionsSinceBest = 0,
+    decimal? WeightChangePercent = null)
 {
     /// <summary>Short German reason with the numbers, worded as in the app.</summary>
     public string Text => TrainingAnalysis.RecommendationText(this);
@@ -91,11 +96,18 @@ public sealed record ExerciseAnalysis(
     decimal WorkingSetsPerWeek,
     ExerciseProgressStatus Status,
     IReadOnlyList<FatigueSignal> FatigueSignals,
-    TrainingRecommendation Recommendation);
+    TrainingRecommendation Recommendation)
+{
+    /// <summary>Sessions with a complete effective weight; they alone decide trends, status and fatigue.</summary>
+    public int TrendSessions => Sessions.Count(item => !item.BodyweightMissing);
+}
 
 /// <summary>Volume and working sets of all exercises in a 7-day bucket from the period start.</summary>
 public sealed record AnalysisWeek(DateOnly Start, bool Complete, decimal VolumeKg, int WorkingSets);
 
+/// <summary>
+/// <paramref name="ExercisesWithFatigue"/> counts eligible exercises (3 or more trend sessions) with a signal.
+/// </summary>
 public sealed record TrainingAnalysisOverall(
     IReadOnlyList<AnalysisWeek> Weeks,
     decimal? WeeklyVolumeChangePercent,
@@ -113,13 +125,15 @@ public sealed record TrainingAnalysisSnapshot(
 /// <summary>
 /// Port of the app's training analysis (<c>TrainingAnalysis.compute</c> in training_analysis.dart); the rules are
 /// in contracts/fixtures/training-analysis.json. Sets, effective weights and the estimated one-rep max follow
-/// <see cref="TrainingStatistics"/>.
+/// <see cref="TrainingStatistics"/>. Percentages are rounded to two decimals before any threshold comparison, so
+/// the decimal and the floating-point port decide identically.
 /// </summary>
 public static class TrainingAnalysis
 {
     private const int MinimumSessions = 3;
     private const int SessionsForChangeStimulus = 4;
     private const long DefaultStepCents = 250;
+    private const long MinimumStepCents = 100;
 
     private static readonly NumberFormatInfo GermanNumbers = new()
     {
@@ -151,8 +165,9 @@ public static class TrainingAnalysis
 
         int days = today.DayNumber - start.DayNumber + 1;
         ExerciseAnalysis[] analyses = collectors.Values
+            .Where(collector => collector.HasSessions)
             .Select(collector => collector.Analyze(days))
-            .OrderByDescending(LastDay)
+            .OrderByDescending(item => item.Sessions[^1].Day)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId)
             .ToArray();
@@ -182,10 +197,6 @@ public static class TrainingAnalysis
         foreach (ExerciseCollector collector in inWorkout) collector.EndWorkout(workout.WorkoutId, day);
     }
 
-    /// <summary>Day of the last session; exercises without a session sort last.</summary>
-    private static DateOnly LastDay(ExerciseAnalysis analysis) =>
-        analysis.Sessions.Count == 0 ? DateOnly.MinValue : analysis.Sessions[^1].Day;
-
     /// <summary>German reason text of a recommendation; the app words it identically.</summary>
     public static string RecommendationText(TrainingRecommendation recommendation)
     {
@@ -204,11 +215,11 @@ public static class TrainingAnalysis
                 $"bis alle Sätze {recommendation.SuggestedRepetitions} Wdh. schaffen.",
             RecommendationKind.Deload => weight is null
                 ? "Ermüdung oder Leistungsabfall: nächstes Mal leichter trainieren oder einen Ruhetag mehr einplanen."
-                : $"Ermüdung oder Leistungsabfall: nächstes Mal {weight} (−10 %) und nicht bis zum Muskelversagen.",
-            RecommendationKind.ChangeStimulus => recommendation.RepetitionRangeHigh is null
+                : $"Ermüdung oder Leistungsabfall: nächstes Mal {weight} ({SignedPercent(recommendation.WeightChangePercent)}) " +
+                  "und nicht bis zum Muskelversagen.",
+            _ => recommendation.RepetitionRangeHigh is null
                 ? $"Seit {recommendation.SessionsSinceBest} Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln."
                 : $"Oberes Ende von {range} erreicht: schwerere Variante wählen oder Unterstützung verringern.",
-            _ => "Noch keine Arbeitssätze im Zeitraum: keine Empfehlung.",
         };
     }
 
@@ -216,12 +227,28 @@ public static class TrainingAnalysis
     public static string FormatNumber(decimal value) =>
         decimal.Round(value, 2, MidpointRounding.AwayFromZero).ToString("#,##0.##", GermanNumbers);
 
+    /// <summary>Percentage with sign and Unicode minus, e.g. "−9,26 %".</summary>
+    private static string SignedPercent(decimal? value)
+    {
+        decimal percent = value ?? 0m;
+        string sign = percent switch
+        {
+            < 0m => "−",
+            > 0m => "+",
+            _ => string.Empty,
+        };
+        return $"{sign}{FormatNumber(Math.Abs(percent))} %";
+    }
+
     private static string Kg(decimal value) => $"{FormatNumber(value)} kg";
 
     private static long Cents(decimal value) => (long)decimal.Round(value * 100m, 0, MidpointRounding.AwayFromZero);
 
+    /// <summary>Change in percent, rounded to two decimals (away from zero) before any comparison.</summary>
     private static decimal? Percent(decimal? from, decimal? to) =>
-        from is { } first && to is { } last && first != 0m ? (last - first) / first * 100m : null;
+        from is { } first && to is { } last && first != 0m
+            ? decimal.Round((last - first) / first * 100m, 2, MidpointRounding.AwayFromZero)
+            : null;
 
     /// <summary>Collects the sessions of one exercise and analyzes them.</summary>
     private sealed class ExerciseCollector(Guid exerciseId)
@@ -229,10 +256,13 @@ public static class TrainingAnalysis
         private readonly List<AnalysisSession> sessions = [];
         private readonly SortedSet<long> loggedCents = [];
         private readonly List<WorkingSet> current = [];
+        private bool currentBodyweightMissing;
 
         public string Name { get; private set; } = string.Empty;
 
         public ExerciseType Type { get; private set; }
+
+        public bool HasSessions => sessions.Count > 0;
 
         public void AddBlock(TrainingBlockInput block, ExerciseFactorInput? factor, decimal? bodyweightKg)
         {
@@ -240,6 +270,7 @@ public static class TrainingAnalysis
             Type = block.ExerciseType;
             decimal bodyweightFactor = factor?.BodyweightFactor ?? ExerciseFactors.DefaultBodyweightFactor(block.ExerciseType);
             decimal weightFactor = factor?.WeightFactor ?? 1m;
+            int before = current.Count;
             foreach (TrainingSetInput set in block.Sets)
             {
                 if (set.SetType == WorkoutSetType.Warmup || !TrainingStatistics.IsRecorded(set, block.ExerciseType)) continue;
@@ -248,6 +279,8 @@ public static class TrainingAnalysis
                 current.Add(new WorkingSet(effective, set.Repetitions!.Value, set.WeightKg, set.Rir));
                 if (set.WeightKg is { } logged) loggedCents.Add(Cents(logged));
             }
+            // As TrainingStatistics.Block: a body-weight share without check-in leaves the effective weight incomplete.
+            if (bodyweightKg is null && bodyweightFactor > 0m && current.Count > before) currentBodyweightMissing = true;
         }
 
         public void EndWorkout(Guid workoutId, DateOnly day)
@@ -266,30 +299,32 @@ public static class TrainingAnalysis
                 top.Max(set => set.Repetitions),
                 TrainingStatistics.MaxOrNull(top.Select(set => set.LoggedWeightKg)),
                 current.Count(set => set.Rir is not null),
-                current.Count(set => set.Rir is <= 0m)));
+                current.Count(set => set.Rir is <= 0m),
+                currentBodyweightMissing));
             current.Clear();
+            currentBodyweightMissing = false;
         }
 
         public ExerciseAnalysis Analyze(int days)
         {
             decimal weeks = days / 7m;
-            int count = sessions.Count;
-            Thirds e1rm = Thirds.Of(sessions.Select(item => item.EstimatedOneRepMaxKg).ToArray());
-            Thirds topWeight = Thirds.Of(sessions.Select(item => item.TopWeightKg).ToArray());
-            Thirds reps = Thirds.Of(sessions.Select(item => (decimal)item.TopSetMaxRepetitions).ToArray());
-            Thirds volume = Thirds.Of(sessions.Select(item => item.VolumeKg).ToArray());
-            int sinceBest = SessionsSinceBest();
+            List<AnalysisSession> trend = sessions.Where(item => !item.BodyweightMissing).ToList();
+            Thirds e1rm = Thirds.Of(trend.Select(item => item.EstimatedOneRepMaxKg).ToArray());
+            Thirds topWeight = Thirds.Of(trend.Select(item => item.TopWeightKg).ToArray());
+            Thirds reps = Thirds.Of(trend.Select(item => (decimal)item.TopSetMaxRepetitions).ToArray());
+            Thirds volume = Thirds.Of(trend.Select(item => item.VolumeKg).ToArray());
+            int sinceBest = SessionsSinceBest(trend);
             decimal? e1rmChange = Percent(e1rm.First, e1rm.Last);
-            ExerciseProgressStatus status = StatusOf(count, e1rmChange, sinceBest);
-            List<FatigueSignal> fatigue = Fatigue.Of(sessions);
+            ExerciseProgressStatus status = StatusOf(trend.Count, e1rmChange, sinceBest);
+            List<FatigueSignal> fatigue = Fatigue.Of(trend);
             TrainingRecommendation recommendation = Recommendations.Of(
-                sessions, Type, status, fatigue.Count > 0, sinceBest, StepCents());
+                sessions[^1], Type, status, fatigue.Count > 0, sinceBest, StepCents());
             return new ExerciseAnalysis(
                 exerciseId,
                 Name,
                 Type,
                 sessions,
-                count == 0 ? null : sessions.Max(item => item.EstimatedOneRepMaxKg),
+                trend.Count == 0 ? null : trend.Max(item => item.EstimatedOneRepMaxKg),
                 sinceBest,
                 e1rm.First,
                 e1rm.Last,
@@ -304,12 +339,12 @@ public static class TrainingAnalysis
                 recommendation);
         }
 
-        /// <summary>Sessions after the first one that reached the period's best estimated one-rep max.</summary>
-        private int SessionsSinceBest()
+        /// <summary>Sessions after the first one that reached the best estimated one-rep max.</summary>
+        private static int SessionsSinceBest(List<AnalysisSession> trend)
         {
-            if (sessions.Count == 0) return 0;
-            decimal best = sessions.Max(item => item.EstimatedOneRepMaxKg);
-            return sessions.Count - 1 - sessions.FindIndex(item => item.EstimatedOneRepMaxKg == best);
+            if (trend.Count == 0) return 0;
+            decimal best = trend.Max(item => item.EstimatedOneRepMaxKg);
+            return trend.Count - 1 - trend.FindIndex(item => item.EstimatedOneRepMaxKg == best);
         }
 
         private static ExerciseProgressStatus StatusOf(int count, decimal? e1rmChange, int sinceBest)
@@ -322,15 +357,19 @@ public static class TrainingAnalysis
                 : ExerciseProgressStatus.Stagnating;
         }
 
-        /// <summary>Smallest positive difference of the logged weights in the period, at most 2.5 kg; 2.5 kg without one.</summary>
+        /// <summary>
+        /// Smallest difference of at least 1 kg between logged weights in the period (smaller gaps are typos),
+        /// at most 2.5 kg; 2.5 kg without one.
+        /// </summary>
         private long StepCents()
         {
+            long[] weights = loggedCents.ToArray();
             long step = DefaultStepCents;
-            long? previous = null;
-            foreach (long cents in loggedCents)
+            for (int i = 0; i < weights.Length; i++)
             {
-                if (previous is { } before && cents - before < step) step = cents - before;
-                previous = cents;
+                // Sorted ascending: the first weight at least 1 kg above gives the smallest valid gap from this one.
+                long next = Array.Find(weights, cents => cents - weights[i] >= MinimumStepCents);
+                if (next > 0 && next - weights[i] < step) step = next - weights[i];
             }
             return step;
         }
@@ -410,22 +449,21 @@ public static class TrainingAnalysis
     private static class Recommendations
     {
         public static TrainingRecommendation Of(
-            List<AnalysisSession> sessions,
+            AnalysisSession last,
             ExerciseType type,
             ExerciseProgressStatus status,
             bool fatigued,
             int sinceBest,
             long stepCents)
         {
-            if (sessions.Count == 0) return new TrainingRecommendation(RecommendationKind.NoRecommendation);
-            AnalysisSession last = sessions[^1];
             bool weighted = type is ExerciseType.Strength or ExerciseType.BodyweightLoaded;
             decimal? step = weighted ? stepCents / 100m : null;
             decimal? logged = weighted ? last.TopLoggedWeightKg : null;
             if (fatigued || status == ExerciseProgressStatus.Regressing)
             {
-                return new TrainingRecommendation(RecommendationKind.Deload, DeloadWeight(logged, stepCents),
-                    WeightStepKg: step, SessionsSinceBest: sinceBest);
+                decimal? deload = DeloadWeight(logged, stepCents);
+                return new TrainingRecommendation(RecommendationKind.Deload, deload,
+                    WeightStepKg: step, SessionsSinceBest: sinceBest, WeightChangePercent: Percent(logged, deload));
             }
             if (status == ExerciseProgressStatus.Stagnating && sinceBest >= SessionsForChangeStimulus)
             {
@@ -472,11 +510,11 @@ public static class TrainingAnalysis
             return new TrainingRecommendation(kind, weight, target, low, high, step, sinceBest);
         }
 
-        /// <summary>90 % of the logged weight, rounded down to the step; null without a positive result.</summary>
+        /// <summary>90 % of the logged weight rounded to the nearest step (half up); null without a positive result.</summary>
         private static decimal? DeloadWeight(decimal? logged, long stepCents)
         {
             if (logged is not { } weight) return null;
-            long target = Cents(weight) * 9 / (10 * stepCents) * stepCents;
+            long target = (Cents(weight) * 9 * 2 + 10 * stepCents) / (20 * stepCents) * stepCents;
             return target > 0 ? target / 100m : null;
         }
     }
@@ -501,14 +539,14 @@ public static class TrainingAnalysis
                 .ToArray();
             decimal[] complete = weeks.Where(item => item.Complete).Select(item => item.VolumeKg).ToArray();
             Thirds thirds = Thirds.Of(complete);
-            int eligible = analyses.Count(item => item.Sessions.Count >= MinimumSessions);
-            int fatigued = analyses.Count(item => item.FatigueSignals.Count > 0);
+            ExerciseAnalysis[] eligible = analyses.Where(item => item.TrendSessions >= MinimumSessions).ToArray();
+            int fatigued = eligible.Count(item => item.FatigueSignals.Count > 0);
             return new TrainingAnalysisOverall(
                 weeks,
                 Percent(thirds.First, thirds.Last),
                 fatigued,
-                eligible,
-                fatigued > 0 && fatigued * 3 >= eligible);
+                eligible.Length,
+                eligible.Length > 0 && fatigued > 0 && fatigued * 3 >= eligible.Length);
         }
     }
 }

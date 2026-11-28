@@ -2,15 +2,15 @@
   "rules": [
     "Eingabe: beendete, nicht gelöschte Trainings, deren lokaler Starttag (startedAtUtc in timeZone) im Zeitraum liegt. Zeitraum wie training-trends.json: fourWeeks ab Montag der Woche von today minus 3 Wochen, threeMonths minus 12 Wochen, year ab dem Monatsersten 11 Monate vor dem Monat von today; bis today. all ist nicht erlaubt.",
     "Arbeitssätze: alle Sätze außer Aufwärmsätzen, die nach training-statistics.json erfasst sind (Kraft und assistiert mit Gewicht und mindestens 1 Wdh., sonst mindestens 1 Wdh.). Effektives Gewicht, Körpergewicht aus Check-ins, Volumen = effektives Gewicht × Wdh. und 1RM nach Epley wie training-statistics.json.",
-    "Einheit (session): ein Training mit mindestens einem Arbeitssatz der Übung; mehrere Blöcke derselben Übung zählen zusammen. Chronologisch nach startedAtUtc, dann workoutId. Name und Typ aus dem letzten Block der Übung im Zeitraum. Übungen mit Blöcken, aber ohne Arbeitssatz erscheinen mit 0 Einheiten.",
+    "Einheit (session): ein Training mit mindestens einem Arbeitssatz der Übung; mehrere Blöcke derselben Übung zählen zusammen. Chronologisch nach startedAtUtc, dann workoutId. Name und Typ aus dem letzten Block der Übung im Zeitraum. Übungen ohne Einheit (nur Aufwärm- oder unvollständige Sätze) fehlen. bodyweightMissing: Die Übung hat einen Körpergewichtsanteil, aber es gibt keinen Check-in am oder vor dem Tag (wie training-statistics.json); solche Einheiten erscheinen und zählen für Volumen, aber nicht für Trends, Bestwert, Status und Ermüdung (Trend-Einheiten).",
     "Je Einheit: estimatedOneRepMaxKg = höchstes 1RM eines Arbeitssatzes; topWeightKg = höchstes effektives Gewicht; Topsätze = Arbeitssätze mit diesem Gewicht (auf Cent gerundet verglichen); topSetMin/MaxRepetitions = kleinste/größte Wdh. der Topsätze; das eingetragene Gewicht der Topsätze (größtes) ist die Grundlage der Gewichtsvorschläge.",
-    "Trends: k = max(1, Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe / (Tage von start bis today inklusive / 7).",
-    "Status: insufficientData unter 3 Einheiten oder ohne 1RM-Änderung; regressing bei Änderung ≤ −2,5 %; progressing bei Änderung ≥ +2,5 % und weniger als 3 Einheiten seit dem Bestwert; sonst stagnating. sessionsSinceBest = Einheiten nach der ersten Einheit mit dem höchsten 1RM des Zeitraums.",
+    "Trends über die Trend-Einheiten: k = max(1, Trend-Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, auf 2 Nachkommastellen (Hälfte weg von 0) gerundet, bevor sie mit einer Schwelle verglichen wird; null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe / (Tage von start bis today inklusive / 7).",
+    "Status: insufficientData unter 3 Trend-Einheiten oder ohne 1RM-Änderung; regressing bei Änderung ≤ −2,5 %; progressing bei Änderung ≥ +2,5 % und weniger als 3 Einheiten seit dem Bestwert; sonst stagnating. sessionsSinceBest = Einheiten nach der ersten Einheit mit dem höchsten 1RM des Zeitraums.",
     "Ermüdung: decliningRepetitions, wenn in den letzten 3 Einheiten das Topgewicht nicht steigt und die größte Topsatz-Wdh. zweimal sinkt; failureOnMostSets, wenn in den letzten 2 Einheiten je mindestens 2 Arbeitssätze ein RIR haben und mehr als die Hälfte davon RIR 0; volumeAndStrengthDrop ab 3 Einheiten, wenn die letzte gegenüber dem Mittel der bis zu 3 Einheiten davor mindestens 20 % Volumen und 5 % 1RM verliert.",
-    "Empfehlung (letzte Einheit): ohne Einheit noRecommendation. Ermüdungssignal oder regressing: deload mit 90 % des eingetragenen Gewichts, auf die Stufe abgerundet. stagnating mit mindestens 4 Einheiten seit dem Bestwert: changeStimulus. Sonst doppelte Progression im Bereich nach der größten Topsatz-Wdh.: bis 5 → 3–5, bis 12 → 6–12, darüber 13–20. Erreichen alle Topsätze das obere Ende: increaseWeight um die Stufe mit dem unteren Ende als Wdh. (Kraft, Körpergewicht mit Zusatzgewicht), bei Körpergewicht ohne Zusatz und assistiert changeStimulus mit Bereich. Liegt ein Topsatz unter dem unteren Ende: keepWeight mit dem unteren Ende. Sonst increaseReps auf kleinste Topsatz-Wdh. + 1.",
-    "Stufe (weightStepKg, nur Kraft und Körpergewicht mit Zusatzgewicht): kleinster positiver Abstand der eingetragenen Gewichte aller Arbeitssätze der Übung im Zeitraum, höchstens 2,5 kg; ohne Abstand 2,5 kg. Gewichte werden in Cent gerechnet.",
-    "Gesamt: 7-Tage-Abschnitte ab start (der letzte enthält today; complete, wenn er vor oder mit today endet) mit Volumen und Arbeitssätzen aller Übungen. weeklyVolumeChangePercent wie Trends über die vollständigen Abschnitte. eligibleExercises = Übungen mit mindestens 3 Einheiten; fatigued, wenn mindestens eine Übung ein Signal hat und diese mindestens ein Drittel der eligibleExercises sind.",
-    "Reihenfolge: letzte Einheit zuerst, Übungen ohne Einheit am Ende, dann Name (ordinal). Zahlen werden auf 2 Nachkommastellen (Hälfte aufrunden) verglichen; null muss null sein. text ist der deutsche Begründungstext der Empfehlung und muss exakt gleich sein."
+    "Empfehlung (letzte Einheit): Ermüdungssignal oder regressing: deload mit 90 % des eingetragenen Gewichts, auf das nächste Vielfache der Stufe gerundet (Hälfte aufwärts, in Cent ganzzahlig); weightChangePercent ist die tatsächliche Änderung und steht im Text. stagnating mit mindestens 4 Einheiten seit dem Bestwert: changeStimulus. Sonst doppelte Progression im Bereich nach der größten Topsatz-Wdh.: bis 5 → 3–5, bis 12 → 6–12, darüber 13–20. Erreichen alle Topsätze das obere Ende: increaseWeight um die Stufe mit dem unteren Ende als Wdh. (Kraft, Körpergewicht mit Zusatzgewicht), bei Körpergewicht ohne Zusatz und assistiert changeStimulus mit Bereich. Liegt ein Topsatz unter dem unteren Ende: keepWeight mit dem unteren Ende. Sonst increaseReps auf kleinste Topsatz-Wdh. + 1.",
+    "Stufe (weightStepKg, nur Kraft und Körpergewicht mit Zusatzgewicht): kleinster Abstand von mindestens 1 kg zwischen den eingetragenen Gewichten aller Arbeitssätze der Übung im Zeitraum (kleinere Abstände gelten als Tippfehler), höchstens 2,5 kg; ohne Abstand 2,5 kg. Gewichte werden in Cent gerechnet.",
+    "Gesamt: 7-Tage-Abschnitte ab start (der letzte enthält today; complete, wenn er vor oder mit today endet) mit Volumen und Arbeitssätzen aller Übungen. weeklyVolumeChangePercent wie Trends über die vollständigen Abschnitte. eligibleExercises = Übungen mit mindestens 3 Trend-Einheiten; exercisesWithFatigue = davon die mit Signal; fatigued, wenn eligibleExercises > 0, exercisesWithFatigue > 0 und exercisesWithFatigue × 3 ≥ eligibleExercises.",
+    "Reihenfolge: letzte Einheit zuerst, dann Name (ordinal). Zahlen werden auf 2 Nachkommastellen (Hälfte aufrunden) verglichen; null muss null sein. text ist der deutsche Begründungstext der Empfehlung und muss exakt gleich sein."
   ],
   "cases": [
     {
@@ -393,7 +393,8 @@
                 "estimatedOneRepMaxKg": 101.33,
                 "topWeightKg": 80,
                 "topSetMinRepetitions": 8,
-                "topSetMaxRepetitions": 8
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "w2",
@@ -403,7 +404,8 @@
                 "estimatedOneRepMaxKg": 104.5,
                 "topWeightKg": 82.5,
                 "topSetMinRepetitions": 8,
-                "topSetMaxRepetitions": 8
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "w3",
@@ -413,7 +415,8 @@
                 "estimatedOneRepMaxKg": 107.67,
                 "topWeightKg": 85,
                 "topSetMinRepetitions": 7,
-                "topSetMaxRepetitions": 8
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "w4",
@@ -423,7 +426,8 @@
                 "estimatedOneRepMaxKg": 113.33,
                 "topWeightKg": 85,
                 "topSetMinRepetitions": 9,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "w5",
@@ -433,7 +437,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 87.5,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "w6",
@@ -443,7 +448,8 @@
                 "estimatedOneRepMaxKg": 126.0,
                 "topWeightKg": 90,
                 "topSetMinRepetitions": 12,
-                "topSetMaxRepetitions": 12
+                "topSetMaxRepetitions": 12,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 126.0,
@@ -464,34 +470,8 @@
               "repetitionRangeLow": 6,
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
+              "weightChangePercent": null,
               "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 92,5 kg mit 6 Wdh."
-            }
-          },
-          {
-            "exerciseId": "curl",
-            "name": "Bizepscurls",
-            "exerciseType": "strength",
-            "status": "insufficientData",
-            "sessions": [],
-            "bestEstimatedOneRepMaxKg": null,
-            "sessionsSinceBest": 0,
-            "estimatedOneRepMaxFirstKg": null,
-            "estimatedOneRepMaxLastKg": null,
-            "estimatedOneRepMaxChangePercent": null,
-            "topWeightChangePercent": null,
-            "topRepetitionsChange": null,
-            "volumeChangePercent": null,
-            "volumePerWeekKg": 0,
-            "workingSetsPerWeek": 0,
-            "fatigueSignals": [],
-            "recommendation": {
-              "kind": "noRecommendation",
-              "suggestedWeightKg": null,
-              "suggestedRepetitions": null,
-              "repetitionRangeLow": null,
-              "repetitionRangeHigh": null,
-              "weightStepKg": null,
-              "text": "Noch keine Arbeitssätze im Zeitraum: keine Empfehlung."
             }
           }
         ],
@@ -1004,7 +984,8 @@
                 "estimatedOneRepMaxKg": 80.0,
                 "topWeightKg": 60,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "r1",
@@ -1014,7 +995,8 @@
                 "estimatedOneRepMaxKg": 80.0,
                 "topWeightKg": 60,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "r2",
@@ -1024,7 +1006,8 @@
                 "estimatedOneRepMaxKg": 82.0,
                 "topWeightKg": 60,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 11
+                "topSetMaxRepetitions": 11,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "r3",
@@ -1034,7 +1017,8 @@
                 "estimatedOneRepMaxKg": 80.0,
                 "topWeightKg": 60,
                 "topSetMinRepetitions": 8,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 82.0,
@@ -1055,6 +1039,7 @@
               "repetitionRangeLow": 6,
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
+              "weightChangePercent": null,
               "text": "Im Bereich 6–12 Wdh.: 60 kg halten und auf 9 Wdh. je Satz steigern."
             }
           },
@@ -1072,7 +1057,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s1",
@@ -1082,7 +1068,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s2",
@@ -1092,7 +1079,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s3",
@@ -1102,7 +1090,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s4",
@@ -1112,7 +1101,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s5",
@@ -1122,7 +1112,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "s6",
@@ -1132,7 +1123,8 @@
                 "estimatedOneRepMaxKg": 116.67,
                 "topWeightKg": 100,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 116.67,
@@ -1153,6 +1145,7 @@
               "repetitionRangeLow": null,
               "repetitionRangeHigh": null,
               "weightStepKg": 2.5,
+              "weightChangePercent": null,
               "text": "Seit 6 Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln."
             }
           }
@@ -1426,7 +1419,8 @@
                 "estimatedOneRepMaxKg": 168.0,
                 "topWeightKg": 140,
                 "topSetMinRepetitions": 6,
-                "topSetMaxRepetitions": 6
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "d1",
@@ -1436,7 +1430,8 @@
                 "estimatedOneRepMaxKg": 163.33,
                 "topWeightKg": 140,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 5
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "d2",
@@ -1446,7 +1441,8 @@
                 "estimatedOneRepMaxKg": 158.67,
                 "topWeightKg": 140,
                 "topSetMinRepetitions": 4,
-                "topSetMaxRepetitions": 4
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "d3",
@@ -1456,7 +1452,8 @@
                 "estimatedOneRepMaxKg": 148.5,
                 "topWeightKg": 135,
                 "topSetMinRepetitions": 3,
-                "topSetMaxRepetitions": 3
+                "topSetMaxRepetitions": 3,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 168.0,
@@ -1506,12 +1503,13 @@
             ],
             "recommendation": {
               "kind": "deload",
-              "suggestedWeightKg": 120,
+              "suggestedWeightKg": 122.5,
               "suggestedRepetitions": null,
               "repetitionRangeLow": null,
               "repetitionRangeHigh": null,
               "weightStepKg": 2.5,
-              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 120 kg (−10 %) und nicht bis zum Muskelversagen."
+              "weightChangePercent": -9.26,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 122,5 kg (−9,26 %) und nicht bis zum Muskelversagen."
             }
           }
         ],
@@ -1837,7 +1835,8 @@
                 "estimatedOneRepMaxKg": 101.33,
                 "topWeightKg": 80,
                 "topSetMinRepetitions": 8,
-                "topSetMaxRepetitions": 8
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "p1",
@@ -1847,7 +1846,8 @@
                 "estimatedOneRepMaxKg": 104.0,
                 "topWeightKg": 80,
                 "topSetMinRepetitions": 8,
-                "topSetMaxRepetitions": 9
+                "topSetMaxRepetitions": 9,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "p2",
@@ -1857,7 +1857,8 @@
                 "estimatedOneRepMaxKg": 106.67,
                 "topWeightKg": 80,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 106.67,
@@ -1878,6 +1879,7 @@
               "repetitionRangeLow": 6,
               "repetitionRangeHigh": 12,
               "weightStepKg": null,
+              "weightChangePercent": null,
               "text": "Im Bereich 6–12 Wdh.: auf 11 Wdh. je Satz steigern."
             }
           },
@@ -1895,7 +1897,8 @@
                 "estimatedOneRepMaxKg": 120.0,
                 "topWeightKg": 90,
                 "topSetMinRepetitions": 10,
-                "topSetMaxRepetitions": 10
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
               },
               {
                 "workoutId": "x1",
@@ -1905,7 +1908,8 @@
                 "estimatedOneRepMaxKg": 128.8,
                 "topWeightKg": 92,
                 "topSetMinRepetitions": 12,
-                "topSetMaxRepetitions": 12
+                "topSetMaxRepetitions": 12,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 128.8,
@@ -1926,6 +1930,7 @@
               "repetitionRangeLow": 6,
               "repetitionRangeHigh": 12,
               "weightStepKg": 2,
+              "weightChangePercent": null,
               "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 14 kg mit 6 Wdh."
             }
           },
@@ -1943,7 +1948,8 @@
                 "estimatedOneRepMaxKg": 50.67,
                 "topWeightKg": 40,
                 "topSetMinRepetitions": 5,
-                "topSetMaxRepetitions": 8
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 50.67,
@@ -1964,6 +1970,7 @@
               "repetitionRangeLow": 6,
               "repetitionRangeHigh": 12,
               "weightStepKg": 2.5,
+              "weightChangePercent": null,
               "text": "Unter 6 Wdh. im Bereich 6–12 Wdh.: 40 kg halten, bis alle Sätze 6 Wdh. schaffen."
             }
           },
@@ -1981,7 +1988,8 @@
                 "estimatedOneRepMaxKg": 83.33,
                 "topWeightKg": 50,
                 "topSetMinRepetitions": 20,
-                "topSetMaxRepetitions": 20
+                "topSetMaxRepetitions": 20,
+                "bodyweightMissing": false
               }
             ],
             "bestEstimatedOneRepMaxKg": 83.33,
@@ -2002,6 +2010,7 @@
               "repetitionRangeLow": 13,
               "repetitionRangeHigh": 20,
               "weightStepKg": null,
+              "weightChangePercent": null,
               "text": "Oberes Ende von 13–20 Wdh. erreicht: schwerere Variante wählen oder Unterstützung verringern."
             }
           }
@@ -2295,6 +2304,1082 @@
               "complete": true,
               "volumeKg": 0,
               "workingSets": 0
+            },
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 0,
+              "workingSets": 0
+            }
+          ],
+          "weeklyVolumeChangePercent": null,
+          "exercisesWithFatigue": 0,
+          "eligibleExercises": 1,
+          "fatigued": false
+        }
+      }
+    },
+    {
+      "name": "schwellen-stufe-und-gesamt",
+      "description": "1RM-Änderung genau +2,5 % (steigt) und genau −2,5 % (sinkt, Deload); ein Tippfehler 62,6 kg verkleinert die Stufe nicht (Abstände unter 1 kg zählen nicht); Butterfly mit RIR 0 in nur zwei Einheiten meldet ein Signal, zählt aber nicht für die Ermüdung gesamt.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exercises": [
+        {
+          "id": "up",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "down",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "typo",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "fly",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "t0",
+          "title": "t0",
+          "startedAtUtc": "2026-11-03T17:00:00Z",
+          "endedAtUtc": "2026-11-03T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "t0-up",
+              "sourceExerciseId": "up",
+              "exerciseNameSnapshot": "Beinpresse",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "t0-up-0",
+                  "setType": "normal",
+                  "weightKg": 120,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t0-up-1",
+                  "setType": "normal",
+                  "weightKg": 120,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t0-up-2",
+                  "setType": "normal",
+                  "weightKg": 120,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "t1",
+          "title": "t1",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "t1-up",
+              "sourceExerciseId": "up",
+              "exerciseNameSnapshot": "Beinpresse",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "t1-up-0",
+                  "setType": "normal",
+                  "weightKg": 121,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t1-up-1",
+                  "setType": "normal",
+                  "weightKg": 121,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t1-up-2",
+                  "setType": "normal",
+                  "weightKg": 121,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "t2",
+          "title": "t2",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "t2-up",
+              "sourceExerciseId": "up",
+              "exerciseNameSnapshot": "Beinpresse",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "t2-up-0",
+                  "setType": "normal",
+                  "weightKg": 123,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t2-up-1",
+                  "setType": "normal",
+                  "weightKg": 123,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "t2-up-2",
+                  "setType": "normal",
+                  "weightKg": 123,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "g0",
+          "title": "g0",
+          "startedAtUtc": "2026-11-04T17:00:00Z",
+          "endedAtUtc": "2026-11-04T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "g0-down",
+              "sourceExerciseId": "down",
+              "exerciseNameSnapshot": "Hackenschmidt",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "g0-down-0",
+                  "setType": "normal",
+                  "weightKg": 200,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g0-down-1",
+                  "setType": "normal",
+                  "weightKg": 200,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g0-down-2",
+                  "setType": "normal",
+                  "weightKg": 200,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "g1",
+          "title": "g1",
+          "startedAtUtc": "2026-11-11T17:00:00Z",
+          "endedAtUtc": "2026-11-11T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "g1-down",
+              "sourceExerciseId": "down",
+              "exerciseNameSnapshot": "Hackenschmidt",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "g1-down-0",
+                  "setType": "normal",
+                  "weightKg": 198,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g1-down-1",
+                  "setType": "normal",
+                  "weightKg": 198,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g1-down-2",
+                  "setType": "normal",
+                  "weightKg": 198,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "g2",
+          "title": "g2",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "g2-down",
+              "sourceExerciseId": "down",
+              "exerciseNameSnapshot": "Hackenschmidt",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "g2-down-0",
+                  "setType": "normal",
+                  "weightKg": 195,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g2-down-1",
+                  "setType": "normal",
+                  "weightKg": 195,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "g2-down-2",
+                  "setType": "normal",
+                  "weightKg": 195,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "c0",
+          "title": "c0",
+          "startedAtUtc": "2026-11-05T17:00:00Z",
+          "endedAtUtc": "2026-11-05T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "c0-typo",
+              "sourceExerciseId": "typo",
+              "exerciseNameSnapshot": "Rudern Kabel",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "c0-typo-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "c0-typo-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "c0-typo-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "c1",
+          "title": "c1",
+          "startedAtUtc": "2026-11-12T17:00:00Z",
+          "endedAtUtc": "2026-11-12T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "c1-typo",
+              "sourceExerciseId": "typo",
+              "exerciseNameSnapshot": "Rudern Kabel",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "c1-typo-0",
+                  "setType": "normal",
+                  "weightKg": 62.6,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "c1-typo-1",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "c1-typo-2",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "c2",
+          "title": "c2",
+          "startedAtUtc": "2026-11-19T17:00:00Z",
+          "endedAtUtc": "2026-11-19T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "c2-typo",
+              "sourceExerciseId": "typo",
+              "exerciseNameSnapshot": "Rudern Kabel",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "c2-typo-0",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 12
+                },
+                {
+                  "setId": "c2-typo-1",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 12
+                },
+                {
+                  "setId": "c2-typo-2",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "f0",
+          "title": "f0",
+          "startedAtUtc": "2026-11-20T17:00:00Z",
+          "endedAtUtc": "2026-11-20T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "f0-fly",
+              "sourceExerciseId": "fly",
+              "exerciseNameSnapshot": "Butterfly",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "f0-fly-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "f0-fly-1",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "f0-fly-2",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "f1",
+          "title": "f1",
+          "startedAtUtc": "2026-11-23T17:00:00Z",
+          "endedAtUtc": "2026-11-23T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "f1-fly",
+              "sourceExerciseId": "fly",
+              "exerciseNameSnapshot": "Butterfly",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "f1-fly-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "f1-fly-1",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "f1-fly-2",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-11-02",
+        "exercises": [
+          {
+            "exerciseId": "fly",
+            "name": "Butterfly",
+            "exerciseType": "strength",
+            "status": "insufficientData",
+            "sessions": [
+              {
+                "workoutId": "f0",
+                "day": "2026-11-20",
+                "workingSets": 3,
+                "volumeKg": 1200,
+                "estimatedOneRepMaxKg": 63.33,
+                "topWeightKg": 50,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "f1",
+                "day": "2026-11-23",
+                "workingSets": 3,
+                "volumeKg": 1200,
+                "estimatedOneRepMaxKg": 63.33,
+                "topWeightKg": 50,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 63.33,
+            "sessionsSinceBest": 1,
+            "estimatedOneRepMaxFirstKg": 63.33,
+            "estimatedOneRepMaxLastKg": 63.33,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0,
+            "volumePerWeekKg": 700.0,
+            "workingSetsPerWeek": 1.75,
+            "fatigueSignals": [
+              {
+                "kind": "failureOnMostSets",
+                "sessions": 2,
+                "fromRepetitions": null,
+                "toRepetitions": null,
+                "weightKg": null,
+                "zeroRirSets": 3,
+                "ratedSets": 3,
+                "volumeChangePercent": null,
+                "estimatedOneRepMaxChangePercent": null
+              }
+            ],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 45,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -10.0,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 45 kg (−10 %) und nicht bis zum Muskelversagen."
+            }
+          },
+          {
+            "exerciseId": "typo",
+            "name": "Rudern Kabel",
+            "exerciseType": "strength",
+            "status": "progressing",
+            "sessions": [
+              {
+                "workoutId": "c0",
+                "day": "2026-11-05",
+                "workingSets": 3,
+                "volumeKg": 1800,
+                "estimatedOneRepMaxKg": 80.0,
+                "topWeightKg": 60,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "c1",
+                "day": "2026-11-12",
+                "workingSets": 3,
+                "volumeKg": 1876.0,
+                "estimatedOneRepMaxKg": 83.47,
+                "topWeightKg": 62.6,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "c2",
+                "day": "2026-11-19",
+                "workingSets": 3,
+                "volumeKg": 2250.0,
+                "estimatedOneRepMaxKg": 87.5,
+                "topWeightKg": 62.5,
+                "topSetMinRepetitions": 12,
+                "topSetMaxRepetitions": 12,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 87.5,
+            "sessionsSinceBest": 0,
+            "estimatedOneRepMaxFirstKg": 80.0,
+            "estimatedOneRepMaxLastKg": 87.5,
+            "estimatedOneRepMaxChangePercent": 9.38,
+            "topWeightChangePercent": 4.17,
+            "topRepetitionsChange": 2,
+            "volumeChangePercent": 25.0,
+            "volumePerWeekKg": 1728.42,
+            "workingSetsPerWeek": 2.63,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "increaseWeight",
+              "suggestedWeightKg": 65.0,
+              "suggestedRepetitions": 6,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "text": "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 65 kg mit 6 Wdh."
+            }
+          },
+          {
+            "exerciseId": "down",
+            "name": "Hackenschmidt",
+            "exerciseType": "strength",
+            "status": "regressing",
+            "sessions": [
+              {
+                "workoutId": "g0",
+                "day": "2026-11-04",
+                "workingSets": 3,
+                "volumeKg": 4800,
+                "estimatedOneRepMaxKg": 253.33,
+                "topWeightKg": 200,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "g1",
+                "day": "2026-11-11",
+                "workingSets": 3,
+                "volumeKg": 4752,
+                "estimatedOneRepMaxKg": 250.8,
+                "topWeightKg": 198,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "g2",
+                "day": "2026-11-18",
+                "workingSets": 3,
+                "volumeKg": 4680,
+                "estimatedOneRepMaxKg": 247.0,
+                "topWeightKg": 195,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 253.33,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 253.33,
+            "estimatedOneRepMaxLastKg": 247.0,
+            "estimatedOneRepMaxChangePercent": -2.5,
+            "topWeightChangePercent": -2.5,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": -2.5,
+            "volumePerWeekKg": 4151,
+            "workingSetsPerWeek": 2.63,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 176,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2,
+              "weightChangePercent": -9.74,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 176 kg (−9,74 %) und nicht bis zum Muskelversagen."
+            }
+          },
+          {
+            "exerciseId": "up",
+            "name": "Beinpresse",
+            "exerciseType": "strength",
+            "status": "progressing",
+            "sessions": [
+              {
+                "workoutId": "t0",
+                "day": "2026-11-03",
+                "workingSets": 3,
+                "volumeKg": 2880,
+                "estimatedOneRepMaxKg": 152.0,
+                "topWeightKg": 120,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "t1",
+                "day": "2026-11-10",
+                "workingSets": 3,
+                "volumeKg": 2904,
+                "estimatedOneRepMaxKg": 153.27,
+                "topWeightKg": 121,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "t2",
+                "day": "2026-11-17",
+                "workingSets": 3,
+                "volumeKg": 2952,
+                "estimatedOneRepMaxKg": 155.8,
+                "topWeightKg": 123,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 155.8,
+            "sessionsSinceBest": 0,
+            "estimatedOneRepMaxFirstKg": 152.0,
+            "estimatedOneRepMaxLastKg": 155.8,
+            "estimatedOneRepMaxChangePercent": 2.5,
+            "topWeightChangePercent": 2.5,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 2.5,
+            "volumePerWeekKg": 2548,
+            "workingSetsPerWeek": 2.63,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "increaseReps",
+              "suggestedWeightKg": 123,
+              "suggestedRepetitions": 9,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 1,
+              "weightChangePercent": null,
+              "text": "Im Bereich 6–12 Wdh.: 123 kg halten und auf 9 Wdh. je Satz steigern."
+            }
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 9480,
+              "workingSets": 9
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 9532.0,
+              "workingSets": 9
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 11082.0,
+              "workingSets": 12
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 1200,
+              "workingSets": 3
+            }
+          ],
+          "weeklyVolumeChangePercent": 16.9,
+          "exercisesWithFatigue": 0,
+          "eligibleExercises": 3,
+          "fatigued": false
+        }
+      }
+    },
+    {
+      "name": "koerpergewicht-fehlt",
+      "description": "Dips mit Zusatzgewicht vor dem ersten Check-in: Die zwei Einheiten ohne Körpergewicht erscheinen, zählen aber nicht für Trends und Status; die drei Einheiten danach stagnieren.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "threeMonths",
+      "exercises": [
+        {
+          "id": "wdips",
+          "exerciseType": "bodyweightLoaded"
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-10-10",
+          "weightKg": 80
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "m0",
+          "title": "m0",
+          "startedAtUtc": "2026-10-01T17:00:00Z",
+          "endedAtUtc": "2026-10-01T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "m0-wdips",
+              "sourceExerciseId": "wdips",
+              "exerciseNameSnapshot": "Dips mit Gewicht",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "m0-wdips-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "m0-wdips-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "m0-wdips-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "m1",
+          "title": "m1",
+          "startedAtUtc": "2026-10-05T17:00:00Z",
+          "endedAtUtc": "2026-10-05T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "m1-wdips",
+              "sourceExerciseId": "wdips",
+              "exerciseNameSnapshot": "Dips mit Gewicht",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "m1-wdips-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "m1-wdips-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "m1-wdips-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "k0",
+          "title": "k0",
+          "startedAtUtc": "2026-10-12T17:00:00Z",
+          "endedAtUtc": "2026-10-12T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "k0-wdips",
+              "sourceExerciseId": "wdips",
+              "exerciseNameSnapshot": "Dips mit Gewicht",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "k0-wdips-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k0-wdips-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k0-wdips-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "k1",
+          "title": "k1",
+          "startedAtUtc": "2026-10-19T17:00:00Z",
+          "endedAtUtc": "2026-10-19T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "k1-wdips",
+              "sourceExerciseId": "wdips",
+              "exerciseNameSnapshot": "Dips mit Gewicht",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "k1-wdips-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k1-wdips-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k1-wdips-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "k2",
+          "title": "k2",
+          "startedAtUtc": "2026-10-26T17:00:00Z",
+          "endedAtUtc": "2026-10-26T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "k2-wdips",
+              "sourceExerciseId": "wdips",
+              "exerciseNameSnapshot": "Dips mit Gewicht",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "k2-wdips-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k2-wdips-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "k2-wdips-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-08-31",
+        "exercises": [
+          {
+            "exerciseId": "wdips",
+            "name": "Dips mit Gewicht",
+            "exerciseType": "bodyweightLoaded",
+            "status": "stagnating",
+            "sessions": [
+              {
+                "workoutId": "m0",
+                "day": "2026-10-01",
+                "workingSets": 3,
+                "volumeKg": 300,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 10,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": true
+              },
+              {
+                "workoutId": "m1",
+                "day": "2026-10-05",
+                "workingSets": 3,
+                "volumeKg": 300,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 10,
+                "topSetMinRepetitions": 10,
+                "topSetMaxRepetitions": 10,
+                "bodyweightMissing": true
+              },
+              {
+                "workoutId": "k0",
+                "day": "2026-10-12",
+                "workingSets": 3,
+                "volumeKg": 2160,
+                "estimatedOneRepMaxKg": 114.0,
+                "topWeightKg": 90,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "k1",
+                "day": "2026-10-19",
+                "workingSets": 3,
+                "volumeKg": 2160,
+                "estimatedOneRepMaxKg": 114.0,
+                "topWeightKg": 90,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "k2",
+                "day": "2026-10-26",
+                "workingSets": 3,
+                "volumeKg": 2160,
+                "estimatedOneRepMaxKg": 114.0,
+                "topWeightKg": 90,
+                "topSetMinRepetitions": 8,
+                "topSetMaxRepetitions": 8,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 114.0,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 114.0,
+            "estimatedOneRepMaxLastKg": 114.0,
+            "estimatedOneRepMaxChangePercent": 0,
+            "topWeightChangePercent": 0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0,
+            "volumePerWeekKg": 569.66,
+            "workingSetsPerWeek": 1.21,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "increaseReps",
+              "suggestedWeightKg": 10,
+              "suggestedRepetitions": 9,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "text": "Im Bereich 6–12 Wdh.: 10 kg halten und auf 9 Wdh. je Satz steigern."
+            }
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-08-31",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-07",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-14",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-21",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-28",
+              "complete": true,
+              "volumeKg": 300,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-10-05",
+              "complete": true,
+              "volumeKg": 300,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-10-12",
+              "complete": true,
+              "volumeKg": 2160,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-10-19",
+              "complete": true,
+              "volumeKg": 2160,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-10-26",
+              "complete": true,
+              "volumeKg": 2160,
+              "workingSets": 3
             },
             {
               "start": "2026-11-02",

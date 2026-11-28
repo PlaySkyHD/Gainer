@@ -33,7 +33,6 @@ enum RecommendationKind {
   keepWeight,
   deload,
   changeStimulus,
-  noRecommendation,
 }
 
 /// Zeitraum der Trainingsanalyse; ohne „Alle“, weil die Analyse begrenzt ist.
@@ -46,6 +45,7 @@ const analysisPeriods = [
 const _minimumSessions = 3;
 const _sessionsForChangeStimulus = 4;
 const _defaultStepCents = 250;
+const _minimumStepCents = 100;
 const _trendThresholdPercent = 2.5;
 
 /// Ein Training einer Übung mit ihren Arbeitssätzen (ohne Aufwärmsätze).
@@ -62,6 +62,7 @@ class AnalysisSession {
     required this.topLoggedWeightKg,
     required this.ratedSets,
     required this.zeroRirSets,
+    required this.bodyweightMissing,
   });
 
   final String workoutId;
@@ -79,6 +80,11 @@ class AnalysisSession {
   final double? topLoggedWeightKg;
   final int ratedSets;
   final int zeroRirSets;
+
+  /// Körpergewichtsanteil ohne Check-in am oder vor dem Tag: das effektive
+  /// Gewicht ist unvollständig, die Einheit zählt nicht für Trends, Status
+  /// und Ermüdung.
+  final bool bodyweightMissing;
 }
 
 /// Ermüdungssignal mit Belegen; nicht zur Art passende Felder sind `null`.
@@ -116,6 +122,7 @@ class TrainingRecommendation {
     this.repetitionRangeHigh,
     this.weightStepKg,
     this.sessionsSinceBest = 0,
+    this.weightChangePercent,
   });
 
   final RecommendationKind kind;
@@ -125,6 +132,9 @@ class TrainingRecommendation {
   final int? repetitionRangeHigh;
   final double? weightStepKg;
   final int sessionsSinceBest;
+
+  /// Änderung des Gewichts beim Deload in Prozent (auf zwei Stellen gerundet).
+  final double? weightChangePercent;
 
   /// Begründung auf Deutsch, gleich formuliert wie auf dem Server.
   /// [formatWeight] formatiert Gewichte, Standard „92,5 kg“.
@@ -153,7 +163,8 @@ class TrainingRecommendation {
         weight == null
             ? 'Ermüdung oder Leistungsabfall: nächstes Mal leichter trainieren '
                   'oder einen Ruhetag mehr einplanen.'
-            : 'Ermüdung oder Leistungsabfall: nächstes Mal $weight (−10 %) '
+            : 'Ermüdung oder Leistungsabfall: nächstes Mal $weight '
+                  '(${formatSigned(weightChangePercent ?? 0, suffix: ' %')}) '
                   'und nicht bis zum Muskelversagen.',
       RecommendationKind.changeStimulus =>
         repetitionRangeHigh == null
@@ -161,8 +172,6 @@ class TrainingRecommendation {
                   'Wiederholungsbereich oder Übungsvariante wechseln.'
             : 'Oberes Ende von $range erreicht: schwerere Variante wählen '
                   'oder Unterstützung verringern.',
-      RecommendationKind.noRecommendation =>
-        'Noch keine Arbeitssätze im Zeitraum: keine Empfehlung.',
     };
   }
 }
@@ -191,6 +200,8 @@ class ExerciseAnalysis {
   final String exerciseId;
   final String name;
   final ExerciseKind exerciseType;
+
+  /// Alle Einheiten im Zeitraum, mindestens eine.
   final List<AnalysisSession> sessions;
   final double? bestEstimatedOneRepMaxKg;
   final int sessionsSinceBest;
@@ -207,6 +218,11 @@ class ExerciseAnalysis {
   final ExerciseProgressStatus status;
   final List<FatigueSignal> fatigueSignals;
   final TrainingRecommendation recommendation;
+
+  /// Einheiten mit vollständigem effektivem Gewicht; nur sie zählen für
+  /// Trends, Status und Ermüdung.
+  int get trendSessions =>
+      sessions.where((item) => !item.bodyweightMissing).length;
 }
 
 /// Volumen und Arbeitssätze aller Übungen in 7 Tagen ab dem Zeitraumbeginn.
@@ -237,6 +253,8 @@ class TrainingAnalysisOverall {
 
   final List<AnalysisWeek> weeks;
   final double? weeklyVolumeChangePercent;
+
+  /// Übungen mit mindestens drei Trend-Einheiten und einem Signal.
   final int exercisesWithFatigue;
   final int eligibleExercises;
   final bool fatigued;
@@ -244,7 +262,9 @@ class TrainingAnalysisOverall {
 
 /// Trainingsanalyse eines Zeitraums. Die Regeln stehen in
 /// `contracts/fixtures/training-analysis.json`; der Server rechnet sie gleich
-/// (`get_training_analysis`).
+/// (`get_training_analysis`). Prozentwerte werden vor jedem Vergleich mit
+/// einer Schwelle auf zwei Stellen gerundet, damit `double` und `decimal`
+/// gleich entscheiden.
 class TrainingAnalysis {
   const TrainingAnalysis({
     required this.period,
@@ -278,38 +298,32 @@ class TrainingAnalysis {
         'Zeitraum muss begrenzt sein.',
       );
     }
-    final counted = workouts.where(isCountedWorkout).toList()
-      ..sort((a, b) {
-        final byStart = a.startedAtUtc.compareTo(b.startedAtUtc);
-        return byStart == 0 ? a.workoutId.compareTo(b.workoutId) : byStart;
-      });
+    // Nur die Trainings des Zeitraums sortieren, nicht die ganze Historie.
+    final inPeriod = <(Workout, LocalDay)>[
+      for (final workout in workouts)
+        if (isCountedWorkout(workout))
+          if (dayOf(workout.startedAtUtc) case final day
+              when !day.isBefore(start) && !day.isAfter(today))
+            (workout, day),
+    ]..sort(_chronological);
+    final catalogById = catalogIndex(catalog);
     final collectors = <String, _ExerciseCollector>{};
-    for (final workout in counted) {
-      final day = dayOf(workout.startedAtUtc);
-      if (day.isBefore(start) || day.isAfter(today)) continue;
-      final stats = workoutExerciseStats(
+    for (final (workout, day) in inPeriod) {
+      final stats = blockStatsOf(
         workout,
-        checkIns: checkIns,
-        catalog: catalog,
-        localDayOf: (utc) => dayOf(utc).toIso(),
+        bodyweightKg: bodyweightForWorkout(
+          workout,
+          checkIns,
+          localDayOf: (utc) => dayOf(utc).toIso(),
+        ),
+        catalogById: catalogById,
       );
-      final inWorkout = <_ExerciseCollector>[];
-      for (var i = 0; i < workout.exercises.length; i++) {
-        final block = workout.exercises[i];
-        final collector = collectors.putIfAbsent(
-          block.sourceExerciseId,
-          () => _ExerciseCollector(block.sourceExerciseId),
-        );
-        collector.addBlock(block, stats[i]);
-        if (!inWorkout.contains(collector)) inWorkout.add(collector);
-      }
-      for (final collector in inWorkout) {
-        collector.endWorkout(workout.workoutId, day);
-      }
+      _collect(workout, day, stats, collectors);
     }
     final days = start.daysUntil(today) + 1;
     final analyses = [
-      for (final collector in collectors.values) collector.analyze(days),
+      for (final collector in collectors.values)
+        if (collector.hasSessions) collector.analyze(days),
     ]..sort(_byLastSession);
     return TrainingAnalysis(
       period: period,
@@ -320,15 +334,35 @@ class TrainingAnalysis {
     );
   }
 
-  static int _byLastSession(ExerciseAnalysis a, ExerciseAnalysis b) {
-    final aDay = a.sessions.isEmpty ? null : a.sessions.last.day;
-    final bDay = b.sessions.isEmpty ? null : b.sessions.last.day;
-    if (aDay != bDay) {
-      if (aDay == null) return 1;
-      if (bDay == null) return -1;
-      final byDay = bDay.compareTo(aDay);
-      if (byDay != 0) return byDay;
+  static int _chronological((Workout, LocalDay) a, (Workout, LocalDay) b) {
+    final byStart = a.$1.startedAtUtc.compareTo(b.$1.startedAtUtc);
+    return byStart == 0 ? a.$1.workoutId.compareTo(b.$1.workoutId) : byStart;
+  }
+
+  static void _collect(
+    Workout workout,
+    LocalDay day,
+    List<ExerciseStats> stats,
+    Map<String, _ExerciseCollector> collectors,
+  ) {
+    final inWorkout = <_ExerciseCollector>[];
+    for (var i = 0; i < workout.exercises.length; i++) {
+      final block = workout.exercises[i];
+      final collector = collectors.putIfAbsent(
+        block.sourceExerciseId,
+        () => _ExerciseCollector(block.sourceExerciseId),
+      );
+      collector.addBlock(block, stats[i]);
+      if (!inWorkout.contains(collector)) inWorkout.add(collector);
     }
+    for (final collector in inWorkout) {
+      collector.endWorkout(workout.workoutId, day);
+    }
+  }
+
+  static int _byLastSession(ExerciseAnalysis a, ExerciseAnalysis b) {
+    final byDay = b.sessions.last.day.compareTo(a.sessions.last.day);
+    if (byDay != 0) return byDay;
     final byName = a.name.compareTo(b.name);
     return byName != 0 ? byName : a.exerciseId.compareTo(b.exerciseId);
   }
@@ -362,18 +396,22 @@ class TrainingAnalysis {
       for (final week in weeks)
         if (week.complete) week.volumeKg,
     ]);
-    final eligible = analyses
-        .where((item) => item.sessions.length >= _minimumSessions)
-        .length;
-    final fatigued = analyses
+    final eligible = [
+      for (final item in analyses)
+        if (item.trendSessions >= _minimumSessions) item,
+    ];
+    final fatigued = eligible
         .where((item) => item.fatigueSignals.isNotEmpty)
         .length;
     return TrainingAnalysisOverall(
       weeks: weeks,
       weeklyVolumeChangePercent: _percent(thirds.first, thirds.last),
       exercisesWithFatigue: fatigued,
-      eligibleExercises: eligible,
-      fatigued: fatigued > 0 && fatigued * 3 >= eligible,
+      eligibleExercises: eligible.length,
+      fatigued:
+          eligible.isNotEmpty &&
+          fatigued > 0 &&
+          fatigued * 3 >= eligible.length,
     );
   }
 }
@@ -395,11 +433,26 @@ String formatAnalysisNumber(double value) {
   return '${negative ? '-' : ''}$grouped$fraction';
 }
 
+/// Zahl mit Vorzeichen und typografischem Minus, z. B. „−9,26 %“ oder „+3“.
+/// [format] formatiert den Betrag, Standard [formatAnalysisNumber].
+String formatSigned(
+  double value, {
+  String suffix = '',
+  String Function(double value) format = formatAnalysisNumber,
+}) {
+  final text = format(value.abs());
+  var sign = '';
+  if (text != '0') sign = value < 0 ? '−' : '+';
+  if (value == 0) sign = '';
+  return '$sign$text$suffix';
+}
+
 int _cents(double value) => (value * 100).round();
 
+/// Änderung in Prozent, vor jedem Vergleich auf zwei Stellen gerundet.
 double? _percent(double? from, double? to) {
   if (from == null || to == null || from == 0) return null;
-  return (to - from) / from * 100;
+  return roundToTwoDecimals((to - from) / from * 100);
 }
 
 double? _maxOrNull(Iterable<double?> values) {
@@ -418,7 +471,7 @@ class _WorkingSet {
   double get effectiveWeightKg => result.effectiveWeightKg;
   int get repetitions => result.repetitions;
   double? get loggedWeightKg => result.set.weightKg;
-  int? get rir => result.set.rir;
+  double? get rir => result.set.rir;
 }
 
 /// Mittel des ersten und letzten Drittels (mindestens je ein Wert); `null`
@@ -448,12 +501,16 @@ class _ExerciseCollector {
   final List<AnalysisSession> _sessions = [];
   final Set<int> _loggedCents = {};
   final List<_WorkingSet> _current = [];
+  var _currentBodyweightMissing = false;
   String _name = '';
   ExerciseKind _type = ExerciseKind.strength;
+
+  bool get hasSessions => _sessions.isNotEmpty;
 
   void addBlock(WorkoutBlock block, ExerciseStats stats) {
     _name = block.exerciseNameSnapshot;
     _type = block.exerciseTypeSnapshot;
+    if (stats.bodyweightMissing) _currentBodyweightMissing = true;
     for (final result in stats.sets) {
       _current.add(_WorkingSet(result));
       if (result.set.weightKg case final logged?) {
@@ -490,27 +547,31 @@ class _ExerciseCollector {
         topLoggedWeightKg: _maxOrNull(top.map((set) => set.loggedWeightKg)),
         ratedSets: _current.where((set) => set.rir != null).length,
         zeroRirSets: _current.where((set) => (set.rir ?? 1) <= 0).length,
+        bodyweightMissing: _currentBodyweightMissing,
       ),
     );
     _current.clear();
+    _currentBodyweightMissing = false;
   }
 
   ExerciseAnalysis analyze(int days) {
     final weeks = days / 7;
+    final trend = [
+      for (final item in _sessions)
+        if (!item.bodyweightMissing) item,
+    ];
     final e1rm = _Thirds.of([
-      for (final item in _sessions) item.estimatedOneRepMaxKg,
+      for (final item in trend) item.estimatedOneRepMaxKg,
     ]);
-    final topWeight = _Thirds.of([
-      for (final item in _sessions) item.topWeightKg,
-    ]);
+    final topWeight = _Thirds.of([for (final item in trend) item.topWeightKg]);
     final reps = _Thirds.of([
-      for (final item in _sessions) item.topSetMaxRepetitions.toDouble(),
+      for (final item in trend) item.topSetMaxRepetitions.toDouble(),
     ]);
-    final volume = _Thirds.of([for (final item in _sessions) item.volumeKg]);
-    final sinceBest = _sessionsSinceBest();
+    final volume = _Thirds.of([for (final item in trend) item.volumeKg]);
+    final sinceBest = _sessionsSinceBest(trend);
     final e1rmChange = _percent(e1rm.first, e1rm.last);
-    final status = _statusOf(_sessions.length, e1rmChange, sinceBest);
-    final fatigue = _fatigueSignals(_sessions);
+    final status = _statusOf(trend.length, e1rmChange, sinceBest);
+    final fatigue = _fatigueSignals(trend);
     final firstReps = reps.first;
     final lastReps = reps.last;
     return ExerciseAnalysis(
@@ -519,7 +580,7 @@ class _ExerciseCollector {
       exerciseType: _type,
       sessions: List.unmodifiable(_sessions),
       bestEstimatedOneRepMaxKg: _maxOrNull(
-        _sessions.map((item) => item.estimatedOneRepMaxKg),
+        trend.map((item) => item.estimatedOneRepMaxKg),
       ),
       sessionsSinceBest: sinceBest,
       estimatedOneRepMaxFirstKg: e1rm.first,
@@ -537,7 +598,7 @@ class _ExerciseCollector {
       status: status,
       fatigueSignals: fatigue,
       recommendation: _recommendation(
-        _sessions,
+        _sessions.last,
         type: _type,
         status: status,
         fatigued: fatigue.isNotEmpty,
@@ -547,23 +608,27 @@ class _ExerciseCollector {
     );
   }
 
-  /// Einheiten nach der ersten mit dem höchsten 1RM des Zeitraums.
-  int _sessionsSinceBest() {
-    if (_sessions.isEmpty) return 0;
-    final best = _maxOrNull(_sessions.map((item) => item.estimatedOneRepMaxKg));
-    final index = _sessions.indexWhere(
-      (item) => item.estimatedOneRepMaxKg == best,
-    );
-    return _sessions.length - 1 - index;
+  /// Einheiten nach der ersten mit dem höchsten 1RM.
+  static int _sessionsSinceBest(List<AnalysisSession> trend) {
+    if (trend.isEmpty) return 0;
+    final best = _maxOrNull(trend.map((item) => item.estimatedOneRepMaxKg));
+    final index = trend.indexWhere((item) => item.estimatedOneRepMaxKg == best);
+    return trend.length - 1 - index;
   }
 
-  /// Kleinster positiver Abstand der eingetragenen Gewichte, höchstens 2,5 kg.
+  /// Kleinster Abstand von mindestens 1 kg zwischen eingetragenen Gewichten
+  /// (kleinere sind Tippfehler), höchstens 2,5 kg; ohne Abstand 2,5 kg.
   int _stepCents() {
     final sorted = _loggedCents.toList()..sort();
     var step = _defaultStepCents;
-    for (var i = 1; i < sorted.length; i++) {
-      final difference = sorted[i] - sorted[i - 1];
-      if (difference < step) step = difference;
+    for (final weight in sorted) {
+      for (final other in sorted) {
+        final gap = other - weight;
+        if (gap >= _minimumStepCents) {
+          if (gap < step) step = gap;
+          break;
+        }
+      }
     }
     return step;
   }
@@ -629,12 +694,8 @@ FatigueSignal? _failureOnMostSets(List<AnalysisSession> sessions) {
 FatigueSignal? _volumeAndStrengthDrop(List<AnalysisSession> sessions) {
   if (sessions.length < _minimumSessions) return null;
   final last = sessions.last;
-  final before = sessions.sublist(
-    sessions.length - 1 - _minimumSessions < 0
-        ? 0
-        : sessions.length - 1 - _minimumSessions,
-    sessions.length - 1,
-  );
+  final from = sessions.length - 1 - _minimumSessions;
+  final before = sessions.sublist(from < 0 ? 0 : from, sessions.length - 1);
   double mean(double Function(AnalysisSession) value) =>
       before.fold<double>(0, (sum, item) => sum + value(item)) / before.length;
   final volume = _percent(mean((item) => item.volumeKg), last.volumeKg);
@@ -652,29 +713,25 @@ FatigueSignal? _volumeAndStrengthDrop(List<AnalysisSession> sessions) {
 }
 
 TrainingRecommendation _recommendation(
-  List<AnalysisSession> sessions, {
+  AnalysisSession last, {
   required ExerciseKind type,
   required ExerciseProgressStatus status,
   required bool fatigued,
   required int sinceBest,
   required int stepCents,
 }) {
-  if (sessions.isEmpty) {
-    return const TrainingRecommendation(
-      kind: RecommendationKind.noRecommendation,
-    );
-  }
-  final last = sessions.last;
   final weighted =
       type == ExerciseKind.strength || type == ExerciseKind.bodyweightLoaded;
   final step = weighted ? stepCents / 100 : null;
   final logged = weighted ? last.topLoggedWeightKg : null;
   if (fatigued || status == ExerciseProgressStatus.regressing) {
+    final deload = _deloadWeight(logged, stepCents);
     return TrainingRecommendation(
       kind: RecommendationKind.deload,
-      suggestedWeightKg: _deloadWeight(logged, stepCents),
+      suggestedWeightKg: deload,
       weightStepKg: step,
       sessionsSinceBest: sinceBest,
+      weightChangePercent: _percent(logged, deload),
     );
   }
   if (status == ExerciseProgressStatus.stagnating &&
@@ -735,10 +792,11 @@ TrainingRecommendation _doubleProgression(
   );
 }
 
-/// 90 % des eingetragenen Gewichts, auf die Stufe abgerundet; `null` ohne
-/// positives Ergebnis.
+/// 90 % des eingetragenen Gewichts auf die nächste Stufe gerundet (Hälfte
+/// aufwärts); `null` ohne positives Ergebnis.
 double? _deloadWeight(double? logged, int stepCents) {
   if (logged == null) return null;
-  final target = _cents(logged) * 9 ~/ (10 * stepCents) * stepCents;
+  final target =
+      (_cents(logged) * 9 * 2 + 10 * stepCents) ~/ (20 * stepCents) * stepCents;
   return target > 0 ? target / 100 : null;
 }
