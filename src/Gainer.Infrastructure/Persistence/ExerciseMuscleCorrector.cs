@@ -54,7 +54,7 @@ public sealed class ExerciseMuscleCorrector(
         await SyncChangeFeedWriter.EnsureNoHandoverInProgressAsync(context, userId, now, cancellationToken);
 
         StoredExercises stored = await LoadAsync(userId, cancellationToken);
-        ExerciseMuscleCorrectionPlan plan = ExerciseMuscleCorrectionPlanner.Plan(changes, stored.Candidates);
+        ExerciseMuscleCorrectionPlan plan = ExerciseMuscleCorrectionPlanner.Plan(changes, stored.ToCandidates());
         var collector = new ChangeCollector();
         plan = await ExecuteAsync(plan, stored, collector, cancellationToken);
         long? revision = collector.Changes.Count > 0
@@ -144,7 +144,7 @@ public sealed class ExerciseMuscleCorrector(
 
     private sealed record StoredExercises(Dictionary<Guid, Exercise> Exercises, ILookup<Guid, Guid> Categories)
     {
-        public List<ExerciseMuscleCandidate> Candidates => Exercises.Values
+        public List<ExerciseMuscleCandidate> ToCandidates() => Exercises.Values
             .Select(exercise => new ExerciseMuscleCandidate(
                 exercise.Id,
                 exercise.Name,
