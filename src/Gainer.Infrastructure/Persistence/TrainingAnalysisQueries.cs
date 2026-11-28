@@ -42,17 +42,104 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(timeZone);
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
+        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return inputs.Compute(catalog);
+    }
+
+    public async Task<ExerciseContextSnapshot?> ExerciseContextAsync(
+        Guid exerciseId,
+        TrendPeriod period,
+        int sessions,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
+        CatalogExerciseInput? exercise = catalog.Find(item => item.ExerciseId == exerciseId);
+        if (exercise is null) return null;
+        AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
+        List<ContextPlanInput> plans = await PlansAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ExerciseContext.Build(inputs.Compute(catalog), exercise, catalog, plans, sessions);
+    }
+
+    public async Task<ExerciseAlternativesSnapshot?> ExerciseAlternativesAsync(
+        Guid exerciseId,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
+        CatalogExerciseInput? exercise = catalog.Find(item => item.ExerciseId == exerciseId);
+        return exercise is null
+            ? null
+            : new ExerciseAlternativesSnapshot(exercise, ExerciseAlternatives.Rank(exercise, catalog, limit));
+    }
+
+    /// <summary>Check-ins, workouts and factors of a bounded period; the caller owns the transaction.</summary>
+    private async Task<AnalysisInputs> AnalysisInputsAsync(
+        TrendPeriod period,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
+    {
         DateOnly start = TrainingTrends.FixedStart(period, today)
             ?? throw new ArgumentOutOfRangeException(nameof(period), period, "The analysis needs a bounded period.");
         Guid userId = CurrentUser();
-        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         CheckInWeight[] checkIns = await CheckInsAsync(start, today, cancellationToken);
         // Workouts that started in the period end after its first day; the analysis filters by local start day.
         List<TrainingWorkoutInput> workouts = await context.FinishedWorkoutsAsync(
             LocalDays.StartOfDayUtc(start, timeZone), null, null, cancellationToken);
         Dictionary<Guid, ExerciseFactorInput> factors = await context.ExerciseFactorsAsync(workouts, userId, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TrainingAnalysis.Compute(workouts, checkIns, factors, timeZone, period, today);
+        return new AnalysisInputs(workouts, checkIns, factors, timeZone, period, today);
+    }
+
+    /// <summary>Base catalog and the user's own exercises, archived ones included as in the app.</summary>
+    private async Task<List<CatalogExerciseInput>> CatalogAsync(CancellationToken cancellationToken)
+    {
+        Guid userId = CurrentUser();
+        return await context.Exercises.AsNoTracking()
+            .Where(item => item.OwnerUserId == null || item.OwnerUserId == userId)
+            .OrderBy(item => item.Id)
+            .Select(item => new CatalogExerciseInput(
+                item.Id, item.Name, item.ExerciseType, item.Equipment, item.OwnerUserId != null, item.IsArchived,
+                item.PrimaryMuscles, item.SecondaryMuscles))
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task<List<ContextPlanInput>> PlansAsync(CancellationToken cancellationToken)
+    {
+        List<TrainingPlan> plans = await context.TrainingPlans.AsNoTracking()
+            .Where(item => !item.IsArchived)
+            .ToListAsync(cancellationToken);
+        Guid[] planIds = plans.Select(item => item.Id).ToArray();
+        var entries = await context.TrainingPlanEntries.AsNoTracking()
+            .Where(item => planIds.Contains(item.PlanId))
+            .OrderBy(item => item.Position)
+            .Select(item => new { item.PlanId, item.ExerciseId, item.WarmupSets, item.WorkingSets, item.Notes })
+            .ToListAsync(cancellationToken);
+        ILookup<Guid, ContextPlanEntryInput> byPlan = entries.ToLookup(
+            item => item.PlanId,
+            item => new ContextPlanEntryInput(item.ExerciseId, item.WarmupSets, item.WorkingSets, item.Notes));
+        return plans
+            .Select(plan => new ContextPlanInput(plan.Id, plan.Name, plan.IsArchived, plan.SortOrder, byPlan[plan.Id].ToList()))
+            .ToList();
+    }
+
+    private sealed record AnalysisInputs(
+        List<TrainingWorkoutInput> Workouts,
+        CheckInWeight[] CheckIns,
+        Dictionary<Guid, ExerciseFactorInput> Factors,
+        TimeZoneInfo TimeZone,
+        TrendPeriod Period,
+        DateOnly Today)
+    {
+        public TrainingAnalysisSnapshot Compute(IReadOnlyCollection<CatalogExerciseInput> catalog) =>
+            TrainingAnalysis.Compute(Workouts, CheckIns, Factors, TimeZone, Period, Today, catalog);
     }
 
     public async Task<TrainingHeatmapSnapshot> HeatmapAsync(

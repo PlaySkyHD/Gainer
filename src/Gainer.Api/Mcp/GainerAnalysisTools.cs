@@ -36,7 +36,13 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "exercises, " +
         "ChangeStimulus for bodyweight-only and assisted ones; a top set below the range -> KeepWeight; otherwise " +
         "IncreaseReps by one. Weights in recommendations are the logged weights (added or assistance weight); " +
-        "Text is the German reason the app shows. Overall: 7-day buckets from the period start across all " +
+        "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
+        "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing): the period is split at day " +
+        "count / 2 (rounded down); MuscleVolumeDecreased / MuscleVolumeIncreased when the weekly working sets of a " +
+        "primary or secondary muscle of the exercise (all exercises, secondary muscles count half) changed by -20 % " +
+        "or less / +20 % or more from the first to the second half (no cause without sets in the first half); " +
+        "SharedMuscleFatigue for every other exercise with 3 or more trend sessions and a fatigue signal that shares a " +
+        "primary muscle; OverallFatigue when Overall.Fatigued. Overall: 7-day buckets from the period start across all " +
         "exercises (also with exerciseId), the weekly volume trend over complete buckets and Fatigued when at least " +
         "one exercise with 3 or more trend sessions has a signal and those are at least a third of such exercises. The " +
         "recommendations are rule-based suggestions from logged data, not medical or coaching advice. Values in " +
@@ -79,7 +85,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
                     .ToList()));
     }
 
-    private static ExerciseAnalysisResult ToResult(ExerciseAnalysis item) => new(
+    internal static ExerciseAnalysisResult ToResult(ExerciseAnalysis item) => new(
         item.ExerciseId,
         item.Name,
         item.ExerciseType,
@@ -118,7 +124,8 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             item.Recommendation.RepetitionRangeHigh,
             Round(item.Recommendation.WeightStepKg),
             item.Recommendation.WeightChangePercent,
-            item.Recommendation.Text),
+            item.Recommendation.Text,
+            item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList()),
         item.Sessions
             .Select(session => new AnalysisSessionResult(
                 session.WorkoutId,
@@ -131,6 +138,19 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
                 session.TopSetMaxRepetitions,
                 session.TopLoggedWeightKg,
                 session.BodyweightMissing))
+            .ToList(),
+        item.Causes
+            .Select(cause => new AnalysisCauseResult(
+                cause.Kind,
+                cause.Muscle,
+                cause.Role,
+                Round(cause.FirstHalfSetsPerWeek),
+                Round(cause.SecondHalfSetsPerWeek),
+                cause.ChangePercent,
+                cause.OtherExerciseId,
+                cause.OtherExerciseName,
+                cause.ExercisesWithFatigue,
+                cause.EligibleExercises))
             .ToList());
 
     private static DateOnly Min(DateOnly left, DateOnly right) => left < right ? left : right;
@@ -160,7 +180,21 @@ public sealed record ExerciseAnalysisResult(
     ExerciseTrendResult Trend,
     IReadOnlyList<FatigueSignalResult> FatigueSignals,
     RecommendationResult Recommendation,
-    IReadOnlyList<AnalysisSessionResult> SessionDetails);
+    IReadOnlyList<AnalysisSessionResult> SessionDetails,
+    IReadOnlyList<AnalysisCauseResult> Causes);
+
+/// <summary>Explanatory signal of a stagnating or regressing exercise; fields that do not belong to the kind are null.</summary>
+public sealed record AnalysisCauseResult(
+    AnalysisCauseKind Kind,
+    string? Muscle,
+    MuscleRole? Role,
+    decimal? FirstHalfSetsPerWeek,
+    decimal? SecondHalfSetsPerWeek,
+    decimal? ChangePercent,
+    Guid? OtherExerciseId,
+    string? OtherExerciseName,
+    int? ExercisesWithFatigue,
+    int? EligibleExercises);
 
 /// <summary>First-third and last-third means and their changes; null below two sessions.</summary>
 public sealed record ExerciseTrendResult(
@@ -192,7 +226,8 @@ public sealed record RecommendationResult(
     int? RepetitionRangeHigh,
     decimal? WeightStepKg,
     decimal? WeightChangePercent,
-    string Text);
+    string Text,
+    IReadOnlyList<ExerciseAlternativeResult> Alternatives);
 
 public sealed record AnalysisSessionResult(
     Guid WorkoutId,

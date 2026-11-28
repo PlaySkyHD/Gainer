@@ -77,6 +77,12 @@ public sealed record TrainingRecommendation(
 {
     /// <summary>Short German reason with the numbers, worded as in the app.</summary>
     public string Text => TrainingAnalysis.RecommendationText(this);
+
+    /// <summary>
+    /// For <see cref="RecommendationKind.ChangeStimulus"/>: up to three alternatives by muscle overlap
+    /// (<see cref="ExerciseAlternatives"/>); empty otherwise or without a catalog entry.
+    /// </summary>
+    public IReadOnlyList<ExerciseAlternative> Alternatives { get; init; } = [];
 }
 
 public sealed record ExerciseAnalysis(
@@ -100,6 +106,9 @@ public sealed record ExerciseAnalysis(
 {
     /// <summary>Sessions with a complete effective weight; they alone decide trends, status and fatigue.</summary>
     public int TrendSessions => Sessions.Count(item => !item.BodyweightMissing);
+
+    /// <summary>Cause chain for stagnating and regressing exercises (<see cref="AnalysisCauses"/>); empty otherwise.</summary>
+    public IReadOnlyList<AnalysisCause> Causes { get; init; } = [];
 }
 
 /// <summary>Volume and working sets of all exercises in a 7-day bucket from the period start.</summary>
@@ -142,14 +151,19 @@ public static class TrainingAnalysis
         NumberGroupSizes = [3],
     };
 
-    /// <summary>Analysis of the counted workouts whose local start day lies in the period ending <paramref name="today"/>.</summary>
+    /// <summary>
+    /// Analysis of the counted workouts whose local start day lies in the period ending <paramref name="today"/>.
+    /// With <paramref name="catalog"/> (archived exercises included), stagnating and regressing exercises get their
+    /// cause chain and ChangeStimulus recommendations their alternatives.
+    /// </summary>
     public static TrainingAnalysisSnapshot Compute(
         IEnumerable<TrainingWorkoutInput> workouts,
         IReadOnlyCollection<CheckInWeight> checkIns,
         IReadOnlyDictionary<Guid, ExerciseFactorInput> exercises,
         TimeZoneInfo timeZone,
         TrendPeriod period,
-        DateOnly today)
+        DateOnly today,
+        IReadOnlyCollection<CatalogExerciseInput>? catalog = null)
     {
         DateOnly start = TrainingTrends.FixedStart(period, today)
             ?? throw new ArgumentOutOfRangeException(nameof(period), period, "The analysis needs a bounded period.");
@@ -171,7 +185,36 @@ public static class TrainingAnalysis
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId)
             .ToArray();
-        return new TrainingAnalysisSnapshot(period, start, today, analyses, Overall.Of(analyses, start, today));
+        TrainingAnalysisOverall overall = Overall.Of(analyses, start, today);
+        if (catalog is not null) analyses = Link(analyses, overall, catalog, start, today);
+        return new TrainingAnalysisSnapshot(period, start, today, analyses, overall);
+    }
+
+    /// <summary>Adds causes and, for ChangeStimulus, alternatives from the catalog.</summary>
+    private static ExerciseAnalysis[] Link(
+        ExerciseAnalysis[] analyses,
+        TrainingAnalysisOverall overall,
+        IReadOnlyCollection<CatalogExerciseInput> catalog,
+        DateOnly start,
+        DateOnly today)
+    {
+        Dictionary<Guid, CatalogExerciseInput> byId = catalog
+            .GroupBy(item => item.ExerciseId)
+            .ToDictionary(group => group.Key, group => group.First());
+        Dictionary<Guid, ExerciseMuscles> muscles = byId.ToDictionary(pair => pair.Key, pair => ExerciseMuscles.Of(pair.Value));
+        return analyses
+            .Select(item => item with
+            {
+                Causes = AnalysisCauses.Of(item, analyses, overall, muscles, start, today),
+                Recommendation = item.Recommendation.Kind == RecommendationKind.ChangeStimulus
+                    && byId.TryGetValue(item.ExerciseId, out CatalogExerciseInput? target)
+                    ? item.Recommendation with
+                    {
+                        Alternatives = ExerciseAlternatives.Rank(target, catalog, ExerciseAlternatives.ForRecommendation),
+                    }
+                    : item.Recommendation,
+            })
+            .ToArray();
     }
 
     /// <summary>Adds the blocks of one workout to the collectors of their exercises.</summary>
@@ -245,7 +288,7 @@ public static class TrainingAnalysis
     private static long Cents(decimal value) => (long)decimal.Round(value * 100m, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>Change in percent, rounded to two decimals (away from zero) before any comparison.</summary>
-    private static decimal? Percent(decimal? from, decimal? to) =>
+    internal static decimal? Percent(decimal? from, decimal? to) =>
         from is { } first && to is { } last && first != 0m
             ? decimal.Round((last - first) / first * 100m, 2, MidpointRounding.AwayFromZero)
             : null;

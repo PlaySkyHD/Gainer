@@ -1,0 +1,215 @@
+using System.ComponentModel;
+using Gainer.Core.Insights;
+using Gainer.Core.Training;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace Gainer.Api.Mcp;
+
+/// <summary>Linked views of one exercise: its context in plans, sessions, analysis and muscles, and its alternatives.</summary>
+[McpServerToolType]
+public sealed class GainerExerciseTools(
+    ITrainingAnalysisQueries analysis,
+    IExerciseCatalogQueries catalog,
+    TimeProvider timeProvider)
+{
+    private const int DefaultAlternatives = 5;
+    private const int MaximumAlternatives = 20;
+    private const int MaximumNameMatches = 10;
+    private const string NotFound = "The exercise was not found.";
+
+    [McpServerTool(Name = "get_exercise_context", Title = "Übungskontext", ReadOnly = true, Idempotent = true,
+        OpenWorld = false, UseStructuredContent = true)]
+    [Description("Everything about one exercise in one call, as on the app's exercise context tab: the exercise with " +
+        "its primary and secondary muscles and equipment; the entries of active (not archived) training plans that " +
+        "use it (plan, 1-based position, warm-up and working sets; plans have no target repetitions, the repetition " +
+        "range is in the recommendation); the last sessions of the period, newest first (day, working sets, best " +
+        "estimated one-rep max, volume); its training analysis of the period exactly as in get_training_analysis " +
+        "(status, trend, fatigue, recommendation with alternatives, causes; null without a session in the period); " +
+        "and per muscle of the exercise its share of the muscle's weekly working sets over the period (all " +
+        "exercises, secondary muscles count half as on the muscle map; SharePercent rounded to two decimals, null " +
+        "without sets). Pass exerciseId or name. Values in results are PascalCase; inputs accept any case.")]
+    public async Task<ExerciseContextResult> GetExerciseContext(
+        [Description("ID of the exercise from search_exercises.")] Guid? exerciseId = null,
+        [Description("Name of the exercise when no ID is given; an exact name (any case) wins, otherwise the name " +
+            "must match a single exercise.")] string? name = null,
+        [Description("fourWeeks (4 weeks from Monday), threeMonths (13 weeks, default) or year (12 months).")]
+        string? period = "threeMonths",
+        [Description("Number of recent sessions, 1 to 20 (default 5).")] int sessions = ExerciseContext.DefaultSessions,
+        CancellationToken cancellationToken = default)
+    {
+        TrendPeriod parsed = McpPeriods.Parse(period, allowAll: false);
+        if (sessions is < 1 or > ExerciseContext.MaximumSessions)
+        {
+            throw new McpException("sessions must be between 1 and 20.");
+        }
+
+        Guid id = await ResolveAsync(exerciseId, name, cancellationToken);
+        ExerciseContextSnapshot context = await analysis.ExerciseContextAsync(
+                id, parsed, sessions, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken)
+            ?? throw new McpException(NotFound);
+        return new ExerciseContextResult(
+            context.Period,
+            context.Start,
+            context.Today,
+            ToResult(context.Exercise),
+            context.Plans
+                .Select(plan => new ExercisePlanUseResult(
+                    plan.PlanId, plan.PlanName, plan.Position, plan.EntryCount, plan.WarmupSets, plan.WorkingSets, plan.Notes))
+                .ToList(),
+            context.RecentSessions
+                .Select(session => new ContextSessionResult(
+                    session.WorkoutId,
+                    session.Day,
+                    session.WorkingSets,
+                    Round(session.EstimatedOneRepMaxKg),
+                    Round(session.VolumeKg),
+                    Round(session.TopWeightKg),
+                    session.TopSetMaxRepetitions,
+                    session.BodyweightMissing))
+                .ToList(),
+            context.Analysis is { } own ? GainerAnalysisTools.ToResult(own) : null,
+            context.MuscleShares
+                .Select(share => new MuscleShareResult(
+                    share.Muscle, share.Role, Round(share.ExerciseSetsPerWeek), Round(share.MuscleSetsPerWeek), share.SharePercent))
+                .ToList());
+    }
+
+    [McpServerTool(Name = "get_exercise_alternatives", Title = "Übungsalternativen", ReadOnly = true, Idempotent = true,
+        OpenWorld = false, UseStructuredContent = true)]
+    [Description("Alternatives to one exercise from the catalog and the user's own exercises, ranked by muscle " +
+        "overlap exactly as in the app. Known, distinct muscles only (a muscle in both lists counts as primary). A " +
+        "candidate needs at least one primary muscle of the exercise as its own primary muscle; the exercise itself " +
+        "and archived exercises are excluded. Score = 4 per shared primary muscle + 2 per muscle that is primary in " +
+        "one and secondary in the other + 1 per shared secondary muscle. Order: score descending, then fewer " +
+        "OtherPrimaryMuscles (primary muscles of the candidate the exercise does not train at all), then name " +
+        "(ordinal), then ID. SameEquipment compares the equipment ignoring case and is null when either is unknown; " +
+        "it is noted, not scored. Values in results are PascalCase.")]
+    public async Task<ExerciseAlternativesResult> GetExerciseAlternatives(
+        [Description("ID of the exercise from search_exercises.")] Guid exerciseId,
+        [Description("Number of alternatives, 1 to 20 (default 5).")] int limit = DefaultAlternatives,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > MaximumAlternatives)
+        {
+            throw new McpException("limit must be between 1 and 20.");
+        }
+
+        ExerciseAlternativesSnapshot snapshot = await analysis.ExerciseAlternativesAsync(exerciseId, limit, cancellationToken)
+            ?? throw new McpException(NotFound);
+        return new ExerciseAlternativesResult(
+            ToResult(snapshot.Exercise),
+            snapshot.Alternatives.Select(ToResult).ToList());
+    }
+
+    internal static ExerciseAlternativeResult ToResult(ExerciseAlternative item) => new(
+        item.ExerciseId,
+        item.Name,
+        item.ExerciseType,
+        item.Equipment,
+        item.SameEquipment,
+        item.IsCustom,
+        item.Score,
+        item.SharedPrimaryMuscles,
+        item.SharedOtherMuscles,
+        item.OtherPrimaryMuscles);
+
+    private static ContextExerciseResult ToResult(CatalogExerciseInput exercise)
+    {
+        ExerciseMuscles muscles = ExerciseMuscles.Of(exercise);
+        return new ContextExerciseResult(
+            exercise.ExerciseId,
+            exercise.Name,
+            exercise.ExerciseType,
+            exercise.Equipment,
+            exercise.IsCustom,
+            exercise.IsArchived,
+            muscles.Primary,
+            muscles.Secondary);
+    }
+
+    /// <summary>The ID, or the single exercise matching the name (an exact match wins).</summary>
+    private async Task<Guid> ResolveAsync(Guid? exerciseId, string? name, CancellationToken cancellationToken)
+    {
+        if (exerciseId is { } id) return id;
+        if (string.IsNullOrWhiteSpace(name)) throw new McpException("Pass exerciseId or name.");
+        string search = name.Trim();
+        ExerciseCatalogPage page = await catalog.SearchAsync(
+            new ExerciseCatalogFilter(Search: search, Limit: MaximumNameMatches, IncludeArchived: true), cancellationToken);
+        ExerciseCatalogItem[] exact = page.Items
+            .Where(item => string.Equals(item.Name.Trim(), search, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        ExerciseCatalogItem[] matches = exact.Length > 0 ? exact : page.Items.ToArray();
+        return matches.Length switch
+        {
+            1 => matches[0].Id,
+            0 => throw new McpException(NotFound),
+            _ => throw new McpException(
+                $"Several exercises match: {string.Join(", ", matches.Select(item => item.Name))}. Pass exerciseId."),
+        };
+    }
+
+    private static decimal Round(decimal value) => TrainingStatistics.RoundForOutput(value);
+}
+
+public sealed record ExerciseContextResult(
+    TrendPeriod Period,
+    DateOnly From,
+    DateOnly Through,
+    ContextExerciseResult Exercise,
+    IReadOnlyList<ExercisePlanUseResult> Plans,
+    IReadOnlyList<ContextSessionResult> RecentSessions,
+    ExerciseAnalysisResult? Analysis,
+    IReadOnlyList<MuscleShareResult> MuscleShares);
+
+public sealed record ContextExerciseResult(
+    Guid ExerciseId,
+    string Name,
+    ExerciseType ExerciseType,
+    string? Equipment,
+    bool IsCustom,
+    bool IsArchived,
+    IReadOnlyList<string> PrimaryMuscles,
+    IReadOnlyList<string> SecondaryMuscles);
+
+public sealed record ExercisePlanUseResult(
+    Guid PlanId,
+    string PlanName,
+    int Position,
+    int EntryCount,
+    int WarmupSets,
+    int WorkingSets,
+    string? Notes);
+
+public sealed record ContextSessionResult(
+    Guid WorkoutId,
+    DateOnly Day,
+    int WorkingSets,
+    decimal BestEstimatedOneRepMaxKg,
+    decimal VolumeKgRepetitions,
+    decimal TopEffectiveWeightKg,
+    int TopSetMaxRepetitions,
+    bool BodyweightMissing);
+
+public sealed record MuscleShareResult(
+    string Muscle,
+    MuscleRole Role,
+    decimal ExerciseSetsPerWeek,
+    decimal MuscleSetsPerWeek,
+    decimal? SharePercent);
+
+public sealed record ExerciseAlternativesResult(
+    ContextExerciseResult Exercise,
+    IReadOnlyList<ExerciseAlternativeResult> Alternatives);
+
+public sealed record ExerciseAlternativeResult(
+    Guid ExerciseId,
+    string Name,
+    ExerciseType ExerciseType,
+    string? Equipment,
+    bool? SameEquipment,
+    bool IsCustom,
+    int Score,
+    IReadOnlyList<string> SharedPrimaryMuscles,
+    IReadOnlyList<string> SharedOtherMuscles,
+    IReadOnlyList<string> OtherPrimaryMuscles);

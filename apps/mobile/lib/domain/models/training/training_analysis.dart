@@ -1,5 +1,8 @@
 import '../body/body_tracking.dart';
+import 'exercise_alternatives.dart';
 import 'exercise_catalog_model.dart';
+import 'muscle_volume.dart' show MuscleRole;
+import 'muscles.dart';
 import 'training_schedule.dart';
 import 'training_statistics.dart';
 import 'training_trends.dart';
@@ -33,6 +36,50 @@ enum RecommendationKind {
   keepWeight,
   deload,
   changeStimulus,
+}
+
+enum AnalysisCauseKind {
+  /// Wochensätze eines Muskels der Übung fielen von der ersten zur zweiten
+  /// Zeitraumhälfte um mindestens 20 %.
+  muscleVolumeDecreased,
+
+  /// Wochensätze eines Muskels der Übung stiegen um mindestens 20 %.
+  muscleVolumeIncreased,
+
+  /// Eine andere Übung mit demselben Hauptmuskel hat ein Ermüdungssignal.
+  sharedMuscleFatigue,
+
+  /// Die Gesamtanalyse ist ermüdet.
+  overallFatigue,
+}
+
+/// Möglicher Grund für eine stagnierende oder sinkende Übung; nicht zur Art
+/// passende Felder sind `null`. Hilfsmuskeln zählen halb wie in der
+/// Muskelkarte.
+class AnalysisCause {
+  const AnalysisCause({
+    required this.kind,
+    this.muscle,
+    this.role,
+    this.firstHalfSetsPerWeek,
+    this.secondHalfSetsPerWeek,
+    this.changePercent,
+    this.otherExerciseId,
+    this.otherExerciseName,
+    this.exercisesWithFatigue,
+    this.eligibleExercises,
+  });
+
+  final AnalysisCauseKind kind;
+  final Muscle? muscle;
+  final MuscleRole? role;
+  final double? firstHalfSetsPerWeek;
+  final double? secondHalfSetsPerWeek;
+  final double? changePercent;
+  final String? otherExerciseId;
+  final String? otherExerciseName;
+  final int? exercisesWithFatigue;
+  final int? eligibleExercises;
 }
 
 /// Zeitraum der Trainingsanalyse; ohne „Alle“, weil die Analyse begrenzt ist.
@@ -123,6 +170,7 @@ class TrainingRecommendation {
     this.weightStepKg,
     this.sessionsSinceBest = 0,
     this.weightChangePercent,
+    this.alternatives = const [],
   });
 
   final RecommendationKind kind;
@@ -135,6 +183,23 @@ class TrainingRecommendation {
 
   /// Änderung des Gewichts beim Deload in Prozent (auf zwei Stellen gerundet).
   final double? weightChangePercent;
+
+  /// Bei „Reiz wechseln“ bis zu drei Alternativen nach Muskelüberschneidung
+  /// ([rankExerciseAlternatives]); sonst oder ohne Katalogeintrag leer.
+  final List<ExerciseAlternative> alternatives;
+
+  TrainingRecommendation _withAlternatives(List<ExerciseAlternative> value) =>
+      TrainingRecommendation(
+        kind: kind,
+        suggestedWeightKg: suggestedWeightKg,
+        suggestedRepetitions: suggestedRepetitions,
+        repetitionRangeLow: repetitionRangeLow,
+        repetitionRangeHigh: repetitionRangeHigh,
+        weightStepKg: weightStepKg,
+        sessionsSinceBest: sessionsSinceBest,
+        weightChangePercent: weightChangePercent,
+        alternatives: value,
+      );
 
   /// Begründung auf Deutsch, gleich formuliert wie auf dem Server.
   /// [formatWeight] formatiert Gewichte, Standard „92,5 kg“.
@@ -195,6 +260,7 @@ class ExerciseAnalysis {
     required this.status,
     required this.fatigueSignals,
     required this.recommendation,
+    this.causes = const [],
   });
 
   final String exerciseId;
@@ -218,6 +284,34 @@ class ExerciseAnalysis {
   final ExerciseProgressStatus status;
   final List<FatigueSignal> fatigueSignals;
   final TrainingRecommendation recommendation;
+
+  /// Mögliche Gründe bei Stagnation oder Rückschritt ([analysisCausesOf]);
+  /// sonst leer.
+  final List<AnalysisCause> causes;
+
+  ExerciseAnalysis _linked(
+    List<AnalysisCause> causes,
+    TrainingRecommendation recommendation,
+  ) => ExerciseAnalysis(
+    exerciseId: exerciseId,
+    name: name,
+    exerciseType: exerciseType,
+    sessions: sessions,
+    bestEstimatedOneRepMaxKg: bestEstimatedOneRepMaxKg,
+    sessionsSinceBest: sessionsSinceBest,
+    estimatedOneRepMaxFirstKg: estimatedOneRepMaxFirstKg,
+    estimatedOneRepMaxLastKg: estimatedOneRepMaxLastKg,
+    estimatedOneRepMaxChangePercent: estimatedOneRepMaxChangePercent,
+    topWeightChangePercent: topWeightChangePercent,
+    topRepetitionsChange: topRepetitionsChange,
+    volumeChangePercent: volumeChangePercent,
+    volumePerWeekKg: volumePerWeekKg,
+    workingSetsPerWeek: workingSetsPerWeek,
+    status: status,
+    fatigueSignals: fatigueSignals,
+    recommendation: recommendation,
+    causes: causes,
+  );
 
   /// Einheiten mit vollständigem effektivem Gewicht; nur sie zählen für
   /// Trends, Status und Ermüdung.
@@ -325,12 +419,57 @@ class TrainingAnalysis {
       for (final collector in collectors.values)
         if (collector.hasSessions) collector.analyze(days),
     ]..sort(_byLastSession);
+    final overall = _overall(analyses, start, today);
     return TrainingAnalysis(
       period: period,
       start: start,
       today: today,
-      exercises: analyses,
-      overall: _overall(analyses, start, today),
+      exercises: _link(analyses, overall, catalog, start, today),
+      overall: overall,
+    );
+  }
+
+  /// Ergänzt Gründe und bei „Reiz wechseln“ Alternativen aus dem Katalog.
+  static List<ExerciseAnalysis> _link(
+    List<ExerciseAnalysis> analyses,
+    TrainingAnalysisOverall overall,
+    List<CatalogExercise> catalog,
+    LocalDay start,
+    LocalDay today,
+  ) {
+    final byId = <String, CatalogExercise>{};
+    for (final exercise in catalog) {
+      byId.putIfAbsent(exercise.id, () => exercise);
+    }
+    final muscles = {
+      for (final entry in byId.entries)
+        entry.key: ExerciseMuscles.of(entry.value),
+    };
+    return [
+      for (final item in analyses)
+        item._linked(
+          analysisCausesOf(item, analyses, overall, muscles, start, today),
+          _withAlternatives(item, byId[item.exerciseId], catalog),
+        ),
+    ];
+  }
+
+  static TrainingRecommendation _withAlternatives(
+    ExerciseAnalysis item,
+    CatalogExercise? target,
+    List<CatalogExercise> catalog,
+  ) {
+    final recommendation = item.recommendation;
+    if (target == null ||
+        recommendation.kind != RecommendationKind.changeStimulus) {
+      return recommendation;
+    }
+    return recommendation._withAlternatives(
+      rankExerciseAlternatives(
+        target,
+        catalog,
+        limit: alternativesForRecommendation,
+      ),
     );
   }
 
@@ -799,4 +938,169 @@ double? _deloadWeight(double? logged, int stepCents) {
   final target =
       (_cents(logged) * 9 * 2 + 10 * stepCents) ~/ (20 * stepCents) * stepCents;
   return target > 0 ? target / 100 : null;
+}
+
+/// Gewichtete Arbeitssätze je Muskel und Übung aus den Einheiten mit Tag von
+/// [from] bis [through].
+Map<Muscle, Map<String, double>> analysisMuscleSets(
+  Iterable<ExerciseAnalysis> analyses,
+  Map<String, ExerciseMuscles> muscles,
+  LocalDay from,
+  LocalDay through,
+) {
+  final result = <Muscle, Map<String, double>>{};
+  for (final analysis in analyses) {
+    final exercise = muscles[analysis.exerciseId];
+    if (exercise == null) continue;
+    var sets = 0;
+    for (final session in analysis.sessions) {
+      if (!session.day.isBefore(from) && !session.day.isAfter(through)) {
+        sets += session.workingSets;
+      }
+    }
+    if (sets == 0) continue;
+    for (final (muscle, role) in exercise.all) {
+      final byExercise = result.putIfAbsent(muscle, () => {});
+      byExercise[analysis.exerciseId] =
+          (byExercise[analysis.exerciseId] ?? 0) +
+          (role == MuscleRole.primary ? sets : sets * 0.5);
+    }
+  }
+  return result;
+}
+
+/// Summe der gewichteten Sätze eines Muskels aus [analysisMuscleSets].
+double analysisMuscleTotal(
+  Map<Muscle, Map<String, double>> sets,
+  Muscle muscle,
+) => (sets[muscle]?.values ?? const <double>[]).fold<double>(
+  0,
+  (sum, value) => sum + value,
+);
+
+/// Gründe einer stagnierenden oder sinkenden Übung. Die Regeln stehen in
+/// `contracts/fixtures/training-analysis.json`. Der Zeitraum wird bei
+/// Tage / 2 (abgerundet) geteilt; die erste Hälfte hat so viele Tage, die
+/// zweite den Rest.
+List<AnalysisCause> analysisCausesOf(
+  ExerciseAnalysis analysis,
+  List<ExerciseAnalysis> all,
+  TrainingAnalysisOverall overall,
+  Map<String, ExerciseMuscles> muscles,
+  LocalDay start,
+  LocalDay today,
+) {
+  if (analysis.status != ExerciseProgressStatus.stagnating &&
+      analysis.status != ExerciseProgressStatus.regressing) {
+    return const [];
+  }
+  final own = muscles[analysis.exerciseId];
+  return [
+    if (own != null) ...[
+      ..._volumeCauses(own, all, muscles, start, today),
+      ..._sharedFatigue(analysis, own, all, muscles),
+    ],
+    if (overall.fatigued)
+      AnalysisCause(
+        kind: AnalysisCauseKind.overallFatigue,
+        exercisesWithFatigue: overall.exercisesWithFatigue,
+        eligibleExercises: overall.eligibleExercises,
+      ),
+  ];
+}
+
+const _causeThresholdPercent = 20.0;
+
+List<AnalysisCause> _volumeCauses(
+  ExerciseMuscles own,
+  List<ExerciseAnalysis> all,
+  Map<String, ExerciseMuscles> muscles,
+  LocalDay start,
+  LocalDay today,
+) {
+  final days = start.daysUntil(today) + 1;
+  final firstDays = days ~/ 2;
+  final secondDays = days - firstDays;
+  final middle = start.addDays(firstDays);
+  final first = analysisMuscleSets(all, muscles, start, middle.addDays(-1));
+  final second = analysisMuscleSets(all, muscles, middle, today);
+  return [
+    for (final (muscle, role) in own.all)
+      ?_volumeCause(
+        muscle,
+        role,
+        (analysisMuscleTotal(first, muscle), firstDays),
+        (analysisMuscleTotal(second, muscle), secondDays),
+      ),
+  ];
+}
+
+/// Halbe mit (Sätze, Tage).
+AnalysisCause? _volumeCause(
+  Muscle muscle,
+  MuscleRole role,
+  (double, int) first,
+  (double, int) second,
+) {
+  final (firstSets, firstDays) = first;
+  final (secondSets, secondDays) = second;
+  // Sätze je Tag ohne periodische Division: (zweite / Tage) / (erste / Tage).
+  final change = _percent(firstSets * secondDays, secondSets * firstDays);
+  if (change == null) return null;
+  final AnalysisCauseKind kind;
+  if (change <= -_causeThresholdPercent) {
+    kind = AnalysisCauseKind.muscleVolumeDecreased;
+  } else if (change >= _causeThresholdPercent) {
+    kind = AnalysisCauseKind.muscleVolumeIncreased;
+  } else {
+    return null;
+  }
+  return AnalysisCause(
+    kind: kind,
+    muscle: muscle,
+    role: role,
+    firstHalfSetsPerWeek: firstSets * 7 / firstDays,
+    secondHalfSetsPerWeek: secondSets * 7 / secondDays,
+    changePercent: change,
+  );
+}
+
+/// Andere Übungen mit mindestens drei Trend-Einheiten und Ermüdungssignal,
+/// die einen Hauptmuskel teilen.
+List<AnalysisCause> _sharedFatigue(
+  ExerciseAnalysis analysis,
+  ExerciseMuscles own,
+  List<ExerciseAnalysis> all,
+  Map<String, ExerciseMuscles> muscles,
+) {
+  final found = <(ExerciseAnalysis, Muscle)>[];
+  for (final item in all) {
+    if (item.exerciseId == analysis.exerciseId ||
+        item.trendSessions < _minimumSessions ||
+        item.fatigueSignals.isEmpty) {
+      continue;
+    }
+    final other = muscles[item.exerciseId];
+    if (other == null) continue;
+    for (final muscle in own.primary) {
+      if (other.primary.contains(muscle)) {
+        found.add((item, muscle));
+        break;
+      }
+    }
+  }
+  found.sort((a, b) {
+    final byName = a.$1.name.compareTo(b.$1.name);
+    return byName != 0 ? byName : a.$1.exerciseId.compareTo(b.$1.exerciseId);
+  });
+  return [
+    for (final (item, muscle) in found)
+      AnalysisCause(
+        kind: AnalysisCauseKind.sharedMuscleFatigue,
+        muscle: muscle,
+        role: MuscleRole.primary,
+        otherExerciseId: item.exerciseId,
+        otherExerciseName: item.name,
+      ),
+  ];
 }

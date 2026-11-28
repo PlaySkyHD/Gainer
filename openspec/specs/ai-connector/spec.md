@@ -184,13 +184,30 @@ Die API SHALL Protected-Resource-Metadaten unter `/.well-known/oauth-protected-r
 
 ### Requirement: Trainingsanalyse über MCP
 
-Der MCP-Server SHALL das lesende Tool `get_training_analysis(period, exerciseId?)` anbieten, das die Trainingsanalyse der App für 4 Wochen, 3 Monate (Standard) oder 1 Jahr bis heute liefert: je Übung Einheiten, Trends, Status, Ermüdungssignale und Empfehlung mit Begründungstext sowie den Gesamtteil. Die Beschreibung MUST die Regeln und Schwellen nennen und sagen, dass die Empfehlungen keine medizinische Beratung sind.
+Der MCP-Server SHALL das lesende Tool `get_training_analysis(period, exerciseId?)` anbieten, das die Trainingsanalyse der App für 4 Wochen, 3 Monate (Standard) oder 1 Jahr liefert: je Übung Einheiten, Trends, Status, Ermüdungssignale, Empfehlung mit Text und Alternativen sowie Gründe, dazu den Gesamtteil. Die Beschreibung MUST Regeln und Schwellen nennen und sagen, dass die Empfehlungen keine medizinische Beratung sind.
 
 #### Scenario: Analyse des Nutzers
 - **GIVEN** Nutzer A hat eine eigene Übung in drei Trainings gesteigert, zuletzt 3 × 12 bei 65 kg, Nutzer B hat eine eigene Übung trainiert
 - **WHEN** die verbundene App von Nutzer A `get_training_analysis` aufruft
-- **THEN** enthält die Antwort nur die Übung von A mit Status `Progressing` und der Empfehlung `IncreaseWeight` auf 67,5 kg
+- **THEN** enthält die Antwort nur die Übung von A mit Status `Progressing`, der Empfehlung `IncreaseWeight` auf 67,5 kg ohne Alternativen und ohne Gründe
 
 #### Scenario: Fremde Übung und unbegrenzter Zeitraum
 - **WHEN** die verbundene App von Nutzer A `get_training_analysis` mit der Übung von B oder mit dem Zeitraum `all` aufruft
+- **THEN** meldet das Tool einen Fehler statt Daten
+
+### Requirement: Übungskontext und Alternativen über MCP
+
+Der MCP-Server SHALL die lesenden Tools `get_exercise_context(exerciseId oder name, period, sessions)` und `get_exercise_alternatives(exerciseId, limit)` anbieten, die Kontext und Alternativen wie die App liefern. Die Beschreibungen MUST die Regeln nennen. Fremde oder unbekannte Übungen, mehrdeutige Namen, der Zeitraum `all` und Grenzen außerhalb von 1 bis 20 MUST einen Tool-Fehler ergeben.
+
+#### Scenario: Kontext der eigenen Übung
+- **GIVEN** Nutzer A hat eine eigene Brustübung dreimal trainiert und an zweiter Stelle eines aktiven Plans mit 4 Arbeitssätzen, Nutzer B hat eine eigene Brustübung
+- **WHEN** die verbundene App von Nutzer A `get_exercise_context` mit der ID oder dem Namen in anderer Schreibweise aufruft
+- **THEN** enthält die Antwort den Plan mit Position 2 und 4 Arbeitssätzen, drei Einheiten mit der neuesten zuerst und Brust mit 100 % Anteil
+
+#### Scenario: Alternativen ohne fremde Übungen
+- **WHEN** die verbundene App von Nutzer A `get_exercise_alternatives` für ihre Brustübung aufruft
+- **THEN** enthält die Antwort ihre zweite Brustübung, aber weder die Übung selbst noch die Übung von B
+
+#### Scenario: Fremde Übung
+- **WHEN** die verbundene App von Nutzer A eines der Tools mit der Übung von B aufruft
 - **THEN** meldet das Tool einen Fehler statt Daten

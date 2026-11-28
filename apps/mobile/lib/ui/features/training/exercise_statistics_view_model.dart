@@ -1,9 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/exercise_alternatives.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/exercise_context.dart';
+import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_statistics.dart';
+import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import 'training_statistics_view_model.dart';
+
+/// Zeitraum des Kontexts, wie der Standard von `get_exercise_context`.
+const contextPeriod = TrendPeriod.threeMonths;
+
+/// Alternativen im Kontext, wie der Standard von `get_exercise_alternatives`.
+const contextAlternatives = 5;
 
 enum ChartMetric { estimatedOneRepMax, maxWeight, volume }
 
@@ -38,6 +50,13 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
   List<ExerciseWorkoutTotals> sessions = const [];
   final Map<String, String> _titles = {};
   ExerciseRecords? records;
+
+  /// Muskeln, Pläne, Analyse und Wochenanteile der letzten 3 Monate; `null`,
+  /// wenn die Übung nicht im Katalog steht.
+  ExerciseContext? exerciseContext;
+
+  /// Alternativen nach Muskelüberschneidung (wie `get_exercise_alternatives`).
+  List<ExerciseAlternative> alternatives = const [];
   bool includeWarmups = false;
 
   /// Gewichtseinheit des Kontos für die Anzeige.
@@ -85,8 +104,10 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
     try {
       includeWarmups = await readIncludeWarmupSets(repository.store);
       final inputs = await loadStatisticsInputs(repository);
+      final plans = await repository.readPlans();
       if (_disposed) return;
       _apply(inputs);
+      _applyContext(inputs, plans);
     } catch (_) {
       if (!_disposed) {
         errorMessage = 'Die Statistik konnte nicht berechnet werden.';
@@ -136,6 +157,40 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       catalog: inputs.catalog,
       includeWarmups: includeWarmups,
     )[exerciseId];
+  }
+
+  void _applyContext(StatisticsInputs inputs, List<TrainingPlanModel> plans) {
+    CatalogExercise? exercise;
+    for (final item in inputs.catalog) {
+      if (item.id == exerciseId) {
+        exercise = item;
+        break;
+      }
+    }
+    if (exercise == null) {
+      exerciseContext = null;
+      alternatives = const [];
+      return;
+    }
+    exerciseName ??= exercise.name;
+    final analysis = TrainingAnalysis.compute(
+      inputs.workouts,
+      checkIns: inputs.checkIns,
+      catalog: inputs.catalog,
+      period: contextPeriod,
+      today: repository.schedule.today(),
+    );
+    exerciseContext = ExerciseContext.compute(
+      analysis,
+      exercise,
+      catalog: inputs.catalog,
+      plans: plans,
+    );
+    alternatives = rankExerciseAlternatives(
+      exercise,
+      inputs.catalog,
+      limit: contextAlternatives,
+    );
   }
 
   DateTime? _cutoff() {
