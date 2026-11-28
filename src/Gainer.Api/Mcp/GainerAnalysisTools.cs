@@ -85,7 +85,10 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
                     .ToList()));
     }
 
-    internal static ExerciseAnalysisResult ToResult(ExerciseAnalysis item) => new(
+    private static ExerciseAnalysisResult ToResult(ExerciseAnalysis item) => ToResult(item, includeSessions: true);
+
+    /// <summary>Without sessions, SessionDetails is null (get_exercise_context lists RecentSessions instead).</summary>
+    internal static ExerciseAnalysisResult ToResult(ExerciseAnalysis item, bool includeSessions) => new(
         item.ExerciseId,
         item.Name,
         item.ExerciseType,
@@ -126,7 +129,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             item.Recommendation.WeightChangePercent,
             item.Recommendation.Text,
             item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList()),
-        item.Sessions
+        !includeSessions ? null : item.Sessions
             .Select(session => new AnalysisSessionResult(
                 session.WorkoutId,
                 session.Day,
@@ -180,7 +183,7 @@ public sealed record ExerciseAnalysisResult(
     ExerciseTrendResult Trend,
     IReadOnlyList<FatigueSignalResult> FatigueSignals,
     RecommendationResult Recommendation,
-    IReadOnlyList<AnalysisSessionResult> SessionDetails,
+    IReadOnlyList<AnalysisSessionResult>? SessionDetails,
     IReadOnlyList<AnalysisCauseResult> Causes);
 
 /// <summary>Explanatory signal of a stagnating or regressing exercise; fields that do not belong to the kind are null.</summary>

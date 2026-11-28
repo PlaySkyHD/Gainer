@@ -197,12 +197,17 @@ Der MCP-Server SHALL das lesende Tool `get_training_analysis(period, exerciseId?
 
 ### Requirement: Übungskontext und Alternativen über MCP
 
-Der MCP-Server SHALL die lesenden Tools `get_exercise_context(exerciseId oder name, period, sessions)` und `get_exercise_alternatives(exerciseId, limit)` anbieten, die Kontext und Alternativen wie die App liefern. Die Beschreibungen MUST die Regeln nennen. Fremde oder unbekannte Übungen, mehrdeutige Namen, der Zeitraum `all` und Grenzen außerhalb von 1 bis 20 MUST einen Tool-Fehler ergeben.
+Der MCP-Server SHALL die lesenden Tools `get_exercise_context(exerciseId oder name, period, sessions)` und `get_exercise_alternatives(exerciseId, limit)` anbieten, die Kontext und Alternativen wie die App liefern; die Analyse im Kontext MUST ohne Einzeleinheiten kommen. Die Beschreibungen MUST die Regeln nennen. Fremde oder unbekannte Übungen, mehrdeutige oder zu lange Namen, der Zeitraum `all` und Grenzen außerhalb von 1 bis 20 MUST einen Tool-Fehler ergeben.
 
 #### Scenario: Kontext der eigenen Übung
 - **GIVEN** Nutzer A hat eine eigene Brustübung dreimal trainiert und an zweiter Stelle eines aktiven Plans mit 4 Arbeitssätzen, Nutzer B hat eine eigene Brustübung
 - **WHEN** die verbundene App von Nutzer A `get_exercise_context` mit der ID oder dem Namen in anderer Schreibweise aufruft
 - **THEN** enthält die Antwort den Plan mit Position 2 und 4 Arbeitssätzen, drei Einheiten mit der neuesten zuerst und Brust mit 100 % Anteil
+
+#### Scenario: Name mit vielen Treffern
+- **GIVEN** Nutzer A hat neben der aktiven Übung „Schrägbank Kontext“ eine archivierte gleichen Namens und elf Übungen, deren Name ihn enthält
+- **WHEN** die verbundene App `get_exercise_context` mit „schrägbank kontext“ aufruft
+- **THEN** liefert das Tool die aktive Übung; „Kontext“ allein ergibt einen Fehler, der die Treffer mit ID nennt
 
 #### Scenario: Alternativen ohne fremde Übungen
 - **WHEN** die verbundene App von Nutzer A `get_exercise_alternatives` für ihre Brustübung aufruft

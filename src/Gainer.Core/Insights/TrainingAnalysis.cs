@@ -163,7 +163,7 @@ public static class TrainingAnalysis
         TimeZoneInfo timeZone,
         TrendPeriod period,
         DateOnly today,
-        IReadOnlyCollection<CatalogExerciseInput>? catalog = null)
+        ExerciseCatalogIndex? catalog = null)
     {
         DateOnly start = TrainingTrends.FixedStart(period, today)
             ?? throw new ArgumentOutOfRangeException(nameof(period), period, "The analysis needs a bounded period.");
@@ -194,20 +194,17 @@ public static class TrainingAnalysis
     private static ExerciseAnalysis[] Link(
         ExerciseAnalysis[] analyses,
         TrainingAnalysisOverall overall,
-        IReadOnlyCollection<CatalogExerciseInput> catalog,
+        ExerciseCatalogIndex catalog,
         DateOnly start,
         DateOnly today)
     {
-        Dictionary<Guid, CatalogExerciseInput> byId = catalog
-            .GroupBy(item => item.ExerciseId)
-            .ToDictionary(group => group.Key, group => group.First());
-        Dictionary<Guid, ExerciseMuscles> muscles = byId.ToDictionary(pair => pair.Key, pair => ExerciseMuscles.Of(pair.Value));
+        AnalysisHalves halves = AnalysisHalves.Of(analyses, catalog.Muscles, start, today);
         return analyses
             .Select(item => item with
             {
-                Causes = AnalysisCauses.Of(item, analyses, overall, muscles, start, today),
+                Causes = AnalysisCauses.Of(item, analyses, overall, catalog.Muscles, halves),
                 Recommendation = item.Recommendation.Kind == RecommendationKind.ChangeStimulus
-                    && byId.TryGetValue(item.ExerciseId, out CatalogExerciseInput? target)
+                    && catalog.Find(item.ExerciseId) is { } target
                     ? item.Recommendation with
                     {
                         Alternatives = ExerciseAlternatives.Rank(target, catalog, ExerciseAlternatives.ForRecommendation),

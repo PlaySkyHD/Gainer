@@ -26,16 +26,20 @@ Future<void> openExerciseStatistics(
   required TrainingLogRepository repository,
   required String exerciseId,
   ExerciseStatisticsTab initialTab = ExerciseStatisticsTab.chart,
+  bool replace = false,
 }) {
-  return Navigator.of(context).push<void>(
-    CupertinoPageRoute<void>(
-      builder: (_) => ExerciseStatisticsScreen(
-        repository: repository,
-        exerciseId: exerciseId,
-        initialTab: initialTab,
-      ),
+  final route = CupertinoPageRoute<void>(
+    builder: (_) => ExerciseStatisticsScreen(
+      repository: repository,
+      exerciseId: exerciseId,
+      initialTab: initialTab,
     ),
   );
+  final navigator = Navigator.of(context);
+  // Von Alternative zu Alternative ersetzen, damit sich keine Seiten stapeln.
+  return replace
+      ? navigator.pushReplacement<void, void>(route)
+      : navigator.push<void>(route);
 }
 
 const _maxWeightLabel = 'Max. Gewicht';
@@ -69,6 +73,12 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
       repository: widget.repository,
       exerciseId: widget.exerciseId,
     )..load();
+    if (_tab == ExerciseStatisticsTab.context) _viewModel.loadContext();
+  }
+
+  void _selectTab(ExerciseStatisticsTab tab) {
+    setState(() => _tab = tab);
+    if (tab == ExerciseStatisticsTab.context) _viewModel.loadContext();
   }
 
   @override
@@ -94,14 +104,17 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
                 ExerciseStatisticsTab.context: 'Kontext',
               },
               value: _tab,
-              onChanged: (tab) => setState(() => _tab = tab),
+              onChanged: _selectTab,
             ),
             const SizedBox(height: GainerSpacing.s),
-            WarmupSetsRow(
-              value: model.includeWarmups,
-              onChanged: model.setIncludeWarmups,
-            ),
-            const SizedBox(height: GainerSpacing.s),
+            // Der Kontext zählt nie Aufwärmsätze; der Schalter wirkt dort nicht.
+            if (_tab != ExerciseStatisticsTab.context) ...[
+              WarmupSetsRow(
+                value: model.includeWarmups,
+                onChanged: model.setIncludeWarmups,
+              ),
+              const SizedBox(height: GainerSpacing.s),
+            ],
             ..._body(context, model),
           ],
         );
@@ -110,6 +123,20 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
   }
 
   List<Widget> _body(BuildContext context, ExerciseStatisticsViewModel model) {
+    if (_tab == ExerciseStatisticsTab.context) {
+      return [
+        _ContextBody(
+          model: model,
+          onOpen: (exerciseId) => openExerciseStatistics(
+            context,
+            repository: widget.repository,
+            exerciseId: exerciseId,
+            initialTab: ExerciseStatisticsTab.context,
+            replace: true,
+          ),
+        ),
+      ];
+    }
     final colors = GainerDesign.colorsOf(context);
     if (model.isLoading && !model.hasLoaded) {
       return const [
@@ -125,19 +152,6 @@ class _ExerciseStatisticsScreenState extends State<ExerciseStatisticsScreen> {
           child: Text(
             message,
             style: GainerTypography.body.copyWith(color: colors.destructive),
-          ),
-        ),
-      ];
-    }
-    if (_tab == ExerciseStatisticsTab.context) {
-      return [
-        _ContextBody(
-          model: model,
-          onOpen: (exerciseId) => openExerciseStatistics(
-            context,
-            repository: widget.repository,
-            exerciseId: exerciseId,
-            initialTab: ExerciseStatisticsTab.context,
           ),
         ),
       ];
@@ -794,6 +808,20 @@ class _ContextBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final exerciseContext = model.exerciseContext;
+    if (!model.hasLoadedContext) {
+      return const SizedBox(
+        height: 160,
+        child: Center(child: CupertinoActivityIndicator()),
+      );
+    }
+    if (model.contextErrorMessage case final message?) {
+      return GainerCard(
+        child: Text(
+          message,
+          style: GainerTypography.body.copyWith(color: colors.destructive),
+        ),
+      );
+    }
     if (exerciseContext == null) {
       return GainerCard(
         padding: const EdgeInsets.all(GainerSpacing.l),

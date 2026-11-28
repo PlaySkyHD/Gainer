@@ -52,6 +52,43 @@ public sealed record ExerciseAlternative(
     IReadOnlyList<string> SharedOtherMuscles,
     IReadOnlyList<string> OtherPrimaryMuscles);
 
+/// <summary>
+/// A catalog with each exercise and its muscles derived once; the first entry of an ID wins. Pass it to every
+/// ranking, cause and share calculation of one request instead of the raw list.
+/// </summary>
+public sealed class ExerciseCatalogIndex
+{
+    private readonly Dictionary<Guid, CatalogExerciseInput> byId;
+    private readonly Dictionary<Guid, ExerciseMuscles> muscles;
+
+    private ExerciseCatalogIndex(List<CatalogExerciseInput> items)
+    {
+        Items = items;
+        byId = items.ToDictionary(item => item.ExerciseId);
+        muscles = items.ToDictionary(item => item.ExerciseId, ExerciseMuscles.Of);
+    }
+
+    public IReadOnlyList<CatalogExerciseInput> Items { get; }
+
+    public IReadOnlyDictionary<Guid, ExerciseMuscles> Muscles => muscles;
+
+    public static ExerciseCatalogIndex Of(IEnumerable<CatalogExerciseInput> catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var seen = new HashSet<Guid>();
+        return new ExerciseCatalogIndex(catalog.Where(item => seen.Add(item.ExerciseId)).ToList());
+    }
+
+    public CatalogExerciseInput? Find(Guid exerciseId) => byId.GetValueOrDefault(exerciseId);
+
+    /// <summary>Muscles of a catalog entry, derived for exercises outside the catalog.</summary>
+    public ExerciseMuscles MusclesOf(CatalogExerciseInput exercise)
+    {
+        ArgumentNullException.ThrowIfNull(exercise);
+        return muscles.TryGetValue(exercise.ExerciseId, out ExerciseMuscles? known) ? known : ExerciseMuscles.Of(exercise);
+    }
+}
+
 /// <summary>The exercise and its ranked alternatives.</summary>
 public sealed record ExerciseAlternativesSnapshot(CatalogExerciseInput Exercise, IReadOnlyList<ExerciseAlternative> Alternatives);
 
@@ -73,6 +110,12 @@ public static class ExerciseAlternatives
     /// <summary>Alternatives listed with a ChangeStimulus recommendation.</summary>
     public const int ForRecommendation = 3;
 
+    /// <summary>Ranks against a list; builds the index once.</summary>
+    public static IReadOnlyList<ExerciseAlternative> Rank(
+        CatalogExerciseInput target,
+        IEnumerable<CatalogExerciseInput> catalog,
+        int limit) => Rank(target, ExerciseCatalogIndex.Of(catalog), limit);
+
     /// <summary>
     /// Up to <paramref name="limit"/> exercises of <paramref name="catalog"/> that share at least one primary muscle
     /// with <paramref name="target"/> as primary muscle; the target itself and archived exercises are excluded.
@@ -80,16 +123,16 @@ public static class ExerciseAlternatives
     /// </summary>
     public static IReadOnlyList<ExerciseAlternative> Rank(
         CatalogExerciseInput target,
-        IEnumerable<CatalogExerciseInput> catalog,
+        ExerciseCatalogIndex catalog,
         int limit)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 0);
-        ExerciseMuscles muscles = ExerciseMuscles.Of(target);
-        return catalog
+        ExerciseMuscles muscles = catalog.MusclesOf(target);
+        return catalog.Items
             .Where(item => item.ExerciseId != target.ExerciseId && !item.IsArchived)
-            .Select(item => Score(target, muscles, item))
+            .Select(item => Score(target, muscles, item, catalog.Muscles[item.ExerciseId]))
             .OfType<ExerciseAlternative>()
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.OtherPrimaryMuscles.Count)
@@ -99,9 +142,12 @@ public static class ExerciseAlternatives
             .ToList();
     }
 
-    private static ExerciseAlternative? Score(CatalogExerciseInput target, ExerciseMuscles muscles, CatalogExerciseInput candidate)
+    private static ExerciseAlternative? Score(
+        CatalogExerciseInput target,
+        ExerciseMuscles muscles,
+        CatalogExerciseInput candidate,
+        ExerciseMuscles other)
     {
-        ExerciseMuscles other = ExerciseMuscles.Of(candidate);
         string[] sharedPrimary = InOrder(muscles.Primary.Intersect(other.Primary, StringComparer.Ordinal));
         if (sharedPrimary.Length == 0) return null;
         string[] cross = InOrder(muscles.Primary.Intersect(other.Secondary, StringComparer.Ordinal)

@@ -8,14 +8,11 @@ namespace Gainer.Api.Mcp;
 
 /// <summary>Linked views of one exercise: its context in plans, sessions, analysis and muscles, and its alternatives.</summary>
 [McpServerToolType]
-public sealed class GainerExerciseTools(
-    ITrainingAnalysisQueries analysis,
-    IExerciseCatalogQueries catalog,
-    TimeProvider timeProvider)
+public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeProvider timeProvider)
 {
     private const int DefaultAlternatives = 5;
     private const int MaximumAlternatives = 20;
-    private const int MaximumNameMatches = 10;
+    private const int MaximumListedCandidates = 10;
     private const string NotFound = "The exercise was not found.";
 
     [McpServerTool(Name = "get_exercise_context", Title = "Übungskontext", ReadOnly = true, Idempotent = true,
@@ -25,10 +22,14 @@ public sealed class GainerExerciseTools(
         "use it (plan, 1-based position, warm-up and working sets; plans have no target repetitions, the repetition " +
         "range is in the recommendation); the last sessions of the period, newest first (day, working sets, best " +
         "estimated one-rep max, volume); its training analysis of the period exactly as in get_training_analysis " +
-        "(status, trend, fatigue, recommendation with alternatives, causes; null without a session in the period); " +
+        "(status, trend, fatigue, recommendation with alternatives, causes) but without SessionDetails, which " +
+        "RecentSessions replaces (null without a session in the period); " +
         "and per muscle of the exercise its share of the muscle's weekly working sets over the period (all " +
         "exercises, secondary muscles count half as on the muscle map; SharePercent rounded to two decimals, null " +
-        "without sets). Pass exerciseId or name. Values in results are PascalCase; inputs accept any case.")]
+        "without sets). Pass exerciseId or name. A name (at most 160 characters) is compared after trimming, ignoring " +
+        "case: an exact name among active exercises wins, then an exact name among archived ones if unique, then a " +
+        "part of the name among active exercises; several matches give an error that lists them with their IDs. " +
+        "Values in results are PascalCase; inputs accept any case.")]
     public async Task<ExerciseContextResult> GetExerciseContext(
         [Description("ID of the exercise from search_exercises.")] Guid? exerciseId = null,
         [Description("Name of the exercise when no ID is given; an exact name (any case) wins, otherwise the name " +
@@ -44,10 +45,9 @@ public sealed class GainerExerciseTools(
             throw new McpException("sessions must be between 1 and 20.");
         }
 
-        Guid id = await ResolveAsync(exerciseId, name, cancellationToken);
-        ExerciseContextSnapshot context = await analysis.ExerciseContextAsync(
-                id, parsed, sessions, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken)
-            ?? throw new McpException(NotFound);
+        ExerciseContextLookup lookup = await analysis.ExerciseContextAsync(
+            Selector(exerciseId, name), parsed, sessions, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken);
+        ExerciseContextSnapshot context = lookup.Context ?? throw LookupFailed(lookup.Lookup);
         return new ExerciseContextResult(
             context.Period,
             context.Start,
@@ -68,7 +68,7 @@ public sealed class GainerExerciseTools(
                     session.TopSetMaxRepetitions,
                     session.BodyweightMissing))
                 .ToList(),
-            context.Analysis is { } own ? GainerAnalysisTools.ToResult(own) : null,
+            context.Analysis is { } own ? GainerAnalysisTools.ToResult(own, includeSessions: false) : null,
             context.MuscleShares
                 .Select(share => new MuscleShareResult(
                     share.Muscle, share.Role, Round(share.ExerciseSetsPerWeek), Round(share.MuscleSetsPerWeek), share.SharePercent))
@@ -128,25 +128,26 @@ public sealed class GainerExerciseTools(
             muscles.Secondary);
     }
 
-    /// <summary>The ID, or the single exercise matching the name (an exact match wins).</summary>
-    private async Task<Guid> ResolveAsync(Guid? exerciseId, string? name, CancellationToken cancellationToken)
+    /// <summary>Validates the arguments; the name is resolved against the catalog inside the query.</summary>
+    internal static ExerciseSelector Selector(Guid? exerciseId, string? name)
     {
-        if (exerciseId is { } id) return id;
-        if (string.IsNullOrWhiteSpace(name)) throw new McpException("Pass exerciseId or name.");
-        string search = name.Trim();
-        ExerciseCatalogPage page = await catalog.SearchAsync(
-            new ExerciseCatalogFilter(Search: search, Limit: MaximumNameMatches, IncludeArchived: true), cancellationToken);
-        ExerciseCatalogItem[] exact = page.Items
-            .Where(item => string.Equals(item.Name.Trim(), search, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        ExerciseCatalogItem[] matches = exact.Length > 0 ? exact : page.Items.ToArray();
-        return matches.Length switch
+        if (exerciseId is { } id) return new ExerciseSelector(id, null);
+        string trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0) throw new McpException("Pass exerciseId or name.");
+        if (trimmed.Length > ExerciseNameResolver.MaximumNameLength)
         {
-            1 => matches[0].Id,
-            0 => throw new McpException(NotFound),
-            _ => throw new McpException(
-                $"Several exercises match: {string.Join(", ", matches.Select(item => item.Name))}. Pass exerciseId."),
-        };
+            throw new McpException("name must be at most 160 characters.");
+        }
+        return new ExerciseSelector(null, trimmed);
+    }
+
+    internal static McpException LookupFailed(ExerciseLookup lookup)
+    {
+        if (!lookup.IsAmbiguous) return new McpException(NotFound);
+        IEnumerable<string> listed = lookup.Candidates.Take(MaximumListedCandidates).Select(ExerciseNameResolver.Describe);
+        int more = lookup.Candidates.Count - MaximumListedCandidates;
+        string rest = more > 0 ? $" and {more} more" : string.Empty;
+        return new McpException($"Several exercises match: {string.Join("; ", listed)}{rest}. Pass exerciseId.");
     }
 
     private static decimal Round(decimal value) => TrainingStatistics.RoundForOutput(value);

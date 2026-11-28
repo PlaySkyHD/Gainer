@@ -68,6 +68,33 @@ internal static class AnalysisMuscleSets
 }
 
 /// <summary>
+/// Weighted sets per muscle in the first and second half of the period, computed once per analysis. The period is
+/// split at day count / 2 (rounded down); the first half has that many days, the second the rest.
+/// </summary>
+internal sealed record AnalysisHalves(
+    Dictionary<string, Dictionary<Guid, decimal>> First,
+    Dictionary<string, Dictionary<Guid, decimal>> Second,
+    int FirstDays,
+    int SecondDays)
+{
+    public static AnalysisHalves Of(
+        IReadOnlyList<ExerciseAnalysis> analyses,
+        IReadOnlyDictionary<Guid, ExerciseMuscles> muscles,
+        DateOnly start,
+        DateOnly today)
+    {
+        int days = today.DayNumber - start.DayNumber + 1;
+        int firstDays = days / 2;
+        DateOnly middle = start.AddDays(firstDays);
+        return new AnalysisHalves(
+            AnalysisMuscleSets.Of(analyses, muscles, start, middle.AddDays(-1)),
+            AnalysisMuscleSets.Of(analyses, muscles, middle, today),
+            firstDays,
+            days - firstDays);
+    }
+}
+
+/// <summary>
 /// Cause chain of the training analysis; the rules are in contracts/fixtures/training-analysis.json. The period is
 /// split at day count / 2 (rounded down); the first half has that many days, the second the rest.
 /// </summary>
@@ -78,14 +105,13 @@ internal static class AnalysisCauses
         IReadOnlyList<ExerciseAnalysis> all,
         TrainingAnalysisOverall overall,
         IReadOnlyDictionary<Guid, ExerciseMuscles> muscles,
-        DateOnly start,
-        DateOnly today)
+        AnalysisHalves halves)
     {
         if (analysis.Status is not (ExerciseProgressStatus.Stagnating or ExerciseProgressStatus.Regressing)) return [];
         var causes = new List<AnalysisCause>();
         if (muscles.TryGetValue(analysis.ExerciseId, out ExerciseMuscles? own))
         {
-            causes.AddRange(VolumeCauses(own, all, muscles, start, today));
+            causes.AddRange(VolumeCauses(own, halves));
             causes.AddRange(SharedFatigue(analysis, own, all, muscles));
         }
         if (overall.Fatigued)
@@ -96,24 +122,15 @@ internal static class AnalysisCauses
         return causes;
     }
 
-    private static IEnumerable<AnalysisCause> VolumeCauses(
-        ExerciseMuscles own,
-        IReadOnlyList<ExerciseAnalysis> all,
-        IReadOnlyDictionary<Guid, ExerciseMuscles> muscles,
-        DateOnly start,
-        DateOnly today)
+    private static IEnumerable<AnalysisCause> VolumeCauses(ExerciseMuscles own, AnalysisHalves halves)
     {
         const decimal threshold = 20m;
-        int days = today.DayNumber - start.DayNumber + 1;
-        int firstDays = days / 2;
-        int secondDays = days - firstDays;
-        DateOnly middle = start.AddDays(firstDays);
-        Dictionary<string, Dictionary<Guid, decimal>> first = AnalysisMuscleSets.Of(all, muscles, start, middle.AddDays(-1));
-        Dictionary<string, Dictionary<Guid, decimal>> second = AnalysisMuscleSets.Of(all, muscles, middle, today);
+        int firstDays = halves.FirstDays;
+        int secondDays = halves.SecondDays;
         foreach ((string muscle, MuscleRole role) in own.All)
         {
-            decimal firstSets = AnalysisMuscleSets.Total(first, muscle);
-            decimal secondSets = AnalysisMuscleSets.Total(second, muscle);
+            decimal firstSets = AnalysisMuscleSets.Total(halves.First, muscle);
+            decimal secondSets = AnalysisMuscleSets.Total(halves.Second, muscle);
             // Compares sets per day without a repeating division: (second / secondDays) / (first / firstDays).
             decimal? change = TrainingAnalysis.Percent(firstSets * secondDays, secondSets * firstDays);
             AnalysisCauseKind? kind = change switch

@@ -26,10 +26,11 @@ public interface ITrainingAnalysisQueries
     /// <summary>
     /// Context of one exercise (catalog or own, archived included) for the training analysis of a bounded period:
     /// active plans using it, the last <paramref name="sessions"/> sessions, its analysis and its share of the weekly
-    /// sets of its muscles. Null for an unknown or foreign exercise.
+    /// sets of its muscles. The exercise is resolved by <see cref="ExerciseNameResolver"/> against the catalog read in
+    /// the same transaction; without a match the context is null and the lookup names the candidates.
     /// </summary>
-    Task<ExerciseContextSnapshot?> ExerciseContextAsync(
-        Guid exerciseId,
+    Task<ExerciseContextLookup> ExerciseContextAsync(
+        ExerciseSelector exercise,
         TrendPeriod period,
         int sessions,
         DateOnly today,

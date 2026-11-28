@@ -44,13 +44,13 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         ArgumentNullException.ThrowIfNull(timeZone);
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
-        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
+        ExerciseCatalogIndex catalog = await CatalogAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return inputs.Compute(catalog);
     }
 
-    public async Task<ExerciseContextSnapshot?> ExerciseContextAsync(
-        Guid exerciseId,
+    public async Task<ExerciseContextLookup> ExerciseContextAsync(
+        ExerciseSelector exercise,
         TrendPeriod period,
         int sessions,
         DateOnly today,
@@ -59,13 +59,14 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
     {
         ArgumentNullException.ThrowIfNull(timeZone);
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
-        CatalogExerciseInput? exercise = catalog.Find(item => item.ExerciseId == exerciseId);
-        if (exercise is null) return null;
+        ExerciseCatalogIndex catalog = await CatalogAsync(cancellationToken);
+        ExerciseLookup lookup = ExerciseNameResolver.Resolve(catalog, exercise);
+        if (lookup.Exercise is not { } found) return new ExerciseContextLookup(lookup, null);
         AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
         List<ContextPlanInput> plans = await PlansAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return ExerciseContext.Build(inputs.Compute(catalog), exercise, catalog, plans, sessions);
+        return new ExerciseContextLookup(
+            lookup, ExerciseContext.Build(inputs.Compute(catalog), found, catalog, plans, sessions));
     }
 
     public async Task<ExerciseAlternativesSnapshot?> ExerciseAlternativesAsync(
@@ -73,8 +74,8 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         int limit,
         CancellationToken cancellationToken = default)
     {
-        List<CatalogExerciseInput> catalog = await CatalogAsync(cancellationToken);
-        CatalogExerciseInput? exercise = catalog.Find(item => item.ExerciseId == exerciseId);
+        ExerciseCatalogIndex catalog = await CatalogAsync(cancellationToken);
+        CatalogExerciseInput? exercise = catalog.Find(exerciseId);
         return exercise is null
             ? null
             : new ExerciseAlternativesSnapshot(exercise, ExerciseAlternatives.Rank(exercise, catalog, limit));
@@ -99,16 +100,17 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
     }
 
     /// <summary>Base catalog and the user's own exercises, archived ones included as in the app.</summary>
-    private async Task<List<CatalogExerciseInput>> CatalogAsync(CancellationToken cancellationToken)
+    private async Task<ExerciseCatalogIndex> CatalogAsync(CancellationToken cancellationToken)
     {
         Guid userId = CurrentUser();
-        return await context.Exercises.AsNoTracking()
+        List<CatalogExerciseInput> items = await context.Exercises.AsNoTracking()
             .Where(item => item.OwnerUserId == null || item.OwnerUserId == userId)
             .OrderBy(item => item.Id)
             .Select(item => new CatalogExerciseInput(
                 item.Id, item.Name, item.ExerciseType, item.Equipment, item.OwnerUserId != null, item.IsArchived,
                 item.PrimaryMuscles, item.SecondaryMuscles))
             .ToListAsync(cancellationToken);
+        return ExerciseCatalogIndex.Of(items);
     }
 
     private async Task<List<ContextPlanInput>> PlansAsync(CancellationToken cancellationToken)
@@ -138,7 +140,7 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         TrendPeriod Period,
         DateOnly Today)
     {
-        public TrainingAnalysisSnapshot Compute(IReadOnlyCollection<CatalogExerciseInput> catalog) =>
+        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) =>
             TrainingAnalysis.Compute(Workouts, CheckIns, Factors, TimeZone, Period, Today, catalog);
     }
 

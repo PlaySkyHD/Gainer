@@ -50,6 +50,9 @@ public sealed record ExerciseContextSnapshot(
     ExerciseAnalysis? Analysis,
     IReadOnlyList<MuscleShare> MuscleShares);
 
+/// <summary>The resolved exercise with its context, or the failed lookup.</summary>
+public sealed record ExerciseContextLookup(ExerciseLookup Lookup, ExerciseContextSnapshot? Context);
+
 /// <summary>
 /// Context of one exercise from a training analysis; the rules are in contracts/fixtures/exercise-context.json and
 /// the app computes identically (exercise_context.dart).
@@ -62,7 +65,7 @@ public static class ExerciseContext
     public static ExerciseContextSnapshot Build(
         TrainingAnalysisSnapshot analysis,
         CatalogExerciseInput exercise,
-        IReadOnlyCollection<CatalogExerciseInput> catalog,
+        ExerciseCatalogIndex catalog,
         IEnumerable<ContextPlanInput> plans,
         int sessions)
     {
@@ -101,16 +104,12 @@ public static class ExerciseContext
     private static List<MuscleShare> Shares(
         TrainingAnalysisSnapshot analysis,
         CatalogExerciseInput exercise,
-        IReadOnlyCollection<CatalogExerciseInput> catalog)
+        ExerciseCatalogIndex catalog)
     {
-        Dictionary<Guid, ExerciseMuscles> muscles = catalog
-            .GroupBy(item => item.ExerciseId)
-            .ToDictionary(group => group.Key, group => ExerciseMuscles.Of(group.First()));
-        muscles[exercise.ExerciseId] = ExerciseMuscles.Of(exercise);
         Dictionary<string, Dictionary<Guid, decimal>> sets = AnalysisMuscleSets.Of(
-            analysis.Exercises, muscles, analysis.Start, analysis.Today);
+            analysis.Exercises, catalog.Muscles, analysis.Start, analysis.Today);
         int days = analysis.Today.DayNumber - analysis.Start.DayNumber + 1;
-        return muscles[exercise.ExerciseId].All
+        return catalog.MusclesOf(exercise).All
             .Select(pair =>
             {
                 decimal total = AnalysisMuscleSets.Total(sets, pair.Muscle);

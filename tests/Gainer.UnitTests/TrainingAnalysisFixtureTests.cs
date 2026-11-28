@@ -88,7 +88,8 @@ public sealed class TrainingAnalysisFixtureTests
             .ToArray();
         TrendPeriod period = Enum.Parse<TrendPeriod>(fixtureCase.GetProperty("period").GetString()!, ignoreCase: true);
         return TrainingAnalysis.Compute(
-            workouts, checkIns, factors, timeZone, period, Date(fixtureCase.GetProperty("today")), Catalog(fixtureCase, ids));
+            workouts, checkIns, factors, timeZone, period, Date(fixtureCase.GetProperty("today")),
+            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)));
     }
 
     private static JsonObject ToJson(TrainingAnalysisSnapshot analysis, FixtureNames ids) => new()

@@ -383,6 +383,9 @@ class TrainingAnalysis {
     required TrendPeriod period,
     required LocalDay today,
     LocalDay Function(DateTime utc) dayOf = localDayOfUtc,
+
+    /// Index von [catalog], wenn der Aufrufer ihn schon gebaut hat.
+    ExerciseCatalogIndex? index,
   }) {
     final start = TrainingTrends.fixedStart(period, today);
     if (start == null) {
@@ -424,7 +427,13 @@ class TrainingAnalysis {
       period: period,
       start: start,
       today: today,
-      exercises: _link(analyses, overall, catalog, start, today),
+      exercises: _link(
+        analyses,
+        overall,
+        index ?? ExerciseCatalogIndex.of(catalog),
+        start,
+        today,
+      ),
       overall: overall,
     );
   }
@@ -433,23 +442,16 @@ class TrainingAnalysis {
   static List<ExerciseAnalysis> _link(
     List<ExerciseAnalysis> analyses,
     TrainingAnalysisOverall overall,
-    List<CatalogExercise> catalog,
+    ExerciseCatalogIndex catalog,
     LocalDay start,
     LocalDay today,
   ) {
-    final byId = <String, CatalogExercise>{};
-    for (final exercise in catalog) {
-      byId.putIfAbsent(exercise.id, () => exercise);
-    }
-    final muscles = {
-      for (final entry in byId.entries)
-        entry.key: ExerciseMuscles.of(entry.value),
-    };
+    final halves = AnalysisHalves.of(analyses, catalog.muscles, start, today);
     return [
       for (final item in analyses)
         item._linked(
-          analysisCausesOf(item, analyses, overall, muscles, start, today),
-          _withAlternatives(item, byId[item.exerciseId], catalog),
+          analysisCausesOf(item, analyses, overall, catalog.muscles, halves),
+          _withAlternatives(item, catalog.find(item.exerciseId), catalog),
         ),
     ];
   }
@@ -457,7 +459,7 @@ class TrainingAnalysis {
   static TrainingRecommendation _withAlternatives(
     ExerciseAnalysis item,
     CatalogExercise? target,
-    List<CatalogExercise> catalog,
+    ExerciseCatalogIndex catalog,
   ) {
     final recommendation = item.recommendation;
     if (target == null ||
@@ -981,17 +983,48 @@ double analysisMuscleTotal(
   (sum, value) => sum + value,
 );
 
+/// Gewichtete Sätze je Muskel in erster und zweiter Zeitraumhälfte, einmal je
+/// Analyse gerechnet. Der Zeitraum wird bei Tage / 2 (abgerundet) geteilt; die
+/// erste Hälfte hat so viele Tage, die zweite den Rest.
+class AnalysisHalves {
+  const AnalysisHalves(
+    this.first,
+    this.second,
+    this.firstDays,
+    this.secondDays,
+  );
+
+  factory AnalysisHalves.of(
+    List<ExerciseAnalysis> analyses,
+    Map<String, ExerciseMuscles> muscles,
+    LocalDay start,
+    LocalDay today,
+  ) {
+    final days = start.daysUntil(today) + 1;
+    final firstDays = days ~/ 2;
+    final middle = start.addDays(firstDays);
+    return AnalysisHalves(
+      analysisMuscleSets(analyses, muscles, start, middle.addDays(-1)),
+      analysisMuscleSets(analyses, muscles, middle, today),
+      firstDays,
+      days - firstDays,
+    );
+  }
+
+  final Map<Muscle, Map<String, double>> first;
+  final Map<Muscle, Map<String, double>> second;
+  final int firstDays;
+  final int secondDays;
+}
+
 /// Gründe einer stagnierenden oder sinkenden Übung. Die Regeln stehen in
-/// `contracts/fixtures/training-analysis.json`. Der Zeitraum wird bei
-/// Tage / 2 (abgerundet) geteilt; die erste Hälfte hat so viele Tage, die
-/// zweite den Rest.
+/// `contracts/fixtures/training-analysis.json`.
 List<AnalysisCause> analysisCausesOf(
   ExerciseAnalysis analysis,
   List<ExerciseAnalysis> all,
   TrainingAnalysisOverall overall,
   Map<String, ExerciseMuscles> muscles,
-  LocalDay start,
-  LocalDay today,
+  AnalysisHalves halves,
 ) {
   if (analysis.status != ExerciseProgressStatus.stagnating &&
       analysis.status != ExerciseProgressStatus.regressing) {
@@ -1000,7 +1033,7 @@ List<AnalysisCause> analysisCausesOf(
   final own = muscles[analysis.exerciseId];
   return [
     if (own != null) ...[
-      ..._volumeCauses(own, all, muscles, start, today),
+      ..._volumeCauses(own, halves),
       ..._sharedFatigue(analysis, own, all, muscles),
     ],
     if (overall.fatigued)
@@ -1014,29 +1047,16 @@ List<AnalysisCause> analysisCausesOf(
 
 const _causeThresholdPercent = 20.0;
 
-List<AnalysisCause> _volumeCauses(
-  ExerciseMuscles own,
-  List<ExerciseAnalysis> all,
-  Map<String, ExerciseMuscles> muscles,
-  LocalDay start,
-  LocalDay today,
-) {
-  final days = start.daysUntil(today) + 1;
-  final firstDays = days ~/ 2;
-  final secondDays = days - firstDays;
-  final middle = start.addDays(firstDays);
-  final first = analysisMuscleSets(all, muscles, start, middle.addDays(-1));
-  final second = analysisMuscleSets(all, muscles, middle, today);
-  return [
-    for (final (muscle, role) in own.all)
-      ?_volumeCause(
-        muscle,
-        role,
-        (analysisMuscleTotal(first, muscle), firstDays),
-        (analysisMuscleTotal(second, muscle), secondDays),
-      ),
-  ];
-}
+List<AnalysisCause> _volumeCauses(ExerciseMuscles own, AnalysisHalves halves) =>
+    [
+      for (final (muscle, role) in own.all)
+        ?_volumeCause(
+          muscle,
+          role,
+          (analysisMuscleTotal(halves.first, muscle), halves.firstDays),
+          (analysisMuscleTotal(halves.second, muscle), halves.secondDays),
+        ),
+    ];
 
 /// Halbe mit (Sätze, Tage).
 AnalysisCause? _volumeCause(

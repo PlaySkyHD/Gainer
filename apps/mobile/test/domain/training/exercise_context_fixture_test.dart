@@ -35,11 +35,11 @@ void main() {
 }
 
 ExerciseContext computeFixtureContext(Map<String, Object?> testCase) {
-  final catalog = fixtureCatalog(testCase);
+  final catalog = ExerciseCatalogIndex.of(fixtureCatalog(testCase));
   final exerciseId = testCase['exerciseId']! as String;
   return ExerciseContext.compute(
     computeFixtureAnalysis(testCase),
-    catalog.singleWhere((item) => item.id == exerciseId),
+    catalog.find(exerciseId)!,
     catalog: catalog,
     plans: [
       for (final item in fixtureList(testCase['plans']))
@@ -100,8 +100,8 @@ Map<String, Object?> contextJson(ExerciseContext context) => {
 };
 
 List<Object?> alternativesJson(Map<String, Object?> testCase) {
-  final catalog = fixtureCatalog(testCase);
-  final target = catalog.singleWhere((item) => item.id == testCase['target']);
+  final catalog = ExerciseCatalogIndex.of(fixtureCatalog(testCase));
+  final target = catalog.find(testCase['target']! as String)!;
   return [
     for (final item in rankExerciseAlternatives(
       target,

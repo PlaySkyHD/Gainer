@@ -22,7 +22,11 @@ Standard 5, höchstens 20 Alternativen über MCP; „Reiz wechseln“ nennt die 
 
 ## D3 Übungskontext
 
-Grundlage ist die Trainingsanalyse des Zeitraums (4 W, 3 M Standard, 1 J) mit dem ganzen Katalog. Pläne: Einträge nicht archivierter Pläne nach Reihenfolge, Name, ID; Position ab 1 und Zahl der Einträge des Plans. Letzte Einheiten: Standard 5, höchstens 20, neueste zuerst. Anteil je Muskel der Übung: gewichtete Arbeitssätze der Übung geteilt durch die aller Übungen im Zeitraum, × 100, auf 2 Nachkommastellen (Hälfte weg von 0), `null` ohne Sätze des Muskels; Sätze je Woche = Sätze × 7 / Tage des Zeitraums. Die Übung wird über ID oder Namen gefunden (exakter Name ohne Groß- und Kleinschreibung gewinnt, sonst muss genau eine Übung passen).
+Grundlage ist die Trainingsanalyse des Zeitraums (4 W, 3 M Standard, 1 J) mit dem ganzen Katalog. Pläne: Einträge nicht archivierter Pläne nach Reihenfolge, Name, ID; Position ab 1 und Zahl der Einträge des Plans. Letzte Einheiten: Standard 5, höchstens 20, neueste zuerst. Anteil je Muskel der Übung: gewichtete Arbeitssätze der Übung geteilt durch die aller Übungen im Zeitraum, × 100, auf 2 Nachkommastellen (Hälfte weg von 0), `null` ohne Sätze des Muskels; Sätze je Woche = Sätze × 7 / Tage des Zeitraums. Die Analyse im Kontext kommt ohne `SessionDetails`; die Einheiten stehen nur in `recentSessions`.
+
+Die Übung wird über ID oder Namen gefunden, und zwar im Katalog, den die Abfrage in derselben RepeatableRead-Transaktion liest (keine begrenzte Suche). Namen werden getrimmt und ohne Groß- und Kleinschreibung verglichen, höchstens 160 Zeichen. Reihenfolge: exakter Name unter aktiven Übungen; sonst exakter Name unter archivierten, nur wenn eindeutig; sonst Teil des Namens unter aktiven Übungen. Mehrere Treffer einer Stufe ergeben einen Fehler, der bis zu 10 Treffer mit Herkunft und ID nennt, z. B. „Latzug (eigene, archiviert, ID …)“.
+
+Katalog-Muskeln und die Satzsummen der Zeitraumhälften werden je Anfrage einmal abgeleitet (`ExerciseCatalogIndex`, `AnalysisHalves`) und an Rangfolge, Gründe und Anteile übergeben.
 
 ## D4 Gründe in der Trainingsanalyse
 
@@ -36,4 +40,4 @@ Beispiel (Fixture `ursachen-und-alternativen`): Latissimus 19 Sätze in den erst
 
 ## D5 App
 
-Der Tab „Kontext“ rechnet offline wie Statistik und Analyse: Trainingsanalyse über 3 Monate (Standard des Tools), Kontext und 5 Alternativen (Standard des Tools). Ein Tipp auf eine Alternative öffnet deren Kontext. Das Detail der Trainingsanalyse zeigt „Mögliche Ursachen“ bei Stagnation und Rückschritt und bei „Reiz wechseln“ die Alternativen aus der Empfehlung.
+Der Tab „Kontext“ lädt erst beim ersten Öffnen, liest Trainings und Pläne parallel und hat einen eigenen Lade- und Fehlerzustand; ein Fehler dort lässt Verlauf, Graph und Rekorde unberührt. Der Schalter für Aufwärmsätze wirkt im Kontext nicht, steht dort deshalb nicht und lädt ihn nicht neu. Er rechnet offline wie Statistik und Analyse: Trainingsanalyse über 3 Monate (Standard des Tools), Kontext und 5 Alternativen (Standard des Tools). Ein Tipp auf eine Alternative ersetzt die Seite durch deren Kontext, damit sich keine Seiten stapeln. Das Detail der Trainingsanalyse zeigt „Mögliche Ursachen“ bei Stagnation und Rückschritt und bei „Reiz wechseln“ die Alternativen aus der Empfehlung.

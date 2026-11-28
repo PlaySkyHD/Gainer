@@ -45,6 +45,39 @@ class ExerciseMuscles {
   ];
 }
 
+/// Katalog mit einmal abgeleiteten Muskeln je Übung; der erste Eintrag einer
+/// ID gilt. Rangfolge, Gründe und Anteile einer Berechnung nutzen denselben
+/// Index statt der rohen Liste.
+class ExerciseCatalogIndex {
+  ExerciseCatalogIndex._(this.items, this._byId, this.muscles);
+
+  factory ExerciseCatalogIndex.of(Iterable<CatalogExercise> catalog) {
+    final byId = <String, CatalogExercise>{};
+    for (final exercise in catalog) {
+      byId.putIfAbsent(exercise.id, () => exercise);
+    }
+    return ExerciseCatalogIndex._(
+      List.unmodifiable(byId.values),
+      byId,
+      Map.unmodifiable({
+        for (final entry in byId.entries)
+          entry.key: ExerciseMuscles.of(entry.value),
+      }),
+    );
+  }
+
+  final List<CatalogExercise> items;
+  final Map<String, CatalogExercise> _byId;
+  final Map<String, ExerciseMuscles> muscles;
+
+  CatalogExercise? find(String exerciseId) => _byId[exerciseId];
+
+  /// Muskeln eines Katalogeintrags; für Übungen außerhalb des Katalogs neu
+  /// abgeleitet.
+  ExerciseMuscles musclesOf(CatalogExercise exercise) =>
+      muscles[exercise.id] ?? ExerciseMuscles.of(exercise);
+}
+
 /// Eine gerankte Alternative. [sameEquipment] ist `null`, wenn das Gerät
 /// einer der beiden Übungen fehlt. Muskellisten folgen der Reihenfolge von
 /// [Muscle.values].
@@ -91,14 +124,14 @@ class ExerciseAlternative {
 /// (ordinal), ID.
 List<ExerciseAlternative> rankExerciseAlternatives(
   CatalogExercise target,
-  Iterable<CatalogExercise> catalog, {
+  ExerciseCatalogIndex catalog, {
   required int limit,
 }) {
-  final muscles = ExerciseMuscles.of(target);
+  final muscles = catalog.musclesOf(target);
   final ranked = [
-    for (final candidate in catalog)
+    for (final candidate in catalog.items)
       if (candidate.id != target.id && !candidate.isArchived)
-        ?_score(target, muscles, candidate),
+        ?_score(target, muscles, candidate, catalog.muscles[candidate.id]!),
   ]..sort(_compare);
   return ranked.take(limit).toList(growable: false);
 }
@@ -118,8 +151,8 @@ ExerciseAlternative? _score(
   CatalogExercise target,
   ExerciseMuscles muscles,
   CatalogExercise candidate,
+  ExerciseMuscles other,
 ) {
-  final other = ExerciseMuscles.of(candidate);
   final sharedPrimary = _inOrder(muscles.primary.where(other.primary.contains));
   if (sharedPrimary.isEmpty) return null;
   final cross = _inOrder([

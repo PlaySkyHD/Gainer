@@ -1,10 +1,28 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
+import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
+import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_analysis_screen.dart';
 
 import 'exercise_context_test_support.dart';
 import 'training_test_support.dart';
+
+/// Pläne sind nicht lesbar: Nur der Kontext darf scheitern.
+class _BrokenPlans extends TrainingLogRepository {
+  _BrokenPlans(TrainingHarness harness)
+    : super(
+        store: harness.store,
+        catalog: harness.repository.catalog,
+        clock: () => harness.now,
+      );
+
+  @override
+  Future<List<TrainingPlanModel>> readPlans({
+    bool includeArchived = false,
+  }) async => throw StateError('Pläne nicht lesbar');
+}
 
 void main() {
   late TrainingHarness harness;
@@ -88,6 +106,11 @@ void main() {
     await tester.tap(row);
     await settle(tester);
 
+    // Ersetzt statt gestapelt: nur eine Übungsstatistik im Navigator.
+    expect(
+      find.byType(ExerciseStatisticsScreen, skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.text('Klimmzug'), findsWidgets);
     expect(find.text('Keine Einheit im Zeitraum'), findsOneWidget);
     expect(find.text('Mögliche Ursachen'), findsNothing);
@@ -98,6 +121,60 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Fehler im Kontext lässt Graph und Rekorde unberührt', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    final scenario = await tester.runAsync(() => seedContextScenario(harness));
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: ExerciseStatisticsScreen(
+          repository: _BrokenPlans(harness),
+          exerciseId: scenario!.pulldown.id,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Aufwärmsätze einbeziehen'), findsOneWidget);
+
+    await tester.tap(find.text('Kontext'));
+    await settle(tester);
+    expect(
+      find.text('Der Kontext konnte nicht berechnet werden.'),
+      findsOneWidget,
+    );
+    expect(find.text('Aufwärmsätze einbeziehen'), findsNothing);
+
+    await tester.tap(find.text('Rekorde'));
+    await settle(tester);
+    expect(find.text('Aktuelle Rekorde'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test(
+    'Kontext lädt erst auf Anfrage und nicht beim Aufwärm-Schalter',
+    () async {
+      final scenario = await seedContextScenario(harness);
+      final model = ExerciseStatisticsViewModel(
+        repository: harness.repository,
+        exerciseId: scenario.pulldown.id,
+      );
+      addTearDown(model.dispose);
+      await model.load();
+      expect(model.hasLoadedContext, isFalse);
+      expect(model.exerciseContext, isNull);
+
+      await model.loadContext();
+      final context = model.exerciseContext;
+      expect(context, isNotNull);
+      expect(model.alternatives.single.exerciseId, scenario.pullup.id);
+
+      await model.setIncludeWarmups(true);
+      await model.loadContext();
+      expect(identical(model.exerciseContext, context), isTrue);
+    },
+  );
 
   testWidgets('Unbekannte Übung zeigt einen Hinweis', (tester) async {
     phoneSize(tester);

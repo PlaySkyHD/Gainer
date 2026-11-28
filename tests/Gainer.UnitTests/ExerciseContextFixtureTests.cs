@@ -27,11 +27,11 @@ public sealed class ExerciseContextFixtureTests
         JsonElement fixtureCase = Case(ContextFile, caseName);
         var ids = new FixtureNames();
         TrainingAnalysisSnapshot analysis = TrainingAnalysisFixtureTests.Compute(fixtureCase, ids);
-        CatalogExerciseInput[] catalog = Catalog(fixtureCase, ids);
+        ExerciseCatalogIndex catalog = ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids));
         Guid exerciseId = ids.Of(fixtureCase.GetProperty("exerciseId"));
         ExerciseContextSnapshot context = ExerciseContext.Build(
             analysis,
-            catalog.Single(item => item.ExerciseId == exerciseId),
+            catalog.Find(exerciseId)!,
             catalog,
             Plans(fixtureCase, ids),
             fixtureCase.GetProperty("sessions").GetInt32());
@@ -76,9 +76,10 @@ public sealed class ExerciseContextFixtureTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExerciseAlternatives.Rank(target, [], -1));
         TrainingAnalysisSnapshot empty = TrainingAnalysis.Compute(
             [], [], new Dictionary<Guid, ExerciseFactorInput>(), LocalDays.Default, TrendPeriod.FourWeeks,
-            new DateOnly(2026, 11, 25), [target]);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExerciseContext.Build(empty, target, [target], [], -1));
-        ExerciseContextSnapshot context = ExerciseContext.Build(empty, target, [target], [], ExerciseContext.DefaultSessions);
+            new DateOnly(2026, 11, 25), ExerciseCatalogIndex.Of([target]));
+        ExerciseCatalogIndex catalog = ExerciseCatalogIndex.Of([target]);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExerciseContext.Build(empty, target, catalog, [], -1));
+        ExerciseContextSnapshot context = ExerciseContext.Build(empty, target, catalog, [], ExerciseContext.DefaultSessions);
         Assert.IsNull(context.Analysis);
         Assert.IsNull(context.MuscleShares.Single().SharePercent);
     }

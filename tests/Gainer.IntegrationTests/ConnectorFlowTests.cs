@@ -1306,6 +1306,9 @@ public sealed class ConnectorFlowTests
                 (foreignExercise, "Fliegende Fremd", [("normal", 20m, 12)]));
         }
         await SeedContextPlansAsync(owner, ownExercise);
+        // More than ten partial matches and an archived duplicate must not hide the exact active name.
+        for (int index = 1; index <= 11; index++) await SeedCustomExerciseAsync(owner, $"Schrägbank Kontext {index}");
+        await SeedCustomExerciseAsync(owner, "Schrägbank Kontext", archived: true);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);
@@ -1348,6 +1351,7 @@ public sealed class ConnectorFlowTests
         Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = "Fliegende Fremd" })).IsError);
         Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = "Kontext" })).IsError);
         Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", [])).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = new string('x', 161) })).IsError);
         Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new()
         {
             ["exerciseId"] = ownExercise,
@@ -1385,6 +1389,7 @@ public sealed class ConnectorFlowTests
         Assert.AreEqual(80m, sessions[0].GetProperty("bestEstimatedOneRepMaxKg").GetDecimal());
         Assert.AreEqual(1800m, sessions[0].GetProperty("volumeKgRepetitions").GetDecimal());
         Assert.AreEqual("Stagnating", root.GetProperty("analysis").GetProperty("status").GetString());
+        Assert.IsFalse(root.GetProperty("analysis").TryGetProperty("sessionDetails", out _));
         JsonElement share = root.GetProperty("muscleShares").EnumerateArray().Single();
         Assert.AreEqual("chest", share.GetProperty("muscle").GetString());
         Assert.AreEqual("Primary", share.GetProperty("role").GetString());
@@ -1408,7 +1413,7 @@ public sealed class ConnectorFlowTests
         await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
-    private async Task<Guid> SeedCustomExerciseAsync(Guid userId, string name)
+    private async Task<Guid> SeedCustomExerciseAsync(Guid userId, string name, bool archived = false)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
@@ -1418,6 +1423,7 @@ public sealed class ConnectorFlowTests
             OwnerUserId = userId,
             Name = name,
             PrimaryMuscles = ["chest"],
+            IsArchived = archived,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Version = 1,

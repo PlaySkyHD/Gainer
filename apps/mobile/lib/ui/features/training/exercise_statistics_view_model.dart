@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_alternatives.dart';
-import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/exercise_context.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_plan_model.dart';
@@ -52,11 +51,16 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
   ExerciseRecords? records;
 
   /// Muskeln, Pläne, Analyse und Wochenanteile der letzten 3 Monate; `null`,
-  /// wenn die Übung nicht im Katalog steht.
+  /// solange nicht geladen oder wenn die Übung nicht im Katalog steht. Der
+  /// Kontext lädt erst mit [loadContext] und unabhängig von Verlauf, Graph und
+  /// Rekorden; ein Fehler dort betrifft die anderen Tabs nicht.
   ExerciseContext? exerciseContext;
 
   /// Alternativen nach Muskelüberschneidung (wie `get_exercise_alternatives`).
   List<ExerciseAlternative> alternatives = const [];
+  bool isContextLoading = false;
+  bool hasLoadedContext = false;
+  String? contextErrorMessage;
   bool includeWarmups = false;
 
   /// Gewichtseinheit des Kontos für die Anzeige.
@@ -104,10 +108,8 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
     try {
       includeWarmups = await readIncludeWarmupSets(repository.store);
       final inputs = await loadStatisticsInputs(repository);
-      final plans = await repository.readPlans();
       if (_disposed) return;
       _apply(inputs);
-      _applyContext(inputs, plans);
     } catch (_) {
       if (!_disposed) {
         errorMessage = 'Die Statistik konnte nicht berechnet werden.';
@@ -150,7 +152,8 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       includeWarmups: includeWarmups,
     );
     sessions = totals[exerciseId] ?? const [];
-    exerciseName = sessions.isEmpty ? null : sessions.last.exerciseName;
+    // Ohne Einheit bleibt der Katalogname aus dem Kontext stehen.
+    if (sessions.isNotEmpty) exerciseName = sessions.last.exerciseName;
     records = exerciseRecords(
       inputs.workouts,
       checkIns: inputs.checkIns,
@@ -159,14 +162,36 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
     )[exerciseId];
   }
 
-  void _applyContext(StatisticsInputs inputs, List<TrainingPlanModel> plans) {
-    CatalogExercise? exercise;
-    for (final item in inputs.catalog) {
-      if (item.id == exerciseId) {
-        exercise = item;
-        break;
+  /// Lädt den Kontext beim ersten Öffnen des Tabs. Der Schalter für
+  /// Aufwärmsätze ändert ihn nicht und lädt ihn deshalb nicht neu.
+  Future<void> loadContext() async {
+    if (_disposed || isContextLoading || hasLoadedContext) return;
+    isContextLoading = true;
+    contextErrorMessage = null;
+    _notify();
+    try {
+      final (inputs, plans) = await (
+        loadStatisticsInputs(repository),
+        repository.readPlans(),
+      ).wait;
+      if (_disposed) return;
+      _applyContext(inputs, plans);
+    } catch (_) {
+      if (!_disposed) {
+        contextErrorMessage = 'Der Kontext konnte nicht berechnet werden.';
+      }
+    } finally {
+      if (!_disposed) {
+        isContextLoading = false;
+        hasLoadedContext = true;
+        _notify();
       }
     }
+  }
+
+  void _applyContext(StatisticsInputs inputs, List<TrainingPlanModel> plans) {
+    final index = ExerciseCatalogIndex.of(inputs.catalog);
+    final exercise = index.find(exerciseId);
     if (exercise == null) {
       exerciseContext = null;
       alternatives = const [];
@@ -179,16 +204,17 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       catalog: inputs.catalog,
       period: contextPeriod,
       today: repository.schedule.today(),
+      index: index,
     );
     exerciseContext = ExerciseContext.compute(
       analysis,
       exercise,
-      catalog: inputs.catalog,
+      catalog: index,
       plans: plans,
     );
     alternatives = rankExerciseAlternatives(
       exercise,
-      inputs.catalog,
+      index,
       limit: contextAlternatives,
     );
   }

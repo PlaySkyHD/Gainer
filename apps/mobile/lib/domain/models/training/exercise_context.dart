@@ -71,7 +71,7 @@ class ExerciseContext {
   factory ExerciseContext.compute(
     TrainingAnalysis analysis,
     CatalogExercise exercise, {
-    required List<CatalogExercise> catalog,
+    required ExerciseCatalogIndex catalog,
     required List<TrainingPlanModel> plans,
     int sessions = exerciseContextSessions,
   }) {
@@ -87,7 +87,7 @@ class ExerciseContext {
       start: analysis.start,
       today: analysis.today,
       exercise: exercise,
-      muscles: ExerciseMuscles.of(exercise),
+      muscles: catalog.musclesOf(exercise),
       plans: _planUses(exercise.id, plans),
       recentSessions: own == null
           ? const []
@@ -147,17 +147,12 @@ int _byPlanOrder(TrainingPlanModel a, TrainingPlanModel b) {
 List<MuscleShare> _shares(
   TrainingAnalysis analysis,
   CatalogExercise exercise,
-  List<CatalogExercise> catalog,
+  ExerciseCatalogIndex catalog,
 ) {
-  final muscles = <String, ExerciseMuscles>{};
-  for (final item in catalog) {
-    muscles.putIfAbsent(item.id, () => ExerciseMuscles.of(item));
-  }
-  final own = ExerciseMuscles.of(exercise);
-  muscles[exercise.id] = own;
+  final own = catalog.musclesOf(exercise);
   final sets = analysisMuscleSets(
     analysis.exercises,
-    muscles,
+    catalog.muscles,
     analysis.start,
     analysis.today,
   );
