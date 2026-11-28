@@ -12,6 +12,7 @@ public static class MuscleKeys
         "frontDelts",
         "sideDelts",
         "rearDelts",
+        "rotatorCuff",
         "biceps",
         "triceps",
         "forearms",

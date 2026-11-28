@@ -816,7 +816,8 @@ public sealed class ConnectorFlowTests
         using (JsonDocument planned = await JsonAsync(mcp, "get_muscle_volume", []))
         {
             JsonElement[] muscles = planned.RootElement.GetProperty("muscles").EnumerateArray().ToArray();
-            Assert.HasCount(17, muscles);
+            Assert.HasCount(18, muscles);
+            Assert.Contains("rotatorCuff", muscles.Select(item => item.GetProperty("muscle").GetString()).ToList());
             Assert.AreEqual("chest", muscles[0].GetProperty("muscle").GetString());
             Assert.AreEqual(4m, muscles[0].GetProperty("sets").GetDecimal());
             Assert.AreEqual("Medium", muscles[0].GetProperty("level").GetString());

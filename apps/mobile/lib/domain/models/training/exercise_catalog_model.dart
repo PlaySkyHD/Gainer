@@ -68,33 +68,38 @@ class CatalogExercise {
     this.categoryIds = const [],
     this.primaryMuscles = const [],
     this.secondaryMuscles = const [],
+    this.unknownPrimaryMuscles = const [],
+    this.unknownSecondaryMuscles = const [],
     required this.isBase,
     this.isArchived = false,
   });
 
-  factory CatalogExercise.fromJson(Map<String, Object?> json) =>
-      CatalogExercise(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        exerciseType: ExerciseKind.fromWireValue(
-          json['exerciseType'] as String,
-        ),
-        description: json['description'] as String?,
-        targetMuscle: json['targetMuscle'] as String?,
-        muscleGroup: json['muscleGroup'] as String?,
-        equipment: json['equipment'] as String?,
-        notes: json['notes'] as String?,
-        bodyweightFactor: (json['bodyweightFactor'] as num?)?.toDouble(),
-        weightFactor: (json['weightFactor'] as num?)?.toDouble(),
-        categoryIds: [
-          for (final id in (json['categoryIds'] as List<Object?>? ?? const []))
-            id! as String,
-        ],
-        primaryMuscles: Muscle.listFromJson(json['primaryMuscles']),
-        secondaryMuscles: Muscle.listFromJson(json['secondaryMuscles']),
-        isBase: json['isBase'] as bool? ?? false,
-        isArchived: json['isArchived'] as bool? ?? false,
-      );
+  factory CatalogExercise.fromJson(
+    Map<String, Object?> json,
+  ) => CatalogExercise(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    exerciseType: ExerciseKind.fromWireValue(json['exerciseType'] as String),
+    description: json['description'] as String?,
+    targetMuscle: json['targetMuscle'] as String?,
+    muscleGroup: json['muscleGroup'] as String?,
+    equipment: json['equipment'] as String?,
+    notes: json['notes'] as String?,
+    bodyweightFactor: (json['bodyweightFactor'] as num?)?.toDouble(),
+    weightFactor: (json['weightFactor'] as num?)?.toDouble(),
+    categoryIds: [
+      for (final id in (json['categoryIds'] as List<Object?>? ?? const []))
+        id! as String,
+    ],
+    primaryMuscles: Muscle.listFromJson(json['primaryMuscles']),
+    secondaryMuscles: Muscle.listFromJson(json['secondaryMuscles']),
+    unknownPrimaryMuscles: Muscle.unknownKeysFromJson(json['primaryMuscles']),
+    unknownSecondaryMuscles: Muscle.unknownKeysFromJson(
+      json['secondaryMuscles'],
+    ),
+    isBase: json['isBase'] as bool? ?? false,
+    isArchived: json['isArchived'] as bool? ?? false,
+  );
 
   final String id;
   final String name;
@@ -117,6 +122,11 @@ class CatalogExercise {
 
   /// Hilfsmuskeln; zählen einen halben Satz je Arbeitssatz.
   final List<Muscle> secondaryMuscles;
+
+  /// Haupt- und Hilfsmuskeln einer neueren App-Version, die diese Version
+  /// nicht kennt. Sie zählen nirgends, bleiben aber beim Speichern erhalten.
+  final List<String> unknownPrimaryMuscles;
+  final List<String> unknownSecondaryMuscles;
   final bool isBase;
   final bool isArchived;
 
@@ -148,6 +158,8 @@ class CatalogExercise {
     List<String>? categoryIds,
     List<Muscle>? primaryMuscles,
     List<Muscle>? secondaryMuscles,
+    List<String>? unknownPrimaryMuscles,
+    List<String>? unknownSecondaryMuscles,
     bool? isBase,
     bool? isArchived,
   }) => CatalogExercise(
@@ -166,6 +178,9 @@ class CatalogExercise {
     categoryIds: categoryIds ?? this.categoryIds,
     primaryMuscles: primaryMuscles ?? this.primaryMuscles,
     secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
+    unknownPrimaryMuscles: unknownPrimaryMuscles ?? this.unknownPrimaryMuscles,
+    unknownSecondaryMuscles:
+        unknownSecondaryMuscles ?? this.unknownSecondaryMuscles,
     isBase: isBase ?? this.isBase,
     isArchived: isArchived ?? this.isArchived,
   );
@@ -182,8 +197,11 @@ class CatalogExercise {
     'bodyweightFactor': bodyweightFactor,
     'weightFactor': weightFactor,
     'categoryIds': categoryIds,
-    'primaryMuscles': Muscle.listToJson(primaryMuscles),
-    'secondaryMuscles': Muscle.listToJson(secondaryMuscles),
+    'primaryMuscles': Muscle.listToJson(primaryMuscles, unknownPrimaryMuscles),
+    'secondaryMuscles': Muscle.listToJson(
+      secondaryMuscles,
+      unknownSecondaryMuscles,
+    ),
     'isBase': isBase,
     'isArchived': isArchived,
   };
@@ -204,6 +222,8 @@ class CatalogExercise {
       listsEqual(other.categoryIds, categoryIds) &&
       listsEqual(other.primaryMuscles, primaryMuscles) &&
       listsEqual(other.secondaryMuscles, secondaryMuscles) &&
+      listsEqual(other.unknownPrimaryMuscles, unknownPrimaryMuscles) &&
+      listsEqual(other.unknownSecondaryMuscles, unknownSecondaryMuscles) &&
       other.isBase == isBase &&
       other.isArchived == isArchived;
 
@@ -222,6 +242,8 @@ class CatalogExercise {
     Object.hashAll(categoryIds),
     Object.hashAll(primaryMuscles),
     Object.hashAll(secondaryMuscles),
+    Object.hashAll(unknownPrimaryMuscles),
+    Object.hashAll(unknownSecondaryMuscles),
     isBase,
     isArchived,
   );

@@ -5,6 +5,7 @@ enum Muscle {
   frontDelts('Vordere Schulter'),
   sideDelts('Seitliche Schulter'),
   rearDelts('Hintere Schulter'),
+  rotatorCuff('Rotatorenmanschette'),
   biceps('Bizeps'),
   triceps('Trizeps'),
   forearms('Unterarme'),
@@ -44,9 +45,28 @@ enum Muscle {
     return List.unmodifiable(result);
   }
 
-  static List<String> listToJson(List<Muscle> muscles) => [
-    for (final muscle in muscles) muscle.wireValue,
-  ];
+  /// Schlüssel einer neueren Version, die [listFromJson] verwirft. Die App
+  /// behält sie und schickt sie beim Speichern unverändert zurück, damit ein
+  /// älteres Gerät keine Muskeln löscht.
+  static List<String> unknownKeysFromJson(Object? value) {
+    if (value is! List) return const [];
+    final result = <String>[];
+    for (final item in value) {
+      if (item is String &&
+          fromWireValue(item) == null &&
+          !result.contains(item)) {
+        result.add(item);
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// Bekannte Muskeln, danach die unbekannten Schlüssel aus
+  /// [unknownKeysFromJson].
+  static List<String> listToJson(
+    List<Muscle> muscles, [
+    List<String> unknownKeys = const [],
+  ]) => [for (final muscle in muscles) muscle.wireValue, ...unknownKeys];
 }
 
 /// Höchstzahlen je Übung, wie im Backend geprüft.
@@ -56,7 +76,16 @@ const maxSecondaryMuscles = 6;
 /// Muskelgruppen für Auswahllisten, in Anzeigereihenfolge.
 const muscleGroups = <(String, List<Muscle>)>[
   ('Oberkörper', [Muscle.chest, Muscle.frontDelts, Muscle.sideDelts]),
-  ('Rücken', [Muscle.lats, Muscle.traps, Muscle.rearDelts, Muscle.lowerBack]),
+  (
+    'Rücken',
+    [
+      Muscle.lats,
+      Muscle.traps,
+      Muscle.rearDelts,
+      Muscle.rotatorCuff,
+      Muscle.lowerBack,
+    ],
+  ),
   ('Arme', [Muscle.biceps, Muscle.triceps, Muscle.forearms]),
   ('Rumpf', [Muscle.abs, Muscle.obliques]),
   (

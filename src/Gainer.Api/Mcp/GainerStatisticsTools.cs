@@ -82,7 +82,7 @@ public sealed class GainerStatisticsTools(ITrainingAnalysisQueries analysis, Tim
         "secondary muscle half. planned counts the working sets of the entries of one plan or of all plans that are " +
         "not archived (an archived plan counts nothing, as in the app). trained counts recorded sets without warm-ups " +
         "of completed workouts that started in the last 7 days (week) or 28 days (fourWeeks, as average per week). " +
-        "All 17 muscles are listed by sets, highest first, with level None (0), Low (below 4), Medium (below 10), " +
+        "All 18 muscles are listed by sets, highest first, with level None (0), Low (below 4), Medium (below 10), " +
         "High (up to 20) or VeryHigh, and the contributing exercises. Exercises without any muscles are listed " +
         "separately. Values in results are PascalCase; inputs accept any case.")]
     public async Task<MuscleVolumeResult> GetMuscleVolume(

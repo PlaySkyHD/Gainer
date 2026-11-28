@@ -56,6 +56,20 @@ class BodyMap extends StatelessWidget {
   }
 }
 
+/// Alle Muskelflächen am Punkt [position] (Koordinaten der Karte bei
+/// Maßstab 1, siehe [bodyMapSize]), von oben nach unten.
+@visibleForTesting
+List<Muscle> bodyMapMusclesAt(Offset position) =>
+    _BodyMapGeometry.layersAt(position);
+
+/// Größe der Karte bei Maßstab 1: Vorder- und Rückansicht nebeneinander.
+@visibleForTesting
+const bodyMapSize = Size(_BodyMapGeometry.width, _BodyMapGeometry.height);
+
+/// Versatz der Rückansicht bei Maßstab 1.
+@visibleForTesting
+const bodyMapBackOffset = _BodyMapGeometry.figureWidth + _BodyMapGeometry.gap;
+
 class _BodyMapPainter extends CustomPainter {
   _BodyMapPainter({
     required this.fills,
@@ -91,7 +105,7 @@ class _BodyMapPainter extends CustomPainter {
       for (final part in _BodyMapGeometry.silhouette) {
         canvas.drawPath(part, fill);
       }
-      for (final MapEntry(key: muscle, value: path) in figure.muscles.entries) {
+      for (final (muscle, path) in figure.layers) {
         canvas.drawPath(path, Paint()..color = fills[muscle] ?? idle);
       }
       if (figure.isFront) {
@@ -124,12 +138,22 @@ class _BodyMapPainter extends CustomPainter {
   }
 }
 
+/// Eine Muskelfläche der Körperkarte.
+typedef _Layer = (Muscle, Path);
+
 class _Figure {
-  const _Figure(this.offsetX, this.isFront, this.muscles);
+  _Figure(this.offsetX, this.isFront, List<_Layer> layers)
+    : layers = List.unmodifiable(layers),
+      hitOrder = List.unmodifiable(layers.reversed);
 
   final double offsetX;
   final bool isFront;
-  final Map<Muscle, Path> muscles;
+
+  /// Malreihenfolge, von unten nach oben.
+  final List<_Layer> layers;
+
+  /// Treffertest, von oben nach unten: Getroffen ist die sichtbare Fläche.
+  final List<_Layer> hitOrder;
 }
 
 /// Pfade in einem Raster von 200 × 430 je Ansicht. Stützpunkte gelten für
@@ -148,12 +172,18 @@ abstract final class _BodyMapGeometry {
   static Muscle? hit(Offset position) {
     for (final figure in figures) {
       final local = position.translate(-figure.offsetX, 0);
-      for (final MapEntry(key: muscle, value: path) in figure.muscles.entries) {
+      for (final (muscle, path) in figure.hitOrder) {
         if (path.contains(local)) return muscle;
       }
     }
     return null;
   }
+
+  static List<Muscle> layersAt(Offset position) => [
+    for (final figure in figures)
+      for (final (muscle, path) in figure.hitOrder)
+        if (path.contains(position.translate(-figure.offsetX, 0))) muscle,
+  ];
 
   /// Körperteile einzeln, weil gespiegelte Formen gegenläufig umlaufen und
   /// sich in einem gemeinsamen Pfad an Überlappungen auslöschen würden.
@@ -244,138 +274,196 @@ abstract final class _BodyMapGeometry {
     Offset(68, 404),
   ];
 
-  static final Map<Muscle, Path> _front = {
-    Muscle.sideDelts: _pair(_sideDelt),
-    Muscle.frontDelts: _pair(const [
-      Offset(59, 84),
-      Offset(68, 80),
-      Offset(74, 86),
-      Offset(70, 100),
-      Offset(63, 108),
-      Offset(59, 100),
-    ]),
-    Muscle.chest: _pair(const [
-      Offset(77, 84),
-      Offset(97, 86),
-      Offset(97, 114),
-      Offset(89, 122),
-      Offset(78, 120),
-      Offset(71, 110),
-      Offset(72, 94),
-    ]),
-    Muscle.biceps: _pair(_upperArmMuscle),
-    Muscle.forearms: _pair(_forearmMuscle),
-    Muscle.abs: _pair(const [
-      Offset(87, 128),
-      Offset(97, 128),
-      Offset(97, 190),
-      Offset(93, 196),
-      Offset(87, 188),
-      Offset(85, 156),
-    ]),
-    Muscle.obliques: _pair(const [
-      Offset(73, 128),
-      Offset(82, 130),
-      Offset(83, 160),
-      Offset(82, 186),
-      Offset(76, 182),
-      Offset(70, 158),
-      Offset(69, 138),
-    ]),
-    Muscle.quads: _pair(const [
-      Offset(71, 214),
-      Offset(88, 216),
-      Offset(91, 242),
-      Offset(89, 272),
-      Offset(84, 290),
-      Offset(76, 290),
-      Offset(70, 268),
-      Offset(67, 238),
-    ]),
-    Muscle.adductors: _pair(const [
-      Offset(92, 216),
-      Offset(98, 218),
-      Offset(97, 238),
-      Offset(94, 258),
-      Offset(91, 240),
-    ]),
-    Muscle.calves: _pair(const [
-      Offset(71, 318),
-      Offset(78, 314),
-      Offset(80, 336),
-      Offset(77, 362),
-      Offset(72, 360),
-      Offset(69, 338),
-    ]),
-  };
+  /// Ebenen von unten nach oben; spätere liegen über früheren.
+  static final List<_Layer> _front = [
+    (Muscle.sideDelts, _pair(_sideDelt)),
+    (
+      Muscle.frontDelts,
+      _pair(const [
+        Offset(59, 84),
+        Offset(68, 80),
+        Offset(74, 86),
+        Offset(70, 100),
+        Offset(63, 108),
+        Offset(59, 100),
+      ]),
+    ),
+    (
+      Muscle.chest,
+      _pair(const [
+        Offset(77, 84),
+        Offset(97, 86),
+        Offset(97, 114),
+        Offset(89, 122),
+        Offset(78, 120),
+        Offset(71, 110),
+        Offset(72, 94),
+      ]),
+    ),
+    (Muscle.biceps, _pair(_upperArmMuscle)),
+    (Muscle.forearms, _pair(_forearmMuscle)),
+    (
+      Muscle.abs,
+      _pair(const [
+        Offset(87, 128),
+        Offset(97, 128),
+        Offset(97, 190),
+        Offset(93, 196),
+        Offset(87, 188),
+        Offset(85, 156),
+      ]),
+    ),
+    (
+      Muscle.obliques,
+      _pair(const [
+        Offset(73, 128),
+        Offset(82, 130),
+        Offset(83, 160),
+        Offset(82, 186),
+        Offset(76, 182),
+        Offset(70, 158),
+        Offset(69, 138),
+      ]),
+    ),
+    (
+      Muscle.quads,
+      _pair(const [
+        Offset(71, 214),
+        Offset(88, 216),
+        Offset(91, 242),
+        Offset(89, 272),
+        Offset(84, 290),
+        Offset(76, 290),
+        Offset(70, 268),
+        Offset(67, 238),
+      ]),
+    ),
+    (
+      Muscle.adductors,
+      _pair(const [
+        Offset(92, 216),
+        Offset(98, 218),
+        Offset(97, 238),
+        Offset(94, 258),
+        Offset(91, 240),
+      ]),
+    ),
+    (
+      Muscle.calves,
+      _pair(const [
+        Offset(71, 318),
+        Offset(78, 314),
+        Offset(80, 336),
+        Offset(77, 362),
+        Offset(72, 360),
+        Offset(69, 338),
+      ]),
+    ),
+  ];
 
-  static final Map<Muscle, Path> _back = {
-    Muscle.traps: _symmetric(const [
-      Offset(100, 62),
-      Offset(90, 70),
-      Offset(74, 80),
-      Offset(68, 86),
-      Offset(84, 94),
-      Offset(90, 120),
-      Offset(96, 140),
-      Offset(100, 142),
-    ]),
-    Muscle.sideDelts: _pair(_sideDelt),
-    Muscle.rearDelts: _pair(const [
-      Offset(59, 86),
-      Offset(68, 84),
-      Offset(76, 90),
-      Offset(72, 102),
-      Offset(63, 108),
-      Offset(59, 100),
-    ]),
-    Muscle.triceps: _pair(_upperArmMuscle),
-    Muscle.forearms: _pair(_forearmMuscle),
-    Muscle.lats: _pair(const [
-      Offset(74, 98),
-      Offset(84, 102),
-      Offset(88, 128),
-      Offset(89, 158),
-      Offset(84, 178),
-      Offset(76, 174),
-      Offset(68, 148),
-      Offset(64, 118),
-      Offset(66, 104),
-    ]),
-    Muscle.lowerBack: _symmetric(const [
-      Offset(100, 148),
-      Offset(94, 148),
-      Offset(91, 166),
-      Offset(92, 188),
-      Offset(100, 194),
-    ]),
-    Muscle.glutes: _pair(const [
-      Offset(74, 198),
-      Offset(97, 200),
-      Offset(99, 222),
-      Offset(94, 240),
-      Offset(80, 242),
-      Offset(70, 228),
-      Offset(68, 210),
-    ]),
-    Muscle.hamstrings: _pair(const [
-      Offset(70, 250),
-      Offset(94, 250),
-      Offset(95, 276),
-      Offset(90, 294),
-      Offset(78, 296),
-      Offset(70, 282),
-      Offset(67, 264),
-    ]),
-    Muscle.calves: _pair(const [
-      Offset(71, 318),
-      Offset(89, 316),
-      Offset(91, 340),
-      Offset(86, 366),
-      Offset(77, 368),
-      Offset(69, 346),
-    ]),
-  };
+  /// Ebenen von unten nach oben; spätere liegen über früheren.
+  static final List<_Layer> _back = [
+    (
+      Muscle.traps,
+      _symmetric(const [
+        Offset(100, 62),
+        Offset(90, 70),
+        Offset(74, 80),
+        Offset(68, 86),
+        Offset(84, 94),
+        Offset(90, 120),
+        Offset(96, 140),
+        Offset(100, 142),
+      ]),
+    ),
+    (Muscle.sideDelts, _pair(_sideDelt)),
+    (
+      Muscle.rearDelts,
+      _pair(const [
+        Offset(59, 86),
+        Offset(68, 84),
+        Offset(76, 90),
+        Offset(72, 102),
+        Offset(63, 108),
+        Offset(59, 100),
+      ]),
+    ),
+    (Muscle.triceps, _pair(_upperArmMuscle)),
+    (Muscle.forearms, _pair(_forearmMuscle)),
+    (
+      Muscle.lats,
+      _pair(const [
+        Offset(74, 98),
+        Offset(84, 102),
+        Offset(88, 128),
+        Offset(89, 158),
+        Offset(84, 178),
+        Offset(76, 174),
+        Offset(68, 148),
+        Offset(64, 118),
+        Offset(66, 104),
+      ]),
+    ),
+    (
+      Muscle.lowerBack,
+      _symmetric(const [
+        Offset(100, 148),
+        Offset(94, 148),
+        Offset(91, 166),
+        Offset(92, 188),
+        Offset(100, 194),
+      ]),
+    ),
+    (
+      Muscle.glutes,
+      _pair(const [
+        Offset(74, 198),
+        Offset(97, 200),
+        Offset(99, 222),
+        Offset(94, 240),
+        Offset(80, 242),
+        Offset(70, 228),
+        Offset(68, 210),
+      ]),
+    ),
+    (
+      Muscle.hamstrings,
+      _pair(const [
+        Offset(70, 250),
+        Offset(94, 250),
+        Offset(95, 276),
+        Offset(90, 294),
+        Offset(78, 296),
+        Offset(70, 282),
+        Offset(67, 264),
+      ]),
+    ),
+    (
+      Muscle.calves,
+      _pair(const [
+        Offset(71, 318),
+        Offset(89, 316),
+        Offset(91, 340),
+        Offset(86, 366),
+        Offset(77, 368),
+        Offset(69, 346),
+      ]),
+    ),
+    // Rotatorenmanschette (Infraspinatus auf dem Schulterblatt): zuletzt,
+    // damit sie über Trapez und Latissimus liegt.
+    (
+      Muscle.rotatorCuff,
+      _pair(const [
+        Offset(74, 97),
+        Offset(81, 95),
+        Offset(86, 101),
+        Offset(85, 111),
+        Offset(79, 116),
+        Offset(74, 111),
+        Offset(73, 103),
+      ]),
+    ),
+  ];
 
   static const _sideDelt = [
     Offset(46, 90),

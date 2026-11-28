@@ -207,6 +207,45 @@ void main() {
     expect(Muscle.listFromJson(null), isEmpty);
   });
 
+  test('rotator cuff follows the rear delts and has a German label', () {
+    final muscle = Muscle.fromWireValue('rotatorCuff');
+    expect(muscle, Muscle.rotatorCuff);
+    expect(Muscle.rotatorCuff.label, 'Rotatorenmanschette');
+    expect(Muscle.values.indexOf(Muscle.rotatorCuff), 4);
+    expect(Muscle.values[3], Muscle.rearDelts);
+    expect(Muscle.values, hasLength(18));
+  });
+
+  test('every muscle appears in exactly one picker group', () {
+    final grouped = [for (final (_, muscles) in muscleGroups) ...muscles];
+    expect(grouped.toSet(), Muscle.values.toSet());
+    expect(grouped, hasLength(Muscle.values.length));
+    final back = muscleGroups.firstWhere((group) => group.$1 == 'Rücken').$2;
+    expect(
+      back.indexOf(Muscle.rotatorCuff),
+      back.indexOf(Muscle.rearDelts) + 1,
+    );
+  });
+
+  test('unknown muscle keys of a newer version survive a round trip', () {
+    final json = {
+      ..._bench.toJson(),
+      'primaryMuscles': ['chest', 'futureMuscle'],
+      'secondaryMuscles': ['futureMuscle', 'triceps', 'futureMuscle', 7],
+    };
+    final exercise = CatalogExercise.fromJson(json);
+
+    expect(exercise.primaryMuscles, [Muscle.chest]);
+    expect(exercise.unknownPrimaryMuscles, ['futureMuscle']);
+    expect(exercise.secondaryMuscles, [Muscle.triceps]);
+    expect(exercise.unknownSecondaryMuscles, ['futureMuscle']);
+
+    final edited = exercise.copyWith(primaryMuscles: [Muscle.rotatorCuff]);
+    expect(edited.toJson()['primaryMuscles'], ['rotatorCuff', 'futureMuscle']);
+    expect(edited.toJson()['secondaryMuscles'], ['triceps', 'futureMuscle']);
+    expect(CatalogExercise.fromJson(exercise.toJson()), exercise);
+  });
+
   test('catalog exercise round-trips muscles', () {
     final json = _bench.toJson();
     expect(json['primaryMuscles'], ['chest']);

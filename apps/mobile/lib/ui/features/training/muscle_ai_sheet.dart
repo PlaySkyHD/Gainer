@@ -211,62 +211,93 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
           onPressed: () => _answer(question, _answerController.text),
         ),
       ],
-      MuscleAiSuggestion(
-        :final primary,
-        :final secondary,
-        :final explanation,
-      ) =>
-        [
-          intro,
-          const SizedBox(height: GainerSpacing.m),
-          GainerCard(
-            child: Center(
-              child: SizedBox(
-                height: 200,
-                child: BodyMap(
-                  fills: roleFills(primary, secondary, colors),
-                  semanticLabel:
-                      'Vorschlag: Hauptmuskeln ${_names(primary)}, '
-                      'Hilfsmuskeln ${_names(secondary)}',
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.xs),
-          GainerGroupedSection(
-            footer: explanation.isEmpty ? null : explanation,
-            children: [
-              GainerListRow(
-                key: const ValueKey('muscle-ai-primary'),
-                title: 'Hauptmuskeln',
-                value: _names(primary),
-              ),
-              GainerListRow(
-                key: const ValueKey('muscle-ai-secondary'),
-                title: 'Hilfsmuskeln',
-                value: _names(secondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: GainerSpacing.m),
-          GainerPillButton(
-            key: const ValueKey('muscle-ai-apply'),
-            label: 'Übernehmen',
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(_reply),
-          ),
-          const SizedBox(height: GainerSpacing.xs),
-          Text(
-            'Du kannst die Muskeln danach im Editor noch anpassen.',
-            textAlign: TextAlign.center,
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
-        ],
+      final MuscleAiSuggestion suggestion => _suggestion(
+        suggestion,
+        intro,
+        colors,
+      ),
       null => [intro],
     };
   }
+
+  List<Widget> _suggestion(
+    MuscleAiSuggestion suggestion,
+    Widget intro,
+    GainerColors colors,
+  ) {
+    if (suggestion.hasNoKnownMuscles) {
+      return [
+        intro,
+        const SizedBox(height: GainerSpacing.m),
+        Text(
+          _unknownOnlyMessage,
+          key: const ValueKey('muscle-ai-unknown'),
+          textAlign: TextAlign.center,
+          style: GainerTypography.body.copyWith(color: colors.secondaryText),
+        ),
+      ];
+    }
+    final MuscleAiSuggestion(:primary, :secondary, :explanation) = suggestion;
+    return [
+      intro,
+      const SizedBox(height: GainerSpacing.m),
+      GainerCard(
+        child: Center(
+          child: SizedBox(
+            height: 200,
+            child: BodyMap(
+              fills: roleFills(primary, secondary, colors),
+              semanticLabel:
+                  'Vorschlag: Hauptmuskeln ${_names(primary)}, '
+                  'Hilfsmuskeln ${_names(secondary)}',
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.xs),
+      GainerGroupedSection(
+        footer: explanation.isEmpty ? null : explanation,
+        children: [
+          GainerListRow(
+            key: const ValueKey('muscle-ai-primary'),
+            title: 'Hauptmuskeln',
+            value: _names(primary),
+          ),
+          GainerListRow(
+            key: const ValueKey('muscle-ai-secondary'),
+            title: 'Hilfsmuskeln',
+            value: _names(secondary),
+          ),
+        ],
+      ),
+      if (suggestion.hasUnknownMuscles)
+        Text(
+          _someUnknownMessage,
+          key: const ValueKey('muscle-ai-some-unknown'),
+          style: GainerTypography.caption.copyWith(color: colors.secondaryText),
+        ),
+      const SizedBox(height: GainerSpacing.m),
+      GainerPillButton(
+        key: const ValueKey('muscle-ai-apply'),
+        label: 'Übernehmen',
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(_reply),
+      ),
+      const SizedBox(height: GainerSpacing.xs),
+      Text(
+        'Du kannst die Muskeln danach im Editor noch anpassen.',
+        textAlign: TextAlign.center,
+        style: GainerTypography.caption.copyWith(color: colors.secondaryText),
+      ),
+    ];
+  }
+
+  static const _unknownOnlyMessage =
+      'Die KI hat nur Muskeln vorgeschlagen, die diese App-Version noch nicht '
+      'kennt. Aktualisiere die App oder wähle die Muskeln selbst.';
+  static const _someUnknownMessage =
+      'Einige vorgeschlagene Muskeln kennt diese App-Version noch nicht. '
+      'Sie werden nicht übernommen.';
 
   static String _names(List<Muscle> muscles) => muscles.isEmpty
       ? 'Keine'

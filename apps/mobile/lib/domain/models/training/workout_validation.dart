@@ -146,8 +146,11 @@ void validateCatalogExercise(CatalogExercise exercise) {
   }
   final primary = exercise.primaryMuscles;
   final secondary = exercise.secondaryMuscles;
-  if (primary.length > maxPrimaryMuscles ||
-      secondary.length > maxSecondaryMuscles) {
+  // Unbekannte Schlüssel einer neueren Version belegen ebenfalls Plätze.
+  if (primary.length + exercise.unknownPrimaryMuscles.length >
+          maxPrimaryMuscles ||
+      secondary.length + exercise.unknownSecondaryMuscles.length >
+          maxSecondaryMuscles) {
     fields['primaryMuscles'] =
         'Höchstens $maxPrimaryMuscles Haupt- und $maxSecondaryMuscles Hilfsmuskeln.';
   } else if ({...primary, ...secondary}.length !=
