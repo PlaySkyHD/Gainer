@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/muscle_roles.dart';
 import '../../../domain/models/training/muscle_suggestion.dart';
 import '../../../domain/models/training/muscles.dart';
 import '../../../domain/models/training/warmup.dart';
@@ -15,7 +16,7 @@ import 'exercise_editor_view_model.dart';
 import 'exercise_merge_sheet.dart';
 import 'muscle_ai_sheet.dart';
 import 'muscle_map_widgets.dart';
-import 'muscle_picker_sheet.dart';
+import 'muscle_role_editor.dart';
 import 'warmup_steps_editor.dart';
 
 /// Öffnet den Editor der Übung [exerciseId], z. B. aus dem Training oder der
@@ -70,6 +71,9 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   late List<Muscle> _primaryMuscles;
   late List<Muscle> _secondaryMuscles;
 
+  /// Hinweis, wenn der letzte Tipp an einer Höchstzahl gescheitert ist.
+  String? _muscleHint;
+
   @override
   void initState() {
     super.initState();
@@ -96,13 +100,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
 
   /// Vorschlag und KI-Button folgen dem Namen.
   void _nameChanged() => setState(() {});
-
-  /// Freie Plätze; unbekannte Schlüssel einer neueren Version belegen welche.
-  int get _primaryLimit =>
-      maxPrimaryMuscles - (widget.exercise?.unknownPrimaryMuscles.length ?? 0);
-  int get _secondaryLimit =>
-      maxSecondaryMuscles -
-      (widget.exercise?.unknownSecondaryMuscles.length ?? 0);
 
   @override
   void dispose() {
@@ -290,8 +287,9 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     );
   }
 
-  /// Abschnitt „Muskeln“: Karte mit Haupt- (voll) und Hilfsmuskeln (halb).
-  /// Im Formular schaltet ein Tipp auf die Karte Haupt → Hilfs → keiner.
+  /// Abschnitt „Muskeln“: Karte mit primären (voll) und sekundären Muskeln
+  /// (halb). Im Formular schalten Karte und Chips mit einem Tipp
+  /// keiner → primär → sekundär → keiner.
   Widget _muscleSection(BuildContext context, {required bool editable}) {
     final colors = GainerDesign.colorsOf(context);
     String names(List<Muscle> muscles) => muscles.isEmpty
@@ -315,40 +313,55 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
             const SizedBox(height: GainerSpacing.xs),
           ],
           GainerCard(
-            child: Center(
-              child: SizedBox(
-                height: 200,
-                child: BodyMap(
-                  key: const ValueKey('exercise-muscle-map'),
-                  fills: roleFills(_primaryMuscles, _secondaryMuscles, colors),
-                  onMuscleTap: editable ? _cycleMuscle : null,
-                  semanticLabel:
-                      'Hauptmuskeln: ${names(_primaryMuscles)}. '
-                      'Hilfsmuskeln: ${names(_secondaryMuscles)}.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: SizedBox(
+                    height: 200,
+                    child: BodyMap(
+                      key: const ValueKey('exercise-muscle-map'),
+                      fills: roleFills(
+                        _primaryMuscles,
+                        _secondaryMuscles,
+                        colors,
+                      ),
+                      onMuscleTap: editable ? _cycleMuscle : null,
+                      semanticLabel:
+                          'Primär: ${names(_primaryMuscles)}. '
+                          'Sekundär: ${names(_secondaryMuscles)}.',
+                    ),
+                  ),
                 ),
-              ),
+                // Direkt unter der Karte: nah an Karte und Chips.
+                if (editable && _muscleHint != null)
+                  MuscleLimitHintText(_muscleHint!),
+                if (editable)
+                  MuscleRoleEditor(
+                    key: const ValueKey('exercise-muscle-roles'),
+                    selection: _muscleSelection,
+                    onTap: _cycleMuscle,
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: GainerSpacing.xs),
           GainerGroupedSection(
             footer: editable
-                ? 'Tippe auf die Karte: einmal Hauptmuskel, zweimal Hilfsmuskel, '
-                      'dreimal entfernen. Hilfsmuskeln zählen einen halben Satz.'
+                ? 'Ein Tipp auf Muskel oder Karte: einmal primär, zweimal '
+                      'sekundär, dreimal entfernen. Sekundäre Muskeln zählen '
+                      'einen halben Satz.'
                 : null,
             children: [
               GainerListRow(
                 key: const ValueKey('exercise-primary-muscles'),
-                title: 'Hauptmuskeln',
+                title: 'Primär',
                 value: names(_primaryMuscles),
-                showChevron: editable,
-                onTap: editable ? () => _pickMuscles(primary: true) : null,
               ),
               GainerListRow(
                 key: const ValueKey('exercise-secondary-muscles'),
-                title: 'Hilfsmuskeln',
+                title: 'Sekundär',
                 value: names(_secondaryMuscles),
-                showChevron: editable,
-                onTap: editable ? () => _pickMuscles(primary: false) : null,
               ),
             ],
           ),
@@ -401,10 +414,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
               key: const ValueKey('exercise-muscle-suggestion-apply'),
               label: 'Übernehmen',
               variant: GainerPillVariant.tonal,
-              onPressed: () => setState(() {
-                _primaryMuscles = [...source.primaryMuscles];
-                _secondaryMuscles = [...source.secondaryMuscles];
-              }),
+              onPressed: () =>
+                  _applyMuscles(source.primaryMuscles, source.secondaryMuscles),
             ),
           ],
         ),
@@ -425,46 +436,43 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       notes: notes.isEmpty ? null : notes,
     );
     if (suggestion == null || !mounted) return;
+    _applyMuscles(suggestion.primary, suggestion.secondary);
+  }
+
+  /// Auswahl mit den Plätzen, die unbekannte Schlüssel einer neueren
+  /// Version belegen.
+  MuscleSelection _selectionOf(List<Muscle> primary, List<Muscle> secondary) =>
+      MuscleSelection(
+        primary: primary,
+        secondary: secondary,
+        unknownPrimary: widget.exercise?.unknownPrimaryMuscles.length ?? 0,
+        unknownSecondary: widget.exercise?.unknownSecondaryMuscles.length ?? 0,
+      );
+
+  MuscleSelection get _muscleSelection =>
+      _selectionOf(_primaryMuscles, _secondaryMuscles);
+
+  /// Übernimmt Vorschlag oder KI-Ergebnis normalisiert: ohne Wiederholungen,
+  /// Überschneidungen bleiben primär, gekürzt auf die freien Plätze.
+  void _applyMuscles(List<Muscle> primary, List<Muscle> secondary) {
+    final selection = _selectionOf(primary, secondary);
     setState(() {
-      _primaryMuscles = [...suggestion.primary];
-      _secondaryMuscles = [...suggestion.secondary];
+      _primaryMuscles = [...selection.primary];
+      _secondaryMuscles = [...selection.secondary];
+      _muscleHint = null;
     });
   }
 
+  /// Gemeinsamer Zyklus für Karte und Chips, damit beide gleich schalten.
   void _cycleMuscle(Muscle muscle) {
+    final result = _muscleSelection.cycle(muscle);
     setState(() {
-      if (_primaryMuscles.remove(muscle)) {
-        if (_secondaryMuscles.length < _secondaryLimit) {
-          _secondaryMuscles.add(muscle);
-        }
-      } else if (!_secondaryMuscles.remove(muscle)) {
-        if (_primaryMuscles.length < _primaryLimit) {
-          _primaryMuscles.add(muscle);
-        } else if (_secondaryMuscles.length < _secondaryLimit) {
-          _secondaryMuscles.add(muscle);
-        }
-      }
-    });
-  }
-
-  Future<void> _pickMuscles({required bool primary}) async {
-    final picked = await showMusclePickerSheet(
-      context,
-      title: primary ? 'Hauptmuskeln' : 'Hilfsmuskeln',
-      selected: primary ? _primaryMuscles : _secondaryMuscles,
-      maximum: primary ? _primaryLimit : _secondaryLimit,
-      locked: {
-        for (final muscle in primary ? _secondaryMuscles : _primaryMuscles)
-          muscle: primary ? 'Hilfsmuskel' : 'Hauptmuskel',
-      },
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      if (primary) {
-        _primaryMuscles = picked;
-      } else {
-        _secondaryMuscles = picked;
-      }
+      _primaryMuscles = [...result.selection.primary];
+      _secondaryMuscles = [...result.selection.secondary];
+      _muscleHint = switch (result.limit) {
+        final limit? => muscleLimitHint(limit, muscle, result.selection),
+        null => null,
+      };
     });
   }
 

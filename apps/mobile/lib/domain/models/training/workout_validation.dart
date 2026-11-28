@@ -152,7 +152,7 @@ void validateCatalogExercise(CatalogExercise exercise) {
       secondary.length + exercise.unknownSecondaryMuscles.length >
           maxSecondaryMuscles) {
     fields['primaryMuscles'] =
-        'Höchstens $maxPrimaryMuscles Haupt- und $maxSecondaryMuscles Hilfsmuskeln.';
+        'Höchstens $maxPrimaryMuscles primäre und $maxSecondaryMuscles sekundäre Muskeln.';
   } else if ({...primary, ...secondary}.length !=
       primary.length + secondary.length) {
     fields['primaryMuscles'] = 'Ein Muskel darf nur einmal vorkommen.';
