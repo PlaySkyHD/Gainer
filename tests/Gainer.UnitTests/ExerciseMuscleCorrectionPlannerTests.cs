@@ -17,7 +17,7 @@ public sealed class ExerciseMuscleCorrectionPlannerTests
 
         ExerciseMuscleCorrectionItem item = plan.Items.Single();
         Assert.AreEqual(ExerciseMuscleCorrectionStatus.Matched, item.Status);
-        Assert.AreEqual("LATZUG", item.Name);
+        Assert.AreEqual("Latzug", item.Name);
         Assert.AreEqual(LatPulldown.ExerciseId, item.Exercise!.ExerciseId);
         Assert.AreSequenceEqual(new[] { "lats" }, item.Requested!.Primary.ToArray());
         Assert.AreSequenceEqual(new[] { "biceps", "forearms" }, item.Requested.Secondary.ToArray());
@@ -33,6 +33,7 @@ public sealed class ExerciseMuscleCorrectionPlannerTests
             [LatPulldown, Row]);
 
         Assert.AreEqual(ExerciseMuscleCorrectionStatus.Unchanged, plan.Items.Single().Status);
+        Assert.AreEqual("Rudern", plan.Items.Single().Name);
         Assert.IsTrue(plan.CanApply);
         Assert.IsEmpty(plan.Pending.ToList());
     }

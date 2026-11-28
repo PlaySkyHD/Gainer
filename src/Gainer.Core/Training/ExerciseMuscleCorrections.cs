@@ -126,8 +126,9 @@ public static class ExerciseMuscleCorrectionPlanner
         return matches switch
         {
             [] => new ExerciseMuscleCorrectionItem(name, ExerciseMuscleCorrectionStatus.Unmatched, Requested: requested),
+            // A match reports the stored name, so the output shows which exercise the request hit.
             [ExerciseMuscleCandidate match] => new ExerciseMuscleCorrectionItem(
-                name,
+                Normalize(match.Name),
                 match.Muscles.SameAs(requested)
                     ? ExerciseMuscleCorrectionStatus.Unchanged
                     : ExerciseMuscleCorrectionStatus.Matched,
