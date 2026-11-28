@@ -117,13 +117,56 @@ void main() {
     expect(_chipText(tester, Muscle.biceps), 'Bizeps · Sekundär');
     await scrollIntoView(tester, find.byKey(_hintKey));
     expect(
-      find.text('Höchstens 3 primäre Muskeln. Bizeps ist jetzt sekundär.'),
+      find.text('Primär voll (höchstens 3): Bizeps ist jetzt sekundär.'),
       findsOneWidget,
     );
 
     // Der nächste Tipp ohne Grenze blendet den Hinweis aus.
     await _tap(tester, Muscle.biceps);
     expect(find.byKey(_hintKey), findsNothing);
+  });
+
+  testWidgets('Hinweis steht nach einem Kartentipp direkt unter der Karte', (
+    tester,
+  ) async {
+    await openEditorFor(
+      tester,
+      harness,
+      await custom(
+        tester,
+        primary: const [Muscle.chest, Muscle.triceps, Muscle.frontDelts],
+      ),
+    );
+    final map = find.byKey(const ValueKey('exercise-muscle-map'));
+    await scrollIntoView(tester, map);
+
+    tester.widget<BodyMap>(map).onMuscleTap!(Muscle.quads);
+    await tester.pump();
+
+    final hint = find.byKey(_hintKey);
+    expect(hint, findsOneWidget);
+    final hintRect = tester.getRect(hint);
+    expect(hintRect.top, greaterThanOrEqualTo(tester.getRect(map).bottom));
+    expect(hintRect.bottom, lessThanOrEqualTo(844));
+    expect(
+      hintRect.bottom,
+      lessThanOrEqualTo(tester.getRect(_chip(Muscle.chest)).top),
+    );
+    expect(
+      find.text('Primär voll (höchstens 3): Quadrizeps ist jetzt sekundär.'),
+      findsOneWidget,
+    );
+    // VoiceOver sagt den Hinweis als Live-Region an.
+    expect(
+      find.ancestor(
+        of: hint,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('beide voll: der Muskel bleibt aus, Hinweis erklärt es', (
@@ -150,7 +193,10 @@ void main() {
     expect(_chipText(tester, Muscle.calves), 'Waden');
     await scrollIntoView(tester, find.byKey(_hintKey));
     expect(
-      find.text('Primär und Sekundär sind voll. Entferne zuerst einen Muskel.'),
+      find.text(
+        'Primär (höchstens 3) und Sekundär (höchstens 6) sind voll. '
+        'Erst einen Muskel entfernen.',
+      ),
       findsOneWidget,
     );
 
@@ -158,7 +204,10 @@ void main() {
     await _tap(tester, Muscle.chest);
     expect(_chipText(tester, Muscle.chest), 'Brust');
     expect(
-      find.text('Höchstens 6 sekundäre Muskeln. Brust ist jetzt entfernt.'),
+      find.text(
+        'Sekundär voll (höchstens 6): Brust ist entfernt. '
+        'Erst einen sekundären Muskel entfernen.',
+      ),
       findsOneWidget,
     );
   });
@@ -178,7 +227,8 @@ void main() {
     await scrollIntoView(tester, find.byKey(_hintKey));
     expect(
       find.text(
-        'Höchstens 2 primäre Muskeln. Vordere Schulter ist jetzt sekundär.',
+        'Primär voll (höchstens 3, davon 1 belegt durch unbekannte Muskeln '
+        'aus neuerer App-Version): Vordere Schulter ist jetzt sekundär.',
       ),
       findsOneWidget,
     );

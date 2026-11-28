@@ -101,13 +101,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   /// Vorschlag und KI-Button folgen dem Namen.
   void _nameChanged() => setState(() {});
 
-  /// Freie Plätze; unbekannte Schlüssel einer neueren Version belegen welche.
-  int get _primaryLimit =>
-      maxPrimaryMuscles - (widget.exercise?.unknownPrimaryMuscles.length ?? 0);
-  int get _secondaryLimit =>
-      maxSecondaryMuscles -
-      (widget.exercise?.unknownSecondaryMuscles.length ?? 0);
-
   @override
   void dispose() {
     _viewModel.dispose();
@@ -340,11 +333,13 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
                     ),
                   ),
                 ),
+                // Direkt unter der Karte: nah an Karte und Chips.
+                if (editable && _muscleHint != null)
+                  MuscleLimitHintText(_muscleHint!),
                 if (editable)
                   MuscleRoleEditor(
                     key: const ValueKey('exercise-muscle-roles'),
                     selection: _muscleSelection,
-                    hint: _muscleHint,
                     onTap: _cycleMuscle,
                   ),
               ],
@@ -419,11 +414,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
               key: const ValueKey('exercise-muscle-suggestion-apply'),
               label: 'Übernehmen',
               variant: GainerPillVariant.tonal,
-              onPressed: () => setState(() {
-                _primaryMuscles = [...source.primaryMuscles];
-                _secondaryMuscles = [...source.secondaryMuscles];
-                _muscleHint = null;
-              }),
+              onPressed: () =>
+                  _applyMuscles(source.primaryMuscles, source.secondaryMuscles),
             ),
           ],
         ),
@@ -444,26 +436,39 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       notes: notes.isEmpty ? null : notes,
     );
     if (suggestion == null || !mounted) return;
+    _applyMuscles(suggestion.primary, suggestion.secondary);
+  }
+
+  /// Auswahl mit den Plätzen, die unbekannte Schlüssel einer neueren
+  /// Version belegen.
+  MuscleSelection _selectionOf(List<Muscle> primary, List<Muscle> secondary) =>
+      MuscleSelection(
+        primary: primary,
+        secondary: secondary,
+        unknownPrimary: widget.exercise?.unknownPrimaryMuscles.length ?? 0,
+        unknownSecondary: widget.exercise?.unknownSecondaryMuscles.length ?? 0,
+      );
+
+  MuscleSelection get _muscleSelection =>
+      _selectionOf(_primaryMuscles, _secondaryMuscles);
+
+  /// Übernimmt Vorschlag oder KI-Ergebnis normalisiert: ohne Wiederholungen,
+  /// Überschneidungen bleiben primär, gekürzt auf die freien Plätze.
+  void _applyMuscles(List<Muscle> primary, List<Muscle> secondary) {
+    final selection = _selectionOf(primary, secondary);
     setState(() {
-      _primaryMuscles = [...suggestion.primary];
-      _secondaryMuscles = [...suggestion.secondary];
+      _primaryMuscles = [...selection.primary];
+      _secondaryMuscles = [...selection.secondary];
       _muscleHint = null;
     });
   }
-
-  MuscleSelection get _muscleSelection => MuscleSelection(
-    primary: _primaryMuscles,
-    secondary: _secondaryMuscles,
-    primaryLimit: _primaryLimit,
-    secondaryLimit: _secondaryLimit,
-  );
 
   /// Gemeinsamer Zyklus für Karte und Chips, damit beide gleich schalten.
   void _cycleMuscle(Muscle muscle) {
     final result = _muscleSelection.cycle(muscle);
     setState(() {
-      _primaryMuscles = result.selection.primary;
-      _secondaryMuscles = result.selection.secondary;
+      _primaryMuscles = [...result.selection.primary];
+      _secondaryMuscles = [...result.selection.secondary];
       _muscleHint = switch (result.limit) {
         final limit? => muscleLimitHint(limit, muscle, result.selection),
         null => null,

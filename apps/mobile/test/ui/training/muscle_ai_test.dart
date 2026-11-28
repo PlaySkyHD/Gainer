@@ -105,6 +105,42 @@ void main() {
     );
   });
 
+  testWidgets('KI-Vorschlag wird normalisiert übernommen', (tester) async {
+    final service = _FakeService([
+      const MuscleAiSuggestion(
+        primary: [
+          Muscle.lats,
+          Muscle.lats,
+          Muscle.traps,
+          Muscle.rearDelts,
+          Muscle.biceps,
+        ],
+        secondary: [Muscle.lats, Muscle.forearms, Muscle.forearms],
+        explanation: '',
+      ),
+    ]);
+    final harness = await harnessWith(tester, service);
+    final exercise = await tester.runAsync(
+      () => seedExercise(harness, name: 'Rudern Maschine'),
+    );
+    await openEditorFor(tester, harness, exercise!);
+
+    await openAi(tester);
+    await tester.tap(find.byKey(const ValueKey('muscle-ai-apply')));
+    await settle(tester);
+
+    await scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('exercise-secondary-muscles')),
+    );
+    // Ohne Wiederholung, höchstens drei primäre, Latissimus nur primär.
+    expect(
+      _value(tester, 'exercise-primary-muscles'),
+      'Latissimus, Oberer Rücken, Hintere Schulter',
+    );
+    expect(_value(tester, 'exercise-secondary-muscles'), 'Unterarme');
+  });
+
   testWidgets('Tageslimit zeigt eine verständliche Meldung', (tester) async {
     final service = _FakeService([
       const ApiException(

@@ -153,7 +153,22 @@ Jede Übung SHALL bis zu 3 Hauptmuskeln und bis zu 6 Hilfsmuskeln aus einer fest
 #### Scenario: Primär voll
 - **GIVEN** drei primäre Muskeln
 - **WHEN** der Nutzer den Chip „Bizeps“ antippt
-- **THEN** wird Bizeps sekundär, und der Hinweis „Höchstens 3 primäre Muskeln. Bizeps ist jetzt sekundär.“ erscheint
+- **THEN** wird Bizeps sekundär, und direkt unter der Körperkarte erscheint als Live-Region der Hinweis „Primär voll (höchstens 3): Bizeps ist jetzt sekundär.“
+
+#### Scenario: Sekundär voll
+- **GIVEN** sechs sekundäre Muskeln und Brust ist primär
+- **WHEN** der Nutzer den Chip „Brust“ antippt
+- **THEN** ist Brust ohne Rolle, und der Hinweis „Sekundär voll (höchstens 6): Brust ist entfernt. Erst einen sekundären Muskel entfernen.“ erscheint
+
+#### Scenario: Plätze unbekannter Muskeln
+- **GIVEN** ein unbekannter primärer Schlüssel einer neueren App-Version und zwei primäre Muskeln
+- **WHEN** der Nutzer einen weiteren Muskel antippt
+- **THEN** wird er sekundär, und der Hinweis nennt die echte Höchstzahl 3 und dass 1 Platz durch unbekannte Muskeln aus neuerer App-Version belegt ist
+
+#### Scenario: Vorschlag normalisiert übernehmen
+- **GIVEN** ein Katalog- oder KI-Vorschlag mit Wiederholungen, Überschneidungen oder zu vielen Muskeln
+- **WHEN** der Nutzer ihn übernimmt
+- **THEN** stehen Wiederholungen nur einmal, Überschneidungen nur primär, und jede Liste ist auf die freien Plätze gekürzt
 
 #### Scenario: Beide voll
 - **GIVEN** drei primäre und sechs sekundäre Muskeln

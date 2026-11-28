@@ -14,22 +14,63 @@ String? muscleRoleLabel(MuscleRole role) => switch (role) {
   MuscleRole.none => null,
 };
 
-/// Hinweis, wenn ein Tipp an einer Höchstzahl gescheitert ist.
+/// „, davon 1 belegt durch …“, wenn unbekannte Schlüssel Plätze belegen.
+String _occupied(int unknown) => unknown <= 0
+    ? ''
+    : ', davon $unknown belegt durch unbekannte Muskeln aus neuerer '
+          'App-Version';
+
+/// Hinweis, wenn ein Tipp an einer Höchstzahl gescheitert ist. Nennt immer
+/// die echten Höchstzahlen und, falls vorhanden, die Plätze unbekannter
+/// Schlüssel.
 String muscleLimitHint(
   MuscleLimitHit limit,
   Muscle muscle,
   MuscleSelection selection,
-) => switch (limit) {
-  MuscleLimitHit.primaryFull =>
-    'Höchstens ${selection.primaryLimit} primäre Muskeln. '
-        '${muscle.label} ist jetzt sekundär.',
-  MuscleLimitHit.secondaryFull =>
-    'Höchstens ${selection.secondaryLimit} sekundäre Muskeln. '
-        '${muscle.label} ist jetzt entfernt.',
-  MuscleLimitHit.bothFull =>
-    '$_primaryLabel und $_secondaryLabel sind voll. '
-        'Entferne zuerst einen Muskel.',
-};
+) {
+  final primary =
+      'höchstens $maxPrimaryMuscles${_occupied(selection.unknownPrimary)}';
+  final secondary =
+      'höchstens $maxSecondaryMuscles'
+      '${_occupied(selection.unknownSecondary)}';
+  return switch (limit) {
+    MuscleLimitHit.primaryFull =>
+      '$_primaryLabel voll ($primary): ${muscle.label} ist jetzt sekundär.',
+    MuscleLimitHit.secondaryFull =>
+      '$_secondaryLabel voll ($secondary): ${muscle.label} ist entfernt. '
+          'Erst einen sekundären Muskel entfernen.',
+    MuscleLimitHit.bothFull =>
+      '$_primaryLabel ($primary) und $_secondaryLabel ($secondary) sind '
+          'voll. Erst einen Muskel entfernen.',
+  };
+}
+
+/// Hinweis zur Höchstzahl, für VoiceOver als Live-Region angesagt.
+class MuscleLimitHintText extends StatelessWidget {
+  const MuscleLimitHintText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.only(
+          top: GainerSpacing.xs,
+          left: GainerSpacing.xxs,
+        ),
+        child: Text(
+          text,
+          key: const ValueKey('muscle-limit-hint'),
+          style: GainerTypography.caption.copyWith(
+            color: GainerDesign.colorsOf(context).warning,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Alle Muskeln als Chips nach Gruppen. Ein Tipp schaltet keiner → primär →
 /// sekundär → keiner. Primär ist gefüllt, sekundär umrandet, beide tragen
@@ -38,15 +79,11 @@ class MuscleRoleEditor extends StatelessWidget {
   const MuscleRoleEditor({
     required this.selection,
     required this.onTap,
-    this.hint,
     super.key,
   });
 
   final MuscleSelection selection;
   final ValueChanged<Muscle> onTap;
-
-  /// Hinweis zur Höchstzahl nach dem letzten Tipp.
-  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -81,18 +118,6 @@ class MuscleRoleEditor extends StatelessWidget {
             ],
           ),
         ],
-        if (hint case final text?)
-          Padding(
-            padding: const EdgeInsets.only(
-              top: GainerSpacing.s,
-              left: GainerSpacing.xxs,
-            ),
-            child: Text(
-              text,
-              key: const ValueKey('muscle-limit-hint'),
-              style: GainerTypography.caption.copyWith(color: colors.warning),
-            ),
-          ),
       ],
     );
   }
@@ -126,7 +151,9 @@ class _MuscleChip extends StatelessWidget {
         colors.primaryText,
       ),
     };
-    final animate = !MediaQuery.disableAnimationsOf(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
     return Semantics(
       button: true,
       selected: role != MuscleRole.none,
@@ -138,7 +165,7 @@ class _MuscleChip extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
-          duration: animate ? const Duration(milliseconds: 150) : Duration.zero,
+          duration: duration,
           curve: Curves.easeOut,
           // 10 + Zeile + 10 + Rand ergibt etwa 44 pt Tippfläche.
           padding: const EdgeInsets.symmetric(
@@ -148,23 +175,30 @@ class _MuscleChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             border: Border.all(color: border, width: 1.5),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: GainerRadii.pill,
           ),
-          child: Text.rich(
-            TextSpan(
-              text: muscle.label,
-              children: [
-                if (roleLabel != null)
-                  TextSpan(
-                    text: ' · $roleLabel',
-                    style: GainerTypography.caption.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
+          // Schrift wechselt mit dem Hintergrund, sonst ist sie mitten im
+          // Übergang kurz unsichtbar.
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: Curves.easeOut,
             style: GainerTypography.body.copyWith(color: foreground),
+            child: Text.rich(
+              TextSpan(
+                text: muscle.label,
+                children: [
+                  if (roleLabel != null)
+                    TextSpan(
+                      text: ' · $roleLabel',
+                      // Erbt die animierte Farbe, nur Größe und Gewicht ändern.
+                      style: TextStyle(
+                        fontSize: GainerTypography.caption.fontSize,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

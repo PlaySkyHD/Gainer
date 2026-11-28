@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'muscles.dart';
 
 /// Rolle eines Muskels in einer Übung.
@@ -8,28 +10,68 @@ enum MuscleLimitHit {
   /// Primär war voll, der Muskel wurde stattdessen sekundär.
   primaryFull,
 
-  /// Sekundär war voll, der Muskel wurde stattdessen entfernt.
+  /// Sekundär war voll, der primäre Muskel wurde stattdessen entfernt.
   secondaryFull,
 
   /// Beide Listen waren voll, der Muskel bleibt ohne Rolle.
   bothFull,
 }
 
-/// Haupt- und Hilfsmuskeln einer Übung mit ihren freien Plätzen.
-/// [primaryLimit] und [secondaryLimit] sind schon um unbekannte Schlüssel
-/// einer neueren App-Version gekürzt.
+/// Primäre und sekundäre Muskeln einer Übung. Unbekannte Schlüssel einer
+/// neueren App-Version belegen Plätze in den Höchstzahlen
+/// [maxPrimaryMuscles] und [maxSecondaryMuscles].
+///
+/// Der Konstruktor normalisiert: Wiederholungen fallen weg, ein Muskel in
+/// beiden Listen bleibt nur primär, und jede Liste wird auf ihre freien
+/// Plätze gekürzt.
 final class MuscleSelection {
-  const MuscleSelection({
-    required this.primary,
-    required this.secondary,
-    required this.primaryLimit,
-    required this.secondaryLimit,
-  });
+  factory MuscleSelection({
+    required List<Muscle> primary,
+    required List<Muscle> secondary,
+    int unknownPrimary = 0,
+    int unknownSecondary = 0,
+  }) {
+    final primaryLimit = _free(maxPrimaryMuscles, unknownPrimary);
+    final secondaryLimit = _free(maxSecondaryMuscles, unknownSecondary);
+    final cleanPrimary = <Muscle>[];
+    for (final muscle in primary) {
+      if (cleanPrimary.length == primaryLimit) break;
+      if (!cleanPrimary.contains(muscle)) cleanPrimary.add(muscle);
+    }
+    final cleanSecondary = <Muscle>[];
+    for (final muscle in secondary) {
+      if (cleanSecondary.length == secondaryLimit) break;
+      if (!cleanPrimary.contains(muscle) && !cleanSecondary.contains(muscle)) {
+        cleanSecondary.add(muscle);
+      }
+    }
+    return MuscleSelection._(
+      List.unmodifiable(cleanPrimary),
+      List.unmodifiable(cleanSecondary),
+      unknownPrimary,
+      unknownSecondary,
+    );
+  }
+
+  const MuscleSelection._(
+    this.primary,
+    this.secondary,
+    this.unknownPrimary,
+    this.unknownSecondary,
+  );
 
   final List<Muscle> primary;
   final List<Muscle> secondary;
-  final int primaryLimit;
-  final int secondaryLimit;
+
+  /// Plätze, die unbekannte Schlüssel einer neueren App-Version belegen.
+  final int unknownPrimary;
+  final int unknownSecondary;
+
+  static int _free(int maximum, int occupied) =>
+      math.max(0, maximum - occupied);
+
+  int get primaryLimit => _free(maxPrimaryMuscles, unknownPrimary);
+  int get secondaryLimit => _free(maxSecondaryMuscles, unknownSecondary);
 
   MuscleRole roleOf(Muscle muscle) {
     if (primary.contains(muscle)) return MuscleRole.primary;
@@ -40,9 +82,11 @@ final class MuscleSelection {
   bool get _primaryFull => primary.length >= primaryLimit;
   bool get _secondaryFull => secondary.length >= secondaryLimit;
 
-  /// Ein Tipp: keiner → primär → sekundär → keiner. Ist die nächste Rolle
-  /// voll, springt der Muskel zur übernächsten und [MuscleCycleResult.limit]
-  /// nennt den Grund.
+  /// Ein Tipp: keiner → primär → sekundär → keiner.
+  ///
+  /// - Ohne Rolle und Primär voll: sekundär, Grund [MuscleLimitHit.primaryFull].
+  /// - Ohne Rolle und beide voll: bleibt ohne Rolle, [MuscleLimitHit.bothFull].
+  /// - Primär und Sekundär voll: ohne Rolle, [MuscleLimitHit.secondaryFull].
   MuscleCycleResult cycle(Muscle muscle) {
     final nextPrimary = [...primary];
     final nextSecondary = [...secondary];
@@ -71,8 +115,8 @@ final class MuscleSelection {
       MuscleSelection(
         primary: nextPrimary,
         secondary: nextSecondary,
-        primaryLimit: primaryLimit,
-        secondaryLimit: secondaryLimit,
+        unknownPrimary: unknownPrimary,
+        unknownSecondary: unknownSecondary,
       ),
       limit,
     );

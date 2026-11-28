@@ -248,8 +248,8 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
             child: BodyMap(
               fills: roleFills(primary, secondary, colors),
               semanticLabel:
-                  'Vorschlag: Hauptmuskeln ${_names(primary)}, '
-                  'Hilfsmuskeln ${_names(secondary)}',
+                  'Vorschlag: Primär ${_names(primary)}, '
+                  'Sekundär ${_names(secondary)}',
             ),
           ),
         ),
@@ -260,12 +260,12 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
         children: [
           GainerListRow(
             key: const ValueKey('muscle-ai-primary'),
-            title: 'Hauptmuskeln',
+            title: 'Primär',
             value: _names(primary),
           ),
           GainerListRow(
             key: const ValueKey('muscle-ai-secondary'),
-            title: 'Hilfsmuskeln',
+            title: 'Sekundär',
             value: _names(secondary),
           ),
         ],
