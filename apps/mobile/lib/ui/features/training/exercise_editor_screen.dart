@@ -97,6 +97,13 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   /// Vorschlag und KI-Button folgen dem Namen.
   void _nameChanged() => setState(() {});
 
+  /// Freie Plätze; unbekannte Schlüssel einer neueren Version belegen welche.
+  int get _primaryLimit =>
+      maxPrimaryMuscles - (widget.exercise?.unknownPrimaryMuscles.length ?? 0);
+  int get _secondaryLimit =>
+      maxSecondaryMuscles -
+      (widget.exercise?.unknownSecondaryMuscles.length ?? 0);
+
   @override
   void dispose() {
     _viewModel.dispose();
@@ -427,13 +434,13 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   void _cycleMuscle(Muscle muscle) {
     setState(() {
       if (_primaryMuscles.remove(muscle)) {
-        if (_secondaryMuscles.length < maxSecondaryMuscles) {
+        if (_secondaryMuscles.length < _secondaryLimit) {
           _secondaryMuscles.add(muscle);
         }
       } else if (!_secondaryMuscles.remove(muscle)) {
-        if (_primaryMuscles.length < maxPrimaryMuscles) {
+        if (_primaryMuscles.length < _primaryLimit) {
           _primaryMuscles.add(muscle);
-        } else if (_secondaryMuscles.length < maxSecondaryMuscles) {
+        } else if (_secondaryMuscles.length < _secondaryLimit) {
           _secondaryMuscles.add(muscle);
         }
       }
@@ -445,7 +452,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       context,
       title: primary ? 'Hauptmuskeln' : 'Hilfsmuskeln',
       selected: primary ? _primaryMuscles : _secondaryMuscles,
-      maximum: primary ? maxPrimaryMuscles : maxSecondaryMuscles,
+      maximum: primary ? _primaryLimit : _secondaryLimit,
       locked: {
         for (final muscle in primary ? _secondaryMuscles : _primaryMuscles)
           muscle: primary ? 'Hilfsmuskel' : 'Hauptmuskel',

@@ -346,6 +346,93 @@ void main() {
     expect(stored.secondaryMuscles, [Muscle.triceps]);
   });
 
+  testWidgets('Speichern behält Muskeln einer neueren App-Version', (
+    tester,
+  ) async {
+    final exercise = await tester.runAsync(
+      () => harness.repository.createCustomExercise(
+        CatalogExercise(
+          id: harness.repository.newId(),
+          name: 'Zukunftsübung',
+          exerciseType: ExerciseKind.strength,
+          primaryMuscles: const [Muscle.chest],
+          unknownPrimaryMuscles: const ['futureMuscle'],
+          isBase: false,
+        ),
+      ),
+    );
+    await openEditorFor(tester, harness, exercise!);
+
+    await scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('exercise-secondary-muscles')),
+    );
+    await tester.tap(find.byKey(const ValueKey('exercise-secondary-muscles')));
+    await settle(tester);
+    final triceps = find.byKey(const ValueKey('muscle-option-triceps'));
+    await scrollIntoView(tester, triceps);
+    await tester.tap(triceps);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('exercise-save')));
+    await settle(tester);
+
+    final stored = await tester.runAsync(
+      () => harness.repository.readExercises().then(
+        (all) => all.singleWhere((item) => item.id == exercise.id),
+      ),
+    );
+    expect(stored!.toJson()['primaryMuscles'], ['chest', 'futureMuscle']);
+    expect(stored.toJson()['secondaryMuscles'], ['triceps']);
+  });
+
+  testWidgets('Rotatorenmanschette zuordnen', (tester) async {
+    final exercise = await tester.runAsync(
+      () => seedExercise(harness, name: 'Außenrotation (Kabelzug)'),
+    );
+    await openEditorFor(tester, harness, exercise!);
+
+    await scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('exercise-primary-muscles')),
+    );
+    await tester.tap(find.byKey(const ValueKey('exercise-primary-muscles')));
+    await settle(tester);
+    // In der Gruppe „Rücken“ direkt nach der hinteren Schulter.
+    final option = find.byKey(const ValueKey('muscle-option-rotatorCuff'));
+    await scrollIntoView(tester, option);
+    expect(
+      tester.getTopLeft(option).dy,
+      greaterThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('muscle-option-rearDelts')))
+            .dy,
+      ),
+    );
+    await tester.tap(option);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('muscle-picker-done')));
+    await settle(tester);
+
+    expect(find.text('Rotatorenmanschette'), findsOneWidget);
+    final map = tester.widget<BodyMap>(
+      find.byKey(const ValueKey('exercise-muscle-map')),
+    );
+    expect(map.fills.keys, [Muscle.rotatorCuff]);
+
+    await tester.tap(find.byKey(const ValueKey('exercise-save')));
+    await settle(tester);
+
+    final stored = await tester.runAsync(
+      () => harness.repository.readExercises().then(
+        (all) => all.singleWhere((item) => item.id == exercise.id),
+      ),
+    );
+    expect(stored!.primaryMuscles, [Muscle.rotatorCuff]);
+    expect(stored.toJson()['primaryMuscles'], ['rotatorCuff']);
+  });
+
   testWidgets('Tipp auf die Karte im Editor: Haupt, Hilfs, keiner', (
     tester,
   ) async {

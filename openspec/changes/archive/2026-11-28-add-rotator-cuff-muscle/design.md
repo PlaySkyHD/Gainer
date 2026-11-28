@@ -12,8 +12,14 @@ Eine eigene Gruppe „Schultern“ gibt es nicht: vordere und seitliche Schulter
 
 Die Rückansicht bekommt eine kleine gespiegelte Fläche auf dem Schulterblatt (Bereich des Infraspinatus), zwischen hinterer Schulter, Trapez und Latissimus. Sie wird als letzte Fläche der Rückansicht gemalt und liegt damit über Trapez und Latissimus. Die Vorderansicht zeigt sie nicht, weil der Subscapularis dort verdeckt liegt.
 
-Der Treffertest prüfte die Flächen bisher in Malreihenfolge und lieferte bei Überlappung die untere. Er prüft jetzt von oben nach unten, damit ein Tipp den Muskel trifft, der sichtbar ist. Das betrifft auch bestehende Überlappungen (vordere über seitlicher Schulter, Latissimus über Trapez) und macht sie konsistent mit dem Bild.
+Jede Ansicht führt ihre Flächen als ausdrücklich geordnete Liste von Ebenen (`(Muscle, Path)`, von unten nach oben) statt als Map-Literal. Das Malen läuft von unten nach oben, der Treffertest über eine einmal vorberechnete umgekehrte Liste von oben nach unten. Ein Tipp trifft damit den sichtbaren Muskel. Bisher lieferte der Treffertest bei Überlappung die untere Fläche. Betroffen sind die bestehenden Überlappungen Brust über vorderer Schulter, Latissimus über hinterer Schulter und hintere Schulter über Trapez; Widget-Tests decken sie und die Rotatorenmanschette über dem Latissimus ab. Vordere und seitliche Schulter sowie Latissimus und Trapez berühren sich nicht.
 
-## Ältere App-Versionen
+## Ältere App-Versionen und künftige Schlüssel
 
-Ältere Apps verwerfen unbekannte Schlüssel beim Lesen (`Muscle.listFromJson`). Sie zeigen die Rotatorenmanschette also nicht an. Speichert eine ältere App eine solche Übung, fehlt der Schlüssel danach. Weil nur ein Gerät Schreibgerät ist und die App über TestFlight aktualisiert wird, ist das hinnehmbar; eine neue Sync-Ressource oder Protokollversion ist nicht nötig.
+Bis zu diesem Change verwarfen App-Versionen unbekannte Schlüssel beim Lesen (`Muscle.listFromJson`). Diese älteren Builds zeigen die Rotatorenmanschette nicht an, und speichert eines von ihnen eine solche Übung, fehlt der Schlüssel danach. Abhilfe ist, alle Geräte zu aktualisieren; weil nur ein Gerät Schreibgerät ist und die App über TestFlight verteilt wird, ist das Risiko klein. Eine neue Sync-Ressource oder Protokollversion ist nicht nötig.
+
+Ab diesem Change behält die App unbekannte Schlüssel: `CatalogExercise` führt sie getrennt (`unknownPrimaryMuscles`, `unknownSecondaryMuscles`), zählt sie nirgends mit, schickt sie beim Speichern unverändert am Ende derselben Liste zurück und rechnet sie in die Höchstzahlen ein (Editor und Validierung). Künftige Muskeln gehen auf diesem Build also nicht mehr verloren.
+
+## KI-Vorschlag mit unbekannten Muskeln
+
+Nennt die KI Schlüssel, die die App nicht kennt, ist das kein Formatfehler mehr (die Anfrage ist dann schon bezahlt). Bleibt kein bekannter Muskel übrig, zeigt das Sheet einen Hinweis statt „Übernehmen“; sonst zeigt es die bekannten Muskeln und weist auf die fehlenden hin. Unbekannte Schlüssel aus dem Vorschlag übernimmt der Editor nicht.

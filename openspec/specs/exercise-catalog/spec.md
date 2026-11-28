@@ -146,6 +146,11 @@ Jede Übung SHALL bis zu 3 Hauptmuskeln und bis zu 6 Hilfsmuskeln aus einer fest
 - **THEN** steht die Rotatorenmanschette in der Auswahl unter „Rücken“ direkt nach der hinteren Schulter
 - **AND** das Backend akzeptiert die Auswahl, die Rückansicht der Körperkarte färbt die Fläche auf dem Schulterblatt ein, und Muskelübersicht sowie `get_muscle_volume` zählen die Sätze bei der Rotatorenmanschette
 
+#### Scenario: Unbekannte Muskeln bleiben erhalten
+- **GIVEN** eine Übung mit einem Muskelschlüssel, den diese App-Version nicht kennt
+- **WHEN** der Nutzer die Übung im Editor ändert und speichert
+- **THEN** sendet die App den unbekannten Schlüssel unverändert an derselben Liste zurück, und er belegt einen Platz in der Höchstzahl
+
 ### Requirement: Sätze je Muskel
 
 Die App SHALL je Muskel die Arbeitssätze zählen. Ein Hauptmuskel zählt 1 je Arbeitssatz, ein Hilfsmuskel 0,5. Aufwärmsätze MUST NOT zählen.
@@ -204,7 +209,7 @@ Die App SHALL den Übungseditor aus dem Übungsmenü eines Trainings und aus der
 
 ### Requirement: Muskeln im Dialog mit der KI ermitteln
 
-Der Übungseditor SHALL für bearbeitbare Übungen mit Namen „Mit KI ermitteln“ anbieten. Die KI SHALL entweder höchstens zwei Rückfragen mit Antwort-Optionen stellen oder Haupt- und Hilfsmuskeln aus den 17 Muskel-Schlüsseln mit kurzer Begründung vorschlagen. Ein Vorschlag MUST erst nach „Übernehmen“ in den Editor gelangen und MUST NOT automatisch gespeichert werden.
+Der Übungseditor SHALL für bearbeitbare Übungen mit Namen „Mit KI ermitteln“ anbieten. Die KI SHALL entweder höchstens zwei Rückfragen mit Antwort-Optionen stellen oder Haupt- und Hilfsmuskeln aus den 18 Muskel-Schlüsseln mit kurzer Begründung vorschlagen. Ein Vorschlag MUST erst nach „Übernehmen“ in den Editor gelangen und MUST NOT automatisch gespeichert werden.
 
 #### Scenario: Rückfrage und Vorschlag
 - **GIVEN** eine eigene Übung „Rudern Maschine“
@@ -215,6 +220,11 @@ Der Übungseditor SHALL für bearbeitbare Übungen mit Namen „Mit KI ermitteln
 - **GIVEN** zwei beantwortete Rückfragen
 - **WHEN** die App erneut anfragt
 - **THEN** antwortet der Server nur mit einem Vorschlag oder einem Fehler
+
+#### Scenario: Nur unbekannte Muskeln
+- **GIVEN** die KI schlägt nur Muskeln vor, die diese App-Version nicht kennt
+- **WHEN** das Sheet den Vorschlag zeigt
+- **THEN** erscheint ein Hinweis statt „Übernehmen“, und es gibt keinen Fehler
 
 ### Requirement: Kontingent und Fehler
 

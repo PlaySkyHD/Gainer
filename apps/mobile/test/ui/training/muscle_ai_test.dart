@@ -137,6 +137,57 @@ void main() {
     expect(_value(tester, 'muscle-ai-primary'), 'Brust');
   });
 
+  testWidgets('nur unbekannte Muskeln: Hinweis statt Übernehmen', (
+    tester,
+  ) async {
+    final service = _FakeService([
+      const MuscleAiSuggestion(
+        primary: [],
+        secondary: [],
+        explanation: 'Neu.',
+        hasUnknownMuscles: true,
+      ),
+    ]);
+    final harness = await harnessWith(tester, service);
+    final exercise = await tester.runAsync(
+      () => seedExercise(harness, name: 'Neue Übung'),
+    );
+    await openEditorFor(tester, harness, exercise!);
+
+    await openAi(tester);
+
+    expect(find.byKey(const ValueKey('muscle-ai-unknown')), findsOneWidget);
+    expect(find.byKey(const ValueKey('muscle-ai-apply')), findsNothing);
+    expect(find.byKey(const ValueKey('muscle-ai-error')), findsNothing);
+  });
+
+  testWidgets('teilweise unbekannte Muskeln: Hinweis und Übernehmen', (
+    tester,
+  ) async {
+    final service = _FakeService([
+      const MuscleAiSuggestion(
+        primary: [Muscle.rotatorCuff],
+        secondary: [],
+        explanation: 'Außenrotation.',
+        hasUnknownMuscles: true,
+      ),
+    ]);
+    final harness = await harnessWith(tester, service);
+    final exercise = await tester.runAsync(
+      () => seedExercise(harness, name: 'Außenrotation'),
+    );
+    await openEditorFor(tester, harness, exercise!);
+
+    await openAi(tester);
+
+    expect(_value(tester, 'muscle-ai-primary'), 'Rotatorenmanschette');
+    expect(
+      find.byKey(const ValueKey('muscle-ai-some-unknown')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('muscle-ai-apply')), findsOneWidget);
+  });
+
   testWidgets('ohne KI-Dienst fehlt der Button', (tester) async {
     final harness = await tester.runAsync(TrainingHarness.create);
     addTearDown(() => tester.runAsync(harness!.dispose));

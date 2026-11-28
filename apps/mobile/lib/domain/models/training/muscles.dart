@@ -45,9 +45,28 @@ enum Muscle {
     return List.unmodifiable(result);
   }
 
-  static List<String> listToJson(List<Muscle> muscles) => [
-    for (final muscle in muscles) muscle.wireValue,
-  ];
+  /// Schlüssel einer neueren Version, die [listFromJson] verwirft. Die App
+  /// behält sie und schickt sie beim Speichern unverändert zurück, damit ein
+  /// älteres Gerät keine Muskeln löscht.
+  static List<String> unknownKeysFromJson(Object? value) {
+    if (value is! List) return const [];
+    final result = <String>[];
+    for (final item in value) {
+      if (item is String &&
+          fromWireValue(item) == null &&
+          !result.contains(item)) {
+        result.add(item);
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// Bekannte Muskeln, danach die unbekannten Schlüssel aus
+  /// [unknownKeysFromJson].
+  static List<String> listToJson(
+    List<Muscle> muscles, [
+    List<String> unknownKeys = const [],
+  ]) => [for (final muscle in muscles) muscle.wireValue, ...unknownKeys];
 }
 
 /// Höchstzahlen je Übung, wie im Backend geprüft.

@@ -41,13 +41,20 @@ class ApiMuscleSuggestionService implements MuscleSuggestionService {
       );
     }
     final primary = Muscle.listFromJson(json['primaryMuscles']);
-    if (primary.isEmpty) {
+    // Schlüssel einer neueren Version kennt diese App nicht. Der Vorschlag
+    // bleibt trotzdem gültig, die Anfrage ist ja schon bezahlt.
+    final unknown = [
+      ...Muscle.unknownKeysFromJson(json['primaryMuscles']),
+      ...Muscle.unknownKeysFromJson(json['secondaryMuscles']),
+    ];
+    if (primary.isEmpty && unknown.isEmpty) {
       throw const FormatException('Der Vorschlag enthält keine Muskeln.');
     }
     return MuscleAiSuggestion(
       primary: primary,
       secondary: Muscle.listFromJson(json['secondaryMuscles']),
       explanation: json['explanation'] as String? ?? '',
+      hasUnknownMuscles: unknown.isNotEmpty,
     );
   }
 }

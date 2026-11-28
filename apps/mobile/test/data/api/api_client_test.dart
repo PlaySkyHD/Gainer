@@ -267,6 +267,7 @@ void main() {
           expect((question as MuscleAiQuestion).options, ['Eng', 'Weit']);
           expect((suggestion as MuscleAiSuggestion).primary, [Muscle.lats]);
           expect(suggestion.secondary, [Muscle.biceps]);
+          expect(suggestion.hasUnknownMuscles, isTrue);
           expect(bodies.first['exerciseType'], 'strength');
           expect(bodies.last['turns'], [
             {'question': 'Welcher Griff?', 'answer': 'Eng'},
@@ -277,6 +278,41 @@ void main() {
         }
       },
     );
+
+    test('a suggestion with only unknown muscles is no format error', () async {
+      final server = await _TestApiServer.start((request) async {
+        if (request.uri.path == '/api/v1/exercises/muscle-suggestions') {
+          await utf8.decoder.bind(request).join();
+          return _json(request, {
+            'kind': 'suggestion',
+            'question': null,
+            'options': [],
+            'primaryMuscles': ['futureMuscle'],
+            'secondaryMuscles': ['otherFutureMuscle'],
+            'explanation': 'Neu.',
+          });
+        }
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+      });
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      try {
+        final reply = await ApiMuscleSuggestionService(api)
+            .suggest(name: 'Neue Übung', kind: ExerciseKind.strength);
+
+        final suggestion = reply as MuscleAiSuggestion;
+        expect(suggestion.hasNoKnownMuscles, isTrue);
+        expect(suggestion.hasUnknownMuscles, isTrue);
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
 
     test(
       'uploads nutrition estimate and label scan as consented multipart drafts',

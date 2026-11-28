@@ -203,6 +203,8 @@ class ExerciseEditorViewModel extends ChangeNotifier {
       categoryIds: activeCategoryIds(input.categoryIds),
       primaryMuscles: input.primaryMuscles,
       secondaryMuscles: input.secondaryMuscles,
+      unknownPrimaryMuscles: original?.unknownPrimaryMuscles ?? const [],
+      unknownSecondaryMuscles: original?.unknownSecondaryMuscles ?? const [],
       isBase: false,
       isArchived: original?.isArchived ?? false,
     );

@@ -227,6 +227,25 @@ void main() {
     );
   });
 
+  test('unknown muscle keys of a newer version survive a round trip', () {
+    final json = {
+      ..._bench.toJson(),
+      'primaryMuscles': ['chest', 'futureMuscle'],
+      'secondaryMuscles': ['futureMuscle', 'triceps', 'futureMuscle', 7],
+    };
+    final exercise = CatalogExercise.fromJson(json);
+
+    expect(exercise.primaryMuscles, [Muscle.chest]);
+    expect(exercise.unknownPrimaryMuscles, ['futureMuscle']);
+    expect(exercise.secondaryMuscles, [Muscle.triceps]);
+    expect(exercise.unknownSecondaryMuscles, ['futureMuscle']);
+
+    final edited = exercise.copyWith(primaryMuscles: [Muscle.rotatorCuff]);
+    expect(edited.toJson()['primaryMuscles'], ['rotatorCuff', 'futureMuscle']);
+    expect(edited.toJson()['secondaryMuscles'], ['triceps', 'futureMuscle']);
+    expect(CatalogExercise.fromJson(exercise.toJson()), exercise);
+  });
+
   test('catalog exercise round-trips muscles', () {
     final json = _bench.toJson();
     expect(json['primaryMuscles'], ['chest']);
