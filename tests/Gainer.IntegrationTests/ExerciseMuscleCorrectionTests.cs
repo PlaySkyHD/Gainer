@@ -30,6 +30,10 @@ public sealed class ExerciseMuscleCorrectionTests
     private const string Other = "other@example.test";
     private const string Exercise = "Latzug";
 
+    private static readonly string[] Traps = ["traps"];
+    private static readonly string[] Lats = ["lats"];
+    private static readonly string[] BicepsAndForearms = ["biceps", "forearms"];
+    private static readonly string[] NoMuscles = [];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static PostgreSqlTestFixture? fixture;
     private readonly List<string> temporaryPaths = [];
@@ -70,14 +74,14 @@ public sealed class ExerciseMuscleCorrectionTests
         (int exitCode, string output) = await RunAsync(scenario, Payload(Owner, apply: false));
 
         Assert.AreEqual(0, exitCode, output);
-        StringAssert.Contains(output, "Mode: dry run");
-        StringAssert.Contains(output, "[matched] Latzug: primary [traps] -> [lats]; secondary [] -> [biceps, forearms]");
-        StringAssert.Contains(output, "Dry run: nothing was written.");
+        Assert.Contains("Mode: dry run", output);
+        Assert.Contains("[matched] Latzug: primary [traps] -> [lats]; secondary [] -> [biceps, forearms]", output);
+        Assert.Contains("Dry run: nothing was written.", output);
         Assert.IsFalse(output.Contains(Owner, StringComparison.Ordinal), output);
         await using AppDbContext check = PostgreSqlTestFixture.CreateContext(scenario.ConnectionString, scenario.OwnerId);
         Exercise stored = await check.Exercises.SingleAsync(item => item.Id == scenario.OwnerExerciseId, TestContext.CancellationToken);
         Assert.AreEqual(1, stored.Version);
-        Assert.AreSequenceEqual(new[] { "traps" }, stored.PrimaryMuscles);
+        Assert.AreSequenceEqual(Traps, stored.PrimaryMuscles);
         Assert.AreEqual(1, (await check.UserSyncStates.SingleAsync(TestContext.CancellationToken)).CurrentRevision);
     }
 
@@ -89,14 +93,14 @@ public sealed class ExerciseMuscleCorrectionTests
         (int exitCode, string output) = await RunAsync(scenario, Payload(Owner, apply: true));
 
         Assert.AreEqual(0, exitCode, output);
-        StringAssert.Contains(output, "Applied in change-feed revision 2.");
+        Assert.Contains("Applied in change-feed revision 2.", output);
         Assert.IsFalse(output.Contains(Owner, StringComparison.Ordinal), output);
         await using (AppDbContext check = PostgreSqlTestFixture.CreateContext(scenario.ConnectionString, scenario.OwnerId))
         {
             Exercise stored = await check.Exercises.SingleAsync(item => item.Id == scenario.OwnerExerciseId, TestContext.CancellationToken);
             Assert.AreEqual(2, stored.Version);
-            Assert.AreSequenceEqual(new[] { "lats" }, stored.PrimaryMuscles);
-            Assert.AreSequenceEqual(new[] { "biceps", "forearms" }, stored.SecondaryMuscles);
+            Assert.AreSequenceEqual(Lats, stored.PrimaryMuscles);
+            Assert.AreSequenceEqual(BicepsAndForearms, stored.SecondaryMuscles);
             Assert.AreEqual("Kabelzug", stored.Equipment);
 
             SyncChangeFeedPage page = await new SyncChangeFeed(check).GetAsync(1, 50, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
@@ -116,7 +120,7 @@ public sealed class ExerciseMuscleCorrectionTests
         {
             Exercise foreign = await other.Exercises.SingleAsync(item => item.Id == scenario.OtherExerciseId, TestContext.CancellationToken);
             Assert.AreEqual(1, foreign.Version);
-            Assert.AreSequenceEqual(new[] { "traps" }, foreign.PrimaryMuscles);
+            Assert.AreSequenceEqual(Traps, foreign.PrimaryMuscles);
             Assert.AreEqual(1, (await other.UserSyncStates.SingleAsync(TestContext.CancellationToken)).CurrentRevision);
         }
 
@@ -128,8 +132,8 @@ public sealed class ExerciseMuscleCorrectionTests
 
         (int secondExit, string secondOutput) = await RunAsync(scenario, Payload(Owner, apply: true));
         Assert.AreEqual(0, secondExit, secondOutput);
-        StringAssert.Contains(secondOutput, "[unchanged] Latzug");
-        StringAssert.Contains(secondOutput, "Nothing to change.");
+        Assert.Contains("[unchanged] Latzug", secondOutput);
+        Assert.Contains("Nothing to change.", secondOutput);
     }
 
     [TestMethod]
@@ -142,15 +146,15 @@ public sealed class ExerciseMuscleCorrectionTests
             apply = true,
             changes = new object[]
             {
-                new { name = Exercise, primary = new[] { "lats" }, secondary = Array.Empty<string>() },
-                new { name = "Klimmzug", primary = new[] { "lats" }, secondary = Array.Empty<string>() },
+                new { name = Exercise, primary = Lats, secondary = NoMuscles },
+                new { name = "Klimmzug", primary = Lats, secondary = NoMuscles },
             },
         });
 
         (int exitCode, string output) = await RunAsync(scenario, payload);
 
         Assert.AreEqual(1, exitCode, output);
-        StringAssert.Contains(output, "[unmatched] Klimmzug");
+        Assert.Contains("[unmatched] Klimmzug", output);
         await using AppDbContext check = PostgreSqlTestFixture.CreateContext(scenario.ConnectionString, scenario.OwnerId);
         Assert.AreEqual(1, (await check.Exercises.SingleAsync(item => item.Id == scenario.OwnerExerciseId, TestContext.CancellationToken)).Version);
         Assert.AreEqual(1, (await check.UserSyncStates.SingleAsync(TestContext.CancellationToken)).CurrentRevision);
@@ -187,7 +191,7 @@ public sealed class ExerciseMuscleCorrectionTests
     {
         email,
         apply,
-        changes = new[] { new { name = " latzug ", primary = new[] { "lats" }, secondary = new[] { "biceps", "forearms" } } },
+        changes = new[] { new { name = " latzug ", primary = Lats, secondary = BicepsAndForearms } },
     });
 
     private async Task<Scenario> CreateScenarioAsync()

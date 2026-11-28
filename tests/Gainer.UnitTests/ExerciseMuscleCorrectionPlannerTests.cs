@@ -5,6 +5,8 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class ExerciseMuscleCorrectionPlannerTests
 {
+    private static readonly string[] Lats = ["lats"];
+    private static readonly string[] BicepsAndForearms = ["biceps", "forearms"];
     private static readonly ExerciseMuscleCandidate LatPulldown = Candidate("Latzug", ["traps"], ["biceps"]);
     private static readonly ExerciseMuscleCandidate Row = Candidate("  Rudern  ", ["lats"], ["biceps", "rearDelts"]);
 
@@ -19,8 +21,8 @@ public sealed class ExerciseMuscleCorrectionPlannerTests
         Assert.AreEqual(ExerciseMuscleCorrectionStatus.Matched, item.Status);
         Assert.AreEqual("Latzug", item.Name);
         Assert.AreEqual(LatPulldown.ExerciseId, item.Exercise!.ExerciseId);
-        Assert.AreSequenceEqual(new[] { "lats" }, item.Requested!.Primary.ToArray());
-        Assert.AreSequenceEqual(new[] { "biceps", "forearms" }, item.Requested.Secondary.ToArray());
+        Assert.AreSequenceEqual(Lats, item.Requested!.Primary.ToArray());
+        Assert.AreSequenceEqual(BicepsAndForearms, item.Requested.Secondary.ToArray());
         Assert.IsTrue(plan.CanApply);
         Assert.HasCount(1, plan.Pending.ToList());
     }
