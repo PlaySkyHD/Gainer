@@ -1,3 +1,4 @@
+using Gainer.Core.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
@@ -20,6 +21,15 @@ internal static class PersistenceErrors
         }
         return null;
     }
+
+    /// <summary>
+    /// True for errors that a parallel writer of the same user's change feed causes and a retry resolves: a
+    /// serialization failure, a deadlock or a revision another batch took first.
+    /// </summary>
+    public static bool IsConcurrentChangeFeedWrite(this DbContext context, Exception exception) =>
+        FindPostgres(exception) is { } postgres && (
+            postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected ||
+            context.IsUniqueIndexViolation<ChangeBatch>(exception, nameof(ChangeBatch.UserId), nameof(ChangeBatch.Revision)));
 
     /// <summary>True when <paramref name="exception"/> is a unique violation of a key of <typeparamref name="TEntity"/>.</summary>
     public static bool IsKeyViolation<TEntity>(this DbContext context, Exception exception)

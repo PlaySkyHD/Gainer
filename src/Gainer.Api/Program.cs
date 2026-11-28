@@ -1,5 +1,6 @@
 using System.Net;
 using Gainer.Api.Composition;
+using Gainer.Api.Operations;
 using Gainer.Api.Security;
 using Gainer.Infrastructure.HealthChecks;
 using Gainer.Infrastructure.Persistence;
@@ -33,6 +34,18 @@ if (InitialAccountOperatorProvisioning.IsRequested(args))
     {
         app.Logger.LogInformation("Initial account-operator provisioning completed with result {Result}.", result);
     }
+    return;
+}
+
+if (ExerciseMuscleCorrection.IsRequested(args))
+{
+    await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+    ExerciseMuscleCorrectionRunner runner = scope.ServiceProvider.GetRequiredService<ExerciseMuscleCorrectionRunner>();
+    string? payload = await ExerciseMuscleCorrection.ReadPayloadAsync(
+        Environment.GetEnvironmentVariable(ExerciseMuscleCorrection.PayloadEnvironmentVariable),
+        Console.IsInputRedirected,
+        Console.In);
+    Environment.ExitCode = await runner.RunAsync(payload, Console.Out);
     return;
 }
 

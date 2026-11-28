@@ -56,6 +56,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IExerciseCatalogQueries, ExerciseCatalogQueries>();
         builder.Services.AddScoped<IExerciseResolver, ExerciseCatalogQueries>();
         builder.Services.AddScoped<ICustomExerciseMutationHandler, CustomExerciseMutationHandler>();
+        builder.Services.AddScoped<IExerciseMuscleCorrector, ExerciseMuscleCorrector>();
         builder.Services.AddScoped<ITrainingPlanMutationHandler, TrainingPlanMutationHandler>();
         builder.Services.AddScoped<ITrainingPlanQueries, TrainingPlanQueries>();
         builder.Services.AddScoped<ITrainingScheduleMutationHandler, TrainingScheduleMutationHandler>();
