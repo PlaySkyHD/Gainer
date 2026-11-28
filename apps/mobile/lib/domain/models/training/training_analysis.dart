@@ -952,12 +952,7 @@ Map<Muscle, Map<String, double>> analysisMuscleSets(
   for (final analysis in analyses) {
     final exercise = muscles[analysis.exerciseId];
     if (exercise == null) continue;
-    var sets = 0;
-    for (final session in analysis.sessions) {
-      if (!session.day.isBefore(from) && !session.day.isAfter(through)) {
-        sets += session.workingSets;
-      }
-    }
+    final sets = _setsBetween(analysis.sessions, from, through);
     if (sets == 0) continue;
     for (final (muscle, role) in exercise.all) {
       final byExercise = result.putIfAbsent(muscle, () => {});
@@ -968,6 +963,14 @@ Map<Muscle, Map<String, double>> analysisMuscleSets(
   }
   return result;
 }
+
+int _setsBetween(
+  List<AnalysisSession> sessions,
+  LocalDay from,
+  LocalDay through,
+) => sessions
+    .where((item) => !item.day.isBefore(from) && !item.day.isAfter(through))
+    .fold<int>(0, (sum, item) => sum + item.workingSets);
 
 /// Summe der gewichteten Sätze eines Muskels aus [analysisMuscleSets].
 double analysisMuscleTotal(

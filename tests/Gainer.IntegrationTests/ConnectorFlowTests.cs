@@ -1337,9 +1337,9 @@ public sealed class ConnectorFlowTests
             Guid[] ids = alternatives.RootElement.GetProperty("alternatives").EnumerateArray()
                 .Select(item => item.GetProperty("exerciseId").GetGuid())
                 .ToArray();
-            CollectionAssert.Contains(ids, ownAlternative);
-            CollectionAssert.DoesNotContain(ids, ownExercise);
-            CollectionAssert.DoesNotContain(ids, foreignExercise);
+            Assert.Contains(ownAlternative, ids);
+            Assert.DoesNotContain(ownExercise, ids);
+            Assert.DoesNotContain(foreignExercise, ids);
             Assert.IsTrue(alternatives.RootElement.GetProperty("alternatives").EnumerateArray()
                 .All(item => item.GetProperty("sharedPrimaryMuscles").EnumerateArray().Any(muscle => muscle.GetString() == "chest")));
         }
