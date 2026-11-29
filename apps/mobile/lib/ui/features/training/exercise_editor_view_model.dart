@@ -14,7 +14,6 @@ class ExerciseEditorInput {
   const ExerciseEditorInput({
     required this.name,
     required this.kind,
-    required this.categoryIds,
     this.notes = '',
     this.bodyweightPercent = '',
     this.weightFactor = '',
@@ -24,7 +23,6 @@ class ExerciseEditorInput {
 
   final String name;
   final ExerciseKind kind;
-  final List<String> categoryIds;
   final String notes;
 
   /// Körpergewichtsanteil in Prozent, leer = Standard des Übungstyps.
@@ -46,9 +44,6 @@ class ExerciseEditorViewModel extends ChangeNotifier {
   /// Bestehende Übung; null beim Anlegen.
   final CatalogExercise? exercise;
 
-  /// Nicht archivierte Kategorien, die zugeordnet werden können.
-  List<CatalogCategory> categories = const [];
-
   /// Übungen mit Muskeln als Quelle für den Muskel-Vorschlag beim Anlegen.
   List<CatalogExercise> suggestionSources = const [];
 
@@ -60,9 +55,8 @@ class ExerciseEditorViewModel extends ChangeNotifier {
 
   bool isLoading = false;
 
-  /// True, sobald Kategorien und Verwendung geladen sind. Vorher darf nicht
-  /// gespeichert werden: Leere Kategorien und `isUsed == false` würden sonst
-  /// die Kategorien der Übung löschen und die Rückfrage beim Typwechsel
+  /// True, sobald die Verwendung geladen ist. Vorher darf nicht gespeichert
+  /// werden: `isUsed == false` würde sonst die Rückfrage beim Typwechsel
   /// überspringen.
   bool isLoaded = false;
 
@@ -76,7 +70,7 @@ class ExerciseEditorViewModel extends ChangeNotifier {
   bool get isNew => exercise == null;
 
   /// Eine neue Übung hat nichts, das ein Speichern ohne Ladestand verlieren
-  /// könnte. Eine bestehende braucht ihre Kategorien und den Verwendungsstand.
+  /// könnte. Eine bestehende braucht den Verwendungsstand.
   bool get canSave => isNew || isLoaded;
   bool get isBase => exercise?.isBase ?? false;
   bool get isArchived => exercise?.isArchived ?? false;
@@ -92,7 +86,6 @@ class ExerciseEditorViewModel extends ChangeNotifier {
     errorMessage = null;
     _notify();
     try {
-      final loadedCategories = await repository.readCategories();
       final used = await _isUsed();
       final exercises = await repository.readExercises().catchError(
         (_) => const <CatalogExercise>[],
@@ -101,7 +94,6 @@ class ExerciseEditorViewModel extends ChangeNotifier {
         (_) => const TrainingPreferenceValues(),
       );
       if (_disposed) return;
-      categories = loadedCategories;
       suggestionSources = [
         for (final item in exercises)
           if (item.id != exercise?.id && item.primaryMuscles.isNotEmpty) item,
@@ -159,15 +151,6 @@ class ExerciseEditorViewModel extends ChangeNotifier {
     }
   }
 
-  /// Kategorien der Übung, die noch angeboten werden. Archivierte fallen weg.
-  List<String> activeCategoryIds(Iterable<String> ids) {
-    final active = {for (final category in categories) category.id};
-    return [
-      for (final id in ids)
-        if (active.contains(id)) id,
-    ];
-  }
-
   /// Typwechsel einer bereits verwendeten Übung braucht eine Bestätigung.
   bool needsTypeChangeConfirmation(ExerciseKind kind) {
     final original = exercise;
@@ -200,7 +183,6 @@ class ExerciseEditorViewModel extends ChangeNotifier {
       notes: input.notes.trim().isEmpty ? null : input.notes.trim(),
       bodyweightFactor: bodyweightFactor,
       weightFactor: weightFactor,
-      categoryIds: activeCategoryIds(input.categoryIds),
       primaryMuscles: input.primaryMuscles,
       secondaryMuscles: input.secondaryMuscles,
       unknownPrimaryMuscles: original?.unknownPrimaryMuscles ?? const [],

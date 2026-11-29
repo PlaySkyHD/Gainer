@@ -253,7 +253,7 @@ public sealed class ExerciseCatalogPersistenceTests
     }
 
     [TestMethod]
-    public async Task EveryBaseExerciseHasTypeBaseCategoriesAndFactorsInAllowedRange()
+    public async Task EveryBaseExerciseHasTypeAndFactorsInAllowedRangeAndNoCategoryTablesRemain()
     {
         string connectionString = await CreateDatabaseAsync();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, Guid.NewGuid());
@@ -261,59 +261,20 @@ public sealed class ExerciseCatalogPersistenceTests
             .IgnoreQueryFilters()
             .Where(item => item.OwnerUserId == null)
             .ToListAsync(TestContext.CancellationToken);
-        List<ExerciseCategoryAssignment> assignments = await context.ExerciseCategoryAssignments.ToListAsync(TestContext.CancellationToken);
-        HashSet<Guid> baseCategoryIds = (await context.ExerciseCategories
-            .Where(item => item.OwnerUserId == null)
-            .Select(item => item.Id)
-            .ToListAsync(TestContext.CancellationToken)).ToHashSet();
 
         Assert.HasCount(ExerciseCatalogSnapshot.Document.Entries.Count, exercises);
         foreach (Exercise exercise in exercises)
         {
-            List<Guid> categoryIds = assignments
-                .Where(item => item.ExerciseId == exercise.Id)
-                .Select(item => item.CategoryId)
-                .ToList();
-            Assert.IsNotEmpty(categoryIds, exercise.Name);
-            Assert.IsTrue(categoryIds.All(baseCategoryIds.Contains), exercise.Name);
             ExerciseCatalogEntry entry = ExerciseCatalogSnapshot.Document.Entries.Single(item => item.Id == exercise.Id);
             Assert.AreEqual(ExerciseTypes.Parse(entry.ExerciseType), exercise.ExerciseType, exercise.Name);
-            Assert.HasCount(entry.CategoryKeys.Count, categoryIds, exercise.Name);
+            Assert.IsNotEmpty(MuscleRegions.OfPrimary(exercise.PrimaryMuscles), exercise.Name);
             ExerciseFactors.EnsureValid(exercise.BodyweightFactor, exercise.WeightFactor);
         }
 
-        Assert.HasCount(
-            ExerciseCatalogSnapshot.Document.Entries.Sum(item => item.CategoryKeys.Count),
-            assignments);
-    }
-
-    [TestMethod]
-    public async Task BaseCategoriesAreSeededAsBaseEntriesAndCannotBeChangedOrArchived()
-    {
-        string connectionString = await CreateDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, Guid.NewGuid()))
-        {
-            List<ExerciseCategory> categories = await context.ExerciseCategories.ToListAsync(TestContext.CancellationToken);
-            Assert.HasCount(ExerciseCatalogSnapshot.Document.Categories.Count, categories);
-            Assert.IsTrue(categories.All(item =>
-                item.OwnerUserId == null &&
-                !item.IsArchived &&
-                item.CatalogVersion == ExerciseCatalogSnapshot.Document.CatalogVersion));
-        }
-
-        Guid userId = Guid.NewGuid();
-        await SeedUserAsync(connectionString, userId);
-        await using (AppDbContext renameContext = PostgreSqlTestFixture.CreateContext(connectionString, userId))
-        {
-            ExerciseCategory category = await renameContext.ExerciseCategories.FirstAsync(item => item.OwnerUserId == null, TestContext.CancellationToken);
-            category.Name = "Changed";
-            await Assert.ThrowsAsync<BaseExerciseImmutableException>(() => renameContext.SaveChangesAsync(TestContext.CancellationToken));
-        }
-
-        await using AppDbContext archiveContext = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        ExerciseCategory archived = await archiveContext.ExerciseCategories.FirstAsync(item => item.OwnerUserId == null, TestContext.CancellationToken);
-        archived.IsArchived = true;
-        await Assert.ThrowsAsync<BaseExerciseImmutableException>(() => archiveContext.SaveChangesAsync(TestContext.CancellationToken));
+        long categoryTables = await context.Database.SqlQueryRaw<long>(
+            "SELECT count(*) AS \"Value\" FROM information_schema.tables WHERE table_schema = 'training' AND table_name LIKE 'exercise_categor%'")
+            .SingleAsync(TestContext.CancellationToken);
+        Assert.AreEqual(0, categoryTables);
     }
 
     [TestMethod]
@@ -331,7 +292,7 @@ public sealed class ExerciseCatalogPersistenceTests
     }
 
     [TestMethod]
-    public async Task CustomExerciseTypeFactorsAndOwnCategoriesPersistAndStayOwnerOnly()
+    public async Task CustomExerciseTypeAndFactorsPersistAndStayOwnerOnly()
     {
         string connectionString = await CreateDatabaseAsync();
         Guid ownerId = Guid.NewGuid();
@@ -339,20 +300,9 @@ public sealed class ExerciseCatalogPersistenceTests
         await SeedUserAsync(connectionString, ownerId);
         await SeedUserAsync(connectionString, otherId);
         Guid exerciseId = Guid.NewGuid();
-        Guid categoryId = Guid.NewGuid();
-        Guid baseCategoryId = ExerciseCatalogSnapshot.Document.CategoryId("legs");
 
         await using (AppDbContext createContext = PostgreSqlTestFixture.CreateContext(connectionString, ownerId))
         {
-            createContext.ExerciseCategories.Add(new ExerciseCategory
-            {
-                Id = categoryId,
-                OwnerUserId = ownerId,
-                Name = "Reha",
-                CreatedAtUtc = DateTime.UtcNow,
-                UpdatedAtUtc = DateTime.UtcNow,
-                Version = 1,
-            });
             createContext.Exercises.Add(new Exercise
             {
                 Id = exerciseId,
@@ -366,9 +316,6 @@ public sealed class ExerciseCatalogPersistenceTests
                 UpdatedAtUtc = DateTime.UtcNow,
                 Version = 1,
             });
-            createContext.ExerciseCategoryAssignments.AddRange(
-                new ExerciseCategoryAssignment { ExerciseId = exerciseId, CategoryId = categoryId },
-                new ExerciseCategoryAssignment { ExerciseId = exerciseId, CategoryId = baseCategoryId });
             await createContext.SaveChangesAsync(TestContext.CancellationToken);
         }
 
@@ -379,13 +326,10 @@ public sealed class ExerciseCatalogPersistenceTests
             Assert.AreEqual("Band", stored.Notes);
             Assert.AreEqual(0.9m, stored.BodyweightFactor);
             Assert.AreEqual(1.5m, stored.WeightFactor);
-            Assert.AreEqual(2, await readContext.ExerciseCategoryAssignments.CountAsync(item => item.ExerciseId == exerciseId, TestContext.CancellationToken));
         }
 
         await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, otherId);
-        ExerciseCategory foreignCategory = await otherContext.ExerciseCategories.SingleAsync(item => item.Id == categoryId, TestContext.CancellationToken);
-        foreignCategory.Name = "Stolen";
-        await Assert.ThrowsAsync<UserIsolationViolationException>(() => otherContext.SaveChangesAsync(TestContext.CancellationToken));
+        Assert.IsFalse(await otherContext.Exercises.AnyAsync(item => item.Id == exerciseId, TestContext.CancellationToken));
     }
 
     [TestMethod]

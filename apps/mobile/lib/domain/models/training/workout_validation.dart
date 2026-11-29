@@ -22,7 +22,6 @@ const int _maxBlocks = 50;
 const int _maxSets = 50;
 const int _maxWarmupSets = 20;
 const int _maxWorkingSets = 50;
-const int _maxCategoryIds = 10;
 const double _maxWeightFactor = 10;
 
 /// Prüft ein Training gegen die Vertragsgrenzen und wirft alle Fehler gesammelt.
@@ -137,13 +136,6 @@ void validateCatalogExercise(CatalogExercise exercise) {
     fields['weightFactor'] =
         'Der Zusatzgewichtsfaktor muss größer 0 und höchstens $_maxWeightFactor sein.';
   }
-  if (exercise.categoryIds.length > _maxCategoryIds) {
-    fields['categoryIds'] =
-        'Eine Übung hat höchstens $_maxCategoryIds Kategorien.';
-  } else if (exercise.categoryIds.toSet().length !=
-      exercise.categoryIds.length) {
-    fields['categoryIds'] = 'Kategorien dürfen nicht doppelt vorkommen.';
-  }
   final primary = exercise.primaryMuscles;
   final secondary = exercise.secondaryMuscles;
   // Unbekannte Schlüssel einer neueren Version belegen ebenfalls Plätze.
@@ -158,13 +150,6 @@ void validateCatalogExercise(CatalogExercise exercise) {
     fields['primaryMuscles'] = 'Ein Muskel darf nur einmal vorkommen.';
   }
 
-  _throwIfAny(fields);
-}
-
-/// Prüft eine eigene Kategorie gegen die Vertragsgrenzen.
-void validateCatalogCategory(CatalogCategory category) {
-  final fields = <String, String>{};
-  _checkName(category.name, 'name', fields);
   _throwIfAny(fields);
 }
 

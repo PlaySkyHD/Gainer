@@ -13,7 +13,6 @@ public sealed record CustomExerciseValues(
     string? Notes = null,
     decimal? BodyweightFactor = null,
     decimal? WeightFactor = null,
-    IReadOnlyList<Guid>? CategoryIds = null,
     IReadOnlyList<string>? PrimaryMuscles = null,
     IReadOnlyList<string>? SecondaryMuscles = null);
 

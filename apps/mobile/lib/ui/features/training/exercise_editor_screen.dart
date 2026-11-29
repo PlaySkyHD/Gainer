@@ -67,7 +67,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   late final TextEditingController _bodyweightController;
   late final TextEditingController _weightController;
   late ExerciseKind _kind;
-  late Set<String> _categoryIds;
   late List<Muscle> _primaryMuscles;
   late List<Muscle> _secondaryMuscles;
 
@@ -91,7 +90,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
           : formatWeightFactor(exercise!.weightFactor!),
     );
     _kind = exercise?.exerciseType ?? ExerciseKind.strength;
-    _categoryIds = {...?exercise?.categoryIds};
     _nameController.addListener(_nameChanged);
     _primaryMuscles = [...?exercise?.primaryMuscles];
     _secondaryMuscles = [...?exercise?.secondaryMuscles];
@@ -114,10 +112,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   ExerciseEditorInput _input() => ExerciseEditorInput(
     name: _nameController.text,
     kind: _kind,
-    categoryIds: [
-      for (final category in _viewModel.categories)
-        if (_categoryIds.contains(category.id)) category.id,
-    ],
     notes: _notesController.text,
     bodyweightPercent: _bodyweightController.text,
     weightFactor: _weightController.text,
@@ -476,12 +470,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     });
   }
 
-  void _toggleCategory(String id) {
-    setState(() {
-      if (!_categoryIds.remove(id)) _categoryIds.add(id);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -563,10 +551,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
           ),
         ),
       _Section(
-        header: 'Kategorien',
-        child: _categoryList(colors, errors['categoryIds']),
-      ),
-      _Section(
         header: 'Faktoren',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -627,46 +611,9 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     ];
   }
 
-  Widget _categoryList(GainerColors colors, String? error) {
-    final categories = _viewModel.categories;
-    if (categories.isEmpty) {
-      return Text(
-        'Noch keine Kategorien. Lege sie unter „Kategorien verwalten“ an.',
-        style: GainerTypography.body.copyWith(color: colors.secondaryText),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GainerCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final category in categories)
-                GainerListRow(
-                  key: ValueKey('exercise-category-${category.id}'),
-                  title: category.name,
-                  trailing: _categoryIds.contains(category.id)
-                      ? _checkmark(colors)
-                      : null,
-                  onTap: () => _toggleCategory(category.id),
-                ),
-            ],
-          ),
-        ),
-        if (error != null) _ErrorText(error),
-      ],
-    );
-  }
-
   List<Widget> _readOnlyChildren(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final exercise = widget.exercise!;
-    final names = [
-      for (final category in _viewModel.categories)
-        if (exercise.categoryIds.contains(category.id)) category.name,
-    ];
     final bodyweight = exercise.bodyweightFactor;
     final weight = exercise.weightFactor;
     return [
@@ -686,10 +633,6 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
           GainerListRow(
             title: 'Typ',
             value: catalogKindLabel(exercise.exerciseType),
-          ),
-          GainerListRow(
-            title: 'Kategorien',
-            value: names.isEmpty ? 'Keine' : names.join(', '),
           ),
           if (exercise.equipment case final equipment?)
             GainerListRow(title: 'Equipment', value: equipment),

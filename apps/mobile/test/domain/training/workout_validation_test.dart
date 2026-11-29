@@ -189,45 +189,32 @@ void main() {
     );
   });
 
-  test(
-    'catalog factors and category ids are checked against contract bounds',
-    () {
-      CatalogExercise exercise({
-        double? bodyweight,
-        double? weight,
-        List<String> categories = const [],
-      }) => CatalogExercise(
-        id: 'custom',
-        name: 'Landmine Press',
-        exerciseType: ExerciseKind.strength,
-        bodyweightFactor: bodyweight,
-        weightFactor: weight,
-        categoryIds: categories,
-        isBase: false,
-      );
+  test('catalog factors are checked against contract bounds', () {
+    CatalogExercise exercise({double? bodyweight, double? weight}) =>
+        CatalogExercise(
+          id: 'custom',
+          name: 'Landmine Press',
+          exerciseType: ExerciseKind.strength,
+          bodyweightFactor: bodyweight,
+          weightFactor: weight,
+          isBase: false,
+        );
 
-      expect(
-        () => validateCatalogExercise(exercise(bodyweight: 1.5)),
-        throwsA(isA<WorkoutValidationException>()),
-      );
-      expect(
-        () => validateCatalogExercise(exercise(weight: 0)),
-        throwsA(isA<WorkoutValidationException>()),
-      );
-      expect(
-        () => validateCatalogExercise(exercise(weight: 10.5)),
-        throwsA(isA<WorkoutValidationException>()),
-      );
-      expect(
-        () => validateCatalogExercise(exercise(categories: ['a', 'a'])),
-        throwsA(isA<WorkoutValidationException>()),
-      );
-      expect(
-        () => validateCatalogExercise(
-          exercise(bodyweight: 0.64, weight: 2.5, categories: ['a', 'b']),
-        ),
-        returnsNormally,
-      );
-    },
-  );
+    expect(
+      () => validateCatalogExercise(exercise(bodyweight: 1.5)),
+      throwsA(isA<WorkoutValidationException>()),
+    );
+    expect(
+      () => validateCatalogExercise(exercise(weight: 0)),
+      throwsA(isA<WorkoutValidationException>()),
+    );
+    expect(
+      () => validateCatalogExercise(exercise(weight: 10.5)),
+      throwsA(isA<WorkoutValidationException>()),
+    );
+    expect(
+      () => validateCatalogExercise(exercise(bodyweight: 0.64, weight: 2.5)),
+      returnsNormally,
+    );
+  });
 }

@@ -8,8 +8,9 @@ import 'exercise_catalog_format.dart';
 import 'exercise_editor_screen.dart';
 import 'exercise_library_view_model.dart';
 
-/// Übungsverwaltung: Basis- und eigene Übungen mit Suche, Kategorie-Filter,
-/// Archiv- und Muskel-Schalter. Tippen öffnet den Editor.
+/// Übungsverwaltung: Basis- und eigene Übungen nach Körperregion gruppiert,
+/// mit Suche über alle, Regionsfilter, Archiv- und Muskel-Schalter. Tippen
+/// öffnet den Editor.
 class ExerciseLibraryScreen extends StatefulWidget {
   const ExerciseLibraryScreen({
     required this.repository,
@@ -26,8 +27,8 @@ class ExerciseLibraryScreen extends StatefulWidget {
   State<ExerciseLibraryScreen> createState() => _ExerciseLibraryScreenState();
 }
 
-/// Platzhalter für „Alle Kategorien“ im Auswahl-Sheet, da null dort „abbrechen“ bedeutet.
-const _allCategories = '';
+/// Platzhalter für „Alle Regionen“ im Auswahl-Sheet, da null dort „abbrechen“ bedeutet.
+const _allRegions = '';
 
 class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   late final ExerciseLibraryViewModel _viewModel = ExerciseLibraryViewModel(
@@ -61,30 +62,33 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     if (changed == true && mounted) await _viewModel.load();
   }
 
-  Future<void> _pickCategory() async {
+  Future<void> _pickRegion() async {
+    final groups = _viewModel.regionGroups;
     final picked = await showGainerActionSheet<String>(
       context: context,
-      title: 'Kategorie',
+      title: 'Region',
       groups: [
         [
           const GainerSheetAction(
-            label: 'Alle Kategorien',
+            label: 'Alle Regionen',
             icon: CupertinoIcons.square_grid_2x2,
-            value: _allCategories,
+            value: _allRegions,
           ),
         ],
         [
-          for (final category in _viewModel.categories)
+          for (final group in groups)
             GainerSheetAction(
-              label: category.name,
-              icon: CupertinoIcons.tag,
-              value: category.id,
+              label: group.label,
+              icon: CupertinoIcons.circle_grid_hex,
+              value: group.key,
             ),
         ],
       ],
     );
     if (picked == null || !mounted) return;
-    _viewModel.setCategory(picked == _allCategories ? null : picked);
+    _viewModel.setRegion(
+      groups.where((group) => group.key == picked).firstOrNull,
+    );
   }
 
   @override
@@ -94,10 +98,6 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
       listenable: _viewModel,
       builder: (context, _) {
         final exercises = _viewModel.visibleExercises;
-        final categoryId = _viewModel.categoryId;
-        final categoryName = categoryId == null
-            ? 'Alle'
-            : _viewModel.categoryById(categoryId)?.name ?? 'Alle';
         return GainerScaffold(
           title: 'Übungen',
           trailing: [
@@ -117,11 +117,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
             GainerGroupedSection(
               children: [
                 GainerListRow(
-                  key: const ValueKey('exercise-library-category'),
-                  title: 'Kategorie',
-                  value: categoryName,
+                  key: const ValueKey('exercise-library-region'),
+                  title: 'Region',
+                  value: _viewModel.region?.label ?? 'Alle',
                   showChevron: true,
-                  onTap: _pickCategory,
+                  onTap: _pickRegion,
                 ),
                 GainerListRow(
                   title: 'Archivierte anzeigen',
@@ -167,26 +167,44 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   ),
                 ),
               )
-            else
+            else if (_viewModel.isSearching)
               GainerGroupedSection(
-                header: 'Übungen',
+                header: 'Treffer',
                 children: [
                   for (final exercise in exercises)
-                    GainerListRow(
-                      key: ValueKey('exercise-row-${exercise.id}'),
-                      title: exercise.name,
-                      subtitle: _subtitle(exercise),
-                      showChevron: true,
-                      onTap: () => _openEditor(exercise),
-                    ),
+                    _row(exercise, ValueKey('exercise-row-${exercise.id}')),
                 ],
-              ),
+              )
+            else
+              for (final (index, (group, items))
+                  in _viewModel.visibleGroups.indexed) ...[
+                if (index > 0) const SizedBox(height: GainerSpacing.m),
+                GainerGroupedSection(
+                  key: ValueKey('exercise-region-${group.key}'),
+                  header: group.label,
+                  children: [
+                    for (final exercise in items)
+                      _row(
+                        exercise,
+                        ValueKey('exercise-row-${group.key}-${exercise.id}'),
+                      ),
+                  ],
+                ),
+              ],
             const SizedBox(height: GainerSpacing.l),
           ],
         );
       },
     );
   }
+
+  Widget _row(CatalogExercise exercise, Key key) => GainerListRow(
+    key: key,
+    title: exercise.name,
+    subtitle: _subtitle(exercise),
+    showChevron: true,
+    onTap: () => _openEditor(exercise),
+  );
 
   String _subtitle(CatalogExercise exercise) => [
     exercise.isBase ? 'Katalog' : 'Eigene',

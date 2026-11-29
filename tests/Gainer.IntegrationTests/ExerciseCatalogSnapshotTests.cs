@@ -36,7 +36,9 @@ public sealed class ExerciseCatalogSnapshotTests
         Assert.IsEmpty((string[])butterfly.Values[0, secondaryColumn]!);
         Assert.AreEqual("2026.11.1", butterfly.Values[0, versionColumn]);
 
-        int seededRows = ExerciseCatalogSnapshot.Document.Entries.Count + ExerciseCatalogSnapshot.Document.Categories.Count;
+        // The correction also bumped the 11 base categories that RemoveExerciseCategories later dropped.
+        const int baseCategoriesAtTheTime = 11;
+        int seededRows = ExerciseCatalogSnapshot.Document.Entries.Count + baseCategoriesAtTheTime;
         Assert.HasCount(seededRows, updates);
     }
 }

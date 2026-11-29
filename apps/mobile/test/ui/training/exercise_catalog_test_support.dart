@@ -7,36 +7,30 @@ import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_pr
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import 'training_test_support.dart';
-
-const baseChest = CatalogCategory(
-  id: 'base-chest',
-  name: 'Brust',
-  isBase: true,
-);
-const baseLegs = CatalogCategory(id: 'base-legs', name: 'Beine', isBase: true);
 
 const baseBench = CatalogExercise(
   id: 'base-bench',
   name: 'Bankdrücken',
   exerciseType: ExerciseKind.strength,
-  categoryIds: ['base-chest'],
+  primaryMuscles: [Muscle.chest, Muscle.triceps],
   isBase: true,
 );
 const baseSquat = CatalogExercise(
   id: 'base-squat',
   name: 'Kniebeuge',
   exerciseType: ExerciseKind.strength,
-  categoryIds: ['base-legs'],
+  primaryMuscles: [Muscle.quads, Muscle.glutes],
   isBase: true,
 );
 const baseBulgarian = CatalogExercise(
   id: 'base-bulgarian',
   name: 'Bulgarische Kniebeuge',
   exerciseType: ExerciseKind.strength,
-  categoryIds: ['base-legs'],
+  primaryMuscles: [Muscle.quads, Muscle.glutes],
   isBase: true,
 );
 const basePushup = CatalogExercise(
@@ -44,7 +38,7 @@ const basePushup = CatalogExercise(
   name: 'Liegestütz',
   exerciseType: ExerciseKind.bodyweightOnly,
   bodyweightFactor: 0.64,
-  categoryIds: ['base-chest'],
+  primaryMuscles: [Muscle.chest],
   isBase: true,
 );
 
@@ -55,7 +49,6 @@ class _FixedCatalog implements ExerciseCatalogProvider {
   @override
   Future<BaseCatalog> loadBaseCatalog() async => const BaseCatalog(
     exercises: [baseBench, baseSquat, baseBulgarian, basePushup],
-    categories: [baseChest, baseLegs],
   );
 }
 
@@ -123,7 +116,7 @@ Future<CatalogExercise> seedOwnExercise(
   CatalogHarness harness, {
   required String name,
   ExerciseKind kind = ExerciseKind.strength,
-  List<String> categoryIds = const [],
+  List<Muscle> primaryMuscles = const [],
   String? notes,
   double? bodyweightFactor,
   double? weightFactor,
@@ -132,7 +125,7 @@ Future<CatalogExercise> seedOwnExercise(
     id: harness.repository.newId(),
     name: name,
     exerciseType: kind,
-    categoryIds: categoryIds,
+    primaryMuscles: primaryMuscles,
     notes: notes,
     bodyweightFactor: bodyweightFactor,
     weightFactor: weightFactor,

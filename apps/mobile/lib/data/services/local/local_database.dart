@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -129,7 +130,7 @@ class LocalDatabase extends _$LocalDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -163,6 +164,10 @@ class LocalDatabase extends _$LocalDatabase {
       // (add-training-calendar D4). Rotation data is discarded without
       // migration; every other row stays untouched.
       if (from < 4) await discardWorkoutRotation();
+      // Version 5 removes exercise categories (sync protocol 5). Category
+      // rows and their pending changes are dropped; pending exercise
+      // changes stay, without `categoryIds`.
+      if (from < 5) await discardExerciseCategories();
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -195,5 +200,72 @@ class LocalDatabase extends _$LocalDatabase {
     await customStatement(
       "DELETE FROM local_sync_metadata WHERE key LIKE 'auto-heal:workout-rotation:%'",
     );
+  }
+
+  /// Removes local exercise categories with their outbox, conflict,
+  /// tombstone and auto-heal entries, releases entries that waited for a
+  /// removed category mutation, and strips `categoryIds` from custom
+  /// exercises in the outbox and in local resources. Every other row stays.
+  Future<void> discardExerciseCategories() async {
+    const type = "'exercise-category'";
+    await customStatement(
+      'UPDATE local_outbox SET depends_on_mutation_id = NULL '
+      'WHERE depends_on_mutation_id IN '
+      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = $type)',
+    );
+    await customStatement(
+      'DELETE FROM local_outbox WHERE aggregate_type = $type',
+    );
+    await customStatement(
+      'DELETE FROM local_resources WHERE aggregate_type = $type',
+    );
+    await customStatement(
+      'DELETE FROM local_conflicts WHERE aggregate_type = $type',
+    );
+    await customStatement(
+      "DELETE FROM local_tombstones WHERE resource_type = 'ExerciseCategory'",
+    );
+    await customStatement(
+      "DELETE FROM local_sync_metadata WHERE key LIKE 'auto-heal:exercise-category:%'",
+    );
+
+    const exerciseType = 'custom-exercise';
+    final outbox = await (select(
+      localOutbox,
+    )..where((t) => t.aggregateType.equals(exerciseType))).get();
+    for (final row in outbox) {
+      final payload = jsonDecode(row.payloadJson);
+      if (payload is! Map<String, dynamic>) continue;
+      if (!_removeCategoryIds(payload['body'])) continue;
+      await (update(localOutbox)
+            ..where((t) => t.mutationId.equals(row.mutationId)))
+          .write(LocalOutboxCompanion(payloadJson: Value(jsonEncode(payload))));
+    }
+    final resources = await (select(
+      localResources,
+    )..where((t) => t.aggregateType.equals(exerciseType))).get();
+    for (final row in resources) {
+      final envelope = jsonDecode(row.envelopeJson);
+      if (envelope is! Map<String, dynamic>) continue;
+      final changedWorking = _removeCategoryIds(envelope['workingCopy']);
+      final changedServer = _removeCategoryIds(envelope['serverSnapshot']);
+      if (!changedWorking && !changedServer) continue;
+      await (update(localResources)..where(
+            (t) =>
+                t.aggregateType.equals(exerciseType) &
+                t.aggregateId.equals(row.aggregateId),
+          ))
+          .write(
+            LocalResourcesCompanion(envelopeJson: Value(jsonEncode(envelope))),
+          );
+    }
+  }
+
+  /// Removes `categoryIds` from a decoded exercise; true if it was present.
+  static bool _removeCategoryIds(Object? value) {
+    if (value is! Map<String, dynamic>) return false;
+    if (!value.containsKey('categoryIds')) return false;
+    value.remove('categoryIds');
+    return true;
   }
 }

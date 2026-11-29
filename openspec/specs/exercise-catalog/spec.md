@@ -312,8 +312,8 @@ Ein einmaliger Befehl im API-Image SHALL die Muskeln eigener Übungen korrigiere
 - **WHEN** der Befehl läuft
 - **THEN** meldet er „unmatched“, endet mit Fehler und ändert keine Übung
 
-#### Scenario: Archivierte Kategorie
-- **GIVEN** „Latzug“ gehört zu einer inzwischen archivierten eigenen Kategorie
+#### Scenario: Abgelehnte Änderung
+- **GIVEN** die reguläre Prüfung eigener Übungen lehnt die Änderung an „Latzug“ ab
 - **WHEN** der Betreiber den Probelauf startet
 - **THEN** meldet er „rejected“ wie beim Anwenden und endet mit Fehler
 

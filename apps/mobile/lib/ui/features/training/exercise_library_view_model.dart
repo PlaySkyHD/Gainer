@@ -4,7 +4,8 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import 'exercise_catalog_format.dart';
 
-/// Hält Übungen und Kategorien für die Übungsverwaltung mit Suche und Filter.
+/// Hält die Übungen der Übungsverwaltung mit Suche, Regionsfilter und
+/// Gruppierung nach Körperregion.
 class ExerciseLibraryViewModel extends ChangeNotifier {
   ExerciseLibraryViewModel({
     required this.repository,
@@ -16,13 +17,12 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
   /// Alle Übungen inklusive archivierter, nach Name sortiert.
   List<CatalogExercise> exercises = const [];
 
-  /// Nicht archivierte Kategorien, für Filter und Zuordnung.
-  List<CatalogCategory> categories = const [];
-
   bool isLoading = false;
   String? errorMessage;
   String query = '';
-  String? categoryId;
+
+  /// Gewählte Region; null zeigt alle.
+  ExerciseRegionGroup? region;
   bool showArchived = false;
 
   /// Nur eigene Übungen ohne Muskeln ([CatalogExercise.needsMuscles]).
@@ -38,13 +38,10 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
       final loadedExercises = await repository.readExercises(
         includeArchived: true,
       );
-      final loadedCategories = await repository.readCategories();
       if (_disposed) return;
       exercises = loadedExercises;
-      categories = loadedCategories;
-      if (categoryId != null && categoryById(categoryId!) == null) {
-        categoryId = null;
-      }
+      final selected = region;
+      if (selected != null && !regionGroups.contains(selected)) region = null;
     } catch (_) {
       if (!_disposed) {
         errorMessage = 'Die Übungen konnten nicht geladen werden.';
@@ -62,8 +59,8 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
     _notify();
   }
 
-  void setCategory(String? id) {
-    categoryId = id;
+  void setRegion(ExerciseRegionGroup? value) {
+    region = value;
     _notify();
   }
 
@@ -77,25 +74,45 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
     _notify();
   }
 
-  CatalogCategory? categoryById(String id) {
-    for (final category in categories) {
-      if (category.id == id) return category;
-    }
-    return null;
-  }
+  /// Übungen nach Archiv- und Muskel-Schalter, vor Suche und Region.
+  List<CatalogExercise> get _switchedExercises => [
+    for (final exercise in exercises)
+      if ((showArchived || !exercise.isArchived) &&
+          (!onlyWithoutMuscles || exercise.needsMuscles))
+        exercise,
+  ];
 
-  /// Übungen nach Suche, Kategorie, Archiv- und Muskel-Schalter gefiltert.
+  /// Regionen für den Filter; „Ohne Muskelzuordnung“ nur, wenn es solche
+  /// Übungen gibt.
+  List<ExerciseRegionGroup> get regionGroups =>
+      exerciseRegionGroups(_switchedExercises);
+
+  bool get isSearching => query.trim().isNotEmpty;
+
+  /// Übungen nach Suche, Region, Archiv- und Muskel-Schalter gefiltert, jede
+  /// einmal. Die Suche läuft über alle Regionen, wenn keine gewählt ist.
   List<CatalogExercise> get visibleExercises {
     final needle = foldCatalogSearch(query.trim());
-    final category = categoryId;
+    final selected = region;
     return [
-      for (final exercise in exercises)
-        if ((showArchived || !exercise.isArchived) &&
-            (category == null || exercise.categoryIds.contains(category)) &&
-            (!onlyWithoutMuscles || exercise.needsMuscles) &&
+      for (final exercise in _switchedExercises)
+        if ((selected == null || selected.contains(exercise)) &&
             (needle.isEmpty ||
                 foldCatalogSearch(exercise.name).contains(needle)))
           exercise,
+    ];
+  }
+
+  /// [visibleExercises] nach Region gruppiert, ohne leere Gruppen. Eine
+  /// Übung mit Hauptmuskeln in mehreren Regionen steht in jeder davon.
+  List<(ExerciseRegionGroup, List<CatalogExercise>)> get visibleGroups {
+    final visible = visibleExercises;
+    final selected = region;
+    return [
+      for (final group in selected == null ? regionGroups : [selected])
+        if (visible.where(group.contains).toList() case final items
+            when items.isNotEmpty)
+          (group, items),
     ];
   }
 

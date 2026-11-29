@@ -43,12 +43,7 @@ public sealed class ExerciseMergeMutationHandler(
         source.IsArchived = true;
         source.UpdatedAtUtc = now;
         source.Version++;
-        Guid[] sourceCategoryIds = await context.ExerciseCategoryAssignments.AsNoTracking()
-            .Where(item => item.ExerciseId == source.Id)
-            .Select(item => item.CategoryId)
-            .OrderBy(item => item)
-            .ToArrayAsync(cancellationToken);
-        changeCollector?.CaptureUpsert(CustomExerciseMutationHandler.Snapshot(source, sourceCategoryIds));
+        changeCollector?.CaptureUpsert(CustomExerciseMutationHandler.Snapshot(source));
 
         try
         {

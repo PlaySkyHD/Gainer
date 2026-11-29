@@ -154,7 +154,7 @@ void main() {
             jsonEncode({
               'clientId': clientId,
               'displayName': 'Gainer iPhone',
-              'protocolVersion': 4,
+              'protocolVersion': nativeSyncProtocolVersion,
               'isActiveWriter': activeWriter,
               'registeredAtUtc': '2026-10-12T10:00:00Z',
               'lastSeenAtUtc': '2026-10-12T10:00:00Z',
@@ -188,7 +188,7 @@ void main() {
           );
         } else {
           receivedMutations.add(body);
-          expect(body['protocolVersion'], 4);
+          expect(body['protocolVersion'], nativeSyncProtocolVersion);
           expect(body['clientId'], clientId);
           if (!lenientMutations) {
             expect(body['clientSequence'], 1);
@@ -235,7 +235,8 @@ void main() {
           );
         } else if (!failMutation &&
             (mutationFailureCode == null ||
-                mutationFailureCode == 'stale_version') &&
+                mutationFailureCode == 'stale_version' ||
+                mutationFailureCode == 'mutation_id_reused') &&
             after < 1 &&
             pullCursor == 0) {
           pullCursor = pullRevision;
@@ -252,7 +253,8 @@ void main() {
                   // bei denen anderer Geräte.
                   'originMutationId':
                       activeWriter &&
-                          mutationFailureCode == null &&
+                          (mutationFailureCode == null ||
+                              mutationFailureCode == 'mutation_id_reused') &&
                           !failMutation
                       ? mutationId
                       : foreignMutationId,
@@ -762,6 +764,39 @@ void main() {
     },
   );
 
+  test('mutation_id_reused after an app update counts as applied, the pull '
+      'clears the entry without a conflict', () async {
+    // Protokoll 4 hat gesendet, der Server hat angewendet, die Antwort ging
+    // verloren. Nach dem Update sendet die App dieselbe ID mit Protokoll 5.
+    mutationFailureCode = 'mutation_id_reused';
+    mutationFailureStatus = 409;
+    final (store, database, api, repository) = await fixture();
+    await store.commitMutation(
+      MutationDraft(
+        mutationId: mutationId,
+        aggregateType: 'daily-check-in',
+        aggregateId: checkInId,
+        operation: LocalMutationOperation.create,
+        baseVersion: null,
+        body: {'localDate': '2026-10-12', 'weightKg': 81.5},
+        envelope: localEnvelope(
+          aggregateId: checkInId,
+          workingCopy: {'localDate': '2026-10-12', 'weightKg': 81.5},
+        ),
+      ),
+    );
+
+    await repository.synchronize(now: DateTime.utc(2026, 10, 12));
+
+    expect(await store.readOutbox(), isEmpty);
+    expect(await database.select(database.localConflicts).get(), isEmpty);
+    final envelope = await store.readAggregate('daily-check-in', checkInId);
+    expect(envelope?.serverVersion, pullVersion);
+    expect(envelope?.syncState, LocalSyncState.clean);
+    api.close();
+    await database.close();
+  });
+
   test(
     'concurrent mutation 409 remains retryable rather than a user conflict',
     () async {
@@ -992,21 +1027,6 @@ void main() {
       snapshot: {
         'exerciseId': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         'values': {'name': 'Rudern', 'exerciseType': 'strength'},
-        'isArchived': false,
-        'createdAtUtc': '2026-10-17T08:00:00Z',
-        'updatedAtUtc': '2026-10-17T08:00:00Z',
-      },
-    );
-  });
-
-  test('pulls an exercise category snapshot', () async {
-    await pullTrainingSnapshot(
-      resourceType: 'ExerciseCategory',
-      resourceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      aggregateType: 'exercise-category',
-      snapshot: {
-        'categoryId': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-        'name': 'Beine',
         'isArchived': false,
         'createdAtUtc': '2026-10-17T08:00:00Z',
         'updatedAtUtc': '2026-10-17T08:00:00Z',

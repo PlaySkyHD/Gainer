@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 4];
+    private static readonly int[] ExpectedProtocolWindow = [2, 5];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -75,13 +75,13 @@ public sealed class SyncContractTests
     }
 
     [TestMethod]
-    public void ProtocolsGateTrainingAndTheTypesAddedAfterProtocolThree()
+    public void ProtocolsGateTrainingCustomExercisesAndTheTypesAddedAfterProtocolThree()
     {
         Assert.AreSequenceEqual(
             new[]
             {
                 nameof(ResourceKind.CustomExercise), nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.Workout),
-                nameof(ResourceKind.ExerciseCategory), nameof(ResourceKind.CardioSession),
+                nameof(ResourceKind.CardioSession),
                 nameof(ResourceKind.TrainingSchedule), nameof(ResourceKind.NutritionDayTemplate),
                 nameof(ResourceKind.WaterIntakeDay),
             },
@@ -89,10 +89,14 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.CardioSession), nameof(ResourceKind.TrainingSchedule),
-                nameof(ResourceKind.NutritionDayTemplate), nameof(ResourceKind.WaterIntakeDay),
+                nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession),
+                nameof(ResourceKind.TrainingSchedule), nameof(ResourceKind.NutritionDayTemplate),
+                nameof(ResourceKind.WaterIntakeDay),
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.TrainingContractVersion).ToArray(), SequenceOrder.InAnyOrder);
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.CustomExercise) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.CategoriesRemovedVersion - 1).ToArray());
         Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.CurrentVersion));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.PreviousVersion, nameof(ResourceKind.NutritionDay)));
     }
@@ -117,8 +121,16 @@ public sealed class SyncContractTests
     {
         // Core cannot reference Contracts, so it repeats the numbers; they must stay equal.
         Assert.AreSequenceEqual(
-            new[] { SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion, SyncProtocol.CurrentVersion },
-            new[] { SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree, SyncResourceProtocol.CurrentVersion });
+            new[]
+            {
+                SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion,
+                SyncProtocol.CategoriesRemovedVersion, SyncProtocol.CurrentVersion,
+            },
+            new[]
+            {
+                SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree,
+                SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.CurrentVersion,
+            });
     }
 
     [TestMethod]
@@ -127,6 +139,7 @@ public sealed class SyncContractTests
         Assert.AreEqual(SyncProtocol.CurrentVersion, SyncResourceProtocol.MinimumVersionFor("WorkoutRotation"));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingContractVersion, "WorkoutRotation"));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingContractVersion, string.Empty));
+        Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.CategoriesRemovedVersion - 1, "ExerciseCategory"));
     }
 
     private static List<ValidationResult> Validate(object value)

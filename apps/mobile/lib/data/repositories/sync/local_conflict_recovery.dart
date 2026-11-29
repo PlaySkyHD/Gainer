@@ -631,7 +631,6 @@ class _ConflictState {
 const _trainingPlanType = 'training-plan';
 const _trainingScheduleType = 'training-schedule';
 const _customExerciseType = 'custom-exercise';
-const _exerciseCategoryType = 'exercise-category';
 const _dailyCheckInType = 'daily-check-in';
 const _nutritionDayType = 'nutrition-day';
 const _cardioSessionType = 'cardio-session';
@@ -650,7 +649,6 @@ const forceableAggregateTypes = {
   _trainingPlanType,
   _trainingScheduleType,
   _customExerciseType,
-  _exerciseCategoryType,
   _dailyCheckInType,
   _nutritionDayType,
   nutritionDayTemplateType,
@@ -713,7 +711,6 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   'body-goal' ||
   _dailyCheckInType ||
   _customExerciseType ||
-  _exerciseCategoryType ||
   _trainingPlanType ||
   _trainingScheduleType ||
   'workout' ||
@@ -768,7 +765,6 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   'body-goal' => 'BodyGoal',
   _dailyCheckInType => 'DailyCheckIn',
   _customExerciseType => 'CustomExercise',
-  _exerciseCategoryType => 'ExerciseCategory',
   _trainingPlanType => 'TrainingPlan',
   _trainingScheduleType => 'TrainingSchedule',
   'workout' => 'Workout',

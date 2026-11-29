@@ -39,13 +39,6 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
         await TwoUserApiIsolationMatrix.VerifyAsync(scenario);
     }
 
-    [TestMethod]
-    public async Task ExerciseCategoriesCoverEveryRequiredOperationAgainstTwoIndependentActors()
-    {
-        var scenario = await ExerciseCategoryScenario.CreateScenarioAsync();
-        await TwoUserApiIsolationMatrix.VerifyAsync(scenario);
-    }
-
     private abstract partial class ScenarioBase(string connectionString, Guid first, Guid second)
     {
         private readonly Dictionary<Guid, long> sequences = [];
@@ -96,7 +89,7 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
             var command = new ProcessSyncMutationCommand(
                 Guid.NewGuid(),
                 new CanonicalMutationContent(
-                    3,
+                    SyncResourceProtocol.CurrentVersion,
                     clientId,
                     sequence,
                     operation,
@@ -111,12 +104,11 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
         }
 
         /// <summary>Unknown ids fall back to version 1 so the request reaches the not-found path instead of failing validation.</summary>
-        protected async Task<long> VersionAsync(string table, Guid id)
+        protected async Task<long> VersionAsync(Guid id)
         {
             await using AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString);
-            long version = table == "exercise"
-                ? await context.Exercises.IgnoreQueryFilters().Where(item => item.Id == id).Select(item => item.Version).FirstOrDefaultAsync()
-                : await context.ExerciseCategories.IgnoreQueryFilters().Where(item => item.Id == id).Select(item => item.Version).FirstOrDefaultAsync();
+            long version = await context.Exercises.IgnoreQueryFilters()
+                .Where(item => item.Id == id).Select(item => item.Version).FirstOrDefaultAsync();
             return Math.Max(1, version);
         }
 
@@ -203,7 +195,7 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
         {
             try
             {
-                long version = await VersionAsync("exercise", id);
+                long version = await VersionAsync(id);
                 await ProcessAsync(actor, "updateCustomExercise", "CustomExercise", id, version,
                     new { exerciseId = id, baseVersion = version, values = new CustomExerciseValues(privateMarker, "strength") });
             }
@@ -218,7 +210,7 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
         {
             try
             {
-                long version = await VersionAsync("exercise", id);
+                long version = await VersionAsync(id);
                 await ProcessAsync(actor, "archiveCustomExercise", "CustomExercise", id, version,
                     new { exerciseId = id, baseVersion = version });
             }
@@ -247,78 +239,6 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
                 if (offset + page.Items.Count >= page.Total) break;
             }
             return owned.OrderBy(item => item.Id).ToList();
-        }
-    }
-
-    private sealed class ExerciseCategoryScenario(string connectionString, Guid first, Guid second)
-        : ScenarioBase(connectionString, first, second), ITwoUserApiIsolationScenario<Guid>
-    {
-        public static async Task<ExerciseCategoryScenario> CreateScenarioAsync()
-        {
-            (string connectionString, Guid first, Guid second) = await CreateDatabaseAsync();
-            var scenario = new ExerciseCategoryScenario(connectionString, first, second);
-            await scenario.RegisterClientsAsync();
-            return scenario;
-        }
-
-        public async Task<Guid> CreateAsync(Guid actor, string privateMarker)
-        {
-            Guid id = Guid.NewGuid();
-            await ProcessAsync(actor, "createExerciseCategory", "ExerciseCategory", id, 0,
-                new { categoryId = id, name = privateMarker });
-            return id;
-        }
-
-        public async Task<IReadOnlyList<Guid>> ListIdsAsync(Guid actor, int offset, int limit)
-        {
-            List<Guid> owned = (await OwnedAsync(actor)).Select(item => item.Id).ToList();
-            return owned.Skip(offset).Take(limit).ToArray();
-        }
-
-        public async Task<int> CountAsync(Guid actor) => (await OwnedAsync(actor)).Count;
-
-        public async Task<IsolationApiResponse> DetailAsync(Guid actor, Guid id)
-        {
-            ExerciseCategoryItem? item = (await OwnedAsync(actor)).SingleOrDefault(category => category.Id == id);
-            return item is null ? NotFound() : Success($"{{\"name\":\"{item.Name}\"}}");
-        }
-
-        public async Task<IsolationApiResponse> UpdateAsync(Guid actor, Guid id, string privateMarker)
-        {
-            try
-            {
-                long version = await VersionAsync("category", id);
-                await ProcessAsync(actor, "updateExerciseCategory", "ExerciseCategory", id, version,
-                    new { categoryId = id, baseVersion = version, name = privateMarker });
-            }
-            catch (Exception exception) when (Conflicts(exception))
-            {
-                return NotFound();
-            }
-            return Success($"{{\"name\":\"{privateMarker}\"}}");
-        }
-
-        public async Task<IsolationApiResponse> DeleteAsync(Guid actor, Guid id)
-        {
-            try
-            {
-                long version = await VersionAsync("category", id);
-                await ProcessAsync(actor, "archiveExerciseCategory", "ExerciseCategory", id, version,
-                    new { categoryId = id, baseVersion = version });
-            }
-            catch (Exception exception) when (Conflicts(exception))
-            {
-                return NotFound();
-            }
-            return new IsolationApiResponse(HttpStatusCode.NoContent, string.Empty, string.Empty);
-        }
-
-        private async Task<List<ExerciseCategoryItem>> OwnedAsync(Guid actor)
-        {
-            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, actor);
-            ExerciseCatalogPage page = await new ExerciseCatalogQueries(context, new TestUserContext(actor))
-                .SearchAsync(new ExerciseCatalogFilter(Limit: 1));
-            return page.Categories.Where(item => !item.IsBase).OrderBy(item => item.Id).ToList();
         }
     }
 

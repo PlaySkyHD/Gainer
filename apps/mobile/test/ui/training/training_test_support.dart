@@ -21,7 +21,7 @@ class _NoCatalog implements ExerciseCatalogProvider {
 
   @override
   Future<BaseCatalog> loadBaseCatalog() async =>
-      const BaseCatalog(exercises: [], categories: []);
+      const BaseCatalog(exercises: []);
 }
 
 /// In-Memory-Datenbank mit Repository und steuerbarer Uhr.

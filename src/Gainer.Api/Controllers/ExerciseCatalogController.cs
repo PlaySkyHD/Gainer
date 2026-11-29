@@ -49,12 +49,10 @@ public sealed class ExerciseCatalogController(IExerciseCatalogQueries queries) :
                 item.Notes,
                 item.BodyweightFactor,
                 item.WeightFactor,
-                item.CategoryIds,
                 item.PrimaryMuscles,
                 item.SecondaryMuscles)).ToList(),
             page.Offset,
             page.Limit,
-            page.Total,
-            page.Categories.Select(item => new ExerciseCategoryResponse(item.Id, item.Name, item.IsBase)).ToList()));
+            page.Total));
     }
 }

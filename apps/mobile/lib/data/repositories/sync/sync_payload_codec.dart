@@ -8,7 +8,6 @@ import 'local_conflict_recovery.dart' show waterIntakeAggregateType;
 const _bodyGoalType = 'body-goal';
 const _dailyCheckInType = 'daily-check-in';
 const _customExerciseType = 'custom-exercise';
-const _exerciseCategoryType = 'exercise-category';
 const _trainingPlanType = 'training-plan';
 const _workoutType = 'workout';
 const _trainingScheduleType = 'training-schedule';
@@ -27,7 +26,6 @@ class SyncPayloadCodec {
         'BodyGoal' => _bodyGoalType,
         'DailyCheckIn' => _dailyCheckInType,
         'CustomExercise' => _customExerciseType,
-        'ExerciseCategory' => _exerciseCategoryType,
         'TrainingPlan' => _trainingPlanType,
         'TrainingSchedule' => _trainingScheduleType,
         'Workout' => _workoutType,
@@ -51,8 +49,6 @@ class SyncPayloadCodec {
         return _dailyCheckInOperation(mutation);
       case _customExerciseType:
         return _customExerciseOperation(mutation, body);
-      case _exerciseCategoryType:
-        return _exerciseCategoryOperation(mutation, body);
       case _trainingPlanType:
         return _trainingPlanOperation(mutation, body);
       case _trainingScheduleType:
@@ -85,19 +81,6 @@ class SyncPayloadCodec {
       mutation.operation == LocalMutationOperation.create
       ? 'createDailyCheckIn'
       : 'correctDailyCheckIn';
-
-  static String _exerciseCategoryOperation(
-    LocalMutation mutation,
-    Map<String, dynamic> body,
-  ) {
-    return switch (mutation.operation) {
-      LocalMutationOperation.create => 'createExerciseCategory',
-      _ =>
-        body['isArchived'] == true
-            ? 'archiveExerciseCategory'
-            : 'updateExerciseCategory',
-    };
-  }
 
   static String _trainingPlanOperation(
     LocalMutation mutation,
@@ -160,8 +143,6 @@ class SyncPayloadCodec {
         return _customExercisePayload(mutation, body, baseVersion);
       case _bodyGoalType:
         return _bodyGoalPayload(mutation, body);
-      case _exerciseCategoryType:
-        return _exerciseCategoryPayload(mutation, body, baseVersion);
       case _trainingPlanType:
         return _trainingPlanPayload(mutation, body, baseVersion);
       case _trainingScheduleType:
@@ -244,28 +225,12 @@ class SyncPayloadCodec {
       'notes': body['notes'],
       'bodyweightFactor': body['bodyweightFactor'],
       'weightFactor': body['weightFactor'],
-      'categoryIds': body['categoryIds'],
       'primaryMuscles': _nonEmptyList(body['primaryMuscles']),
       'secondaryMuscles': _nonEmptyList(body['secondaryMuscles']),
     });
     return mutation.operation == LocalMutationOperation.create
         ? {'exerciseId': id, 'values': values}
         : {'exerciseId': id, 'baseVersion': baseVersion, 'values': values};
-  }
-
-  static Object? _exerciseCategoryPayload(
-    LocalMutation mutation,
-    Map<String, dynamic> body,
-    int baseVersion,
-  ) {
-    final id = mutation.aggregateId;
-    if (mutation.operation == LocalMutationOperation.create) {
-      return {'categoryId': id, 'name': body['name']};
-    }
-    if (body['isArchived'] == true) {
-      return {'categoryId': id, 'baseVersion': baseVersion};
-    }
-    return {'categoryId': id, 'baseVersion': baseVersion, 'name': body['name']};
   }
 
   static Object? _bodyGoalPayload(
@@ -444,8 +409,6 @@ class SyncPayloadCodec {
         addAll(body['entries'], (e) => e['exerciseId']);
         addAll(body['plans'], (e) => e['planId']);
       case _customExerciseType:
-        final categories = body['categoryIds'];
-        if (categories is List) categories.forEach(add);
         add(body['targetExerciseId']);
       case _trainingScheduleType:
         addAll(body['slots'], (slot) => slot['planId']);
@@ -674,8 +637,6 @@ class SyncPayloadCodec {
         TrainingSchedule.fromJson(_mapValue(snapshot));
       case 'CustomExercise':
         CatalogExercise.fromJson(_mapValue(snapshot));
-      case 'ExerciseCategory':
-        CatalogCategory.fromJson(_mapValue(snapshot));
     }
   }
 
@@ -695,9 +656,6 @@ class SyncPayloadCodec {
   static Object? normalizeSnapshot(String resourceType, Object? snapshotValue) {
     if (snapshotValue is! Map<String, dynamic>) return snapshotValue;
     final snapshot = Map<String, dynamic>.from(snapshotValue);
-    if (resourceType == 'ExerciseCategory') {
-      return _normalizedCategorySnapshot(snapshot);
-    }
     if (resourceType == 'DailyCheckIn' || resourceType == 'CustomExercise') {
       final values = snapshot['values'];
       if (values is Map<String, dynamic>) {
@@ -717,23 +675,15 @@ class SyncPayloadCodec {
     return snapshot;
   }
 
-  static Map<String, Object?> _normalizedCategorySnapshot(
-    Map<String, dynamic> snapshot,
-  ) => {
-    'id': snapshot['categoryId'],
-    'name': snapshot['name'],
-    'isBase': false,
-    'isArchived': snapshot['isArchived'] ?? false,
-    'createdAtUtc': snapshot['createdAtUtc'],
-    'updatedAtUtc': snapshot['updatedAtUtc'],
-  };
-
   static Map<String, Object?> _normalizedValuesSnapshot(
     String resourceType,
     Map<String, dynamic> snapshot,
     Map<String, dynamic> values,
   ) => {
-    ...values,
+    // Server vor Protokoll 5 lieferten noch `categoryIds`; sie entfallen.
+    for (final entry in values.entries)
+      if (resourceType != 'CustomExercise' || entry.key != 'categoryIds')
+        entry.key: entry.value,
     if (resourceType == 'CustomExercise') ...{
       'id': snapshot['exerciseId'],
       'isBase': false,

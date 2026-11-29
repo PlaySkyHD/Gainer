@@ -37,7 +37,6 @@ class _Catalog implements ExerciseCatalogProvider {
         isBase: true,
       ),
     ],
-    categories: [],
   );
 }
 
@@ -675,12 +674,9 @@ void main() {
       );
       expect(
         SyncPayloadCodec.referencedAggregateIds(
-          mutationOf('custom-exercise', {
-            'categoryIds': [_id(14)],
-            'targetExerciseId': _id(15),
-          }),
+          mutationOf('custom-exercise', {'targetExerciseId': _id(15)}),
         ),
-        {_id(14), _id(15)},
+        {_id(15)},
       );
       expect(
         SyncPayloadCodec.referencedAggregateIds(

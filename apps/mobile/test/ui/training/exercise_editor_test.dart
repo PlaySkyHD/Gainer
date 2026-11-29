@@ -11,7 +11,8 @@ import 'exercise_catalog_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
-/// Repository, dessen Kategorien beim ersten Laden scheitern.
+/// Repository, dessen Tagebuch (für den Verwendungsstand) beim ersten Laden
+/// scheitert.
 class _FlakyRepository extends TrainingLogRepository {
   _FlakyRepository(CatalogHarness harness)
     : super(store: harness.store, catalog: harness.repository.catalog);
@@ -19,11 +20,9 @@ class _FlakyRepository extends TrainingLogRepository {
   bool failing = true;
 
   @override
-  Future<List<CatalogCategory>> readCategories({
-    bool includeArchived = false,
-  }) async {
+  Future<List<Workout>> readDiary() async {
     if (failing) throw StateError('offline');
-    return super.readCategories(includeArchived: includeArchived);
+    return super.readDiary();
   }
 }
 
@@ -163,7 +162,7 @@ void main() {
     final exercise = await tester.runAsync(
       () => seedOwnExercise(harness, name: 'Ausfallschritt'),
     );
-    // Eine geschlossene Datenbank lässt readCategories scheitern.
+    // Eine geschlossene Datenbank lässt das Laden der Verwendung scheitern.
     await tester.runAsync(harness.database.close);
     await _openEditor(tester, harness, exercise: exercise);
 
@@ -183,32 +182,10 @@ void main() {
       const ExerciseEditorInput(
         name: 'Ausfallschritt',
         kind: ExerciseKind.strength,
-        categoryIds: [],
       ),
     );
     expect(saved, isFalse);
     expect(viewModel.errorMessage, isNotNull);
-  });
-
-  test('eine neue Übung lässt sich auch nach Ladefehler speichern', () async {
-    final harness = await CatalogHarness.create();
-    addTearDown(harness.dispose);
-    final flaky = _FlakyRepository(harness);
-    final viewModel = ExerciseEditorViewModel(repository: flaky);
-    addTearDown(viewModel.dispose);
-
-    await viewModel.load();
-    expect(viewModel.loadFailed, isTrue);
-    expect(viewModel.canSave, isTrue);
-
-    final saved = await viewModel.save(
-      const ExerciseEditorInput(
-        name: 'Landmine Press',
-        kind: ExerciseKind.strength,
-        categoryIds: [],
-      ),
-    );
-    expect(saved, isTrue);
   });
 
   test('Erneut laden hebt die Sperre einer bestehenden Übung auf', () async {

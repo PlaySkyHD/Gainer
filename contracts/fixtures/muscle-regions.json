@@ -1,0 +1,53 @@
+{
+  "rules": [
+    "Jeder bekannte Muskelschlüssel gehört zu genau einer Körperregion (regions, in Anzeigereihenfolge).",
+    "Die Regionen einer Übung folgen nur aus ihren Primärmuskeln; Hilfsmuskeln zählen nicht.",
+    "Eine Übung steht in jeder Region ihrer Primärmuskeln, jede Region einmal, in der Reihenfolge von regions.",
+    "Unbekannte Muskelschlüssel und Wiederholungen fallen weg. Ohne bekannten Primärmuskel ist die Liste leer (Gruppe \"Ohne Muskelzuordnung\")."
+  ],
+  "regions": [
+    { "key": "chest", "label": "Brust", "muscles": ["chest"] },
+    { "key": "back", "label": "Rücken", "muscles": ["lats", "traps", "lowerBack"] },
+    { "key": "shoulders", "label": "Schultern", "muscles": ["frontDelts", "sideDelts", "rearDelts", "rotatorCuff"] },
+    { "key": "arms", "label": "Arme", "muscles": ["biceps", "triceps", "forearms"] },
+    { "key": "legs", "label": "Beine", "muscles": ["glutes", "quads", "hamstrings", "adductors", "calves"] },
+    { "key": "core", "label": "Rumpf", "muscles": ["abs", "obliques"] }
+  ],
+  "cases": [
+    {
+      "name": "bankdruecken-mehrere-regionen",
+      "primaryMuscles": ["triceps", "chest", "frontDelts"],
+      "expected": ["chest", "shoulders", "arms"]
+    },
+    {
+      "name": "kniebeuge-eine-region",
+      "primaryMuscles": ["quads", "glutes"],
+      "expected": ["legs"]
+    },
+    {
+      "name": "kreuzheben-ruecken-und-beine",
+      "primaryMuscles": ["hamstrings", "lowerBack", "glutes"],
+      "expected": ["back", "legs"]
+    },
+    {
+      "name": "rumpf",
+      "primaryMuscles": ["obliques"],
+      "expected": ["core"]
+    },
+    {
+      "name": "ohne-primaermuskeln",
+      "primaryMuscles": [],
+      "expected": []
+    },
+    {
+      "name": "unbekannte-und-doppelte-schluessel",
+      "primaryMuscles": ["neckFlexors", "lats", "lats"],
+      "expected": ["back"]
+    },
+    {
+      "name": "nur-unbekannte-schluessel",
+      "primaryMuscles": ["neckFlexors"],
+      "expected": []
+    }
+  ]
+}

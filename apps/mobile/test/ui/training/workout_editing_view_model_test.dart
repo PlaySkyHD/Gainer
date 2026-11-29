@@ -35,7 +35,6 @@ class _StaticCatalog implements ExerciseCatalogProvider {
         isBase: true,
       ),
     ],
-    categories: [],
   );
 }
 

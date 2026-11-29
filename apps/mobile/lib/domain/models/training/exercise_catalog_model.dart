@@ -1,58 +1,6 @@
 import 'muscles.dart';
 import 'workout_model.dart';
 
-class CatalogCategory {
-  const CatalogCategory({
-    required this.id,
-    required this.name,
-    required this.isBase,
-    this.isArchived = false,
-  });
-
-  factory CatalogCategory.fromJson(Map<String, Object?> json) =>
-      CatalogCategory(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        isBase: json['isBase'] as bool? ?? false,
-        isArchived: json['isArchived'] as bool? ?? false,
-      );
-
-  final String id;
-  final String name;
-  final bool isBase;
-  final bool isArchived;
-
-  CatalogCategory copyWith({
-    String? id,
-    String? name,
-    bool? isBase,
-    bool? isArchived,
-  }) => CatalogCategory(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    isBase: isBase ?? this.isBase,
-    isArchived: isArchived ?? this.isArchived,
-  );
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'isBase': isBase,
-    'isArchived': isArchived,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      other is CatalogCategory &&
-      other.id == id &&
-      other.name == name &&
-      other.isBase == isBase &&
-      other.isArchived == isArchived;
-
-  @override
-  int get hashCode => Object.hash(id, name, isBase, isArchived);
-}
-
 class CatalogExercise {
   const CatalogExercise({
     required this.id,
@@ -65,7 +13,6 @@ class CatalogExercise {
     this.notes,
     this.bodyweightFactor,
     this.weightFactor,
-    this.categoryIds = const [],
     this.primaryMuscles = const [],
     this.secondaryMuscles = const [],
     this.unknownPrimaryMuscles = const [],
@@ -87,10 +34,6 @@ class CatalogExercise {
     notes: json['notes'] as String?,
     bodyweightFactor: (json['bodyweightFactor'] as num?)?.toDouble(),
     weightFactor: (json['weightFactor'] as num?)?.toDouble(),
-    categoryIds: [
-      for (final id in (json['categoryIds'] as List<Object?>? ?? const []))
-        id! as String,
-    ],
     primaryMuscles: Muscle.listFromJson(json['primaryMuscles']),
     secondaryMuscles: Muscle.listFromJson(json['secondaryMuscles']),
     unknownPrimaryMuscles: Muscle.unknownKeysFromJson(json['primaryMuscles']),
@@ -115,7 +58,6 @@ class CatalogExercise {
 
   /// Faktor auf das Zusatzgewicht (> 0, höchstens 10).
   final double? weightFactor;
-  final List<String> categoryIds;
 
   /// Hauptmuskeln; zählen einen ganzen Satz je Arbeitssatz.
   final List<Muscle> primaryMuscles;
@@ -155,7 +97,6 @@ class CatalogExercise {
     String? Function()? notes,
     double? Function()? bodyweightFactor,
     double? Function()? weightFactor,
-    List<String>? categoryIds,
     List<Muscle>? primaryMuscles,
     List<Muscle>? secondaryMuscles,
     List<String>? unknownPrimaryMuscles,
@@ -175,7 +116,6 @@ class CatalogExercise {
         ? bodyweightFactor()
         : this.bodyweightFactor,
     weightFactor: weightFactor != null ? weightFactor() : this.weightFactor,
-    categoryIds: categoryIds ?? this.categoryIds,
     primaryMuscles: primaryMuscles ?? this.primaryMuscles,
     secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
     unknownPrimaryMuscles: unknownPrimaryMuscles ?? this.unknownPrimaryMuscles,
@@ -196,7 +136,6 @@ class CatalogExercise {
     'notes': notes,
     'bodyweightFactor': bodyweightFactor,
     'weightFactor': weightFactor,
-    'categoryIds': categoryIds,
     'primaryMuscles': Muscle.listToJson(primaryMuscles, unknownPrimaryMuscles),
     'secondaryMuscles': Muscle.listToJson(
       secondaryMuscles,
@@ -219,7 +158,6 @@ class CatalogExercise {
       other.notes == notes &&
       other.bodyweightFactor == bodyweightFactor &&
       other.weightFactor == weightFactor &&
-      listsEqual(other.categoryIds, categoryIds) &&
       listsEqual(other.primaryMuscles, primaryMuscles) &&
       listsEqual(other.secondaryMuscles, secondaryMuscles) &&
       listsEqual(other.unknownPrimaryMuscles, unknownPrimaryMuscles) &&
@@ -239,7 +177,6 @@ class CatalogExercise {
     notes,
     bodyweightFactor,
     weightFactor,
-    Object.hashAll(categoryIds),
     Object.hashAll(primaryMuscles),
     Object.hashAll(secondaryMuscles),
     Object.hashAll(unknownPrimaryMuscles),

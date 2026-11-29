@@ -10,7 +10,6 @@ import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:path/path.dart' as p;
 
-const _categoryA = '00000000-0000-4000-8000-000000000301';
 const _accountA = 'a1234567-1234-4234-8234-123456789abc';
 const _accountB = 'b1234567-1234-4234-8234-123456789abc';
 const _exerciseA = '00000000-0000-4000-8000-000000000001';
@@ -158,9 +157,43 @@ void main() {
       final offline = ApiExerciseCatalogProvider(api, store: store);
       final cached = await offline.loadBaseCatalog();
       expect(cached.exercises.single.id, _exerciseA);
-      expect(cached.categories.single.name, 'Beine');
       expect(offline.lastLoadWasStale, isTrue);
       expect(offline.lastLoadedAtUtc, isNotNull);
+      await closeDatabase(database);
+    },
+  );
+
+  test(
+    'catalog cache from before protocol 5 still loads without categories',
+    () async {
+      final database = open('legacy-catalog');
+      final store = LocalSyncStore(database: database, accountId: _accountA);
+      await store.writeSyncMetadata('local-cache:exercise-catalog:v2', {
+        'schemaVersion': 2,
+        'cachedAtUtc': '2026-11-01T08:00:00.000Z',
+        'exercises': [
+          {
+            'id': _exerciseA,
+            'name': 'Squat',
+            'exerciseType': 'strength',
+            'categoryIds': ['00000000-0000-4000-8000-000000000301'],
+            'primaryMuscles': ['quads'],
+            'isBase': true,
+          },
+        ],
+        'categories': [
+          {'id': '00000000-0000-4000-8000-000000000301', 'name': 'Beine'},
+        ],
+      });
+      final api = _CatalogApi()..fail = true;
+      clients.add(api);
+      final provider = ApiExerciseCatalogProvider(api, store: store);
+
+      final cached = await provider.loadBaseCatalog();
+
+      expect(cached.exercises.single.name, 'Squat');
+      expect(cached.exercises.single.toJson(), isNot(contains('categoryIds')));
+      expect(provider.lastLoadWasStale, isTrue);
       await closeDatabase(database);
     },
   );
@@ -284,15 +317,11 @@ class _CatalogApi extends ApiClient {
           version: 2,
           exerciseType: 'strength',
           targetMuscle: 'Quadriceps',
-          categoryIds: [_categoryA],
         ),
       ],
       offset: offset,
       limit: limit,
       total: 1,
-      categories: const [
-        ApiExerciseCategory(id: _categoryA, name: 'Beine', isBase: true),
-      ],
     );
   }
 }

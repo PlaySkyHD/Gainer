@@ -98,13 +98,7 @@ public sealed class ExerciseMuscleCorrector(
         List<Exercise> exercises = await context.Exercises
             .Where(item => item.OwnerUserId == userId && !item.IsArchived)
             .ToListAsync(cancellationToken);
-        Guid[] exerciseIds = exercises.Select(item => item.Id).ToArray();
-        var assignments = await context.ExerciseCategoryAssignments.AsNoTracking()
-            .Where(item => exerciseIds.Contains(item.ExerciseId))
-            .Select(item => new { item.ExerciseId, item.CategoryId })
-            .ToListAsync(cancellationToken);
-        ILookup<Guid, Guid> categories = assignments.ToLookup(item => item.ExerciseId, item => item.CategoryId);
-        return new StoredExercises(exercises.ToDictionary(item => item.Id), categories);
+        return new StoredExercises(exercises.ToDictionary(item => item.Id));
     }
 
     /// <summary>Sends the stored values unchanged except for the muscles, based on the version the plan saw.</summary>
@@ -117,8 +111,7 @@ public sealed class ExerciseMuscleCorrector(
         ExerciseMuscleCandidate candidate = item.Exercise!;
         MuscleAssignment requested = item.Requested!;
         Exercise exercise = stored.Exercises[candidate.ExerciseId];
-        Guid[] categoryIds = [.. stored.Categories[candidate.ExerciseId]];
-        CustomExerciseValues values = CustomExerciseMutationHandler.Snapshot(exercise, categoryIds).Values with
+        CustomExerciseValues values = CustomExerciseMutationHandler.Snapshot(exercise).Values with
         {
             PrimaryMuscles = requested.Primary,
             SecondaryMuscles = requested.Secondary,
@@ -142,7 +135,7 @@ public sealed class ExerciseMuscleCorrector(
         }
     }
 
-    private sealed record StoredExercises(Dictionary<Guid, Exercise> Exercises, ILookup<Guid, Guid> Categories)
+    private sealed record StoredExercises(Dictionary<Guid, Exercise> Exercises)
     {
         public List<ExerciseMuscleCandidate> ToCandidates() => Exercises.Values
             .Select(exercise => new ExerciseMuscleCandidate(

@@ -1,3 +1,5 @@
+import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/muscle_regions.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
 
@@ -37,3 +39,42 @@ String catalogErrorMessage(Object error, String fallback) => switch (error) {
     fields.values.first,
   _ => fallback,
 };
+
+/// Gruppe in Übungsauswahl und Übungsverwaltung: eine Körperregion oder, ohne
+/// [region], „Ohne Muskelzuordnung“ für Übungen ohne bekannten Hauptmuskel.
+class ExerciseRegionGroup {
+  const ExerciseRegionGroup(this.region);
+
+  final MuscleRegion? region;
+
+  String get label => region?.label ?? withoutMuscleRegionLabel;
+
+  /// Stabiler Schlüssel für Widget-Keys, z. B. `arms` oder `none`.
+  String get key => region?.wireValue ?? 'none';
+
+  /// Eine Übung steht in jeder Region ihrer Hauptmuskeln.
+  bool contains(CatalogExercise exercise) {
+    final regions = MuscleRegion.ofPrimary(exercise.primaryMuscles);
+    final target = region;
+    return target == null ? regions.isEmpty : regions.contains(target);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExerciseRegionGroup && other.region == region;
+
+  @override
+  int get hashCode => region.hashCode;
+}
+
+/// Die sechs Regionen in Anzeigereihenfolge, dazu „Ohne Muskelzuordnung“ nur,
+/// wenn [exercises] eine Übung ohne Hauptmuskel enthält.
+List<ExerciseRegionGroup> exerciseRegionGroups(
+  Iterable<CatalogExercise> exercises,
+) {
+  const without = ExerciseRegionGroup(null);
+  return [
+    for (final region in MuscleRegion.values) ExerciseRegionGroup(region),
+    if (exercises.any(without.contains)) without,
+  ];
+}

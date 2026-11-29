@@ -29,7 +29,6 @@ void main() {
         'BodyGoal',
         'DailyCheckIn',
         'CustomExercise',
-        'ExerciseCategory',
         'TrainingPlan',
         'TrainingSchedule',
         'Workout',
@@ -41,7 +40,6 @@ void main() {
         'body-goal',
         'daily-check-in',
         'custom-exercise',
-        'exercise-category',
         'training-plan',
         'training-schedule',
         'workout',
@@ -56,6 +54,10 @@ void main() {
     );
     expect(
       SyncPayloadCodec.aggregateTypeForResource('WorkoutTemplate'),
+      isNull,
+    );
+    expect(
+      SyncPayloadCodec.aggregateTypeForResource('ExerciseCategory'),
       isNull,
     );
   });

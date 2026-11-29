@@ -61,10 +61,6 @@ public sealed class SyncMutationsController(ISyncMutationProcessor processor, IU
         {
             return SyncValidationProblem(exception.Message, exception.Errors);
         }
-        catch (ExerciseCategoryValidationException exception)
-        {
-            return SyncValidationProblem(exception.Message, exception.Errors);
-        }
         catch (WorkoutValidationException exception)
         {
             return SyncValidationProblem(exception.Message, exception.Errors);
@@ -93,8 +89,6 @@ public sealed class SyncMutationsController(ISyncMutationProcessor processor, IU
                                           or DailyCheckInNotFoundException
                                           or CustomExerciseConflictException
                                           or CustomExerciseNotFoundException
-                                          or ExerciseCategoryConflictException
-                                          or ExerciseCategoryNotFoundException
                                           or BodyGoalConflictException
                                           or TrainingPlanConflictException
                                           or TrainingPlanNotFoundException

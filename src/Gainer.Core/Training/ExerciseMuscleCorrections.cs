@@ -39,7 +39,7 @@ public enum ExerciseMuscleCorrectionStatus
     /// <summary>The request itself is invalid.</summary>
     Invalid,
 
-    /// <summary>The regular update rejected the matched exercise, for example because of an archived category.</summary>
+    /// <summary>The regular update rejected the matched exercise, for example because a stored value fails validation.</summary>
     Rejected,
 }
 

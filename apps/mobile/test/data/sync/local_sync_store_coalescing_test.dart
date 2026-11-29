@@ -383,7 +383,6 @@ void main() {
         'training-plan',
         'training-schedule',
         'custom-exercise',
-        'exercise-category',
         'daily-check-in',
         'nutrition-day',
       ]) {

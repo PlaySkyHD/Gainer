@@ -14,7 +14,6 @@ const CatalogExercise benchPress = CatalogExercise(
   name: 'Bankdrücken',
   exerciseType: ExerciseKind.strength,
   isBase: true,
-  categoryIds: ['chest'],
 );
 
 const CatalogExercise pullUp = CatalogExercise(
@@ -22,7 +21,6 @@ const CatalogExercise pullUp = CatalogExercise(
   name: 'Klimmzug',
   exerciseType: ExerciseKind.bodyweightLoaded,
   isBase: true,
-  categoryIds: ['back'],
 );
 
 const CatalogExercise pushUp = CatalogExercise(

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -224,12 +225,15 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      final arms = await seedCategory(harness, 'Arme');
-      await seedExercise(harness, name: 'Bizeps Curl', categoryIds: [arms.id]);
+      await seedExercise(
+        harness,
+        name: 'Bizeps Curl',
+        primaryMuscles: const [Muscle.biceps],
+      );
       await seedExercise(
         harness,
         name: 'Trizeps Drücken',
-        categoryIds: [arms.id],
+        primaryMuscles: const [Muscle.biceps],
       );
     });
     final id = await startActiveWorkout(

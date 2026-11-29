@@ -621,15 +621,27 @@ class SyncRepository implements MobileSyncActions {
     Set<String> waiting,
   ) async {
     final request = _toRequest(syncing, clientId);
-    final response = await api.pushMutation(
-      mutationId: syncing.mutationId,
-      mutation: request,
-      expectedAccountId: store.accountId,
-    );
-    if (response.mutationId != syncing.mutationId) {
-      throw const FormatException(
-        'Sync response mutation id does not match the request.',
+    try {
+      final response = await api.pushMutation(
+        mutationId: syncing.mutationId,
+        mutation: request,
+        expectedAccountId: store.accountId,
       );
+      if (response.mutationId != syncing.mutationId) {
+        throw const FormatException(
+          'Sync response mutation id does not match the request.',
+        );
+      }
+    } on ApiException catch (error) {
+      // Der Server hat eine Quittung für diese ID, also wurde die Mutation
+      // schon angewendet; nur der Inhalt weicht ab. Das passiert, wenn die
+      // Antwort verloren ging und ein App-Update dieselbe ID mit neuem
+      // Protokoll oder ohne entfernte Felder (z. B. `categoryIds`) erneut
+      // sendet. Wie nach einer Antwort: Der Pull bringt den Serverstand und
+      // räumt den Eintrag über die Herkunft des Batches ab.
+      if (error.statusCode != 409 || error.code != 'mutation_id_reused') {
+        rethrow;
+      }
     }
     // Keep the same id/payload until pull applies the canonical server
     // batch. This makes a timeout/retry safe under server idempotency.
@@ -1960,7 +1972,6 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'body-goal' => 'BodyGoal',
       'daily-check-in' => 'DailyCheckIn',
       'custom-exercise' => 'CustomExercise',
-      'exercise-category' => 'ExerciseCategory',
       'training-plan' => 'TrainingPlan',
       'training-schedule' => 'TrainingSchedule',
       'workout' => 'Workout',

@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/muscle_regions.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_picker_sheet.dart';
@@ -23,11 +25,13 @@ void main() {
     WidgetTester tester, {
     bool allowSuperset = true,
     String? excludedExerciseId,
+    double textScale = 1,
   }) async {
     usePhoneSize(tester);
     final results = <ExercisePickerResult?>[];
     await tester.pumpWidget(
       trainingTestApp(
+        textScale: textScale,
         home: Builder(
           builder: (context) => Center(
             child: CupertinoButton(
@@ -91,11 +95,10 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      final back = await seedCategory(harness, 'Rücken');
       await seedExercise(
         harness,
         name: 'Rückenstrecker',
-        categoryIds: [back.id],
+        primaryMuscles: const [Muscle.lats],
       );
       await seedExercise(harness, name: 'Kniebeuge');
     });
@@ -142,12 +145,15 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      final arms = await seedCategory(harness, 'Arme');
-      await seedExercise(harness, name: 'Bizeps Curl', categoryIds: [arms.id]);
+      await seedExercise(
+        harness,
+        name: 'Bizeps Curl',
+        primaryMuscles: const [Muscle.biceps],
+      );
       await seedExercise(
         harness,
         name: 'Trizeps Drücken',
-        categoryIds: [arms.id],
+        primaryMuscles: const [Muscle.biceps],
       );
     });
     final results = await pumpPicker(tester);
@@ -220,7 +226,7 @@ void main() {
     await pumpPicker(tester);
 
     expect(find.text('Zuletzt verwendet'), findsOneWidget);
-    expect(find.text('Kategorien'), findsOneWidget);
+    expect(find.text('Regionen'), findsOneWidget);
     expect(pickerRow('Kniebeuge'), findsOneWidget);
     expect(pickerRow('Bankdrücken'), findsNothing);
   });
@@ -248,10 +254,13 @@ void main() {
     );
   });
 
-  testWidgets('Kategorie öffnet ihre Übungen', (tester) async {
+  testWidgets('Region öffnet ihre Übungen', (tester) async {
     await tester.runAsync(() async {
-      final legs = await seedCategory(harness, 'Beine');
-      await seedExercise(harness, name: 'Beinpresse', categoryIds: [legs.id]);
+      await seedExercise(
+        harness,
+        name: 'Beinpresse',
+        primaryMuscles: const [Muscle.quads],
+      );
       await seedExercise(harness, name: 'Bankdrücken');
     });
     await pumpPicker(tester);
@@ -262,4 +271,151 @@ void main() {
     expect(pickerRow('Beinpresse'), findsOneWidget);
     expect(pickerRow('Bankdrücken'), findsNothing);
   });
+
+  Finder regionRow(String key) =>
+      find.byKey(ValueKey('exercise-picker-region-$key'));
+
+  Future<void> openRegion(WidgetTester tester, String key) async {
+    await tester.tap(regionRow(key));
+    await settle(tester);
+  }
+
+  Future<void> backToRegions(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(GainerListRow, 'Regionen'));
+    await settle(tester);
+  }
+
+  testWidgets('Bankdrücken steht unter Arme, aber nicht unter Beine', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedExercise(
+        harness,
+        name: 'Bankdrücken (Langhantel)',
+        primaryMuscles: const [Muscle.chest, Muscle.triceps, Muscle.frontDelts],
+      ),
+    );
+    await pumpPicker(tester);
+
+    await openRegion(tester, 'arms');
+    expect(pickerRow('Bankdrücken (Langhantel)'), findsOneWidget);
+
+    await backToRegions(tester);
+    await openRegion(tester, 'legs');
+    expect(pickerRow('Bankdrücken (Langhantel)'), findsNothing);
+    expect(find.text('Keine Übungen in dieser Region.'), findsOneWidget);
+  });
+
+  testWidgets('listet alle Regionen, „Ohne Muskelzuordnung“ nur bei Bedarf', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedExercise(
+        harness,
+        name: 'Kniebeuge',
+        primaryMuscles: const [Muscle.quads],
+      ),
+    );
+    await pumpPicker(tester);
+
+    for (final region in MuscleRegion.values) {
+      expect(regionRow(region.wireValue), findsOneWidget);
+      expect(find.text(region.label), findsOneWidget);
+    }
+    expect(regionRow('none'), findsNothing);
+    expect(find.text(withoutMuscleRegionLabel), findsNothing);
+  });
+
+  testWidgets('Übung ohne Hauptmuskel wechselt mit Bizeps nach Arme', (
+    tester,
+  ) async {
+    final own = (await tester.runAsync(
+      () => seedExercise(harness, name: 'Hammercurl'),
+    ))!;
+    await pumpPicker(tester);
+
+    await openRegion(tester, 'none');
+    expect(pickerRow('Hammercurl'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+
+    await tester.runAsync(
+      () => harness.repository.updateCustomExercise(
+        own.copyWith(primaryMuscles: const [Muscle.biceps]),
+      ),
+    );
+    await tester.tap(find.text('Öffnen'));
+    await settle(tester);
+
+    expect(regionRow('none'), findsNothing);
+    await openRegion(tester, 'arms');
+    expect(pickerRow('Hammercurl'), findsOneWidget);
+  });
+
+  testWidgets('Supersatz aus den Regionen Arme und Brust', (tester) async {
+    await tester.runAsync(() async {
+      await seedExercise(
+        harness,
+        name: 'Bizeps Curl',
+        primaryMuscles: const [Muscle.biceps],
+      );
+      await seedExercise(
+        harness,
+        name: 'Butterfly',
+        primaryMuscles: const [Muscle.chest],
+      );
+    });
+    final results = await pumpPicker(tester);
+
+    await tester.tap(find.text('Supersatz'));
+    await settle(tester);
+    await openRegion(tester, 'arms');
+    await tester.tap(pickerRow('Bizeps Curl'));
+    await settle(tester);
+    await backToRegions(tester);
+    await openRegion(tester, 'chest');
+    await tester.tap(pickerRow('Butterfly'));
+    await settle(tester);
+    await tester.tap(find.text('Als Superset hinzufügen'));
+    await settle(tester);
+
+    expect(results.single?.asSuperset, isTrue);
+    expect(results.single?.exercises.map((exercise) => exercise.name), [
+      'Bizeps Curl',
+      'Butterfly',
+    ]);
+  });
+
+  for (final scale in const [1.3, 2.0]) {
+    testWidgets('Regionsliste läuft bei Textgröße $scale nicht über', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await seedExercise(harness, name: 'Facepulls');
+        await seedExercise(
+          harness,
+          name: 'Kniebeuge',
+          primaryMuscles: const [Muscle.quads],
+        );
+      });
+      await pumpPicker(tester, textScale: scale);
+
+      final list = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      for (final key in [
+        for (final region in MuscleRegion.values) region.wireValue,
+        'none',
+      ]) {
+        await tester.scrollUntilVisible(
+          regionRow(key),
+          100,
+          scrollable: list.first,
+        );
+        expect(regionRow(key), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

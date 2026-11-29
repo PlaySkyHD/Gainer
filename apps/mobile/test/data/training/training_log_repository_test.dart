@@ -16,7 +16,6 @@ const _accountA = '00000000-0000-4000-8000-000000000002';
 const _accountB = '00000000-0000-4000-8000-000000000003';
 const _squat = '00000000-0000-4000-8000-0000000000a1';
 const _row = '00000000-0000-4000-8000-0000000000a2';
-const _category = '00000000-0000-4000-8000-0000000000c1';
 
 String testId(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
@@ -33,7 +32,6 @@ class _FixtureCatalog implements ExerciseCatalogProvider {
         name: 'Kniebeuge',
         exerciseType: ExerciseKind.strength,
         isBase: true,
-        categoryIds: [_category],
       ),
       CatalogExercise(
         id: _row,
@@ -42,7 +40,6 @@ class _FixtureCatalog implements ExerciseCatalogProvider {
         isBase: true,
       ),
     ],
-    categories: [CatalogCategory(id: _category, name: 'Beine', isBase: true)],
   );
 }
 

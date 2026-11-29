@@ -9,7 +9,8 @@ namespace Gainer.Core.Sync;
 /// </summary>
 /// <remarks>
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
-/// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c> and <c>CurrentVersion</c>.
+/// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>
+/// and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -17,7 +18,7 @@ public static class SyncResourceProtocol
     public const int ProtocolTwo = 2;
 
     /// <summary>
-    /// Rebuilt training contract. Protocol-2 apps do not know training plans and exercise categories and expect the
+    /// Rebuilt training contract. Protocol-2 apps do not know training plans and expect the
     /// replaced workout and exercise payloads, whose feed history the training rebuild deleted.
     /// </summary>
     public const int ProtocolThree = 3;
@@ -28,8 +29,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolFour = 4;
 
+    /// <summary>
+    /// Exercise categories removed: no <c>ExerciseCategory</c> resource and no <c>categoryIds</c> on custom
+    /// exercises. Protocol-4 apps would still send and expect category ids, so custom exercises need this version.
+    /// </summary>
+    public const int ProtocolFive = 5;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolFour;
+    public const int CurrentVersion = ProtocolFive;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -38,10 +45,9 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.NutritionDay)] = ProtocolTwo,
         [nameof(ResourceKind.ReusableMeal)] = ProtocolTwo,
         [nameof(ResourceKind.NutritionTargetSchedule)] = ProtocolTwo,
-        [nameof(ResourceKind.CustomExercise)] = ProtocolThree,
+        [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
         [nameof(ResourceKind.Workout)] = ProtocolThree,
-        [nameof(ResourceKind.ExerciseCategory)] = ProtocolThree,
         [nameof(ResourceKind.CardioSession)] = ProtocolFour,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolFour,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,

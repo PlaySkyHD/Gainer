@@ -2,7 +2,9 @@ namespace Gainer.Core.Training;
 
 /// <summary>
 /// Catalog search. <see cref="OnlyWithoutMuscles"/> keeps only the user's own exercises without primary and
-/// secondary muscles.
+/// secondary muscles. <see cref="Region"/> keeps exercises with a primary muscle in that body region
+/// (<see cref="MuscleRegions"/>), <see cref="WithoutPrimaryMuscles"/> those without any primary muscle, and
+/// <see cref="Muscle"/> those with that muscle as primary or secondary muscle.
 /// </summary>
 public sealed record ExerciseCatalogFilter(
     string? Search = null,
@@ -11,9 +13,11 @@ public sealed record ExerciseCatalogFilter(
     string? Equipment = null,
     int Offset = 0,
     int Limit = 50,
-    Guid? CategoryId = null,
     bool IncludeArchived = false,
-    bool OnlyWithoutMuscles = false);
+    bool OnlyWithoutMuscles = false,
+    MuscleRegion? Region = null,
+    bool WithoutPrimaryMuscles = false,
+    string? Muscle = null);
 
 public sealed record ExerciseCatalogItem(
     Guid Id,
@@ -29,21 +33,14 @@ public sealed record ExerciseCatalogItem(
     string? Notes,
     decimal? BodyweightFactor,
     decimal? WeightFactor,
-    IReadOnlyList<Guid> CategoryIds,
     IReadOnlyList<string> PrimaryMuscles,
     IReadOnlyList<string> SecondaryMuscles);
-
-public sealed record ExerciseCategoryItem(
-    Guid Id,
-    string Name,
-    bool IsBase);
 
 public sealed record ExerciseCatalogPage(
     IReadOnlyList<ExerciseCatalogItem> Items,
     int Offset,
     int Limit,
-    int Total,
-    IReadOnlyList<ExerciseCategoryItem> Categories);
+    int Total);
 
 public interface IExerciseCatalogQueries
 {

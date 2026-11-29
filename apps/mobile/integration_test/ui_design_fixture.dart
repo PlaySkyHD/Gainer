@@ -376,7 +376,6 @@ class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
         isBase: true,
       ),
     ],
-    categories: [],
   );
 }
 

@@ -415,7 +415,7 @@ void main() {
       createdAtUtc: DateTime.utc(2026, 10, 17, 8),
     );
     await commit(
-      type: 'exercise-category',
+      type: 'custom-exercise',
       id: _exerciseId,
       operation: LocalMutationOperation.update,
       baseVersion: 1,
@@ -429,8 +429,8 @@ void main() {
       _workoutId,
       'active_workout_exists',
     );
-    final categoryConflict = await conflict(
-      'exercise-category',
+    final exerciseConflict = await conflict(
+      'custom-exercise',
       _exerciseId,
       'stale_base_version',
     );
@@ -448,9 +448,9 @@ void main() {
       infos[workoutConflict]!.firstQueuedAtUtc,
       DateTime.utc(2026, 10, 17, 8),
     );
-    expect(infos[categoryConflict]!.title, 'Beine');
-    expect(infos[categoryConflict]!.hasServerState, isTrue);
-    expect(infos[categoryConflict]!.canForceLocal, isTrue);
+    expect(infos[exerciseConflict]!.title, 'Beine');
+    expect(infos[exerciseConflict]!.hasServerState, isTrue);
+    expect(infos[exerciseConflict]!.canForceLocal, isTrue);
   });
 
   test(
