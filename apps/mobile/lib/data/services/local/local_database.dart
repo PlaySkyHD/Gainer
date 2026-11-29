@@ -88,6 +88,14 @@ class InstallationMetadata extends Table {
 const trainingSchemaVersionKey = 'training-schema-version';
 const currentTrainingSchemaVersion = 2;
 
+/// Prefix of the sync metadata key that marks an outbox entry as sent under
+/// protocol 4, before the schema 5 upgrade. See
+/// [LocalDatabase.markSentBeforeProtocol5].
+const sentBeforeProtocol5KeyPrefix = 'sent-before-protocol-5:';
+
+String sentBeforeProtocol5Key(String mutationId) =>
+    '$sentBeforeProtocol5KeyPrefix$mutationId';
+
 @DriftDatabase(
   tables: [
     LocalResources,
@@ -166,8 +174,12 @@ class LocalDatabase extends _$LocalDatabase {
       if (from < 4) await discardWorkoutRotation();
       // Version 5 removes exercise categories (sync protocol 5). Category
       // rows and their pending changes are dropped; pending exercise
-      // changes stay, without `categoryIds`.
-      if (from < 5) await discardExerciseCategories();
+      // changes stay, without `categoryIds`. Entries already sent under
+      // protocol 4 are marked, see [markSentBeforeProtocol5].
+      if (from < 5) {
+        await discardExerciseCategories();
+        await markSentBeforeProtocol5();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -178,56 +190,15 @@ class LocalDatabase extends _$LocalDatabase {
   /// Removes local rotation resources and their outbox, conflict, tombstone
   /// and auto-heal entries. Entries that waited for a removed mutation are
   /// released so they are sent normally.
-  Future<void> discardWorkoutRotation() async {
-    const type = "'workout-rotation'";
-    await customStatement(
-      'UPDATE local_outbox SET depends_on_mutation_id = NULL '
-      'WHERE depends_on_mutation_id IN '
-      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = $type)',
-    );
-    await customStatement(
-      'DELETE FROM local_outbox WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      'DELETE FROM local_resources WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      'DELETE FROM local_conflicts WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      "DELETE FROM local_tombstones WHERE resource_type = 'WorkoutRotation'",
-    );
-    await customStatement(
-      "DELETE FROM local_sync_metadata WHERE key LIKE 'auto-heal:workout-rotation:%'",
-    );
-  }
+  Future<void> discardWorkoutRotation() =>
+      _discardAggregateType('workout-rotation', 'WorkoutRotation');
 
   /// Removes local exercise categories with their outbox, conflict,
   /// tombstone and auto-heal entries, releases entries that waited for a
   /// removed category mutation, and strips `categoryIds` from custom
   /// exercises in the outbox and in local resources. Every other row stays.
   Future<void> discardExerciseCategories() async {
-    const type = "'exercise-category'";
-    await customStatement(
-      'UPDATE local_outbox SET depends_on_mutation_id = NULL '
-      'WHERE depends_on_mutation_id IN '
-      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = $type)',
-    );
-    await customStatement(
-      'DELETE FROM local_outbox WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      'DELETE FROM local_resources WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      'DELETE FROM local_conflicts WHERE aggregate_type = $type',
-    );
-    await customStatement(
-      "DELETE FROM local_tombstones WHERE resource_type = 'ExerciseCategory'",
-    );
-    await customStatement(
-      "DELETE FROM local_sync_metadata WHERE key LIKE 'auto-heal:exercise-category:%'",
-    );
+    await _discardAggregateType('exercise-category', 'ExerciseCategory');
 
     const exerciseType = 'custom-exercise';
     final outbox = await (select(
@@ -260,6 +231,53 @@ class LocalDatabase extends _$LocalDatabase {
           );
     }
   }
+
+  /// Removes all local rows of one aggregate type: outbox entries (releasing
+  /// entries that waited for them), resources, conflicts, tombstones of the
+  /// server [resourceType] and auto-heal guards.
+  Future<void> _discardAggregateType(
+    String aggregateType,
+    String resourceType,
+  ) async {
+    final type = [aggregateType];
+    await customStatement(
+      'UPDATE local_outbox SET depends_on_mutation_id = NULL '
+      'WHERE depends_on_mutation_id IN '
+      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = ?)',
+      type,
+    );
+    await customStatement(
+      'DELETE FROM local_outbox WHERE aggregate_type = ?',
+      type,
+    );
+    await customStatement(
+      'DELETE FROM local_resources WHERE aggregate_type = ?',
+      type,
+    );
+    await customStatement(
+      'DELETE FROM local_conflicts WHERE aggregate_type = ?',
+      type,
+    );
+    await customStatement(
+      'DELETE FROM local_tombstones WHERE resource_type = ?',
+      [resourceType],
+    );
+    await customStatement('DELETE FROM local_sync_metadata WHERE key LIKE ?', [
+      'auto-heal:$aggregateType:%',
+    ]);
+  }
+
+  /// Records [sentBeforeProtocol5Key] for every outbox entry that was
+  /// already sent under protocol 4. Only these may count a 409
+  /// `mutation_id_reused` as applied: the server hashes the protocol
+  /// version, so their resend under protocol 5 differs although the server
+  /// already applied them.
+  Future<void> markSentBeforeProtocol5() => customStatement(
+    'INSERT OR IGNORE INTO local_sync_metadata (key, value_json) '
+    "SELECT ? || mutation_id, 'true' FROM local_outbox "
+    'WHERE sent_at_utc IS NOT NULL',
+    [sentBeforeProtocol5KeyPrefix],
+  );
 
   /// Removes `categoryIds` from a decoded exercise; true if it was present.
   static bool _removeCategoryIds(Object? value) {

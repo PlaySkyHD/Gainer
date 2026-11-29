@@ -46,13 +46,17 @@ enum _PickerMode { normal, superset }
 const _recentLimit = 5;
 
 class _PickerData {
-  const _PickerData({required this.exercises, required this.recent});
+  _PickerData({required this.exercises, required this.recent})
+    : regions = ExerciseRegionIndex(exercises);
 
   final List<CatalogExercise> exercises;
   final List<CatalogExercise> recent;
 
+  /// Regionen je Übung, einmal beim Laden berechnet.
+  final ExerciseRegionIndex regions;
+
   /// Regionen der Liste; „Ohne Muskelzuordnung“ nur, wenn es solche gibt.
-  List<ExerciseRegionGroup> get regionGroups => exerciseRegionGroups(exercises);
+  late final List<ExerciseRegionGroup> regionGroups = regions.groups(exercises);
 }
 
 class _ExercisePickerSheet extends StatefulWidget {
@@ -145,7 +149,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     final region = _region;
     return [
       for (final exercise in data.exercises)
-        if (region == null || region.contains(exercise)) exercise,
+        if (region == null || data.regions.contains(region, exercise)) exercise,
     ];
   }
 

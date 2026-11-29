@@ -203,4 +203,58 @@ void main() {
     final again = LocalSyncStore(database: reopened, accountId: _account);
     expect(await again.readOutbox(), hasLength(2));
   });
+
+  test('upgrade to version 5 marks only entries already sent under '
+      'protocol 4', () async {
+    final file = File('${directory.path}/account.sqlite');
+    final before = LocalDatabase(NativeDatabase(file));
+    final store = LocalSyncStore(database: before, accountId: _account);
+    for (final (mutation, id, name) in [
+      (_exerciseMutation, _exerciseId, 'Latzug'),
+      (_dependentMutation, _otherExerciseId, 'Face Pull'),
+    ]) {
+      final body = exercise(id, name);
+      await store.commitMutation(
+        MutationDraft(
+          mutationId: mutation,
+          aggregateType: 'custom-exercise',
+          aggregateId: id,
+          operation: LocalMutationOperation.create,
+          baseVersion: 0,
+          body: body,
+          envelope: localEnvelope(aggregateId: id, workingCopy: body),
+        ),
+      );
+    }
+    // Nur die erste Übung hat Protokoll 4 schon gesendet.
+    await (before.update(before.localOutbox)
+          ..where((t) => t.mutationId.equals(_dependentMutation)))
+        .write(const LocalOutboxCompanion(sentAtUtc: Value(null)));
+    await (before.update(
+      before.localOutbox,
+    )..where((t) => t.mutationId.equals(_exerciseMutation))).write(
+      const LocalOutboxCompanion(sentAtUtc: Value('2026-11-20T08:00Z')),
+    );
+    await before.close();
+
+    final legacy = sqlite.sqlite3.open(file.path);
+    legacy.execute('PRAGMA user_version = 4');
+    legacy.close();
+
+    final database = LocalDatabase(NativeDatabase(file));
+    addTearDown(database.close);
+    final upgraded = LocalSyncStore(database: database, accountId: _account);
+    expect(
+      await upgraded.readSyncMetadata(
+        sentBeforeProtocol5Key(_exerciseMutation),
+      ),
+      true,
+    );
+    expect(
+      await upgraded.readSyncMetadata(
+        sentBeforeProtocol5Key(_dependentMutation),
+      ),
+      isNull,
+    );
+  });
 }

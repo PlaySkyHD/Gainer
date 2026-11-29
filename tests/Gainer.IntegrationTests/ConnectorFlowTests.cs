@@ -494,6 +494,7 @@ public sealed class ConnectorFlowTests
         {
             new() { ["onlyWithoutMuscles"] = true },
             new() { ["region"] = "none" },
+            new() { ["region"] = "None" },
         })
         {
             using JsonDocument incomplete = await JsonAsync(mcp, "search_exercises", filter);
@@ -512,6 +513,9 @@ public sealed class ConnectorFlowTests
         {
             new() { ["region"] = "arms", ["query"] = "Drücken" },
             new() { ["muscle"] = "triceps", ["query"] = "Drücken" },
+            // Groß-/Kleinschreibung zählt nicht, es gelten die kanonischen Schlüssel.
+            new() { ["region"] = "Arms", ["query"] = "Drücken" },
+            new() { ["muscle"] = "Triceps", ["query"] = "Drücken" },
         })
         {
             using JsonDocument found = await JsonAsync(mcp, "search_exercises", filter);

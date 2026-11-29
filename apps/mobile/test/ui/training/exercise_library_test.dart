@@ -147,6 +147,39 @@ void main() {
       expect(visibleNames(), ['Bankdrücken', 'Facepulls']);
     });
 
+    test(
+      'eine Region, die der Archiv-Schalter wegnimmt, wird abgewählt',
+      () async {
+        final archived = await seedOwnExercise(harness, name: 'Facepulls');
+        await harness.repository.archiveCustomExercise(archived.id);
+        await viewModel.load();
+        viewModel.setShowArchived(true);
+        const without = ExerciseRegionGroup(null);
+        expect(viewModel.regionGroups, contains(without));
+        viewModel.setRegion(without);
+        expect(visibleNames(), ['Facepulls']);
+
+        // Ohne archivierte Übungen gibt es keine ohne Muskelzuordnung mehr.
+        viewModel.setShowArchived(false);
+
+        expect(viewModel.regionGroups, isNot(contains(without)));
+        expect(viewModel.region, isNull);
+        expect(visibleNames(), contains('Bankdrücken'));
+      },
+    );
+
+    test('eine verfügbare Region bleibt beim Umschalten gewählt', () async {
+      await seedOwnExercise(harness, name: 'Facepulls');
+      await viewModel.load();
+      const chest = ExerciseRegionGroup(MuscleRegion.chest);
+      viewModel.setRegion(chest);
+
+      viewModel.setOnlyWithoutMuscles(true);
+      viewModel.setShowArchived(true);
+
+      expect(viewModel.region, chest);
+    });
+
     test('„Nur ohne Muskeln“ zeigt nur Übungen ohne Muskeln', () async {
       await seedOwnExercise(harness, name: 'Facepulls');
       await harness.repository.createCustomExercise(

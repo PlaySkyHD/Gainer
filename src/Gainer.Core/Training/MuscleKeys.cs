@@ -32,6 +32,10 @@ public static class MuscleKeys
 
     public static bool IsKnown(string? key) => key is not null && KnownSet.Contains(key);
 
+    /// <summary>The canonical key that matches ignoring case, e.g. "triceps" for "Triceps"; null when unknown.</summary>
+    public static string? Canonical(string? key) =>
+        key is null ? null : Known.FirstOrDefault(known => string.Equals(known, key, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Returns an error message for an invalid primary/secondary pair, or null when it is valid:
     /// known keys only, no repetitions, no key in both lists, and within the list limits.

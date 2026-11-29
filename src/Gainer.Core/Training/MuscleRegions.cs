@@ -27,6 +27,10 @@ public static class MuscleRegions
     public static MuscleRegion? Find(string? key) =>
         key is not null && ByKey.TryGetValue(key, out MuscleRegion? region) ? region : null;
 
+    /// <summary>The region whose key matches ignoring case, e.g. "Arms" for arms; null when unknown.</summary>
+    public static MuscleRegion? FindIgnoringCase(string? key) =>
+        key is null ? null : All.FirstOrDefault(region => string.Equals(region.Key, key, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Region keys of the primary muscles, each once, in display order. Unknown muscle keys are ignored; an empty
     /// result means the exercise has no muscle assignment.

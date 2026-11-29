@@ -104,12 +104,12 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
 
     private static IQueryable<Exercise> ApplyMuscleFilters(IQueryable<Exercise> query, ExerciseCatalogFilter filter)
     {
-        if (filter.Region is { } region)
+        if (filter.Region is ExerciseRegionFilter.InRegion(var region))
         {
             string[] muscles = region.Muscles.ToArray();
             query = query.Where(item => item.PrimaryMuscles.Any(muscle => muscles.Contains(muscle)));
         }
-        if (filter.WithoutPrimaryMuscles)
+        else if (filter.Region is ExerciseRegionFilter.WithoutPrimaryMuscles)
         {
             query = query.Where(item => item.PrimaryMuscles.Length == 0);
         }

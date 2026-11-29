@@ -59,4 +59,26 @@ public sealed class MuscleRegionsFixtureTests
         Assert.IsNull(MuscleRegions.Find("neck"));
         Assert.IsNull(MuscleRegions.Find(null));
     }
+
+    [TestMethod]
+    public void RegionFilterParsesKeysIgnoringCase()
+    {
+        Assert.AreEqual(
+            new ExerciseRegionFilter.InRegion(MuscleRegions.Find("arms")!),
+            ExerciseRegionFilter.Parse("Arms"));
+        Assert.AreEqual(
+            new ExerciseRegionFilter.InRegion(MuscleRegions.Find("legs")!),
+            ExerciseRegionFilter.Parse(" legs "));
+        Assert.AreSame(ExerciseRegionFilter.WithoutPrimaryMuscles.Instance, ExerciseRegionFilter.Parse("None"));
+        Assert.IsNull(ExerciseRegionFilter.Parse("neck"));
+    }
+
+    [TestMethod]
+    public void MuscleKeysResolveToCanonicalKeysIgnoringCase()
+    {
+        Assert.AreEqual("triceps", MuscleKeys.Canonical("Triceps"));
+        Assert.AreEqual("lowerBack", MuscleKeys.Canonical("LOWERBACK"));
+        Assert.IsNull(MuscleKeys.Canonical("neck"));
+        Assert.IsNull(MuscleKeys.Canonical(null));
+    }
 }

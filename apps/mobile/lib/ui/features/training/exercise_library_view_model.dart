@@ -28,6 +28,7 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
   /// Nur eigene Übungen ohne Muskeln ([CatalogExercise.needsMuscles]).
   bool onlyWithoutMuscles;
   bool _disposed = false;
+  ExerciseRegionIndex _regions = ExerciseRegionIndex(const []);
 
   Future<void> load() async {
     if (_disposed) return;
@@ -40,8 +41,8 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
       );
       if (_disposed) return;
       exercises = loadedExercises;
-      final selected = region;
-      if (selected != null && !regionGroups.contains(selected)) region = null;
+      _regions = ExerciseRegionIndex(loadedExercises);
+      _dropUnavailableRegion();
     } catch (_) {
       if (!_disposed) {
         errorMessage = 'Die Übungen konnten nicht geladen werden.';
@@ -66,11 +67,13 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
 
   void setShowArchived(bool value) {
     showArchived = value;
+    _dropUnavailableRegion();
     _notify();
   }
 
   void setOnlyWithoutMuscles(bool value) {
     onlyWithoutMuscles = value;
+    _dropUnavailableRegion();
     _notify();
   }
 
@@ -85,7 +88,13 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
   /// Regionen für den Filter; „Ohne Muskelzuordnung“ nur, wenn es solche
   /// Übungen gibt.
   List<ExerciseRegionGroup> get regionGroups =>
-      exerciseRegionGroups(_switchedExercises);
+      _regions.groups(_switchedExercises);
+
+  /// Setzt eine gewählte Region zurück, die der Filter nicht mehr anbietet.
+  void _dropUnavailableRegion() {
+    final selected = region;
+    if (selected != null && !regionGroups.contains(selected)) region = null;
+  }
 
   bool get isSearching => query.trim().isNotEmpty;
 
@@ -96,7 +105,7 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
     final selected = region;
     return [
       for (final exercise in _switchedExercises)
-        if ((selected == null || selected.contains(exercise)) &&
+        if ((selected == null || _regions.contains(selected, exercise)) &&
             (needle.isEmpty ||
                 foldCatalogSearch(exercise.name).contains(needle)))
           exercise,
@@ -110,8 +119,11 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
     final selected = region;
     return [
       for (final group in selected == null ? regionGroups : [selected])
-        if (visible.where(group.contains).toList() case final items
-            when items.isNotEmpty)
+        if ([
+              for (final exercise in visible)
+                if (_regions.contains(group, exercise)) exercise,
+            ]
+            case final items when items.isNotEmpty)
           (group, items),
     ];
   }

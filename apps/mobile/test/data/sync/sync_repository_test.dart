@@ -764,35 +764,71 @@ void main() {
     },
   );
 
-  test('mutation_id_reused after an app update counts as applied, the pull '
-      'clears the entry without a conflict', () async {
-    // Protokoll 4 hat gesendet, der Server hat angewendet, die Antwort ging
-    // verloren. Nach dem Update sendet die App dieselbe ID mit Protokoll 5.
+  Future<void> commitReusedCheckIn(LocalSyncStore store) =>
+      store.commitMutation(
+        MutationDraft(
+          mutationId: mutationId,
+          aggregateType: 'daily-check-in',
+          aggregateId: checkInId,
+          operation: LocalMutationOperation.create,
+          baseVersion: null,
+          body: {'localDate': '2026-10-12', 'weightKg': 81.5},
+          envelope: localEnvelope(
+            aggregateId: checkInId,
+            workingCopy: {'localDate': '2026-10-12', 'weightKg': 81.5},
+          ),
+        ),
+      );
+
+  test(
+    'mutation_id_reused for an entry sent before the schema 5 upgrade '
+    'counts as applied, the pull clears the entry without a conflict',
+    () async {
+      // Protokoll 4 hat gesendet, der Server hat angewendet, die Antwort ging
+      // verloren. Nach dem Update sendet die App dieselbe ID mit Protokoll 5.
+      mutationFailureCode = 'mutation_id_reused';
+      mutationFailureStatus = 409;
+      final (store, database, api, repository) = await fixture();
+      await commitReusedCheckIn(store);
+      // Marke, die das Upgrade auf Schema 5 für gesendete Einträge setzt.
+      await store.writeSyncMetadata(sentBeforeProtocol5Key(mutationId), true);
+
+      await repository.synchronize(now: DateTime.utc(2026, 10, 12));
+
+      expect(await store.readOutbox(), isEmpty);
+      expect(
+        await store.readSyncMetadata(sentBeforeProtocol5Key(mutationId)),
+        isNull,
+      );
+      expect(await database.select(database.localConflicts).get(), isEmpty);
+      final envelope = await store.readAggregate('daily-check-in', checkInId);
+      expect(envelope?.serverVersion, pullVersion);
+      expect(envelope?.syncState, LocalSyncState.clean);
+      api.close();
+      await database.close();
+    },
+  );
+
+  test('mutation_id_reused for an entry without the upgrade mark stays a '
+      'conflict, the local change is kept', () async {
     mutationFailureCode = 'mutation_id_reused';
     mutationFailureStatus = 409;
+    // Der Pull liefert nichts mehr: Die ID gehört zu einer älteren, schon
+    // abgeholten Änderung, der lokale Stand ist ein anderer.
+    pullCursor = 1;
     final (store, database, api, repository) = await fixture();
-    await store.commitMutation(
-      MutationDraft(
-        mutationId: mutationId,
-        aggregateType: 'daily-check-in',
-        aggregateId: checkInId,
-        operation: LocalMutationOperation.create,
-        baseVersion: null,
-        body: {'localDate': '2026-10-12', 'weightKg': 81.5},
-        envelope: localEnvelope(
-          aggregateId: checkInId,
-          workingCopy: {'localDate': '2026-10-12', 'weightKg': 81.5},
-        ),
-      ),
-    );
+    await commitReusedCheckIn(store);
 
     await repository.synchronize(now: DateTime.utc(2026, 10, 12));
 
-    expect(await store.readOutbox(), isEmpty);
-    expect(await database.select(database.localConflicts).get(), isEmpty);
+    final outbox = (await store.readOutbox()).single;
+    expect(outbox.status, LocalMutationStatus.conflict);
+    expect(outbox.lastErrorCode, 'mutation_id_reused');
+    final conflict =
+        (await database.select(database.localConflicts).get()).single;
+    expect(conflict.code, 'mutation_id_reused');
     final envelope = await store.readAggregate('daily-check-in', checkInId);
-    expect(envelope?.serverVersion, pullVersion);
-    expect(envelope?.syncState, LocalSyncState.clean);
+    expect(envelope?.syncState, isNot(LocalSyncState.clean));
     api.close();
     await database.close();
   });

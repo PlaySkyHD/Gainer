@@ -21,7 +21,6 @@ public sealed class GainerMcpTools(
     private const int MaximumWorkouts = 50;
     private const int MaximumExercises = 50;
     private const int MaximumWorkoutDays = 366;
-    private const string WithoutRegion = "none";
 
     /// <summary>Goal, body weight, nutrition and training of a period.</summary>
     [McpServerTool(Name = "get_overview", Title = "Überblick", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -170,15 +169,13 @@ public sealed class GainerMcpTools(
             throw new McpException("limit must be between 1 and 50.");
         }
 
-        MuscleRegion? regionFilter = RegionFilter(region, out bool withoutPrimaryMuscles);
         ExerciseCatalogPage page = await catalog.SearchAsync(
             new ExerciseCatalogFilter(
                 Search: string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
                 Limit: limit,
                 IncludeArchived: includeArchived,
                 OnlyWithoutMuscles: onlyWithoutMuscles,
-                Region: regionFilter,
-                WithoutPrimaryMuscles: withoutPrimaryMuscles,
+                Region: RegionFilter(region),
                 Muscle: MuscleFilter(muscle)),
             cancellationToken);
         return new ExerciseListResult(
@@ -191,35 +188,16 @@ public sealed class GainerMcpTools(
             MuscleRegions.All.Select(item => new MuscleRegionResult(item.Key, item.Label, item.Muscles)).ToList());
     }
 
-    private static MuscleRegion? RegionFilter(string? region, out bool withoutPrimaryMuscles)
-    {
-        withoutPrimaryMuscles = false;
-        if (string.IsNullOrWhiteSpace(region))
-        {
-            return null;
-        }
+    private static ExerciseRegionFilter? RegionFilter(string? region) =>
+        string.IsNullOrWhiteSpace(region)
+            ? null
+            : ExerciseRegionFilter.Parse(region)
+              ?? throw new McpException("region must be chest, back, shoulders, arms, legs, core or none.");
 
-        string key = region.Trim();
-        if (key == WithoutRegion)
-        {
-            withoutPrimaryMuscles = true;
-            return null;
-        }
-
-        return MuscleRegions.Find(key)
-            ?? throw new McpException("region must be chest, back, shoulders, arms, legs, core or none.");
-    }
-
-    private static string? MuscleFilter(string? muscle)
-    {
-        if (string.IsNullOrWhiteSpace(muscle))
-        {
-            return null;
-        }
-
-        string key = muscle.Trim();
-        return MuscleKeys.IsKnown(key) ? key : throw new McpException("The muscle is unknown.");
-    }
+    private static string? MuscleFilter(string? muscle) =>
+        string.IsNullOrWhiteSpace(muscle)
+            ? null
+            : MuscleKeys.Canonical(muscle.Trim()) ?? throw new McpException("The muscle is unknown.");
 
     /// <summary>Development of one exercise over time.</summary>
     [McpServerTool(Name = "get_exercise_progress", Title = "Übungsentwicklung", ReadOnly = true, Idempotent = true,
