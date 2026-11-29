@@ -142,61 +142,75 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
               ],
             ),
             const SizedBox(height: GainerSpacing.m),
-            if (_viewModel.isLoading && _viewModel.exercises.isEmpty)
-              const Center(child: CupertinoActivityIndicator())
-            else if (_viewModel.errorMessage != null)
-              GainerCard(
-                child: Text(
-                  _viewModel.errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.body.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              )
-            else if (exercises.isEmpty)
-              GainerCard(
-                padding: const EdgeInsets.all(GainerSpacing.l),
-                child: Text(
-                  _viewModel.onlyWithoutMuscles
-                      ? 'Keine Übungen ohne Muskeln gefunden.'
-                      : 'Keine Übungen gefunden.',
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.body.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              )
-            else if (_viewModel.isSearching)
-              GainerGroupedSection(
-                header: 'Treffer',
-                children: [
-                  for (final exercise in exercises)
-                    _row(exercise, ValueKey('exercise-row-${exercise.id}')),
-                ],
-              )
-            else
-              for (final (index, (group, items))
-                  in _viewModel.visibleGroups.indexed) ...[
-                if (index > 0) const SizedBox(height: GainerSpacing.m),
-                GainerGroupedSection(
-                  key: ValueKey('exercise-region-${group.key}'),
-                  header: group.label,
-                  children: [
-                    for (final exercise in items)
-                      _row(
-                        exercise,
-                        ValueKey('exercise-row-${group.key}-${exercise.id}'),
-                      ),
-                  ],
-                ),
-              ],
+            ..._content(colors, exercises),
             const SizedBox(height: GainerSpacing.l),
           ],
         );
       },
     );
   }
+
+  List<Widget> _content(GainerColors colors, List<CatalogExercise> exercises) {
+    if (_viewModel.isLoading && _viewModel.exercises.isEmpty) {
+      return const [Center(child: CupertinoActivityIndicator())];
+    }
+    final error = _viewModel.errorMessage;
+    if (error != null) {
+      return [_message(colors, error)];
+    }
+    if (exercises.isEmpty) {
+      return [
+        _message(
+          colors,
+          _viewModel.onlyWithoutMuscles
+              ? 'Keine Übungen ohne Muskeln gefunden.'
+              : 'Keine Übungen gefunden.',
+          padding: const EdgeInsets.all(GainerSpacing.l),
+        ),
+      ];
+    }
+    if (_viewModel.isSearching) {
+      return [
+        GainerGroupedSection(
+          header: 'Treffer',
+          children: [
+            for (final exercise in exercises)
+              _row(exercise, ValueKey('exercise-row-${exercise.id}')),
+          ],
+        ),
+      ];
+    }
+    return [
+      for (final (index, (group, items))
+          in _viewModel.visibleGroups.indexed) ...[
+        if (index > 0) const SizedBox(height: GainerSpacing.m),
+        GainerGroupedSection(
+          key: ValueKey('exercise-region-${group.key}'),
+          header: group.label,
+          children: [
+            for (final exercise in items)
+              _row(
+                exercise,
+                ValueKey('exercise-row-${group.key}-${exercise.id}'),
+              ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _message(
+    GainerColors colors,
+    String text, {
+    EdgeInsetsGeometry padding = const EdgeInsets.all(GainerSpacing.m),
+  }) => GainerCard(
+    padding: padding,
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: GainerTypography.body.copyWith(color: colors.secondaryText),
+    ),
+  );
 
   Widget _row(CatalogExercise exercise, Key key) => GainerListRow(
     key: key,
