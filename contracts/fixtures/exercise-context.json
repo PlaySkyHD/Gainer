@@ -1,0 +1,1535 @@
+{
+  "rules": [
+    "Grundlage ist die Trainingsanalyse des Zeitraums (training-analysis.json) mit dem Katalog inklusive archivierter Übungen.",
+    "plans: Einträge nicht archivierter Pläne, die die Übung nutzen; Pläne nach sortOrder, dann Name (ordinal), dann ID; je Plan alle Einträge der Übung in Planreihenfolge. position zählt ab 1, entryCount ist die Zahl der Einträge des Plans. Pläne haben kein Wiederholungsziel.",
+    "recentSessions: die letzten sessions Einheiten der Übung aus der Analyse, neueste zuerst; leer ohne Einheit im Zeitraum.",
+    "analysis: der Eintrag der Übung in der Trainingsanalyse oder null; hier verglichen werden status, recommendation.kind und die Zahl der Gründe.",
+    "muscleShares: je Haupt- und dann Hilfsmuskel der Übung (bekannt, ohne Wiederholungen, ein Muskel in beiden Listen zählt als Hauptmuskel) die gewichteten Arbeitssätze aller Einheiten des Zeitraums (Hauptmuskel ganz, Hilfsmuskel halb) je Woche (Sätze × 7 / Tage des Zeitraums) für die Übung und für den Muskel insgesamt; sharePercent = Übung / Muskel × 100 auf 2 Nachkommastellen (Hälfte weg von 0), null ohne Sätze des Muskels.",
+    "Zahlen werden auf 2 Nachkommastellen verglichen; null muss null sein."
+  ],
+  "cases": [
+    {
+      "name": "latzug",
+      "description": "Latzug in zwei aktiven Plänen (dreimal, Ganzkörper zuerst nach sortOrder), archivierter Plan fehlt; drei letzte Einheiten; Anteile an Latissimus, Bizeps und hinterer Schulter.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exerciseId": "pulldown",
+      "sessions": 3,
+      "exercises": [
+        {
+          "id": "pulldown",
+          "name": "Latzug",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "row",
+          "name": "Rudern",
+          "exerciseType": "strength",
+          "equipment": "kabelzug ",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats",
+            "traps"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "pullup",
+          "name": "Klimmzug",
+          "exerciseType": "strength",
+          "equipment": "Klimmzugstange",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "facepull",
+          "name": "Face Pull",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "rearDelts"
+          ],
+          "secondaryMuscles": [
+            "traps"
+          ]
+        },
+        {
+          "id": "pullover",
+          "name": "Pullover",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "chest"
+          ]
+        },
+        {
+          "id": "onearm",
+          "name": "Einarmiges Rudern",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "narrow",
+          "name": "Lat-Maschine eng",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": true,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "old",
+          "title": "old",
+          "startedAtUtc": "2026-11-01T17:00:00Z",
+          "endedAtUtc": "2026-11-01T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "old-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "old-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-3",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-4",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd3",
+          "title": "pd3",
+          "startedAtUtc": "2026-11-03T17:00:00Z",
+          "endedAtUtc": "2026-11-03T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd3-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd3-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw4",
+          "title": "rw4",
+          "startedAtUtc": "2026-11-04T17:00:00Z",
+          "endedAtUtc": "2026-11-04T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw4-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw4-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu5",
+          "title": "pu5",
+          "startedAtUtc": "2026-11-05T17:00:00Z",
+          "endedAtUtc": "2026-11-05T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu5-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu5-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu5-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd6",
+          "title": "pd6",
+          "startedAtUtc": "2026-11-06T17:00:00Z",
+          "endedAtUtc": "2026-11-06T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd6-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd6-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd10",
+          "title": "pd10",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd10-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd10-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw11",
+          "title": "rw11",
+          "startedAtUtc": "2026-11-11T17:00:00Z",
+          "endedAtUtc": "2026-11-11T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw11-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw11-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu12",
+          "title": "pu12",
+          "startedAtUtc": "2026-11-12T17:00:00Z",
+          "endedAtUtc": "2026-11-12T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu12-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu12-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu12-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp15",
+          "title": "fp15",
+          "startedAtUtc": "2026-11-15T17:00:00Z",
+          "endedAtUtc": "2026-11-15T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp15-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp15-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd17",
+          "title": "pd17",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd17-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd17-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd17-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp18",
+          "title": "fp18",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp18-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp18-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu19",
+          "title": "pu19",
+          "startedAtUtc": "2026-11-19T17:00:00Z",
+          "endedAtUtc": "2026-11-19T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu19-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu19-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu19-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd20",
+          "title": "pd20",
+          "startedAtUtc": "2026-11-20T17:00:00Z",
+          "endedAtUtc": "2026-11-20T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd20-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd20-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd20-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp22",
+          "title": "fp22",
+          "startedAtUtc": "2026-11-22T17:00:00Z",
+          "endedAtUtc": "2026-11-22T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp22-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp22-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd24",
+          "title": "pd24",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd24-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd24-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd24-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "plans": [
+        {
+          "planId": "pull",
+          "name": "Zug",
+          "isArchived": false,
+          "sortOrder": 2,
+          "entries": [
+            {
+              "entryId": "pull-1",
+              "exerciseId": "row",
+              "warmupSets": 1,
+              "workingSets": 3,
+              "notes": null
+            },
+            {
+              "entryId": "pull-2",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 4,
+              "notes": "Langsam ablassen"
+            }
+          ]
+        },
+        {
+          "planId": "full",
+          "name": "Ganzkörper",
+          "isArchived": false,
+          "sortOrder": 1,
+          "entries": [
+            {
+              "entryId": "full-1",
+              "exerciseId": "pulldown",
+              "warmupSets": 2,
+              "workingSets": 3,
+              "notes": null
+            },
+            {
+              "entryId": "full-2",
+              "exerciseId": "facepull",
+              "warmupSets": 0,
+              "workingSets": 2,
+              "notes": null
+            },
+            {
+              "entryId": "full-3",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 2,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "planId": "archived",
+          "name": "Alt",
+          "isArchived": true,
+          "sortOrder": 0,
+          "entries": [
+            {
+              "entryId": "archived-1",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 5,
+              "notes": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-11-02",
+        "primaryMuscles": [
+          "lats"
+        ],
+        "secondaryMuscles": [
+          "biceps",
+          "rearDelts"
+        ],
+        "plans": [
+          {
+            "planId": "full",
+            "planName": "Ganzkörper",
+            "position": 1,
+            "entryCount": 3,
+            "warmupSets": 2,
+            "workingSets": 3,
+            "notes": null
+          },
+          {
+            "planId": "full",
+            "planName": "Ganzkörper",
+            "position": 3,
+            "entryCount": 3,
+            "warmupSets": 0,
+            "workingSets": 2,
+            "notes": null
+          },
+          {
+            "planId": "pull",
+            "planName": "Zug",
+            "position": 2,
+            "entryCount": 2,
+            "warmupSets": 0,
+            "workingSets": 4,
+            "notes": "Langsam ablassen"
+          }
+        ],
+        "recentSessions": [
+          {
+            "workoutId": "pd24",
+            "day": "2026-11-24",
+            "workingSets": 2,
+            "volumeKg": 1200,
+            "estimatedOneRepMaxKg": 80,
+            "topWeightKg": 60,
+            "topSetMinRepetitions": 10,
+            "topSetMaxRepetitions": 10,
+            "bodyweightMissing": false
+          },
+          {
+            "workoutId": "pd20",
+            "day": "2026-11-20",
+            "workingSets": 2,
+            "volumeKg": 1200,
+            "estimatedOneRepMaxKg": 80,
+            "topWeightKg": 60,
+            "topSetMinRepetitions": 10,
+            "topSetMaxRepetitions": 10,
+            "bodyweightMissing": false
+          },
+          {
+            "workoutId": "pd17",
+            "day": "2026-11-17",
+            "workingSets": 2,
+            "volumeKg": 1200,
+            "estimatedOneRepMaxKg": 80,
+            "topWeightKg": 60,
+            "topSetMinRepetitions": 10,
+            "topSetMaxRepetitions": 10,
+            "bodyweightMissing": false
+          }
+        ],
+        "analysis": {
+          "status": "stagnating",
+          "recommendationKind": "changeStimulus",
+          "alternatives": [
+            "row",
+            "onearm",
+            "pullup"
+          ],
+          "causeKinds": [
+            "muscleVolumeDecreased",
+            "muscleVolumeDecreased",
+            "muscleVolumeIncreased",
+            "sharedMuscleFatigue",
+            "overallFatigue"
+          ]
+        },
+        "muscleShares": [
+          {
+            "muscle": "lats",
+            "role": "primary",
+            "exerciseSetsPerWeek": 4.38,
+            "muscleSetsPerWeek": 7.88,
+            "sharePercent": 55.56
+          },
+          {
+            "muscle": "biceps",
+            "role": "secondary",
+            "exerciseSetsPerWeek": 2.19,
+            "muscleSetsPerWeek": 3.94,
+            "sharePercent": 55.56
+          },
+          {
+            "muscle": "rearDelts",
+            "role": "secondary",
+            "exerciseSetsPerWeek": 2.19,
+            "muscleSetsPerWeek": 5.69,
+            "sharePercent": 38.46
+          }
+        ]
+      }
+    },
+    {
+      "name": "nicht-trainiert",
+      "description": "Pullover ohne Einheit im Zeitraum: keine Analyse, keine Einheiten, Anteil 0 % bzw. null ohne Sätze des Muskels.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exerciseId": "pullover",
+      "sessions": 5,
+      "exercises": [
+        {
+          "id": "pulldown",
+          "name": "Latzug",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "row",
+          "name": "Rudern",
+          "exerciseType": "strength",
+          "equipment": "kabelzug ",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats",
+            "traps"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        },
+        {
+          "id": "pullup",
+          "name": "Klimmzug",
+          "exerciseType": "strength",
+          "equipment": "Klimmzugstange",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "facepull",
+          "name": "Face Pull",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "rearDelts"
+          ],
+          "secondaryMuscles": [
+            "traps"
+          ]
+        },
+        {
+          "id": "pullover",
+          "name": "Pullover",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "chest"
+          ]
+        },
+        {
+          "id": "onearm",
+          "name": "Einarmiges Rudern",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps"
+          ]
+        },
+        {
+          "id": "narrow",
+          "name": "Lat-Maschine eng",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": true,
+          "primaryMuscles": [
+            "lats"
+          ],
+          "secondaryMuscles": [
+            "biceps",
+            "rearDelts"
+          ]
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "old",
+          "title": "old",
+          "startedAtUtc": "2026-11-01T17:00:00Z",
+          "endedAtUtc": "2026-11-01T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "old-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "old-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-3",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "old-pulldown-4",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd3",
+          "title": "pd3",
+          "startedAtUtc": "2026-11-03T17:00:00Z",
+          "endedAtUtc": "2026-11-03T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd3-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd3-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd3-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw4",
+          "title": "rw4",
+          "startedAtUtc": "2026-11-04T17:00:00Z",
+          "endedAtUtc": "2026-11-04T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw4-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw4-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw4-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu5",
+          "title": "pu5",
+          "startedAtUtc": "2026-11-05T17:00:00Z",
+          "endedAtUtc": "2026-11-05T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu5-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu5-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu5-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd6",
+          "title": "pd6",
+          "startedAtUtc": "2026-11-06T17:00:00Z",
+          "endedAtUtc": "2026-11-06T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd6-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd6-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd6-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd10",
+          "title": "pd10",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd10-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd10-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd10-pulldown-2",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "rw11",
+          "title": "rw11",
+          "startedAtUtc": "2026-11-11T17:00:00Z",
+          "endedAtUtc": "2026-11-11T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "rw11-row",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "rw11-row-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                },
+                {
+                  "setId": "rw11-row-2",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu12",
+          "title": "pu12",
+          "startedAtUtc": "2026-11-12T17:00:00Z",
+          "endedAtUtc": "2026-11-12T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu12-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu12-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu12-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp15",
+          "title": "fp15",
+          "startedAtUtc": "2026-11-15T17:00:00Z",
+          "endedAtUtc": "2026-11-15T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp15-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp15-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp15-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd17",
+          "title": "pd17",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd17-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd17-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd17-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp18",
+          "title": "fp18",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp18-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp18-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp18-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pu19",
+          "title": "pu19",
+          "startedAtUtc": "2026-11-19T17:00:00Z",
+          "endedAtUtc": "2026-11-19T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pu19-pullup",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "Klimmzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pu19-pullup-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                },
+                {
+                  "setId": "pu19-pullup-1",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd20",
+          "title": "pd20",
+          "startedAtUtc": "2026-11-20T17:00:00Z",
+          "endedAtUtc": "2026-11-20T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd20-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd20-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd20-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "fp22",
+          "title": "fp22",
+          "startedAtUtc": "2026-11-22T17:00:00Z",
+          "endedAtUtc": "2026-11-22T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "fp22-facepull",
+              "sourceExerciseId": "facepull",
+              "exerciseNameSnapshot": "Face Pull",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "fp22-facepull-0",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-1",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                },
+                {
+                  "setId": "fp22-facepull-2",
+                  "setType": "normal",
+                  "weightKg": 15,
+                  "repetitions": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "pd24",
+          "title": "pd24",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "pd24-pulldown",
+              "sourceExerciseId": "pulldown",
+              "exerciseNameSnapshot": "Latzug",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "pd24-pulldown-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "pd24-pulldown-1",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "plans": [
+        {
+          "planId": "pull",
+          "name": "Zug",
+          "isArchived": false,
+          "sortOrder": 2,
+          "entries": [
+            {
+              "entryId": "pull-1",
+              "exerciseId": "row",
+              "warmupSets": 1,
+              "workingSets": 3,
+              "notes": null
+            },
+            {
+              "entryId": "pull-2",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 4,
+              "notes": "Langsam ablassen"
+            }
+          ]
+        },
+        {
+          "planId": "full",
+          "name": "Ganzkörper",
+          "isArchived": false,
+          "sortOrder": 1,
+          "entries": [
+            {
+              "entryId": "full-1",
+              "exerciseId": "pulldown",
+              "warmupSets": 2,
+              "workingSets": 3,
+              "notes": null
+            },
+            {
+              "entryId": "full-2",
+              "exerciseId": "facepull",
+              "warmupSets": 0,
+              "workingSets": 2,
+              "notes": null
+            },
+            {
+              "entryId": "full-3",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 2,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "planId": "archived",
+          "name": "Alt",
+          "isArchived": true,
+          "sortOrder": 0,
+          "entries": [
+            {
+              "entryId": "archived-1",
+              "exerciseId": "pulldown",
+              "warmupSets": 0,
+              "workingSets": 5,
+              "notes": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-11-02",
+        "primaryMuscles": [
+          "lats"
+        ],
+        "secondaryMuscles": [
+          "chest"
+        ],
+        "plans": [],
+        "recentSessions": [],
+        "analysis": null,
+        "muscleShares": [
+          {
+            "muscle": "lats",
+            "role": "primary",
+            "exerciseSetsPerWeek": 0,
+            "muscleSetsPerWeek": 7.88,
+            "sharePercent": 0
+          },
+          {
+            "muscle": "chest",
+            "role": "secondary",
+            "exerciseSetsPerWeek": 0,
+            "muscleSetsPerWeek": 0,
+            "sharePercent": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,381 @@
+{
+  "rules": [
+    "Muskeln: nur bekannte Schlüssel, ohne Wiederholungen; steht ein Muskel in beiden Listen, zählt er als Hauptmuskel.",
+    "Kandidaten: alle Übungen des Katalogs und eigene Übungen außer der Übung selbst und archivierten Übungen. Ein Kandidat braucht mindestens einen Hauptmuskel der Übung als eigenen Hauptmuskel.",
+    "Punkte: 4 je gemeinsamem Hauptmuskel (sharedPrimaryMuscles), 2 je Muskel, der in der einen Übung Haupt- und in der anderen Hilfsmuskel ist, 1 je gemeinsamem Hilfsmuskel (beide zusammen sharedOtherMuscles).",
+    "otherPrimaryMuscles: Hauptmuskeln des Kandidaten, die die Übung weder als Haupt- noch als Hilfsmuskel hat.",
+    "Reihenfolge: Punkte absteigend, weniger otherPrimaryMuscles, Name (ordinal), ID (ordinal). Danach die ersten limit.",
+    "sameEquipment: Geräte nach Trimmen ohne Groß- und Kleinschreibung gleich; null, wenn eines fehlt oder leer ist. Es fließt nicht in die Punkte ein.",
+    "Muskellisten in der festen Reihenfolge der Muskelliste. isCustom: eigene Übung (isBase false)."
+  ],
+  "cases": [
+    {
+      "name": "bankdruecken",
+      "description": "Gleichstand bei 7 Punkten nach Name, Gleichstand bei 4 Punkten nach fremden Hauptmuskeln vor dem Namen; archivierte Übung, Übung ohne gemeinsamen Hauptmuskel und die Übung selbst fehlen; unbekannte und doppelte Muskeln fallen weg; Gerät ohne Groß- und Kleinschreibung.",
+      "target": "bench",
+      "limit": 6,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken",
+          "exerciseType": "strength",
+          "equipment": "Langhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": [
+            "triceps",
+            "frontDelts"
+          ]
+        },
+        {
+          "id": "incline",
+          "name": "Schrägbankdrücken KH",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest",
+            "frontDelts"
+          ],
+          "secondaryMuscles": [
+            "triceps"
+          ]
+        },
+        {
+          "id": "pushup",
+          "name": "Liegestütz",
+          "exerciseType": "bodyweightOnly",
+          "equipment": null,
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": [
+            "triceps",
+            "frontDelts",
+            "abs"
+          ]
+        },
+        {
+          "id": "fly",
+          "name": "Butterfly",
+          "exerciseType": "strength",
+          "equipment": "Maschine",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": [
+            "frontDelts"
+          ]
+        },
+        {
+          "id": "dips",
+          "name": "Dips",
+          "exerciseType": "strength",
+          "equipment": " langhantel ",
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [
+            "triceps",
+            "chest"
+          ],
+          "secondaryMuscles": [
+            "frontDelts"
+          ]
+        },
+        {
+          "id": "old",
+          "name": "Archiviertes Drücken",
+          "exerciseType": "strength",
+          "equipment": "Langhantel",
+          "isBase": true,
+          "isArchived": true,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "pushdown",
+          "name": "Trizepsdrücken",
+          "exerciseType": "strength",
+          "equipment": "Kabelzug",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "triceps"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "rowchest",
+          "name": "Rudern mit Brust",
+          "exerciseType": "strength",
+          "equipment": "",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "lats",
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "unknown",
+          "name": "Unbekannt",
+          "exerciseType": "strength",
+          "equipment": null,
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "neck",
+            "chest",
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "curl",
+          "name": "Curls",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "biceps"
+          ],
+          "secondaryMuscles": []
+        }
+      ],
+      "expected": [
+        {
+          "exerciseId": "dips",
+          "score": 7,
+          "sameEquipment": true,
+          "isCustom": true,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [
+            "frontDelts",
+            "triceps"
+          ],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "incline",
+          "score": 7,
+          "sameEquipment": false,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [
+            "frontDelts",
+            "triceps"
+          ],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "pushup",
+          "score": 6,
+          "sameEquipment": null,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [
+            "frontDelts",
+            "triceps"
+          ],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "fly",
+          "score": 5,
+          "sameEquipment": false,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [
+            "frontDelts"
+          ],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "unknown",
+          "score": 4,
+          "sameEquipment": null,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "rowchest",
+          "score": 4,
+          "sameEquipment": null,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [],
+          "otherPrimaryMuscles": [
+            "lats"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kniebeuge-limit",
+      "description": "Ein Muskel in beiden Listen zählt als Hauptmuskel; das Limit schneidet ab.",
+      "target": "squat",
+      "limit": 2,
+      "exercises": [
+        {
+          "id": "squat",
+          "name": "Kniebeuge",
+          "exerciseType": "strength",
+          "equipment": "Langhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "quads"
+          ],
+          "secondaryMuscles": [
+            "quads",
+            "glutes",
+            "hamstrings"
+          ]
+        },
+        {
+          "id": "press",
+          "name": "Beinpresse",
+          "exerciseType": "strength",
+          "equipment": "Maschine",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "quads",
+            "glutes"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "hipthrust",
+          "name": "Hip Thrust",
+          "exerciseType": "strength",
+          "equipment": "Langhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "glutes"
+          ],
+          "secondaryMuscles": [
+            "hamstrings"
+          ]
+        },
+        {
+          "id": "lunge",
+          "name": "Ausfallschritt",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "quads",
+            "glutes"
+          ],
+          "secondaryMuscles": [
+            "hamstrings",
+            "adductors"
+          ]
+        },
+        {
+          "id": "extension",
+          "name": "Beinstrecker",
+          "exerciseType": "strength",
+          "equipment": "Maschine",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "quads"
+          ],
+          "secondaryMuscles": []
+        }
+      ],
+      "expected": [
+        {
+          "exerciseId": "lunge",
+          "score": 7,
+          "sameEquipment": false,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "quads"
+          ],
+          "sharedOtherMuscles": [
+            "glutes",
+            "hamstrings"
+          ],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "press",
+          "score": 6,
+          "sameEquipment": false,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "quads"
+          ],
+          "sharedOtherMuscles": [
+            "glutes"
+          ],
+          "otherPrimaryMuscles": []
+        }
+      ]
+    },
+    {
+      "name": "ohne-hauptmuskel",
+      "description": "Ohne Hauptmuskel gibt es keine Alternativen.",
+      "target": "crunch",
+      "limit": 5,
+      "exercises": [
+        {
+          "id": "crunch",
+          "name": "Crunch",
+          "exerciseType": "strength",
+          "equipment": null,
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [],
+          "secondaryMuscles": [
+            "abs"
+          ]
+        },
+        {
+          "id": "plank",
+          "name": "Unterarmstütz",
+          "exerciseType": "bodyweightOnly",
+          "equipment": null,
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "abs"
+          ],
+          "secondaryMuscles": []
+        }
+      ],
+      "expected": []
+    }
+  ]
+}

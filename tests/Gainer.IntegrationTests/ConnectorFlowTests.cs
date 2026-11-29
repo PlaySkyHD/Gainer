@@ -47,7 +47,7 @@ public sealed class ConnectorFlowTests
         "list_coach_notes", "get_strava_status", "list_training_plans", "get_training_plan", "get_workout_summary",
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
-        "get_training_today", "get_training_analysis",
+        "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
@@ -1290,7 +1290,9 @@ public sealed class ConnectorFlowTests
         Assert.AreEqual(91m, exercise.GetProperty("bestEstimatedOneRepMaxKg").GetDecimal());
         Assert.AreEqual(13.75m, exercise.GetProperty("trend").GetProperty("estimatedOneRepMaxChangePercent").GetDecimal());
         Assert.AreEqual(0, exercise.GetProperty("fatigueSignals").GetArrayLength());
+        Assert.AreEqual(0, exercise.GetProperty("causes").GetArrayLength());
         JsonElement recommendation = exercise.GetProperty("recommendation");
+        Assert.AreEqual(0, recommendation.GetProperty("alternatives").GetArrayLength());
         Assert.AreEqual("IncreaseWeight", recommendation.GetProperty("kind").GetString());
         Assert.AreEqual(67.5m, recommendation.GetProperty("suggestedWeightKg").GetDecimal());
         Assert.AreEqual(
@@ -1301,7 +1303,133 @@ public sealed class ConnectorFlowTests
         Assert.IsFalse(overall.GetProperty("fatigued").GetBoolean());
     }
 
-    private async Task<Guid> SeedCustomExerciseAsync(Guid userId, string name)
+    [TestMethod]
+    public async Task AssistantReadsExerciseContextAndAlternativesOfItsOwnerOnly()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        Guid ownExercise = await SeedCustomExerciseAsync(owner, "Schrägbank Kontext");
+        Guid ownAlternative = await SeedCustomExerciseAsync(owner, "Fliegende Kontext");
+        Guid foreignExercise = await SeedCustomExerciseAsync(other, "Fliegende Fremd");
+        TimeZoneInfo zone = Gainer.Core.Insights.LocalDays.Default;
+        foreach (int daysAgo in new[] { 15, 8, 1 })
+        {
+            DateTime start = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-daysAgo), zone).AddHours(9);
+            await SeedStrengthWorkoutAsync(owner, "Eigen", start, null,
+                (ownExercise, "Schrägbank Kontext", [("normal", 60m, 10), ("normal", 60m, 10), ("normal", 60m, 10)]));
+            await SeedStrengthWorkoutAsync(other, "Fremd", start, null,
+                (foreignExercise, "Fliegende Fremd", [("normal", 20m, 12)]));
+        }
+        await SeedContextPlansAsync(owner, ownExercise);
+        // More than ten partial matches and an archived duplicate must not hide the exact active name.
+        for (int index = 1; index <= 11; index++) await SeedCustomExerciseAsync(owner, $"Schrägbank Kontext {index}");
+        await SeedCustomExerciseAsync(owner, "Schrägbank Kontext", archived: true);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        using (JsonDocument context = await JsonAsync(mcp, "get_exercise_context", new() { ["exerciseId"] = ownExercise }))
+        {
+            AssertOwnExerciseContext(context.RootElement, ownExercise);
+        }
+
+        using (JsonDocument byName = await JsonAsync(mcp, "get_exercise_context", new()
+        {
+            ["name"] = "schrägbank kontext",
+            ["sessions"] = 1,
+        }))
+        {
+            Assert.AreEqual(ownExercise, byName.RootElement.GetProperty("exercise").GetProperty("exerciseId").GetGuid());
+            Assert.AreEqual(1, byName.RootElement.GetProperty("recentSessions").GetArrayLength());
+        }
+
+        using (JsonDocument alternatives = await JsonAsync(mcp, "get_exercise_alternatives", new()
+        {
+            ["exerciseId"] = ownExercise,
+            ["limit"] = 20,
+        }))
+        {
+            Guid[] ids = alternatives.RootElement.GetProperty("alternatives").EnumerateArray()
+                .Select(item => item.GetProperty("exerciseId").GetGuid())
+                .ToArray();
+            Assert.Contains(ownAlternative, ids);
+            Assert.DoesNotContain(ownExercise, ids);
+            Assert.DoesNotContain(foreignExercise, ids);
+            Assert.IsTrue(alternatives.RootElement.GetProperty("alternatives").EnumerateArray()
+                .All(item => item.GetProperty("sharedPrimaryMuscles").EnumerateArray().Any(muscle => muscle.GetString() == "chest")));
+        }
+
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["exerciseId"] = foreignExercise })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = "Fliegende Fremd" })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = "Kontext" })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", [])).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new() { ["name"] = new string('x', 161) })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new()
+        {
+            ["exerciseId"] = ownExercise,
+            ["period"] = "all",
+        })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_context", new()
+        {
+            ["exerciseId"] = ownExercise,
+            ["sessions"] = 0,
+        })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_alternatives", new() { ["exerciseId"] = foreignExercise })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "get_exercise_alternatives", new()
+        {
+            ["exerciseId"] = ownExercise,
+            ["limit"] = 0,
+        })).IsError);
+    }
+
+    private static void AssertOwnExerciseContext(JsonElement root, Guid ownExercise)
+    {
+        Assert.AreEqual("ThreeMonths", root.GetProperty("period").GetString());
+        JsonElement exercise = root.GetProperty("exercise");
+        Assert.AreEqual(ownExercise, exercise.GetProperty("exerciseId").GetGuid());
+        Assert.AreEqual("chest", exercise.GetProperty("primaryMuscles").EnumerateArray().Single().GetString());
+        Assert.IsTrue(exercise.GetProperty("isCustom").GetBoolean());
+        JsonElement plan = root.GetProperty("plans").EnumerateArray().Single();
+        Assert.AreEqual("Brust Kontext", plan.GetProperty("planName").GetString());
+        Assert.AreEqual(2, plan.GetProperty("position").GetInt32());
+        Assert.AreEqual(2, plan.GetProperty("entryCount").GetInt32());
+        Assert.AreEqual(4, plan.GetProperty("workingSets").GetInt32());
+        JsonElement[] sessions = root.GetProperty("recentSessions").EnumerateArray().ToArray();
+        Assert.HasCount(3, sessions);
+        Assert.AreEqual(Iso(Today.AddDays(-1)), sessions[0].GetProperty("day").GetString());
+        // 60 kg × (1 + 10/30)
+        Assert.AreEqual(80m, sessions[0].GetProperty("bestEstimatedOneRepMaxKg").GetDecimal());
+        Assert.AreEqual(1800m, sessions[0].GetProperty("volumeKgRepetitions").GetDecimal());
+        Assert.AreEqual("Stagnating", root.GetProperty("analysis").GetProperty("status").GetString());
+        Assert.IsFalse(root.GetProperty("analysis").TryGetProperty("sessionDetails", out _));
+        JsonElement share = root.GetProperty("muscleShares").EnumerateArray().Single();
+        Assert.AreEqual("chest", share.GetProperty("muscle").GetString());
+        Assert.AreEqual("Primary", share.GetProperty("role").GetString());
+        Assert.AreEqual(100m, share.GetProperty("sharePercent").GetDecimal());
+    }
+
+    /// <summary>An active plan with the exercise in second place and an archived plan that uses it too.</summary>
+    private async Task SeedContextPlansAsync(Guid userId, Guid exerciseId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        DateTime now = DateTime.UtcNow;
+        Guid active = Guid.NewGuid();
+        Guid archived = Guid.NewGuid();
+        context.TrainingPlans.AddRange(
+            Plan(active, "Brust Kontext", null, 0, archived: false, now),
+            Plan(archived, "Alt Kontext", null, 1, archived: true, now));
+        context.TrainingPlanEntries.AddRange(
+            PlanEntry(active, 0, await SeedCustomExerciseAsync(userId, "Dips Plan"), 0, 3, null, null),
+            PlanEntry(active, 1, exerciseId, 2, 4, null, null),
+            PlanEntry(archived, 0, exerciseId, 0, 5, null, null));
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
+
+    private async Task<Guid> SeedCustomExerciseAsync(Guid userId, string name, bool archived = false)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
@@ -1311,6 +1439,7 @@ public sealed class ConnectorFlowTests
             OwnerUserId = userId,
             Name = name,
             PrimaryMuscles = ["chest"],
+            IsArchived = archived,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Version = 1,

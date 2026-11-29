@@ -23,6 +23,29 @@ public interface ITrainingAnalysisQueries
         TimeZoneInfo timeZone,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Context of one exercise (catalog or own, archived included) for the training analysis of a bounded period:
+    /// active plans using it, the last <paramref name="sessions"/> sessions, its analysis and its share of the weekly
+    /// sets of its muscles. The exercise is resolved by <see cref="ExerciseNameResolver"/> against the catalog read in
+    /// the same transaction; without a match the context is null and the lookup names the candidates.
+    /// </summary>
+    Task<ExerciseContextLookup> ExerciseContextAsync(
+        ExerciseSelector exercise,
+        TrendPeriod period,
+        int sessions,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Up to <paramref name="limit"/> alternatives of an exercise ranked by muscle overlap. Null for an unknown or
+    /// foreign exercise.
+    /// </summary>
+    Task<ExerciseAlternativesSnapshot?> ExerciseAlternativesAsync(
+        Guid exerciseId,
+        int limit,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Minutes trained per local day of the last twelve months, from strength workouts and cardio sessions.</summary>
     Task<TrainingHeatmapSnapshot> HeatmapAsync(
         DateOnly today,
