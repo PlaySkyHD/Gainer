@@ -20,7 +20,7 @@ public sealed class MuscleRegionsFixtureTests
         string[] primary = testCase.GetProperty("primaryMuscles").EnumerateArray().Select(item => item.GetString()!).ToArray();
         string[] expected = testCase.GetProperty("expected").EnumerateArray().Select(item => item.GetString()!).ToArray();
 
-        CollectionAssert.AreEqual(expected, MuscleRegions.OfPrimary(primary).ToArray(), caseName);
+        Assert.AreSequenceEqual(expected, MuscleRegions.OfPrimary(primary).ToArray(), caseName);
     }
 
     [TestMethod]
@@ -30,14 +30,14 @@ public sealed class MuscleRegionsFixtureTests
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
         JsonElement[] regions = document.RootElement.GetProperty("regions").EnumerateArray().ToArray();
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             regions.Select(item => item.GetProperty("key").GetString()).ToArray(),
             MuscleRegions.All.Select(region => region.Key).ToArray());
         foreach (JsonElement item in regions)
         {
             MuscleRegion region = MuscleRegions.Find(item.GetProperty("key").GetString())!;
             Assert.AreEqual(item.GetProperty("label").GetString(), region.Label);
-            CollectionAssert.AreEqual(
+            Assert.AreSequenceEqual(
                 item.GetProperty("muscles").EnumerateArray().Select(muscle => muscle.GetString()).ToArray(),
                 region.Muscles.ToArray());
         }
@@ -48,7 +48,7 @@ public sealed class MuscleRegionsFixtureTests
     {
         foreach (string muscle in MuscleKeys.Known)
         {
-            Assert.AreEqual(1, MuscleRegions.All.Count(region => region.Muscles.Contains(muscle)), muscle);
+            Assert.ContainsSingle(region => region.Muscles.Contains(muscle), MuscleRegions.All, muscle);
         }
         Assert.AreEqual(MuscleKeys.Known.Count, MuscleRegions.All.Sum(region => region.Muscles.Count));
     }

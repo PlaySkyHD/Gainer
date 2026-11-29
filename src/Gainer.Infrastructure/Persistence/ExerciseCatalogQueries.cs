@@ -73,7 +73,7 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
                 item.SecondaryMuscles))
             .ToListAsync(cancellationToken);
 
-    private IQueryable<Exercise> ApplyOptionalFilters(IQueryable<Exercise> query, ExerciseCatalogFilter filter, Guid userId)
+    private static IQueryable<Exercise> ApplyOptionalFilters(IQueryable<Exercise> query, ExerciseCatalogFilter filter, Guid userId)
     {
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {

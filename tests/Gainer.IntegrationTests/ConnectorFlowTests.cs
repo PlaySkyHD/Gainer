@@ -37,6 +37,8 @@ public sealed class ConnectorFlowTests
     private static readonly DateOnly Today = DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Gainer.Core.Insights.LocalDays.Default));
     private static readonly string[] ExpectedPlanNames = ["Plan Eigen", "Altplan Eigen"];
+    private static readonly string[] AllRegionKeys = ["chest", "back", "shoulders", "arms", "legs", "core"];
+    private static readonly string[] PressRegionKeys = ["chest", "shoulders", "arms"];
     private static readonly int[] ExpectedHeartRate = [0, 120, 130, 140];
     private static readonly int[] ExpectedRrIntervals = [500, 510];
     private static readonly int[] ExpectedWater = [2000, 1500];
@@ -503,7 +505,7 @@ public sealed class ConnectorFlowTests
             Assert.AreEqual(0, exercise.GetProperty("regions").GetArrayLength());
             JsonElement[] regions = [.. incomplete.RootElement.GetProperty("regions").EnumerateArray()];
             Assert.AreSequenceEqual(
-                new[] { "chest", "back", "shoulders", "arms", "legs", "core" },
+                AllRegionKeys,
                 regions.Select(item => item.GetProperty("region").GetString()).ToArray());
             Assert.AreEqual("Arme", regions[3].GetProperty("label").GetString());
             Assert.Contains("triceps", regions[3].GetProperty("muscles").EnumerateArray().Select(item => item.GetString()));
@@ -522,7 +524,7 @@ public sealed class ConnectorFlowTests
             JsonElement[] exercises = [.. found.RootElement.GetProperty("exercises").EnumerateArray()];
             JsonElement press = exercises.Single(item => item.GetProperty("exerciseId").GetGuid() == own.PressExerciseId);
             Assert.AreSequenceEqual(
-                new[] { "chest", "shoulders", "arms" },
+                PressRegionKeys,
                 press.GetProperty("regions").EnumerateArray().Select(item => item.GetString()).ToArray());
             Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
         }

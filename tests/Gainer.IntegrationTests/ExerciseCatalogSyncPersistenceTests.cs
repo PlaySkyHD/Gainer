@@ -208,14 +208,14 @@ public sealed class ExerciseCatalogSyncPersistenceTests
         {
             Exercise catalog = await context.Exercises.SingleAsync(item => item.Id == baseExercise, TestContext.CancellationToken);
             catalog.Name = "Changed";
-            await Assert.ThrowsAsync<BaseExerciseImmutableException>(() => context.SaveChangesAsync());
+            await Assert.ThrowsAsync<BaseExerciseImmutableException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
         }
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
         {
             Exercise foreign = await context.Exercises.IgnoreQueryFilters()
                 .SingleAsync(item => item.Id == ownerExercise, TestContext.CancellationToken);
             foreign.Name = "Taken";
-            await Assert.ThrowsAsync<UserIsolationViolationException>(() => context.SaveChangesAsync());
+            await Assert.ThrowsAsync<UserIsolationViolationException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
         }
     }
 
