@@ -78,11 +78,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **AND** für ein Training von Nutzer B meldet das Tool, dass es nicht gefunden wurde
 
 #### Scenario: Übungsfilter
-- **GIVEN** Nutzer A hat eine eigene Übung ohne Muskeln in einer eigenen Kategorie und eine archivierte Übung
-- **WHEN** die verbundene App `search_exercises` mit `onlyWithoutMuscles` oder der Kategorie aufruft
-- **THEN** enthält die Antwort nur diese eigene Übung und einmal die Liste der Kategorien
+- **GIVEN** Nutzer A hat eine eigene Übung ohne Muskeln, eine eigene Übung „Schrägbankdrücken“ mit Brust, Trizeps und vorderer Schulter als Hauptmuskeln und eine archivierte Übung
+- **WHEN** die verbundene App `search_exercises` mit `onlyWithoutMuscles` oder der Region `none` aufruft
+- **THEN** enthält die Antwort nur diese eigene Übung mit leerer Regionenliste und einmal die Liste der sechs Regionen mit Bezeichnung und Muskeln
+- **AND** mit der Region `arms` oder dem Muskel `triceps` erscheint „Schrägbankdrücken“ mit den Regionen `chest`, `shoulders` und `arms`
 - **AND** archivierte Übungen erscheinen nur mit `includeArchived`
-- **AND** die Kategorie eines anderen Nutzers ergibt einen Tool-Fehler
+- **AND** eine unbekannte Region oder ein unbekannter Muskel ergibt einen Tool-Fehler
 
 #### Scenario: Trainings eines Zeitraums
 - **WHEN** die verbundene App `list_workouts` mit `from` und `through` aufruft

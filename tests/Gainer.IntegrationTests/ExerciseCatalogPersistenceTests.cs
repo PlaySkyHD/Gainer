@@ -329,7 +329,9 @@ public sealed class ExerciseCatalogPersistenceTests
         }
 
         await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, otherId);
-        Assert.IsFalse(await otherContext.Exercises.AnyAsync(item => item.Id == exerciseId, TestContext.CancellationToken));
+        Exercise foreignExercise = await otherContext.Exercises.SingleAsync(item => item.Id == exerciseId, TestContext.CancellationToken);
+        foreignExercise.Name = "Stolen";
+        await Assert.ThrowsAsync<UserIsolationViolationException>(() => otherContext.SaveChangesAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]
