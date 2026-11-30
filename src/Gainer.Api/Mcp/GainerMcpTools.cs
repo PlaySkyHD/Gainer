@@ -151,7 +151,8 @@ public sealed class GainerMcpTools(
         "(chest, back, shoulders, arms, legs, core; an exercise is in every region of its primary muscles, an " +
         "empty list means no muscle assignment). Filters: a body region (or \"none\" for exercises without " +
         "primary muscles), a muscle, archived exercises and only the user's own custom exercises without any " +
-        "muscles. The result lists all regions once with label and muscles.")]
+        "muscles. The user's own exercises come first, then catalog exercises, each by name; narrow the query or filter " +
+        "when the base catalog fills the limit. The result lists all regions once with label and muscles.")]
     public async Task<ExerciseListResult> SearchExercises(
         [Description("Part of the exercise name, e.g. \"Kniebeuge\"; empty lists all.")] string? query = null,
         [Description("Number of exercises to return, 1 to 50.")] int limit = 20,

@@ -566,14 +566,14 @@ public sealed partial class ConnectorFlowTests
             Assert.Contains("triceps", regions[3].GetProperty("muscles").EnumerateArray().Select(item => item.GetString()));
         }
 
-        // "Testdrücken" matches only the seeded exercises; the base catalog has many "drücken" exercises.
+        // The base catalog has many "drücken" exercises; own exercises come first, so a common word still finds them.
         foreach (Dictionary<string, object?> filter in new Dictionary<string, object?>[]
         {
-            new() { ["region"] = "arms", ["query"] = "Testdrücken" },
-            new() { ["muscle"] = "triceps", ["query"] = "Testdrücken" },
+            new() { ["region"] = "arms", ["query"] = "Drücken" },
+            new() { ["muscle"] = "triceps", ["query"] = "Drücken" },
             // Groß-/Kleinschreibung zählt nicht, es gelten die kanonischen Schlüssel.
-            new() { ["region"] = "Arms", ["query"] = "Testdrücken" },
-            new() { ["muscle"] = "Triceps", ["query"] = "Testdrücken" },
+            new() { ["region"] = "Arms", ["query"] = "Drücken" },
+            new() { ["muscle"] = "Triceps", ["query"] = "Drücken" },
         })
         {
             using JsonDocument found = await JsonAsync(mcp, "search_exercises", filter);
@@ -585,7 +585,7 @@ public sealed partial class ConnectorFlowTests
             Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
         }
 
-        using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Testdrücken" }))
+        using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Drücken" }))
         {
             Assert.DoesNotContain(own.PressExerciseId, legs.RootElement.GetProperty("exercises").EnumerateArray()
                 .Select(item => item.GetProperty("exerciseId").GetGuid()));
@@ -643,7 +643,7 @@ public sealed partial class ConnectorFlowTests
             {
                 Id = seed.PressExerciseId,
                 OwnerUserId = userId,
-                Name = $"Testdrücken {label}",
+                Name = $"Drücken {label}",
                 PrimaryMuscles = ["triceps", "chest", "frontDelts"],
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
@@ -1372,8 +1372,8 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         Guid ownExercise = await SeedCustomExerciseAsync(owner, "Schrägbank Kontext");
-        // Equal scores sort by name; "Aa" keeps the own alternative ahead of the many chest-only base exercises.
-        Guid ownAlternative = await SeedCustomExerciseAsync(owner, "Aa Fliegende Kontext");
+        // Own exercises rank before the many chest-only base exercises with the same score.
+        Guid ownAlternative = await SeedCustomExerciseAsync(owner, "Fliegende Kontext");
         Guid foreignExercise = await SeedCustomExerciseAsync(other, "Fliegende Fremd");
         TimeZoneInfo zone = Gainer.Core.Insights.LocalDays.Default;
         foreach (int daysAgo in new[] { 15, 8, 1 })

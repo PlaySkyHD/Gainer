@@ -11,7 +11,7 @@ From catalog version `2026.12.1`, the catalog also contains entries derived from
 - License of the data (names, categories, body parts, equipment, targets, muscle groups, instructions): MIT License, Copyright (c) 2026 Hasan Emir Yıldırım. The full license text follows below.
 - Media: the images and animation GIFs are © Gym visual (https://gymvisual.com/) and are not covered by the MIT license. None of them is copied, linked or shipped.
 - What was taken: the selection of exercises, their factual target and synergist muscles and their equipment. Each entry was given a German name and a short German instruction written for Gainer (condensed, not a literal translation), and the muscles were mapped to Gainer's fixed muscle keys and reviewed per exercise.
-- What was left out: entries that only repeat another entry with the same name and equipment (other camera angle, "v. 2", "(male)", "(female)"), and entries that match an existing base exercise; the existing exercise keeps its ID and values.
+- What was left out: stretching, mobility, foam-rolling and pure cardio entries (they are planned for a separate catalog), entries that only repeat another entry with the same name and equipment (other camera angle, "v. 2", "(male)", "(female)"), entries whose German name differs from another entry with the same equipment only by punctuation, equipment or "Variante N", and entries that match an existing base exercise; the existing exercise keeps its ID and values.
 - IDs: UUIDv5 in the URL namespace from `https://github.com/hasaneyldrm/exercises-dataset#<dataset id>`.
 
 ## Stable IDs

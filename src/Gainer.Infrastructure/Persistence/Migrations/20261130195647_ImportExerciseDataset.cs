@@ -854,7 +854,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("02fbed0b-b71c-5784-abe4-b723bd9d2a98"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht sitzen und die Kabelgriffe mit leicht gebeugten Armen seitlich nach hinten ziehen.", "Kabelzug", "strength", false, "Schultern", "Reverse Flys sitzend am Kabel", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("030b8f61-214b-5233-82eb-2fc907157873"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Oberarme auf dem Scottpult ablegen und das Seil im Hammergriff hochcurlen. Kontrolliert absenken.", "Kabelzug", "strength", false, "Arme", "Hammercurls am Scottpult mit Seil (Kabel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("030fcf5e-e058-5f0f-a0f3-183533bdf68c"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf Barren und hebe die Beine kontrolliert zur Seite.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Seitliches Beinheben im Barrenstütz", null, null, new[] { "obliques", "abs" }, new[] { "triceps" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("0321a93c-d2d4-5dd2-8785-2eb0cf3ef042"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe mit leichten Sprüngen über das Seil und lande weich auf den Fußballen. Halte ein gleichmäßiges Tempo.", "Seil", "bodyweightOnly", false, "Beine", "Seilspringen", null, null, new[] { "calves", "quads" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("03782bd8-b599-50b7-a148-0c7d0a663cf9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf dem Ball, halte das Gewicht und drehe den Oberkörper zu beiden Seiten.", "Zusatzgewicht", "strength", false, "Bauch", "Rumpfdrehung sitzend auf dem Gymnastikball (Zusatzgewicht)", null, null, new[] { "obliques" }, new[] { "abs", "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("039b6347-d429-58fa-bc70-3578dd7e81a7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seilenden mit überkreuzten Armen greifen und zum Körper ziehen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend mit Seil überkreuz (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("03a64235-3faf-53fc-9916-3b8222eb2be0"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Negativbank liegend den ganzen Oberkörper aufrichten. Langsam absenken.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Sit-ups auf der Negativbank", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -864,7 +863,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("040526f0-e31f-50b1-a698-504b3eb9710e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke das Band sitzend über den Kopf nach oben. Kontrolliert zurückführen.", "Widerstandsband", "strength", false, "Schultern", "Schulterdrücken sitzend (Widerstandsband)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0434d827-38f8-5325-9268-19f11a3b27e7"), 0.9m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge im Handstand die Arme, bis der Kopf fast den Boden berührt. Drücke dich wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Schultern", "Handstand-Liegestütze", null, null, new[] { "frontDelts", "triceps" }, new[] { "sideDelts", "chest", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0441e8be-3dce-54a5-bc58-15b5afc29133"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände in Schlingen und mache Liegestütze. Der Körper bleibt gerade.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze in Schlingen", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("049430de-da89-5754-9ad0-1c67d55ac9b9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege einen Knöchel auf das gegenüberliegende Knie und beuge dich nach vorn.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Piriformis-Dehnung im Sitzen", null, null, new[] { "glutes" }, new string[0], "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("049fcb52-3e85-5bea-be8e-de075909ac20"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, die Arme seitlich ausgestreckt, und hebe die geschlossenen Beine. Senke sie kontrolliert zur Seite, halte kurz und führe sie zurück.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Isometrische Scheibenwischer", null, null, new[] { "abs", "obliques" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("055b55ee-de62-55c0-ab63-fea9ba79c786"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Brust an die Schrägbank legen und das Seil zum Oberkörper ziehen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern mit Seil auf Schrägbank (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "sideDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0584cc0a-8348-5c8a-9275-29d8ff1b88f8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Oberarme auf das Pult und curle die SZ-Stange im Obergriff nach oben. Senke sie langsam ab.", "SZ-Stange", "strength", false, "Arme", "Scottcurls im Obergriff (SZ-Stange)", null, null, new[] { "forearms", "biceps" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -874,10 +872,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("06144c5f-7a12-5e8f-a402-0fbe4ad011d4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Steigbügelgriffe mit hoch geführten Ellbogen zum Oberkörper ziehen. Schulterblätter zusammenpressen.", "Kabelzug", "strength", false, "Schultern", "Rudern für hintere Schulter am Kabel (Steigbügelgriffe)", null, null, new[] { "rearDelts" }, new[] { "traps", "biceps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0638970b-b77d-5128-94d3-c594e07bffab"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Oberarme stehend auf das Pult und curle die Hanteln nach oben. Senke sie langsam wieder ab.", "Kurzhantel", "strength", false, "Arme", "Scottcurls stehend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("065d639b-e114-5607-919e-819485e0b903"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln stehend im Obergriff nach oben. Senke sie langsam und kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls stehend (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("067937a1-3389-5d0e-8031-d5a9d76c6b9f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Laufe auf der Stelle mit schnellen, kurzen Schritten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Laufen mit kurzen Schritten", null, null, new[] { "quads", "calves" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("06b387c5-573b-57c1-8c1d-d257ca2ad924"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit engem Untergriff hängen und das Kinn über die Stange ziehen. Kontrolliert absenken.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Chin-ups im engen Griff", null, null, new[] { "lats" }, new[] { "biceps", "forearms", "traps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("071bc585-d275-59e3-b6a6-ce8113e64f36"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hebe die Stange mit fast gestreckten Beinen und geradem Rücken vom Boden. Senke sie kontrolliert wieder ab.", "Langhantel", "strength", false, "Beine", "Kreuzheben mit gestreckten Beinen (Langhantel)", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("0750f831-1825-5ea2-839c-34d35754f7c0"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegen, ein Bein strecken und den Fuß zum Körper ziehen lassen. Dehnung halten, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadendehnung mit Hilfe liegend", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("07b4cee3-6d08-59ae-8a14-39aae4b469de"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich mit den Händen auf einer Bank ab, Knie gebeugt, und senke den Körper durch Beugen der Ellbogen. Drücke dich wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Bankdips mit gebeugten Knien", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("08a4dbb2-ec1f-5498-9d1b-39b337b34a06"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze in der Maschine und strecke den Rücken gegen den Widerstand durch. Beuge dich kontrolliert wieder vor.", "Maschine", "strength", false, "Rücken", "Rückenstrecker (Maschine)", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("08bd4346-e111-55a0-aad5-9756cdad97d9"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Hüfte oben in der Brücke und hebe abwechselnd die Knie. Halte das Becken stabil.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Glute Bridge im Marsch", null, null, new[] { "glutes" }, new[] { "hamstrings", "quads" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -887,7 +883,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("098985a5-aa8c-51e1-82b0-2f1ffe5b3100"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Den Unterarm mit Obergriff abstützen und das Handgelenk gegen den Bandzug nach oben beugen.", "Widerstandsband", "strength", false, "Arme", "Reverse Handgelenkcurls (Widerstandsband)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("099a34e5-d892-5b59-b244-ab033a0d29cb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank einarmig im Hammergriff aus hängender Position curlen.", "Kurzhantel", "strength", false, "Arme", "Hammercurls bäuchlings einarmig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("09a45305-3cd3-5df7-85c5-177ea4d1ebf0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank sitzend die Kurzhanteln mit gestreckten Armen vor dem Körper nach oben führen und langsam absenken.", "Kurzhantel", "strength", false, "Schultern", "Schulterheben Schrägbank (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "chest", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("09deee18-710c-5b78-9198-6df6dce3686c"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Fahre auf dem Ergometer in lauftypischer Position mit gleichmäßigem Tempo.", "Ergometer", "bodyweightOnly", false, "Beine", "Ergometer-Training (Laufen)", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0a011d61-1372-5e0e-b574-55e7fc3ae906"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Am erhöhten Kabel sitzen und das Seil mit geradem Rücken zur Brust ziehen. Langsam wieder strecken.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend erhöht mit Seil (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0a32ffcb-6fea-5133-b070-a1dd0935e9a6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle die Füße weit nach außen gedreht unter die Stange und beuge die Knie tief. Drücke dich wieder hoch.", "Smith-Maschine", "strength", false, "Beine", "Sumo-Kniebeugen (Smith-Maschine)", null, null, new[] { "quads", "glutes" }, new[] { "adductors", "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0ae3703f-3d8b-5399-8520-a319e15862b7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke auf der Schrägbank einen Kabelgriff mit einem Arm nach vorn oben. Kontrolliert zurück.", "Kabelzug", "strength", false, "Brust", "Schrägbankdrücken einarmig am Kabel", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -895,7 +890,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("0bffb9fe-2b9c-53c6-a901-c8da7e6ab404"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe unter der Stange und drücke sie von der Brust über den Kopf. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Schultern", "Schulterdrücken stehend (Smith-Maschine)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0c224325-6541-512c-87da-dd2815221d53"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band hinter dem Rücken fixiert, mit Untergriff nach unten ziehen. Schulterblätter zusammenführen, kontrolliert zurück.", "Widerstandsband", "strength", false, "Rücken", "Latziehen im Untergriff am festen Punkt (Widerstandsband)", null, null, new[] { "lats" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0c26ea73-0abc-5fc1-b509-20df36122843"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich an die Maschine und hebe die Schultern gegen den Widerstand. Senke sie kontrolliert ab.", "Maschine", "strength", false, "Rücken", "Shrugs ohne Griff (Maschine)", null, null, new[] { "traps" }, new[] { "sideDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("0c4bab96-a5c1-58e1-bd9f-dc86e83e1a50"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Strecke ein Bein aus und beuge dich mit geradem Rücken nach vorn. Halte die Dehnung und wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Beinbeuger-Dehnung", null, null, new[] { "hamstrings" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0caa06d3-fd15-5a82-85ba-c1a6009b5300"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich im Liegestütz auf zwei Kettlebells und ziehe abwechselnd eine zur Hüfte. Halte den Rumpf ruhig.", "Kettlebell", "strength", false, "Rücken", "Kettlebell Renegade Row (wechselnd)", null, null, new[] { "lats" }, new[] { "traps", "abs", "obliques", "rearDelts", "biceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0cf914c8-ce6a-5d24-9ccf-1cb39f741e82"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Untergriff und drücke sie auf der Schrägbank nach oben. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Brust", "Schrägbankdrücken im Untergriff (Smith-Maschine)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("0d3d8503-3aa4-51fa-9229-233151d670d5"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leicht gebeugten Knien die Hüfte nach hinten schieben, die Kurzhanteln an den Beinen absenken und wieder aufrichten.", "Kurzhantel", "strength", false, "Beine", "Rumänisches Kreuzheben (Kurzhantel)", null, null, new[] { "glutes", "hamstrings" }, new[] { "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -927,7 +921,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("1393f790-a84e-5884-9e40-8f0149a21848"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze aufrecht und hebe die Hanteln mit leicht gebeugten Armen seitlich bis auf Schulterhöhe. Senke sie langsam wieder ab.", "Kurzhantel", "strength", false, "Schultern", "Seitheben sitzend (Kurzhantel)", null, null, new[] { "sideDelts" }, new[] { "traps", "rearDelts" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("13badcc6-e259-5ace-a1f9-7b9bdace7913"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In Rückenlage das Band um den Fuß legen und das Bein gegen den Zug nach innen rotieren.", "Widerstandsband", "strength", false, "Beine", "Hüft-Innenrotation liegend (Widerstandsband)", null, null, new[] { "glutes" }, new[] { "adductors" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("13c33508-88d6-51e5-9b09-65bc42d4dc60"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich an die Maschine und strecke die Arme gegen den Widerstand durch. Senke das Gewicht kontrolliert ab.", "Maschine", "strength", false, "Arme", "Trizepsstrecken (Maschine)", null, null, new[] { "triceps" }, new string[0], "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("13e8cdce-0e7f-52f3-bb4c-d4c0d75e165b"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Neige den Kopf seitlich und unterstütze die Dehnung mit der Hand.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Nackendehnung mit Handdruck zur Seite", null, null, new[] { "traps" }, new string[0], "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("13fdebea-af9f-5ed7-8bd0-9de5e90ea105"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Hanteln seitlich oder an den Schultern und gehe kontrolliert in die Kniebeuge. Drücke dich wieder nach oben.", "Kurzhantel", "strength", false, "Beine", "Kniebeugen (Kurzhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves", "adductors" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1453b1c2-e553-57a4-bd4b-6cdfc798b4ba"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Ausfallschritt mit dem Band unter dem vorderen Fuß das Knie beugen und wieder aufrichten.", "Widerstandsband", "strength", false, "Beine", "Einbeiniger Split Squat (Widerstandsband)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("14856af0-f43d-5c87-85d2-7bcd436f7191"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kniend am Gymnastikball abgestützt die Kurzhantel aus hängender Position zur Schulter curlen.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls kniend am Gymnastikball (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -937,21 +930,17 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("15791b06-bb3d-5a6c-b435-064d191c9337"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seil am tiefen Kabel greifen, Arme über Kopf strecken und die Ellbogen eng halten. Seil hinter dem Kopf kontrolliert absenken und wieder strecken.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken über Kopf mit Seil (Kabelzug)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("15da72d4-7165-58cb-93c9-3adff719317d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend die Kurzhantel mit den Füßen halten und die Fersen zum Gesäß ziehen.", "Kurzhantel", "strength", false, "Beine", "Beinbeuger liegend (Kurzhantel)", null, null, new[] { "hamstrings" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("15ec63d8-c462-5357-8e93-111c1e555ce4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze oder stehe unter der Stange und drücke sie von hinter dem Nacken über den Kopf. Senke sie bis auf Nackenhöhe ab.", "Smith-Maschine", "strength", false, "Schultern", "Nackendrücken (Smith-Maschine)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1603f6da-8614-572e-86ba-d6a718bddd35"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich im Stand mit leicht gebeugten Knien nach vorn und berühre mit den Händen die Zehen. Richte dich dann wieder auf.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Zehenberühren", null, null, new[] { "hamstrings" }, new[] { "lowerBack", "glutes", "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1632d284-4075-574f-9397-098e03a1f632"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Flachbank eine Kurzhantel einarmig nach oben drücken und kontrolliert absenken.", "Kurzhantel", "strength", false, "Brust", "Bankdrücken einarmig (Kurzhantel)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("167844aa-a286-5aef-bf74-b859d4992ba0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Bank die Kurzhanteln halten und die Handflächen kontrolliert von unten nach oben drehen.", "Kurzhantel", "strength", false, "Arme", "Supination liegend (Kurzhantel)", null, null, new[] { "forearms" }, new[] { "biceps", "frontDelts" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("16789e64-7bc2-5a36-a320-12249049e3e9"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife das Seil und ziehe dich mit Armen und Beinen nach oben. Kontrolliert wieder absteigen.", "Seil", "bodyweightLoaded", false, "Rücken", "Seilklettern", null, null, new[] { "lats", "biceps" }, new[] { "forearms", "traps", "abs" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("169a360d-6088-58b9-894d-c5ffcc5c096e"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, strecke die Beine nach oben und greife mit den Händen zu den Zehen. Senke kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Zehenberührung im Liegen", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("16c67167-0ab3-5eb8-be64-f010cb49504c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Schräg auf dem Gymnastikball eine Kurzhantel im Hammergriff einarmig drücken und die Körperspannung halten.", "Kurzhantel", "strength", false, "Arme", "Schrägbankdrücken Hammergriff einarmig am Gymnastikball (Kurzhantel)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1717b1f0-0b73-5d29-9971-3968875ba487"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe mit leicht gebeugten Knien und weitem Stand seitlich oder diagonal. Spanne das Gesäß dabei an.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Monster Walks", null, null, new[] { "glutes" }, new[] { "quads", "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("172e8966-317a-5000-b46c-8f24d158e5ed"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle ein Bein nach hinten erhöht auf eine Bank, die Stange auf den Schultern. Beuge das vordere Knie und richte dich wieder auf.", "Smith-Maschine", "strength", false, "Beine", "Ausfallschritte einbeinig (Smith-Maschine)", null, null, new[] { "quads" }, new[] { "glutes", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1736dc67-da91-5fba-ae5d-b2f935c3b2bf"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Wie bei der Schultermobilisation, aber ein Bein wird angehoben. Rolle mit gestreckten Armen vor dem Körper führen.", "Faszienrolle", "bodyweightOnly", false, "Brust", "Schultermobilisation sitzend einbeinig (Faszienrolle)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1740d033-7be5-5ae2-8736-adca72e377e0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Rotiere mit dem Kabelgriff in beiden Händen diagonal über den Körper nach oben. Hüfte dreht natürlich mit.", "Kabelzug", "strength", false, "Bauch", "Judo Flip am Kabel", null, null, new[] { "obliques" }, new[] { "abs", "frontDelts" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("17489630-d0c3-5eec-81e0-7eeeb95ae01a"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit weiter Handstellung absenken und dabei das Gewicht zu einem Arm verlagern, der andere bleibt gestreckt. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Archer-Liegestütze", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("174aa485-9041-5da1-8618-b1dd0a02951a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe mit der Langhantel vor den Schultern in die Kniebeuge und drücke sie beim Aufstehen direkt über den Kopf.", "Langhantel", "strength", false, "Beine", "Thruster (Langhantel)", null, null, new[] { "quads", "glutes", "frontDelts" }, new[] { "hamstrings", "triceps", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("179fb5eb-e05a-52c3-bac5-75378bd2c57a"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit engem neutralem Griff hängen und das Kinn über die Stange ziehen. Langsam absenken.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Klimmzüge im engen Parallelgriff", null, null, new[] { "lats" }, new[] { "biceps", "traps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("17d3358c-744a-5e15-ad5d-87d2379728a0"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe mit leicht nach außen gedrehten Zehen in die tiefe Hocke, Brust aufrecht. Drücke dich wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Potty Squat", null, null, new[] { "quads", "glutes" }, new string[0], "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1809bb92-6de7-52cf-b08c-b4d7a2db8849"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hebe ein gestrecktes Bein und ziehe den Fuß mit einem Band zu dir. Halte die Dehnung.", "Seil", "bodyweightOnly", false, "Beine", "Beinbeuger-Dehnung stehend mit Band", null, null, new[] { "hamstrings" }, new[] { "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("183b5d93-f87a-5e1e-9976-96c4dc48e795"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege den Oberarm auf das Scottpult und curle die Hantel nach oben. Senke sie langsam bis fast zur Streckung ab.", "Kurzhantel", "strength", false, "Arme", "Scottcurls sitzend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("187dc2c9-44bf-528a-b0cf-2d79c91e6221"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich vor das Kabel und ziehe das Seil mit hohen Ellbogen zum Gesicht.", "Kabelzug", "strength", false, "Schultern", "Rudern für die hintere Schulter kniend mit Seil (Kabelzug)", null, null, new[] { "rearDelts", "traps" }, new[] { "biceps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1892d82f-62a9-5b33-aaa5-55c2633a1496"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich an den Ringen ab, senke den Körper und drücke dich wieder nach oben.", "Körpergewicht", "bodyweightLoaded", false, "Arme", "Ringdips", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -961,23 +950,18 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("19ef0d64-d21c-5c3a-8ff3-1b227cf7d170"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen Ausfallschritt und gib die Kettlebell unter dem vorderen Bein hindurch in die andere Hand. Richte dich auf und wiederhole.", "Kettlebell", "strength", false, "Beine", "Kettlebell Ausfallschritt mit Übergabe", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "abs", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1a649018-6e19-53b4-a4d4-4a2db54dd604"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell an der Schulter, beuge die Knie und stoße sie explosiv über Kopf. Fange sie mit gebeugten Knien ab.", "Kettlebell", "strength", false, "Schultern", "Kettlebell Jerk (einarmig)", null, null, new[] { "frontDelts" }, new[] { "triceps", "quads", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1aef2e2f-9a38-561d-8927-2637936ece70"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich an parallelen Barren, winkle die Knie an und kreuze die Füße. Senke dich ab, bis die Oberarme waagerecht sind, und drücke dich hoch.", "Körpergewicht", "bodyweightLoaded", false, "Arme", "Dips (gekreuzte Beine, Impossible Dips)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1af0a5a8-d6e9-5938-8388-6b172405a066"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Arm seitlich abstützen und den Oberkörper von ihm wegdrehen. Position halten.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Dehnung für Brust und vordere Schulter", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1b391afd-6f2a-5f07-82dd-326d18da56dc"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich hin, lege einen Knöchel auf das Knie und beuge dich vor.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Gesäßdehnung im Sitzen", null, null, new[] { "glutes" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1b924dba-8f67-5060-8bc3-4613863ee043"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht stehen, ein Handtuch hinter dem Kopf halten und die Unterarme nach oben strecken. Ellbogen eng am Kopf.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Trizepsstrecken über Kopf mit Handtuch", null, null, new[] { "triceps" }, new[] { "sideDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1bc7eafd-ac8a-5f2c-88d7-0d5bc59e0472"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aus der Hocke kraftvoll nach hinten abspringen und weich landen. Kniee dabei leicht gebeugt halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Sprung rückwärts", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1c21ba6d-ee19-5771-a6f8-6d5c6c8dbbc3"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege gestreckt auf dem Rücken und hebe Oberkörper und gestreckte Beine gleichzeitig an, bis die Hände die Füße berühren. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Taschenmesser-Sit-ups", null, null, new[] { "abs" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1c799917-713f-5750-b236-ad301131a468"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit geradem Rücken vorgebeugt die Arme seitlich öffnen und kurz oben halten.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys vorgebeugt (Kurzhantel, Variante 3)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1cb670d3-a619-5bf6-8d95-9eeafe82fa39"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball sitzen, ein Bein anheben und die Kurzhanteln abwechselnd curlen.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls wechselseitig mit angehobenem Bein auf Gymnastikball (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms", "frontDelts", "abs" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1d0e493f-ad9f-5af7-a4b9-4a3fea450e5e"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend gegenüberliegenden Arm und Bein absenken, ohne den Rücken zu überstrecken. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Dead Bug", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1d36dedf-483a-5e42-89c9-8924726b4b2a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Nimm Schwung mit einem Anlauf und stoße den Medizinball dynamisch von der Brust nach vorn.", "Medizinball", "strength", false, "Brust", "Medizinball-Brustwurf mit Anlauf", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1d575e59-32ff-51e5-b6d8-d6e1d1b48a91"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Negativbank und führe die Kabelgriffe mit leicht gebeugten Armen vor der Brust zusammen.", "Kabelzug", "strength", false, "Brust", "Negativ-Fliegende am Kabel", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1d9a7135-e659-5205-b5e0-2376d13fb99e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit einer Hand abgestützt vorgebeugt die Kurzhantel mit gestrecktem Arm seitlich anheben.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys einarmig mit Abstützen (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1dabeea9-f3d3-5bf6-9570-08c4a350642c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank liegend eine Kurzhantel mit einem Arm von der Brust hochdrücken.", "Kurzhantel", "strength", false, "Brust", "Schrägbankdrücken einarmig (Kurzhantel, Variante 2)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1ddc406a-adb7-5684-b43b-b9129da8f6b1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Boden liegend das Seil greifen und die Unterarme bei fixierten Ellbogen strecken. Langsam zurückführen.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken liegend am Boden mit Seil (Kabel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1e0a6867-4bd5-5195-b59e-c20768e2485a"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf Hände und Knie und senke die Brust zum Boden. Drücke dich mit geradem Rücken wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze kniend", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1e1345db-f337-55f0-a9ab-8830fc2972d1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank die Kurzhanteln mit zueinander zeigenden Handflächen drücken, Ellbogen eng am Körper.", "Kurzhantel", "strength", false, "Arme", "Schrägbankdrücken Handflächen innen Trizeps (Kurzhantel)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1e296b82-2865-5c71-87fd-bf6064717664"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf dem Boden die Arme seitlich anheben und die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys am Boden liegend (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("1e6b56c8-295a-5687-8b30-fb0dfd4eb7cc"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit einem Fuß auf das Balance Board stellen und das Gleichgewicht mit angespanntem Rumpf halten. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Balance Board", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1ec8ebe8-8432-5c0d-99ca-df4c04b0596e"), 0.15m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe aufrecht und hebe ein gestrecktes Bein zur Seite. Senke es kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Seitliches Beinheben im Stand (gestrecktes Bein)", null, null, new[] { "glutes" }, new[] { "adductors", "hamstrings", "obliques" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1f1a6f0f-30d2-5363-a441-12c7550c614f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend Oberkörper und gestreckte Beine gleichzeitig gegen den Bandzug zusammenführen.", "Widerstandsband", "strength", false, "Bauch", "V-Ups (Widerstandsband)", null, null, new[] { "abs" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("1f2e127a-ca49-5484-8c59-50c13082a264"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in die Kniebeuge, strecke beim Aufrichten die Arme hoch und drehe den Oberkörper zur Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Kniebeuge mit Armen über Kopf und Rumpfdrehung", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "abs", "obliques" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -993,7 +977,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("20ef0140-eedc-5f6d-bbe6-ea5457b16398"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf einer geraden Stange ab und senke und hebe den Körper mit Zusatzgewicht.", "Zusatzgewicht", "bodyweightLoaded", false, "Brust", "Dips an der geraden Stange mit Zusatzgewicht", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2123976a-5884-547d-8850-ec34cf1131a8"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege mit angewinkelten Beinen und hebe nur den oberen Teil des Oberkörpers an. Senke ihn kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Halbe Sit-ups", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("21ae7fa0-4f6e-5a60-ad54-86fdacb44634"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe fest und drücke die Hanteln abwechselnd über den Kopf. Senke jeweils kontrolliert auf Schulterhöhe.", "Kurzhantel", "strength", false, "Schultern", "Schulterdrücken stehend im Wechsel (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("21bf9a52-16f0-561f-b145-ac241e4ae86f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe einen Arm quer vor den Körper und halte die Dehnung. Dann Arm wechseln.", "Körpergewicht", "bodyweightOnly", false, "Schultern", "Dehnung der hinteren Schulter", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("21c85df7-93ac-5c59-8b89-da0dd7a2c6cb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Kurzhanteln mit gestreckten Armen seitlich bis auf Schulterhöhe heben, kurz halten und langsam absenken.", "Kurzhantel", "strength", false, "Schultern", "Iron Cross (Kurzhantel)", null, null, new[] { "sideDelts" }, new[] { "frontDelts", "chest" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("21f9f748-c153-5bd1-b35c-654095c3356a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Oberarme am Scottpult ablegen und die Kurzhanteln im Hammergriff abwechselnd curlen.", "Kurzhantel", "strength", false, "Arme", "Hammercurls wechselseitig am Scottpult (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("226a1b08-25cd-5a69-8554-5448f1becb1d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Oberrücken auf dem Gymnastikball die Kurzhantel mit gestreckten Armen hinter den Kopf absenken und zurückführen.", "Kurzhantel", "strength", false, "Brust", "Überzüge am Gymnastikball (Kurzhantel)", null, null, new[] { "chest", "lats" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1002,7 +985,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("232167d6-21ce-522c-993b-cb0b7893428e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Kurzhanteln im Obergriff zur Schulter curlen und langsam absenken.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls Obergriff (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("237c03b4-1f75-5437-aa91-088bd412af51"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leichtem Kniebeugen Schwung holen und die Kurzhanteln explosiv über den Kopf drücken.", "Kurzhantel", "strength", false, "Schultern", "Push Press (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "triceps", "abs", "quads" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("245973ac-fbfa-539c-8556-23cfb62e8601"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Rücken zum tiefen Kabel den Griff mit gestreckten Armen halten und bei fixierten Ellbogen nach hinten ziehen.", "Kabelzug", "strength", false, "Arme", "Rear Drive am Kabel", null, null, new[] { "triceps" }, new[] { "rearDelts", "lats" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("245ae7d8-f667-5885-b191-5aa4bc29a9d0"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Neige den Kopf seitlich zur Schulter und halte die Dehnung. Dann Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Nackendehnung zur Seite", null, null, new[] { "traps" }, new string[0], "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("245cccef-3516-5c56-b4f6-1dae8944bfb7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank die Langhantel mit gestreckten Armen nach oben drücken und die Schulterblätter nach vorn schieben.", "Langhantel", "strength", false, "Schultern", "Schulterheben auf Schrägbank (Langhantel)", null, null, new[] { "frontDelts" }, new[] { "chest", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2468d9f0-766f-5d04-9628-db14a9f5bbed"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leichter Langhantel in die Hocke gehen und explosiv hochspringen. Weich landen.", "Langhantel", "strength", false, "Beine", "Sprungkniebeugen (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("246e69dd-8982-558c-8f8a-c46b77d416a2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze vorgebeugt und curle die SZ-Stange mit engem Griff nach oben. Senke sie langsam wieder ab.", "SZ-Stange", "strength", false, "Arme", "Konzentrationscurls sitzend, enger Griff (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1028,7 +1010,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("28f9f514-b0ad-504a-aaf6-c704b77d0653"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke auf der Negativbank beide Kabelgriffe nach vorn. Kontrolliert wieder zurückführen.", "Kabelzug", "strength", false, "Brust", "Negativbankdrücken am Kabel", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("291e717d-af78-55cd-803a-3d20e2bcf848"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Langhantel im Nacken und hebe die Fersen so weit wie möglich. Langsam wieder absenken.", "Langhantel", "strength", false, "Beine", "Wadenheben stehend (Langhantel)", null, null, new[] { "calves" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("291ea2e3-68fd-59ad-a55c-73d6f6e461c3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege unter der Stange, stelle die Füße darunter und drücke sie mit den Beinen nach oben. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Beine", "Beinpresse (Smith-Maschine)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("29474daf-df59-547d-9153-295d1bbeb0eb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt mit leicht gebeugten Ellbogen die Kurzhanteln seitlich auf Schulterhöhe heben und senken.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys vorgebeugt (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("29a0b29c-5072-5644-a0ad-5fa8af6a0bc0"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze aufrecht und hebe die gestreckten Beine kontrolliert an.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beinheben im Sitzen", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2a009312-d945-5428-89e7-017117d7c09c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Langhantel zur Stirn senken und wieder strecken.", "Langhantel", "strength", false, "Arme", "Trizepsstrecken liegend (Langhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2a12459c-a073-5090-a1eb-e677ad625fac"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Führe Kniebeugen mit der Langhantel im Nacken aus und komme explosiv wieder hoch. Der Abstieg bleibt kontrolliert.", "Langhantel", "strength", false, "Beine", "Speed Squats (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1039,7 +1020,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("2ba230a5-94eb-58e2-a49e-b324128217ef"), 0.9m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich im Handstand-Aufbau ab, bringe die Beine kontrolliert zwischen den Armen durch und presse in den Handstand.", "Körpergewicht", "bodyweightOnly", false, "Schultern", "Stalder Press", null, null, new[] { "frontDelts", "triceps" }, new[] { "abs", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2bacd962-1e77-514c-b63e-df5347ec6d1b"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf einer Bank, stütze dich hinten ab und ziehe die Knie zur Brust. Strecke die Beine kontrolliert wieder aus.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Knieheben sitzend auf der Bank", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2c6603b7-accc-52f0-ae46-c7848e6a409d"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings auf dem Ball und hebe ein Bein an. Drehe das Becken seitlich und kehre kontrolliert zurück.", "Gymnastikball", "bodyweightOnly", false, "Beine", "Einbeinige Beckenrotation in Bauchlage auf Gymnastikball", null, null, new[] { "glutes" }, new[] { "hamstrings", "abs", "obliques" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("2c997d44-e15f-569f-80ab-9ccec81d7988"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Jogge auf der Stelle, Oberkörper locker und Rumpf angespannt.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Laufen auf der Stelle (Variante 2)", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2ce198f3-79ea-5c49-b51a-ee3551deeff0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem V-Griff am hohen Kabel die Ellbogen nach hinten führen und zur oberen Brust ziehen.", "Kabelzug", "strength", false, "Rücken", "Hohes Rudern sitzend mit V-Griff (Kabel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2d42e16e-f7c7-5bcb-bfad-d39edfa2c4b0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank sitzend die Kurzhanteln mit gestreckten Armen nach oben über den Kopf heben und langsam absenken.", "Kurzhantel", "strength", false, "Schultern", "Frontheben über Kopf Schrägbank (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "traps", "triceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2d87de0d-89fd-5c55-a709-9ce94ccf1070"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Flachbank liegend einen Arm leicht gebeugt seitlich absenken und im Bogen wieder zur Brustmitte führen.", "Kurzhantel", "strength", false, "Brust", "Fliegende Flachbank einarmig (Kurzhantel)", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1048,7 +1028,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("2e150f93-bcc6-5dd6-bf36-11cacb84b1d3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Einen Unterarm auf der Bank ablegen und die Kurzhantel im Untergriff aus dem Handgelenk nach oben beugen.", "Kurzhantel", "strength", false, "Arme", "Wrist Curls über der Bank einarmig (Kurzhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2e4f1752-852f-5ed2-94f4-b00f1b8a3e55"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhantel in der Hand der Gegenseite halten und einen Ausfallschritt nach vorn ausführen.", "Kurzhantel", "strength", false, "Beine", "Ausfallschritt mit Gegenarm (Kurzhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2ee36e17-b693-5908-950b-db08576331ff"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band mit gestreckten Armen in Y-Form schräg nach oben ziehen. Schulterblätter bleiben stabil.", "Widerstandsband", "strength", false, "Schultern", "Y-Raises (Widerstandsband)", null, null, new[] { "rearDelts", "traps" }, new[] { "sideDelts" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("2eeeb603-f69a-575a-a3b9-9658af1cf279"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in einen tiefen Ausfallschritt und dehne die Hinterseite des Beins. Dann Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Läuferdehnung", null, null, new[] { "hamstrings" }, new[] { "calves", "quads" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2f06d6d0-935e-5a2b-b9ad-3476c9b92ec4"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte ein Handtuch mit einer Hand fest und ziehe dich im Stand heran. Kontrolliert zurücklassen.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern stehend einarmig (Körpergewicht, mit Handtuch)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2f137571-592d-5626-bfff-4d7848cec9bf"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle einen Fußballen auf die Platte der Beinpresse und drücke einbeinig über das Fußgelenk. Wechsle danach die Seite.", "Maschine", "strength", false, "Beine", "Wadendrücken einbeinig an der Beinpresse (Schlitten)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("2f6f9516-9aa9-596e-8564-cf1feb6b44a6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln zu den Schultern und drücke sie direkt weiter über den Kopf. Senke sie in umgekehrter Reihenfolge wieder ab.", "Kurzhantel", "strength", false, "Arme", "Curl-to-Press sitzend (Kurzhantel)", null, null, new[] { "biceps", "frontDelts" }, new[] { "sideDelts", "triceps", "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1062,13 +1041,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("30d9b51f-e91b-5bc6-a9d0-22b46515168d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend die Beine wie beim Radfahren bewegen, dabei den Ellbogen zum Gegenknie drehen, Band unter Spannung.", "Widerstandsband", "strength", false, "Bauch", "Fahrrad-Crunches (Widerstandsband)", null, null, new[] { "abs", "obliques" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("30e6f813-6f90-58d3-b1a8-04a557726c4e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff mit beiden Händen diagonal von oben nach unten ziehen und dabei den Rumpf drehen.", "Kabelzug", "strength", false, "Bauch", "Rumpfdrehen diagonal auf und ab am Kabel", null, null, new[] { "obliques" }, new[] { "abs", "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("30f1ea53-1929-561a-9def-0830257bd5f5"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege mit angewinkelten Knien auf dem Rücken und richte den Oberkörper mit aktiv gespannten Bauch auf. Senke ihn langsam ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Janda Sit-ups", null, null, new[] { "abs" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("31061a08-64c9-5846-8a2c-f3e757421d9f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegen und ein Knie zur Brust ziehen lassen. Dehnung im Gesäß halten, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Gesäßdehnung mit Hilfe liegend", null, null, new[] { "glutes" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3109a52a-3962-552b-9f69-d7fa7517e12f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich vor, greife die Stange eng und ziehe sie zum Bauch. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Rücken", "Rudern enger Griff (Smith-Maschine)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("31207497-05cf-521c-8950-3dfaa1bd6b9a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze in der Maschine und beuge den Oberkörper aus der Hüfte nach vorn. Richte dich mit geradem Rücken wieder auf.", "Maschine", "strength", false, "Beine", "Good Mornings sitzend (Maschine)", null, null, new[] { "glutes", "lowerBack" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("319469de-e42a-5e38-9d2f-9ea985dd540c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Leicht vorgebeugt stehen, V-Griff zum Bauch ziehen und die Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern stehend mit V-Griff (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("31b6d6fe-da13-5ba2-8e9b-eb9d505c1519"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank liegend das Seil hinter dem Kopf greifen und mit fixierten Oberarmen strecken.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken auf Schrägbank mit Seil (Kabel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("31fe22ef-0c3e-57e8-aa32-e65ae591d7bb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gerade Stange am hohen Kabel mit gestreckten Armen zu den Oberschenkeln drücken. Langsam wieder nach oben führen.", "Kabelzug", "strength", false, "Rücken", "Geradarm-Latziehen am Kabel", null, null, new[] { "lats" }, new[] { "triceps", "frontDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("32028ab1-6fd8-54c4-8370-1e7e8e041552"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze eine Hand an der Wand ab und lehne dich mit geradem Rücken nach vorn, bis du die Dehnung spürst.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Lat-Dehnung an der Wand (einarmig)", null, null, new[] { "lats" }, new[] { "triceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("322529f4-fd3b-5973-8bff-d14eccbd6d40"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Langhantel hinter den Kopf senken und über Ellbogenstreckung nach oben führen.", "Langhantel", "strength", false, "Arme", "Trizepsstrecken liegend hinter den Kopf (Langhantel)", null, null, new[] { "triceps" }, new[] { "sideDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("322c4722-bda4-5c85-bbfd-55fabebd2616"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball sitzen, Kabelgriff vor der Brust halten und den Oberkörper kontrolliert zur Seite drehen.", "Kabelzug", "strength", false, "Bauch", "Russian Twist am Kabel (Gymnastikball)", null, null, new[] { "obliques", "abs" }, new[] { "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("322c8a27-be66-5d8c-9186-7325c617e67c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Unterarme auf der Bank auflegen und die Langhantel im Obergriff mit den Handgelenken anheben.", "Langhantel", "strength", false, "Arme", "Handgelenkcurls im Obergriff auf Bank (Langhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1078,7 +1055,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("33074719-fc99-58a6-875a-fc479a111a3b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit Knie und Hand auf der Bank den Oberarm fixieren und die Kurzhantel nach hinten strecken.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken einarmig an der Bank (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("332aaf72-1480-5ee0-bab6-378b03804b91"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände auf einer erhöhten Fläche ab, Beine gestreckt, und senke den Körper über die Ellbogen. Drücke dich wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Body-ups (Trizeps)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("339390cd-26e0-5098-aa24-ecf334dc7d3a"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an Ringen oder Stange mit Gewicht am Gürtel, ziehe dich hoch und drücke dich über die Stange nach oben.", "Zusatzgewicht", "bodyweightLoaded", false, "Rücken", "Muscle-ups mit Zusatzgewicht", null, null, new[] { "lats" }, new[] { "biceps", "triceps", "frontDelts", "chest" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("33dabdae-e999-5810-ab51-9a6b62957ba9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bewege dich auf dem Crosstrainer in lockerem, gleichmäßigem Tempo.", "Crosstrainer", "bodyweightOnly", false, "Beine", "Crosstrainer-Training (Gehen)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("34048585-d47b-5652-ace9-0d4a472ab423"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit im Untergriff und drücke sie von der Brust hoch. Kontrolliert wieder absenken.", "Langhantel", "strength", false, "Brust", "Bankdrücken weiter Griff im Untergriff (Langhantel)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("34093302-df3e-59fa-bb68-35aacb13bbda"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze seitlich zur Maschine und ziehe einen Griff von oben zur Schulter. Führe ihn kontrolliert zurück.", "Maschine", "strength", false, "Rücken", "Latziehen weit einarmig (Maschine)", null, null, new[] { "lats" }, new[] { "biceps", "rearDelts", "traps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3416bf5b-2cf4-566b-aadc-93d10df0ff15"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die SZ-Stange eng, senke sie zur Brust und drücke sie wieder nach oben. Ellbogen bleiben nah am Körper.", "SZ-Stange", "strength", false, "Arme", "Enges Bankdrücken (SZ-Stange)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1087,7 +1063,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("35e9ea21-21ae-5491-a018-796228039559"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze den Unterarm sitzend ab, Daumen zeigt nach oben. Bewege die Hantel nur aus dem Handgelenk auf und ab.", "Kurzhantel", "strength", false, "Arme", "Handgelenkcurls neutral sitzend (Kurzhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("36487614-aaab-5367-a9f6-7275db3c2ed9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitzend vorgebeugt abwechselnd die Kurzhanteln bei fixiertem Oberarm nach hinten strecken.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks sitzend abwechselnd (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3654b352-9df9-56e6-8464-87e4ba8f7dd0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht sitzen und abwechselnd jeweils einen Griff zum Körper ziehen. Rumpf stabil halten.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend einarmig wechselseitig (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("365a3e0b-af95-5e6e-98bc-228ff2d57a53"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Hände vor dir und runde den oberen Rücken, indem du die Arme nach vorn streckst. Halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Dehnung des oberen Rückens", null, null, new[] { "traps" }, new[] { "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("36ae039b-8d24-5580-9030-ab6422aa68df"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hantel einarmig im Obergriff nach oben. Senke sie langsam wieder ab und wechsle die Seite.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls stehend einarmig (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("36f87348-fc3b-5982-b153-4ab64354f188"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Crunch den Ellbogen zum gegenüberliegenden Knie führen. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Cross Body Crunches", null, null, new[] { "obliques", "abs" }, new string[0], "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3703b2dd-b384-5723-98a8-a091a07d6a12"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege den Oberarm auf das Pult und curle den Kabelgriff im Obergriff mit einem Arm nach oben.", "Kabelzug", "strength", false, "Arme", "Reverse Scottcurls einarmig am Kabel", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1120,14 +1095,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("3dfcdf3a-521a-512c-8cec-ddd801ade784"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich für mehr Balance an einer Stepbox ab und beuge dich einbeinig mit der Hantel nach vorn. Richte dich wieder auf.", "Kurzhantel", "strength", false, "Beine", "Einbeiniges Kreuzheben mit Stepbox-Stütze (Kurzhantel)", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3e4dfd8c-4f20-558f-9854-1f75dd3ae455"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich vor und strecke den Arm am Kabel nach hinten. Oberarm bleibt fixiert.", "Kabelzug", "strength", false, "Arme", "Trizeps-Kickbacks am Kabel", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3e785d8e-b7b7-5c73-ac09-91d2d96aaf03"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich mit den Fußballen auf eine Erhöhung vor der Stange und hebe die Fersen an. Senke kontrolliert ab.", "Smith-Maschine", "strength", false, "Beine", "Wadenheben rückwärts (Smith-Maschine)", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("3e9de2a9-f77b-5461-8174-4cb3b6aa037d"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In Bauchlage das Bein anwinkeln und die Ferse zum Gesäß ziehen lassen. Dehnung halten, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Quadrizepsdehnung liegend mit Hilfe (Bauchlage)", null, null, new[] { "quads" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3ea0d22f-4b2d-58c8-8f1c-c42be0e094a4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kurzhantel mit beiden Händen und schwinge sie in einem Bogen diagonal über den Körper, mit Rumpfdrehung.", "Kurzhantel", "strength", false, "Bauch", "Spell Caster (Kurzhantel)", null, null, new[] { "abs", "obliques" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3ec9df9f-3cc6-50ef-a181-ffa2c813ccd0"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegen, Beine anheben und mit Unterstützung seitlich nach unten führen. Wechselseitig wiederholen.", "Maschine", "assisted", false, "Bauch", "Beinheben liegend mit seitlichem Wurf (unterstützt)", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("3ece3fa5-0c90-5c4f-a728-21e693724c70"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball liegend eine Kurzhantel einarmig im Bogen seitlich absenken und wieder anheben.", "Kurzhantel", "strength", false, "Brust", "Fliegende einarmig am Gymnastikball (Kurzhantel, Variante 2)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3f3e6ebb-7c85-59aa-9ab8-31449164d5e9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange eng und drücke sie im Stehen über den Kopf. Körper bleibt stabil.", "Langhantel", "strength", false, "Schultern", "Schulterdrücken stehend enger Griff (Langhantel)", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3f46a347-36d9-5f71-99dc-10b6edff3e4f"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in die Kniebeuge und springe explosiv nach oben. Lande weich und gehe direkt in die nächste Kniebeuge.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Sprung-Kniebeugen", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3f592425-e359-5c73-ba5a-252a5a1ecdeb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht stehen und den Griff mit fixiertem Ellbogen zur Körpermitte curlen. Langsam absenken.", "Kabelzug", "strength", false, "Arme", "Bizepscurls nach innen am Kabel (stehend)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("3fcf7a88-7903-592b-a1f7-fd81a514598f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Fahre auf dem Ergometer in lockerem, gleichmäßigem Tempo.", "Maschine", "bodyweightOnly", false, "Beine", "Ergometer-Training (Gehen)", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("3fdb5273-69ce-5755-8fa3-6ec748e6adb0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank eine Kurzhantel mit beiden Händen hinter dem Kopf absenken und nach oben strecken.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken Schrägbank beidarmig (Kurzhantel)", null, null, new[] { "triceps" }, new string[0], "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("401ef98c-b2cf-5a1c-98b0-78fa52565809"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel mit einer Hand seitlich vom Körper halten, Hüfte beugen und wieder aufrichten.", "Langhantel", "strength", false, "Beine", "Einarmiges seitliches Kreuzheben (Langhantel)", null, null, new[] { "glutes", "hamstrings" }, new[] { "quads", "lowerBack", "forearms" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4044b3fa-ccd6-534a-94a7-e174cd3d42f9"), 0.55m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf die Unterarme und drücke dich mit den Armen gerade nach oben.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Liegestütze auf den Unterarmen", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts", "abs" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1143,12 +1115,10 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("415ddf46-ef3e-5b88-8faa-9378b372d01f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich in der Maschine ab und strecke die Hüfte gegen den Widerstand nach hinten. Führe das Bein kontrolliert zurück.", "Maschine", "strength", false, "Beine", "Hüftstrecken (Maschine)", null, null, new[] { "glutes" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("41612b3f-b30f-54af-8d5a-2e834b2acd77"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank die Langhantel mit engem Griff zwischen Brust und Stirn senken und hochdrücken.", "Langhantel", "strength", false, "Arme", "JM-Press (Langhantel)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("41751f8e-0090-5d9e-8841-36afbdb5ce6c"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hände unter der Brust zu einer Raute formen und Liegestütze ausführen.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Diamond-Liegestütze", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("41c67b14-c995-572a-aa35-714c160fc1d9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken und hebe ein gestrecktes Bein an. Ziehe es sanft Richtung Oberkörper und halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Beinbeuger-Dehnung mit angehobenem Bein", null, null, new[] { "hamstrings" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("41e5b5a0-d92a-5f50-bed7-7d1b4a8b3ea8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe mit der Langhantel in eine Kniebeuge, springe hoch und lande in einem Ausfallschritt rückwärts.", "Langhantel", "strength", false, "Beine", "Sprung-Ausfallschritte rückwärts (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("421e073b-6058-5f29-a76b-768367bca61f"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache eine Liegestütze und strecke in der oberen Position Arm und gegenüberliegendes Bein nach vorn und hinten.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Superman-Liegestütze", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("42586217-41f3-5c31-b9da-0fc1fd87390d"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege den Oberkörper auf eine Bank und hebe die gestreckten Beine mit angespanntem Gesäß an. Kontrolliert absenken.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hüftstrecken an der Bank", null, null, new[] { "glutes", "hamstrings" }, new[] { "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4267fec7-5043-559a-9379-eb9de273733f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich sitzend vor, Oberarm am Körper. Strecke die Arme nach hinten aus und senke die Hanteln kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken vorgebeugt sitzend (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("42767ce0-c2f9-59a6-b352-3559279d0da9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf einem Stuhl und beuge dich langsam aus der Hüfte nach vorn.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Dehnung unterer Rücken im Sitzen", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("42e7a267-8499-5cf7-9ad4-3898d18cd5c0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhanteln im Obergriff halten und mit festen Handgelenken hochcurlen. Langsam absenken.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls (Kurzhantel)", null, null, new[] { "forearms", "biceps" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("42e95f40-a31f-58ef-9970-7a81da5247ed"), 0.1m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze und drücke mit dem Bein gegen den curlenden Arm als Widerstand. Führe die Hand zur Schulter.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Konzentrationscurls mit Beinwiderstand", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("42f35e10-28a9-52e5-ba4d-01c48fbb2d21"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knöchelmanschette anlegen und das Bein gestreckt nach hinten führen. Gesäß anspannen.", "Kabelzug", "strength", false, "Beine", "Hüftstrecken stehend am Kabel", null, null, new[] { "glutes" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1163,10 +1133,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("4552ed80-8ca0-5592-b502-03aa692b5a47"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln sitzend so, dass die Ellbogen leicht nach außen zeigen und der innere Bizeps arbeitet. Senke sie kontrolliert ab.", "Kurzhantel", "strength", false, "Arme", "Innere Bizepscurls sitzend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4569a8c1-6bbf-585d-9616-ac588a7c0a1d"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge die Arme im Liegestütz und kicke im Hochgehen ein Bein zur Seite.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze mit Beintritt nach außen", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "glutes", "quads", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("45777a8c-ae80-58d4-b338-564cfdb1f550"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich mit geradem Rücken vor und ziehe abwechselnd je eine Kettlebell zur Hüfte. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Rücken", "Kettlebell Rudern (wechselnd)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("45bfc535-4f3b-5929-9b21-7a8b2a2c0542"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken mit seitlich ausgestreckten Armen und senke die gestreckten Beine zu einer Seite. Halte kurz und wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Iron Cross (Dehnung)", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("45d645ca-4fad-52c3-a563-309ca0d002bc"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte das Gewicht vor der Brust oder im Nacken und beuge die Knie. Richte dich wieder auf.", "Zusatzgewicht", "bodyweightLoaded", false, "Beine", "Kniebeugen mit Zusatzgewicht", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("45e9668a-9e36-581b-a94b-e2a0c2376754"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache eine Liegestütze und ziehe beim Absenken abwechselnd ein Knie zum Ellbogen. Strecke dich wieder.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze mit Spinnenkrabbeln", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs", "obliques" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("4612efbd-125e-553f-aa21-e8515fb3d24b"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich seitlich hin und strecke den Arm weit über Kopf.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Seitliegende Dehnung am Boden", null, null, new[] { "lats", "obliques" }, new[] { "glutes" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("461eff1d-aad8-5a9e-8b8d-5ae8fb8fb498"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich hin, das Band um die Hüfte, und strecke die Hüfte kräftig nach vorn.", "Widerstandsband", "strength", false, "Beine", "Hip Thrust kniend (Widerstandsband)", null, null, new[] { "glutes" }, new[] { "hamstrings", "quads" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("46a4568a-4f95-5998-abea-55aa36dd346d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band hinter dem Rücken fixiert, mit engem Griff nach unten zur Brust ziehen. Kontrolliert zurückführen.", "Widerstandsband", "strength", false, "Rücken", "Latziehen enger Griff am festen Punkt (Widerstandsband)", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4743d013-9437-5b07-a61d-2519f311fbbc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht sitzen und den Griff mit geradem Rücken zum Bauch ziehen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend mit geradem Rücken (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1185,7 +1153,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("4a12b0b0-5a6a-5d07-8b68-b3cfb90d6e1a"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf den Rücken, ziehe die Fersen zum Gesäß und kehre kontrolliert zurück.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Inverser Beinbeuger mit Selbsthilfe", null, null, new[] { "hamstrings" }, new[] { "glutes", "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4a1dbde1-74bc-51a7-9d27-419a0df71841"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, ziehe die Knie zur Brust und hebe die Hüfte mit angespanntem Bauch vom Boden.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Bottoms-up (Hüftheben)", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4a6f75c1-f85c-5fc0-af61-ec78eef8727f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze seitlich zur Maschine und ziehe einen Griff in Schulterhöhe zum Körper. Führe ihn kontrolliert zurück.", "Maschine", "strength", false, "Rücken", "Hohes Rudern seitlich einarmig (Maschine)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("4a7ace72-906f-500a-b93a-a31c4c87b1aa"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich mit gestreckten Beinen hin und ziehe die Zehen zu dir.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadendehnung im Sitzen", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4ac4c745-5b69-5e5d-9def-575ac82c498f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kniend das Band oben fixiert und mit einer Crunch-Bewegung den Oberkörper nach unten rollen und leicht eindrehen.", "Widerstandsband", "strength", false, "Bauch", "Drehende Crunches kniend (Widerstandsband)", null, null, new[] { "abs", "obliques" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4b355c97-eb77-575d-a61c-4da33e00c52c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich mit fast gestreckten Beinen und geradem Rücken nach vorn. Die Hanteln gleiten an den Beinen, dann richte dich auf.", "Kurzhantel", "strength", false, "Beine", "Kreuzheben mit fast gestreckten Beinen (Kurzhantel)", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4b459fec-3c2a-5a2c-9a65-4e9ff32fbfca"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze in der Maschine und drücke die Griffe über Kopf. Führe sie kontrolliert zurück.", "Maschine", "strength", false, "Schultern", "Schulterdrücken (Maschine, Military Press)", null, null, new[] { "frontDelts" }, new[] { "triceps", "chest" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1194,7 +1161,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("4bbc24eb-8071-599b-b0a3-f09ea492e072"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange vor dem Körper und ziehe die Schultern gerade nach oben. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Rücken", "Shrugs (Smith-Maschine)", null, null, new[] { "traps" }, new[] { "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4c04d7a6-7060-5589-8cc0-e342967ee70c"), 0.9m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle die Fußballen auf eine Treppenstufe und hebe die Fersen an. Senke sie unter Stufenhöhe ab.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadenheben auf der Treppe", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4c1edd2c-26a5-5522-9c71-26e2b1eb6b52"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Wirf den Medizinball von der Brust gegen eine Wand und fange ihn direkt für die nächste Wiederholung.", "Medizinball", "strength", false, "Brust", "Medizinball-Brustwurf (mehrfach)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("4c43c233-a94e-58d5-87ef-15a306b6fb8e"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen tiefen Ausfallschritt, drehe den Oberkörper auf und strecke den Arm nach oben. Wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "World Greatest Stretch", null, null, new[] { "hamstrings", "glutes", "quads" }, new[] { "calves", "obliques" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4c468e5f-074f-5be1-babd-22cf051dcd13"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände eng auf Kurzhanteln und beuge die Arme kontrolliert. Drücke dich wieder hoch.", "Kurzhantel", "bodyweightOnly", false, "Arme", "Enge Liegestütze auf Kurzhanteln", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts", "abs" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4c64875e-f7bc-5671-98c8-b7d5e175dd67"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache mit der Stange auf den Schultern einen großen Ausfallschritt nach vorn und drücke dich kraftvoll zurück.", "Smith-Maschine", "strength", false, "Beine", "Ausfallschritt im Sprint (Smith-Maschine)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("4c775980-3104-590d-b59d-79c8e6826e71"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich bäuchlings auf die Maschine und hebe die Beine mit Hüftstreckung nach hinten. Senke sie kontrolliert ab.", "Maschine", "strength", false, "Beine", "Reverse Hyperextensions (Maschine)", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1215,10 +1181,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("5013a4db-78d2-5748-b324-e2e67bec9c7c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit und drücke sie im Stehen über den Kopf. Kontrolliert wieder absenken.", "Langhantel", "strength", false, "Schultern", "Schulterdrücken stehend weiter Griff (Langhantel)", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("50aa166a-c67e-53f5-8b96-056186215566"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt die Kurzhanteln im Untergriff zur Hüfte rudern und die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Rücken", "Rudern Untergriff (Kurzhantel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("50cde582-1e3c-5ee8-9045-9d57f2a0ca3e"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte dich im Rückenstütz mit angehobener Hüfte und ziehe abwechselnd ein Knie diagonal zur Gegenseite.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Bridge Mountain Climber (diagonal)", null, null, new[] { "abs", "obliques" }, new[] { "glutes", "quads", "frontDelts", "triceps" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("51932881-6834-579c-94a7-3c326b21825f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich mit einem Bein auf den Ball und schiebe die Hüfte nach vorn. Halte die Dehnung und wechsle die Seite.", "Gymnastikball", "bodyweightOnly", false, "Beine", "Hüftbeuger-Dehnung auf Gymnastikball", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("51a0a54e-2156-5f18-9949-8fd774233e0e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhanteln eng zusammen auf der Bank drücken und die Ellbogen am Körper halten.", "Kurzhantel", "strength", false, "Arme", "Enges Bankdrücken (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("52163ae1-3757-5fe3-b857-d34b610b5a43"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln im Untergriff nach oben, drehe oben die Handgelenke und senke sie im Obergriff ab.", "Kurzhantel", "strength", false, "Arme", "Zottman Curls (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5224ef1f-6c47-5aa6-ae96-974425923603"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lehne dich stehend an die Schrägbank und curle die Hantel einarmig nach oben. Senke sie kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls einarmig über Schrägbank stehend (Kurzhantel, Variante 2)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("53468c27-daa4-567a-9a16-4d159b4484fe"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Schwinge die Kettlebell aus der Hängeposition so zur Schulter, dass sie umgekehrt steht. Halte sie stabil und senke sie wieder ab.", "Kettlebell", "strength", false, "Arme", "Kettlebell Bottoms-up Clean (aus der Hängeposition)", null, null, new[] { "forearms", "traps" }, new[] { "glutes", "hamstrings", "frontDelts", "biceps" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5348b1e5-39fb-5e07-a052-2bff58611635"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Band stehend die Hände auf Schulterhöhe und das Band über den Kopf nach oben drücken.", "Widerstandsband", "strength", false, "Schultern", "Schulterdrücken (Widerstandsband)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5385a250-12e4-5f1a-b4d9-bb3cc14ea309"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Stange tief auf den hinteren Schultern ab und beuge die Knie mit leicht nach vorn geneigtem Oberkörper. Richte dich auf.", "Smith-Maschine", "strength", false, "Beine", "Kniebeugen tief im Nacken (Smith-Maschine)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "lowerBack", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1232,9 +1196,7 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("5531b7a1-9e83-5f70-96d8-774d86fa9786"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend die Langhantel auf der Hüfte halten und das Becken nach oben strecken.", "Langhantel", "strength", false, "Beine", "Glute Bridge (Langhantel)", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("55a7cd8f-f151-5759-a8bb-aaa6e573c5d7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Führe auf der Negativbank einen Kabelgriff mit leicht gebeugtem Arm vor die Brust.", "Kabelzug", "strength", false, "Brust", "Negativ-Fliegende einarmig am Kabel", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("55d30e34-a41e-56b5-a5d9-6a27837ec2e7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank einarmig im Obergriff aus hängender Position curlen.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls Spider einarmig (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("55e49857-464b-5402-b93e-c2ba8be0c5a9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Verschränke die Hände hinter dem Kopf und führe die Ellbogen weit nach hinten. Halte die Dehnung kurz.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Brustdehnung hinter dem Kopf", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("56415a2c-fe6d-5f15-a357-5869992dc487"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich bäuchlings auf eine Bank, Hüfte am Rand, Füße fixiert. Senke den Oberkörper ab und richte ihn bis zur Waagerechten auf.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Hyperextensions auf der Bank", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5687656d-d506-55fd-aead-d779e551b276"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Unterarme auf die Oberschenkel und lasse die Hantel im Obergriff nach unten sinken. Hebe sie mit den Handgelenken wieder an.", "Langhantel", "strength", false, "Arme", "Handgelenkcurls im Obergriff (Langhantel) (Variante 2)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("56b3794a-1221-5714-b378-5678d0fef458"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kabel beidhändig auf Kopfhöhe greifen und die Griffe durch Beugen der Ellbogen zum Kopf ziehen. Langsam strecken.", "Kabelzug", "strength", false, "Arme", "Bizepscurls über Kopf am Kabel", null, null, new[] { "biceps" }, new[] { "forearms", "frontDelts" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("56cde342-cccf-5c5c-a282-94e5209c9433"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Schlingen, lehne dich mit geradem Körper zurück und ziehe die Brust zu den Händen. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern mit Körpergewicht (Schlingentrainer)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("56f646f7-7ae1-5f05-a7cf-46304c362ce1"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hängend die Knie anziehen und die Beine dann kraftvoll nach unten schwingen. Kontrolliert wiederholen.", "Maschine", "assisted", false, "Bauch", "Kniheben hängend mit Wurf nach unten (Maschine, unterstützt)", null, null, new[] { "abs" }, new[] { "lowerBack", "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1248,21 +1210,16 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("59f729d5-2131-5210-a9b1-4149b995d323"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Untergriff und ziehe sie zur Brust. Kontrolliert zurückführen.", "Maschine", "strength", false, "Rücken", "Latziehen im Untergriff (Maschine)", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5a1bd1a4-b770-5672-9ba1-1e810cce6807"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell an der Schulter und gib mit einer kurzen Kniebeuge Schwung. Drücke sie über Kopf und senke sie ab.", "Kettlebell", "strength", false, "Schultern", "Kettlebell Push Press (einarmig)", null, null, new[] { "frontDelts" }, new[] { "triceps", "quads", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5a7a0079-18cf-50ae-b6fc-f735a6299b00"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Kurzhanteln aus hängender Position zu den Schultern curlen.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls auf dem Rücken liegend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5a838903-ef87-553b-97b4-b2294345c34f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Rolle die Rolle im Sitzen mit gestreckten Armen vor dem Körper und schiebe die Schultern bewusst nach unten.", "Faszienrolle", "bodyweightOnly", false, "Brust", "Schultermobilisation sitzend (Faszienrolle)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5aad112d-06be-54af-a36e-e2030e7342bd"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Flachbank die Kurzhanteln im Untergriff drücken, die Ellbogen bleiben eng am Körper.", "Kurzhantel", "strength", false, "Brust", "Bankdrücken Untergriff (Kurzhantel)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5aadbfc8-0fb2-50f7-bc46-d098cb935f3c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Flachbank, die Arme mit leicht gebeugten Ellbogen über der Brust. Senke die Hanteln in weitem Bogen zur Seite und führe sie wieder zusammen.", "Kurzhantel", "strength", false, "Brust", "Fliegende (Kurzhantel, Variante 2)", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5ad055dd-ec00-5ad3-a132-f83b7e0aed74"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Schlingen, lehne dich zurück und ziehe den Körper zu den Händen. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern in Schlingen", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5b1d7143-d7a6-554e-9c01-9fc77431e8f7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend eine Kurzhantel einarmig über dem Kopf absenken und den Ellbogen wieder strecken.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken liegend einarmig (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5b6e8f4a-39f3-51ee-8e81-d110c1dbdf5d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hebe die SZ-Stange auf Schulterhöhe und drücke sie mit gestreckten Armen über den Kopf. Senke sie kontrolliert ab.", "SZ-Stange", "strength", false, "Schultern", "Anti-Gravity-Press (SZ-Stange)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5ba94ad7-a93e-5adb-8ec3-8c97cb8c186b"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, Knie gebeugt, und lasse die Beine kontrolliert zu einer Seite sinken. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Liegende Rumpfdrehung mit gebeugten Knien", null, null, new[] { "obliques" }, new[] { "glutes" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5bc17776-48cf-54ae-afdf-f40011bdbdaa"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lehne dich bei der Kniebeuge weit zurück, die Knie schieben nach vorn. Halte Gewicht vor der Brust.", "Zusatzgewicht", "bodyweightLoaded", false, "Beine", "Sissy Squats mit Zusatzgewicht", null, null, new[] { "quads" }, new[] { "glutes", "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5bd1c077-276b-56a1-8f8e-1836f99b04cc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe mit gestreckten Armen am Kabel und hebe den Griff bis auf Schulterhöhe. Langsam absenken.", "Kabelzug", "strength", false, "Schultern", "Vorheben am Kabel", null, null, new[] { "frontDelts" }, new[] { "triceps", "forearms" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5be3aa26-f188-5560-8368-e395b5fcaa56"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel im Nacken halten, seitlich ausschreiten, das Knie beugen und zurückdrücken.", "Langhantel", "strength", false, "Beine", "Seitliche Ausfallschritte (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "adductors", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5c029523-3df5-51e5-89f1-ac0d7c73e121"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Langhantel hinter den Kopf senken und strecken.", "Langhantel", "strength", false, "Arme", "Trizepsstrecken liegend (Langhantel, Variante 2)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5c118c29-417f-519c-8c74-27bbaede282f"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt mit Stütz auf den Händen auf die Zehenspitzen heben. Langsam absenken.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Donkey Calf Raises", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5c4c3381-a74e-5506-a907-ba563f1fc5a7"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich im Stand mit einem Arm eng zum Körper heran, Schulterblätter angespannt. Kontrolliert zurücklassen.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern stehend einarmig enger Griff (Körpergewicht)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5c87b91b-f76a-5c95-9e96-c2a98047c9ec"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf den Händen ab und hebe die gestreckten Beine waagerecht vom Boden. Halte die Position.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "L-Sit am Boden", null, null, new[] { "abs" }, new[] { "quads", "triceps", "frontDelts" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("5cdf5c05-d5ef-5467-8485-abb16c66bdd3"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich seitlich auf die Rolle und dehne Hüfte und Flanke.", "Faszienrolle", "bodyweightOnly", false, "Rücken", "Hüft- und Latdehnung (Faszienrolle)", null, null, new[] { "lats", "glutes" }, new[] { "hamstrings", "quads" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5cf90c4a-ccc2-5f8c-9b43-df3cc5f6a927"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände weiter als schulterbreit und mache Liegestütze. Der Körper bleibt gerade.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze weiter Griff", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5d7c7054-291d-5500-9aea-1e199cd9bf4d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe den Griff dicht am Körper nach oben, die Ellbogen gehen nach hinten. Kontrolliert absenken.", "Kabelzug", "strength", false, "Arme", "Drag Curls am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("5df59eb4-1563-54cb-844a-0b14733dc39b"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte den Unterarmstütz und drehe die Hüfte abwechselnd zur Seite. Spanne den Rumpf dabei an.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Unterarmstütz mit Rotation", null, null, new[] { "abs", "obliques" }, new[] { "frontDelts" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1288,7 +1245,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("623645f0-2258-5ceb-8cd4-55176538bd5d"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an der Stange und hebe die gestreckten Beine zusammen bis zur Stange an, sodass der Körper ein Pike bildet. Senke sie langsam ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Pike-Beinheben hängend", null, null, new[] { "abs" }, new[] { "forearms", "frontDelts" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("624cfcc2-a385-53c4-ac0f-ce5c33502ba1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich hin, Band um die Knie, und drücke die Knie nach außen.", "Widerstandsband", "strength", false, "Beine", "Hüftabduktion sitzend (Widerstandsband)", null, null, new[] { "glutes" }, new string[0], "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6274791d-f0ca-562b-9c27-6cc9e7ba6c87"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seitlich zum Bandanker stehen, das Band vor der Brust nach vorn drücken und gegen die Drehung halten.", "Widerstandsband", "strength", false, "Bauch", "Pallof Press horizontal (Widerstandsband)", null, null, new[] { "abs", "obliques" }, new[] { "glutes" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("62c47c9b-c61a-5f2d-8348-6c14f4e5e4bc"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf den Rücken, lege das Seil um den Fuß und ziehe das gestreckte Bein zu dir.", "Seil", "bodyweightOnly", false, "Beine", "Liegende Zehenfass-Dehnung mit Seil", null, null, new[] { "hamstrings" }, new[] { "calves", "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6304a164-4c12-54ea-b581-961d62283271"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze an der Maschine und ziehe die engen Griffe zum Körper. Führe sie kontrolliert zurück.", "Maschine", "strength", false, "Rücken", "Rudern sitzend, enger Griff (Maschine)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6333d8d3-e29b-5331-9b2c-4aff577169a3"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf den Rücken und ziehe die Knie mit dem Becken zur Brust. Kontrolliert absenken.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Reverse Crunches", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("637d431e-c523-500d-b10f-3ddb10a17f1d"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache Liegestütze mit seitlicher Gewichtsverlagerung.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Seitliche Liegestütze", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts", "obliques" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1304,7 +1260,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("66017b2a-2346-56e8-8714-77aaec8d644b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Boden mit je einer Kettlebell und drücke sie abwechselnd nach oben. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Brust", "Kettlebell Bodendrücken (wechselnd)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("66092cf6-1888-5471-8cf6-6d460c5aa8fc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball sitzend den Ellbogen an den Oberschenkel legen und die Kurzhantel zur Schulter curlen.", "Kurzhantel", "strength", false, "Arme", "Konzentrationscurls am Gymnastikball einarmig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("662ce86d-99f4-5d84-ba0d-6023c8bfb96c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Stange aus dem vollen Hang zur Brust und lasse sie kontrolliert ganz nach oben.", "Kabelzug", "strength", false, "Rücken", "Latziehen mit vollem Bewegungsumfang (Kabelzug)", null, null, new[] { "lats" }, new[] { "biceps", "traps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("663390c1-3763-59d7-9f6b-3b6d0f1ab4d9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kreise die Handgelenke langsam in beide Richtungen.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Handgelenkkreisen", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("666006ec-7de6-5a55-9cd9-09da98cb8e87"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band hinter dem Rücken fixiert, einen Arm nach vorn drücken und dabei den Oberkörper leicht eindrehen.", "Widerstandsband", "strength", false, "Brust", "Einarmiges Brustdrücken mit Drehung (Widerstandsband)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("66b61ea4-a384-5c1d-aefa-9e0e2e5d434f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell(s) vor der Brust und beuge die Knie bis mindestens parallel. Drücke dich wieder hoch.", "Kettlebell", "strength", false, "Beine", "Frontkniebeugen (Kettlebell)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "abs", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("66d48f83-f586-56ec-b76a-a9e709e57eb1"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Verschränke die Arme vor der Brust und komm kontrolliert zum Sitzen hoch.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Sit-ups mit Armen auf der Brust", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1328,14 +1283,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("6a60ef17-8e58-5140-98dc-1b84bd0d4b22"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen Ausfallschritt und schwinge das Gewicht dabei diagonal über den Körper. Wechsle die Seite.", "Zusatzgewicht", "strength", false, "Beine", "Ausfallschritte mit Schwung (Zusatzgewicht)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6a6a5e1b-2d5b-5526-9cec-a42c72f66c45"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich mit der Langhantel im Nacken hin und springe explosiv in den Stand. Lande weich und gehe zurück ins Knien.", "Langhantel", "strength", false, "Beine", "Sprung-Kniebeugen kniend (Langhantel)", null, null, new[] { "glutes", "quads" }, new[] { "hamstrings", "calves" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6a7da0be-646a-566a-9bcf-d7bf9d382f39"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dir Gewicht auf den Schoß, stütze die Hände auf einer Bank ab und senke und hebe den Körper über die Ellbogen.", "Zusatzgewicht", "bodyweightLoaded", false, "Arme", "Dips an der Bank mit Zusatzgewicht", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6a843963-610a-5230-8b8d-b7370932b060"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Arm auf dem Gymnastikball ablegen und die Brust durch Abrollen zur Seite dehnen. Position halten.", "Gymnastikball", "bodyweightOnly", false, "Brust", "Brustdehnung am Gymnastikball", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6ad6bc57-0d44-53e0-b481-7ac0ecc52ea1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Flachbank die Kurzhanteln mit zueinander zeigenden Handflächen nach oben drücken, Ellbogen nah am Körper.", "Kurzhantel", "strength", false, "Arme", "Bankdrücken neutraler Griff (Kurzhantel)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6af628de-64c2-590f-9d40-9f4574409053"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich hin, halte das Gewicht und schwinge es beim Aufstehen und Schritt nach oben.", "Zusatzgewicht", "strength", false, "Schultern", "Kniender Schritt mit Schwung (Zusatzgewicht)", null, null, new[] { "frontDelts" }, new[] { "triceps", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6b435715-3247-55a0-922f-c274b818049f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Arm Blaster die Oberarme fixieren und die Langhantel streng zur Schulter beugen.", "Langhantel", "strength", false, "Arme", "Bizepscurls mit Arm Blaster (Langhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6b4d29db-86cf-5bdc-a458-1fb377421384"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe auf Händen und Füßen mit knapp über dem Boden gehaltenen Knien vorwärts. Halte den Rücken gerade und den Rumpf fest.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Bärenkrabbeln", null, null, new[] { "abs", "quads", "frontDelts" }, new[] { "triceps" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6b62c2b9-06dc-568e-b809-440bf2fbb52d"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte dich im Maltesen-Stütz mit gegrätschten Beinen horizontal und gestreckten Armen. Spanne den ganzen Körper stark an.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Straddle Maltese", null, null, new[] { "abs", "frontDelts" }, new[] { "chest", "triceps" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6b93ca87-d9a6-500c-8089-c9fbe51a9c6e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Kettlebell einarmig über Kopf und neige dich dabei leicht zur Gegenseite. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Schultern", "Kettlebell Military Press zur Seite (einarmig)", null, null, new[] { "frontDelts" }, new[] { "triceps", "sideDelts", "obliques" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6b94557d-d6cc-5135-94a8-c9db392eb70e"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Krebsgang-Stütz ein Bein anheben und mit der Gegenhand die Zehen berühren. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Crab Twist mit Zehenberührung", null, null, new[] { "abs", "obliques" }, new[] { "frontDelts", "triceps" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6bcf2d84-b367-5ff2-ad75-c147b0733345"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Oberarme auf das Scottpult und curle die SZ-Stange mit engem Griff nach oben. Senke sie langsam ab.", "SZ-Stange", "strength", false, "Arme", "Scottcurls enger Griff (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6bd22ae0-37b5-5801-8f3d-4c163dbac637"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend das gestreckte Bein gegen den Bandzug anheben und kontrolliert absenken.", "Widerstandsband", "strength", false, "Bauch", "Beinheben liegend gestreckt (Widerstandsband)", null, null, new[] { "abs" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6bd3e290-0f2f-53c5-b2cb-47143987423e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank die Kurzhanteln hängen lassen und die Schultern nach oben ziehen.", "Kurzhantel", "strength", false, "Rücken", "Shrugs Schrägbank (Kurzhantel)", null, null, new[] { "traps" }, new[] { "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1343,7 +1295,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("6c04ee59-4a61-57be-b486-572f95ffe767"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände auf eine stabile Box und senke die Brust zur Kante ab. Drücke dich mit geradem Körper wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze auf Box", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6c180e51-f322-5285-863f-b687d79be220"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände hinter dir auf dem Ball ab und senke den Körper durch Beugen der Ellbogen. Drücke dich wieder hoch.", "Gymnastikball", "bodyweightOnly", false, "Arme", "Dips auf Gymnastikball", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6c21b6dd-0e81-5866-8e51-469432a4066e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Fersen mit gestreckten Beinen in der Maschine nach oben ab und hebe die Fersen. Senke sie kontrolliert wieder.", "Maschine", "strength", false, "Beine", "Wadenpresse (Maschine)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6c280583-d8e6-58e7-b2bd-e016626b84ef"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hände gegen die Wand stützen, Ferse am Boden lassen und die Hüfte zur Wand schieben. Position halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadendehnung mit Druck gegen die Wand", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6c37919e-7acc-5e1c-ae32-746a44fbc964"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Kurzhantel im Obergriff einarmig hinter den Kopf absenken und strecken.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken liegend einarmig Obergriff (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6c936cde-9cab-5ce2-817a-1e4fc67139da"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Oberarme auf dem Scottpult ablegen und den Kabelgriff durch Beugen der Ellbogen hochcurlen. Langsam absenken.", "Kabelzug", "strength", false, "Arme", "Scottcurls am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6cb2357f-a358-5063-ab72-d5e3b72cfd9c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich vorgebeugt ab und hebe mit dem Gewicht auf dem Becken die Fersen. Senke sie kontrolliert wieder.", "Maschine", "strength", false, "Beine", "Wadenheben Donkey (Maschine)", null, null, new[] { "calves" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1353,16 +1304,12 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("6d35df01-776a-58bf-900e-e938be3ef47b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze stabil auf dem Gymnastikball und hebe abwechselnd je eine Hantel zur Schulter. Senke sie kontrolliert ab.", "Gymnastikball", "strength", false, "Arme", "Wechselseitiges Armheben sitzend auf Gymnastikball (Kurzhantel)", null, null, new[] { "biceps", "frontDelts" }, new[] { "forearms", "abs" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6d6899e7-82f0-5a1d-872f-e1f52dafe394"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank die Kurzhanteln zur Hüfte rudern und die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Rücken", "Rudern Schrägbank (Kurzhantel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6e0a8920-fe7c-5f84-bd83-079e0eb9bb09"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Am Scottbock die Kurzhantel im Untergriff heben und im Obergriff langsam absenken.", "Kurzhantel", "strength", false, "Arme", "Zottman-Curls am Scottbock einarmig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6e36860c-876b-5ee2-8979-2e0d22485f2f"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe aus dem Ausfallschritt und wechsle in der Luft die Beine.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Scherensprünge", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6e399e83-4558-5884-9727-bc0beaebd9ea"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Kabelgriffe abwechselnd über den Kopf. Halte den Rumpf stabil.", "Kabelzug", "strength", false, "Schultern", "Schulterdrücken im Wechsel am Kabel", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6e3ba3cf-2ac8-5094-96d1-5d2e7faff2e4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Negativbank die Langhantel mit engem Griff zur Stirn senken und über Ellbogenstreckung hochdrücken.", "Langhantel", "strength", false, "Arme", "Stirndrücken eng auf Negativbank (Langhantel)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6e42175a-6eb6-5f56-9f82-6683dc610f9c"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an der Stange, hebe die gestreckten Beine an und drehe sie zur Seite. Senke sie ab und wiederhole zur anderen Seite.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beinheben hängend mit Rumpfdrehung (gestreckte Beine)", null, null, new[] { "obliques", "abs" }, new[] { "forearms" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6eac014e-fdf0-54c9-9dfb-5e1a41ab86ee"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle ein Bein nach hinten, Ferse am Boden, und beuge das vordere Knie. Halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadendehnung stehend", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6ed2e2fb-79c4-5b98-a041-7cb9d662556a"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Verschränke die Hände mit gedrehten Handflächen und führe sie im Kreis zu den Zehen. Bewege dich kontrolliert.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Kreisendes Zehenberühren mit umgekehrt verschränkten Händen", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack", "obliques" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6eeb3a9a-4430-5d8f-853b-4a5fc38361fb"), 0.2m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich seitlich hin und hebe das untere Bein gestreckt nach oben.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hüftadduktion im Seitliegen", null, null, new[] { "adductors" }, new string[0], "Adduktoren", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6f106cdf-9059-52e4-b602-9e512e668ce1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit Drehbewegung des Oberkörpers abwechselnd rechts und links wie beim Paddeln zum Körper ziehen.", "Kabelzug", "strength", false, "Rücken", "Kayak Rows am Kabel (Thibaudeau)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts", "obliques" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6f46ebbb-01ff-59f3-b6b8-3a2a27931b64"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit den Füßen auf der Bank die Langhantel auf der Hüfte halten und das Becken nach oben drücken.", "Langhantel", "strength", false, "Beine", "Glute Bridge beidbeinig mit Füßen auf Bank (Langhantel)", null, null, new[] { "glutes" }, new[] { "hamstrings", "abs" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("6f582896-3410-5561-8d38-100e078eacea"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Stand die Arme seitlich strecken, den Oberkörper beugen und im Kreis zu den Zehen führen. Rumpf stabil halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Zehenberühren im Kreis mit gestreckten Armen", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6f5c2a01-8d2b-5c53-ad78-73e5132ea254"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht stehend eine Kurzhantel einarmig zur Schulter curlen und kontrolliert absenken.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls stehend einarmig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6f9f7bbd-40bc-5892-8d7f-0857a623ab49"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte dich an einem stabilen Gerät und ziehe dich aus der Kniebeuge zum Gerät. Schulterblätter zusammenführen.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern in der Hocke (Körpergewicht)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("6fca31f2-ddc6-59dc-9088-bb3170a6f017"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Oberarme auf das Polster und beuge die Arme im Obergriff. Senke sie kontrolliert ab.", "Maschine", "strength", false, "Arme", "Scottcurls im Obergriff (Maschine)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1387,8 +1334,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("73a61d39-1f31-5817-a31b-b9d8377e0c89"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel im Nacken halten, bis zur Bank in die Hocke gehen und wieder aufrichten.", "Langhantel", "strength", false, "Beine", "Kniebeugen auf Bank (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "adductors" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("73b04c86-bf43-5901-9372-3600c91667f0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Hanteln mit neutralem Griff und curle sie sitzend zu den Schultern. Senke sie langsam wieder ab.", "Kurzhantel", "strength", false, "Arme", "Hammercurls sitzend (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("743486c1-366f-5e2b-8228-589e66749201"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände mit den Fingern zu den Füßen auf eine Erhöhung. Senke die Brust ab und drücke dich wieder hoch.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze erhöht mit umgekehrtem Griff", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("745accf4-a376-5e8a-a3cb-6b5d71effe0a"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf der Rolle und dehne die Hüfte durch Verlagerung des Körpergewichts.", "Faszienrolle", "bodyweightOnly", false, "Beine", "Hüftdehnung (Faszienrolle)", null, null, new[] { "glutes" }, new[] { "hamstrings", "quads" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7491809d-efcd-54d6-9b32-cb4bbbb0e134"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf die Seite, ziehe die Ferse des oberen Beins zum Gesäß und halte die Dehnung. Dann Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Quadrizeps-Dehnung im Seitliegen", null, null, new[] { "quads" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("749fdece-64d1-589f-ab3a-6b845c24be54"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze mit der Langhantel vor der Brust und hebe die Beine abwechselnd an. Oberkörper bleibt aufrecht.", "Langhantel", "strength", false, "Bauch", "Beinheben sitzend im Wechsel (Langhantel)", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("74beb17c-aabf-5cf0-accf-cbbe3aea0e41"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache Liegestütze mit Zusatzgewicht auf dem Rücken. Lasse dich kontrolliert tief absinken.", "Zusatzgewicht", "bodyweightLoaded", false, "Brust", "Drop-Liegestütze mit Zusatzgewicht", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("75284db3-3e25-5f80-9174-a4e26e88ee95"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In die Kniebeuge gehen und beim Aufstehen die Kurzhanteln hochcurlen.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls mit Kniebeuge (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms", "quads", "glutes" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1400,13 +1345,10 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("761da6da-f188-5fa9-8092-872b632e666c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Eine Kurzhantel eng am Körper bis zur Brust hochziehen, die Ellbogen führen die Bewegung.", "Kurzhantel", "strength", false, "Schultern", "Aufrechtes Rudern einarmig (Kurzhantel)", null, null, new[] { "sideDelts" }, new[] { "traps", "biceps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7624269c-38d6-5d31-b2f5-eae327145eb9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Hantel mit Handfläche nach oben auf dem Oberschenkel und hebe die Ferse einbeinig an. Senke sie langsam ab.", "Kurzhantel", "strength", false, "Beine", "Wadenheben sitzend einbeinig, Griff Handfläche oben (Kurzhantel)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("764d20a3-e68b-52dc-8e08-6193b6dcf258"), 0.65m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Füße auf eine Bank, hänge dich unter eine Stange und ziehe die Brust heran. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern mit Körpergewicht (Füße auf Bank)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("76c26ebc-4b64-5538-99b9-bea83d33498a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank mit hängenden Armen die Kurzhanteln zu den Schultern curlen und langsam absenken.", "Kurzhantel", "strength", false, "Arme", "Schrägbank-Curls Kurzhantel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("76e95d37-5531-5091-9b6a-b143bff4067c"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Jogge auf der Stelle mit hohen Knien und leichtem Fußaufsatz.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Laufen auf der Stelle", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("770267d2-29c0-520c-956f-3e16e681deaf"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Langhantel im Nacken, steige auf eine Erhöhung und strecke Knie und Hüfte. Kontrolliert wieder hinabsteigen.", "Langhantel", "strength", false, "Beine", "Step-ups (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("77156a55-aad1-51dd-9047-5232f2751a34"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Eine Kurzhantel einarmig von der Schulter über den Kopf drücken und kontrolliert absenken.", "Kurzhantel", "strength", false, "Schultern", "Schulterdrücken einarmig (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "triceps", "sideDelts", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("77436537-47fe-5450-8675-ce71c3132493"), 0.8m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich mit Zusatzgewicht ab, senke den Körper über die Ellbogen und drücke dich wieder hoch.", "Zusatzgewicht", "bodyweightLoaded", false, "Arme", "Trizepsdips mit Zusatzgewicht", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("777152c0-6a69-5cc1-92d1-74b772cfd288"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Kurzhantel im Untergriff einarmig absenken und den Arm wieder strecken.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken liegend einarmig Untergriff (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "forearms" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("77735f96-0fba-5e28-9ee2-fed09098a97a"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Rolle mit einem Arm und lehne dich zur Seite, um die Flanke zu dehnen.", "Faszienrolle", "bodyweightOnly", false, "Rücken", "Seitliche Lat-Dehnung (Faszienrolle)", null, null, new[] { "lats" }, new[] { "triceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("77a79ebd-270b-53a4-a853-0a67cbfbd084"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leicht zurückgelehntem Oberkörper sitzen, den Medizinball vor der Brust halten und den Rumpf abwechselnd zu beiden Seiten drehen.", "Medizinball", "strength", false, "Bauch", "Russian Twist (Medizinball)", null, null, new[] { "obliques" }, new[] { "abs", "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("77aec52e-3984-54cf-ae65-ebf3857a6f14"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Obergriff etwas weiter als schulterbreit und ziehe das Kinn darüber. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Klimmzüge im weiten Obergriff (Gorilla Chin)", null, null, new[] { "lats" }, new[] { "biceps", "forearms", "abs" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("77ffa9f8-ebb4-5424-bcd2-2950cd50d108"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe unter der Stange und drücke sie von hinter dem Nacken über den Kopf. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Schultern", "Nackendrücken stehend (Smith-Maschine)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1420,7 +1362,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("78f4e365-d438-524a-b877-ad79511d6842"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt die Langhantel mit einem Arm zur Hüfte ziehen und kontrolliert absenken.", "Langhantel", "strength", false, "Rücken", "Einarmiges Langhantelrudern vorgebeugt", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("791a207f-710f-5cda-b6b6-ad54fb378e32"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände auf einer Erhöhung ab und beuge die Ellbogen, indem du die Stirn nach vorn senkst. Strecke die Arme.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Trizepsdrücken (Körpergewicht)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("795ca4ad-05ca-5cd0-865e-27c2f9214582"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit geradem Rücken vorgebeugt beide Kurzhanteln zum Bauch ziehen. Schulterblätter zusammenführen.", "Kurzhantel", "strength", false, "Rücken", "Vorgebeugtes Rudern (Kurzhantel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("79658a5d-eb13-53a7-b544-d6277a47e0fe"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe aufrecht und kippe das Becken abwechselnd nach vorn und hinten. Bewege dich langsam.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beckenkippen stehend", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7981501e-88d8-5f65-9b2f-340d096e9cdb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze den Oberarm über der Schrägbank ab und curle die Hantel nach oben. Senke sie langsam ab, dann Seite wechseln.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls einarmig über Schrägbank stehend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("79a869b9-aaf7-5596-9010-972d70d3a130"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die SZ-Stange sitzend über dem Kopf, senke sie hinter den Kopf und strecke die Arme wieder aus.", "SZ-Stange", "strength", false, "Arme", "Trizepsstrecken sitzend (SZ-Stange)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7a38eee1-e04e-5af7-9d1e-f231b6934564"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze an der Maschine und drücke die Griffe nach unten, bis die Arme gestreckt sind. Führe sie kontrolliert zurück.", "Maschine", "strength", false, "Arme", "Trizepsdips (Maschine, Obergriff)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1428,12 +1369,10 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("7ad4f95e-b10a-54e6-a90c-0e2aaeb4c4a3"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe mit dem Rollrad vor den Füßen und rolle gebeugt nach vorn. Ziehe dich mit dem Bauch zurück.", "Bauchroller", "bodyweightOnly", false, "Bauch", "Bauchroller stehend", null, null, new[] { "abs" }, new[] { "lowerBack", "frontDelts", "lats" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7ae25a8d-d0c2-58cb-b193-2063b35d1425"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Untergriff, beuge dich vor und ziehe sie zum Bauch. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Rücken", "Rudern vorgebeugt im Untergriff (Smith-Maschine)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7ae5f61f-372f-59a2-860c-4b2e7980ca3c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Rücken zum hohen Kabel das Seil hinter dem Kopf greifen und nach vorn oben strecken. Ellbogen fixieren.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken über Kopf am hohen Kabel (Seil)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7b3606fd-5d0c-5be3-b2ea-4b839cd23326"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in die Hocke und springe explosiv mit gestreckten Armen und Beinen zum Stern. Lande weich.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hampelmann (Star Jump)", null, null, new[] { "quads", "calves" }, new[] { "glutes", "hamstrings", "sideDelts" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7b40adfe-e507-578b-8ed9-4922a025181c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Stange über dem Kopf, senke sie hinter den Kopf und strecke die Arme wieder durch.", "Langhantel", "strength", false, "Arme", "Trizepsstrecken über Kopf stehend (Langhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7b4a3234-4681-501b-9035-6808161bd84f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Hanteln stehend mit zueinander zeigenden Handflächen über den Kopf. Senke sie kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Schultern", "Schulterdrücken stehend, neutraler Griff (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "triceps", "chest" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7b51940a-abf7-5c75-a002-9c69e3757baa"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Klemme den Ball zwischen Rücken und Wand und hebe mit Hanteln die Fersen an. Senke sie langsam wieder ab.", "Kurzhantel", "strength", false, "Beine", "Wadenheben an der Wand mit Gymnastikball (Kurzhantel)", null, null, new[] { "calves" }, new[] { "hamstrings", "quads" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7bcc00fa-f0d5-5ba0-a7c2-aa1175ad8394"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange eng und drücke sie auf der Negativbank nach oben. Die Ellbogen bleiben nah am Körper.", "Smith-Maschine", "strength", false, "Arme", "Enges Negativbankdrücken (Smith-Maschine)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7c13155d-15b7-5d3f-a05b-a9b6701b25c0"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe in Boxhaltung und schlage mit dem linken Arm einen Haken, dabei drehst du Hüfte und Rumpf mit. Kehre in die Deckung zurück.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Linker Haken (Boxen)", null, null, new[] { "obliques" }, new[] { "frontDelts", "triceps", "chest", "abs" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7cc0b080-ea17-5f3e-904f-d942b122be64"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Führe auf der Schrägbank die Kabelgriffe mit leicht gebeugten Armen vor der Brust zusammen.", "Kabelzug", "strength", false, "Brust", "Schrägbank-Fliegende am Kabel", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7cdfb474-ca8d-51d4-9731-3021fc2ca52d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Ausfallschritt stehen, das Band mit einem Arm halten und das Knie kontrolliert absenken. Wieder aufrichten.", "Widerstandsband", "strength", false, "Beine", "Einarmiger Split Squat auf einem Bein (Widerstandsband)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7d1b88e0-c615-50bb-848f-73ce4b27bb2d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Griffe der Maschine und hebe die Schultern Richtung Ohren. Senke sie kontrolliert ab.", "Maschine", "strength", false, "Rücken", "Shrugs (Maschine)", null, null, new[] { "traps" }, new[] { "sideDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1441,11 +1380,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("7dab125f-23ca-5af0-b157-310dc43c1676"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Den Oberarm auf dem Gymnastikball ablegen und die Kurzhantel kontrolliert curlen.", "Kurzhantel", "strength", false, "Arme", "Scottcurls über dem Gymnastikball (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7dc88989-4052-57c6-b66b-25d683c8244e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Band stehend mit geradem Rücken die Hüfte nach hinten schieben und wieder aufrichten.", "Widerstandsband", "strength", false, "Beine", "Kreuzheben mit gestreckten Beinen und geradem Rücken (Widerstandsband)", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7e014e79-8427-5a3d-8d0e-593d283e5d9f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell über dem Kopf, schiebe die Hüfte zur Seite und neige den Oberkörper zum Boden. Richte dich kontrolliert wieder auf.", "Kettlebell", "strength", false, "Bauch", "Kettlebell Windmill (fortgeschritten)", null, null, new[] { "obliques", "abs" }, new[] { "frontDelts", "glutes", "hamstrings" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7e0fa16f-3448-5e86-9c02-4fbb1bcc977d"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Schwinge den Körper in einem vollen Kreis mit den Armen um den Rumpf. Halte Spannung im Rumpf.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Swing 360", null, null, new[] { "abs" }, new[] { "frontDelts", "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7e2aa434-f702-5727-9668-e60eb9f2072f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich hin, lege das Seil um den Fußballen und ziehe den Fuß sanft zu dir.", "Seil", "bodyweightOnly", false, "Beine", "Peroneus-Dehnung (Seil)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7e32acb4-943f-512f-bb8c-e75ecb16430a"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hände auf Kurzhanteln stützen und tiefer als bis zur Brusthöhe absenken. Kraftvoll hochdrücken.", "Kurzhantel", "bodyweightOnly", false, "Brust", "Tiefe Liegestütze auf Kurzhanteln", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7e9533f4-0750-5542-8237-6aa5acd7cf03"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich mit einem Arm am Handtuch zum Körper und senke dich kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Einarmiges Rudern mit Handtuch", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("7ea26ebf-87c0-563b-9cd3-c121acd6317d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhanteln eng zusammen auf der Bank drücken und kontrolliert absenken.", "Kurzhantel", "strength", false, "Arme", "Enges Bankdrücken (Kurzhantel, Variante 2)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7eaac695-81c2-550f-abbd-d99d34be2ed6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stange weit greifen und kontrolliert hinter den Kopf zum Nacken ziehen. Langsam wieder strecken.", "Kabelzug", "strength", false, "Rücken", "Latziehen zum Nacken am Kabel", null, null, new[] { "lats" }, new[] { "biceps", "traps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7ef79ca7-69c9-5a77-91c0-b4f2dfd3c8ba"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich sitzend vor, Oberarm parallel zum Boden. Strecke die Arme nach hinten aus und führe sie langsam zurück.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks sitzend (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("7f55122c-c84d-5e7e-93f8-777accad7a5e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Kurzhantel im Obergriff halten und den Ellbogen kontrolliert strecken, der Oberarm bleibt ruhig.", "Kurzhantel", "strength", false, "Arme", "Trizepsstrecken Obergriff (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "forearms" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1517,7 +1453,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("8bcf7573-d991-5738-96ba-ad8aaf8b59cc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Arme mit nach oben gedrehten Daumen schräg seitlich bis Schulterhöhe heben und langsam absenken.", "Kurzhantel", "strength", false, "Schultern", "Seitheben mit Daumen nach oben (Full Can, Kurzhantel)", null, null, new[] { "sideDelts", "rotatorCuff" }, new[] { "traps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8bded339-85a8-5d54-ac30-99feaaccf44e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Untergriff und drücke sie auf der Flachbank nach oben. Senke sie kontrolliert zur Brust.", "Smith-Maschine", "strength", false, "Brust", "Bankdrücken im Untergriff (Smith-Maschine)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8c07852e-3042-5df9-ba3f-122da6316b9c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank liegend beide Griffe gleichzeitig hochcurlen. Langsam absenken.", "Kabelzug", "strength", false, "Arme", "Bizepscurls beidarmig auf Schrägbank am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("8d2fa3dd-f530-5a89-85f7-7cf2e59b2af9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich hin, lege das Seil um den Fußballen und ziehe den Fuß schräg nach innen zu dir.", "Seil", "bodyweightOnly", false, "Beine", "Tibialis-posterior-Dehnung (Seil)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8d4d3104-e7f3-560d-9a1b-5cd6098420d9"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege den hinteren Fuß in die Schlinge und beuge das vordere Knie. Richte dich wieder auf.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Ausfallschritte in Schlingen (hinterer Fuß erhöht)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8d5f0ef9-16f3-57f6-85b9-e25ca5cd3207"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seil am Kopf halten und den Oberkörper durch Anspannen der Bauchmuskeln nach unten krümmen.", "Kabelzug", "strength", false, "Bauch", "Crunches stehend mit Seil (Kabel)", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8de3ce4e-d5e8-50b4-836a-9cce183f011b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht auf dem Gymnastikball sitzen und die Kurzhanteln abwechselnd hochcurlen.", "Kurzhantel", "strength", false, "Arme", "Bizepscurls sitzend auf Gymnastikball wechselseitig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms", "abs" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1527,16 +1462,13 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("8e6f7cc0-b817-505c-b65e-e13c7a0abec8"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Ferse auf den Ball und rolle ihn diagonal heran, das Becken bleibt oben. Strecke das Bein wieder aus.", "Gymnastikball", "bodyweightOnly", false, "Beine", "Einbeiniger Beinbeuger diagonal auf Gymnastikball", null, null, new[] { "hamstrings", "glutes" }, new[] { "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8ec226a8-9b2a-5c99-b2c2-ad7298dfada3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Führe die Hanteln mit gestreckten Armen in einem großen Kreis von vorn über die Seite nach unten. Bewege dich kontrolliert.", "Kurzhantel", "strength", false, "Schultern", "Around the World (Kurzhantel)", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "forearms", "triceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8f165416-0685-5870-833f-6c5795af4514"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Stange hinter dem Körper und rolle sie mit den Handgelenken nach oben. Senke langsam ab.", "Smith-Maschine", "strength", false, "Arme", "Handgelenkcurls hinter dem Rücken (Smith-Maschine)", null, null, new[] { "forearms" }, new[] { "biceps", "triceps" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("8f46be10-2f70-520b-940f-8b3bbfbf68f2"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Führe einen Arm hinter den Kopf und drücke den Ellbogen sanft nach unten. Dann Arm wechseln.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Trizepsdehnung über Kopf", null, null, new[] { "triceps" }, new string[0], "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8f4b3828-4a2a-5a97-939d-0217e578af8f"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings über dem Gymnastikball liegen, Füße stabil. Den Oberkörper bis zur Körperlinie aufrichten und kontrolliert senken.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Rückenstrecker auf dem Gymnastikball", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8f5566cc-6785-5d50-80f6-f4f26919f7a0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Schrägbank und strecke die Arme am Kabel nach oben. Oberarme bleiben ruhig.", "Kabelzug", "strength", false, "Arme", "Schrägbank-Trizepsstrecken am Kabel", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8f76078e-2248-5cc0-9026-19b72837c454"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich am hohen Barren mit weitem Griff und nach vorn geneigtem Oberkörper ab. Senke und drücke den Körper.", "Körpergewicht", "bodyweightLoaded", false, "Brust", "Dips weiter Griff am hohen Barren", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8f963bcc-5d8a-5eda-9366-1bacde58fc1c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend die Langhantel an der Brust halten, aufrichten und die Hantel nach oben drücken.", "Langhantel", "strength", false, "Bauch", "Sit-ups mit Druck (Langhantel)", null, null, new[] { "abs" }, new[] { "frontDelts" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("8fa81d83-f2e2-54df-be54-0fceff2e0cd4"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf dem Ball, führe einen Arm hinter den Kopf und drücke den Ellbogen sanft nach unten. Halte die Dehnung.", "Gymnastikball", "bodyweightOnly", false, "Arme", "Trizeps-Dehnung sitzend auf Gymnastikball", null, null, new[] { "triceps" }, new[] { "sideDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8fbadc77-6d14-5923-b57e-168acffc968d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Kabelgriffe von oben vor dem Körper nach unten und zusammen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Latziehen überkreuz (Kabelzug)", null, null, new[] { "lats" }, new[] { "biceps", "traps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8fc65937-0cf7-5ed0-84fe-a3fa2dcd4302"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hebe die Langhantel mit gestreckten Armen vor dem Körper bis über den Kopf. Langsam wieder absenken.", "Langhantel", "strength", false, "Schultern", "Frontheben über Kopf stehend (Langhantel)", null, null, new[] { "frontDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("8fd75f35-d2c3-5f74-bf76-22c40938f983"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege in der Schlittenmaschine, Fußballen auf der Platte. Drücke die Platte nur über die Fußgelenke weg und senke kontrolliert ab.", "Maschine", "strength", false, "Beine", "Wadendrücken liegend (Schlitten)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("90324ce7-300a-5dc5-88a6-75278c425e77"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Bank einarmig die Kurzhantel seitlich bis Schulterhöhe heben und senken.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys liegend einarmig (Kurzhantel, Variante 2)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("903b7169-f3de-540d-b7f2-2daed49befd0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Bank die Kurzhanteln curlen und dabei die Handflächen von oben nach unten eindrehen.", "Kurzhantel", "strength", false, "Arme", "Pronation liegend (Kurzhantel)", null, null, new[] { "forearms" }, new[] { "biceps", "frontDelts" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("90473735-6665-501c-9c76-b068405867b9"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich an der Stange hoch und führe die Bewegung in einen Latzug.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Rocky-Klimmzüge zum Latziehen", null, null, new[] { "lats" }, new[] { "biceps", "traps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9064924c-7a91-54f3-88d1-3725b191bf68"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich über das Kabel, greife den Griff und richte dich mit geradem Rücken auf. Kontrolliert absenken.", "Kabelzug", "strength", false, "Beine", "Kreuzheben am Kabel", null, null, new[] { "glutes", "hamstrings" }, new[] { "quads", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1548,7 +1480,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("915dab6e-552a-5cca-b136-ba63270353c3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze an der Maschine und drücke einen Griff mit einem Arm über Kopf. Führe ihn kontrolliert zurück.", "Maschine", "strength", false, "Schultern", "Schulterdrücken einarmig (Maschine)", null, null, new[] { "frontDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9170358f-4579-51f0-8472-9b506f364330"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank mit neutralem Griff die Kurzhanteln aus hängender Position zu den Schultern curlen.", "Kurzhantel", "strength", false, "Arme", "Schrägbank-Hammercurls (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("919a844d-2c93-5643-99c1-5f06db9cb0da"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich sitzend vor und stütze dich mit einer Hand ab. Strecke den Arm mit der Hantel nach hinten aus und führe ihn langsam zurück.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks sitzend einarmig (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("91d92274-6137-5bb7-9077-a0bf5d47e30c"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegen, einen Knöchel über das andere Knie legen und das Bein zur Brust ziehen. Halten, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Gesäß- und Piriformis-Dehnung mit Hilfe liegend", null, null, new[] { "glutes" }, new[] { "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("92043b36-e6de-566b-b7d3-9ca47f156509"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Richte den Oberkörper auf dem Ball auf und drehe ihn dabei seitlich. Senke ihn kontrolliert ab und wechsle die Seite.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Rückenstrecker auf Gymnastikball mit Rotation", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings", "obliques" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("921d8715-7a43-510f-ad91-35db62fdc8b8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze schräg auf dem Gymnastikball und führe die Kabelgriffe mit leicht gebeugten Armen zusammen.", "Kabelzug", "strength", false, "Brust", "Schrägbank-Fliegende am Kabel (auf Gymnastikball)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("925c51f9-29eb-563f-899e-04fc576272be"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Band stehend den Arm leicht seitlich versetzt bis Schulterhöhe anheben. Kontrolliert absenken.", "Widerstandsband", "strength", false, "Schultern", "Frontheben seitlich (Widerstandsband)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1556,18 +1487,15 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("9324151b-2be4-5090-9d1d-14276d6c4d3b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "V-Griff zum Körper ziehen und den Oberkörper dabei leicht mitdrehen. Kontrolliert zurückgehen.", "Kabelzug", "strength", false, "Rücken", "Rudern stehend mit Rumpfdrehung und V-Griff (Kabel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "obliques", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9363d65d-9c80-5935-b134-27146aa9d7da"), 0.8m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kniend mit weitem Griff nach vorn geneigt hochdrücken. Kontrolliert absenken, Fokus auf die Brust.", "Maschine", "assisted", false, "Brust", "Dips weit kniend (Maschine, unterstützt)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("936e20b0-ae2d-5a84-b431-7e355e552d25"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Stange und strecke die Arme aus der Beugung, Ellbogen bleiben fixiert. Kontrolliert zurück.", "Langhantel", "strength", false, "Arme", "Trizepsstrecken (Olympia-Langhantel)", null, null, new[] { "triceps" }, new string[0], "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("93736fdd-5506-528b-b603-0b90f3b12df3"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hände auf die Knie legen und die Knie langsam kreisen lassen. Sanft in die Dehnung gehen.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Kniekreisen (Dehnung)", null, null, new[] { "calves" }, new[] { "hamstrings", "quads" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9378809b-3390-52ee-bf33-755d468e13cd"), 0.75m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf einem Arm und beuge ihn kontrolliert.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Einarmige Liegestütze", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs", "obliques" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("93a03b19-5a25-52ba-b3e0-70c7ca48b64b"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend Knie und Oberkörper gleichzeitig zueinander ziehen und wieder strecken.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Cocoons", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("93a11fe3-d362-56aa-b71d-d5b9f047562a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel an der Brust halten, in die tiefe Hocke gehen und wieder aufrichten.", "Langhantel", "strength", false, "Beine", "Frontkniebeugen mit Hantel an der Brust (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "abs", "adductors" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("93ad8769-d712-5bc0-b93a-07e783319fbc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze mit abgestütztem Ellbogen und curle den Kabelgriff kontrolliert nach oben.", "Kabelzug", "strength", false, "Arme", "Konzentrationscurls am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("93bb18db-db6b-594f-ba3d-e0b997acba4c"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an der Stange und hebe die gestreckten Beine bis mindestens auf Hüfthöhe. Senke sie ohne Schwung ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beinheben hängend (gestreckte Beine)", null, null, new[] { "abs" }, new[] { "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("93c5a91b-7150-51bb-9571-890dfc050737"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank zwei Kurzhanteln im Untergriff gleichzeitig zur Hüfte rudern.", "Kurzhantel", "strength", false, "Rücken", "Rudern Schrägbank Untergriff beidarmig (Kurzhantel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9461e434-c617-57c1-9d89-3fade6de3ea0"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in eine tiefe Ausfallposition und ziehe den hinteren Fuß zum Gesäß. Halte die Dehnung und wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hüftbeuger- und Quadrizepsdehnung (fortgeschritten)", null, null, new[] { "quads" }, new[] { "glutes", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("94abf914-054f-526e-8cf8-dcad1fa6eceb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff im Obergriff über dem Kopf halten und den Arm bei fixiertem Ellbogen strecken.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken über Kopf einarmig im Obergriff (Kabel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("94df99b1-a92f-5d03-bcfe-ec6af0c8f45a"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit und ziehe das Kinn darüber. Senke dich kontrolliert ab.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Klimmzüge weiter Griff", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("94f8945d-855f-566a-937d-b2046686153a"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte dich mit beiden Händen fest und ziehe den Körper im Stand heran. Schulterblätter zusammenführen.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Rudern stehend (Körpergewicht)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("94fac147-dc7f-563a-a672-119c264a2b69"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Hände auf den Ball und rolle ihn nach vorn, bis du die Seite des Rückens dehnst. Halte die Position.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Latissimus-Dehnung auf Gymnastikball", null, null, new[] { "lats" }, new[] { "sideDelts", "triceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("951f07b3-976c-557d-b1e5-619cfa5229b6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel explosiv zur Schulter umsetzen und anschließend über den Kopf drücken.", "Langhantel", "strength", false, "Beine", "Umsetzen und Drücken (Langhantel)", null, null, new[] { "quads", "glutes", "frontDelts" }, new[] { "hamstrings", "triceps", "traps" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9571b783-509b-5346-9ad6-630458890254"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf einer Schrägbank und richte den Oberkörper auf, dabei drehst du ihn zu einer Seite. Senke dich ab und wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Sit-ups mit Drehung (Schrägbank)", null, null, new[] { "abs", "obliques" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("95c931ae-6f52-5a23-8a69-d6f08b21c274"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege rücklings über dem Ball, halte das Gewicht über dem Kopf und rolle den Oberkörper nach oben.", "Zusatzgewicht", "bodyweightLoaded", false, "Bauch", "Crunches über Kopf mit Zusatzgewicht (Gymnastikball)", null, null, new[] { "abs" }, new[] { "obliques", "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1577,42 +1505,32 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("967e7e55-0a2e-5285-8daa-c73682c05059"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an der Stange und hebe die Beine so hoch, dass die Hüfte nach oben kippt. Senke sie kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Hüftheben hängend", null, null, new[] { "abs" }, new[] { "obliques", "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("96b4b625-87be-5734-9ce0-fb15ebb1302c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Langhantel mit weitem Griff explosiv vom Boden bis auf Brusthöhe und strecke dabei Hüfte und Knie.", "Langhantel", "strength", false, "Beine", "Snatch Pull (Langhantel)", null, null, new[] { "quads", "glutes", "traps" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("96b61447-642d-51a6-8e42-aebe8bf04cac"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle die Fußballen auf eine Erhöhung, die Stange auf den Schultern. Hebe die Fersen hoch und senke sie langsam ab.", "Smith-Maschine", "strength", false, "Beine", "Wadenheben stehend (Smith-Maschine)", null, null, new[] { "calves" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("96c56d52-f08b-5ec2-843a-028ed7a05d87"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Steige auf dem Stepper in gleichmäßigem Tempo, Oberkörper aufrecht.", "Stepper", "bodyweightOnly", false, "Beine", "Treppensteigen am Stepper", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("96fe51b6-0feb-55a2-ad7e-ef1d84a88c58"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band seitlich fixiert, vor der Brust nach oben über den Kopf drücken und die Rumpfdrehung verhindern.", "Widerstandsband", "strength", false, "Bauch", "Pallof Press vertikal (Widerstandsband)", null, null, new[] { "abs", "obliques" }, new[] { "glutes" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("971f5b5a-55de-5980-ba04-e540b9ca3fd2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel halten und abwechselnd eine Hand zur Schulter beugen. Kontrolliert absenken.", "Langhantel", "strength", false, "Arme", "Bizepscurls im Wechsel (Langhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9749ab2c-27ad-5d3a-a474-4710a8d22604"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit und ziehe sie mit den Ellbogen voran bis zur Brust. Kontrolliert absenken.", "Langhantel", "strength", false, "Schultern", "Aufrechtes Rudern weiter Griff (Langhantel)", null, null, new[] { "sideDelts", "traps" }, new[] { "biceps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("976044da-6dad-51b9-a1ae-d72323eb290d"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Berühre im Stand abwechselnd mit der Hand den gegenüberliegenden Fuß.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Zehenberühren seitlich im Wechsel", null, null, new[] { "obliques", "abs" }, new string[0], "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("97cddfe5-c808-5217-bf27-833ac6c8d4b3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Langhantel vor den Oberschenkeln und ziehe die Schultern gerade nach oben. Kurz halten und absenken.", "Langhantel", "strength", false, "Rücken", "Shrugs (Langhantel)", null, null, new[] { "traps" }, new string[0], "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("97d07ea6-8e20-50f0-a409-37ff0456f386"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Gestell mit nach vorn geneigtem Oberkörper tief absenken und wieder hochdrücken.", "Körpergewicht", "bodyweightLoaded", false, "Brust", "Brust-Dips im Dip-Klimmzug-Gestell", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("97e586db-eebf-568a-a3c6-b4fb38795cae"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich im Donkey-Stand vor, Gewicht auf dem Rücken, und hebe die Fersen. Senke langsam ab.", "Zusatzgewicht", "bodyweightLoaded", false, "Beine", "Eselwadenheben mit Zusatzgewicht", null, null, new[] { "calves" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("97fabe05-6175-5a54-9607-de524f44d383"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball liegend eine Kurzhantel einarmig hinter den Kopf absenken und den Arm strecken.", "Kurzhantel", "strength", false, "Arme", "Französisches Drücken einarmig am Gymnastikball (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9814e7b2-4aef-5c67-86bf-ec4afb34a80f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Stange im Stehen abwechselnd vor und hinter den Kopf, ohne die Arme ganz zu strecken.", "Langhantel", "strength", false, "Schultern", "Bradford Press stehend (Langhantel)", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("983cd92f-d9bd-5f9f-a9be-94d9a914db18"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit und drücke sie auf der Negativbank nach oben. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Brust", "Negativbankdrücken weiter Griff (Smith-Maschine)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9855cbb5-b950-56e8-a712-03fd838d4e4c"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte den Ball im Sitzen vor der Brust und lehne dich nach hinten, bis du den Rücken dehnst. Halte die Position.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Rückendehnung mit Ball im Sitzen", null, null, new[] { "lowerBack", "lats" }, new[] { "frontDelts" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("98b291c1-cebe-57e9-805e-ef2894c3403f"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife eine senkrechte Stange und hebe den Körper waagerecht seitlich ab. Halte die Position mit gestrecktem Körper.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Human Flag", null, null, new[] { "obliques", "abs" }, new[] { "lats", "sideDelts", "forearms" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("98eb4064-afed-5820-a124-9f4c6422d4fd"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in den Wandsitz und hebe abwechselnd ein Knie zur Brust, ohne die Position zu verlieren.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wandsitz mit Knieheben", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("99179a70-7b39-5d93-b4fc-c2e97878d14e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze aufrecht und hebe die Hanteln mit gestreckten Armen nach vorn bis auf Schulterhöhe. Senke sie kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Schultern", "Frontheben sitzend (Kurzhantel)", null, null, new[] { "frontDelts" }, new[] { "sideDelts", "traps", "biceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9938bea4-661a-5e37-b3f7-5f4b61184cc9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die SZ-Stange eng und curle sie zu den Schultern. Senke sie kontrolliert wieder ab.", "SZ-Stange", "strength", false, "Arme", "Bizepscurls enger Griff (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9969f81d-8134-5e28-ae85-076800e8e4f3"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange eng und ziehe dich mit Fokus auf den Bizeps nach oben. Kontrolliert wieder absenken.", "Körpergewicht", "bodyweightLoaded", false, "Arme", "Klimmzüge enger Griff (Bizeps)", null, null, new[] { "biceps", "lats" }, new[] { "forearms", "frontDelts" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("99ccab41-0ca7-5eb0-833f-b804faf42964"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In Seitenlage das obere Bein nach vorn legen und das untere Bein anheben lassen. Dehnung in der Innenseite halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Adduktorendehnung seitlich liegend mit Hilfe", null, null, new[] { "adductors" }, new[] { "hamstrings", "glutes" }, "Adduktoren", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9a2991db-c6c9-5600-a946-c47d49f30015"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen Ausfallschritt nach vorn und ziehe beim Aufrichten das hintere Knie hoch. Wechsle die Seite.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Ausfallschritte gehend mit Kniehub", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9a412f91-eb16-5d81-adb7-179a08daff36"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege vor dem Kabel und curle den Griff im engen Griff nach oben. Langsam absenken.", "Kabelzug", "strength", false, "Arme", "Bizepscurls liegend enger Griff am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9aa20fa4-853f-5c55-aa4c-1e2a0c8208fb"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken und ziehe die Knie mit den Händen zur Brust. Halte die Dehnung einige Sekunden.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Knie zur Brust ziehen (Dehnung)", null, null, new[] { "glutes" }, new[] { "hamstrings", "quads" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9aa45c25-2d23-5c63-92a2-30f7d4001629"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Langhantel im Nacken, mache einen Schritt zurück und senke das hintere Knie ab. Drücke dich zurück in den Stand.", "Langhantel", "strength", false, "Beine", "Ausfallschritte rückwärts (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9ad16874-d48a-570b-9a48-2356578aea8c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze zurückgelehnt, halte das Gewicht und drehe den Oberkörper abwechselnd zu den Seiten.", "Zusatzgewicht", "strength", false, "Bauch", "Russian Twist mit Zusatzgewicht", null, null, new[] { "obliques" }, new[] { "abs", "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9b6ec0b9-b709-57ae-ad99-9a280017ae95"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Steige mit Hanteln auf die Erhöhung und gehe von dort in einen Ausfallschritt zurück. Wechsle die Seite.", "Kurzhantel", "strength", false, "Beine", "Step-up-Ausfallschritte (Kurzhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9b7958e5-6add-565b-bb6f-d8585b53b347"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich vor, stütze den Ellbogen am Oberschenkel ab und curle die Hantel nach oben. Senke sie langsam ab.", "Kurzhantel", "strength", false, "Arme", "Konzentrationscurls stehend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9b7d20c1-bb12-590d-a2eb-7c47202fe656"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ein Bein gestreckt auf dem Stuhl ablegen und den Oberkörper aufrecht nach vorn neigen. Position halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Beindehnung auf dem Stuhl (Bein gestreckt)", null, null, new[] { "quads" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9c355938-a1e2-53ec-ac36-6f12aa485dc5"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich seitlich mit dem Unterarm auf einer Erhöhung ab und halte den Körper in einer Linie.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Seitstütz schräg", null, null, new[] { "obliques", "abs" }, new[] { "sideDelts" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9c6ffc59-031c-56b6-b2f4-bb17a481f5a9"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen Schritt nach vorn in den Ausfallschritt und drehe den Oberkörper zum vorderen Bein. Zurück in den Stand, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Ausfallschritte mit Rumpfdrehung", null, null, new[] { "quads", "glutes" }, new[] { "obliques", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9cc5eacd-66b2-5670-875a-7ca20b33199b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge beide Beine in der liegenden Maschine, senke dann nur ein Bein langsam ab. Wechsle die Seite.", "Maschine", "strength", false, "Beine", "Beinbeuger liegend, zwei Beine hoch, ein Bein runter (Maschine)", null, null, new[] { "hamstrings" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9cd97331-ff67-58ba-8137-76186bd244d2"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände auf den Bosu und beuge die Arme bei stabilem Rumpf.", "Bosu-Ball", "bodyweightOnly", false, "Brust", "Liegestütze auf dem Bosu-Ball (Variante 2)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9ce8e378-5ce8-5491-a4b0-65af827559d4"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Öffne die Arme weit und führe sie im Wechsel nach hinten und wieder zusammen. Dehne die Brust locker und kontrolliert.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Dynamisches Brustdehnen", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9cf150f0-55f9-5bcf-8a50-a6a4b87ed99d"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Bauch, drücke dich auf die Hände, hebe Brust und Oberschenkel vom Boden und blicke nach oben.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Nach oben schauender Hund", null, null, new[] { "lowerBack" }, new[] { "chest", "frontDelts", "glutes" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9d626d0a-cee4-5105-b01d-477f7c337367"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Hände in den Nacken und hebe den Oberkörper nur zur Hälfte an. Kontrolliert zurück.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Halbe Sit-ups (Hände im Nacken)", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9de4a2d2-3ef3-5b33-827e-8fa6e0fb91e2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt die Kurzhanteln zur Hüfte rudern und dabei die Handflächen nach innen eindrehen.", "Kurzhantel", "strength", false, "Rücken", "Rudern vorgebeugt mit Handdrehung (Kurzhantel)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9e461fbe-996b-5ed1-90c1-3a22ec97cf1c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff in Hüfthöhe halten und mit gestreckten Armen diagonal zur Gegenschulter ziehen, dabei den Rumpf drehen.", "Kabelzug", "strength", false, "Bauch", "Aufwärts-Holzhacker am Kabel (Standing Lift)", null, null, new[] { "obliques", "abs" }, new[] { "lowerBack", "frontDelts" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("9e46a117-f400-57c9-9b3d-f4b641fb92f9"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Tippe im Stand sehr schnell abwechselnd mit den Füßen auf den Boden.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Quick Feet", null, null, new[] { "quads", "calves" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9e4b00a3-48e7-55b1-a998-6ff3f4ecca51"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle ein Bein weit nach vorn, das andere hinten. Beuge beide Knie und richte dich wieder auf.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Split Squats", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9e52ffb6-68d9-50a1-87ef-92ca2f41ca06"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Negativbank die Langhantel mit weitem Griff zur Brust senken und hochdrücken.", "Langhantel", "strength", false, "Brust", "Negativbankdrücken weit (Langhantel)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("9e7bf730-46a5-518f-912e-0370aa1acdf8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell über dem Kopf und beuge dich seitlich zur Hüfte hinunter. Richte dich mit gestrecktem Arm wieder auf.", "Kettlebell", "strength", false, "Bauch", "Kettlebell Bent Press", null, null, new[] { "obliques", "frontDelts" }, new[] { "abs", "triceps", "glutes" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1625,16 +1543,12 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("9fe13acd-c314-5927-842c-16fedb549de7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Rücken zum Kabel das Seil zwischen den Beinen greifen, Hüfte nach hinten schieben und durch Hüftstreckung aufrichten.", "Kabelzug", "strength", false, "Beine", "Pull-Through am Kabel (Seil)", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a0209ede-d375-5c36-ab80-f80ea05d5988"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Kurzhantel mit Hüftstreckung in einer fließenden Bewegung vom Boden über den Kopf reißen.", "Kurzhantel", "strength", false, "Beine", "Reißen einarmig (Kurzhantel)", null, null, new[] { "glutes", "quads" }, new[] { "hamstrings", "frontDelts", "abs" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a059ff7b-150e-55b5-b4c7-0d058ac4ed6c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball sitzend die Kurzhanteln im Wechsel im Hammergriff curlen.", "Kurzhantel", "strength", false, "Arme", "Hammercurls abwechselnd am Gymnastikball (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("a0a66695-83f3-55cf-8b69-2b9e3e15320d"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Rolle den Ball mit den Händen nach vorn und schiebe das Gesäß nach hinten. Halte die Dehnung für den unteren Rücken.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Rückendehnung auf Gymnastikball (Pyramide)", null, null, new[] { "lowerBack", "lats" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a0c32383-d84a-5d2d-b2f8-8002ccb03240"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel mit einem Arm explosiv vom Boden über den Kopf reißen und stabilisieren.", "Langhantel", "strength", false, "Schultern", "Einarmiges Reißen (Langhantel)", null, null, new[] { "frontDelts", "traps" }, new[] { "sideDelts", "glutes", "forearms", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a10238e3-4f5c-5185-9867-340cf3fb194e"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich rücklings auf die Ellbogen und hebe den Oberkörper durch Streckung der Arme an. Senke ihn kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Ellbogen-Lift (Reverse Liegestütze)", null, null, new[] { "triceps", "traps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("a10ee829-b474-538b-8cd7-d5b9794fd816"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Griffe kräftig nach unten, um den Ski-Ergometer in Gang zu halten.", "Ergometer", "bodyweightOnly", false, "Rücken", "Ski-Ergometer", null, null, new[] { "lats", "triceps" }, new[] { "abs", "frontDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a194828f-18c2-5c23-a1b8-d4e59c2816ad"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände auf eine Erhöhung und springe mit den Händen kurz ab. Lande weich und senke direkt in den nächsten Liegestütz.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Liegestütze erhöht mit Tiefsprung", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a195ed8c-73af-5ee6-be3b-b92e81f210e7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aus der Hocke aufrichten und das Band zum Körper rudern. Beide Bewegungen zu einer flüssigen Übung verbinden.", "Widerstandsband", "strength", false, "Beine", "Kniebeuge mit Rudern (Widerstandsband)", null, null, new[] { "quads", "glutes", "lats" }, new[] { "traps", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("a1c5cd4a-146e-5dc4-905a-4d81c5573460"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Kabelgriffe in einem Bogen vor dem Körper zusammen. Arme bleiben leicht gebeugt.", "Kabelzug", "strength", false, "Brust", "Cable Crossover", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a21492ff-f62d-5e47-a2d1-0ecfa3ff3fbb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff im Obergriff mit einer Hand greifen und mit fixiertem Ellbogen hochcurlen. Langsam absenken.", "Kabelzug", "strength", false, "Arme", "Reverse Curls einarmig am Kabel", null, null, new[] { "forearms", "biceps" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a24abd5d-f813-5573-b6c2-1abfa9ae1af8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball liegend eine Kurzhantel im Hammergriff einarmig drücken, der Ellbogen bleibt nah am Körper.", "Kurzhantel", "strength", false, "Arme", "Trizepsdrücken Hammergriff einarmig am Gymnastikball (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts", "chest" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("a28b27f2-9d9c-51d9-b48c-beeec7a989df"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In Bauchlage das Bein anwinkeln und den Oberschenkel leicht anheben lassen, bis die Vorderseite der Hüfte gedehnt wird.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Dehnung Rectus femoris mit Hilfe (Bauchlage)", null, null, new[] { "quads" }, new[] { "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a28bcf52-dc9e-5481-afc6-99db71600bce"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band über den Rücken führen und mit engem Handabstand Liegestütze ausführen, die Ellbogen bleiben eng am Körper.", "Widerstandsband", "strength", false, "Arme", "Enge Liegestütze (Widerstandsband)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a331523f-6409-51af-a61c-3b3f9f8b17bd"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kabelgriffe seitlich greifen und mit leicht gebeugten Armen vor der Brust zusammenführen.", "Kabelzug", "strength", false, "Brust", "Fliegende stehend am Kabel", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a3487452-3c7f-5d10-bc7b-a31001def15d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich mit der Stange im Nacken unter die Smith-Maschine und gehe bis ganz nach unten. Drücke dich kraftvoll hoch.", "Smith-Maschine", "strength", false, "Beine", "Tiefe Kniebeugen (Smith-Maschine)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1651,7 +1565,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("a5af2212-749c-521e-ae8e-a8689ca46149"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stoße die Langhantel aus Schulterhöhe explosiv über den Kopf und gehe darunter in die tiefe Kniebeuge. Stehe stabil auf.", "Langhantel", "strength", false, "Schultern", "Squat Jerk (Langhantel)", null, null, new[] { "frontDelts", "quads", "glutes" }, new[] { "triceps", "hamstrings", "calves", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a75d2e64-0b0c-5b42-a8da-3a280ceede27"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Bank und führe die SZ-Stange mit leicht gebeugten Armen hinter den Kopf. Ziehe sie über die Brust zurück.", "SZ-Stange", "strength", false, "Rücken", "Überzüge mit gebeugten Armen liegend (SZ-Stange)", null, null, new[] { "lats", "chest" }, new[] { "triceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a773240c-5b87-5977-abb6-eb316ed9c05a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitzend das Band mit beiden Händen halten und den Oberkörper kontrolliert gegen den Zug zur Seite drehen.", "Widerstandsband", "strength", false, "Bauch", "Rumpfdrehen sitzend (Widerstandsband)", null, null, new[] { "obliques" }, new[] { "abs" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("a79160b2-f67e-5662-9308-591fb070d828"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leicht gebeugten Armen die Kurzhanteln seitlich bis auf Schulterhöhe heben und kontrolliert absenken.", "Kurzhantel", "strength", false, "Schultern", "Seitheben (Kurzhantel, Variante 3)", null, null, new[] { "sideDelts" }, new[] { "traps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a80072e8-d062-5603-9e61-5592ce185ed6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff vor der Brust halten und den Oberkörper kontrolliert zur Seite drehen. Hüfte bleibt ruhig.", "Kabelzug", "strength", false, "Bauch", "Rumpfdrehen am Kabel", null, null, new[] { "obliques" }, new[] { "abs" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a817f6b6-b79a-51e3-a870-5533f1623ea0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Obergriff und curle sie stehend nach oben. Oberarme bleiben am Körper.", "Langhantel", "strength", false, "Arme", "Reverse Curls stehend (Langhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("a81eebf1-bc92-555a-b81e-1687a48c373c"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegen und die Beine wie beim Radfahren abwechselnd anziehen, dabei den gegenüberliegenden Ellbogen zum Knie führen.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Air Bike", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1686,7 +1599,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("ae52f06b-43ff-5ac6-a69a-729bbfbc9403"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke dich aus dem Liegestütz hoch und schiebe die Schultern am Ende zusätzlich nach vorn.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Push-up Plus", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ae6fcdee-d66f-5c48-9fb0-cbfc8b491361"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sprinte in kurzen, schnellen Läufen mit kurzer Erholung dazwischen.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wind Sprints", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ae737048-0d68-50bb-8ed1-06b615e4cc0d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht stehend eine Kurzhantel im Hammergriff einarmig zur Schulter curlen.", "Kurzhantel", "strength", false, "Arme", "Hammercurls stehend einarmig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("ae890ef0-e1f1-54fe-9330-ca6001c08ecd"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Laufe in einem Laufrad in gleichmäßigem Tempo.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Laufen im Laufrad", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ae91f9e6-7631-582e-94b2-57ec049b36d9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange eng im Untergriff und drücke sie auf der Negativbank nach oben. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Brust", "Enges Negativbankdrücken im Untergriff (Smith-Maschine)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("aea5f3cd-09ae-5eff-b38f-a58d3a11784c"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, Beine hochgestreckt, und ziehe den Oberkörper zu den Beinen. Spanne den Bauch an.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Groin Crunches", null, null, new[] { "abs" }, new[] { "adductors" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("aeae5c84-c07e-5d07-ba84-1fc9c08ea074"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Band unter den Füßen und an den Schultern in die Hocke gehen und wieder aufrichten.", "Widerstandsband", "strength", false, "Beine", "Kniebeugen (Widerstandsband)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1696,7 +1608,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("af44e493-a5a7-5ae4-bf45-7e38292f8746"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitzend das Band unter dem Fuß fixieren, Ellbogen am Oberschenkel abstützen und den Arm gegen den Zug beugen.", "Widerstandsband", "strength", false, "Arme", "Konzentrationscurls (Widerstandsband)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("af5ddfb6-d592-5076-81c4-dea8676aa206"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange weit und curle sie mit fixierten Oberarmen nach oben. Kontrolliert absenken.", "Langhantel", "strength", false, "Arme", "Bizepscurls weiter Griff stehend (Langhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("af7dba61-37a9-550d-999c-2ec83a9c5004"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke auf der Negativbank einen Kabelgriff mit einem Arm nach vorn und führe ihn kontrolliert zurück.", "Kabelzug", "strength", false, "Brust", "Negativbankdrücken einarmig am Kabel", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("afe4ec9d-2694-5692-92c6-c28c932611cc"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe schulterbreit und gehe nur bis zur halben Tiefe in die Knie. Richte dich wieder auf.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Halbe Kniebeugen", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b02bc455-82f2-52dc-a68d-0fd7c6890452"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Einen Unterarm auf der Bank ablegen und die Kurzhantel im Obergriff aus dem Handgelenk nach oben heben.", "Kurzhantel", "strength", false, "Arme", "Reverse Wrist Curls über der Bank einarmig (Kurzhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b06815dd-53f1-5d62-a040-5a836758368b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "In Latzug-Haltung die Stange mit den Händen greifen und durch Beugen der Ellbogen zum Kopf ziehen. Oberarme ruhig halten.", "Kabelzug", "strength", false, "Arme", "Bizepscurls aus der Latzug-Position (Kabelzug)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b074eb24-e4e6-55d5-b505-b6f1ff9340fc"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe aus dem Liegestütz abwechselnd auf die Unterarme und wieder hoch. Körper bleibt gerade.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Liegestütze mit Wechsel auf die Unterarme", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts", "abs" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1708,11 +1619,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("b20dcb34-5a27-5f91-a4ce-c78a263c1cc0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange auf Kniehöhe und richte dich mit geradem Rücken auf, indem du Hüfte und Knie streckst. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Beine", "Kreuzheben (Smith-Maschine)", null, null, new[] { "glutes", "hamstrings", "lowerBack" }, new[] { "quads" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b23de681-fe1d-5d11-9a50-d2503487a780"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Arme erst seitlich bis Schulterhöhe heben, dann vor den Körper führen und kontrolliert absenken.", "Kurzhantel", "strength", false, "Schultern", "Seitheben mit Übergang zum Frontheben (Kurzhantel)", null, null, new[] { "sideDelts", "frontDelts" }, new[] { "traps", "biceps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b26512b6-7b45-58cb-9bbe-1e3626928634"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings auf dem Ball und hebe die Beine bis in Körperlinie. Senke sie kontrolliert wieder ab.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Beinheben in Bauchlage auf Gymnastikball", null, null, new[] { "lowerBack", "glutes" }, new[] { "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("b276a75c-c428-5da6-8b2c-2250aa91fa67"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe seitlich von einem Bein auf das andere und lande weich.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Skater-Sprünge", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b2d1fb9f-b12c-54b5-8a2a-b8d6c14cd486"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich in die Maschine und beuge ein Bein gegen den Widerstand. Strecke es kontrolliert wieder.", "Maschine", "strength", false, "Beine", "Beinbeuger kniend (Maschine)", null, null, new[] { "hamstrings" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b2d50e1b-b082-5321-8204-d557eb2e85e5"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Kurzhanteln über die normale Curlhöhe hinaus bis nah an die Schultern ziehen und die Spannung am Ende halten.", "Kurzhantel", "strength", false, "Arme", "Hohe Curls (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("b2d84342-d409-50d2-9842-1d5e87221089"), 0.2m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf den Rücken und kippe das Becken ab, sodass der untere Rücken am Boden bleibt.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beckenkippen", null, null, new[] { "abs" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("b2eb7bc1-55d5-54b0-b6e5-586af44b6497"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe im Wechsel mit seitlichen Schritten, als würdest du Skilanglauf imitieren.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Ski Step", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b30d5efe-d3a7-523f-9631-23dd754c5006"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Drücke die Hanteln von der Brust nach oben und drehe die Handgelenke dabei nach innen. Drehe beim Absenken wieder zurück.", "Kurzhantel", "strength", false, "Brust", "Bankdrücken mit Drehung (Kurzhantel)", null, null, new[] { "chest", "triceps" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b3350557-b162-5af4-8442-9ffddfad867d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Den Unterarm aufstützen und die Kurzhantel im Obergriff nur aus dem Handgelenk nach oben beugen.", "Kurzhantel", "strength", false, "Arme", "Reverse Wrist Curls einarmig (Kurzhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b35de678-c03c-51b1-bed6-a8305d5f86df"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bleibe im Liegestütz mit gestreckten Armen und bewege nur die Schulterblätter zusammen und auseinander.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Skapula-Liegestütze", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1731,9 +1639,7 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("b609c0b4-35dd-5fa2-bba8-da1d851b75e7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Flachbank die Kurzhanteln mit neutralem Griff nach oben drücken und kontrolliert absenken.", "Kurzhantel", "strength", false, "Brust", "Bankdrücken Hammergriff (Kurzhantel)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b64faccf-9812-5cf2-9d0e-10fa9a5f2faf"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich hinter dir ab, senke den Körper durch Armbeugen und drücke dich hoch.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Umgekehrte Dips", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b6a4aa02-256a-5ae8-aae8-3b208c5c3281"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf den Knien Hände eng aufsetzen und mit nah am Körper geführten Ellbogen absenken und hochdrücken.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Enge Liegestütze auf den Knien", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("b6b4784e-efd2-57cf-8864-6d61adefab47"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Oberrücken auf dem Gymnastikball die Kurzhantel hinter den Kopf absenken und zurückziehen.", "Kurzhantel", "strength", false, "Brust", "Überzüge am Gymnastikball (Kurzhantel, Variante 2)", null, null, new[] { "chest", "lats" }, new[] { "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b6d9427d-44b6-5495-aa5b-5f1b25433e87"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank die Kurzhanteln im Wechsel nach oben drücken, während der andere Arm unten bleibt.", "Kurzhantel", "strength", false, "Brust", "Schrägbankdrücken abwechselnd (Kurzhantel)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("b73c4d06-7e91-5bc0-959f-e96053be3cd8"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege seitlich über dem Ball und strecke den oberen Arm über den Kopf. Halte die Dehnung und wechsle die Seite.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Seitliche Latissimus-Dehnung im Liegen auf Gymnastikball", null, null, new[] { "lats" }, new[] { "sideDelts", "triceps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b79139a6-3ffc-577f-aed4-fe758dcc58cc"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge an der Stange, hebe die gestreckten Beine hoch und kippe zum Ende das Becken nach oben. Senke die Beine kontrolliert.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Hüftheben hängend (gestreckte Beine)", null, null, new[] { "abs" }, new[] { "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b7a0c18f-7d27-5c2f-95a5-740204ac5043"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Schwinge zwei Kettlebells aus der Hängeposition mit Hüftstreckung zu den Schultern. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Beine", "Kettlebell Clean (beidarmig)", null, null, new[] { "glutes", "traps" }, new[] { "hamstrings", "quads", "forearms" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("b8f7de7d-eaa8-58e9-b79a-2e374e8117f7"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich an der senkrechten Stange mit Schwung hoch und drücke dich über die Stange in den Stütz.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Muscle-up (an senkrechter Stange)", null, null, new[] { "lats", "triceps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1754,7 +1660,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("bd097023-02e3-526f-87da-9f82a9fda53d"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge die Arme in Liegestützposition und schiebe den Oberkörper in einer Welle nach vorn. Hüfte dabei tief halten.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Hindu-Liegestütze (modifiziert)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("bd463798-7be9-52bf-b3a6-20f8633ade9a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Negativbank die Langhantel mit gebeugten Armen hinter den Kopf senken und wieder hochziehen.", "Langhantel", "strength", false, "Rücken", "Überzüge mit gebeugten Armen auf Negativbank (Langhantel)", null, null, new[] { "lats" }, new[] { "triceps", "chest" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("bd4c8371-a2f7-599d-a7cb-c6ff4aa8711b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Stange auf den Nacken, beuge die Knie leicht und kippe den Oberkörper mit geradem Rücken nach vorn. Richte dich wieder auf.", "Smith-Maschine", "strength", false, "Beine", "Good Mornings (Smith-Maschine, Knie gebeugt)", null, null, new[] { "hamstrings", "lowerBack" }, new[] { "glutes" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("bd5ea3ee-6577-57d5-81bb-7f779cc0c5cd"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aus dem Stand mit gegrätschten Beinen springen und die Arme über den Kopf führen, dann zurück in die Ausgangsposition.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hampelmann (Jumping Jacks)", null, null, new[] { "quads", "calves" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("bdc8d9cb-23f4-57e1-8b4d-2f66c189c851"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Den Oberarm auf dem Scottbock ablegen und die Kurzhantel im Obergriff einarmig curlen.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls am Scottbock einarmig (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("bdd113d8-6998-5ded-8e82-edb48e77014f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe in breitem Stand und ziehe die Hantel zwischen den Beinen durch, indem du die Hüfte nach hinten schiebst. Richte dich explosiv auf.", "Kurzhantel", "strength", false, "Beine", "Sumo Pull-through (Kurzhantel)", null, null, new[] { "glutes", "hamstrings" }, new[] { "adductors", "quads", "abs" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("be6e02c5-320f-5491-97ca-1ff3f253086b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle ein Bein in die Hack-Maschine und hebe die Ferse. Senke sie langsam ab, dann Seite wechseln.", "Maschine", "strength", false, "Beine", "Wadenheben Hack einbeinig (Maschine)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1775,7 +1680,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("c2964a4f-e4a2-5100-9559-5569a9e78ea2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich leicht vor und führe die Kettlebell in Achterbahn durch die Beine, dabei wechselst du die Hand. Halte den Rücken gerade.", "Kettlebell", "strength", false, "Bauch", "Kettlebell Figure 8", null, null, new[] { "abs" }, new[] { "glutes", "hamstrings", "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c2cce67f-bebf-5f75-81d5-c2e7a356e6c7"), 0.4m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich bäuchlings mit der Hüfte an die Bankkante und hebe die gestreckten Beine.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Reverse Hyperextensions auf der Flachbank", null, null, new[] { "glutes" }, new[] { "hamstrings", "lowerBack" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c33b3ef5-dad0-5739-9223-926e923c46f3"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze aufrecht und drücke die Langhantel von der Schulterhöhe über den Kopf. Kontrolliert wieder absenken.", "Langhantel", "strength", false, "Schultern", "Schulterdrücken sitzend (Langhantel)", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "triceps", "traps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("c365418e-17ca-5ac6-ab7e-842fc6355b86"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurbele das Gerät mit beiden Armen gleichmäßig im Kreis. Halte Rücken und Rumpf stabil.", "Ergometer", "bodyweightOnly", false, "Arme", "Handkurbel-Ergometer", null, null, new[] { "triceps", "frontDelts" }, new[] { "chest", "biceps", "lats" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c37f560b-62fa-549e-a050-b2869c8d0523"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings mit Knöchelmanschette am Kabel und beuge die Beine zum Gesäß. Langsam wieder strecken.", "Kabelzug", "strength", false, "Beine", "Beinbeuger liegend am Kabel", null, null, new[] { "hamstrings" }, new[] { "glutes", "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c3b196b7-7abc-59c6-bb51-8a0b180cee2b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Breite Stange greifen und mit hoch geführten Ellbogen zur Brust ziehen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend im weiten Griff (Kabel)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "rearDelts", "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c414274d-7737-5bc0-a5e6-3247da40c993"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich am Barren ab und hebe die gestreckten Beine nach oben. Senke sie kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Beinheben vertikal (Barren)", null, null, new[] { "abs" }, new[] { "obliques", "forearms" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1783,13 +1687,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("c4a39353-9228-5cd0-8ad2-45d578c8a9a7"), 0.9m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe auf einem Bein, strecke das andere nach vorn und gehe in die tiefe Hocke.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Pistol Squats", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c4bbc66c-2d22-5ece-b9cf-4e72ec8f43be"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe den Griff mit einem Arm zum Körper, die Schulterblatt zieht mit. Kontrolliert zurückführen.", "Maschine", "strength", false, "Rücken", "Rudern einarmig (Maschine)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c4ca58e0-a4a8-591a-9824-ff2030019fbb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Stange im Nacken ab und drehe den Oberkörper kontrolliert zu beiden Seiten.", "Langhantel", "strength", false, "Bauch", "Rumpfdrehen stehend (Langhantel)", null, null, new[] { "obliques" }, new[] { "abs", "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("c4d56525-1a25-569b-bf82-e9c501b774b4"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Verschränke die Hände und führe sie in einem Kreis zu den Zehen. Beuge dich kontrolliert nach vorn.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Kreisendes Zehenberühren mit verschränkten Händen", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack", "obliques" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c5842764-e292-5627-b3b9-50aa5ee58718"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band mit gestreckten Armen vor dem Körper fassen und seitlich auseinanderziehen. Schulterblätter zusammenführen.", "Widerstandsband", "strength", false, "Schultern", "Reverse Flys (Widerstandsband)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c5c79a29-8f84-5533-b8ff-2aa027397014"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit den Oberarmen auf dem Scottpult die Langhantel zur Schulter beugen und kontrolliert absenken.", "Langhantel", "strength", false, "Arme", "Scottcurls (Langhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c5e66d3f-2667-5a2b-a8ff-02556731d141"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank die Arme seitlich in T-Form heben und die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Schultern", "T-Raises Schrägbank (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c5f8f608-df07-5ff4-8b66-51fd3b55ee35"), 0.64m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze beide Hände eng auf den Medizinball und beuge die Arme kontrolliert. Drücke dich wieder hoch.", "Medizinball", "bodyweightOnly", false, "Arme", "Enge Liegestütze auf Medizinball", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts", "abs" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c6274093-fa64-50c2-a49a-4903795f5f54"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich auf den Händen ab, Knie auf den Ellbogen, und halte den Körper waagerecht in der Luft.", "Körpergewicht", "bodyweightOnly", false, "Schultern", "Frog Planche", null, null, new[] { "frontDelts", "abs" }, new[] { "chest", "triceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("c6f8f404-7cf6-573d-ab27-205af0f30db1"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Einen Arm hinter den Körper führen und mit dem anderen Arm sanft ziehen. Dehnung halten, Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Dehnung der hinteren Brust-/Schultermuskulatur", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c79e3759-4f9c-5bb1-8913-8233f8734dcc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Aufrecht stehen, Griff am Kopf halten und den Oberkörper nach unten einrollen. Langsam aufrichten.", "Kabelzug", "strength", false, "Bauch", "Crunches stehend am Kabel", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c7a20feb-e96e-5048-963a-c15521763ff6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf der Bank, lege die Unterarme auf die Oberschenkel und rolle die Stange mit dem Handgelenk nach oben. Senke langsam ab.", "Smith-Maschine", "strength", false, "Arme", "Handgelenkcurls sitzend (Smith-Maschine)", null, null, new[] { "forearms" }, new[] { "biceps" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("c7f00057-2db5-5d38-a997-ccc33a4c8c34"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Griff mit gestreckten Armen halten und zum Körper ziehen, dabei die Handfläche eindrehen. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern am Kabel mit Handflächen-Rotation", null, null, new[] { "traps", "lats" }, new[] { "biceps", "forearms", "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1811,12 +1713,9 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("cbe8b8b7-76c9-507a-b932-a66d0aedbb23"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Schrägbank die Kurzhanteln mit nach außen gedrehten Handgelenken curlen, um den inneren Bizepskopf zu betonen.", "Kurzhantel", "strength", false, "Arme", "Schrägbank-Curls innen (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("cc23f81e-46f9-5637-950f-2c10a03c0df2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze leicht zurückgelehnt und ziehe den weiten Griff zum Oberkörper. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern sitzend weiter Griff mit Rücklage (Kabelzug)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("cc32b955-c223-5639-8822-be54d675c0ef"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Kettlebell vor der Brust und gehe auf einem Bein in die tiefe Kniebeuge, das andere Bein bleibt gestreckt. Drücke dich hoch.", "Kettlebell", "strength", false, "Beine", "Kettlebell Pistol Squat", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("cc5b7b7a-6de0-52c0-b329-41e7c8159b57"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe mit gegrätschten Beinen und hebe die Arme seitlich über den Kopf. Springe zurück in die Ausgangsposition.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hampelmann", null, null, new[] { "calves", "quads" }, new[] { "sideDelts", "glutes", "adductors" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("ccba95de-6b6f-52a9-a3f1-3197033fdfce"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich mit den Händen an der Wand ab und ziehe die Knie im schnellen Wechsel zur Brust. Halte den Rumpf stabil.", "Körpergewicht", "bodyweightOnly", false, "Beine", "High Knees an der Wand", null, null, new[] { "quads" }, new[] { "glutes", "hamstrings", "calves", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("cd36f8b8-b49e-55c6-8879-b7fa5bf4941a"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte den Unterarmstütz mit Gewicht auf dem Rücken. Der Körper bleibt gerade.", "Zusatzgewicht", "bodyweightLoaded", false, "Bauch", "Unterarmstütz mit Zusatzgewicht", null, null, new[] { "abs" }, new[] { "frontDelts", "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("cd5da52b-bfa1-5354-b271-4b44da39298c"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings auf dem Ball und hebe den Oberkörper mit nach vorn gestreckten Armen an. Senke ihn langsam ab.", "Gymnastikball", "bodyweightOnly", false, "Rücken", "Rückenstrecker auf Gymnastikball mit gestreckten Armen", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("cd7babd2-7252-5891-9104-c3d1610ae1b6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel mit Umsetzgriff vorn auf den Schultern halten, tief beugen und aufrichten.", "Langhantel", "strength", false, "Beine", "Frontkniebeugen mit Umsetzgriff (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "abs", "adductors" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("cde60823-8843-5801-bca9-2d6e90713159"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Im Wechsel einen Schritt nach vorn und zurück gehen, zügig und im Rhythmus als leichtes Cardiotraining.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Schrittwechsel vor und zurück", null, null, new[] { "quads", "calves" }, new[] { "hamstrings", "glutes" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ce4b27d5-c5de-5737-aeae-63fc69ad987c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze mit der Stange im Nacken und drehe den Oberkörper kontrolliert abwechselnd nach links und rechts.", "Langhantel", "strength", false, "Bauch", "Rumpfdrehen sitzend (Langhantel)", null, null, new[] { "obliques" }, new[] { "abs" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ce84817a-b97c-5b1d-8976-057e1b58b7b8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel nach vorn über den Kopf anheben und hinter den Kopf führen. Kontrolliert zurück.", "Langhantel", "strength", false, "Brust", "Frontheben mit Überzug (Langhantel)", null, null, new[] { "chest", "frontDelts" }, new[] { "triceps", "lats" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ce930500-11c0-5e83-9728-4ba365aaea5b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit der Brust auf der Negativbank liegend Kurzhanteln hängen lassen und die Schultern kontrolliert nach oben ziehen.", "Kurzhantel", "strength", false, "Rücken", "Shrugs Negativbank (Kurzhantel)", null, null, new[] { "traps" }, new[] { "rearDelts" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1845,7 +1744,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("d3d21b50-93ce-5847-bacb-b5a91dd6acc9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange im Hammergriff und beuge die Arme ohne Schwung. Kontrolliert absenken.", "Langhantel", "strength", false, "Arme", "Hammercurls (Olympia-Langhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d46ee92d-8133-5a9a-97de-81e82fcec2b7"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings über dem Ball, Gewicht an der Brust, und hebe den Oberkörper bis zur Streckung.", "Zusatzgewicht", "bodyweightLoaded", false, "Rücken", "Hyperextensions mit Zusatzgewicht (Gymnastikball)", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d493905f-cb5f-5e1a-aab0-6170f16d2dae"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Bank und führe die Hantel mit fast gestreckten Armen hinter den Kopf. Ziehe sie bogenförmig wieder über die Brust.", "Kurzhantel", "strength", false, "Brust", "Straight-Arm-Überzüge (Kurzhantel)", null, null, new[] { "chest", "lats" }, new[] { "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("d4ddd429-751a-56ad-ba57-decaadb938f2"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf den Pedalen aufrecht stehen, Griffe halten und mit gleichmäßiger Bewegung treten und schieben.", "Maschine", "bodyweightOnly", false, "Beine", "Crosstrainer", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves", "lats" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d5006984-1e65-51ae-872e-3597d8ea19fd"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich vor, Oberarme am Körper. Strecke die Arme abwechselnd nach hinten aus und führe sie wieder zurück.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks stehend im Wechsel (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d521a93d-eda6-58e0-920d-8f194b8224da"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lasse die Langhantel aus den Fingern bis zu den Fingerspitzen rollen und schließe die Hand wieder. Bewege nur die Finger.", "Langhantel", "strength", false, "Arme", "Finger Curls (Langhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d544adb5-d4af-5612-a2e4-2a7f9e322915"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich in die Maschine und drehe den Oberkörper gegen den Widerstand zur Seite. Kehre kontrolliert zurück.", "Maschine", "strength", false, "Bauch", "Rumpfdrehen kniend (Maschine)", null, null, new[] { "obliques", "abs" }, new[] { "lowerBack" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1855,11 +1753,8 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("d642bb8f-f333-5dc6-abbf-d14f9177c63d"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mache einen großen Schritt nach vorn, senke das Knie ab und drücke dich in den nächsten Schritt. Wechsle die Beine.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Ausfallschritte gehend", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d6788d4c-273a-51a3-a70a-6aeda0fffbc7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich vor das hohe Kabel und ziehe den Griff zum Oberkörper. Schulterblätter zusammenführen.", "Kabelzug", "strength", false, "Rücken", "Rudern hoch kniend (Kabelzug)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d6994104-9489-5463-900e-be89293c8cb3"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich explosiv an der Stange hoch, wechsle über die Stange und strecke die Arme im Stütz durch.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Muscle-up", null, null, new[] { "lats", "triceps" }, new[] { "biceps", "chest", "frontDelts", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("d6af4fc9-de34-5f40-903e-9892531926bd"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze mit aneinanderliegenden Fußsohlen und drücke die Knie sanft zum Boden. Halte die Dehnung einige Atemzüge.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Schmetterlingsdehnung", null, null, new[] { "adductors" }, new[] { "glutes", "hamstrings" }, "Adduktoren", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d6b18324-40dc-5ce7-b46d-eb37b4ee49c6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Bank einen Arm seitlich nach oben führen und das Schulterblatt zur Wirbelsäule ziehen.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys liegend einarmig (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d6ca007d-0b7f-556e-b162-b797b0b13e40"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit einer Hand an der Bank abgestützt den Oberarm fixieren und die Kurzhantel nach hinten strecken.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks einarmig (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("d766d280-160f-503c-b6d5-b1701c325d67"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze mit gestreckten Beinen und beuge dich mit rundem Rücken nach vorn. Halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Wirbelsäulendehnung", null, null, new[] { "lowerBack" }, new[] { "hamstrings", "glutes" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("d779fc37-604d-5cd8-8ccb-172d6848ecb6"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Den Fuß im Sprunggelenk langsam in beide Richtungen kreisen lassen, um das Gelenk zu mobilisieren.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Fußkreisen", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d7c55b21-32ff-514e-9f8f-2729f570db11"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Stirn auf einer Bank abstützen und die Kurzhanteln seitlich anheben, die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys mit abgestütztem Kopf (Kurzhantel)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d7d70f94-6592-5c0d-8493-2d77f4e00c74"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Füße in die Schlingen und ziehe die Knie zur Brust. Hebe dabei das Becken leicht.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Reverse Crunches in Schlingen", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d80b9660-7898-529f-a525-3940f5c3802b"), 0.7m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe aus dem Stand in den Stütz, mache einen Liegestütz und springe mit gegrätschten Beinen zurück. Springe am Ende mit den Armen über Kopf hoch.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Jack Burpee", null, null, new[] { "quads", "chest" }, new[] { "glutes", "triceps", "frontDelts", "abs", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1869,13 +1764,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("d8f9aff8-4f80-5834-bc68-023d206c0eeb"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Schwinge zwei Kettlebells abwechselnd aus der Hängeposition zu den Schultern. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Beine", "Kettlebell Hang Clean (zwei Kettlebells, wechselnd)", null, null, new[] { "glutes", "traps" }, new[] { "hamstrings", "quads", "forearms", "biceps" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d91f3da8-bfa7-5111-a176-bb5d0fb60978"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Stange vorn auf die Schultern, Ellbogen hoch. Beuge die Knie tief und richte dich wieder auf.", "Smith-Maschine", "strength", false, "Beine", "Frontkniebeugen (Smith-Maschine)", null, null, new[] { "quads" }, new[] { "glutes", "hamstrings", "calves", "abs" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d943ff05-3ed6-5082-a6fe-b3f7784d702a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Unterarme auf einer Bank ab, Handflächen zeigen nach oben. Lass die Stange abrollen und curle sie mit dem Handgelenk hoch.", "Langhantel", "strength", false, "Arme", "Handgelenkcurls (Langhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("d9bef83d-ef3e-565e-9f51-eb894d4c6a37"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf dem Ball, strecke ein Bein aus und beuge dich vor. Halte die Dehnung und wechsle die Seite.", "Gymnastikball", "bodyweightOnly", false, "Beine", "Beinbeuger-Dehnung sitzend auf Gymnastikball", null, null, new[] { "hamstrings" }, new[] { "glutes", "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("d9e24809-016d-5260-92b5-205a85eedc70"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend Oberkörper und Beine gleichzeitig gegen den Bandzug zusammenklappen.", "Widerstandsband", "strength", false, "Bauch", "Taschenmesser-Sit-ups (Widerstandsband)", null, null, new[] { "abs" }, new[] { "quads" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("da005f4d-cc99-55e2-ad52-f4aef346025b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich mit geradem Rücken vor, greife die Stange und ziehe sie zum Bauch. Senke sie kontrolliert ab.", "Smith-Maschine", "strength", false, "Rücken", "Rudern vorgebeugt (Smith-Maschine)", null, null, new[] { "traps", "lats" }, new[] { "biceps", "rearDelts", "forearms" }, "Oberer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("da5bd144-5e5e-53f8-8c63-899b0433cf72"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Einen Ausfallschritt nach vorn machen und dabei die Kurzhantel hinter dem Kopf strecken. Mit dem Schritt zurück beugen.", "Kurzhantel", "strength", false, "Arme", "Ausfallschritt mit Trizepsstrecken (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "frontDelts", "abs" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("da988b64-4055-5de7-8d4f-669ba48c8d6a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Band unter dem Fuß auf eine Erhöhung steigen, aufrichten und kontrolliert wieder absteigen.", "Widerstandsband", "strength", false, "Beine", "Step-ups (Widerstandsband)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("da9bd279-953c-5c61-9b55-53dc0cbc55a9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Stange im weiten Obergriff zur Brust, die Ellbogen führen. Kontrolliert nach oben lassen.", "Kabelzug", "strength", false, "Rücken", "Latziehen mit Stange (Kabelzug)", null, null, new[] { "lats" }, new[] { "biceps", "traps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("daccb74e-02cb-599e-b1f3-7a64574e530b"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hebe einen Arm, beuge den Ellbogen hinter den Kopf und drücke ihn mit der anderen Hand sanft nach unten. Halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Trizepsdehnung", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("dad139fa-af9c-5a76-8ac1-7c84a9fe77c1"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich auf den Rücken und führe abwechselnd Ellbogen und gegenüberliegendes Knie zusammen. Bauch dabei fest anspannen.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Ellbogen zum Knie (liegend)", null, null, new[] { "abs", "obliques" }, new[] { "lowerBack" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("dae6c5c2-c75f-504a-99dd-7d39b55c698c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Oberrücken auf dem Gymnastikball die Kurzhanteln über der Brust drücken und die Hüfte oben halten.", "Kurzhantel", "strength", false, "Brust", "Bankdrücken am Gymnastikball (Kurzhantel)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("db043a35-82b2-5c64-9bbb-cee181ac798f"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Negativbank liegend den Oberkörper aufrollen. Kontrolliert absenken.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Crunches auf der Negativbank", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1893,18 +1786,15 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("de878689-12a0-5849-aed4-efac73f19139"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Hände hinter dir auf der Bank ab, Beine gestreckt, und senke das Gesäß durch Beugen der Arme. Drücke dich hoch.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Bankdips mit Füßen am Boden", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("dec19edb-36f5-5268-8382-c4435ec0e452"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Boden und drücke die Kettlebell mit einem Arm nach oben. Senke sie kontrolliert ab.", "Kettlebell", "strength", false, "Brust", "Kettlebell Bodendrücken (einarmig)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("df349d3c-fafb-548c-b32b-2a737452ccf8"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich in Schrittstellung mit der Hantel im Nacken und senke das hintere Knie Richtung Boden. Drücke dich hoch.", "Langhantel", "strength", false, "Beine", "Split Squat (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("df6f933e-21bb-53cc-aa6d-eb51e59fcc39"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Hand seitlich zurück, um das Handgelenk zu dehnen.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Handgelenkdehnung seitlich", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("df7454b0-74b6-5567-9c92-bddd5a17a573"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich an die Maschine und hebe die Fersen gegen den Widerstand. Senke sie kontrolliert ab.", "Maschine", "strength", false, "Beine", "Wadenheben rotierend (Maschine)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("df9e6af7-ba01-5873-95d1-6243ce8bfdb5"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf einem Bein stehen und die Zehen gegen den Zug anheben, ohne das Gleichgewicht zu verlieren.", "Widerstandsband", "strength", false, "Beine", "Einbeiniges Wadenheben umgekehrt (Widerstandsband)", null, null, new[] { "calves" }, new string[0], "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("dfbf97ef-013a-5b17-b884-8841e383151d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf der Bank und strecke die Arme am Kabel nach oben. Oberarme bleiben ruhig.", "Kabelzug", "strength", false, "Arme", "Trizepsstrecken liegend am Kabel", null, null, new[] { "triceps" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("dfd8bac4-e483-5640-9e40-d634381e7380"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe auf dem Laufband mit hoher Steigung in gleichmäßigem Tempo.", "Maschine", "bodyweightOnly", false, "Beine", "Gehen auf dem Laufband (Steigung)", null, null, new[] { "quads", "glutes", "calves" }, new[] { "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e0675a34-0be4-5779-8489-b3503df87dcd"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit leicht gebeugten Armen Kurzhanteln seitlich absenken und über der Brust zusammenführen.", "Kurzhantel", "strength", false, "Brust", "Fliegende auf der Negativbank (Kurzhantel)", null, null, new[] { "chest" }, new[] { "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e07c1448-3511-56a7-becb-60209b66f70b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend die Kabelgriffe mit gestreckten Armen seitlich zum Boden ziehen.", "Kabelzug", "strength", false, "Schultern", "Reverse Flys liegend am Kabel", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e11f9d5c-b1f5-5d7b-8258-5a47601a6cf6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band oben fixiert, den Oberkörper aus dem Stand nach unten zusammenrollen und kontrolliert aufrichten.", "Widerstandsband", "strength", false, "Bauch", "Crunches stehend (Widerstandsband)", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e1293a2b-15b8-54c1-a182-1f522dda0036"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich im Untergriff hoch und halte die Ellbogen nah am Körper. Langsam wieder hinablassen.", "Körpergewicht", "bodyweightLoaded", false, "Arme", "Bizeps-Klimmzüge", null, null, new[] { "biceps", "lats" }, new[] { "forearms", "frontDelts" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e141eaad-4b61-548f-b640-8430d71286ca"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge mit engem Griff am Dip-Gestell, Gewicht am Gürtel, und ziehe das Kinn über die Stange.", "Zusatzgewicht", "bodyweightLoaded", false, "Rücken", "Klimmzüge enger Griff am Dip-Gestell mit Zusatzgewicht", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e15b56b5-58e1-5780-a6bf-6edab85ae945"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Hanteln eng am Körper mit den Ellbogen voran bis zum Kinn. Senke sie langsam wieder ab.", "Kurzhantel", "strength", false, "Schultern", "Aufrechtes Rudern (Kurzhantel)", null, null, new[] { "sideDelts", "traps" }, new[] { "biceps", "forearms" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("e2008a44-b48d-5047-aaaa-03f034e48378"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte je ein Seilende und erzeuge mit schnellen Armbewegungen abwechselnd Wellen. Knie leicht gebeugt, Rumpf angespannt.", "Seil", "bodyweightOnly", false, "Schultern", "Battle Ropes", null, null, new[] { "frontDelts", "sideDelts" }, new[] { "forearms", "abs" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e2059f31-97fe-57c2-9d43-0efaa992c380"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stelle dich mit der Langhantel im Nacken sehr breit hin und gehe tief in die Hocke. Drücke dich wieder hoch.", "Langhantel", "strength", false, "Beine", "Weite Kniebeugen (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "adductors", "hamstrings", "calves" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e253632a-58d3-5586-8e8d-ab655d4ddd61"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe die Langhantel eng am Körper bis zur Brust, die Ellbogen führen. Kontrolliert wieder absenken.", "Langhantel", "strength", false, "Schultern", "Aufrechtes Rudern (Langhantel)", null, null, new[] { "sideDelts", "traps" }, new[] { "biceps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e2a193ad-29b8-57fe-a3bc-38b4572a480a"), 0.8m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Springe mit beiden Beinen weit nach vorn und lande weich in der Hocke. Richte dich wieder auf.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Sprung nach vorn", null, null, new[] { "quads", "glutes" }, new[] { "calves", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1924,13 +1814,11 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("e602a5b1-502f-5f57-8dab-65a5cf59ce99"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stange im Obergriff greifen, Ellbogen am Körper lassen und nach unten strecken. Kontrolliert zurückführen.", "Kabelzug", "strength", false, "Arme", "Trizepsdrücken im Obergriff am Kabel", null, null, new[] { "triceps" }, new[] { "forearms" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e625c2d2-6a2d-5feb-b966-97d581ee3c36"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln stehend mit nach außen gedrehten Ellbogen zu den Schultern. Senke sie kontrolliert wieder ab.", "Kurzhantel", "strength", false, "Arme", "Innere Bizepscurls stehend (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e6de6138-1c8d-50d3-b4dc-005262424498"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe dich zur einen Seite der Stange hoch, wechsle am Top zur anderen Seite.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Seitliche Klimmzüge (Side-to-Side)", null, null, new[] { "lats", "biceps" }, new[] { "forearms", "traps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("e753ba58-a563-5085-b12c-01ae22e3a4a0"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe aufrecht, hebe einen Arm und neige den Oberkörper zur Seite. Halte die Dehnung.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Seitliche Rumpfdehnung stehend", null, null, new[] { "lats" }, new[] { "obliques", "sideDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e75fb8c9-768d-57cb-aaae-0dbe7c2f01d9"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel mit gestreckten Armen über dem Kopf halten, tief hocken und aufrichten.", "Langhantel", "strength", false, "Beine", "Überkopf-Kniebeugen (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "abs", "sideDelts", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e764dc6b-af08-548f-9238-3befebc65bb6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball schräg liegend die Kurzhanteln mit neutralem Griff drücken. Dabei Körperspannung halten.", "Kurzhantel", "strength", false, "Arme", "Schrägbankdrücken Hammergriff am Gymnastikball (Kurzhantel)", null, null, new[] { "triceps", "chest" }, new[] { "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e78f18b3-582b-52db-8763-76c563cf932c"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze in der Maschine mit dem Polster an der Brust und rolle den Oberkörper ein. Kehre kontrolliert zurück.", "Maschine", "strength", false, "Bauch", "Crunches sitzend mit Brustpolster (Maschine)", null, null, new[] { "abs" }, new[] { "obliques" }, "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e7a497d0-7970-5cd4-b14c-1c236a88bd7b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf der Bank liegend die Langhantel mit gebeugten Armen hinter den Kopf senken und wieder über die Brust ziehen.", "Langhantel", "strength", false, "Rücken", "Überzüge mit gebeugten Armen (Langhantel)", null, null, new[] { "lats" }, new[] { "triceps", "chest" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e7bd80f6-b226-5b4c-9c11-6c9ced92a055"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege vor dem Kabel und ziehe das Seil mit fast gestreckten Armen über den Kopf nach vorn.", "Kabelzug", "strength", false, "Rücken", "Überzüge liegend mit Seil am Kabel", null, null, new[] { "lats" }, new[] { "triceps", "frontDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("e7c4732f-d796-5ab6-9671-5219f7acaab1"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife den Kabelgriff im Obergriff und hebe ihn vor dem Körper bis Schulterhöhe. Rumpf bleibt stabil.", "Kabelzug", "strength", false, "Schultern", "Frontheben am Kabel (Variante 2)", null, null, new[] { "frontDelts" }, new[] { "traps", "biceps" }, "Vordere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e8022a12-2294-5cf8-9e44-38ffec108b93"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege bäuchlings auf der Schrägbank und curle die SZ-Stange mit hängenden Armen nach oben. Senke sie langsam ab.", "SZ-Stange", "strength", false, "Arme", "Spider Curls (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e8a7ed43-4666-5486-891b-cceb1e14aa56"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ellbogen an der Innenseite des Oberschenkels abstützen und den Kabelgriff hochcurlen.", "Kabelzug", "strength", false, "Arme", "Konzentrationscurls sitzend einarmig am Kabel", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("e8e8e70d-961f-54d3-adcd-7d4d76578380"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Klemme den Ball an die Wand und einen Tennisball zwischen die Knie. Hebe die Fersen an und senke sie langsam.", "Kurzhantel", "strength", false, "Beine", "Wadenheben an der Wand mit Ball, Tennisball zwischen Knien (Kurzhantel)", null, null, new[] { "calves" }, new[] { "quads", "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1939,8 +1827,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("e9b3a31b-050d-5d55-8388-bf2ae9fdabb0"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte die Beine gestreckt und senke die Hanteln mit geradem Rücken nach unten. Richte dich über die Hüfte wieder auf.", "Kurzhantel", "strength", false, "Beine", "Kreuzheben mit gestreckten Beinen (Kurzhantel)", null, null, new[] { "hamstrings", "glutes" }, new[] { "lowerBack" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ea8eaa57-92df-5ddc-a2c9-20dc8eaee453"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze die Unterarme auf einer Bank ab, Handrücken zeigen nach oben. Senke die Stange und hebe sie nur aus dem Handgelenk an.", "Langhantel", "strength", false, "Arme", "Handgelenkcurls im Obergriff (Langhantel)", null, null, new[] { "forearms" }, new string[0], "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("eae5bf91-34a8-5bc5-8dd4-84175ea4d4c4"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hänge im Untergriff an einem Arm und ziehe dich kontrolliert hoch. Absenken ohne Schwung.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Einarmige Klimmzüge im Untergriff", null, null, new[] { "lats", "biceps" }, new[] { "forearms", "traps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("eb0fc91e-77a3-5079-937b-bd98355f6eca"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Gehe in den Vierfüßlerstand mit weiten Knien und schaukle die Hüfte zurück.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Rocking-Frog-Dehnung", null, null, new[] { "adductors" }, new[] { "glutes" }, "Adduktoren", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("eb4558ea-c220-53f2-988f-32fdb6be3da8"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Rolle mit dem Rücken langsam über die Faszienrolle und halte angenehm gedehnte Stellen.", "Faszienrolle", "bodyweightOnly", false, "Rücken", "Rückendehnung (Faszienrolle)", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ebe22c0a-ed35-5e2f-a1bb-005732782a7b"), 0.3m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege dich mit angewinkelten Beinen auf den Rücken und hebe die Schultern leicht zur Seite des Knies an.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Schräge Crunches", null, null, new[] { "obliques" }, new[] { "abs" }, "Seitliche Bauchmuskeln", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ebec0c09-faae-5cc1-9599-059a4df5bec2"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Ziehe den Griff am hohen Kabel mit einem Arm zur Schulter. Ellbogen führt.", "Kabelzug", "strength", false, "Rücken", "Latziehen einarmig (Kabelzug)", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ebefabaa-6f8a-5e7a-9e3b-e72890fff224"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze an der Maschine und ziehe die Griffe in Schulterhöhe zum Körper. Führe sie kontrolliert zurück.", "Maschine", "strength", false, "Rücken", "Hohes Rudern (Maschine)", null, null, new[] { "lats", "traps" }, new[] { "biceps", "rearDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1949,21 +1835,15 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("ece7fe09-43cc-517e-8c00-8c4c46ee9e08"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die SZ-Stange weit und curle sie zu den Schultern. Senke sie langsam wieder ab.", "SZ-Stange", "strength", false, "Arme", "Bizepscurls weiter Griff stehend (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ed1177f6-8cba-51ce-907b-5f2e5e30ff44"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Kabelgriffe über Kreuz und ziehe die Arme mit leicht gebeugten Ellbogen auseinander.", "Kabelzug", "strength", false, "Schultern", "Reverse Flys überkreuz am Kabel", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("edbb5c99-d21f-500b-ab0e-077b210b8e54"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel aus Sicherheitsstiften im Rack aus mittlerer Höhe nach oben drücken.", "Langhantel", "strength", false, "Arme", "Pin Presses (Langhantel)", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("eddd45e3-e410-52f0-b5dc-2ea04ec577f6"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Vorgebeugt die Kurzhanteln seitlich anheben und die Schulterblätter zusammenziehen.", "Kurzhantel", "strength", false, "Schultern", "Reverse Flys vorgebeugt (Kurzhantel, Variante 2)", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("ee2978a5-c1bb-5a1a-b24e-1b827528c990"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seil um den Fußballen legen und den Fuß bei gestrecktem Bein zu sich ziehen. Position halten.", "Seil", "bodyweightOnly", false, "Beine", "Wadendehnung mit Seil", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("ee42b5b7-9071-50e9-a717-ad33e026a6ca"), 0.6m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge die Arme im Liegestütz, drücke dich hoch und springe direkt in einen Sprint.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Push to Run", null, null, new[] { "quads", "chest" }, new[] { "triceps", "frontDelts", "abs", "hamstrings" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ee4afdec-9f12-55c8-9f9e-edb9c17fd72d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit der Brust auf dem Gymnastikball den Oberarm fixieren und die Kurzhantel nach hinten strecken.", "Kurzhantel", "strength", false, "Arme", "Trizeps-Kickbacks am Gymnastikball (Kurzhantel)", null, null, new[] { "triceps" }, new[] { "rearDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ee68ff7f-cc4a-5b1d-ab49-07f26a043608"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich kniend ab, senke den Oberkörper durch Beugen der Ellbogen und strecke die Arme wieder.", "Körpergewicht", "bodyweightOnly", false, "Arme", "Trizepsstrecken kniend (Körpergewicht)", null, null, new[] { "triceps" }, new[] { "frontDelts", "chest" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ee783303-35d1-5dcb-9baa-3030401e89f7"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Boden und senke die Langhantel kontrolliert zur Brust, bis die Ellbogen den Boden berühren. Drücke sie wieder hoch.", "Langhantel", "strength", false, "Brust", "Floor Fly (Langhantel)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("eed992c4-58db-5353-b54c-23d4f2c1674b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege die Langhantel auf den oberen Rücken, stelle dich fest hin und hebe die Fersen hoch. Kurz halten, dann absenken.", "Langhantel", "strength", false, "Beine", "Wadenheben stehend (Langhantel) (Variante 2)", null, null, new[] { "calves" }, new[] { "hamstrings", "glutes" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ef1b678e-c220-5aca-b160-3757a08a218e"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Fixiere die Füße unter einem Halt und lasse den Oberkörper mit geradem Körper kontrolliert nach vorn sinken. Ziehe dich mit den Beinbeugern zurück.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Inverse Beinbeuger (Bank)", null, null, new[] { "hamstrings" }, new[] { "glutes", "calves" }, "Beinbeuger", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ef89a8e1-8506-53ec-8a75-908065c5e732"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich in der Rückenlage-Brücke auf und hebe abwechselnd ein Bein an.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Reverse Plank mit Beinheben", null, null, new[] { "glutes", "hamstrings" }, new[] { "abs", "lowerBack", "triceps" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ef906214-68bf-5bd4-8afa-e3ebe2db153f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Gymnastikball sitzend die Kurzhanteln im Hammergriff zu den Schultern curlen.", "Kurzhantel", "strength", false, "Arme", "Hammercurls am Gymnastikball (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f0d3053a-1fc9-55f8-b04e-0e0b68151b91"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Das Band oben fixieren und mit engem Griff zur Brust ziehen. Schulterblätter zusammenziehen, kontrolliert zurück.", "Widerstandsband", "strength", false, "Rücken", "Latziehen enger Griff (Widerstandsband)", null, null, new[] { "lats" }, new[] { "biceps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f1258014-b334-55d8-ae93-70e5bd6f31fc"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze den Ellbogen sitzend am Oberschenkel ab und curle die Hantel im Obergriff nach oben. Senke sie langsam ab.", "Kurzhantel", "strength", false, "Arme", "Konzentrationscurls im Obergriff sitzend (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f162d0c4-8df3-5b05-a18b-b2e80d7a2a3b"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel hinter den Kopf senken, über die Brust ziehen und anschließend nach oben drücken.", "Langhantel", "strength", false, "Rücken", "Überzüge mit Drücken (Langhantel)", null, null, new[] { "lats" }, new[] { "triceps", "chest", "frontDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f18238c2-69ab-5dfd-93a4-3a81f9ed89e2"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Setze dich mit weit gegrätschten Beinen hin und beuge dich in mehreren Positionen vor.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Grätschsitz-Dehnung (Folge)", null, null, new[] { "adductors", "hamstrings" }, new[] { "calves" }, "Adduktoren", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f198f0e4-5158-5a3b-930b-3b3cb50d5274"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitzend die Arme auf dem Gymnastikball ablegen und die Brust mit Hilfe nach vorn öffnen. Dehnung halten.", "Gymnastikball", "bodyweightOnly", false, "Brust", "Brustdehnung sitzend mit Gymnastikball und Hilfe", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f1d29a43-eb32-5138-b38b-0ee739ac3114"), 0.5m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Rücken, hebe das Becken an und drehe es leicht zur Seite. Senke es kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Hüftheben mit Drehung", null, null, new[] { "glutes" }, new[] { "obliques", "hamstrings" }, "Gesäß", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f1fdc53e-1150-5434-af9a-ed15251c532a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle die Hanteln am Scottpult im Untergriff hoch und senke sie im Obergriff langsam ab.", "Kurzhantel", "strength", false, "Arme", "Zottman Scottcurls (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f226ee51-52a7-51af-900b-713dd5afbe37"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Bäuchlings auf der Schrägbank die Kurzhanteln im Obergriff aus hängender Position curlen.", "Kurzhantel", "strength", false, "Arme", "Reverse Curls Spider (Kurzhantel)", null, null, new[] { "biceps", "forearms" }, new string[0], "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -1985,8 +1865,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("f46a3198-6cde-56bf-8903-3aa5fcdf3101"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Curle abwechselnd eine Hantel im Hammergriff und drücke sie anschließend über den Kopf. Senke sie wieder ab und wechsle.", "Kurzhantel", "strength", false, "Arme", "Wechselnde Hammercurls mit Schulterdrücken (Kurzhantel)", null, null, new[] { "biceps", "frontDelts" }, new[] { "forearms", "sideDelts" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f470c103-d78a-5da1-bbb6-08c489691089"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seitlich auf der Schrägbank liegend die Kurzhantel mit gestrecktem Arm seitlich anheben und langsam absenken.", "Kurzhantel", "strength", false, "Schultern", "Seitheben Schrägbank einarmig (Kurzhantel)", null, null, new[] { "sideDelts" }, new[] { "traps", "triceps" }, "Seitliche Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f4955504-5682-527a-8b83-529e01398a54"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Oberarme am Scottpult ablegen und die Kurzhanteln abwechselnd hochcurlen.", "Kurzhantel", "strength", false, "Arme", "Scottcurls wechselseitig (Kurzhantel)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f4e9e452-bd3e-5bed-adfa-2671c4ff994b"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Knie dich vor eine Bank, lege die Arme darauf und senke den Oberkörper ab. Halte die Dehnung für den Rücken.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Lat-Dehnung kniend", null, null, new[] { "lats" }, new[] { "triceps", "frontDelts" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f4ef9604-f72c-5753-b975-12b9d3327c6e"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf allen Vieren eine Ferse zum Gesäß ziehen und die Dehnung an der Oberschenkelvorderseite halten. Seite wechseln.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Quadrizepsdehnung auf allen Vieren", null, null, new[] { "quads" }, new string[0], "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f542b376-4793-5d74-8fa0-efa3635a4777"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Pro-Lat-Stange greifen und zur Brust ziehen, Ellbogen nach unten führen. Langsam wieder strecken.", "Kabelzug", "strength", false, "Rücken", "Latziehen mit Pro-Lat-Stange (Kabelzug)", null, null, new[] { "lats" }, new[] { "biceps", "forearms", "traps" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f54adfd8-e2b7-56e6-97c7-f78955656b7b"), 0.9m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Halte den Körper in der Planche und beuge und strecke die Arme. Der Körper bleibt waagerecht.", "Körpergewicht", "bodyweightOnly", false, "Brust", "Full Planche Push-up", null, null, new[] { "chest", "frontDelts" }, new[] { "triceps", "abs" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f5734b55-646a-5e72-bbe6-6b63b4b0ebc4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhanteln zur Hochhalte führen, die Unterarme nach oben drehen und anschließend über Kopf drücken.", "Kurzhantel", "strength", false, "Schultern", "Cuban Press (Kurzhantel)", null, null, new[] { "rotatorCuff", "sideDelts" }, new[] { "triceps", "traps" }, "Rotatorenmanschette", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -2001,9 +1879,7 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("f76cc3b6-298c-5eb7-a706-d48eff19676d"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Langhantel zwischen den Beinen halten, seitlich versetzt hocken und wieder aufrichten.", "Langhantel", "strength", false, "Beine", "Jefferson-Kniebeugen (Langhantel)", null, null, new[] { "quads", "glutes" }, new[] { "hamstrings", "adductors" }, "Quadrizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f7a6212d-6b93-50d8-ba06-c7711787df41"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Greife die Stange mit einer Hand im Ober- und einer im Untergriff und ziehe das Kinn über die Stange.", "Körpergewicht", "bodyweightLoaded", false, "Rücken", "Klimmzüge im Wechselgriff", null, null, new[] { "lats", "biceps" }, new[] { "traps", "forearms" }, "Latissimus", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f7b13db7-b3cc-541b-b916-e6ba17562b11"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Beuge dich vor und führe den Kabelgriff mit leicht gebeugtem Arm seitlich nach oben.", "Kabelzug", "strength", false, "Schultern", "Reverse Flys einarmig vorgebeugt am Kabel", null, null, new[] { "rearDelts" }, new[] { "traps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f7c75cd8-b18f-5148-ad99-2d3b46377022"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Hände gegen die Wand stützen, ein Bein nach hinten stellen und die Ferse am Boden halten. Position halten.", "Körpergewicht", "bodyweightOnly", false, "Beine", "Wadendehnung an der Wand", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f8555b00-7c39-5ef1-8a45-aa0fe0a08d97"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Die Unterarme auf der Bank auflegen und die Langhantel im Untergriff mit den Handgelenken anheben.", "Langhantel", "strength", false, "Arme", "Handgelenkcurls im Untergriff auf Bank (Langhantel)", null, null, new[] { "forearms" }, new[] { "biceps" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("f8751ea2-dca6-5e21-8911-5cbb053f2ddd"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stehe aufrecht, greife die Stange breiter als schulterbreit und curle sie nach oben. Ohne Schwung arbeiten.", "Langhantel", "strength", false, "Arme", "Bizepscurls weiter Griff stehend (Langhantel) (Variante 2)", null, null, new[] { "biceps" }, new[] { "forearms", "frontDelts" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f87ff4ad-7e0c-511f-b8be-14ebff0bb443"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Seil mit seitlich hoch geführten Ellbogen zum Gesicht ziehen. Kontrolliert zurückgehen.", "Kabelzug", "strength", false, "Schultern", "Rudern für hintere Schulter am Kabel (Seil)", null, null, new[] { "rearDelts" }, new[] { "traps", "biceps" }, "Hintere Schulter", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f88fc540-3fa7-54d8-a57f-a131e026d3e4"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Mit dem Rücken zum Kabel die Stange hinter dem Körper greifen und nur aus den Handgelenken nach oben beugen.", "Kabelzug", "strength", false, "Arme", "Handgelenkcurls hinter dem Rücken am Kabel", null, null, new[] { "forearms" }, new[] { "biceps" }, "Unterarme", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("f8b1749c-39f8-5eda-bf17-b26e0e69f537"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Lege den Arm Blaster an, damit die Ellbogen fixiert sind, und curle die SZ-Stange nach oben. Senke sie langsam ab.", "SZ-Stange", "strength", false, "Arme", "Bizepscurls mit Arm Blaster (SZ-Stange)", null, null, new[] { "biceps" }, new[] { "forearms" }, "Bizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -2035,7 +1911,6 @@ public partial class ImportExerciseDataset : Migration
                 { new Guid("fdb7d43e-03a9-50ed-a251-b3e5914b277e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege schräg auf dem Gymnastikball und drücke einen Kabelgriff mit einem Arm nach oben.", "Kabelzug", "strength", false, "Brust", "Schrägbankdrücken einarmig auf dem Gymnastikball (Kabelzug)", null, null, new[] { "chest" }, new[] { "frontDelts", "triceps" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("fe967a50-618d-5d2b-a88c-987e2a08cb28"), 1.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Stütze dich am hohen Barren mit aufrechtem Oberkörper ab und senke und hebe den Körper mit Gewicht.", "Zusatzgewicht", "bodyweightLoaded", false, "Arme", "Trizepsdips am hohen Barren mit Zusatzgewicht", null, null, new[] { "triceps" }, new[] { "chest", "frontDelts" }, "Trizeps", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("fea59c7e-4adc-5fd1-8d31-4f507da5f55a"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Auf dem Rücken liegend das Band über die Brust nach oben drücken und kontrolliert zurückführen.", "Widerstandsband", "strength", false, "Brust", "Bankdrücken (Widerstandsband)", null, null, new[] { "chest" }, new[] { "triceps", "frontDelts" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
-                { new Guid("fef70748-460c-50f1-9d23-c11a311e188a"), 0.0m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege auf dem Bauch und stütze dich auf die Unterarme. Hebe den Oberkörper an und halte die Position.", "Körpergewicht", "bodyweightOnly", false, "Rücken", "Sphinx", null, null, new[] { "lowerBack" }, new[] { "glutes", "hamstrings" }, "Unterer Rücken", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ff2cfd4e-0522-5aa7-8d74-655db8993a9e"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Sitze auf der Bank unter der Stange, lege sie aufs Knie und hebe die Ferse eines Beins an. Senke langsam ab.", "Smith-Maschine", "strength", false, "Beine", "Wadenheben einbeinig sitzend (Smith-Maschine)", null, null, new[] { "calves" }, new[] { "hamstrings" }, "Waden", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ff530245-608c-53d8-ad3d-9d3a099ef9a9"), 0.35m, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Liege mit angewinkelten Beinen und richte den Oberkörper bis zu den Knien auf. Senke ihn kontrolliert ab.", "Körpergewicht", "bodyweightOnly", false, "Bauch", "Sit-ups mit angewinkelten Beinen", null, null, new[] { "abs" }, new string[0], "Bauch", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
                 { new Guid("ff60076c-a403-5681-a3c4-eb18b409186f"), null, "2026.12.1", new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc), "Kurzhantel mit gestreckten Armen in einem Bogen hinter den Kopf führen und zurückbringen.", "Kurzhantel", "strength", false, "Brust", "Kreisende Überzüge (Kurzhantel)", null, null, new[] { "chest" }, new[] { "triceps", "lats" }, "Brust", new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc), 1L, null },
@@ -2117,12 +1992,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("0321a93c-d2d4-5dd2-8785-2eb0cf3ef042"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("03782bd8-b599-50b7-a148-0c7d0a663cf9"));
 
         migrationBuilder.DeleteData(
@@ -2172,12 +2041,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("0441e8be-3dce-54a5-bc58-15b5afc29133"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("049430de-da89-5754-9ad0-1c67d55ac9b9"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2237,12 +2100,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("067937a1-3389-5d0e-8031-d5a9d76c6b9f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("06b387c5-573b-57c1-8c1d-d257ca2ad924"));
 
         migrationBuilder.DeleteData(
@@ -2250,12 +2107,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("071bc585-d275-59e3-b6a6-ce8113e64f36"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("0750f831-1825-5ea2-839c-34d35754f7c0"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2315,12 +2166,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("09deee18-710c-5b78-9198-6df6dce3686c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("0a011d61-1372-5e0e-b574-55e7fc3ae906"));
 
         migrationBuilder.DeleteData(
@@ -2358,12 +2203,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("0c26ea73-0abc-5fc1-b509-20df36122843"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("0c4bab96-a5c1-58e1-bd9f-dc86e83e1a50"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2555,12 +2394,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("13e8cdce-0e7f-52f3-bb4c-d4c0d75e165b"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("13fdebea-af9f-5ed7-8bd0-9de5e90ea105"));
 
         migrationBuilder.DeleteData(
@@ -2615,12 +2448,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("1603f6da-8614-572e-86ba-d6a718bddd35"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("1632d284-4075-574f-9397-098e03a1f632"));
 
         migrationBuilder.DeleteData(
@@ -2639,12 +2466,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("169a360d-6088-58b9-894d-c5ffcc5c096e"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("16c67167-0ab3-5eb8-be64-f010cb49504c"));
 
         migrationBuilder.DeleteData(
@@ -2658,12 +2479,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("172e8966-317a-5000-b46c-8f24d158e5ed"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("1736dc67-da91-5fba-ae5d-b2f935c3b2bf"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2694,12 +2509,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("17d3358c-744a-5e15-ad5d-87d2379728a0"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("1809bb92-6de7-52cf-b08c-b4d7a2db8849"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2759,18 +2568,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("1af0a5a8-d6e9-5938-8388-6b172405a066"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("1b391afd-6f2a-5f07-82dd-326d18da56dc"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("1b924dba-8f67-5060-8bc3-4613863ee043"));
 
         migrationBuilder.DeleteData(
@@ -2784,12 +2581,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("1c21ba6d-ee19-5771-a6f8-6d5c6c8dbbc3"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("1c799917-713f-5750-b236-ad301131a468"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2825,12 +2616,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("1dabeea9-f3d3-5bf6-9570-08c4a350642c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("1ddc406a-adb7-5684-b43b-b9129da8f6b1"));
 
         migrationBuilder.DeleteData(
@@ -2850,12 +2635,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("1e296b82-2865-5c71-87fd-bf6064717664"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("1e6b56c8-295a-5687-8b30-fb0dfd4eb7cc"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -2951,12 +2730,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("21bf9a52-16f0-561f-b145-ac241e4ae86f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("21c85df7-93ac-5c59-8b89-da0dd7a2c6cb"));
 
         migrationBuilder.DeleteData(
@@ -3000,12 +2773,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("245973ac-fbfa-539c-8556-23cfb62e8601"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("245ae7d8-f667-5885-b191-5aa4bc29a9d0"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3161,12 +2928,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("29474daf-df59-547d-9153-295d1bbeb0eb"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("29a0b29c-5072-5644-a0ad-5fa8af6a0bc0"));
 
         migrationBuilder.DeleteData(
@@ -3227,12 +2988,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("2c997d44-e15f-569f-80ab-9ccec81d7988"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("2ce198f3-79ea-5c49-b51a-ee3551deeff0"));
 
         migrationBuilder.DeleteData(
@@ -3276,12 +3031,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("2ee36e17-b693-5908-950b-db08576331ff"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("2eeeb603-f69a-575a-a3b9-9658af1cf279"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3365,12 +3114,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("31061a08-64c9-5846-8a2c-f3e757421d9f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("3109a52a-3962-552b-9f69-d7fa7517e12f"));
 
         migrationBuilder.DeleteData(
@@ -3396,12 +3139,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("31fe22ef-0c3e-57e8-aa32-e65ae591d7bb"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("32028ab1-6fd8-54c4-8370-1e7e8e041552"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3461,12 +3198,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("33dabdae-e999-5810-ab51-9a6b62957ba9"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("34048585-d47b-5652-ace9-0d4a472ab423"));
 
         migrationBuilder.DeleteData(
@@ -3510,12 +3241,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("3654b352-9df9-56e6-8464-87e4ba8f7dd0"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("365a3e0b-af95-5e6e-98bc-228ff2d57a53"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3713,12 +3438,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("3e9de2a9-f77b-5461-8174-4cb3b6aa037d"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("3ea0d22f-4b2d-58c8-8f1c-c42be0e094a4"));
 
         migrationBuilder.DeleteData(
@@ -3726,12 +3445,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("3ec9df9f-3cc6-50ef-a181-ffa2c813ccd0"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("3ece3fa5-0c90-5c4f-a728-21e693724c70"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3750,12 +3463,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("3f592425-e359-5c73-ba5a-252a5a1ecdeb"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("3fcf7a88-7903-592b-a1f7-fd81a514598f"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3851,12 +3558,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("41c67b14-c995-572a-aa35-714c160fc1d9"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("41e5b5a0-d92a-5f50-bed7-7d1b4a8b3ea8"));
 
         migrationBuilder.DeleteData(
@@ -3876,12 +3577,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("4267fec7-5043-559a-9379-eb9de273733f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("42767ce0-c2f9-59a6-b352-3559279d0da9"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -3971,12 +3666,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("45bfc535-4f3b-5929-9b21-7a8b2a2c0542"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("45d645ca-4fad-52c3-a563-309ca0d002bc"));
 
         migrationBuilder.DeleteData(
@@ -3984,12 +3673,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("45e9668a-9e36-581b-a94b-e2a0c2376754"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("4612efbd-125e-553f-aa21-e8515fb3d24b"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4103,12 +3786,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("4a7ace72-906f-500a-b93a-a31c4c87b1aa"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("4ac4c745-5b69-5e5d-9def-575ac82c498f"));
 
         migrationBuilder.DeleteData(
@@ -4152,12 +3829,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("4c1edd2c-26a5-5522-9c71-26e2b1eb6b52"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("4c43c233-a94e-58d5-87ef-15a306b6fb8e"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4283,12 +3954,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("51932881-6834-579c-94a7-3c326b21825f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("51a0a54e-2156-5f18-9949-8fd774233e0e"));
 
         migrationBuilder.DeleteData(
@@ -4296,12 +3961,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("52163ae1-3757-5fe3-b857-d34b610b5a43"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("5224ef1f-6c47-5aa6-ae96-974425923603"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4385,19 +4044,7 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("55e49857-464b-5402-b93e-c2ba8be0c5a9"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("56415a2c-fe6d-5f15-a357-5869992dc487"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("5687656d-d506-55fd-aead-d779e551b276"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4481,19 +4128,7 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("5a838903-ef87-553b-97b4-b2294345c34f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("5aad112d-06be-54af-a36e-e2030e7342bd"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("5aadbfc8-0fb2-50f7-bc46-d098cb935f3c"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4517,12 +4152,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("5ba94ad7-a93e-5adb-8ec3-8c97cb8c186b"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("5bc17776-48cf-54ae-afdf-f40011bdbdaa"));
 
         migrationBuilder.DeleteData(
@@ -4541,12 +4170,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("5c029523-3df5-51e5-89f1-ac0d7c73e121"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("5c118c29-417f-519c-8c74-27bbaede282f"));
 
         migrationBuilder.DeleteData(
@@ -4560,12 +4183,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("5c87b91b-f76a-5c95-9e96-c2a98047c9ec"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("5cdf5c05-d5ef-5467-8485-abb16c66bdd3"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4721,12 +4338,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("62c47c9b-c61a-5f2d-8348-6c14f4e5e4bc"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("6304a164-4c12-54ea-b581-961d62283271"));
 
         migrationBuilder.DeleteData(
@@ -4812,12 +4423,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("662ce86d-99f4-5d84-ba0d-6023c8bfb96c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("663390c1-3763-59d7-9f6b-3b6d0f1ab4d9"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -4961,12 +4566,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("6a843963-610a-5230-8b8d-b7370932b060"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("6ad6bc57-0d44-53e0-b481-7ac0ecc52ea1"));
 
         migrationBuilder.DeleteData(
@@ -4985,12 +4584,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("6b4d29db-86cf-5bdc-a458-1fb377421384"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("6b62c2b9-06dc-568e-b809-440bf2fbb52d"));
 
         migrationBuilder.DeleteData(
@@ -4998,12 +4591,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("6b93ca87-d9a6-500c-8089-c9fbe51a9c6e"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("6b94557d-d6cc-5135-94a8-c9db392eb70e"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -5046,12 +4633,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("6c21b6dd-0e81-5866-8e51-469432a4066e"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("6c280583-d8e6-58e7-b2bd-e016626b84ef"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -5111,12 +4692,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("6e36860c-876b-5ee2-8979-2e0d22485f2f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("6e399e83-4558-5884-9727-bc0beaebd9ea"));
 
         migrationBuilder.DeleteData(
@@ -5135,18 +4710,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("6eac014e-fdf0-54c9-9dfb-5e1a41ab86ee"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("6ed2e2fb-79c4-5b98-a041-7cb9d662556a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("6eeb3a9a-4430-5d8f-853b-4a5fc38361fb"));
 
         migrationBuilder.DeleteData(
@@ -5160,12 +4723,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("6f46ebbb-01ff-59f3-b6b8-3a2a27931b64"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("6f582896-3410-5561-8d38-100e078eacea"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -5315,18 +4872,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("745accf4-a376-5e8a-a3cb-6b5d71effe0a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("7491809d-efcd-54d6-9b32-cb4bbbb0e134"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("749fdece-64d1-589f-ab3a-6b845c24be54"));
 
         migrationBuilder.DeleteData(
@@ -5393,18 +4938,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("76c26ebc-4b64-5538-99b9-bea83d33498a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("76e95d37-5531-5091-9b6a-b143bff4067c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("770267d2-29c0-520c-956f-3e16e681deaf"));
 
         migrationBuilder.DeleteData(
@@ -5424,12 +4957,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("777152c0-6a69-5cc1-92d1-74b772cfd288"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("77735f96-0fba-5e28-9ee2-fed09098a97a"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -5513,12 +5040,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("79658a5d-eb13-53a7-b544-d6277a47e0fe"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("7981501e-88d8-5f65-9b2f-340d096e9cdb"));
 
         migrationBuilder.DeleteData(
@@ -5561,12 +5082,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("7b3606fd-5d0c-5be3-b2ea-4b839cd23326"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("7b40adfe-e507-578b-8ed9-4922a025181c"));
 
         migrationBuilder.DeleteData(
@@ -5586,12 +5101,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("7bcc00fa-f0d5-5ba0-a7c2-aa1175ad8394"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("7c13155d-15b7-5d3f-a05b-a9b6701b25c0"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -5639,18 +5148,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("7e0fa16f-3448-5e86-9c02-4fbb1bcc977d"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("7e2aa434-f702-5727-9668-e60eb9f2072f"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("7e32acb4-943f-512f-bb8c-e75ecb16430a"));
 
         migrationBuilder.DeleteData(
@@ -5658,12 +5155,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("7e9533f4-0750-5542-8237-6aa5acd7cf03"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("7ea26ebf-87c0-563b-9cd3-c121acd6317d"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6095,12 +5586,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("8d2fa3dd-f530-5a89-85f7-7cf2e59b2af9"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("8d4d3104-e7f3-560d-9a1b-5cd6098420d9"));
 
         migrationBuilder.DeleteData(
@@ -6155,12 +5640,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("8f46be10-2f70-520b-940f-8b3bbfbf68f2"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("8f4b3828-4a2a-5a97-939d-0217e578af8f"));
 
         migrationBuilder.DeleteData(
@@ -6185,12 +5664,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("8fa81d83-f2e2-54df-be54-0fceff2e0cd4"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("8fbadc77-6d14-5923-b57e-168acffc968d"));
 
         migrationBuilder.DeleteData(
@@ -6204,12 +5677,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("8fd75f35-d2c3-5f74-bf76-22c40938f983"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("90324ce7-300a-5dc5-88a6-75278c425e77"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6281,12 +5748,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("91d92274-6137-5bb7-9077-a0bf5d47e30c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("92043b36-e6de-566b-b7d3-9ca47f156509"));
 
         migrationBuilder.DeleteData(
@@ -6329,12 +5790,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("93736fdd-5506-528b-b603-0b90f3b12df3"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("9378809b-3390-52ee-bf33-755d468e13cd"));
 
         migrationBuilder.DeleteData(
@@ -6371,12 +5826,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("9461e434-c617-57c1-9d89-3fade6de3ea0"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("94abf914-054f-526e-8cf8-dcad1fa6eceb"));
 
         migrationBuilder.DeleteData(
@@ -6390,12 +5839,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("94f8945d-855f-566a-937d-b2046686153a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("94fac147-dc7f-563a-a672-119c264a2b69"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6455,12 +5898,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("96c56d52-f08b-5ec2-843a-028ed7a05d87"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("96fe51b6-0feb-55a2-ad7e-ef1d84a88c58"));
 
         migrationBuilder.DeleteData(
@@ -6474,12 +5911,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("9749ab2c-27ad-5d3a-a474-4710a8d22604"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("976044da-6dad-51b9-a1ae-d72323eb290d"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6521,12 +5952,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("9855cbb5-b950-56e8-a712-03fd838d4e4c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("98b291c1-cebe-57e9-805e-ef2894c3403f"));
 
         migrationBuilder.DeleteData(
@@ -6557,12 +5982,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("99ccab41-0ca7-5eb0-833f-b804faf42964"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("9a2991db-c6c9-5600-a946-c47d49f30015"));
 
         migrationBuilder.DeleteData(
@@ -6570,12 +5989,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("9a412f91-eb16-5d81-adb7-179a08daff36"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("9aa20fa4-853f-5c55-aa4c-1e2a0c8208fb"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6605,12 +6018,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("9b7d20c1-bb12-590d-a2eb-7c47202fe656"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("9c355938-a1e2-53ec-ac36-6f12aa485dc5"));
 
         migrationBuilder.DeleteData(
@@ -6629,24 +6036,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("9cd97331-ff67-58ba-8137-76186bd244d2"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("9ce8e378-5ce8-5491-a4b0-65af827559d4"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("9cf150f0-55f9-5bcf-8a50-a6a4b87ed99d"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("9d626d0a-cee4-5105-b01d-477f7c337367"));
 
         migrationBuilder.DeleteData(
@@ -6660,12 +6049,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("9e461fbe-996b-5ed1-90c1-3a22ec97cf1c"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("9e46a117-f400-57c9-9b3d-f4b641fb92f9"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6743,12 +6126,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("a0a66695-83f3-55cf-8b69-2b9e3e15320d"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("a0c32383-d84a-5d2d-b2f8-8002ccb03240"));
 
         migrationBuilder.DeleteData(
@@ -6756,12 +6133,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("a10238e3-4f5c-5185-9867-340cf3fb194e"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("a10ee829-b474-538b-8cd7-d5b9794fd816"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6779,12 +6150,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("a1c5cd4a-146e-5dc4-905a-4d81c5573460"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("a21492ff-f62d-5e47-a2d1-0ecfa3ff3fbb"));
 
         migrationBuilder.DeleteData(
@@ -6792,12 +6157,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("a24abd5d-f813-5573-b6c2-1abfa9ae1af8"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("a28b27f2-9d9c-51d9-b48c-beeec7a989df"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -6894,12 +6253,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("a773240c-5b87-5977-abb6-eb316ed9c05a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("a79160b2-f67e-5662-9308-591fb070d828"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -7109,12 +6462,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("ae890ef0-e1f1-54fe-9330-ca6001c08ecd"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("ae91f9e6-7631-582e-94b2-57ec049b36d9"));
 
         migrationBuilder.DeleteData(
@@ -7164,12 +6511,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("af7dba61-37a9-550d-999c-2ec83a9c5004"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("afe4ec9d-2694-5692-92c6-c28c932611cc"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -7241,12 +6582,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("b276a75c-c428-5da6-8b2c-2250aa91fa67"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("b2d1fb9f-b12c-54b5-8a2a-b8d6c14cd486"));
 
         migrationBuilder.DeleteData(
@@ -7254,18 +6589,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("b2d50e1b-b082-5321-8204-d557eb2e85e5"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("b2d84342-d409-50d2-9842-1d5e87221089"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("b2eb7bc1-55d5-54b0-b6e5-586af44b6497"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -7379,19 +6702,7 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("b6b4784e-efd2-57cf-8864-6d61adefab47"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("b6d9427d-44b6-5495-aa5b-5f1b25433e87"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("b73c4d06-7e91-5bc0-959f-e96053be3cd8"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -7517,12 +6828,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("bd5ea3ee-6577-57d5-81bb-7f779cc0c5cd"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("bdc8d9cb-23f4-57e1-8b4d-2f66c189c851"));
 
         migrationBuilder.DeleteData(
@@ -7643,12 +6948,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("c365418e-17ca-5ac6-ab7e-842fc6355b86"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("c37f560b-62fa-549e-a050-b2869c8d0523"));
 
         migrationBuilder.DeleteData(
@@ -7691,12 +6990,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("c4d56525-1a25-569b-bf82-e9c501b774b4"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("c5842764-e292-5627-b3b9-50aa5ee58718"));
 
         migrationBuilder.DeleteData(
@@ -7722,12 +7015,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("c6274093-fa64-50c2-a49a-4903795f5f54"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("c6f8f404-7cf6-573d-ab27-205af0f30db1"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -7859,18 +7146,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("cc5b7b7a-6de0-52c0-b329-41e7c8159b57"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("ccba95de-6b6f-52a9-a3f1-3197033fdfce"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("cd36f8b8-b49e-55c6-8879-b7fa5bf4941a"));
 
         migrationBuilder.DeleteData(
@@ -7884,12 +7159,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("cd7babd2-7252-5891-9104-c3d1610ae1b6"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("cde60823-8843-5801-bca9-2d6e90713159"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8063,12 +7332,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("d4ddd429-751a-56ad-ba57-decaadb938f2"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("d5006984-1e65-51ae-872e-3597d8ea19fd"));
 
         migrationBuilder.DeleteData(
@@ -8123,12 +7386,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("d6af4fc9-de34-5f40-903e-9892531926bd"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("d6b18324-40dc-5ce7-b46d-eb37b4ee49c6"));
 
         migrationBuilder.DeleteData(
@@ -8136,18 +7393,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("d6ca007d-0b7f-556e-b162-b797b0b13e40"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("d766d280-160f-503c-b6d5-b1701c325d67"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("d779fc37-604d-5cd8-8ccb-172d6848ecb6"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8207,12 +7452,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("d9bef83d-ef3e-565e-9f51-eb894d4c6a37"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("d9e24809-016d-5260-92b5-205a85eedc70"));
 
         migrationBuilder.DeleteData(
@@ -8238,12 +7477,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("da9bd279-953c-5c61-9b55-53dc0cbc55a9"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("daccb74e-02cb-599e-b1f3-7a64574e530b"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8351,12 +7584,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("df6f933e-21bb-53cc-aa6d-eb51e59fcc39"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("df7454b0-74b6-5567-9c92-bddd5a17a573"));
 
         migrationBuilder.DeleteData(
@@ -8370,12 +7597,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("dfbf97ef-013a-5b17-b884-8841e383151d"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("dfd8bac4-e483-5640-9e40-d634381e7380"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8412,12 +7633,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("e15b56b5-58e1-5780-a6bf-6edab85ae945"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("e2008a44-b48d-5047-aaaa-03f034e48378"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8537,12 +7752,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("e753ba58-a563-5085-b12c-01ae22e3a4a0"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("e75fb8c9-768d-57cb-aaae-0dbe7c2f01d9"));
 
         migrationBuilder.DeleteData(
@@ -8568,12 +7777,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("e7bd80f6-b226-5b4c-9c11-6c9ced92a055"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("e7c4732f-d796-5ab6-9671-5219f7acaab1"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8627,18 +7830,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("eb0fc91e-77a3-5079-937b-bd98355f6eca"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("eb4558ea-c220-53f2-988f-32fdb6be3da8"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("ebe22c0a-ed35-5e2f-a1bb-005732782a7b"));
 
         migrationBuilder.DeleteData(
@@ -8687,24 +7878,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("eddd45e3-e410-52f0-b5dc-2ea04ec577f6"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("ee2978a5-c1bb-5a1a-b24e-1b827528c990"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("ee42b5b7-9071-50e9-a717-ad33e026a6ca"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("ee4afdec-9f12-55c8-9f9e-edb9c17fd72d"));
 
         migrationBuilder.DeleteData(
@@ -8718,12 +7891,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("ee783303-35d1-5dcb-9baa-3030401e89f7"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("eed992c4-58db-5353-b54c-23d4f2c1674b"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8760,18 +7927,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("f162d0c4-8df3-5b05-a18b-b2e80d7a2a3b"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("f18238c2-69ab-5dfd-93a4-3a81f9ed89e2"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("f198f0e4-5158-5a3b-930b-3b3cb50d5274"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -8903,18 +8058,6 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("f4e9e452-bd3e-5bed-adfa-2671c4ff994b"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("f4ef9604-f72c-5753-b975-12b9d3327c6e"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("f542b376-4793-5d74-8fa0-efa3635a4777"));
 
         migrationBuilder.DeleteData(
@@ -8999,19 +8142,7 @@ public partial class ImportExerciseDataset : Migration
             schema: "training",
             table: "exercises",
             keyColumn: "Id",
-            keyValue: new Guid("f7c75cd8-b18f-5148-ad99-2d3b46377022"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
             keyValue: new Guid("f8555b00-7c39-5ef1-8a45-aa0fe0a08d97"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("f8751ea2-dca6-5e21-8911-5cbb053f2ddd"));
 
         migrationBuilder.DeleteData(
             schema: "training",
@@ -9198,12 +8329,6 @@ public partial class ImportExerciseDataset : Migration
             table: "exercises",
             keyColumn: "Id",
             keyValue: new Guid("fea59c7e-4adc-5fd1-8d31-4f507da5f55a"));
-
-        migrationBuilder.DeleteData(
-            schema: "training",
-            table: "exercises",
-            keyColumn: "Id",
-            keyValue: new Guid("fef70748-460c-50f1-9d23-c11a311e188a"));
 
         migrationBuilder.DeleteData(
             schema: "training",

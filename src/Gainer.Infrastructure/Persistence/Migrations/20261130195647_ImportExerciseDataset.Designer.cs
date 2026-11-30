@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261130185740_ImportExerciseDataset")]
+    [Migration("20261130195647_ImportExerciseDataset")]
     partial class ImportExerciseDataset
     {
         /// <inheritdoc />
@@ -3556,24 +3556,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1e6b56c8-295a-5687-8b30-fb0dfd4eb7cc"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mit einem Fuß auf das Balance Board stellen und das Gleichgewicht mit angespanntem Rumpf halten. Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Balance Board",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("f162d0c4-8df3-5b05-a18b-b2e80d7a2a3b"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -3999,23 +3981,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("5c029523-3df5-51e5-89f1-ac0d7c73e121"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf der Bank liegend die Langhantel hinter den Kopf senken und strecken.",
-                            Equipment = "Langhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Trizepsstrecken liegend (Langhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "triceps" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("72694ab5-5a56-5948-ab24-1ab5c435e09a"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -4334,23 +4299,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "hamstrings", "calves" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("5687656d-d506-55fd-aead-d779e551b276"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege die Unterarme auf die Oberschenkel und lasse die Hantel im Obergriff nach unten sinken. Hebe sie mit den Handgelenken wieder an.",
-                            Equipment = "Langhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Handgelenkcurls im Obergriff (Langhantel) (Variante 2)",
-                            PrimaryMuscles = new[] { "forearms" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Unterarme",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -4781,23 +4729,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("eed992c4-58db-5353-b54c-23d4f2c1674b"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege die Langhantel auf den oberen Rücken, stelle dich fest hin und hebe die Fersen hoch. Kurz halten, dann absenken.",
-                            Equipment = "Langhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadenheben stehend (Langhantel) (Variante 2)",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("7b40adfe-e507-578b-8ed9-4922a025181c"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -4861,23 +4792,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "obliques" },
                             SecondaryMuscles = new[] { "abs", "lowerBack" },
                             TargetMuscle = "Seitliche Bauchmuskeln",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f8751ea2-dca6-5e21-8911-5cbb053f2ddd"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stehe aufrecht, greife die Stange breiter als schulterbreit und curle sie nach oben. Ohne Schwung arbeiten.",
-                            Equipment = "Langhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Bizepscurls weiter Griff stehend (Langhantel) (Variante 2)",
-                            PrimaryMuscles = new[] { "biceps" },
-                            SecondaryMuscles = new[] { "forearms", "frontDelts" },
-                            TargetMuscle = "Bizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -5048,24 +4962,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "hamstrings", "calves", "abs", "lowerBack" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("e2008a44-b48d-5047-aaaa-03f034e48378"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Halte je ein Seilende und erzeuge mit schnellen Armbewegungen abwechselnd Wellen. Knie leicht gebeugt, Rumpf angespannt.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Battle Ropes",
-                            PrimaryMuscles = new[] { "frontDelts", "sideDelts" },
-                            SecondaryMuscles = new[] { "forearms", "abs" },
-                            TargetMuscle = "Vordere Schulter",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -5298,23 +5194,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("a1c5cd4a-146e-5dc4-905a-4d81c5573460"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Ziehe die Kabelgriffe in einem Bogen vor dem Körper zusammen. Arme bleiben leicht gebeugt.",
-                            Equipment = "Kabelzug",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Cable Crossover",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("9064924c-7a91-54f3-88d1-3725b191bf68"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -5411,23 +5290,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Frontheben am Kabel",
                             PrimaryMuscles = new[] { "frontDelts" },
                             SecondaryMuscles = new[] { "triceps", "forearms" },
-                            TargetMuscle = "Vordere Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("e7c4732f-d796-5ab6-9671-5219f7acaab1"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Greife den Kabelgriff im Obergriff und hebe ihn vor dem Körper bis Schulterhöhe. Rumpf bleibt stabil.",
-                            Equipment = "Kabelzug",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Frontheben am Kabel (Variante 2)",
-                            PrimaryMuscles = new[] { "frontDelts" },
-                            SecondaryMuscles = new[] { "traps", "biceps" },
                             TargetMuscle = "Vordere Schulter",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -6676,24 +6538,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("93736fdd-5506-528b-b603-0b90f3b12df3"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hände auf die Knie legen und die Knie langsam kreisen lassen. Sanft in die Dehnung gehen.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Kniekreisen (Dehnung)",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "quads" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("646077d4-b3d5-5ffc-b1ac-cac131f81357"),
                             BodyweightFactor = 0.64m,
                             CatalogVersion = "2026.12.1",
@@ -7047,23 +6891,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("7ea26ebf-87c0-563b-9cd3-c121acd6317d"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kurzhanteln eng zusammen auf der Bank drücken und kontrolliert absenken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Enges Bankdrücken (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "triceps" },
-                            SecondaryMuscles = new[] { "chest", "frontDelts" },
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("4d069abc-e36f-5d42-8148-c126b601263f"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -7229,23 +7056,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "sideDelts", "rotatorCuff" },
                             SecondaryMuscles = new[] { "traps" },
                             TargetMuscle = "Seitliche Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("76c26ebc-4b64-5538-99b9-bea83d33498a"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf der Schrägbank mit hängenden Armen die Kurzhanteln zu den Schultern curlen und langsam absenken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Schrägbank-Curls Kurzhantel",
-                            PrimaryMuscles = new[] { "biceps" },
-                            SecondaryMuscles = new[] { "forearms" },
-                            TargetMuscle = "Bizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -7637,23 +7447,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "triceps" },
                             SecondaryMuscles = new[] { "frontDelts" },
                             TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("90324ce7-300a-5dc5-88a6-75278c425e77"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Bäuchlings auf der Bank einarmig die Kurzhantel seitlich bis Schulterhöhe heben und senken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Reverse Flys liegend einarmig (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "rearDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Hintere Schulter",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -8101,23 +7894,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("a79160b2-f67e-5662-9308-591fb070d828"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mit leicht gebeugten Armen die Kurzhanteln seitlich bis auf Schulterhöhe heben und kontrolliert absenken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Seitheben (Kurzhantel, Variante 3)",
-                            PrimaryMuscles = new[] { "sideDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Seitliche Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("aa30bd9c-5328-53e2-b08a-64245bd5fed3"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -8135,23 +7911,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1c799917-713f-5750-b236-ad301131a468"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mit geradem Rücken vorgebeugt die Arme seitlich öffnen und kurz oben halten.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Reverse Flys vorgebeugt (Kurzhantel, Variante 3)",
-                            PrimaryMuscles = new[] { "rearDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Hintere Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("d7c55b21-32ff-514e-9f8f-2729f570db11"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -8161,23 +7920,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Reverse Flys mit abgestütztem Kopf (Kurzhantel)",
-                            PrimaryMuscles = new[] { "rearDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Hintere Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("29474daf-df59-547d-9153-295d1bbeb0eb"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Vorgebeugt mit leicht gebeugten Ellbogen die Kurzhanteln seitlich auf Schulterhöhe heben und senken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Reverse Flys vorgebeugt (Kurzhantel)",
                             PrimaryMuscles = new[] { "rearDelts" },
                             SecondaryMuscles = new[] { "traps" },
                             TargetMuscle = "Hintere Schulter",
@@ -10853,24 +10595,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("7491809d-efcd-54d6-9b32-cb4bbbb0e134"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege dich auf die Seite, ziehe die Ferse des oberen Beins zum Gesäß und halte die Dehnung. Dann Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Quadrizeps-Dehnung im Seitliegen",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("5419bee7-c61c-5a45-ba6f-1305857c4284"),
                             BodyweightFactor = 0.3m,
                             CatalogVersion = "2026.12.1",
@@ -11138,24 +10862,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("8f46be10-2f70-520b-940f-8b3bbfbf68f2"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Führe einen Arm hinter den Kopf und drücke den Ellbogen sanft nach unten. Dann Arm wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Trizepsdehnung über Kopf",
-                            PrimaryMuscles = new[] { "triceps" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("67e90d39-d0ff-53d8-bc7a-850c092692cf"),
                             BodyweightFactor = 0.4m,
                             CatalogVersion = "2026.12.1",
@@ -11354,24 +11060,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("21bf9a52-16f0-561f-b145-ac241e4ae86f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Ziehe einen Arm quer vor den Körper und halte die Dehnung. Dann Arm wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Dehnung der hinteren Schulter",
-                            PrimaryMuscles = new[] { "rearDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Hintere Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("447d210a-6b2e-5d44-b5c6-517ddf11a777"),
                             BodyweightFactor = 1.0m,
                             CatalogVersion = "2026.12.1",
@@ -11497,42 +11185,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("2c997d44-e15f-569f-80ab-9ccec81d7988"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Jogge auf der Stelle, Oberkörper locker und Rumpf angespannt.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Laufen auf der Stelle (Variante 2)",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("76e95d37-5531-5091-9b6a-b143bff4067c"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Jogge auf der Stelle mit hohen Knien und leichtem Fußaufsatz.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Laufen auf der Stelle",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("ac5dd51e-cfe6-5ba3-8612-7e772bd9dd2e"),
                             BodyweightFactor = 0.5m,
                             CatalogVersion = "2026.12.1",
@@ -11564,24 +11216,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "abs" },
                             SecondaryMuscles = new string[0],
                             TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("42767ce0-c2f9-59a6-b352-3559279d0da9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze auf einem Stuhl und beuge dich langsam aus der Hüfte nach vorn.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Dehnung unterer Rücken im Sitzen",
-                            PrimaryMuscles = new[] { "lowerBack" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Unterer Rücken",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -11695,24 +11329,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("13e8cdce-0e7f-52f3-bb4c-d4c0d75e165b"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Neige den Kopf seitlich und unterstütze die Dehnung mit der Hand.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Nackendehnung mit Handdruck zur Seite",
-                            PrimaryMuscles = new[] { "traps" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Oberer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("637d431e-c523-500d-b10f-3ddb10a17f1d"),
                             BodyweightFactor = 0.5m,
                             CatalogVersion = "2026.12.1",
@@ -11744,24 +11360,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "lats", "biceps" },
                             SecondaryMuscles = new[] { "forearms", "traps" },
                             TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("df6f933e-21bb-53cc-aa6d-eb51e59fcc39"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Ziehe die Hand seitlich zurück, um das Handgelenk zu dehnen.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Handgelenkdehnung seitlich",
-                            PrimaryMuscles = new[] { "forearms" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Unterarme",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -12450,24 +12048,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("e753ba58-a563-5085-b12c-01ae22e3a4a0"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stehe aufrecht, hebe einen Arm und neige den Oberkörper zur Seite. Halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Seitliche Rumpfdehnung stehend",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "obliques", "sideDelts" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("0db58431-bfce-50f3-9e03-4888e9a82101"),
                             BodyweightFactor = 0.15m,
                             CatalogVersion = "2026.12.1",
@@ -12499,24 +12079,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "abs" },
                             SecondaryMuscles = new[] { "lowerBack", "frontDelts", "lats" },
                             TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("3fcf7a88-7903-592b-a1f7-fd81a514598f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Fahre auf dem Ergometer in lockerem, gleichmäßigem Tempo.",
-                            Equipment = "Maschine",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Ergometer-Training (Gehen)",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -12729,24 +12291,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             IsArchived = false,
                             MuscleGroup = "Arme",
                             Name = "Trizepsdrücken (Körpergewicht)",
-                            PrimaryMuscles = new[] { "triceps" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("daccb74e-02cb-599e-b1f3-7a64574e530b"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hebe einen Arm, beuge den Ellbogen hinter den Kopf und drücke ihn mit der anderen Hand sanft nach unten. Halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Trizepsdehnung",
                             PrimaryMuscles = new[] { "triceps" },
                             SecondaryMuscles = new[] { "frontDelts" },
                             TargetMuscle = "Trizeps",
@@ -14164,24 +13708,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("9ce8e378-5ce8-5491-a4b0-65af827559d4"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Öffne die Arme weit und führe sie im Wechsel nach hinten und wieder zusammen. Dehne die Brust locker und kontrolliert.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Dynamisches Brustdehnen",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("4d059c53-c3ea-50be-9d04-e2d1d1a88c2f"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -14278,24 +13804,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Bankdrücken weiter Griff im Untergriff (Langhantel)",
                             PrimaryMuscles = new[] { "chest" },
                             SecondaryMuscles = new[] { "triceps", "frontDelts" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("55e49857-464b-5402-b93e-c2ba8be0c5a9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Verschränke die Hände hinter dem Kopf und führe die Ellbogen weit nach hinten. Halte die Dehnung kurz.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Brustdehnung hinter dem Kopf",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts" },
                             TargetMuscle = "Brust",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -14481,42 +13989,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             IsArchived = false,
                             MuscleGroup = "Brust",
                             Name = "Cable Crossover für die obere Brust",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("1af0a5a8-d6e9-5938-8388-6b172405a066"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Arm seitlich abstützen und den Oberkörper von ihm wegdrehen. Position halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Dehnung für Brust und vordere Schulter",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6a843963-610a-5230-8b8d-b7370932b060"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Arm auf dem Gymnastikball ablegen und die Brust durch Abrollen zur Seite dehnen. Position halten.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Brustdehnung am Gymnastikball",
                             PrimaryMuscles = new[] { "chest" },
                             SecondaryMuscles = new[] { "frontDelts", "triceps" },
                             TargetMuscle = "Brust",
@@ -14783,40 +14255,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("3ece3fa5-0c90-5c4f-a728-21e693724c70"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf dem Gymnastikball liegend eine Kurzhantel einarmig im Bogen seitlich absenken und wieder anheben.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Fliegende einarmig am Gymnastikball (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("1dabeea9-f3d3-5bf6-9570-08c4a350642c"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf der Schrägbank liegend eine Kurzhantel mit einem Arm von der Brust hochdrücken.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Schrägbankdrücken einarmig (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("820ead6b-be3d-5531-91b1-850877bf595f"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -14896,23 +14334,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Überzüge mit Hüftstrecken am Gymnastikball (Kurzhantel)",
                             PrimaryMuscles = new[] { "chest", "lats" },
                             SecondaryMuscles = new[] { "triceps", "frontDelts", "abs" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("b6b4784e-efd2-57cf-8864-6d61adefab47"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mit dem Oberrücken auf dem Gymnastikball die Kurzhantel hinter den Kopf absenken und zurückziehen.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Überzüge am Gymnastikball (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "chest", "lats" },
-                            SecondaryMuscles = new[] { "triceps" },
                             TargetMuscle = "Brust",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -15101,24 +14522,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             IsArchived = false,
                             MuscleGroup = "Brust",
                             Name = "Plyometrische Liegestütze",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "triceps", "frontDelts", "abs" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("9cd97331-ff67-58ba-8137-76186bd244d2"),
-                            BodyweightFactor = 0.64m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stütze die Hände auf den Bosu und beuge die Arme bei stabilem Rumpf.",
-                            Equipment = "Bosu-Ball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Liegestütze auf dem Bosu-Ball (Variante 2)",
                             PrimaryMuscles = new[] { "chest" },
                             SecondaryMuscles = new[] { "triceps", "frontDelts", "abs" },
                             TargetMuscle = "Brust",
@@ -15594,78 +14997,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("9855cbb5-b950-56e8-a712-03fd838d4e4c"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Halte den Ball im Sitzen vor der Brust und lehne dich nach hinten, bis du den Rücken dehnst. Halte die Position.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Rückendehnung mit Ball im Sitzen",
-                            PrimaryMuscles = new[] { "lowerBack", "lats" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("94fac147-dc7f-563a-a672-119c264a2b69"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege die Hände auf den Ball und rolle ihn nach vorn, bis du die Seite des Rückens dehnst. Halte die Position.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Latissimus-Dehnung auf Gymnastikball",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "sideDelts", "triceps" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("a0a66695-83f3-55cf-8b69-2b9e3e15320d"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Rolle den Ball mit den Händen nach vorn und schiebe das Gesäß nach hinten. Halte die Dehnung für den unteren Rücken.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Rückendehnung auf Gymnastikball (Pyramide)",
-                            PrimaryMuscles = new[] { "lowerBack", "lats" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("b73c4d06-7e91-5bc0-959f-e96053be3cd8"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege seitlich über dem Ball und strecke den oberen Arm über den Kopf. Halte die Dehnung und wechsle die Seite.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Seitliche Latissimus-Dehnung im Liegen auf Gymnastikball",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "sideDelts", "triceps" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("b26512b6-7b45-58cb-9bbe-1e3626928634"),
                             BodyweightFactor = 0.3m,
                             CatalogVersion = "2026.12.1",
@@ -15712,24 +15043,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Kettlebell Rudern (beidarmig)",
                             PrimaryMuscles = new[] { "lats", "traps" },
                             SecondaryMuscles = new[] { "biceps", "forearms", "rearDelts" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f4e9e452-bd3e-5bed-adfa-2671c4ff994b"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Knie dich vor eine Bank, lege die Arme darauf und senke den Oberkörper ab. Halte die Dehnung für den Rücken.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Lat-Dehnung kniend",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "triceps", "frontDelts" },
                             TargetMuscle = "Latissimus",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -15856,24 +15169,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("32028ab1-6fd8-54c4-8370-1e7e8e041552"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stütze eine Hand an der Wand ab und lehne dich mit geradem Rücken nach vorn, bis du die Dehnung spürst.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Lat-Dehnung an der Wand (einarmig)",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "triceps" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("4a6f75c1-f85c-5fc0-af61-ec78eef8727f"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -15885,24 +15180,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Hohes Rudern seitlich einarmig (Maschine)",
                             PrimaryMuscles = new[] { "lats", "traps" },
                             SecondaryMuscles = new[] { "biceps", "rearDelts" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("4612efbd-125e-553f-aa21-e8515fb3d24b"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege dich seitlich hin und strecke den Arm weit über Kopf.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Seitliegende Dehnung am Boden",
-                            PrimaryMuscles = new[] { "lats", "obliques" },
-                            SecondaryMuscles = new[] { "glutes" },
                             TargetMuscle = "Latissimus",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -15960,96 +15237,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("fef70748-460c-50f1-9d23-c11a311e188a"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Bauch und stütze dich auf die Unterarme. Hebe den Oberkörper an und halte die Position.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Sphinx",
-                            PrimaryMuscles = new[] { "lowerBack" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("d766d280-160f-503c-b6d5-b1701c325d67"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze mit gestreckten Beinen und beuge dich mit rundem Rücken nach vorn. Halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Wirbelsäulendehnung",
-                            PrimaryMuscles = new[] { "lowerBack" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("79658a5d-eb13-53a7-b544-d6277a47e0fe"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stehe aufrecht und kippe das Becken abwechselnd nach vorn und hinten. Bewege dich langsam.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Beckenkippen stehend",
-                            PrimaryMuscles = new[] { "abs" },
-                            SecondaryMuscles = new[] { "lowerBack" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("365a3e0b-af95-5e6e-98bc-228ff2d57a53"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Greife die Hände vor dir und runde den oberen Rücken, indem du die Arme nach vorn streckst. Halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Dehnung des oberen Rückens",
-                            PrimaryMuscles = new[] { "traps" },
-                            SecondaryMuscles = new[] { "rearDelts" },
-                            TargetMuscle = "Oberer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("9cf150f0-55f9-5bcf-8a50-a6a4b87ed99d"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Bauch, drücke dich auf die Hände, hebe Brust und Oberschenkel vom Boden und blicke nach oben.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Nach oben schauender Hund",
-                            PrimaryMuscles = new[] { "lowerBack" },
-                            SecondaryMuscles = new[] { "chest", "frontDelts", "glutes" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("00a1103b-552e-553f-92d7-b2c5cb450347"),
                             BodyweightFactor = 1.0m,
                             CatalogVersion = "2026.12.1",
@@ -16063,24 +15250,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "lats" },
                             SecondaryMuscles = new[] { "biceps", "rearDelts", "forearms" },
                             TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("d779fc37-604d-5cd8-8ccb-172d6848ecb6"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Den Fuß im Sprunggelenk langsam in beide Richtungen kreisen lassen, um das Gelenk zu mobilisieren.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Fußkreisen",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Waden",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -16201,42 +15370,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Name = "Wadenheben einbeinig stehend am Kabel",
                             PrimaryMuscles = new[] { "calves" },
                             SecondaryMuscles = new string[0],
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f7c75cd8-b18f-5148-ad99-2d3b46377022"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hände gegen die Wand stützen, ein Bein nach hinten stellen und die Ferse am Boden halten. Position halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung an der Wand",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("ee2978a5-c1bb-5a1a-b24e-1b827528c990"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Seil um den Fußballen legen und den Fuß bei gestrecktem Bein zu sich ziehen. Position halten.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung mit Seil",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
                             TargetMuscle = "Waden",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
@@ -16398,60 +15531,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("7e2aa434-f702-5727-9668-e60eb9f2072f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Setze dich hin, lege das Seil um den Fußballen und ziehe den Fuß sanft zu dir.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Peroneus-Dehnung (Seil)",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("8d2fa3dd-f530-5a89-85f7-7cf2e59b2af9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Setze dich hin, lege das Seil um den Fußballen und ziehe den Fuß schräg nach innen zu dir.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Tibialis-posterior-Dehnung (Seil)",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("4a7ace72-906f-500a-b93a-a31c4c87b1aa"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Setze dich mit gestreckten Beinen hin und ziehe die Zehen zu dir.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung im Sitzen",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("3d19cb67-f387-512b-9432-b747c99445ba"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -16555,24 +15634,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("6eac014e-fdf0-54c9-9dfb-5e1a41ab86ee"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stelle ein Bein nach hinten, Ferse am Boden, und beuge das vordere Knie. Halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung stehend",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("de878689-12a0-5849-aed4-efac73f19139"),
                             BodyweightFactor = 0.6m,
                             CatalogVersion = "2026.12.1",
@@ -16604,60 +15665,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "lats", "triceps" },
                             SecondaryMuscles = new[] { "biceps", "forearms" },
                             TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("245ae7d8-f667-5885-b191-5aa4bc29a9d0"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Neige den Kopf seitlich zur Schulter und halte die Dehnung. Dann Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Nackendehnung zur Seite",
-                            PrimaryMuscles = new[] { "traps" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Oberer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("c6f8f404-7cf6-573d-ab27-205af0f30db1"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Einen Arm hinter den Körper führen und mit dem anderen Arm sanft ziehen. Dehnung halten, Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Dehnung der hinteren Brust-/Schultermuskulatur",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6c280583-d8e6-58e7-b2bd-e016626b84ef"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hände gegen die Wand stützen, Ferse am Boden lassen und die Hüfte zur Wand schieben. Position halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung mit Druck gegen die Wand",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Waden",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -16835,42 +15842,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("9aa20fa4-853f-5c55-aa4c-1e2a0c8208fb"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Rücken und ziehe die Knie mit den Händen zur Brust. Halte die Dehnung einige Sekunden.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Knie zur Brust ziehen (Dehnung)",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "quads" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("45bfc535-4f3b-5929-9b21-7a8b2a2c0542"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Rücken mit seitlich ausgestreckten Armen und senke die gestreckten Beine zu einer Seite. Halte kurz und wechsle die Seite.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Iron Cross (Dehnung)",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "lowerBack" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("6a6a5e1b-2d5b-5526-9cec-a42c72f66c45"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -16942,24 +15913,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1b391afd-6f2a-5f07-82dd-326d18da56dc"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Setze dich hin, lege einen Knöchel auf das Knie und beuge dich vor.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Gesäßdehnung im Sitzen",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("a9ddc063-5803-5f68-84b7-f8d61ff0420e"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -17007,24 +15960,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "glutes" },
                             SecondaryMuscles = new[] { "adductors", "hamstrings", "obliques" },
                             TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("663390c1-3763-59d7-9f6b-3b6d0f1ab4d9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kreise die Handgelenke langsam in beide Richtungen.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Handgelenkkreisen",
-                            PrimaryMuscles = new[] { "forearms" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Unterarme",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -17343,24 +16278,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("6b94557d-d6cc-5135-94a8-c9db392eb70e"),
-                            BodyweightFactor = 0.4m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Im Krebsgang-Stütz ein Bein anheben und mit der Gegenhand die Zehen berühren. Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Crab Twist mit Zehenberührung",
-                            PrimaryMuscles = new[] { "abs", "obliques" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("fa8eea29-0c4f-5085-ac56-bf121a8a4d0f"),
                             BodyweightFactor = 0.5m,
                             CatalogVersion = "2026.12.1",
@@ -17469,24 +16386,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("d6af4fc9-de34-5f40-903e-9892531926bd"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze mit aneinanderliegenden Fußsohlen und drücke die Knie sanft zum Boden. Halte die Dehnung einige Atemzüge.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Schmetterlingsdehnung",
-                            PrimaryMuscles = new[] { "adductors" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Adduktoren",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("ebe22c0a-ed35-5e2f-a1bb-005732782a7b"),
                             BodyweightFactor = 0.3m,
                             CatalogVersion = "2026.12.1",
@@ -17522,42 +16421,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("0c4bab96-a5c1-58e1-bd9f-dc86e83e1a50"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Strecke ein Bein aus und beuge dich mit geradem Rücken nach vorn. Halte die Dehnung und wechsle die Seite.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Beinbeuger-Dehnung",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "glutes" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f4ef9604-f72c-5753-b975-12b9d3327c6e"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf allen Vieren eine Ferse zum Gesäß ziehen und die Dehnung an der Oberschenkelvorderseite halten. Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Quadrizepsdehnung auf allen Vieren",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("85a19726-fd82-5bb5-becf-1dbe3c1f6622"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -17570,186 +16433,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "abs", "hamstrings", "adductors", "lowerBack" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("9b7d20c1-bb12-590d-a2eb-7c47202fe656"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Ein Bein gestreckt auf dem Stuhl ablegen und den Oberkörper aufrecht nach vorn neigen. Position halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Beindehnung auf dem Stuhl (Bein gestreckt)",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("51932881-6834-579c-94a7-3c326b21825f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Knie dich mit einem Bein auf den Ball und schiebe die Hüfte nach vorn. Halte die Dehnung und wechsle die Seite.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hüftbeuger-Dehnung auf Gymnastikball",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("d9bef83d-ef3e-565e-9f51-eb894d4c6a37"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze auf dem Ball, strecke ein Bein aus und beuge dich vor. Halte die Dehnung und wechsle die Seite.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Beinbeuger-Dehnung sitzend auf Gymnastikball",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "glutes", "lowerBack" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("9461e434-c617-57c1-9d89-3fade6de3ea0"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe in eine tiefe Ausfallposition und ziehe den hinteren Fuß zum Gesäß. Halte die Dehnung und wechsle die Seite.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hüftbeuger- und Quadrizepsdehnung (fortgeschritten)",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("41c67b14-c995-572a-aa35-714c160fc1d9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Rücken und hebe ein gestrecktes Bein an. Ziehe es sanft Richtung Oberkörper und halte die Dehnung.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Beinbeuger-Dehnung mit angehobenem Bein",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "glutes" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("62c47c9b-c61a-5f2d-8348-6c14f4e5e4bc"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege dich auf den Rücken, lege das Seil um den Fuß und ziehe das gestreckte Bein zu dir.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Liegende Zehenfass-Dehnung mit Seil",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "calves", "glutes" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("2eeeb603-f69a-575a-a3b9-9658af1cf279"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe in einen tiefen Ausfallschritt und dehne die Hinterseite des Beins. Dann Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Läuferdehnung",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "calves", "quads" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f18238c2-69ab-5dfd-93a4-3a81f9ed89e2"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Setze dich mit weit gegrätschten Beinen hin und beuge dich in mehreren Positionen vor.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Grätschsitz-Dehnung (Folge)",
-                            PrimaryMuscles = new[] { "adductors", "hamstrings" },
-                            SecondaryMuscles = new[] { "calves" },
-                            TargetMuscle = "Adduktoren",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("1809bb92-6de7-52cf-b08c-b4d7a2db8849"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hebe ein gestrecktes Bein und ziehe den Fuß mit einem Band zu dir. Halte die Dehnung.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Beinbeuger-Dehnung stehend mit Band",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "calves" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("4c43c233-a94e-58d5-87ef-15a306b6fb8e"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mache einen tiefen Ausfallschritt, drehe den Oberkörper auf und strecke den Arm nach oben. Wechsle die Seite.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "World Greatest Stretch",
-                            PrimaryMuscles = new[] { "hamstrings", "glutes", "quads" },
-                            SecondaryMuscles = new[] { "calves", "obliques" },
-                            TargetMuscle = "Beinbeuger",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -18826,23 +17509,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("5224ef1f-6c47-5aa6-ae96-974425923603"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lehne dich stehend an die Schrägbank und curle die Hantel einarmig nach oben. Senke sie kontrolliert wieder ab.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Bizepscurls einarmig über Schrägbank stehend (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "biceps" },
-                            SecondaryMuscles = new[] { "forearms" },
-                            TargetMuscle = "Bizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("246e69dd-8982-558c-8f8a-c46b77d416a2"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -19050,132 +17716,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "obliques", "abs" },
                             SecondaryMuscles = new[] { "lowerBack" },
                             TargetMuscle = "Seitliche Bauchmuskeln",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("0750f831-1825-5ea2-839c-34d35754f7c0"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf dem Rücken liegen, ein Bein strecken und den Fuß zum Körper ziehen lassen. Dehnung halten, Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Wadendehnung mit Hilfe liegend",
-                            PrimaryMuscles = new[] { "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("31061a08-64c9-5846-8a2c-f3e757421d9f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf dem Rücken liegen und ein Knie zur Brust ziehen lassen. Dehnung im Gesäß halten, Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Gesäßdehnung mit Hilfe liegend",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("91d92274-6137-5bb7-9077-a0bf5d47e30c"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf dem Rücken liegen, einen Knöchel über das andere Knie legen und das Bein zur Brust ziehen. Halten, Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Gesäß- und Piriformis-Dehnung mit Hilfe liegend",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("99ccab41-0ca7-5eb0-833f-b804faf42964"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "In Seitenlage das obere Bein nach vorn legen und das untere Bein anheben lassen. Dehnung in der Innenseite halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Adduktorendehnung seitlich liegend mit Hilfe",
-                            PrimaryMuscles = new[] { "adductors" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Adduktoren",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("3e9de2a9-f77b-5461-8174-4cb3b6aa037d"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "In Bauchlage das Bein anwinkeln und die Ferse zum Gesäß ziehen lassen. Dehnung halten, Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Quadrizepsdehnung liegend mit Hilfe (Bauchlage)",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("a28b27f2-9d9c-51d9-b48c-beeec7a989df"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "In Bauchlage das Bein anwinkeln und den Oberschenkel leicht anheben lassen, bis die Vorderseite der Hüfte gedehnt wird.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Dehnung Rectus femoris mit Hilfe (Bauchlage)",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "abs" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("f198f0e4-5158-5a3b-930b-3b3cb50d5274"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitzend die Arme auf dem Gymnastikball ablegen und die Brust mit Hilfe nach vorn öffnen. Dehnung halten.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Brustdehnung sitzend mit Gymnastikball und Hilfe",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -19641,24 +18181,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("8fa81d83-f2e2-54df-be54-0fceff2e0cd4"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze auf dem Ball, führe einen Arm hinter den Kopf und drücke den Ellbogen sanft nach unten. Halte die Dehnung.",
-                            Equipment = "Gymnastikball",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Trizeps-Dehnung sitzend auf Gymnastikball",
-                            PrimaryMuscles = new[] { "triceps" },
-                            SecondaryMuscles = new[] { "sideDelts" },
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("68f17068-b1c8-5fb0-a764-913ba9448099"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -20101,78 +18623,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("09deee18-710c-5b78-9198-6df6dce3686c"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Fahre auf dem Ergometer in lauftypischer Position mit gleichmäßigem Tempo.",
-                            Equipment = "Ergometer",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Ergometer-Training (Laufen)",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("c365418e-17ca-5ac6-ab7e-842fc6355b86"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kurbele das Gerät mit beiden Armen gleichmäßig im Kreis. Halte Rücken und Rumpf stabil.",
-                            Equipment = "Ergometer",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Arme",
-                            Name = "Handkurbel-Ergometer",
-                            PrimaryMuscles = new[] { "triceps", "frontDelts" },
-                            SecondaryMuscles = new[] { "chest", "biceps", "lats" },
-                            TargetMuscle = "Trizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("33dabdae-e999-5810-ab51-9a6b62957ba9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Bewege dich auf dem Crosstrainer in lockerem, gleichmäßigem Tempo.",
-                            Equipment = "Crosstrainer",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Crosstrainer-Training (Gehen)",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("a10ee829-b474-538b-8cd7-d5b9794fd816"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Ziehe die Griffe kräftig nach unten, um den Ski-Ergometer in Gang zu halten.",
-                            Equipment = "Ergometer",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Ski-Ergometer",
-                            PrimaryMuscles = new[] { "lats", "triceps" },
-                            SecondaryMuscles = new[] { "abs", "frontDelts" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("8ec226a8-9b2a-5c99-b2c2-ad7298dfada3"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -20275,42 +18725,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("745accf4-a376-5e8a-a3cb-6b5d71effe0a"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sitze auf der Rolle und dehne die Hüfte durch Verlagerung des Körpergewichts.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hüftdehnung (Faszienrolle)",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "quads" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("5a838903-ef87-553b-97b4-b2294345c34f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Rolle die Rolle im Sitzen mit gestreckten Armen vor dem Körper und schiebe die Schultern bewusst nach unten.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Schultermobilisation sitzend (Faszienrolle)",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("40b4eb87-f5e5-52b1-b8fc-9b4799a0c26e"),
                             BodyweightFactor = 0.4m,
                             CatalogVersion = "2026.12.1",
@@ -20329,24 +18743,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("5cdf5c05-d5ef-5467-8485-abb16c66bdd3"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege dich seitlich auf die Rolle und dehne Hüfte und Flanke.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Hüft- und Latdehnung (Faszienrolle)",
-                            PrimaryMuscles = new[] { "lats", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "quads" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("cea1c348-07b9-56ab-85ee-dffd3f345a3f"),
                             BodyweightFactor = 0.3m,
                             CatalogVersion = "2026.12.1",
@@ -20360,78 +18756,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "abs" },
                             SecondaryMuscles = new string[0],
                             TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("77735f96-0fba-5e28-9ee2-fed09098a97a"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Greife die Rolle mit einem Arm und lehne dich zur Seite, um die Flanke zu dehnen.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Seitliche Lat-Dehnung (Faszienrolle)",
-                            PrimaryMuscles = new[] { "lats" },
-                            SecondaryMuscles = new[] { "triceps" },
-                            TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("eb4558ea-c220-53f2-988f-32fdb6be3da8"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Rolle mit dem Rücken langsam über die Faszienrolle und halte angenehm gedehnte Stellen.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Rücken",
-                            Name = "Rückendehnung (Faszienrolle)",
-                            PrimaryMuscles = new[] { "lowerBack" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings" },
-                            TargetMuscle = "Unterer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("1736dc67-da91-5fba-ae5d-b2f935c3b2bf"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Wie bei der Schultermobilisation, aber ein Bein wird angehoben. Rolle mit gestreckten Armen vor dem Körper führen.",
-                            Equipment = "Faszienrolle",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Schultermobilisation sitzend einbeinig (Faszienrolle)",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps", "abs" },
-                            TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("7c13155d-15b7-5d3f-a05b-a9b6701b25c0"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stehe in Boxhaltung und schlage mit dem linken Arm einen Haken, dabei drehst du Hüfte und Rumpf mit. Kehre in die Deckung zurück.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Linker Haken (Boxen)",
-                            PrimaryMuscles = new[] { "obliques" },
-                            SecondaryMuscles = new[] { "frontDelts", "triceps", "chest", "abs" },
-                            TargetMuscle = "Seitliche Bauchmuskeln",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -20522,23 +18846,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("eddd45e3-e410-52f0-b5dc-2ea04ec577f6"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Vorgebeugt die Kurzhanteln seitlich anheben und die Schulterblätter zusammenziehen.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Schultern",
-                            Name = "Reverse Flys vorgebeugt (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "rearDelts" },
-                            SecondaryMuscles = new[] { "traps" },
-                            TargetMuscle = "Hintere Schulter",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("0b3bb820-fc0a-542e-8bc8-c7e44ceb90f5"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -20622,24 +18929,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "traps", "lats" },
                             SecondaryMuscles = new[] { "biceps", "forearms", "rearDelts" },
                             TargetMuscle = "Oberer Rücken",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("96c56d52-f08b-5ec2-843a-028ed7a05d87"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Steige auf dem Stepper in gleichmäßigem Tempo, Oberkörper aufrecht.",
-                            Equipment = "Stepper",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Treppensteigen am Stepper",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -20779,24 +19068,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "lats" },
                             SecondaryMuscles = new[] { "biceps", "traps", "rearDelts" },
                             TargetMuscle = "Latissimus",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("d4ddd429-751a-56ad-ba57-decaadb938f2"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Auf den Pedalen aufrecht stehen, Griffe halten und mit gleichmäßiger Bewegung treten und schieben.",
-                            Equipment = "Maschine",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Crosstrainer",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves", "lats" },
-                            TargetMuscle = "Quadrizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -21254,42 +19525,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("049430de-da89-5754-9ad0-1c67d55ac9b9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege einen Knöchel auf das gegenüberliegende Knie und beuge dich nach vorn.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Piriformis-Dehnung im Sitzen",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("eb0fc91e-77a3-5079-937b-bd98355f6eca"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe in den Vierfüßlerstand mit weiten Knien und schaukle die Hüfte zurück.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Rocking-Frog-Dehnung",
-                            PrimaryMuscles = new[] { "adductors" },
-                            SecondaryMuscles = new[] { "glutes" },
-                            TargetMuscle = "Adduktoren",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("e2d856b1-e792-5e15-927c-8bc0b74768f3"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -21302,24 +19537,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "hamstrings", "calves" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("0321a93c-d2d4-5dd2-8785-2eb0cf3ef042"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Springe mit leichten Sprüngen über das Seil und lande weich auf den Fußballen. Halte ein gleichmäßiges Tempo.",
-                            Equipment = "Seil",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Seilspringen",
-                            PrimaryMuscles = new[] { "calves", "quads" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Waden",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -21914,24 +20131,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("b2d84342-d409-50d2-9842-1d5e87221089"),
-                            BodyweightFactor = 0.2m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lege dich auf den Rücken und kippe das Becken ab, sodass der untere Rücken am Boden bleibt.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Beckenkippen",
-                            PrimaryMuscles = new[] { "abs" },
-                            SecondaryMuscles = new[] { "lowerBack" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("5c4c3381-a74e-5506-a907-ba563f1fc5a7"),
                             BodyweightFactor = 0.4m,
                             CatalogVersion = "2026.12.1",
@@ -22235,78 +20434,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1603f6da-8614-572e-86ba-d6a718bddd35"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Beuge dich im Stand mit leicht gebeugten Knien nach vorn und berühre mit den Händen die Zehen. Richte dich dann wieder auf.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Zehenberühren",
-                            PrimaryMuscles = new[] { "hamstrings" },
-                            SecondaryMuscles = new[] { "lowerBack", "glutes", "calves" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("976044da-6dad-51b9-a1ae-d72323eb290d"),
-                            BodyweightFactor = 0.3m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Berühre im Stand abwechselnd mit der Hand den gegenüberliegenden Fuß.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Zehenberühren seitlich im Wechsel",
-                            PrimaryMuscles = new[] { "obliques", "abs" },
-                            SecondaryMuscles = new string[0],
-                            TargetMuscle = "Seitliche Bauchmuskeln",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6f582896-3410-5561-8d38-100e078eacea"),
-                            BodyweightFactor = 0.3m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Im Stand die Arme seitlich strecken, den Oberkörper beugen und im Kreis zu den Zehen führen. Rumpf stabil halten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Zehenberühren im Kreis mit gestreckten Armen",
-                            PrimaryMuscles = new[] { "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "lowerBack" },
-                            TargetMuscle = "Gesäß",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6ed2e2fb-79c4-5b98-a041-7cb9d662556a"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Verschränke die Hände mit gedrehten Handflächen und führe sie im Kreis zu den Zehen. Bewege dich kontrolliert.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Kreisendes Zehenberühren mit umgekehrt verschränkten Händen",
-                            PrimaryMuscles = new[] { "hamstrings", "glutes" },
-                            SecondaryMuscles = new[] { "lowerBack", "obliques" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("88689ad7-53fb-5a2c-a3af-e758ba29ab3f"),
                             BodyweightFactor = 0.64m,
                             CatalogVersion = "2026.12.1",
@@ -22343,78 +20470,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("c4d56525-1a25-569b-bf82-e9c501b774b4"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Verschränke die Hände und führe sie in einem Kreis zu den Zehen. Beuge dich kontrolliert nach vorn.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Kreisendes Zehenberühren mit verschränkten Händen",
-                            PrimaryMuscles = new[] { "hamstrings", "glutes" },
-                            SecondaryMuscles = new[] { "lowerBack", "obliques" },
-                            TargetMuscle = "Beinbeuger",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6e36860c-876b-5ee2-8979-2e0d22485f2f"),
-                            BodyweightFactor = 0.7m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Springe aus dem Ausfallschritt und wechsle in der Luft die Beine.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Scherensprünge",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("bd5ea3ee-6577-57d5-81bb-7f779cc0c5cd"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Aus dem Stand mit gegrätschten Beinen springen und die Arme über den Kopf führen, dann zurück in die Ausgangsposition.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hampelmann (Jumping Jacks)",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("afe4ec9d-2694-5692-92c6-c28c932611cc"),
-                            BodyweightFactor = 0.6m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stehe schulterbreit und gehe nur bis zur halben Tiefe in die Knie. Richte dich wieder auf.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Halbe Kniebeugen",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("a9b2ed70-c3a1-55c8-8a86-499c66be7759"),
                             BodyweightFactor = 0.7m,
                             CatalogVersion = "2026.12.1",
@@ -22428,77 +20483,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "hamstrings", "calves" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("7b3606fd-5d0c-5be3-b2ea-4b839cd23326"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe in die Hocke und springe explosiv mit gestreckten Armen und Beinen zum Stern. Lande weich.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hampelmann (Star Jump)",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings", "sideDelts" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("cc5b7b7a-6de0-52c0-b329-41e7c8159b57"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Springe mit gegrätschten Beinen und hebe die Arme seitlich über den Kopf. Springe zurück in die Ausgangsposition.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Hampelmann",
-                            PrimaryMuscles = new[] { "calves", "quads" },
-                            SecondaryMuscles = new[] { "sideDelts", "glutes", "adductors" },
-                            TargetMuscle = "Waden",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("169a360d-6088-58b9-894d-c5ffcc5c096e"),
-                            BodyweightFactor = 0.3m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Rücken, strecke die Beine nach oben und greife mit den Händen zu den Zehen. Senke kontrolliert ab.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Zehenberührung im Liegen",
-                            PrimaryMuscles = new[] { "abs" },
-                            SecondaryMuscles = new[] { "lowerBack" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("5aadbfc8-0fb2-50f7-bc46-d098cb935f3c"),
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf der Flachbank, die Arme mit leicht gebeugten Ellbogen über der Brust. Senke die Hanteln in weitem Bogen zur Seite und führe sie wieder zusammen.",
-                            Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
-                            IsArchived = false,
-                            MuscleGroup = "Brust",
-                            Name = "Fliegende (Kurzhantel, Variante 2)",
-                            PrimaryMuscles = new[] { "chest" },
-                            SecondaryMuscles = new[] { "frontDelts" },
-                            TargetMuscle = "Brust",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -23055,24 +21039,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("7e0fa16f-3448-5e86-9c02-4fbb1bcc977d"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Schwinge den Körper in einem vollen Kreis mit den Armen um den Rumpf. Halte Spannung im Rumpf.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Swing 360",
-                            PrimaryMuscles = new[] { "abs" },
-                            SecondaryMuscles = new[] { "frontDelts", "obliques" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("f54adfd8-e2b7-56e6-97c7-f78955656b7b"),
                             BodyweightFactor = 0.9m,
                             CatalogVersion = "2026.12.1",
@@ -23086,42 +21052,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "chest", "frontDelts" },
                             SecondaryMuscles = new[] { "triceps", "abs" },
                             TargetMuscle = "Brust",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("6b4d29db-86cf-5bdc-a458-1fb377421384"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe auf Händen und Füßen mit knapp über dem Boden gehaltenen Knien vorwärts. Halte den Rücken gerade und den Rumpf fest.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Bärenkrabbeln",
-                            PrimaryMuscles = new[] { "abs", "quads", "frontDelts" },
-                            SecondaryMuscles = new[] { "triceps" },
-                            TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("b276a75c-c428-5da6-8b2c-2250aa91fa67"),
-                            BodyweightFactor = 0.7m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Springe seitlich von einem Bein auf das andere und lande weich.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Skater-Sprünge",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -23391,24 +21321,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("9e46a117-f400-57c9-9b3d-f4b641fb92f9"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tippe im Stand sehr schnell abwechselnd mit den Füßen auf den Boden.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Quick Feet",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("f46a3198-6cde-56bf-8903-3aa5fcdf3101"),
                             CatalogVersion = "2026.12.1",
                             CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -23508,78 +21420,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "quads", "glutes" },
                             SecondaryMuscles = new[] { "hamstrings", "calves" },
                             TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("ccba95de-6b6f-52a9-a3f1-3197033fdfce"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Stütze dich mit den Händen an der Wand ab und ziehe die Knie im schnellen Wechsel zur Brust. Halte den Rumpf stabil.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "High Knees an der Wand",
-                            PrimaryMuscles = new[] { "quads" },
-                            SecondaryMuscles = new[] { "glutes", "hamstrings", "calves", "abs" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("ae890ef0-e1f1-54fe-9330-ca6001c08ecd"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Laufe in einem Laufrad in gleichmäßigem Tempo.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Laufen im Laufrad",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("ee42b5b7-9071-50e9-a717-ad33e026a6ca"),
-                            BodyweightFactor = 0.6m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Beuge die Arme im Liegestütz, drücke dich hoch und springe direkt in einen Sprint.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Push to Run",
-                            PrimaryMuscles = new[] { "quads", "chest" },
-                            SecondaryMuscles = new[] { "triceps", "frontDelts", "abs", "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("5ba94ad7-a93e-5adb-8ec3-8c97cb8c186b"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Liege auf dem Rücken, Knie gebeugt, und lasse die Beine kontrolliert zu einer Seite sinken. Seite wechseln.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Bauch",
-                            Name = "Liegende Rumpfdrehung mit gebeugten Knien",
-                            PrimaryMuscles = new[] { "obliques" },
-                            SecondaryMuscles = new[] { "glutes" },
-                            TargetMuscle = "Seitliche Bauchmuskeln",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },
@@ -23709,24 +21549,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("067937a1-3389-5d0e-8031-d5a9d76c6b9f"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Laufe auf der Stelle mit schnellen, kurzen Schritten.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Laufen mit kurzen Schritten",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("70843034-5dd4-5d2a-b653-a618aeef7c7c"),
                             BodyweightFactor = 0.6m,
                             CatalogVersion = "2026.12.1",
@@ -23798,24 +21620,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("dfd8bac4-e483-5640-9e40-d634381e7380"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gehe auf dem Laufband mit hoher Steigung in gleichmäßigem Tempo.",
-                            Equipment = "Maschine",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Gehen auf dem Laufband (Steigung)",
-                            PrimaryMuscles = new[] { "quads", "glutes", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
                             Id = new Guid("6eeb3a9a-4430-5d8f-853b-4a5fc38361fb"),
                             BodyweightFactor = 0.2m,
                             CatalogVersion = "2026.12.1",
@@ -23865,42 +21669,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             PrimaryMuscles = new[] { "abs" },
                             SecondaryMuscles = new[] { "lowerBack" },
                             TargetMuscle = "Bauch",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("b2eb7bc1-55d5-54b0-b6e5-586af44b6497"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Springe im Wechsel mit seitlichen Schritten, als würdest du Skilanglauf imitieren.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Ski Step",
-                            PrimaryMuscles = new[] { "quads", "glutes" },
-                            SecondaryMuscles = new[] { "hamstrings", "calves" },
-                            TargetMuscle = "Quadrizeps",
-                            UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1L
-                        },
-                        new
-                        {
-                            Id = new Guid("cde60823-8843-5801-bca9-2d6e90713159"),
-                            BodyweightFactor = 0.0m,
-                            CatalogVersion = "2026.12.1",
-                            CreatedAtUtc = new DateTime(2026, 8, 18, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Im Wechsel einen Schritt nach vorn und zurück gehen, zügig und im Rhythmus als leichtes Cardiotraining.",
-                            Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
-                            IsArchived = false,
-                            MuscleGroup = "Beine",
-                            Name = "Schrittwechsel vor und zurück",
-                            PrimaryMuscles = new[] { "quads", "calves" },
-                            SecondaryMuscles = new[] { "hamstrings", "glutes" },
-                            TargetMuscle = "Quadrizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
                         },

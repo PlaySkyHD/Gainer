@@ -96,7 +96,7 @@ Der Nutzer SHALL eine eigene Übung in eine andere eigene oder Basis-Übung zusa
 
 ### Requirement: Deutscher Basiskatalog
 
-Der Basiskatalog SHALL gängige Übungen mit deutschem Namen, Equipment, mindestens einem Hauptmuskel aus der festen Muskelliste und einer kurzen Anleitung enthalten. Bestehende Basisübungen MUST ihre IDs behalten. Er SHALL alle Übungen des MIT-lizenzierten exercises-dataset ohne Medien enthalten; Duplikate und Übungen, die einer Basisübung entsprechen, MUST NOT doppelt erscheinen.
+Der Basiskatalog SHALL gängige Übungen mit deutschem Namen, Equipment, mindestens einem Hauptmuskel aus der festen Muskelliste und einer kurzen Anleitung enthalten. Bestehende Basisübungen MUST ihre IDs behalten. Er SHALL alle Kraft- und Körpergewichtsübungen des MIT-lizenzierten exercises-dataset ohne Medien enthalten, ohne Dehn-, Mobilitäts- und reine Cardio-Übungen; Duplikate und Übungen, die einer Basisübung entsprechen, MUST NOT doppelt erscheinen.
 
 #### Scenario: Basisübung ansehen
 - **GIVEN** die Basisübung „Bankdrücken (Langhantel)“

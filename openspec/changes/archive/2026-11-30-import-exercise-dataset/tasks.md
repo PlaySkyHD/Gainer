@@ -8,7 +8,7 @@
 
 ## 2. Tests
 
-- [x] 2.1 `ExerciseCatalogSnapshotTests`: Anzahl der Butterfly-Korrektur fest auf den damaligen Stand, neuer Test für Dataset-Einträge, eindeutige Namen und erhaltene IDs. Tests, die die erste Katalogseite oder die ersten 20 Alternativen nach Namen lasen (`ExerciseCatalogSyncPersistenceTests`, `ConnectorFlowTests`), suchen gezielt nach ihren Testübungen. Prüfung: Integrationstests zu Katalog und Connector grün.
+- [x] 2.1 `ExerciseCatalogSnapshotTests`: Anzahl der Butterfly-Korrektur fest auf den damaligen Stand, neuer Test für Dataset-Einträge, eindeutige Namen und erhaltene IDs. Tests, die die erste Katalogseite oder die ersten 20 Alternativen nach Namen lasen (`ExerciseCatalogSyncPersistenceTests`, `ConnectorFlowTests`), finden ihre Testübungen, weil eigene Übungen in Suche und Alternativen jetzt vor Katalogübungen stehen; neuer Fixture-Fall `eigene-vor-katalog`, App-Test für erneutes Lesen bei geändertem Bestand. Prüfung: Integrationstests zu Katalog und Connector grün.
 
 ## 3. Spec
 

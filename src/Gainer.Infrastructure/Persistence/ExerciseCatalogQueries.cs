@@ -30,8 +30,10 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
             .Where(item => filter.IncludeArchived || !item.IsArchived), filter, userId);
 
         int total = await query.CountAsync(cancellationToken);
+        // Own exercises first: the base catalog has more than 1,000 entries and would push them off the first page.
         List<ExerciseCatalogItem> items = await Project(query
-            .OrderBy(item => item.Name)
+            .OrderBy(item => item.OwnerUserId == null)
+            .ThenBy(item => item.Name)
             .ThenBy(item => item.Id)
             .Skip(filter.Offset)
             .Take(filter.Limit), cancellationToken);

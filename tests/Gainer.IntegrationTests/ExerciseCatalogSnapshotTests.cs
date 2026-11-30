@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Gainer.Infrastructure.Catalog;
 using Gainer.Infrastructure.Persistence.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -50,6 +51,12 @@ public sealed class ExerciseCatalogSnapshotTests
         Assert.AreEqual("2026.12.1", ExerciseCatalogSnapshot.Document.CatalogVersion);
         Assert.IsGreaterThan(1_000, entries.Count);
         Assert.HasCount(entries.Count, entries.Select(item => item.Name.ToUpperInvariant()).Distinct());
+        // Stretching, mobility and pure cardio are not part of the strength catalog.
+        Assert.IsFalse(entries.Any(item => item.Name.Contains("dehnung", StringComparison.OrdinalIgnoreCase) &&
+            !item.Name.StartsWith("Ausfallschritte", StringComparison.Ordinal)));
+        Assert.IsFalse(entries.Any(item => item.Id == DatasetId("0685")));
+        // No near-duplicates: same equipment and the same words apart from punctuation, equipment and "Variante N".
+        Assert.HasCount(entries.Count, entries.Select(item => (NameWords(item.Name), item.Equipment)).Distinct());
         Assert.IsTrue(entries.All(item => !string.IsNullOrWhiteSpace(item.Description) && !string.IsNullOrWhiteSpace(item.Equipment)));
 
         // Existing base exercises keep their ID and name.
@@ -66,6 +73,15 @@ public sealed class ExerciseCatalogSnapshotTests
         Assert.AreEqual("Seitheben sitzend (Kurzhantel)", lateralRaise.Name);
         Assert.AreEqual("sideDelts", lateralRaise.PrimaryMuscles[0]);
         Assert.AreEqual("Kurzhantel", lateralRaise.Equipment);
+    }
+
+    private static string NameWords(string name)
+    {
+        string folded = Regex.Replace(
+            name.ToLowerInvariant(),
+            "variante \\d+|kabelzug|kabel|kurzhantel|langhantel|maschine|sz-stange",
+            " ");
+        return string.Join(' ', Regex.Split(folded, "[^a-zäöüß0-9]+").Where(word => word.Length > 0).Order(StringComparer.Ordinal));
     }
 
     private static Guid DatasetId(string datasetId)

@@ -164,6 +164,22 @@ void main() {
   );
 
   test(
+    'catalog provider reads again when the total changes between pages',
+    () async {
+      final api = _PagedCatalogApi(changeTotalOnce: true);
+      clients.add(api);
+      final provider = ApiExerciseCatalogProvider(api);
+
+      final catalog = await provider.loadBaseCatalog();
+
+      expect(catalog.exercises.map((item) => item.name), ['Squat', 'Bench']);
+      expect(provider.lastLoadWasStale, isFalse);
+      // First read: 2 pages, the second with a changed total; second read: 2 pages.
+      expect(api.calls, 4);
+    },
+  );
+
+  test(
     'catalog cache from before protocol 5 still loads without categories',
     () async {
       final database = open('legacy-catalog');
@@ -322,6 +338,60 @@ class _CatalogApi extends ApiClient {
       offset: offset,
       limit: limit,
       total: 1,
+    );
+  }
+}
+
+/// Two base exercises on pages of one item; [changeTotalOnce] makes the
+/// second page of the first read report a different total, as when a sync
+/// adds an own exercise mid-read.
+class _PagedCatalogApi extends ApiClient {
+  _PagedCatalogApi({this.changeTotalOnce = false})
+    : super(
+        configuration: ApiConfiguration(
+          apiOrigin: Uri.parse('http://127.0.0.1:5099'),
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+  bool changeTotalOnce;
+  int calls = 0;
+  static const _items = [
+    ApiExerciseCatalogItem(
+      id: _exerciseA,
+      name: 'Squat',
+      isCustom: false,
+      version: 1,
+      exerciseType: 'strength',
+    ),
+    ApiExerciseCatalogItem(
+      id: '00000000-0000-4000-8000-0000000000b2',
+      name: 'Bench',
+      isCustom: false,
+      version: 1,
+      exerciseType: 'strength',
+    ),
+  ];
+
+  @override
+  Future<ApiExerciseCatalogResponse> getExercises({
+    String? search,
+    String? targetMuscle,
+    String? muscleGroup,
+    String? equipment,
+    int offset = 0,
+    int limit = 100,
+  }) async {
+    calls++;
+    var total = _items.length;
+    if (changeTotalOnce && offset > 0) {
+      changeTotalOnce = false;
+      total++;
+    }
+    return ApiExerciseCatalogResponse(
+      items: [_items[offset]],
+      offset: offset,
+      limit: 1,
+      total: total,
     );
   }
 }
