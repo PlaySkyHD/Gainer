@@ -76,6 +76,14 @@ void main() {
     await tester.tap(find.text('Kopieren'));
     await tester.pumpAndSettle();
     expect(clipboardText, contains('gainer-sync-handover'));
+    expect(find.text('Kopiert'), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains('Kopiert'),
+    );
+    await tester.pump(gainerConfirmationDuration);
+    await tester.pumpAndSettle();
+    expect(find.text('Kopiert'), findsNothing);
   });
 
   testWidgets('expired source handover disables copy and code reveal', (

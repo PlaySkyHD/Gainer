@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
 
@@ -124,8 +125,15 @@ void main() {
     expect(directory.listCalls, 2);
 
     await tester.tap(find.text('Einladungslink kopieren'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(clipboard.text, _inviteLink);
+    // Sichtbare, spürbare und angesagte Bestätigung statt stillem Kopieren.
+    expect(find.text('Kopiert'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
+    expect(clipboard.haptics, ['HapticFeedbackType.lightImpact']);
+    expect(tester.takeAnnouncements().single.message, 'Kopiert');
+    await tester.pump(gainerCopyStatusDuration);
+    expect(find.text('Kopiert'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -411,12 +419,16 @@ class _OperatorApi extends ApiClient {
 
 class _ClipboardRecorder {
   String? text;
+  final haptics = <String>[];
 
   void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'Clipboard.setData') {
             text = (call.arguments as Map)['text'] as String?;
+          }
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String);
           }
           return null;
         });

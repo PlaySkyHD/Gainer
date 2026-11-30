@@ -53,9 +53,13 @@ class GainerGroupedSection extends StatelessWidget {
           ),
         GainerCard(
           padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
+          // Die Hervorhebung gedrückter Zeilen folgt der Kartenrundung.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(GainerRadii.card),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
           ),
         ),
         if (footer case final text?)

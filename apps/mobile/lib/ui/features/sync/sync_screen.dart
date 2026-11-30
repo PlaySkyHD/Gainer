@@ -733,8 +733,8 @@ class _SyncScreenState extends State<SyncScreen> {
     }
     final bundle = _model.createTransferBundle();
     if (bundle == null) return;
-    await Clipboard.setData(ClipboardData(text: bundle));
-    if (!mounted) return;
+    final copied = await copyWithFeedback(context, bundle);
+    if (!copied || !mounted) return;
     _model.reportStatus(
       'Übergabedaten kopiert. Füge sie nur in deinem neuen Gerät ein.',
     );

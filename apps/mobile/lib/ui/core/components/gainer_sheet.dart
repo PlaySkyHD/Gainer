@@ -81,8 +81,11 @@ class GainerKeyboardInset extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return AnimatedPadding(
-      duration: const Duration(milliseconds: 120),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: child,
@@ -210,6 +213,11 @@ class _GainerSwipeToDismissState extends State<GainerSwipeToDismiss>
         (velocity > _dismissVelocity || _offset > height * _dismissFraction)) {
       _dismissed = true;
       Navigator.of(context).pop();
+      return;
+    }
+    // Bei reduzierter Bewegung springt das Sheet ohne Federweg zurück.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      setState(() => _offset = 0);
       return;
     }
     _settleFrom = _offset;

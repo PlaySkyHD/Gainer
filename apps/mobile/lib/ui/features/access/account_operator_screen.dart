@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../../data/models/api/api_models.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
@@ -139,11 +138,10 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ),
-    GainerListRow(
+    GainerCopyRow(
+      rowKey: const ValueKey('invitation-link-copy'),
       title: 'Einladungslink kopieren',
-      leadingIcon: CupertinoIcons.doc_on_doc,
-      showChevron: true,
-      onTap: () => Clipboard.setData(ClipboardData(text: link.toString())),
+      text: link.toString(),
     ),
   ];
 
@@ -206,13 +204,9 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           onPressed: _busy ? null : _createInvitation,
         ),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
         if (_issuedInvitation case final link?) ...[
           const SizedBox(height: GainerSpacing.l),
