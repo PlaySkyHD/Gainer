@@ -33,4 +33,5 @@ Nutze für Tests nur eigene Konten und eigene Daten. Greife nicht auf Daten ande
 - Authentifizierung, Einladungen und Sitzungen
 - Sync-API (Mutationen, Konflikte, Idempotenz)
 - Weitergabe von Daten an Drittdienste (Open Food Facts, OpenAI, Apple Health)
+- Verbundene KI-Assistenten (MCP): Schreibrecht, Bestätigungen und das Nutzergedächtnis, das Assistenten mit Zustimmung des Nutzers füllen
 - Secrets in Code, Logs oder Build-Artefakten

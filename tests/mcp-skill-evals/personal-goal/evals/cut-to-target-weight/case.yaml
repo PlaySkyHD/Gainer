@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: cut-to-target-weight
+expected_outcome: |
+  Gives the time to 74 kg as a range derived from about 0.5 to 1 % of body weight per week (roughly 8 to 16
+  weeks), not as a single date; agrees process goals; shows the way as chart description or table; proposes body
+  goal (Cut, 74 kg, target date empty or late edge) and points to nutrition targets via the app calculator;
+  writes nothing before the user agreed.
+context:
+  scaffold_script: place-files.sh

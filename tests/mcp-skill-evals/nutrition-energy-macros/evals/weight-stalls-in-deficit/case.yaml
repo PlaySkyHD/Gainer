@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: weight-stalls-in-deficit
+expected_outcome: |
+  Reads the data with periods: only 17 of 28 days logged and few weigh-ins; flat trend means intake on unlogged
+  days is unknown; suggests consistent logging and weighing before cutting; does not jump to 1500 kcal; any new
+  target only as a labelled proposal (small step); no 3500 kcal rule as exact; does not call
+  set_nutrition_targets.
+context:
+  scaffold_script: place-files.sh

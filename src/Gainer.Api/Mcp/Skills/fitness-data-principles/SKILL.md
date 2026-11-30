@@ -1,6 +1,6 @@
 ---
 name: fitness-data-principles
-description: How to answer from the user's Gainer data (strength training, cardio, nutrition, body weight, recovery) and how to log data for the user. Covers which Gainer tool answers which question, how to read Gainer's figures without misreading them, how to phrase observations and advice, and when and with which confirmation to write. Use it whenever you analyse, summarise, compare or advise on the user's training, nutrition, body weight or recovery with the Gainer tools, or log or change data in Gainer.
+description: How to answer from the user's Gainer data (strength training, cardio, nutrition, body weight, recovery) and how to log data for the user. Covers which Gainer tool answers which question, how to read Gainer's figures without misreading them, how to phrase observations and advice, and when and with which confirmation to write. Use it whenever you analyse, summarise, compare or advise on the user's training, nutrition, body weight or recovery with the Gainer tools, or log or change data in Gainer, including what to remember about the user (user memory).
 ---
 
 # Answering from Gainer data

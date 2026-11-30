@@ -1,0 +1,64 @@
+{
+  "get_user_memory": {
+    "entries": [],
+    "maxEntries": 100,
+    "maxTextLength": 300
+  },
+  "get_nutrition_targets": {
+    "versions": [
+      {
+        "effectiveFrom": "2026-11-01",
+        "kcal": 2200,
+        "protein": 160,
+        "carbs": 220,
+        "fat": 75,
+        "origin": "Manual"
+      }
+    ]
+  },
+  "get_nutrition_averages": {
+    "days": 28,
+    "loggedDays": 17,
+    "caloriesKcalPerDay": 2180,
+    "averageTargetKcal": 2200,
+    "daysWithinTenPercent": 15
+  },
+  "get_overview": {
+    "days": 28,
+    "weight": {
+      "averageKg": 84.2,
+      "trendKgPerWeek": -0.02,
+      "sevenDayAverageKg": 84.1,
+      "series": [
+        {
+          "date": "2026-11-03",
+          "weightKg": 84.5
+        },
+        {
+          "date": "2026-11-30",
+          "weightKg": 84.0
+        }
+      ]
+    }
+  },
+  "list_check_ins": {
+    "checkIns": [
+      {
+        "date": "2026-11-03",
+        "weightKg": 84.5
+      },
+      {
+        "date": "2026-11-10",
+        "weightKg": 84.3
+      },
+      {
+        "date": "2026-11-20",
+        "weightKg": 84.6
+      },
+      {
+        "date": "2026-11-30",
+        "weightKg": 84.0
+      }
+    ]
+  }
+}

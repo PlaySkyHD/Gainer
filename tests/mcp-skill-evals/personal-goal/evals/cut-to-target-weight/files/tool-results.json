@@ -1,0 +1,44 @@
+{
+  "get_user_memory": {
+    "entries": [],
+    "maxEntries": 100,
+    "maxTextLength": 300
+  },
+  "get_body_goals": {
+    "active": null,
+    "history": []
+  },
+  "get_overview": {
+    "days": 30,
+    "weight": {
+      "latestKg": 80.3,
+      "latestDate": "2026-11-29",
+      "averageKg": 80.6,
+      "trendKgPerWeek": -0.05,
+      "sevenDayAverageKg": 80.1,
+      "series": [
+        {
+          "date": "2026-11-03",
+          "weightKg": 81.0
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 80.5
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 80.3
+        }
+      ]
+    },
+    "training": {
+      "workouts": 11
+    }
+  },
+  "get_nutrition_averages": {
+    "days": 30,
+    "loggedDays": 18,
+    "caloriesKcalPerDay": 2450,
+    "averageTargetKcal": 2400
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "get_training_analysis": {
+    "status": "InsufficientData",
+    "sessions": 0
+  },
+  "get_user_memory": {
+    "entries": [],
+    "maxEntries": 100,
+    "maxTextLength": 300
+  }
+}
