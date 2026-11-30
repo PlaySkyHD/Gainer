@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
@@ -52,7 +54,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   String? _saveError;
   String? _loadError;
   bool _loading = true;
-  bool _savedNotice = false;
 
   @override
   void initState() {
@@ -134,7 +135,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       change();
       _errors = const {};
       _saveError = null;
-      _savedNotice = false;
     });
   }
 
@@ -184,8 +184,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         _persisted = saved;
         _errors = const {};
         _saveError = null;
-        _savedNotice = true;
       });
+      unawaited(showGainerConfirmation(context, 'Plan gespeichert'));
       return true;
     } on WorkoutValidationException catch (error) {
       if (!mounted) return false;
@@ -459,6 +459,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         trailing: [
           GainerPillButton(
             label: 'Speichern',
+            isLoading: _saving != null,
             onPressed: canSave ? _save : null,
           ),
         ],
@@ -472,7 +473,13 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       return const [Center(child: CupertinoActivityIndicator())];
     }
     if (_loadError != null) return [_buildMessage(_loadError!)];
+    // Fehler stehen oben, nahe am Speichern-Button in der Toolbar.
+    final saveError = _saveError ?? _errors['entries'];
     return [
+      if (saveError != null) ...[
+        GainerErrorText(saveError),
+        const SizedBox(height: GainerSpacing.m),
+      ],
       _buildStartCard(canStart),
       const SizedBox(height: GainerSpacing.m),
       _buildDetailsCard(),
@@ -485,14 +492,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         expand: true,
         onPressed: _addExercise,
       ),
-      if (_saveError != null || _errors['entries'] != null) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _buildError(_saveError ?? _errors['entries']!),
-      ],
-      if (_savedNotice) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _buildNotice('Gespeichert.'),
-      ],
       if (_entries.isNotEmpty) ..._buildMuscles(),
     ];
   }
@@ -671,61 +670,75 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       if (entry.warmupSets > 0) '${entry.warmupSets} Aufwärmsätze',
     ].join(' · ');
     return GainerCard(
-      child: GestureDetector(
+      padding: EdgeInsets.zero,
+      child: GainerPressable(
         key: ValueKey('plan-entry-$index'),
-        behavior: HitTestBehavior.opaque,
         onTap: () => _editEntry(index),
         onLongPress: () => _showEntryMenu(index),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _nameOf(entry.exerciseId),
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
+        longPressLabel: 'Übungsmenü',
+        semanticLabel: [
+          _nameOf(entry.exerciseId),
+          if (letter != null) 'Superset $letter',
+          details,
+          ?entry.notes,
+          ...entryErrors,
+        ].join(', '),
+        borderRadius: BorderRadius.circular(GainerRadii.card),
+        child: Padding(
+          padding: const EdgeInsets.all(GainerSpacing.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _nameOf(entry.exerciseId),
+                      style: GainerTypography.cardTitle.copyWith(
+                        color: colors.primaryText,
+                      ),
                     ),
                   ),
-                ),
-                if (letter != null) ...[
-                  _SupersetBadge(letter: letter),
-                  const SizedBox(width: GainerSpacing.xs),
+                  if (letter != null) ...[
+                    _SupersetBadge(letter: letter),
+                    const SizedBox(width: GainerSpacing.xs),
+                  ],
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.square(
+                      GainerRadii.iconButtonDiameter,
+                    ),
+                    onPressed: () => _showEntryMenu(index),
+                    child: Semantics(
+                      label: 'Übungsmenü',
+                      child: Icon(
+                        CupertinoIcons.ellipsis,
+                        size: 20,
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ),
                 ],
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size.square(36),
-                  onPressed: () => _showEntryMenu(index),
-                  child: Semantics(
-                    label: 'Übungsmenü',
-                    child: Icon(
-                      CupertinoIcons.ellipsis,
-                      size: 20,
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.xxs),
-            Text(
-              details,
-              style: GainerTypography.caption.copyWith(
-                color: colors.secondaryText,
               ),
-            ),
-            if (entry.notes != null) ...[
               const SizedBox(height: GainerSpacing.xxs),
               Text(
-                entry.notes!,
+                details,
                 style: GainerTypography.caption.copyWith(
                   color: colors.secondaryText,
                 ),
               ),
+              if (entry.notes != null) ...[
+                const SizedBox(height: GainerSpacing.xxs),
+                Text(
+                  entry.notes!,
+                  style: GainerTypography.caption.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ],
+              for (final message in entryErrors) _fieldError(message),
             ],
-            for (final message in entryErrors) _fieldError(message),
-          ],
+          ),
         ),
       ),
     );
@@ -739,22 +752,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         textAlign: TextAlign.center,
         style: GainerTypography.body.copyWith(color: colors.secondaryText),
       ),
-    );
-  }
-
-  Widget _buildError(String text) {
-    final colors = GainerDesign.colorsOf(context);
-    return Text(
-      text,
-      style: GainerTypography.caption.copyWith(color: colors.destructive),
-    );
-  }
-
-  Widget _buildNotice(String text) {
-    final colors = GainerDesign.colorsOf(context);
-    return Text(
-      text,
-      style: GainerTypography.caption.copyWith(color: colors.secondaryText),
     );
   }
 

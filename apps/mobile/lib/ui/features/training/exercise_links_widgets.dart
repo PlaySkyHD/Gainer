@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_context.dart';
 import '../../../domain/models/training/muscle_volume.dart' show MuscleRole;
@@ -7,7 +8,6 @@ import '../../../domain/models/training/muscles.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import '../cardio/cardio_format.dart' show formatCardioNumber;
 
 /// Muskeln als lesbare Liste, z. B. „Latissimus, Bizeps“.
 String formatMuscles(List<Muscle> muscles) =>
@@ -18,7 +18,7 @@ String _muscleName(Muscle? muscle, MuscleRole? role) {
   return role == MuscleRole.secondary ? '$label (Hilfsmuskel)' : label;
 }
 
-String _sets(double? value) => formatCardioNumber(value ?? 0);
+String _sets(double? value) => formatGermanNumber(value ?? 0);
 
 /// Überschrift eines Grundes.
 String analysisCauseTitle(AnalysisCause cause) => switch (cause.kind) {
@@ -35,7 +35,7 @@ String analysisCauseTitle(AnalysisCause cause) => switch (cause.kind) {
 String analysisCauseEvidence(AnalysisCause cause) => switch (cause.kind) {
   AnalysisCauseKind.muscleVolumeDecreased ||
   AnalysisCauseKind.muscleVolumeIncreased =>
-    '${formatSigned(cause.changePercent ?? 0, suffix: ' %', format: formatCardioNumber)} '
+    '${formatSigned(cause.changePercent ?? 0, suffix: ' %', format: formatGermanNumber)} '
         'Sätze je Woche: ${_sets(cause.firstHalfSetsPerWeek)} → '
         '${_sets(cause.secondHalfSetsPerWeek)} (erste gegen zweite '
         'Zeitraumhälfte)',
@@ -175,7 +175,7 @@ class ExerciseContextSections extends StatelessWidget {
                       '${_sets(share.exerciseSetsPerWeek)} von '
                       '${_sets(share.muscleSetsPerWeek)} Sätzen je Woche',
                   value: switch (share.sharePercent) {
-                    final percent? => '${formatCardioNumber(percent)} %',
+                    final percent? => '${formatGermanNumber(percent)} %',
                     null => '–',
                   },
                 ),

@@ -430,6 +430,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Entfernen'));
     await settle(tester);
+    // Ein leerer Satz geht ohne Rückfrage, das Entfernen wird bestätigt.
+    expect(find.text('Satz 1 entfernen?'), findsNothing);
+    expect(find.text('Satz 1 entfernt'), findsOneWidget);
+    await finishConfirmation(tester);
 
     final block = (await stored(tester, id))!.exercises.single;
     expect(block.exerciseNameSnapshot, 'Bankdrücken');

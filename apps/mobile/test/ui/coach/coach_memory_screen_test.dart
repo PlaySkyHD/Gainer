@@ -133,6 +133,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('coach-memory-category-other')));
     await tester.pumpAndSettle();
+    // Die gewählte Art ist für VoiceOver „ausgewählt“, die vorige nicht mehr.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-other')),
+      ),
+      isSemantics(isSelected: true, hasSelectedState: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-goal')),
+      ),
+      isSemantics(isSelected: false, hasSelectedState: true),
+    );
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 
@@ -360,7 +373,7 @@ void main() {
     expect(find.text('Neue Notiz'), findsOneWidget);
     expect(fieldText(tester), 'Noch eine');
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       'Das Gedächtnis ist voll. Lösche zuerst eine Notiz.',
     );
     // Die Liste wird neu geladen, damit die Belegung stimmt.
@@ -387,7 +400,7 @@ void main() {
     expect(find.text('Neue Notiz'), findsOneWidget);
     expect(fieldText(tester), 'Keine Nüsse');
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       'Keine Verbindung. Das Gedächtnis lässt sich nur online ändern.',
     );
     // Offline gesperrt: erneutes Sichern nennt den Grund, statt zu senden.
@@ -397,7 +410,10 @@ void main() {
     expect(repository.calls.where((call) => call.startsWith('create')), [
       'create goal Keine Nüsse',
     ]);
-    expect(tester.widget<Text>(editorError()).data, contains('nur online'));
+    expect(
+      tester.widget<GainerErrorText>(editorError()).message,
+      contains('nur online'),
+    );
 
     await tester.tap(find.bySemanticsLabel('Schließen'));
     await tester.pumpAndSettle();
@@ -414,7 +430,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       'Das hat nicht geklappt. Versuche es erneut.',
     );
 
@@ -450,7 +466,7 @@ void main() {
     expect(find.text('Notiz bearbeiten'), findsOneWidget);
     expect(fieldText(tester), 'Marathon im Oktober');
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       contains('inzwischen auf einem anderen Gerät geändert'),
     );
     expect(repository.calls.last, 'list');
@@ -485,7 +501,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 
-    final message = tester.widget<Text>(editorError()).data!;
+    final message = tester.widget<GainerErrorText>(editorError()).message;
     expect(message, contains('Lade die Liste neu'));
     expect(message, isNot(contains('neu geladen')));
   });
@@ -505,7 +521,7 @@ void main() {
     expect(find.text('Neue Notiz'), findsOneWidget);
     expect(fieldText(tester), 'Marathon im Oktober');
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       'Die Notiz gibt es nicht mehr. Die Liste ist neu geladen. '
       '„Sichern“ legt sie als neue Notiz an.',
     );
@@ -536,7 +552,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<Text>(editorError()).data,
+      tester.widget<GainerErrorText>(editorError()).message,
       'Die Notiz gibt es nicht mehr. „Sichern“ legt sie als neue Notiz an.',
     );
   });
@@ -561,8 +577,10 @@ void main() {
 
     expect(
       tester
-          .widget<Text>(find.byKey(const ValueKey('coach-memory-error')))
-          .data,
+          .widget<GainerErrorText>(
+            find.byKey(const ValueKey('coach-memory-error')),
+          )
+          .message,
       'Das hat nicht geklappt. Versuche es erneut.',
     );
     expect(find.text('Halbmarathon im Mai'), findsOneWidget);
@@ -723,6 +741,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('coach-memory-category-other')));
     await tester.pumpAndSettle();
+    // Die gewählte Art ist für VoiceOver „ausgewählt“, die vorige nicht mehr.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-other')),
+      ),
+      isSemantics(isSelected: true, hasSelectedState: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-goal')),
+      ),
+      isSemantics(isSelected: false, hasSelectedState: true),
+    );
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 

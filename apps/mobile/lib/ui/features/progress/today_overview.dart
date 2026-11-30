@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
+import '../../../domain/models/body/body_weight_format.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -17,12 +19,16 @@ class TodayWeightOverview extends StatelessWidget {
     required this.viewModel,
     required this.today,
     this.todayWeightKg,
+    required this.weightUnit,
     this.onTap,
     super.key,
   });
 
   final ProgressViewModel viewModel;
   final DateTime today;
+
+  /// Gewichtseinheit des Kontos; gespeichert wird in kg.
+  final WeightUnit weightUnit;
 
   /// Lokal erfasstes Gewicht von heute. Es ersetzt den Dashboard-Wert, der
   /// erst nach dem nächsten Abruf aktuell wäre.
@@ -46,7 +52,8 @@ class TodayWeightOverview extends StatelessWidget {
             data: data,
             today: today,
             todayWeightKg: todayWeightKg,
-            onTap: onTap ?? _noop,
+            unit: weightUnit,
+            onTap: onTap,
           ),
       ],
     );
@@ -58,7 +65,7 @@ class TodayWeightOverview extends StatelessWidget {
 class TodayTrainingOverview extends StatelessWidget {
   const TodayTrainingOverview({
     required this.viewModel,
-    this.weightUnit = WeightUnit.kg,
+    required this.weightUnit,
     this.onTap,
     super.key,
   });
@@ -77,7 +84,7 @@ class TodayTrainingOverview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TrainingCard(data: data, unit: weightUnit, onTap: onTap ?? _noop),
+        _TrainingCard(data: data, unit: weightUnit, onTap: onTap),
         if (data.training.bodyweightMissing) ...[
           const SizedBox(height: GainerSpacing.m),
           const Padding(
@@ -100,29 +107,10 @@ class TodayTrainingOverview extends StatelessWidget {
   }
 }
 
-void _noop() {}
-
 String _isoDate(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
-
-/// Deutsche Zahl mit Komma und Tausenderpunkt, z. B. 2350 → „2.350“.
-String formatGermanNumber(double value, {int digits = 0}) {
-  final fixed = value.abs().toStringAsFixed(digits);
-  final parts = fixed.split('.');
-  final grouped = parts.first.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-  final text = parts.length > 1 ? '$grouped,${parts[1]}' : grouped;
-  return value < 0 && double.parse(fixed) != 0 ? '−$text' : text;
-}
-
-String _formatTrend(double kgPerWeek) {
-  final sign = kgPerWeek > 0 ? '+' : '';
-  return '$sign${formatGermanNumber(kgPerWeek, digits: 1)} kg/Woche';
-}
 
 /// Antippbare Karte mit Titel und Chevron oben rechts.
 class _OverviewCard extends StatelessWidget {
@@ -133,47 +121,53 @@ class _OverviewCard extends StatelessWidget {
   });
 
   final String title;
-  final VoidCallback onTap;
+
+  /// Ohne Ziel ist die Karte reine Anzeige: kein Pfeil, kein Button.
+  final VoidCallback? onTap;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: Size.zero,
-      pressedOpacity: .7,
-      alignment: Alignment.topLeft,
-      onPressed: onTap,
-      child: SizedBox(
-        width: double.infinity,
-        child: GainerCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
+    final card = SizedBox(
+      width: double.infinity,
+      child: GainerCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: GainerTypography.cardTitle.copyWith(
+                      color: colors.primaryText,
                     ),
                   ),
+                ),
+                if (onTap != null)
                   Icon(
                     CupertinoIcons.chevron_forward,
                     size: 16,
                     color: colors.placeholderText,
                   ),
-                ],
-              ),
-              const SizedBox(height: GainerSpacing.xs),
-              ...children,
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: GainerSpacing.xs),
+            ...children,
+          ],
         ),
       ),
+    );
+    final tap = onTap;
+    if (tap == null) return card;
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: Size.zero,
+      pressedOpacity: .7,
+      alignment: Alignment.topLeft,
+      onPressed: tap,
+      child: card,
     );
   }
 }
@@ -224,6 +218,7 @@ class _WeightCard extends StatelessWidget {
   const _WeightCard({
     required this.data,
     required this.today,
+    required this.unit,
     required this.onTap,
     this.todayWeightKg,
   });
@@ -231,7 +226,8 @@ class _WeightCard extends StatelessWidget {
   final ApiDashboardInsights data;
   final DateTime today;
   final double? todayWeightKg;
-  final VoidCallback onTap;
+  final WeightUnit unit;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -248,11 +244,13 @@ class _WeightCard extends StatelessWidget {
       children: [
         if (latest == null) ...[
           const _SecondaryText('Noch kein Gewicht'),
-          const SizedBox(height: GainerSpacing.xxs),
-          Text(
-            'Check-in eintragen',
-            style: GainerTypography.body.copyWith(color: colors.accent),
-          ),
+          if (onTap != null) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            Text(
+              'Check-in eintragen',
+              style: GainerTypography.body.copyWith(color: colors.accent),
+            ),
+          ],
         ] else ...[
           // Bei großer Schrift rutscht der Trend unter die Zahl, statt sie
           // umzubrechen.
@@ -264,14 +262,14 @@ class _WeightCard extends StatelessWidget {
               spacing: GainerSpacing.xs,
               children: [
                 _BigFigure(
-                  value: formatGermanNumber(latest.weightKg, digits: 1),
-                  unit: 'kg',
+                  value: formatGermanNumber(unit.fromKg(latest.weightKg)),
+                  unit: unit.label,
                 ),
                 if (trend != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
                     child: Text(
-                      _formatTrend(trend),
+                      formatBodyWeightTrend(trend, unit),
                       style: GainerTypography.label.copyWith(
                         color: colors.secondaryText,
                       ),
@@ -284,12 +282,12 @@ class _WeightCard extends StatelessWidget {
           _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
           if (data.weightSeries.length > 1) ...[
             const SizedBox(height: GainerSpacing.s),
-            _WeightChart(points: data.weightSeries),
+            _WeightChart(points: data.weightSeries, unit: unit),
           ],
           if (goal != null) ...[
             const SizedBox(height: GainerSpacing.xs),
             Text(
-              'Ziel ${formatGermanNumber(goal.targetWeightKg, digits: 1)} kg',
+              'Ziel ${formatBodyWeight(goal.targetWeightKg, unit)}',
               style: GainerTypography.label.copyWith(
                 color: colors.secondaryText,
               ),
@@ -334,7 +332,7 @@ class _TrainingCard extends StatelessWidget {
 
   final ApiDashboardInsights data;
   final WeightUnit unit;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -379,10 +377,30 @@ class _Notice extends StatelessWidget {
 }
 
 /// Sprechbarer Text je Messpunkt, z. B. „20.10.2026: 80,5 kg“.
-String weightPointLabel(ApiWeightPoint point) {
+String weightPointLabel(ApiWeightPoint point, WeightUnit unit) {
   final day = _calendarDay(point.date);
   final date = day == null ? point.date : formatGermanDate(day);
-  return '$date: ${formatGermanNumber(point.weightKg, digits: 1)} kg';
+  return '$date: ${formatBodyWeight(point.weightKg, unit)}';
+}
+
+/// Kurze Textalternative zum Gewichtsverlauf: Zeitraum mit erstem und
+/// letztem Wert, dazu Minimum und Maximum, statt jeden Punkt vorzulesen.
+String weightChartLabel(List<ApiWeightPoint> points, WeightUnit unit) {
+  if (points.isEmpty) return 'Gewichtsverlauf ohne Messungen';
+  if (points.length == 1) {
+    return 'Gewichtsverlauf, eine Messung: ${weightPointLabel(points.single, unit)}';
+  }
+  var min = points.first.weightKg;
+  var max = min;
+  for (final point in points) {
+    if (point.weightKg < min) min = point.weightKg;
+    if (point.weightKg > max) max = point.weightKg;
+  }
+  return 'Gewichtsverlauf, ${points.length} Messungen, von '
+      '${weightPointLabel(points.first, unit)} bis '
+      '${weightPointLabel(points.last, unit)}. Niedrigster Wert '
+      '${formatBodyWeight(min, unit)}, höchster Wert '
+      '${formatBodyWeight(max, unit)}.';
 }
 
 final _datePart = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
@@ -469,14 +487,14 @@ double Function(int index) _weightChartY(
 }
 
 class _WeightChart extends StatelessWidget {
-  const _WeightChart({required this.points});
+  const _WeightChart({required this.points, required this.unit});
   final List<ApiWeightPoint> points;
+  final WeightUnit unit;
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final accessible = points.map(weightPointLabel).join(', ');
     return Semantics(
-      label: 'Gewichtsverlauf. $accessible',
+      label: weightChartLabel(points, unit),
       child: SizedBox(
         height: 80,
         child: CustomPaint(

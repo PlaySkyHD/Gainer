@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_preferences.dart';
@@ -159,7 +161,10 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         warmupSeconds: _warmupSeconds,
         sensor: _selected,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      // Die Aufzeichnung läuft: spürbar bestätigen.
+      unawaited(GainerHaptics.confirm());
+      Navigator.of(context).pop(true);
     } on CardioTemplateResolutionException catch (error) {
       if (mounted) {
         setState(() {
@@ -220,7 +225,6 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
-    final colors = GainerDesign.colorsOf(context);
     final template = _template;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -296,12 +300,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                     ),
                     if (_error case final error?) ...[
                       const SizedBox(height: GainerSpacing.s),
-                      Text(
-                        error,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.destructive,
-                        ),
-                      ),
+                      GainerErrorText(error),
                     ],
                     const SizedBox(height: GainerSpacing.l),
                     GainerPillButton(

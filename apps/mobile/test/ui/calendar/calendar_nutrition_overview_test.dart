@@ -99,10 +99,10 @@ void main() {
     await _pumpCard(tester, const CalendarNutrition.empty(_target));
 
     expect(_centre(tester), '2.724');
-    expect(find.text('Übrig'), findsOneWidget);
-    expect(find.text('Gegessen'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsOneWidget);
+    expect(find.text('kcal gegessen'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
-    expect(find.text('Ziel'), findsOneWidget);
+    expect(find.text('kcal Ziel'), findsOneWidget);
     expect(find.text('0 / 332 g'), findsOneWidget);
     expect(find.text('0 / 180 g'), findsOneWidget);
     expect(find.text('0 / 80 g'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
     await _pumpCard(tester, _underTarget);
 
     expect(_centre(tester), '1.484');
-    expect(find.text('Übrig'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsOneWidget);
     expect(find.text('1.240'), findsOneWidget);
     expect(find.text('2.724'), findsOneWidget);
     expect(find.text('120 / 332 g'), findsOneWidget);
@@ -155,9 +155,9 @@ void main() {
     );
 
     expect(_centre(tester), '276');
-    final over = tester.widget<Text>(find.text('Über'));
+    final over = tester.widget<Text>(find.text('kcal über'));
     expect(over.style!.color, GainerColors.light.warning);
-    expect(find.text('Übrig'), findsNothing);
+    expect(find.text('kcal übrig'), findsNothing);
     expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal über'));
   });
 
@@ -174,9 +174,9 @@ void main() {
     );
 
     expect(_centre(tester), '1.240');
-    expect(find.text('Gegessen'), findsOneWidget);
-    expect(find.text('Übrig'), findsNothing);
-    expect(find.text('Ziel'), findsNothing);
+    expect(find.text('kcal gegessen'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsNothing);
+    expect(find.text('kcal Ziel'), findsNothing);
     expect(
       find.byKey(const ValueKey('calendar-nutrition-eaten')),
       findsNothing,
@@ -322,7 +322,7 @@ void main() {
       final card = find.byKey(const ValueKey('calendar-nutrition-card'));
       await scrollIntoView(tester, card);
       expect(_centre(tester), '2.600');
-      expect(find.text('Übrig'), findsOneWidget);
+      expect(find.text('kcal übrig'), findsOneWidget);
 
       await tester.tap(card);
       await settle(tester);

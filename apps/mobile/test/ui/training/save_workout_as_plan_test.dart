@@ -67,9 +67,8 @@ void main() {
     ))!;
     await pumpHost(tester, workout);
 
-    expect(find.text('Plan gespeichert'), findsOneWidget);
-    await tester.tap(_inStacked('OK'));
-    await settle(tester);
+    expect(find.text('„Beine“ als Plan gespeichert'), findsOneWidget);
+    await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans, hasLength(1));
@@ -109,10 +108,19 @@ void main() {
     await pumpHost(tester, workout);
 
     expect(find.text('Plan „push“ existiert bereits'), findsOneWidget);
+    final overwrite = tester.widget<GainerStackedDialog>(
+      find.byWidgetPredicate((widget) => widget is GainerStackedDialog),
+    );
+    expect(
+      overwrite.actions
+          .firstWhere((a) => a.label == 'Überschreiben')
+          .destructive,
+      isTrue,
+    );
     await tester.tap(find.text('Überschreiben'));
     await settle(tester);
-    await tester.tap(_inStacked('OK'));
-    await settle(tester);
+    expect(find.text('„Push“ als Plan gespeichert'), findsOneWidget);
+    await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans, hasLength(1));
@@ -140,8 +148,7 @@ void main() {
 
     await tester.tap(find.text('Als neuen Plan speichern'));
     await settle(tester);
-    await tester.tap(_inStacked('OK'));
-    await settle(tester);
+    await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans, hasLength(2));
@@ -165,13 +172,8 @@ void main() {
     await tester.tap(find.text('Abbrechen'));
     await settle(tester);
 
-    expect(find.text('Plan gespeichert'), findsNothing);
+    expect(find.text('„Push“ als Plan gespeichert'), findsNothing);
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans, hasLength(1));
   });
 }
-
-Finder _inStacked(String label) => find.descendant(
-  of: find.byType(GainerStackedDialog<bool>),
-  matching: find.text(label),
-);

@@ -122,7 +122,7 @@ class _WarmupStepsEditorState extends State<WarmupStepsEditor> {
             child: CupertinoButton(
               key: const ValueKey('warmup-add-step'),
               padding: const EdgeInsets.symmetric(vertical: GainerSpacing.xs),
-              minimumSize: const Size.square(36),
+              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
               onPressed: _add,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -197,7 +197,7 @@ class _StepRowView extends StatelessWidget {
             child: CupertinoButton(
               key: ValueKey('warmup-delete-$index'),
               padding: EdgeInsets.zero,
-              minimumSize: const Size.square(36),
+              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
               onPressed: onDelete,
               child: Icon(
                 CupertinoIcons.minus_circle_fill,

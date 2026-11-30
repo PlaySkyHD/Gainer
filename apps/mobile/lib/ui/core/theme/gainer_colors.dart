@@ -8,6 +8,7 @@ final class GainerColors {
     required this.surface,
     required this.elevatedSurface,
     required this.separator,
+    required this.highlight,
     required this.primaryText,
     required this.secondaryText,
     required this.placeholderText,
@@ -24,6 +25,9 @@ final class GainerColors {
   final Color surface;
   final Color elevatedSurface;
   final Color separator;
+
+  /// Hervorhebung einer gedrückten Zeile, wie bei iOS-Tabellenzellen.
+  final Color highlight;
   final Color primaryText;
   final Color secondaryText;
   final Color placeholderText;
@@ -43,6 +47,7 @@ final class GainerColors {
     surface: Color(0xFF1C1C1E),
     elevatedSurface: Color(0xFF2C2C2E),
     separator: Color(0xFF38383A),
+    highlight: Color(0xFF3A3A3C),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFA1A1A6),
     placeholderText: Color(0xFF5E5E63),
@@ -60,6 +65,7 @@ final class GainerColors {
     surface: Color(0xFFFFFFFF),
     elevatedSurface: Color(0xFFE9EFF0),
     separator: Color(0xFFD8DEDF),
+    highlight: Color(0xFFD1D1D6),
     primaryText: Color(0xFF191C1D),
     secondaryText: Color(0xFF5F6869),
     placeholderText: Color(0xFFB4BCBD),

@@ -36,10 +36,13 @@ Future<List<String>?> showReorderItemsSheet(
 }) {
   return showCupertinoModalPopup<List<String>>(
     context: context,
-    builder: (_) => _ReorderItemsSheet(
-      items: items,
-      removalNote: removalNote,
-      emptyNote: emptyNote,
+    builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
+      child: _ReorderItemsSheet(
+        items: items,
+        removalNote: removalNote,
+        emptyNote: emptyNote,
+      ),
     ),
   );
 }
@@ -76,6 +79,14 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
     setState(() => _items.remove(item));
   }
 
+  /// Umgeordnet oder entfernt: Schließen ohne „Fertig“ fragt nach.
+  bool _dirty() =>
+      _items.length != widget.items.length ||
+      [
+        for (var i = 0; i < _items.length; i++)
+          _items[i].id != widget.items[i].id,
+      ].any((changed) => changed);
+
   void _move(int oldIndex, int newIndex) {
     setState(() => _items.insert(newIndex, _items.removeAt(oldIndex)));
   }
@@ -84,6 +95,17 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final maxListHeight = MediaQuery.sizeOf(context).height * 0.7;
+    return GainerSheetDiscardGuard(
+      isDirty: _dirty,
+      child: _sheet(context, colors, maxListHeight),
+    );
+  }
+
+  Widget _sheet(
+    BuildContext context,
+    GainerColors colors,
+    double maxListHeight,
+  ) {
     return SafeArea(
       top: false,
       child: Container(
@@ -102,6 +124,8 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Center(child: GainerSheetGrabber()),
+            const SizedBox(height: GainerSpacing.xs),
             Row(
               children: [
                 CupertinoButton(
@@ -182,19 +206,9 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
       child: GainerCard(
         child: Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Entfernen ${item.name}',
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(36),
-                onPressed: () => _confirmRemove(item),
-                child: Icon(
-                  CupertinoIcons.minus_circle_fill,
-                  size: 24,
-                  color: colors.destructive,
-                ),
-              ),
+            GainerDeleteMinusButton(
+              semanticLabel: 'Entfernen ${item.name}',
+              onPressed: () => _confirmRemove(item),
             ),
             const SizedBox(width: GainerSpacing.xs),
             Expanded(

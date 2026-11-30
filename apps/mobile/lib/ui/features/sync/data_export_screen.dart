@@ -78,14 +78,10 @@ class _DataExportScreenState extends State<DataExportScreen> {
                 _section(colors, value.pendingCount),
           ),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            key: const ValueKey('data-export-error'),
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              key: const ValueKey('data-export-error'),
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
       ],
     );
@@ -109,7 +105,8 @@ class _DataExportScreenState extends State<DataExportScreen> {
           trailing: _busy
               ? CupertinoActivityIndicator(color: colors.secondaryText)
               : null,
-          onTap: widget.online && !_busy ? _export : null,
+          enabled: widget.online && !_busy,
+          onTap: _export,
         ),
       ],
     );

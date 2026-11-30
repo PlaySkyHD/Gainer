@@ -117,21 +117,31 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
                       zone != null &&
                       zone.lowBpm == entry.lowBpm &&
                       zone.highBpm == entry.highBpm,
-                  onTap: () => setZone(
-                    CardioTargetZone(
-                      lowBpm: entry.lowBpm,
-                      highBpm: entry.highBpm,
-                    ),
-                  ),
+                  onTap: () {
+                    GainerHaptics.selection();
+                    setZone(
+                      CardioTargetZone(
+                        lowBpm: entry.lowBpm,
+                        highBpm: entry.highBpm,
+                      ),
+                    );
+                  },
                 ),
             ],
           )
         else
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          GainerPressable(
+            key: const ValueKey('cardio-zone-hint-button'),
+            effect: GainerPressEffect.dim,
+            semanticHint: widget.onOpenSettings == null
+                ? null
+                : 'Öffnet die Cardio-Einstellungen',
             onTap: widget.onOpenSettings,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: GainerSpacing.xs,
+                vertical: GainerSpacing.xxs,
+              ),
               child: Text(
                 'Maximalpuls in den Cardio-Einstellungen angeben, um Zonen '
                 'vorzuschlagen',
@@ -163,42 +173,39 @@ class _ZoneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
+    return GainerPressable(
+      key: ValueKey('cardio-zone-chip-${zone.number}'),
       selected: selected,
-      label: 'Zone ${zone.number}, ${zone.lowBpm} bis ${zone.highBpm} bpm',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('cardio-zone-chip-${zone.number}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.s,
-            vertical: GainerSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? colors.accent : colors.surface,
-            borderRadius: BorderRadius.circular(GainerRadii.field),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Zone ${zone.number}',
-                style: GainerTypography.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: selected ? colors.onAccent : colors.primaryText,
-                ),
+      semanticLabel:
+          'Zone ${zone.number}, ${zone.lowBpm} bis ${zone.highBpm} bpm',
+      effect: GainerPressEffect.dim,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.s,
+          vertical: GainerSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? colors.accent : colors.surface,
+          borderRadius: BorderRadius.circular(GainerRadii.field),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Zone ${zone.number}',
+              style: GainerTypography.label.copyWith(
+                fontWeight: FontWeight.w600,
+                color: selected ? colors.onAccent : colors.primaryText,
               ),
-              Text(
-                '${zone.lowBpm}–${zone.highBpm}',
-                style: GainerTypography.caption.copyWith(
-                  color: selected ? colors.onAccent : colors.secondaryText,
-                ),
+            ),
+            Text(
+              '${zone.lowBpm}–${zone.highBpm}',
+              style: GainerTypography.caption.copyWith(
+                color: selected ? colors.onAccent : colors.secondaryText,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

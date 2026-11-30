@@ -38,7 +38,7 @@ class CalendarDayView extends StatelessWidget {
     this.onToday,
     this.liveSteps,
     this.overview,
-    this.weightUnit = WeightUnit.kg,
+    required this.weightUnit,
     super.key,
   });
 
@@ -57,7 +57,10 @@ class CalendarDayView extends StatelessWidget {
   final ValueChanged<Workout> onOpenWorkout;
   final ValueChanged<CardioSession>? onOpenCardio;
   final VoidCallback onOpenNutrition;
-  final VoidCallback onOpenCheckIn;
+
+  /// Öffnet den Check-in des Tages; null ohne Ziel, dann zeigen Karte und
+  /// Zeilen nur an und haben keinen Pfeil.
+  final VoidCallback? onOpenCheckIn;
 
   /// Öffnet „Zählt als“ für die Tagesart des Tages.
   final VoidCallback? onDayKind;
@@ -169,6 +172,7 @@ class CalendarDayView extends StatelessWidget {
           viewModel: dashboard,
           today: today.toDateTime(),
           todayWeightKg: day.checkIn?.weightKg,
+          weightUnit: weightUnit,
           onTap: onOpenCheckIn,
         ),
       if (dashboard != null && dashboard.dashboard != null)
@@ -307,7 +311,7 @@ class CalendarDayView extends StatelessWidget {
       if (!weightShown)
         _ValueRow(
           label: 'Gewicht',
-          value: calendarWeight(checkIn.weightKg),
+          value: calendarWeight(checkIn.weightKg, weightUnit),
           onTap: onOpenCheckIn,
         ),
       if (steps != null)
@@ -416,7 +420,9 @@ class _ValueRow extends StatelessWidget {
 
   final String label;
   final String value;
-  final VoidCallback onTap;
+
+  /// Ohne Ziel reine Anzeige ohne Pfeil.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -425,13 +431,13 @@ class _ValueRow extends StatelessWidget {
         ? GainerListRow(
             title: label,
             subtitle: value,
-            showChevron: true,
+            showChevron: onTap != null,
             onTap: onTap,
           )
         : GainerListRow(
             title: label,
             value: value,
-            showChevron: true,
+            showChevron: onTap != null,
             onTap: onTap,
           );
   }

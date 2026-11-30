@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
-import '../../../data/repositories/body/body_repository.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/body/body_weight_format.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_format.dart';
 import '../cardio/cardio_hrv_measurement_screen.dart';
-import '../progress/today_overview.dart' show formatGermanNumber;
 import 'body_view_model.dart';
 import 'check_in_format.dart';
 import 'resting_history_card.dart';
@@ -49,6 +49,8 @@ class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _targetWeight = TextEditingController();
   late final TextEditingController _checkInWeight = TextEditingController();
   BodyGoalKind _kind = BodyGoalKind.maintain;
+
+  /// Eingabeeinheit im Editor; startet bei jedem Öffnen in der Kontoeinheit.
   BodyWeightUnit _unit = BodyWeightUnit.kilograms;
   late DateTime _startDate = _now();
   DateTime? _targetDate;
@@ -110,41 +112,43 @@ class _BodyScreenState extends State<BodyScreen> {
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
     value: widget.viewModel,
     child: Consumer<BodyViewModel>(
-      builder: (context, model, _) => GainerScaffold(
-        title: _checkInTitle,
-        trailing: [
-          GainerToolbarButton(
-            key: const ValueKey('body-open-checkin'),
-            icon: CupertinoIcons.add,
-            semanticLabel: 'Check-in eintragen',
-            onPressed: model.isSaving ? null : () => _openCheckIn(model),
-          ),
-        ],
-        children: [
-          if (model.isLoading && model.snapshot == null)
-            const Center(child: CupertinoActivityIndicator()),
-          if (model.errorMessage != null)
-            _NoticeCard(
-              key: const ValueKey('body-error'),
-              message: model.errorMessage!,
-            ),
-          GainerGroupedSection(
-            header: 'Aktives Ziel',
-            children: _goalRows(model),
-          ),
-          const SizedBox(height: GainerSpacing.m),
-          GainerGroupedSection(header: 'Heute', children: _todayRows(model)),
-          if (_restingCard(model) case final card?) ...[
-            const SizedBox(height: GainerSpacing.m),
-            card,
-          ],
-          const SizedBox(height: GainerSpacing.l),
-          const GainerSectionHeader(title: 'Verlauf'),
-          const SizedBox(height: GainerSpacing.xs),
-          _history(model.snapshot, isLoading: model.isLoading),
-        ],
+      builder: (context, model, _) => ValueListenableBuilder(
+        valueListenable: model.weightUnit,
+        builder: (context, _, _) => _screen(model),
       ),
     ),
+  );
+
+  Widget _screen(BodyViewModel model) => GainerScaffold(
+    title: _checkInTitle,
+    trailing: [
+      GainerToolbarButton(
+        key: const ValueKey('body-open-checkin'),
+        icon: CupertinoIcons.add,
+        semanticLabel: 'Check-in eintragen',
+        onPressed: model.isSaving ? null : () => _openCheckIn(model),
+      ),
+    ],
+    children: [
+      if (model.isLoading && model.snapshot == null)
+        const Center(child: CupertinoActivityIndicator()),
+      if (model.errorMessage != null)
+        _NoticeCard(
+          key: const ValueKey('body-error'),
+          message: model.errorMessage!,
+        ),
+      GainerGroupedSection(header: 'Aktives Ziel', children: _goalRows(model)),
+      const SizedBox(height: GainerSpacing.m),
+      GainerGroupedSection(header: 'Heute', children: _todayRows(model)),
+      if (_restingCard(model) case final card?) ...[
+        const SizedBox(height: GainerSpacing.m),
+        card,
+      ],
+      const SizedBox(height: GainerSpacing.l),
+      const GainerSectionHeader(title: 'Verlauf'),
+      const SizedBox(height: GainerSpacing.xs),
+      _history(model, isLoading: model.isLoading),
+    ],
   );
 
   List<Widget> _goalRows(BodyViewModel model) {
@@ -239,7 +243,7 @@ class _BodyScreenState extends State<BodyScreen> {
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
           title: 'Kalorien',
-          value: '${formatGermanNumber(calories)} kcal',
+          value: '${formatGermanNumber(calories, maxDecimals: 0)} kcal',
         ),
       if (entry.steps case final steps?)
         GainerListRow(title: 'Schritte', value: formatStepCount(steps)),
@@ -255,7 +259,8 @@ class _BodyScreenState extends State<BodyScreen> {
     if (entry.restingHrvMs case final hrv?) '$hrv ms',
   ].join(' · ');
 
-  Widget _history(BodyTrackingSnapshot? snapshot, {required bool isLoading}) {
+  Widget _history(BodyViewModel model, {required bool isLoading}) {
+    final snapshot = model.snapshot;
     if (snapshot == null) {
       return const GainerGroupedSection(
         children: [GainerListRow(title: 'Verlauf wird geladen …')],
@@ -286,14 +291,24 @@ class _BodyScreenState extends State<BodyScreen> {
           const GainerListRow(title: 'Noch keine Check-ins gespeichert.'),
         for (final item in entries.take(10))
           GainerListRow(
+            key: ValueKey('body-history-${item.value.localDate}'),
             title: _prettyDate(item.value.localDate),
             value: _formatWeight(item.value.weightKg),
+            showChevron: true,
+            // Öffnet den Check-in dieses Tages zum Ansehen und Ändern.
+            onTap: model.isSaving
+                ? null
+                : () => _openCheckIn(
+                    model,
+                    day: DateTime.parse(item.value.localDate),
+                  ),
           ),
       ],
     );
   }
 
   Future<void> _openGoal(BodyViewModel model) async {
+    _unit = bodyWeightUnitOf(model.weightUnit.value);
     final value = model.snapshot?.activeGoal?.value;
     _kind = value?.kind ?? BodyGoalKind.maintain;
     _startWeight.text = value == null
@@ -325,6 +340,7 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Öffnet den Check-in für [day], ohne Angabe für heute.
   Future<void> _openCheckIn(BodyViewModel model, {DateTime? day}) async {
     final date = day ?? _now();
+    _unit = bodyWeightUnitOf(model.weightUnit.value);
     _checkInDate = DateTime(date.year, date.month, date.day);
     _prefillCheckIn(model, _checkInDate);
     unawaited(_loadHealth(model, _checkInDate));
@@ -455,7 +471,12 @@ class _BodyScreenState extends State<BodyScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (notice != null) _NoticeCard(message: notice),
+                if (notice != null)
+                  GainerErrorText(
+                    notice,
+                    key: const ValueKey('body-sheet-error'),
+                    padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+                  ),
                 _editorFields(
                   sheetContext,
                   liveModel,
@@ -487,6 +508,13 @@ class _BodyScreenState extends State<BodyScreen> {
         sheetContext.mounted &&
         ModalRoute.of(sheetContext)?.isCurrent == true) {
       Navigator.of(sheetContext).pop();
+      // Das Sheet schließt; Haptik und Ansage bestätigen das Sichern.
+      unawaited(
+        showGainerConfirmation(
+          context,
+          goal ? 'Ziel gesichert' : 'Check-in gesichert',
+        ),
+      );
     }
   }
 
@@ -497,7 +525,7 @@ class _BodyScreenState extends State<BodyScreen> {
     required StateSetter rebuild,
     required Map<String, String> errors,
   }) {
-    final unitLabel = _unit == BodyWeightUnit.kilograms ? 'kg' : 'lb';
+    final unitLabel = _unitLabel(_unit);
     if (goal) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -524,7 +552,7 @@ class _BodyScreenState extends State<BodyScreen> {
                     value: _unit,
                     options: const {
                       BodyWeightUnit.kilograms: 'kg',
-                      BodyWeightUnit.pounds: 'lb',
+                      BodyWeightUnit.pounds: 'lbs',
                     },
                     onChanged: (value) => rebuild(() => _changeUnit(value)),
                   ),
@@ -558,21 +586,27 @@ class _BodyScreenState extends State<BodyScreen> {
                 format: _prettyDateTime,
                 onChanged: (picked) => rebuild(() => _startDate = picked),
               ),
-              // Langes Drücken entfernt das Zieldatum über ein Kontext-Sheet.
-              GestureDetector(
-                onLongPress: _targetDate == null
-                    ? null
-                    : () => _targetDateActions(rebuild),
-                child: GainerListRow(
-                  key: const ValueKey('body-target-date'),
-                  title: 'Zieldatum',
-                  value: _targetDate == null
-                      ? 'Kein Datum'
-                      : _prettyDateTime(_targetDate!),
-                  showChevron: true,
-                  onTap: () => _pickTargetDate(rebuild),
-                ),
+              GainerListRow(
+                key: const ValueKey('body-target-date'),
+                title: 'Zieldatum',
+                value: _targetDate == null
+                    ? 'Kein Datum'
+                    : _prettyDateTime(_targetDate!),
+                showChevron: true,
+                onTap: () => _pickTargetDate(rebuild),
               ),
+              // Das Zieldatum ist optional: sichtbar entfernbar statt nur
+              // über langes Drücken.
+              if (_targetDate != null)
+                GainerListRow(
+                  key: const ValueKey('body-target-date-remove'),
+                  title: 'Zieldatum entfernen',
+                  isDestructive: true,
+                  onTap: () {
+                    GainerHaptics.selection();
+                    rebuild(() => _targetDate = null);
+                  },
+                ),
             ],
           ),
         ],
@@ -728,26 +762,6 @@ class _BodyScreenState extends State<BodyScreen> {
     ];
   }
 
-  Future<void> _targetDateActions(StateSetter rebuild) async {
-    final action = await showGainerActionSheet<bool>(
-      context: context,
-      title: 'Zieldatum',
-      groups: const [
-        [
-          GainerSheetAction(
-            label: 'Datum entfernen',
-            icon: CupertinoIcons.trash,
-            value: true,
-            destructive: true,
-          ),
-        ],
-      ],
-    );
-    if (action == true && mounted) {
-      rebuild(() => _targetDate = null);
-    }
-  }
-
   Future<void> _pickTargetDate(StateSetter rebuild) async {
     final picked = await showGainerDatePicker(
       context: context,
@@ -813,8 +827,12 @@ class _BodyScreenState extends State<BodyScreen> {
   double? _parseEditableDouble(TextEditingController controller) =>
       double.tryParse(controller.text.trim().replaceAll(',', '.'));
 
+  /// Anzeige in der Kontoeinheit, z. B. „82,5 kg“ oder „82 kg“.
   String _formatWeight(double kilograms) =>
-      '${weightForDisplay(kilograms, _unit).toStringAsFixed(1).replaceAll('.', ',')} ${_unit == BodyWeightUnit.kilograms ? 'kg' : 'lb'}';
+      formatBodyWeight(kilograms, widget.viewModel.weightUnit.value);
+
+  String _unitLabel(BodyWeightUnit unit) =>
+      unit == BodyWeightUnit.kilograms ? 'kg' : 'lbs';
 
   String _dateOnly(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

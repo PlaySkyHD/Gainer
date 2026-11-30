@@ -104,16 +104,10 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
         children: [
           ..._content(colors),
           if (_model.actionError case final message?)
-            Padding(
+            GainerErrorText(
+              message,
+              key: const ValueKey('coach-memory-error'),
               padding: const EdgeInsets.only(top: GainerSpacing.m),
-              child: Text(
-                message,
-                key: const ValueKey('coach-memory-error'),
-                textAlign: TextAlign.center,
-                style: GainerTypography.body.copyWith(
-                  color: colors.destructive,
-                ),
-              ),
             ),
         ],
       );
@@ -319,7 +313,6 @@ class _CoachMemoryEditorState extends State<CoachMemoryEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -343,15 +336,10 @@ class _CoachMemoryEditorState extends State<CoachMemoryEditor> {
             ),
             children: [
               if (_error case final message?)
-                Padding(
+                GainerErrorText(
+                  message,
+                  key: const ValueKey('coach-memory-editor-error'),
                   padding: const EdgeInsets.only(bottom: GainerSpacing.m),
-                  child: Text(
-                    message,
-                    key: const ValueKey('coach-memory-editor-error'),
-                    style: GainerTypography.body.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
                 ),
               GainerGroupedSection(
                 footer:
@@ -377,13 +365,7 @@ class _CoachMemoryEditorState extends State<CoachMemoryEditor> {
                     GainerListRow(
                       key: ValueKey('coach-memory-category-${category.name}'),
                       title: category.label,
-                      trailing: _category == category
-                          ? Icon(
-                              CupertinoIcons.checkmark,
-                              color: colors.accent,
-                              size: 18,
-                            )
-                          : null,
+                      selected: _category == category,
                       onTap: () => setState(() => _category = category),
                     ),
                 ],

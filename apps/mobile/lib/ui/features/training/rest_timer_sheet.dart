@@ -121,18 +121,16 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(
-                        child: CupertinoButton(
-                          onPressed: () =>
-                              controller.adjust(-restTimerAdjustStepSeconds),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '−15s',
-                              style: GainerTypography.body.copyWith(
-                                color: colors.accent,
-                              ),
-                            ),
-                          ),
+                        child: _AdjustButton(
+                          text: '−15 s',
+                          semanticLabel: '15 Sekunden weniger',
+                          // Abgelaufen lässt sich die Pause nicht mehr
+                          // verlängern oder kürzen.
+                          onPressed: phase == RestTimerPhase.expired
+                              ? null
+                              : () => controller.adjust(
+                                  -restTimerAdjustStepSeconds,
+                                ),
                         ),
                       ),
                       const SizedBox(width: GainerSpacing.l),
@@ -144,18 +142,16 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                       ),
                       const SizedBox(width: GainerSpacing.l),
                       Flexible(
-                        child: CupertinoButton(
-                          onPressed: () =>
-                              controller.adjust(restTimerAdjustStepSeconds),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '+15s',
-                              style: GainerTypography.body.copyWith(
-                                color: colors.accent,
-                              ),
-                            ),
-                          ),
+                        child: _AdjustButton(
+                          text: '+15 s',
+                          semanticLabel: '15 Sekunden mehr',
+                          // Abgelaufen lässt sich die Pause nicht mehr
+                          // verlängern oder kürzen.
+                          onPressed: phase == RestTimerPhase.expired
+                              ? null
+                              : () => controller.adjust(
+                                  restTimerAdjustStepSeconds,
+                                ),
                         ),
                       ),
                     ],
@@ -223,6 +219,42 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
   }
 }
 
+/// „−15 s“ und „+15 s“ neben dem Start-Button; ohne Aktion ausgegraut.
+class _AdjustButton extends StatelessWidget {
+  const _AdjustButton({
+    required this.text,
+    required this.semanticLabel,
+    required this.onPressed,
+  });
+
+  final String text;
+  final String semanticLabel;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: CupertinoButton(
+        onPressed: onPressed,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            style: GainerTypography.body.copyWith(
+              color: onPressed == null ? colors.placeholderText : colors.accent,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Kleine Pille der Shortcut-Zeile.
 class _ShortcutChip extends StatelessWidget {
   const _ShortcutChip({
@@ -244,7 +276,7 @@ class _ShortcutChip extends StatelessWidget {
       excludeSemantics: true,
       child: CupertinoButton(
         padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
-        minimumSize: const Size(52, 40),
+        minimumSize: const Size(52, 44),
         color: colors.elevatedSurface,
         borderRadius: GainerRadii.pill,
         onPressed: onPressed,

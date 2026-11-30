@@ -144,11 +144,22 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   }) async {
     if (discard) {
       await session.discard();
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      unawaited(
+        showGainerConfirmation(
+          context,
+          'Einheit verworfen',
+          kind: GainerConfirmationKind.deleted,
+        ),
+      );
+      Navigator.of(context).pop();
       return;
     }
     final saved = await session.finish();
     if (!mounted) return;
+    // Aufzeichnung beendet und gespeichert: Erfolgs-Haptik und Ansage.
+    unawaited(GainerHaptics.success());
+    unawaited(gainerAnnounce(context, 'Einheit gespeichert'));
     if (session.isRecovering) {
       // Die Einheit ist gespeichert; die Erholung misst noch 60 s.
       setState(() {
@@ -378,10 +389,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       ),
       if (_error case final error?) ...[
         const SizedBox(height: GainerSpacing.s),
-        Text(
-          error,
-          style: GainerTypography.label.copyWith(color: colors.destructive),
-        ),
+        GainerErrorText(error, key: const ValueKey('cardio-live-error')),
       ],
       const SizedBox(height: GainerSpacing.l),
       GainerPillButton(

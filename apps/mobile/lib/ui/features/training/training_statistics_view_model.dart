@@ -6,6 +6,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_heatmap.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -13,7 +14,6 @@ import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
-import '../cardio/cardio_format.dart' show formatCardioNumber;
 
 const _includeWarmupsKey = 'trainingStatistics:includeWarmups';
 
@@ -40,7 +40,7 @@ Future<WeightUnit> readStatisticsWeightUnit(
 /// „1.102,3 lbs“; ohne Wert „–“.
 String formatStatisticsWeight(double? kg, WeightUnit unit) {
   if (kg == null) return '–';
-  return '${formatCardioNumber(unit.fromKg(kg))} ${unit.label}';
+  return '${formatGermanNumber(unit.fromKg(kg))} ${unit.label}';
 }
 
 Future<void> writeIncludeWarmupSets(LocalSyncStore store, bool value) =>
