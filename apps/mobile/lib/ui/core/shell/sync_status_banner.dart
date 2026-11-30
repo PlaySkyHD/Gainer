@@ -39,15 +39,26 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     if (!await confirmTakeOverWriting(context) || !mounted) return;
     setState(() => _busy = true);
     String? problem;
+    var becameWriter = false;
+    var confirmation = 'Dieses iPhone ist jetzt dein Schreibgerät.';
     try {
       final report = await widget.synchronize(takeOverWriting: true);
       problem = takeOverProblemMessage(report.state);
+      // Wie unter Mehr: Schreibgerät, aber die Änderungen folgen erst.
+      if (report.state == SyncRunState.retryPending) {
+        confirmation = syncRunMessage(report.state, takeOverWriting: true);
+      }
+      becameWriter =
+          problem == null && report.state != SyncRunState.upgradeRequired;
     } catch (error) {
       problem = syncFailureMessage(error);
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (problem != null) {
+    if (becameWriter) {
+      // Der Hinweis verschwindet; die Bestätigung sagt, warum.
+      await showGainerConfirmation(context, confirmation);
+    } else if (problem != null) {
       await showGainerStackedDialog<bool>(
         context: context,
         title: 'Übernehmen nicht möglich',
@@ -152,51 +163,97 @@ class _UpgradeCard extends StatelessWidget {
 }
 
 /// Der Server hat Änderungen abgelehnt; bis zur Auflösung fehlen sie dort.
-/// Reicht die Breite nicht für Text und Knopf nebeneinander (schmales Gerät
-/// oder große Schrift), steht „Ansehen“ unter dem Text.
 class _ConflictCard extends StatelessWidget {
   const _ConflictCard({required this.count, required this.onOpen});
 
   final int count;
   final VoidCallback onOpen;
 
-  /// Breite je Textskalierung, ab der Text und Knopf nebeneinander passen.
-  static const _sideBySideWidth = 300.0;
+  @override
+  Widget build(BuildContext context) => _WarningActionCard(
+    key: const ValueKey('sync-conflict-banner'),
+    title: count == 1
+        ? '1 Änderung nicht gespeichert'
+        : '$count Änderungen nicht gespeichert',
+    subtitle: 'Der Server hat sie abgelehnt.',
+    liveRegion: true,
+    button: GainerPillButton(
+      label: 'Ansehen',
+      variant: GainerPillVariant.tonal,
+      onPressed: onOpen,
+    ),
+  );
+}
+
+/// Ein anderes Gerät schreibt; dieses kann das Schreiben übernehmen.
+class _BannerCard extends StatelessWidget {
+  const _BannerCard({required this.busy, required this.onTakeOver});
+
+  final bool busy;
+  final VoidCallback onTakeOver;
+
+  @override
+  Widget build(BuildContext context) => _WarningActionCard(
+    title: 'Dieses iPhone lädt nichts hoch',
+    subtitle: 'Ein anderes Gerät schreibt.',
+    button: GainerPillButton(
+      key: const ValueKey('sync-banner-take-over'),
+      label: 'Übernehmen',
+      variant: GainerPillVariant.tonal,
+      isLoading: busy,
+      onPressed: onTakeOver,
+    ),
+  );
+}
+
+/// Breite je Textskalierung, ab der Text und Knopf eines Hinweises
+/// nebeneinander passen.
+const _sideBySideWidth = 300.0;
+
+/// Hinweiskarte mit Warnsymbol, Titel, Untertitel und Knopf. Reicht die
+/// Breite nicht für Text und Knopf nebeneinander (schmales Gerät oder große
+/// Schrift), steht der Knopf unter dem Text, damit die Textspalte nicht zu
+/// einem schmalen Streifen wird.
+class _WarningActionCard extends StatelessWidget {
+  const _WarningActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.button,
+    this.liveRegion = false,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget button;
+  final bool liveRegion;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          count == 1
-              ? '1 Änderung nicht gespeichert'
-              : '$count Änderungen nicht gespeichert',
-          style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
-        ),
-        const SizedBox(height: GainerSpacing.xxs),
-        Text(
-          'Der Server hat sie abgelehnt.',
-          style: GainerTypography.label.copyWith(color: colors.secondaryText),
-        ),
-      ],
-    );
-    final button = GainerPillButton(
-      label: 'Ansehen',
-      variant: GainerPillVariant.tonal,
-      onPressed: onOpen,
-    );
     final icon = Icon(
       CupertinoIcons.exclamationmark_triangle,
       color: colors.warning,
     );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
+        ),
+        const SizedBox(height: GainerSpacing.xxs),
+        Text(
+          subtitle,
+          style: GainerTypography.label.copyWith(color: colors.secondaryText),
+        ),
+      ],
+    );
     return Semantics(
       container: true,
-      liveRegion: true,
+      liveRegion: liveRegion,
       child: GainerCard(
-        key: const ValueKey('sync-conflict-banner'),
         padding: const EdgeInsets.all(GainerSpacing.s),
         child: LayoutBuilder(
           builder: (context, constraints) =>
@@ -225,60 +282,6 @@ class _ConflictCard extends StatelessWidget {
                     button,
                   ],
                 ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BannerCard extends StatelessWidget {
-  const _BannerCard({required this.busy, required this.onTakeOver});
-
-  final bool busy;
-  final VoidCallback onTakeOver;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      container: true,
-      child: GainerCard(
-        padding: const EdgeInsets.all(GainerSpacing.s),
-        child: Row(
-          children: [
-            Icon(
-              CupertinoIcons.exclamationmark_triangle,
-              color: colors.warning,
-            ),
-            const SizedBox(width: GainerSpacing.s),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Dieses iPhone lädt nichts hoch',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: GainerSpacing.xxs),
-                  Text(
-                    'Ein anderes Gerät schreibt.',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: GainerSpacing.s),
-            GainerPillButton(
-              label: 'Übernehmen',
-              variant: GainerPillVariant.tonal,
-              isLoading: busy,
-              onPressed: onTakeOver,
-            ),
-          ],
         ),
       ),
     );

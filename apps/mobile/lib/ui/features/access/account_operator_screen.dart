@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../../data/models/api/api_models.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
@@ -20,8 +21,25 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   final _email = TextEditingController();
   List<ApiAccountSummary> _accounts = const [];
   bool _loading = true;
+
+  /// Sperrt alle Aktionen, solange eine läuft.
   bool _busy = false;
+
+  /// Nur „Einladung erstellen“ selbst zeigt den Spinner.
+  bool _inviting = false;
   String? _error;
+
+  /// Zählt Fehler, damit dieselbe Meldung nach erneutem Versuch wieder
+  /// angesagt wird.
+  int _errorCount = 0;
+
+  static const _loadError =
+      'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.';
+
+  void _fail(String message) => setState(() {
+    _error = message;
+    _errorCount++;
+  });
   Uri? _issuedInvitation;
   DateTime? _invitationExpiresAt;
 
@@ -48,9 +66,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       setState(() => _accounts = accounts);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error = 'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.',
-      );
+      _fail(_loadError);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -60,11 +76,12 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     if (_busy) return;
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = 'Gib die E-Mail-Adresse des neuen Kontos ein.');
+      _fail('Gib die E-Mail-Adresse des neuen Kontos ein.');
       return;
     }
     setState(() {
       _busy = true;
+      _inviting = true;
       _error = null;
       _issuedInvitation = null;
     });
@@ -80,18 +97,34 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         _issuedInvitation = link;
         _invitationExpiresAt = invitation.expiresAt;
       });
+      unawaited(showGainerConfirmation(context, 'Einladung erstellt'));
       await _load();
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Die Einladung konnte nicht erstellt werden.');
+        _fail('Die Einladung konnte nicht erstellt werden.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _inviting = false;
+        });
+      }
     }
   }
 
   Future<void> _setStatus(ApiAccountSummary account, bool active) async {
     if (_busy) return;
+    // Deaktivieren sperrt eine andere Person aus: erst nach Rückfrage.
+    if (!active) {
+      final confirmed = await confirmGainerDelete(
+        context,
+        title: '${account.email} deaktivieren?',
+        message: 'Das Konto kann sich danach nicht mehr anmelden und nicht mehr synchronisieren. Du kannst es jederzeit wieder aktivieren.',
+        deleteLabel: 'Deaktivieren',
+      );
+      if (!confirmed || !mounted || _busy) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -104,9 +137,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       await _load();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Der Kontostatus konnte nicht geändert werden.',
-        );
+        _fail('Der Kontostatus konnte nicht geändert werden.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -139,11 +170,10 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ),
-    GainerListRow(
+    GainerCopyRow(
+      rowKey: const ValueKey('invitation-link-copy'),
       title: 'Einladungslink kopieren',
-      leadingIcon: CupertinoIcons.doc_on_doc,
-      showChevron: true,
-      onTap: () => Clipboard.setData(ClipboardData(text: link.toString())),
+      text: link.toString(),
     ),
   ];
 
@@ -203,16 +233,16 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         GainerPillButton(
           label: 'Einladung erstellen',
           expand: true,
+          isLoading: _inviting,
           onPressed: _busy ? null : _createInvitation,
         ),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            // Ladefehler beim Öffnen sind keine Folge einer eigenen Aktion.
+            haptic: message != _loadError,
+            occurrence: _errorCount,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
         if (_issuedInvitation case final link?) ...[
           const SizedBox(height: GainerSpacing.l),
@@ -230,7 +260,8 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
             GainerListRow(
               title: 'Liste aktualisieren',
               leadingIcon: CupertinoIcons.arrow_clockwise,
-              onTap: _loading || _busy ? null : _load,
+              enabled: !_loading && !_busy,
+              onTap: _load,
             ),
           ],
         ),

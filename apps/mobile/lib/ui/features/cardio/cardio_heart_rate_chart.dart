@@ -6,6 +6,7 @@ import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../core/theme.dart';
 import '../training/training_format.dart';
+import 'cardio_format.dart';
 
 /// Pulskurve einer Einheit mit Zielbereich als Band, bei einer Vorlage als
 /// Stufen je Phase ([phases] ersetzt dann [zone]). Werte ohne Signal (0)
@@ -36,7 +37,8 @@ class CardioHeartRateChart extends StatelessWidget {
       color: colors.secondaryText,
     );
     return Semantics(
-      label: 'Pulskurve der Einheit',
+      label: cardioHeartRateChartLabel(heartRateBpm, total, zone),
+      excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -253,4 +255,27 @@ class CardioChartPainter extends CustomPainter {
       old.lineColor != lineColor ||
       old.gridColor != gridColor ||
       old.labelColor != labelColor;
+}
+
+/// Textalternative zur Pulskurve: Dauer, Spanne, Durchschnitt und Ziel statt
+/// „Pulskurve“ ohne Werte.
+String cardioHeartRateChartLabel(
+  List<int> heartRateBpm,
+  Duration total,
+  CardioTargetZone? zone,
+) {
+  final valid = [
+    for (final bpm in heartRateBpm)
+      if (bpm > 0) bpm,
+  ];
+  final parts = ['Pulskurve über ${formatElapsed(total)}'];
+  if (valid.isNotEmpty) {
+    final low = valid.reduce(math.min);
+    final high = valid.reduce(math.max);
+    final average = valid.reduce((a, b) => a + b) / valid.length;
+    parts.add('Puls zwischen $low und ${formatBpm(high)}');
+    parts.add('Durchschnitt ${formatAverageBpm(average)}');
+  }
+  if (zone != null) parts.add('Zielbereich $zone bpm');
+  return '${parts.join(', ')}.';
 }

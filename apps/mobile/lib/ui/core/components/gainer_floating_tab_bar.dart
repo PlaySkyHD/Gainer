@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_pressable.dart';
 
 /// Ein Eintrag der schwebenden Tableiste.
 final class GainerTabItem {
@@ -68,37 +69,37 @@ class _TabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final foreground = selected ? colors.accent : colors.secondaryText;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return GainerPressable(
+      semanticLabel: item.label,
       tooltip: item.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(
-            color: selected ? colors.elevatedSurface : null,
-            borderRadius: GainerRadii.pill,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(item.icon, size: 22, color: foreground),
-              const SizedBox(height: 2),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GainerTypography.caption.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w600,
-                ),
+      selected: selected,
+      effect: GainerPressEffect.dim,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? colors.elevatedSurface : null,
+          borderRadius: GainerRadii.pill,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(item.icon, size: 22, color: foreground),
+            const SizedBox(height: 2),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GainerTypography.caption.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

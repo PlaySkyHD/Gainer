@@ -66,8 +66,35 @@ void main() {
     expect(server.passwords, [null, 'password']);
     expect(server.registeredNames, ['Gainer iPhone']);
     expect(find.text('Gainer iPhone'), findsOneWidget);
+    // Hinzufügen ist bestätigt, nicht still.
+    expect(tester.takeAnnouncements().single.message, 'Passkey hinzugefügt');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    '„Weiter“ ohne Passwort erklärt den Grund statt still abzubrechen',
+    (tester) async {
+      final server = _PasskeyServer()..requirePassword = true;
+      final controller = await _signedIn(tester, server, _FakePasskeys());
+
+      await _pumpScreen(tester, controller);
+      await tester.tap(find.text('Passkey hinzufügen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+
+      expect(server.passwords, [null]);
+      expect(server.registeredNames, isEmpty);
+      expect(
+        find.text('Ohne Passwort lässt sich kein Passkey anlegen.'),
+        findsOneWidget,
+      );
+      expect(
+        tester.takeAnnouncements().single.message,
+        'Ohne Passwort lässt sich kein Passkey anlegen.',
+      );
+    },
+  );
 
   testWidgets('a wrong password is reported and adds nothing', (tester) async {
     final server = _PasskeyServer()..requirePassword = true;

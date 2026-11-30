@@ -57,43 +57,41 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
         ].join(' · ');
         return Padding(
           padding: const EdgeInsets.only(bottom: GainerSpacing.m),
-          child: Semantics(
-            button: true,
-            label: text,
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: const ValueKey('cardio-running-card'),
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpen,
-              child: GainerCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GainerSpacing.m,
-                  vertical: GainerSpacing.s,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.heart_fill,
-                      size: 20,
-                      color: colors.destructive,
-                    ),
-                    const SizedBox(width: GainerSpacing.s),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: GainerTypography.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.primaryText,
-                        ),
+          child: GainerPressable(
+            key: const ValueKey('cardio-running-card'),
+            semanticLabel: text,
+            semanticHint: 'Öffnet die laufende Einheit',
+            effect: GainerPressEffect.scale,
+            borderRadius: BorderRadius.circular(GainerRadii.card),
+            onTap: widget.onOpen,
+            child: GainerCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GainerSpacing.m,
+                vertical: GainerSpacing.s,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.heart_fill,
+                    size: 20,
+                    color: colors.destructive,
+                  ),
+                  const SizedBox(width: GainerSpacing.s),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: GainerTypography.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.primaryText,
                       ),
                     ),
-                    Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 16,
-                      color: colors.secondaryText,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 16,
+                    color: colors.secondaryText,
+                  ),
+                ],
               ),
             ),
           ),

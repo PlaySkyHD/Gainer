@@ -2,12 +2,23 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
+import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/training/workout_input.dart';
 
 class BodyViewModel extends ChangeNotifier {
-  BodyViewModel(this.repository, {this.health});
+  BodyViewModel(this.repository, {this.health, this.trainingPreferences});
 
   final BodyRepository repository;
+
+  /// Kontoeinstellungen mit der Gewichtseinheit; ohne sie gilt kg.
+  final TrainingPreferences? trainingPreferences;
+
+  static final _kilograms = ValueNotifier(WeightUnit.kg);
+
+  /// Gewichtseinheit des Kontos für Anzeige und Eingabe.
+  ValueListenable<WeightUnit> get weightUnit =>
+      trainingPreferences?.weightUnit ?? _kilograms;
 
   /// Apple-Health-Anbindung des Check-ins; ohne sie bleibt der Check-in manuell.
   final CheckInHealthCoordinator? health;
@@ -41,6 +52,12 @@ class BodyViewModel extends ChangeNotifier {
   }
 
   Future<void> load() => _run(() async {
+    // Veröffentlicht die Kontoeinheit; ohne lesbare Einstellungen bleibt kg.
+    try {
+      await trainingPreferences?.read();
+    } on Object {
+      // Anzeige in kg ist besser als keine Anzeige.
+    }
     await repository.flushPendingResting();
     final loaded = await repository.read();
     if (_disposed) return;

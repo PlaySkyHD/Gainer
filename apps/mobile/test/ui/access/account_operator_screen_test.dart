@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
 
@@ -68,13 +69,35 @@ void main() {
     expect(switches.first.onChanged, isNull);
     expect(switches.last.onChanged, isNotNull);
 
+    // Deaktivieren sperrt jemanden aus: erst nach roter Rückfrage.
     await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    expect(find.text('member@example.test deaktivieren?'), findsOneWidget);
+    expect(directory.statusChanges, isEmpty);
+    await tester.tap(find.text('Deaktivieren'));
     await tester.pumpAndSettle();
 
     expect(directory.statusChanges, [(_memberId, false)]);
     expect(find.text('Deaktiviert'), findsOneWidget);
     expect(find.text('Aktiv'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling the deactivation keeps the account active', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.statusChanges, isEmpty);
+    expect(find.text('Aktiv'), findsNWidgets(2));
   });
 
   testWidgets('failed status change keeps the account state and shows error', (
@@ -86,6 +109,8 @@ void main() {
 
     await _pumpScreen(tester, controller);
     await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deaktivieren'));
     await tester.pumpAndSettle();
 
     expect(
@@ -122,11 +147,47 @@ void main() {
       findsOneWidget,
     );
     expect(directory.listCalls, 2);
+    // Das Erstellen selbst bestätigt sich spürbar und hörbar.
+    expect(clipboard.haptics, ['HapticFeedbackType.lightImpact']);
+    expect(tester.takeAnnouncements().single.message, 'Einladung erstellt');
+    clipboard.haptics.clear();
 
     await tester.tap(find.text('Einladungslink kopieren'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(clipboard.text, _inviteLink);
+    // Sichtbare, spürbare und angesagte Bestätigung statt stillem Kopieren.
+    expect(find.text('Kopiert'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
+    expect(clipboard.haptics, ['HapticFeedbackType.lightImpact']);
+    expect(tester.takeAnnouncements().single.message, 'Kopiert');
+    await tester.pump(gainerCopyStatusDuration);
+    expect(find.text('Kopiert'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a status change locks the invitation without its spinner', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final gate = Completer<void>();
+    final directory = _OperatorDirectory()..statusGate = gate;
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deaktivieren'));
+    await tester.pump();
+
+    final locked = tester.widget<CupertinoButton>(
+      find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
+    );
+    expect(locked.onPressed, isNull);
+    expect(find.bySemanticsLabel('Einladung erstellen, lädt'), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(directory.statusChanges, [(_memberId, false)]);
   });
 
   testWidgets('invitation button is disabled until the request completes', (
@@ -149,6 +210,8 @@ void main() {
       find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
     );
     expect(pending.onPressed, isNull);
+    // Der Knopf zeigt, dass gearbeitet wird.
+    expect(find.bySemanticsLabel('Einladung erstellen, lädt'), findsOneWidget);
     expect(find.text(_inviteLink), findsNothing);
 
     gate.complete();
@@ -233,10 +296,14 @@ void main() {
     tester,
   ) async {
     _useTallView(tester);
+    final platform = _ClipboardRecorder()..install();
+    addTearDown(platform.uninstall);
     final directory = _OperatorDirectory()..listFailures = 1;
     final controller = await _signedInOperator(tester, directory);
 
     await _pumpScreen(tester, controller);
+    // Ein Ladefehler beim Öffnen ist keine eigene Aktion: keine Fehler-Haptik.
+    expect(platform.haptics, isEmpty);
     expect(
       find.text(
         'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.',
@@ -323,6 +390,7 @@ class _OperatorDirectory {
   bool createFails = false;
   bool statusFails = false;
   Completer<void>? createGate;
+  Completer<void>? statusGate;
 }
 
 class _OperatorApi extends ApiClient {
@@ -389,6 +457,7 @@ class _OperatorApi extends ApiClient {
 
   @override
   Future<void> setAccountStatus(String accountId, bool isActive) async {
+    await directory.statusGate?.future;
     if (directory.statusFails) {
       throw const ApiException(
         statusCode: 500,
@@ -411,12 +480,16 @@ class _OperatorApi extends ApiClient {
 
 class _ClipboardRecorder {
   String? text;
+  final haptics = <String>[];
 
   void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'Clipboard.setData') {
             text = (call.arguments as Map)['text'] as String?;
+          }
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String);
           }
           return null;
         });

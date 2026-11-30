@@ -2,6 +2,10 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_card.dart';
+import 'gainer_clipboard.dart';
+import 'gainer_date_row.dart';
+import 'gainer_list_row.dart';
+import 'gainer_pressable.dart';
 
 /// Zeilen in einer gemeinsamen Karte, getrennt durch feine Trenner.
 /// `header` steht über der Karte, `footer` als Fußnote darunter.
@@ -53,6 +57,8 @@ class GainerGroupedSection extends StatelessWidget {
           ),
         GainerCard(
           padding: EdgeInsets.zero,
+          // Nur Karten mit tippbaren Zeilen brauchen den Zuschnitt.
+          clip: children.any(_isPressable),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: rows,
@@ -77,3 +83,10 @@ class GainerGroupedSection extends StatelessWidget {
     );
   }
 }
+
+/// Zeilen, die beim Drücken eine Hervorhebung zeigen.
+bool _isPressable(Widget child) => switch (child) {
+  GainerListRow(:final onTap, :final enabled) => onTap != null && enabled,
+  GainerCopyRow() || GainerPressable() || GainerDateRow() => true,
+  _ => false,
+};

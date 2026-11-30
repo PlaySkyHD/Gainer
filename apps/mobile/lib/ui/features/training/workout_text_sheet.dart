@@ -80,83 +80,91 @@ class _WorkoutTextSheetState extends State<_WorkoutTextSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(GainerRadii.card),
+    return GainerSheetDiscardGuard(
+      listenable: _controller,
+      isDirty: () => _controller.text.trim() != widget.initialText.trim(),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(GainerRadii.card),
+          ),
         ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(GainerSpacing.m),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(GainerSpacing.m),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(
+                        'Abbrechen',
+                        style: GainerTypography.body.copyWith(
+                          color: colors.accent,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        textAlign: TextAlign.center,
+                        style: GainerTypography.title.copyWith(
+                          color: colors.primaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 72),
+                  ],
+                ),
+                const SizedBox(height: GainerSpacing.m),
+                CupertinoTextField(
+                  controller: _controller,
+                  autofocus: true,
+                  placeholder: widget.placeholder,
+                  placeholderStyle: GainerTypography.value.copyWith(
+                    color: colors.placeholderText,
+                  ),
+                  style: GainerTypography.value.copyWith(
+                    color: colors.primaryText,
+                  ),
+                  minLines: widget.multiline ? 4 : 1,
+                  maxLines: widget.multiline ? 8 : 1,
+                  padding: const EdgeInsets.all(GainerSpacing.s),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(GainerRadii.field),
+                    border: _error == null
+                        ? null
+                        : Border.all(color: colors.destructive, width: 1.5),
+                  ),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
+                if (_error case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: GainerSpacing.xs),
                     child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
+                      error,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.destructive,
                       ),
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.title.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 72),
-                ],
-              ),
-              const SizedBox(height: GainerSpacing.m),
-              CupertinoTextField(
-                controller: _controller,
-                autofocus: true,
-                placeholder: widget.placeholder,
-                placeholderStyle: GainerTypography.value.copyWith(
-                  color: colors.placeholderText,
+                const SizedBox(height: GainerSpacing.m),
+                GainerPillButton(
+                  label: 'Fertig',
+                  expand: true,
+                  onPressed: _save,
                 ),
-                style: GainerTypography.value.copyWith(
-                  color: colors.primaryText,
-                ),
-                minLines: widget.multiline ? 4 : 1,
-                maxLines: widget.multiline ? 8 : 1,
-                padding: const EdgeInsets.all(GainerSpacing.s),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(GainerRadii.field),
-                  border: _error == null
-                      ? null
-                      : Border.all(color: colors.destructive, width: 1.5),
-                ),
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
-              if (_error case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: Text(
-                    error,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: GainerSpacing.m),
-              GainerPillButton(label: 'Fertig', expand: true, onPressed: _save),
-            ],
+              ],
+            ),
           ),
         ),
       ),

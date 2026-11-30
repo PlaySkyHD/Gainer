@@ -68,62 +68,7 @@ class WorkoutBlockCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (supersetLabel case final letter?) ...[
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    letter,
-                    style: GainerTypography.caption.copyWith(
-                      color: colors.onAccent,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: GainerSpacing.xs),
-              ],
-              Expanded(
-                child: Text(
-                  block.exerciseNameSnapshot,
-                  style: GainerTypography.cardTitle.copyWith(
-                    color: colors.primaryText,
-                  ),
-                ),
-              ),
-              if (complete)
-                Padding(
-                  padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                  child: Semantics(
-                    label: 'Übung vollständig',
-                    child: Icon(
-                      CupertinoIcons.checkmark_circle_fill,
-                      size: 20,
-                      color: colors.accent,
-                    ),
-                  ),
-                ),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(36),
-                onPressed: () => _showBlockMenu(context),
-                child: Semantics(
-                  label: 'Übungsmenü',
-                  child: Icon(
-                    CupertinoIcons.ellipsis,
-                    size: 20,
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _buildHeader(context, colors, complete: complete),
           if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: GainerSpacing.xxs),
@@ -165,52 +110,7 @@ class WorkoutBlockCard extends StatelessWidget {
               onTap: () => _showWarmupMenu(context),
             ),
           for (var index = 0; index < block.sets.length; index++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-              child: SetRow(
-                key: ValueKey(block.sets[index].setId),
-                loggedSet: block.sets[index],
-                label: labels[index],
-                kind: block.exerciseTypeSnapshot,
-                unit: viewModel.weightUnit,
-                showRir: viewModel.showRir,
-                weightFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.weight,
-                ),
-                repetitionsFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.repetitions,
-                ),
-                rirFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.rir,
-                ),
-                previous: index < previous.length ? previous[index] : null,
-                onWeightChanged: (kg) => viewModel.setWeight(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  kg,
-                ),
-                onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  repetitions,
-                ),
-                onRirChanged: (rir) => viewModel.setRir(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  rir,
-                ),
-                onLabelTap: () => viewModel.applyPreviousValues(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                ),
-                onNotesTap: () => _editSetNotes(context, block.sets[index]),
-                onMenuTap: () => _showSetMenu(context, index, labels[index]),
-                onEditingChanged: onEditingChanged,
-              ),
-            ),
+            _buildSetRow(context, index, labels, previous),
           const SizedBox(height: GainerSpacing.xs),
           Row(
             children: [
@@ -219,7 +119,9 @@ class WorkoutBlockCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: CupertinoButton(
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(36),
+                    minimumSize: const Size.square(
+                      GainerRadii.iconButtonDiameter,
+                    ),
                     onPressed: () => viewModel.addSet(block.workoutExerciseId),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -272,6 +174,164 @@ class WorkoutBlockCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    GainerColors colors, {
+    required bool complete,
+  }) {
+    return Row(
+      children: [
+        if (supersetLabel case final letter?) ...[
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accent,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              letter,
+              style: GainerTypography.caption.copyWith(
+                color: colors.onAccent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+        ],
+        Expanded(
+          child: Text(
+            block.exerciseNameSnapshot,
+            style: GainerTypography.cardTitle.copyWith(
+              color: colors.primaryText,
+            ),
+          ),
+        ),
+        if (complete)
+          Padding(
+            padding: const EdgeInsets.only(left: GainerSpacing.xs),
+            child: Semantics(
+              label: 'Übung vollständig',
+              child: Icon(
+                CupertinoIcons.checkmark_circle_fill,
+                size: 20,
+                color: colors.accent,
+              ),
+            ),
+          ),
+        Semantics(
+          button: true,
+          label: 'Übungsmenü',
+          excludeSemantics: true,
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+            onPressed: () => _showBlockMenu(context),
+            child: Icon(
+              CupertinoIcons.ellipsis,
+              size: 20,
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSetRow(
+    BuildContext context,
+    int index,
+    List<String> labels,
+    List<LoggedSet?> previous,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+      child: SetRow(
+        key: ValueKey(block.sets[index].setId),
+        loggedSet: block.sets[index],
+        label: labels[index],
+        kind: block.exerciseTypeSnapshot,
+        unit: viewModel.weightUnit,
+        showRir: viewModel.showRir,
+        weightFocus: fieldFocus.node(block.sets[index].setId, SetField.weight),
+        repetitionsFocus: fieldFocus.node(
+          block.sets[index].setId,
+          SetField.repetitions,
+        ),
+        rirFocus: fieldFocus.node(block.sets[index].setId, SetField.rir),
+        previous: index < previous.length ? previous[index] : null,
+        onWeightChanged: (kg) => viewModel.setWeight(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          kg,
+        ),
+        onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          repetitions,
+        ),
+        onRirChanged: (rir) => viewModel.setRir(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          rir,
+        ),
+        recorded: isSetRecorded(block.sets[index], block.exerciseTypeSnapshot),
+        onLabelTap:
+            _canApplyPrevious(
+              block.sets[index],
+              index < previous.length ? previous[index] : null,
+            )
+            ? () => _applyPrevious(context, index, labels[index])
+            : null,
+        onNotesTap: () => _editSetNotes(context, block.sets[index]),
+        onMenuTap: () => _showSetMenu(context, index, labels[index]),
+        onEditingChanged: onEditingChanged,
+      ),
+    );
+  }
+
+  /// Nur wenn ein Vorwert ein leeres Feld füllen würde, ist das Satzlabel
+  /// tippbar.
+  static bool _canApplyPrevious(LoggedSet set, LoggedSet? previous) {
+    if (previous == null) return false;
+    return (set.weightKg == null && previous.weightKg != null) ||
+        (set.repetitions == null && previous.repetitions != null);
+  }
+
+  /// Bestätigt die Übernahme nur, wenn sie gespeichert ist. Macht sie den
+  /// Satz vollständig, genügt die Ansage „Satz … erfasst“ des Screens.
+  Future<void> _applyPrevious(
+    BuildContext context,
+    int index,
+    String label,
+  ) async {
+    final set = block.sets[index];
+    final type = block.exerciseTypeSnapshot;
+    final wasRecorded = isSetRecorded(set, type);
+    final applied = await viewModel.applyPreviousValues(
+      block.workoutExerciseId,
+      set.setId,
+    );
+    if (!applied || !context.mounted) return;
+    if (!wasRecorded && _isRecordedNow(set.setId, type)) return;
+    await showGainerConfirmation(
+      context,
+      'Vorwert für Satz $label übernommen',
+      showHud: false,
+    );
+  }
+
+  bool _isRecordedNow(String setId, ExerciseKind type) {
+    for (final current in viewModel.workout?.exercises ?? const []) {
+      if (current.workoutExerciseId != block.workoutExerciseId) continue;
+      for (final set in current.sets) {
+        if (set.setId == setId) return isSetRecorded(set, type);
+      }
+    }
+    return false;
   }
 
   Future<void> _showWarmupMenu(BuildContext context) async {
@@ -538,9 +598,42 @@ class WorkoutBlockCard extends StatelessWidget {
       case _SetAction.moveDown:
         await viewModel.moveSet(blockId, set.setId, 1);
       case _SetAction.remove:
-        await viewModel.removeSet(blockId, set.setId);
+        await _removeSet(context, set, label);
       case _:
     }
+  }
+
+  /// Ein Satz mit Werten oder Notiz wird erst nach Rückfrage entfernt; ein
+  /// leerer Satz sofort. Bestätigt wird nur ein gespeichertes Entfernen.
+  Future<void> _removeSet(
+    BuildContext context,
+    LoggedSet set,
+    String label,
+  ) async {
+    final hasContent =
+        set.weightKg != null ||
+        set.repetitions != null ||
+        set.rir != null ||
+        (set.notes?.trim().isNotEmpty ?? false);
+    if (hasContent) {
+      final confirmed = await confirmGainerDelete(
+        context,
+        title: 'Satz $label entfernen?',
+        message: 'Die eingetragenen Werte dieses Satzes gehen verloren.',
+        deleteLabel: 'Entfernen',
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    final removed = await viewModel.removeSet(
+      block.workoutExerciseId,
+      set.setId,
+    );
+    if (!removed || !context.mounted) return;
+    await showGainerConfirmation(
+      context,
+      'Satz $label entfernt',
+      kind: GainerConfirmationKind.deleted,
+    );
   }
 
   Future<void> _editSetNotes(BuildContext context, LoggedSet set) async {
@@ -582,30 +675,25 @@ class _WarmupHintRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: 'Aufwärmhinweis',
-      value: text,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-          child: Row(
-            children: [
-              Icon(CupertinoIcons.flame, size: 14, color: colors.secondaryText),
-              const SizedBox(width: GainerSpacing.xxs),
-              Expanded(
-                child: Text(
-                  text,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
+    return GainerPressable(
+      onTap: onTap,
+      semanticLabel: 'Aufwärmhinweis: $text',
+      effect: GainerPressEffect.dim,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+        child: Row(
+          children: [
+            Icon(CupertinoIcons.flame, size: 14, color: colors.secondaryText),
+            const SizedBox(width: GainerSpacing.xxs),
+            Expanded(
+              child: Text(
+                text,
+                style: GainerTypography.caption.copyWith(
+                  color: colors.secondaryText,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -634,10 +722,10 @@ class _FooterIconButton extends StatelessWidget {
       excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
-        minimumSize: const Size.square(36),
+        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
         color: colors.elevatedSurface,
         disabledColor: colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
         onPressed: onPressed,
         child: Icon(
           icon,

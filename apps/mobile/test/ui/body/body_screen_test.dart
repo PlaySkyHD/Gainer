@@ -5,12 +5,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
+
+import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
 
@@ -217,7 +221,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Gewicht reduzieren'), findsOneWidget);
-      expect(find.text('82,0 kg  →  76,0 kg'), findsOneWidget);
+      expect(find.text('82 kg  →  76 kg'), findsOneWidget);
       expect(find.byKey(const ValueKey('body-save-goal')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
       await tester.pumpAndSettle();
@@ -249,7 +253,7 @@ void main() {
       expect(fieldController('body-target-weight').text, '76,0');
       final unitSegment = find.byKey(const ValueKey('body-goal-weight-unit'));
       await tester.tap(
-        find.descendant(of: unitSegment, matching: find.text('lb')),
+        find.descendant(of: unitSegment, matching: find.text('lbs')),
       );
       await tester.pumpAndSettle();
       expect(fieldController('body-start-weight').text, '180,779055');
@@ -630,7 +634,9 @@ void main() {
     expect(sheetHeight(), lessThan(screenHeight * .8));
   });
 
-  testWidgets('long pressing the target date removes it', (tester) async {
+  testWidgets('„Zieldatum entfernen“ ist sichtbar und entfernt es', (
+    tester,
+  ) async {
     final database = LocalDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     final repository = BodyRepository(
@@ -660,11 +666,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_prettyDay(target)), findsOneWidget);
 
-    await tester.longPress(find.byKey(const ValueKey('body-target-date')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Datum entfernen'));
+    // Ohne Datum gibt es nichts zu entfernen; mit Datum eine rote Zeile.
+    final remove = find.byKey(const ValueKey('body-target-date-remove'));
+    expect(remove, findsOneWidget);
+    expect(tester.widget<GainerListRow>(remove).isDestructive, isTrue);
+    await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(find.text('Kein Datum'), findsOneWidget);
+    expect(remove, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('body-save-goal')));
     await tester.pumpAndSettle();
@@ -756,6 +765,122 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Gewicht folgt der Kontoeinheit lbs', (tester) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: accountId);
+    final repository = BodyRepository(store: store, clock: () => _fixedNow);
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_fixedNow),
+        weightKg: 80,
+        caloriesKcal: null,
+        proteinGrams: null,
+        carbohydrateGrams: null,
+        fatGrams: null,
+        steps: null,
+        sleepMinutes: null,
+      ),
+    );
+    final preferences = TrainingPreferences(store: store);
+    await preferences.write(
+      const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+    );
+    final model = BodyViewModel(repository, trainingPreferences: preferences);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 80 kg = 176,4 lbs in Heute-Zeile und Verlauf, ohne „kg“.
+    expect(find.text('176,4 lbs'), findsNWidgets(2));
+    expect(find.textContaining(' kg'), findsNothing);
+
+    // Der Check-in-Editor startet in der Kontoeinheit.
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+    expect(find.text('lbs'), findsWidgets);
+  });
+
+  testWidgets('Verlaufszeile öffnet den Check-in dieses Tages', (tester) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    final earlier = _fixedNow.subtract(const Duration(days: 3));
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(earlier),
+        weightKg: 79.5,
+        caloriesKcal: null,
+        proteinGrams: null,
+        carbohydrateGrams: null,
+        fatGrams: null,
+        steps: null,
+        sleepMinutes: null,
+      ),
+    );
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(ValueKey('body-history-${_localDate(earlier)}'));
+    await tester.scrollUntilVisible(row, 200);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+    expect(
+      tester
+          .widget<CupertinoTextField>(
+            find.byKey(const ValueKey('body-checkin-weight')),
+          )
+          .controller!
+          .text,
+      '79,5',
+    );
+  });
+
+  testWidgets('Sichern des Check-ins gibt Haptik und schließt das Sheet', (
+    tester,
+  ) async {
+    final haptics = recordHaptics(tester);
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('body-checkin-weight')),
+      '78,4',
+    );
+    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('body-save-checkin')), findsNothing);
+    expect(find.text('Check-in gesichert'), findsOneWidget);
+    expect(haptics, contains(hapticConfirm));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   });
 }
 

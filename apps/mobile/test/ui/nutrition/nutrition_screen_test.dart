@@ -837,7 +837,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archivieren'));
       await tester.pumpAndSettle();
+      // Archivieren fragt nach, weil es sich nicht rückgängig machen lässt.
+      expect(find.text('„Porridge“ archivieren?'), findsOneWidget);
+      expect(viewModel.snapshot!.meals.single.value.status, 'Active');
+      await tester.tap(find.text('Archivieren').last);
+      await tester.pumpAndSettle();
       expect(viewModel.snapshot!.meals.single.value.status, 'Archived');
+      // Archivierte Gerichte bieten nichts mehr an und verschwinden.
+      expect(find.text('Porridge'), findsNothing);
       expect(
         viewModel.snapshot!.day.entries
             .map((entry) => entry.amountGrams)
@@ -1592,8 +1599,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fotomediathek'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Einmalig hochladen'));
-    await tester.pumpAndSettle();
 
     expect(find.text('pro Portion'), findsOneWidget);
     expect(find.text('400 kcal'), findsOneWidget);
@@ -1614,7 +1619,12 @@ void main() {
     tester,
   ) async {
     final dictation = _FakeDictation();
-    await _pumpDiary(tester, [], dictation: dictation);
+    await _pumpDiary(
+      tester,
+      [],
+      dictation: dictation,
+      online: _EstimateOnline(const []),
+    );
 
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
@@ -1640,7 +1650,12 @@ void main() {
     tester,
   ) async {
     final dictation = _FakeDictation();
-    await _pumpDiary(tester, [], dictation: dictation);
+    await _pumpDiary(
+      tester,
+      [],
+      dictation: dictation,
+      online: _EstimateOnline(const []),
+    );
 
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();

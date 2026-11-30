@@ -2,13 +2,12 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/cardio/cardio_progress.dart'
     show formatHoursMinutes;
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import '../cardio/cardio_format.dart' show formatCardioNumber;
 import '../cardio/cardio_progress_charts.dart';
-import '../progress/today_overview.dart' show formatGermanNumber;
 import 'training_format.dart';
 import 'training_statistics_view_model.dart' show formatStatisticsWeight;
 
@@ -108,19 +107,20 @@ class TrainingTrendTiles extends StatelessWidget {
   String _valueOf(TrendMetric metric) {
     return switch (metric) {
       TrendMetric.workoutsPerWeek =>
-        'Ø ${formatCardioNumber(trends.workoutsPerWeek)} pro Woche',
+        'Ø ${formatGermanNumber(trends.workoutsPerWeek)} pro Woche',
       TrendMetric.averageDuration => switch (trends.averageDuration) {
         final value? => 'Ø ${formatDurationMinutes(value)}',
         null => '–',
       },
       TrendMetric.totalDuration => formatHoursMinutes(trends.totalDuration),
       TrendMetric.volume => formatStatisticsVolume(trends.volumeKg, weightUnit),
-      TrendMetric.sets => formatGermanNumber(trends.setCount.toDouble()),
+      TrendMetric.sets => formatGermanNumber(trends.setCount, maxDecimals: 0),
       TrendMetric.repetitions => formatGermanNumber(
-        trends.repetitions.toDouble(),
+        trends.repetitions,
+        maxDecimals: 0,
       ),
       TrendMetric.repetitionsPerSet => switch (trends.repetitionsPerSet) {
-        final value? => 'Ø ${formatCardioNumber(value)}',
+        final value? => 'Ø ${formatGermanNumber(value)}',
         null => '–',
       },
       TrendMetric.bodyweight => formatStatisticsWeight(

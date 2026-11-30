@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/hrv_measurement_controller.dart';
 
+import '../feedback_test_support.dart';
 import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
 
@@ -317,11 +318,103 @@ void main() {
       expect(find.text('58 bpm'), findsOneWidget);
       expect(find.text('Gültige RR-Werte: 31'), findsOneWidget);
 
+      // Abbrechen fragt nach; „Abbrechen“ im Dialog lässt die Messung laufen.
       await tester.tap(find.byKey(const ValueKey('hrv-cancel')));
+      await pumpUi(tester);
+      expect(find.text('Messung abbrechen?'), findsOneWidget);
+      await tester.tap(inDialog('Abbrechen'));
+      await pumpUi(tester);
+      expect(find.text('Messung läuft'), findsOneWidget);
+      expect(harness.platform.stopped, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('hrv-cancel')));
+      await pumpUi(tester);
+      await tester.tap(inDialog('Messung abbrechen'));
       await pumpUi(tester);
       expect(find.text('Messung starten'), findsOneWidget);
       expect(harness.platform.stopped, ['hrv-1']);
     });
+
+    testWidgets(
+      'Zurück während der Messung fragt nach, statt still zu verwerfen',
+      (tester) async {
+        phoneSize(tester, height: 1400);
+        const homeKey = ValueKey('home');
+        await tester.pumpWidget(
+          trainingTestApp(home: const SizedBox.shrink(key: homeKey)),
+        );
+        final navigator = Navigator.of(tester.element(find.byKey(homeKey)));
+        navigator.push(
+          CupertinoPageRoute<void>(
+            builder: (_) => HrvMeasurementScreen(
+              feature: feature(),
+              controller: controller,
+            ),
+          ),
+        );
+        await pumpUi(tester);
+        await tester.tap(find.byKey(const ValueKey('hrv-start')));
+        await pumpUi(tester);
+        expect(controller.isRunning, isTrue);
+
+        await navigator.maybePop();
+        await pumpUi(tester);
+        expect(find.text('Messung abbrechen?'), findsOneWidget);
+        await tester.tap(inDialog('Abbrechen'));
+        await pumpUi(tester);
+        expect(find.byType(HrvMeasurementScreen), findsOneWidget);
+        expect(controller.isRunning, isTrue);
+
+        await navigator.maybePop();
+        await pumpUi(tester);
+        await tester.tap(inDialog('Messung abbrechen'));
+        await pumpUi(tester);
+        await pumpUi(tester);
+        expect(find.byType(HrvMeasurementScreen), findsNothing);
+        expect(harness.platform.stopped, ['hrv-1']);
+      },
+    );
+
+    testWidgets('Ende der Messung gibt Erfolgs-Haptik', (tester) async {
+      final haptics = recordHaptics(tester);
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('hrv-start')));
+      await pumpUi(tester);
+      harness.platform.samples.addAll(samples(seconds: 160));
+      harness.now = t0.toUtc().add(const Duration(seconds: 160));
+      await tester.runAsync(controller.poll);
+      await pumpUi(tester);
+      expect(find.text('Ergebnis'), findsOneWidget);
+      expect(haptics, [hapticSuccess]);
+    });
+
+    testWidgets(
+      'Wiederholen verwirft ein ungesichertes Ergebnis nur nach Rückfrage',
+      (tester) async {
+        await open(tester);
+        await tester.tap(find.byKey(const ValueKey('hrv-start')));
+        await pumpUi(tester);
+        harness.platform.samples.addAll(samples(seconds: 160));
+        harness.now = t0.toUtc().add(const Duration(seconds: 160));
+        await tester.runAsync(controller.poll);
+        await pumpUi(tester);
+
+        await tester.tap(find.byKey(const ValueKey('hrv-repeat')));
+        await pumpUi(tester);
+        expect(find.text('Ergebnis verwerfen?'), findsOneWidget);
+        await tester.tap(inDialog('Abbrechen'));
+        await pumpUi(tester);
+        expect(controller.phase, HrvPhase.result);
+        expect(harness.platform.started, hasLength(1));
+
+        await tester.tap(find.byKey(const ValueKey('hrv-repeat')));
+        await pumpUi(tester);
+        await tester.tap(inDialog('Verwerfen'));
+        await pumpUi(tester);
+        expect(controller.phase, HrvPhase.settling);
+        expect(harness.platform.started, hasLength(2));
+      },
+    );
 
     testWidgets('Ergebnis speichern zeigt „wartet auf Check-in“', (
       tester,

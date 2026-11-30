@@ -20,7 +20,8 @@ Future<void> showRepeatWorkoutSheet(
   final previousValueSource =
       await showCupertinoModalPopup<PreviousValueSource>(
         context: context,
-        builder: (_) => _RepeatWorkoutSheet(source: source),
+        builder: (_) =>
+            GainerSwipeToDismiss(child: _RepeatWorkoutSheet(source: source)),
       );
   if (previousValueSource == null || !context.mounted) return;
 
@@ -132,6 +133,8 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Center(child: GainerSheetGrabber()),
+              const SizedBox(height: GainerSpacing.xs),
               Row(
                 children: [
                   Semantics(

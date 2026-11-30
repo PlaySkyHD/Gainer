@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
@@ -44,24 +45,43 @@ class TrainingTodayCard extends StatelessWidget {
 
     final (:title, :lines) = _headline(open, done, away);
 
-    return Semantics(
-      container: true,
-      hint: actionable.isEmpty ? null : 'Lange drücken für Tagesaktionen',
-      child: GestureDetector(
+    final card = GainerCard(
+      child: _content(
+        colors,
+        title: title,
+        lines: lines,
+        open: open,
+        showDoneIcon: open.isEmpty && done.isNotEmpty,
+      ),
+    );
+    if (actionable.isEmpty) {
+      return KeyedSubtree(
         key: const ValueKey('training-today-card'),
+        child: card,
+      );
+    }
+    // Langes Drücken öffnet die Tagesaktionen: mit Haptik, für VoiceOver als
+    // Aktion „Tagesaktionen“. Die Karte selbst hat keine Tippaktion, ist also
+    // kein Button und zeigt beim Scrollen keine Hervorhebung.
+    void openActions() {
+      GainerHaptics.confirm();
+      _openActions(context, actionable);
+    }
+
+    return Semantics(
+      key: const ValueKey('training-today-card'),
+      container: true,
+      // „Starten“ bleibt ein eigener Button, statt in die Karte zu verschmelzen.
+      explicitChildNodes: true,
+      hint: 'Lange drücken für Tagesaktionen',
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,
+      },
+      child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onLongPress: actionable.isEmpty
-            ? null
-            : () => _openActions(context, actionable),
-        child: GainerCard(
-          child: _content(
-            colors,
-            title: title,
-            lines: lines,
-            open: open,
-            showDoneIcon: open.isEmpty && done.isNotEmpty,
-          ),
-        ),
+        excludeFromSemantics: true,
+        onLongPress: openActions,
+        child: card,
       ),
     );
   }
