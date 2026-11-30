@@ -213,6 +213,12 @@ void main() {
           ),
         ),
       );
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('Ernährung')),
+        isSemantics(label: 'Ernährung', tooltip: 'Ernährung', isButton: true),
+      );
+      semantics.dispose();
       final tab = find.ancestor(
         of: find.text('Ernährung'),
         matching: find.byType(GainerPressable),
@@ -398,6 +404,74 @@ void main() {
         ),
       );
       semantics.dispose();
+    });
+
+    testWidgets('Zeile mit eigener Aktion und Bedienelement bleibt getrennt', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Montag',
+            onTap: () {},
+            trailing: CupertinoButton(
+              onPressed: () {},
+              child: const Icon(
+                CupertinoIcons.bars,
+                semanticLabel: 'Verschieben',
+              ),
+            ),
+          ),
+        ),
+      );
+      final row = tester.getSemantics(find.text('Montag'));
+      final handle = tester.getSemantics(find.bySemanticsLabel('Verschieben'));
+      expect(row.id, isNot(handle.id));
+      expect(row.label, 'Montag');
+      expect(handle.label, 'Verschieben');
+      semantics.dispose();
+    });
+
+    testWidgets('deaktivierte Infozeile ohne Aktion ist kein Button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerListRow(title: 'Letzter Sync', enabled: false),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(GainerListRow)),
+        matchesSemantics(
+          label: 'Letzter Sync',
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('Karte schneidet nur mit tippbaren Zeilen zu', (tester) async {
+      Finder clipIn(String title) =>
+          find.ancestor(of: find.text(title), matching: find.byType(ClipRRect));
+      await tester.pumpWidget(
+        componentHarness(
+          child: Column(
+            children: [
+              const GainerGroupedSection(
+                children: [GainerListRow(title: 'Info')],
+              ),
+              GainerGroupedSection(
+                children: [GainerListRow(title: 'Öffnen', onTap: () {})],
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(clipIn('Info'), findsNothing);
+      expect(clipIn('Öffnen'), findsOneWidget);
     });
 
     testWidgets('Zeile mit Switch ist ein VoiceOver-Element', (tester) async {
@@ -671,7 +745,7 @@ void main() {
   });
 
   group('GainerErrorText', () {
-    testWidgets('sagt den Fehler an, gibt Fehler-Haptik und ist Live-Region', (
+    testWidgets('sagt den Fehler genau einmal an und gibt Fehler-Haptik', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -686,7 +760,8 @@ void main() {
       expect(announcement.assertiveness, Assertiveness.assertive);
       expect(
         tester.getSemantics(find.byType(GainerErrorText)),
-        matchesSemantics(label: 'Ungültige E-Mail', isLiveRegion: true),
+        // Nur die Ansage, keine Live-Region, sonst liest VoiceOver doppelt.
+        matchesSemantics(label: 'Ungültige E-Mail'),
       );
 
       // Gleicher Text: keine zweite Meldung; neuer Text: neue Meldung.
@@ -710,6 +785,27 @@ void main() {
       );
       expect(platform.haptics, hasLength(1));
       semantics.dispose();
+    });
+
+    testWidgets('derselbe Fehler meldet sich mit neuem occurrence erneut', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      Future<void> show(int occurrence) async {
+        await tester.pumpWidget(
+          componentHarness(
+            child: GainerErrorText('Offline', occurrence: occurrence),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await show(1);
+      await show(1);
+      expect(tester.takeAnnouncements(), hasLength(1));
+      await show(2);
+      expect(tester.takeAnnouncements().single.message, 'Offline');
+      expect(platform.haptics, hasLength(2));
     });
   });
 
