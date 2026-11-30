@@ -16,7 +16,8 @@ CI runs on GitHub's `macos-15` runner, currently an Apple Silicon ARM64 image,
 and downloads the official ARM64 archive for the same Flutter 3.47.7 revision
 and Dart 3.13.5 used by the Windows SDK. It verifies the archive SHA-256 and
 checks the runner architecture before use, avoiding Rosetta translation. The
-macOS job runs doctor, simulator build, native tests and screenshots. Formatting,
+macOS job runs doctor, simulator build and native tests (the screenshot capture
+is paused in CI). Formatting,
 Pigeon bindings, analysis and the Flutter tests run in parallel Linux jobs with
 the pinned Linux archive; the tests are split across shards by
 `tool/test_shard.py`, which fails unless every test file is in exactly one shard.

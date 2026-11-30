@@ -109,16 +109,13 @@ jobs:
           mapfile -t files < "$RUNNER_TEMP/shard-files.txt"
           flutter test --exclude-tags golden "${files[@]}"
 
-  # XCTest and the screenshot capture each need a build and a booted simulator, but not each
-  # other. They run on two macOS runners at the same time instead of one after the other.
+  # The fixture-backed screenshot capture (Verify-Mobile.ps1 -Phase UiCapture) is switched off for
+  # now: `flutter drive` missed the Dart VM service and `simctl terminate` hung on fresh simulators.
+  # The phase stays in the script so it can come back as its own job.
   ios-simulator:
-    name: iOS Simulator build and ${{ matrix.suite }}
+    name: iOS Simulator build and XCTest
     runs-on: macos-15
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [XCTest, screenshots]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,30 +241,11 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
 
       - name: Run complete native XCTest suite
-        if: ${{ matrix.suite == 'XCTest' }}
         timeout-minutes: 12
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase NativeTests
-
-      - name: Capture fixture-backed iOS screens
-        if: ${{ matrix.suite == 'screenshots' }}
-        timeout-minutes: 12
-        shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
-        run: ./scripts/Verify-Mobile.ps1 -Phase UiCapture
-
-      - name: Upload native UI screenshots
-        if: ${{ always() && matrix.suite == 'screenshots' }}
-        timeout-minutes: 2
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gainer-ios-ui-captures
-          path: artifacts/mobile/ui-captures/*.png
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Remove this run's CI-owned simulator
         if: ${{ always() }}
@@ -336,7 +314,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Upload native XCTest diagnostics
-        if: ${{ always() && matrix.suite == 'XCTest' }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-native-xctest-diagnostics

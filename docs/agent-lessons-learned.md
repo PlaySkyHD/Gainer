@@ -34,7 +34,7 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
   - Überlauf-Tests in Listen scrollen jede geprüfte Zeile mit `scrollUntilVisible` ins Bild und prüfen danach `findsOneWidget`. Lazy-Listen bauen Zeilen außerhalb des Bildes nicht, ein Test ohne Scrollen ist sonst grün, obwohl die unteren Zeilen überlaufen. Liegen mehrere Scrollables im Baum (Sheet über Screen, horizontale Listen), einen vertikalen `scrollable:`-Finder übergeben.
   - Neben 2,0 auch einen Wert knapp unter der Stapel-Schwelle des Widgets testen. Die Schwelle steht im Code und unterscheidet sich je Widget (`> 1.4`, `>= 1.5` …), z. B. bei `> 1.5` mit 1,3 und 1,5. Texte in einer `Row` stehen in `Flexible` (ohne `maxLines: 1`), damit sie auch unterhalb der Schwelle umbrechen.
 - **`AppLifecycleListener` im Code** braucht in reinen `test()`-Tests `TestWidgetsFlutterBinding.ensureInitialized()`.
-- **Wenn ein Screen entfällt,** auch die Liste erwarteter Screenshots in `scripts/Verify-Mobile.ps1` anpassen, sonst schlägt der iOS-Simulator-Job fehl.
+- **Wenn ein Screen entfällt,** auch die Liste erwarteter Screenshots in `scripts/Verify-Mobile.ps1` anpassen. Die Aufnahme (`-Phase UiCapture`) ist in der CI seit Ende November 2026 ausgesetzt (Simulator-Hänger bei `flutter drive` und `simctl terminate`); wer sie wieder einschaltet, braucht die Liste aktuell.
 - **Zahlen in Specs nachrechnen.** Ein Beispiel „80 % von 80 kg → 62,5 kg“ widersprach der eigenen Rundungsregel (richtig: 65 kg).
 
 ## 4. CI, PRs und Deploy
