@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
@@ -60,16 +61,24 @@ class TrainingTodayCard extends StatelessWidget {
       );
     }
     // Langes Drücken öffnet die Tagesaktionen: mit Haptik, für VoiceOver als
-    // Aktion „Tagesaktionen“.
+    // Aktion „Tagesaktionen“. Die Karte selbst hat keine Tippaktion, ist also
+    // kein Button und zeigt beim Scrollen keine Hervorhebung.
+    void openActions() {
+      GainerHaptics.confirm();
+      _openActions(context, actionable);
+    }
+
     return Semantics(
+      key: const ValueKey('training-today-card'),
       container: true,
-      child: GainerPressable(
-        key: const ValueKey('training-today-card'),
-        onTap: null,
-        onLongPress: () => _openActions(context, actionable),
-        longPressLabel: 'Tagesaktionen',
-        semanticHint: 'Lange drücken für Tagesaktionen',
-        borderRadius: BorderRadius.circular(GainerRadii.card),
+      hint: 'Lange drücken für Tagesaktionen',
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onLongPress: openActions,
         child: card,
       ),
     );

@@ -37,6 +37,7 @@ Future<List<String>?> showReorderItemsSheet(
   return showCupertinoModalPopup<List<String>>(
     context: context,
     builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
       child: _ReorderItemsSheet(
         items: items,
         removalNote: removalNote,
@@ -78,6 +79,14 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
     setState(() => _items.remove(item));
   }
 
+  /// Umgeordnet oder entfernt: Schließen ohne „Fertig“ fragt nach.
+  bool _dirty() =>
+      _items.length != widget.items.length ||
+      [
+        for (var i = 0; i < _items.length; i++)
+          _items[i].id != widget.items[i].id,
+      ].any((changed) => changed);
+
   void _move(int oldIndex, int newIndex) {
     setState(() => _items.insert(newIndex, _items.removeAt(oldIndex)));
   }
@@ -86,6 +95,17 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final maxListHeight = MediaQuery.sizeOf(context).height * 0.7;
+    return GainerSheetDiscardGuard(
+      isDirty: _dirty,
+      child: _sheet(context, colors, maxListHeight),
+    );
+  }
+
+  Widget _sheet(
+    BuildContext context,
+    GainerColors colors,
+    double maxListHeight,
+  ) {
     return SafeArea(
       top: false,
       child: Container(

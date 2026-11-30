@@ -283,26 +283,13 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(GainerSpacing.l),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const GainerErrorText(
-                'Die Übungen konnten nicht geladen werden.',
-                haptic: false,
-              ),
-              const SizedBox(height: GainerSpacing.m),
-              GainerPillButton(
-                key: const ValueKey('exercise-picker-retry'),
-                label: 'Erneut laden',
-                variant: GainerPillVariant.tonal,
-                expand: true,
-                onPressed: () {
-                  setState(() => _failed = false);
-                  _load();
-                },
-              ),
-            ],
+          child: GainerLoadError(
+            message: 'Die Übungen konnten nicht geladen werden.',
+            retryKey: const ValueKey('exercise-picker-retry'),
+            onRetry: () {
+              setState(() => _failed = false);
+              _load();
+            },
           ),
         ),
       );

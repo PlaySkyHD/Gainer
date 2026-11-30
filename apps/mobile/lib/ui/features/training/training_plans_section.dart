@@ -278,19 +278,11 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (_viewModel.errorMessage case final message?) {
       return [
         GainerCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GainerErrorText(message, haptic: false),
-              const SizedBox(height: GainerSpacing.s),
-              GainerPillButton(
-                key: const ValueKey('training-plans-retry'),
-                label: 'Erneut laden',
-                variant: GainerPillVariant.tonal,
-                expand: true,
-                onPressed: _viewModel.isLoading ? null : _viewModel.load,
-              ),
-            ],
+          child: GainerLoadError(
+            message: message,
+            retryKey: const ValueKey('training-plans-retry'),
+            isLoading: _viewModel.isLoading,
+            onRetry: _viewModel.load,
           ),
         ),
       ];
@@ -385,14 +377,13 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
             label: 'Archivieren',
             confirm: () => _confirmArchive(plan),
             onDeleted: () => _archiveConfirmed(plan, viaSwipe: true),
-            child: _LongPressActions(
+            child: GainerListRow(
+              title: plan.name,
+              subtitle: _subtitle(plan),
+              showChevron: true,
+              onTap: () => _openEditor(plan.planId),
               onLongPress: () => _showPlanActions(plan),
-              child: GainerListRow(
-                title: plan.name,
-                subtitle: _subtitle(plan),
-                showChevron: true,
-                onTap: () => _openEditor(plan.planId),
-              ),
+              longPressLabel: 'Aktionen',
             ),
           ),
       ],
@@ -477,34 +468,5 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     final exercises = count == 1 ? '1 Übung' : '$count Übungen';
     final scheduled = _viewModel.scheduledPlanIds.contains(plan.planId);
     return [exercises, if (scheduled) 'Im Rhythmus'].join(' · ');
-  }
-}
-
-/// Langes Drücken auf eine Zeile öffnet ihr Kontext-Sheet: mit leichter
-/// Haptik und für VoiceOver als Aktion „Aktionen“. Tippen bleibt bei der
-/// Zeile selbst.
-class _LongPressActions extends StatelessWidget {
-  const _LongPressActions({required this.onLongPress, required this.child});
-
-  final VoidCallback onLongPress;
-  final Widget child;
-
-  void _open() {
-    GainerHaptics.confirm();
-    onLongPress();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      customSemanticsActions: {
-        const CustomSemanticsAction(label: 'Aktionen'): _open,
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onLongPress: _open,
-        child: child,
-      ),
-    );
   }
 }

@@ -295,21 +295,37 @@ class WorkoutBlockCard extends StatelessWidget {
         (set.repetitions == null && previous.repetitions != null);
   }
 
+  /// Bestätigt die Übernahme nur, wenn sie gespeichert ist. Macht sie den
+  /// Satz vollständig, genügt die Ansage „Satz … erfasst“ des Screens.
   Future<void> _applyPrevious(
     BuildContext context,
     int index,
     String label,
   ) async {
-    await viewModel.applyPreviousValues(
+    final set = block.sets[index];
+    final type = block.exerciseTypeSnapshot;
+    final wasRecorded = isSetRecorded(set, type);
+    final applied = await viewModel.applyPreviousValues(
       block.workoutExerciseId,
-      block.sets[index].setId,
+      set.setId,
     );
-    if (!context.mounted) return;
+    if (!applied || !context.mounted) return;
+    if (!wasRecorded && _isRecordedNow(set.setId, type)) return;
     await showGainerConfirmation(
       context,
       'Vorwert für Satz $label übernommen',
       showHud: false,
     );
+  }
+
+  bool _isRecordedNow(String setId, ExerciseKind type) {
+    for (final current in viewModel.workout?.exercises ?? const []) {
+      if (current.workoutExerciseId != block.workoutExerciseId) continue;
+      for (final set in current.sets) {
+        if (set.setId == setId) return isSetRecorded(set, type);
+      }
+    }
+    return false;
   }
 
   Future<void> _showWarmupMenu(BuildContext context) async {
@@ -582,7 +598,7 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Ein Satz mit Werten oder Notiz wird erst nach Rückfrage entfernt; ein
-  /// leerer Satz sofort. Beides bestätigt das Entfernen spürbar.
+  /// leerer Satz sofort. Bestätigt wird nur ein gespeichertes Entfernen.
   Future<void> _removeSet(
     BuildContext context,
     LoggedSet set,
@@ -602,8 +618,11 @@ class WorkoutBlockCard extends StatelessWidget {
       );
       if (!confirmed || !context.mounted) return;
     }
-    await viewModel.removeSet(block.workoutExerciseId, set.setId);
-    if (!context.mounted) return;
+    final removed = await viewModel.removeSet(
+      block.workoutExerciseId,
+      set.setId,
+    );
+    if (!removed || !context.mounted) return;
     await showGainerConfirmation(
       context,
       'Satz $label entfernt',

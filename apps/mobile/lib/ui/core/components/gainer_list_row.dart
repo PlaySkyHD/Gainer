@@ -25,6 +25,8 @@ class GainerListRow extends StatelessWidget {
     this.enabled = true,
     this.isDestructive = false,
     this.selected,
+    this.onLongPress,
+    this.longPressLabel = 'Optionen',
     super.key,
   }) : assert(
          value == null || trailing == null,
@@ -52,6 +54,14 @@ class GainerListRow extends StatelessWidget {
   /// Auswahlzeile: true zeigt einen Haken, false nichts; null ist keine
   /// Auswahlzeile. VoiceOver sagt den Zustand als „ausgewählt“ an.
   final bool? selected;
+
+  /// Langes Drücken auf eine tippbare Zeile, etwa ein Kontext-Sheet: mit
+  /// Haptik und für VoiceOver als Aktion [longPressLabel]. Wirkt nur
+  /// zusammen mit `onTap`.
+  final VoidCallback? onLongPress;
+
+  /// Name der VoiceOver-Aktion für [onLongPress].
+  final String longPressLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +164,13 @@ class GainerListRow extends StatelessWidget {
     );
     Widget result;
     if (tap != null) {
-      result = GainerPressable(onTap: tap, selected: selected, child: row);
+      result = GainerPressable(
+        onTap: tap,
+        onLongPress: onLongPress,
+        longPressLabel: longPressLabel,
+        selected: selected,
+        child: row,
+      );
     } else if (onTap != null || !enabled || selected != null) {
       // Button ist nur, was eine Aktion hat; deaktiviert bleibt es ein
       // gedimmter Button. Reine Infozeilen werden nie zum Button.

@@ -80,7 +80,7 @@ class _WorkoutTextSheetState extends State<_WorkoutTextSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return SheetDiscardGuard(
+    return GainerSheetDiscardGuard(
       listenable: _controller,
       isDirty: () => _controller.text.trim() != widget.initialText.trim(),
       child: Container(
@@ -168,67 +168,6 @@ class _WorkoutTextSheetState extends State<_WorkoutTextSheet> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Schützt ein Sheet mit Eingaben: Tippen auf den Hintergrund oder Zurück
-/// schließt es erst nach Rückfrage, wenn [isDirty] Änderungen meldet.
-/// „Abbrechen“ und „Fertig“ im Sheet schließen weiterhin direkt.
-class SheetDiscardGuard extends StatefulWidget {
-  const SheetDiscardGuard({
-    required this.isDirty,
-    required this.child,
-    this.listenable,
-    super.key,
-  });
-
-  final bool Function() isDirty;
-
-  /// Löst bei Eingaben einen Neuaufbau aus, damit der Schutz dem Stand folgt.
-  final Listenable? listenable;
-  final Widget child;
-
-  @override
-  State<SheetDiscardGuard> createState() => _SheetDiscardGuardState();
-}
-
-class _SheetDiscardGuardState extends State<SheetDiscardGuard> {
-  @override
-  void initState() {
-    super.initState();
-    widget.listenable?.addListener(_changed);
-  }
-
-  @override
-  void dispose() {
-    widget.listenable?.removeListener(_changed);
-    super.dispose();
-  }
-
-  void _changed() => setState(() {});
-
-  Future<void> _ask() async {
-    final discard = await showGainerStackedDialog<bool>(
-      context: context,
-      title: 'Änderungen verwerfen?',
-      message: 'Deine Eingaben in diesem Fenster gehen verloren.',
-      actions: const [
-        GainerDialogAction(label: 'Verwerfen', value: true, destructive: true),
-        GainerDialogAction(label: 'Weiter bearbeiten', value: false),
-      ],
-    );
-    if (discard == true && mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope<Object?>(
-      canPop: !widget.isDirty(),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _ask();
-      },
-      child: widget.child,
     );
   }
 }

@@ -171,6 +171,7 @@ Future<DateTime?> showWorkoutTimeSheet({
   return showCupertinoModalPopup<DateTime>(
     context: context,
     builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
       child: _WorkoutTimeSheet(
         title: title,
         initial: initial,
@@ -231,6 +232,14 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Eine andere Zeit gewählt: Schließen ohne „Fertig“ fragt nach.
+    return GainerSheetDiscardGuard(
+      isDirty: () => _toMinute(_value) != _toMinute(_initial),
+      child: _sheet(context),
+    );
+  }
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Container(
       decoration: BoxDecoration(

@@ -125,8 +125,13 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   /// Zurück-Rückfrage folgt dem Formularstand.
   void _formChanged() => setState(() {});
 
+  /// Läuft ein Speichern (samt Rückfrage zum Übungstyp)? Dann starten weder
+  /// „Speichern“ noch Zurück ein zweites; das laufende schließt den Screen.
+  bool _saving = false;
+
   /// Zurück mit ungespeicherten Änderungen: speichern, verwerfen oder bleiben.
   Future<void> _requestLeave() async {
+    if (_saving) return;
     final choice = await showGainerStackedDialog<_LeaveChoice>(
       context: context,
       title: 'Ungespeicherte Änderungen',
@@ -174,6 +179,16 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   );
 
   Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _saveOnce();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveOnce() async {
     if (_viewModel.needsTypeChangeConfirmation(_kind)) {
       final confirmed = await showGainerStackedDialog<bool>(
         context: context,
@@ -542,8 +557,9 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
                 GainerPillButton(
                   key: const ValueKey('exercise-save'),
                   label: 'Speichern',
-                  isLoading: _viewModel.isSaving,
-                  onPressed: _viewModel.isSaving || !_viewModel.canSave
+                  isLoading: _saving || _viewModel.isSaving,
+                  onPressed:
+                      _saving || _viewModel.isSaving || !_viewModel.canSave
                       ? null
                       : _save,
                 ),

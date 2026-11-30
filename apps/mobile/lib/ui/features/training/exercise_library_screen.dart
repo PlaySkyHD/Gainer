@@ -158,19 +158,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     if (error != null) {
       return [
         GainerCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GainerErrorText(error, haptic: false),
-              const SizedBox(height: GainerSpacing.s),
-              GainerPillButton(
-                key: const ValueKey('exercise-library-retry'),
-                label: 'Erneut laden',
-                variant: GainerPillVariant.tonal,
-                expand: true,
-                onPressed: _viewModel.isLoading ? null : _viewModel.load,
-              ),
-            ],
+          child: GainerLoadError(
+            message: error,
+            retryKey: const ValueKey('exercise-library-retry'),
+            isLoading: _viewModel.isLoading,
+            onRetry: _viewModel.load,
           ),
         ),
       ];

@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
+import 'rest_timer_bar.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
 import 'training_format.dart';
@@ -91,6 +92,7 @@ class _BarBody extends StatefulWidget {
 
 class _BarBodyState extends State<_BarBody> {
   Timer? _ticker;
+  RestTimerPhase? _phase;
 
   @override
   void initState() {
@@ -98,12 +100,38 @@ class _BarBodyState extends State<_BarBody> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    _phase = widget.timer?.phase;
+    widget.timer?.addListener(_onTimerChanged);
+  }
+
+  @override
+  void didUpdateWidget(_BarBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.timer != widget.timer) {
+      oldWidget.timer?.removeListener(_onTimerChanged);
+      widget.timer?.addListener(_onTimerChanged);
+      _phase = widget.timer?.phase;
+    }
   }
 
   @override
   void dispose() {
+    widget.timer?.removeListener(_onTimerChanged);
     _ticker?.cancel();
     super.dispose();
+  }
+
+  /// Läuft die Pause ab, während die Leiste sichtbar ist, sagt VoiceOver es
+  /// an. Liegt der Trainingsscreen darüber, übernimmt dessen Pausenleiste.
+  void _onTimerChanged() {
+    final timer = widget.timer;
+    final phase = timer?.phase;
+    if (phase == _phase) return;
+    _phase = phase;
+    if (phase != RestTimerPhase.expired || !mounted) return;
+    if (timer?.workoutId != widget.workout.workoutId) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    gainerAnnounce(context, restTimerExpiredText);
   }
 
   @override
@@ -122,9 +150,15 @@ class _BarBodyState extends State<_BarBody> {
         (rest.phase == RestTimerPhase.running ||
             rest.phase == RestTimerPhase.paused ||
             rest.phase == RestTimerPhase.expired);
+    final expired = rest?.phase == RestTimerPhase.expired;
     return GainerPressable(
       onTap: widget.onOpen,
-      semanticLabel: '${widget.workout.title}, Trainingszeit $time, öffnen',
+      semanticLabel: [
+        widget.workout.title,
+        'Trainingszeit $time',
+        if (showsRest && expired) restTimerExpiredText,
+        'öffnen',
+      ].join(', '),
       effect: GainerPressEffect.scale,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -151,14 +185,20 @@ class _BarBodyState extends State<_BarBody> {
                 ),
               ),
               if (showsRest) ...[
-                Text(
-                  formatRestTimerCountdown(rest.remainingSeconds),
-                  style: GainerTypography.timer.copyWith(
-                    color: rest.phase == RestTimerPhase.expired
-                        ? colors.accent
-                        : colors.warning,
+                if (expired)
+                  Text(
+                    restTimerExpiredText,
+                    style: GainerTypography.timer.copyWith(
+                      color: colors.accent,
+                    ),
+                  )
+                else
+                  Text(
+                    formatRestTimerCountdown(rest.remainingSeconds),
+                    style: GainerTypography.timer.copyWith(
+                      color: colors.warning,
+                    ),
                   ),
-                ),
                 const SizedBox(width: GainerSpacing.s),
               ],
               Text(

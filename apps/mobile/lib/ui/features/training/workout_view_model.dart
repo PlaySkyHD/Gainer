@@ -249,9 +249,11 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Wendet [change] auf das angezeigte Training an und speichert es.
   /// Das Future endet, wenn dieser Stand gespeichert oder der Fehler gemeldet ist.
-  Future<void> edit(Workout Function(Workout current) change) {
+  /// Liefert true, wenn die Änderung gespeichert ist, false bei einem
+  /// Speicherfehler (dann steht er in [errorMessage]).
+  Future<bool> edit(Workout Function(Workout current) change) {
     final current = _workout;
-    if (current == null) return Future.value();
+    if (current == null) return Future.value(false);
     _workout = change(current);
     _hasUnsavedChanges = true;
     _notify();
@@ -456,12 +458,13 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> setSetType(String blockId, String setId, SetType type) =>
       _editSet(blockId, setId, (set) => set.copyWith(setType: type));
 
-  /// Übernimmt Vorwert-Gewicht und -Wiederholungen in die leeren Felder des Satzes.
-  Future<void> applyPreviousValues(String blockId, String setId) {
+  /// Übernimmt Vorwert-Gewicht und -Wiederholungen in die leeren Felder des
+  /// Satzes. Liefert true, wenn die Übernahme gespeichert ist.
+  Future<bool> applyPreviousValues(String blockId, String setId) {
     final index = _setIndex(blockId, setId);
-    if (index < 0) return Future.value();
+    if (index < 0) return Future.value(false);
     final previous = _at(previousValues[blockId], index);
-    if (previous == null) return Future.value();
+    if (previous == null) return Future.value(false);
     return _editSet(
       blockId,
       setId,
@@ -495,8 +498,9 @@ class WorkoutViewModel extends ChangeNotifier {
     });
   }
 
-  /// Entfernt den Satz; der Block bleibt auch ohne Sätze bestehen.
-  Future<void> removeSet(String blockId, String setId) => _editBlock(
+  /// Entfernt den Satz; der Block bleibt auch ohne Sätze bestehen. Liefert
+  /// true, wenn das Entfernen gespeichert ist.
+  Future<bool> removeSet(String blockId, String setId) => _editBlock(
     blockId,
     (block) => block.copyWith(
       sets: [
@@ -521,14 +525,14 @@ class WorkoutViewModel extends ChangeNotifier {
     });
   }
 
-  Future<void> _editBlock(
+  Future<bool> _editBlock(
     String blockId,
     WorkoutBlock Function(WorkoutBlock block) change,
   ) {
     final block = _blockById(blockId);
-    if (block == null) return Future.value();
+    if (block == null) return Future.value(false);
     final updated = change(block);
-    if (updated == block) return Future.value();
+    if (updated == block) return Future.value(false);
     return edit(
       (w) => w.copyWith(
         exercises: [
@@ -542,17 +546,17 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
-  Future<void> _editSet(
+  Future<bool> _editSet(
     String blockId,
     String setId,
     LoggedSet Function(LoggedSet set) change,
   ) {
     final index = _setIndex(blockId, setId);
-    if (index < 0) return Future.value();
+    if (index < 0) return Future.value(false);
     final block = _blockById(blockId)!;
     final set = block.sets[index];
     final updated = change(set);
-    if (updated == set) return Future.value();
+    if (updated == set) return Future.value(false);
     final wasRecorded = isSetRecorded(set, block.exerciseTypeSnapshot);
     final edited = _editBlock(
       blockId,
@@ -652,20 +656,25 @@ class WorkoutViewModel extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _enqueueSave() {
-    _queue = _queue.then((_) => _saveIfChanged());
-    return _queue;
+  /// Liefert true, sobald der Stand gespeichert ist; false bei einem Fehler.
+  Future<bool> _enqueueSave() {
+    final saved = _queue.then((_) => _saveIfChanged());
+    _queue = saved;
+    return saved;
   }
 
-  Future<void> _saveIfChanged() async {
+  Future<bool> _saveIfChanged() async {
     final snapshot = _workout;
-    if (snapshot == null || !_hasUnsavedChanges) return;
+    // Schon mit einem früheren Speichern geschrieben.
+    if (snapshot == null || !_hasUnsavedChanges) return true;
     _hasUnsavedChanges = false;
+    var saved = true;
     try {
       await repository.saveWorkout(snapshot);
-      if (_disposed) return;
+      if (_disposed) return true;
       errorMessage = null;
     } catch (error) {
+      saved = false;
       _hasUnsavedChanges = true;
       if (!_disposed) {
         errorMessage = _saveErrorMessage(error);
@@ -673,6 +682,7 @@ class WorkoutViewModel extends ChangeNotifier {
     }
     await activeWorkout.load();
     _notify();
+    return saved;
   }
 
   Future<void> _reloadSilently() async {

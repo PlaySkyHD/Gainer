@@ -3,7 +3,6 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import 'workout_text_sheet.dart';
 
 const _maxWarmupSets = 20;
 const _maxWorkingSets = 50;
@@ -85,13 +84,14 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final setsError = _setsError;
-    final notes = _notesController.text.trim();
-    return SheetDiscardGuard(
+    return GainerSheetDiscardGuard(
       listenable: _notesController,
+      // Der Guard baut bei Notiz-Eingaben allein neu auf; die Notiz deshalb
+      // hier lesen, nicht beim Aufbau des Sheets einfangen.
       isDirty: () =>
           _warmupSets != widget.entry.warmupSets ||
           _workingSets != widget.entry.workingSets ||
-          notes != (widget.entry.notes ?? '').trim(),
+          _notesController.text.trim() != (widget.entry.notes ?? '').trim(),
       child: SafeArea(
         top: false,
         child: Container(

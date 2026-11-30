@@ -180,17 +180,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const GainerErrorText(
-            'Die Zusammenfassung konnte nicht geladen werden.',
-            haptic: false,
-          ),
-          const SizedBox(height: GainerSpacing.m),
-          GainerPillButton(
-            key: const ValueKey('summary-retry'),
-            label: 'Erneut laden',
-            variant: GainerPillVariant.tonal,
-            expand: true,
-            onPressed: _retry,
+          GainerLoadError(
+            message: 'Die Zusammenfassung konnte nicht geladen werden.',
+            retryKey: const ValueKey('summary-retry'),
+            onRetry: _retry,
           ),
           const SizedBox(height: GainerSpacing.s),
           GainerPillButton(
