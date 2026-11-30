@@ -18,13 +18,14 @@ Eine App mit Protokoll 6 führt nur Ernährung, Wasser und Check-ins zusammen. W
 |---|---|---|---|
 | `training-plan` | `entries` je `entryId` | Notizen, Satzzahlen je Eintrag (Felder) | fremd archiviert gegen eigene Änderung |
 | `workout` | `exercises` je `workoutExerciseId` | `sets` einer Übung | – |
-| `training-schedule` | – | `slots`, `shifts`, `exceptions` | – |
+| `training-schedule` | – | `slots`, `shifts`, `exceptions` | neuer Rhythmus (Modus, Slots) gegen Verschiebung oder Ausnahme der anderen Seite |
 | `custom-exercise` | – | Muskellisten | fremd archiviert gegen eigene Änderung |
 
 - Normalisiert wird über das Domänenmodell (`fromJson`/`toJson`) mit dessen Prüfung (`validateTrainingPlan`, `validateWorkout`, `validateCatalogExercise`). Zeitformate von Server und App gleichen sich so an.
 - Die Sätze einer Übung bleiben ein Wert: Haben beide Seiten Sätze derselben Übung geändert, ist es ein Konflikt. Satz-IDs je Position zusammenzuführen hätte Sätze verschiedener Herkunft gemischt.
 - Plan- und Trainingslisten tragen kein `position`; ihre Reihenfolge folgt dem eigenen Stand, `sortOrder` des Plans ist ein Feld.
 - Archivieren sendet nur ID und Basis. Archiviert die fremde Seite, während eigene Änderungen warten, gingen diese still verloren; das ist ein Konflikt wie bei Gerichten.
+- Ein neuer Rhythmus verwirft Verschiebungen und Ausnahmen. Ersetzt nur eine Seite Modus oder Slots und verschiebt oder verlegt die andere, passte das Zusammengeführte zu keinem Stand; das ist ein Konflikt. Gültig-ab und Anker zählen dafür nicht, weil das Verdichten alter Stände in der App sie verschiebt.
 
 ### Schreib-Tools
 

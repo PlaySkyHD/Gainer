@@ -26,6 +26,8 @@ import '../../../domain/models/training/workout_validation.dart';
 /// - Listen ohne ID-Regel gelten als ein Wert, auch innerhalb eines
 ///   Elements: Die Sätze einer Übung im Training sind ein Wert, ebenso Slots,
 ///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
+///   Ersetzt nur eine Seite den Rhythmus und ändert die andere Verschiebungen
+///   oder Ausnahmen, ist es ein Konflikt.
 /// - Archivieren (Plan, eigene Übung, Gericht) sendet nur ID und Basis:
 ///   Archiviert die fremde Seite, während eigene Änderungen warten, ist es
 ///   ein Konflikt.
@@ -189,7 +191,10 @@ final Map<String, _MergeSpec> _specs = {
     lists: {'entries': _ListRule(idKey: 'entryId')},
     guard: _keepsLocalChangesOnArchive,
   ),
-  'training-schedule': const _MergeSpec(normalize: _normalizedSchedule),
+  'training-schedule': const _MergeSpec(
+    normalize: _normalizedSchedule,
+    guard: _keepsRhythmAndDayChangesApart,
+  ),
   'workout': const _MergeSpec(
     normalize: _normalizedWorkout,
     lists: {'exercises': _ListRule(idKey: 'workoutExerciseId')},
@@ -219,6 +224,28 @@ Map<String, Object?> _normalizedExercise(Map<String, dynamic> json) {
   final exercise = CatalogExercise.fromJson(json);
   validateCatalogExercise(exercise);
   return exercise.toJson();
+}
+
+/// Ein neuer Rhythmus (Modus oder Slots) verwirft Verschiebungen und
+/// Ausnahmen. Hat nur eine Seite den Rhythmus ersetzt und die andere
+/// verschoben oder ein Training verlegt, passte das Zusammengeführte zu
+/// keinem der beiden Stände: ein Konflikt. Gültig-ab und Anker zählen nicht,
+/// weil das Verdichten alter Stände sie verschiebt.
+bool _keepsRhythmAndDayChangesApart(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) {
+  bool rhythm(Map<String, dynamic> side) =>
+      !_same(side['mode'], base['mode']) ||
+      !_same(side['slots'], base['slots']);
+  bool days(Map<String, dynamic> side) =>
+      !_same(side['shifts'], base['shifts']) ||
+      !_same(side['exceptions'], base['exceptions']);
+  final oursRhythm = rhythm(ours);
+  // Beide oder keine Seite mit neuem Rhythmus: Die Felder entscheiden.
+  if (oursRhythm == rhythm(theirs)) return true;
+  return oursRhythm ? !days(theirs) : !days(ours);
 }
 
 /// Archivieren sendet nur ID und Basis: Lokale Änderungen an einem auf dem

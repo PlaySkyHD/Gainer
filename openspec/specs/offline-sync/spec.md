@@ -437,6 +437,11 @@ Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmu
 - **WHEN** das Telefon synchronisiert
 - **THEN** erscheint der Plan in der Konfliktliste, statt die Umbenennung still zu verwerfen
 
+#### Scenario: Rhythmus ersetzt, Training verlegt
+- **GIVEN** das Telefon hat den Rhythmus offline durch einen neuen Zyklus ersetzt, und der Assistent hat danach ein Training des alten Rhythmus verlegt
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint der Rhythmus in der Konfliktliste, statt die Verlegung auf den neuen Zyklus zu übertragen
+
 #### Scenario: App mit Protokoll 6
 - **GIVEN** der Server kennt Protokoll 7
 - **WHEN** eine App mit Protokoll 6 sich registriert, zieht und sendet

@@ -3,7 +3,7 @@
 ## 1. Sync
 
 - [x] 1.1 Protokoll 7 in `SyncProtocol` (`CurrentVersion`, `TrainingMergeVersion`), `SyncResourceProtocol` (`ProtocolSeven`) und `nativeSyncProtocolVersion`; kein neuer Ressourcentyp. Prüfung: `SyncContractTests`, Sync-Integrationstests grün.
-- [x] 1.2 App: Merge-Regeln für `training-plan` (Einträge je `entryId`, Archiv-Wächter), `workout` (Übungen je `workoutExerciseId`, Sätze als ein Wert), `training-schedule` (Listen als ein Wert) und `custom-exercise` (Archiv-Wächter), Normalisierung mit Prüfung des Domänenmodells. Prüfung: Unit-Tests je Typ, Sync-Test „fremde Planänderung und eigener Name ohne Konflikt“.
+- [x] 1.2 App: Merge-Regeln für `training-plan` (Einträge je `entryId`, Archiv-Wächter), `workout` (Übungen je `workoutExerciseId`, Sätze als ein Wert), `training-schedule` (Listen als ein Wert, neuer Rhythmus gegen Verschiebung oder Ausnahme ist ein Konflikt) und `custom-exercise` (Archiv-Wächter), Normalisierung mit Prüfung des Domänenmodells. Prüfung: Unit-Tests je Typ, Sync-Test „fremde Planänderung und eigener Name ohne Konflikt“.
 
 ## 2. Server
 

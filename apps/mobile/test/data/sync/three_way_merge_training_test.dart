@@ -355,19 +355,43 @@ void main() {
       'movedToDate': '2026-12-03',
     };
 
-    test('fremde Ausnahme und eigene Slots gehen zusammen', () {
+    test('fremde Ausnahme und eigene Verschiebung gehen zusammen', () {
+      const shift = {'fromDate': '2026-12-05', 'days': 2};
       final merged = threeWayMerge(
         base: _schedule(),
-        ours: _schedule(slots: ['plan-1', 'plan-2']),
+        ours: _schedule(shifts: [shift]),
         theirs: _schedule(exceptions: [skip]),
         aggregateType: 'training-schedule',
       );
 
-      expect(merged!['slots'], [
-        {'planId': 'plan-1'},
-        {'planId': 'plan-2'},
-      ]);
+      expect(merged!['shifts'], [shift]);
       expect(merged['exceptions'], [skip]);
+    });
+
+    test('neuer Rhythmus gegen fremde Verschiebung ist ein Konflikt', () {
+      const shift = {'fromDate': '2026-12-02', 'days': 1};
+
+      expect(
+        threeWayMerge(
+          base: _schedule(),
+          ours: _schedule(shifts: [shift]),
+          theirs: _schedule(slots: ['plan-2', null, null]),
+          aggregateType: 'training-schedule',
+        ),
+        isNull,
+      );
+    });
+
+    test('fremder neuer Rhythmus gegen eigene Ausnahme ist ein Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: _schedule(),
+          ours: _schedule(slots: ['plan-2', null]),
+          theirs: _schedule(exceptions: [skip]),
+          aggregateType: 'training-schedule',
+        ),
+        isNull,
+      );
     });
 
     test('Ausnahmen auf beiden Seiten verschieden geändert: Konflikt', () {
