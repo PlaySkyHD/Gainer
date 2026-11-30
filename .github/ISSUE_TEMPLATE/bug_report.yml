@@ -1,0 +1,57 @@
+name: Fehler melden
+description: Etwas funktioniert in der App oder im Backend nicht wie erwartet.
+title: "[Fehler] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung. Bitte keine persönlichen Fitness- oder Gesundheitsdaten, Tokens oder Passwörter einfügen.
+        Sicherheitslücken bitte vertraulich über „Security“ → „Report a vulnerability“ melden.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Bereich
+      options:
+        - Training
+        - Cardio
+        - Ernährung
+        - Check-in und Fortschritt
+        - Kalender
+        - Konto und Sync
+        - Backend / API
+        - Sonstiges
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Was ist passiert?
+      description: Beschreibe den Fehler und was du stattdessen erwartet hast.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Öffne …
+        2. Tippe auf …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App-Version und Build
+      description: Zu finden unter „Mehr“ oder in TestFlight.
+  - type: input
+    id: device
+    attributes:
+      label: Gerät und iOS-Version
+      placeholder: iPhone 15, iOS 26.1
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots oder Logs
+      description: Optional. Bitte vorher persönliche Daten schwärzen.

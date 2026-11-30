@@ -178,4 +178,5 @@ gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testfl
 - Jede Änderung ist ein OpenSpec-Change unter [`openspec/changes`](openspec/changes) (`openspec validate <change> --strict`) mit einem eigenen PR. Vor dem Merge archiviert derselbe PR den Change (`openspec archive <change> -y`), damit seine Deltas in den Specs landen. Der Workflow „OpenSpec“ lehnt PRs mit offenen Changes ab.
 - Gemergt wird erst, wenn alle Checks grün sind.
 - Arbeitsweise, Definition of Done und Commit-Konventionen stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich nach [`SECURITY.md`](SECURITY.md) melden. Unseren Anspruch an Barrierefreiheit beschreibt [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 - Erkenntnisse aus bisherigen Umsetzungen stehen in [`docs/agent-lessons-learned.md`](docs/agent-lessons-learned.md).
