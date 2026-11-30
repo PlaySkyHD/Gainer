@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -19,7 +21,12 @@ class ConnectorGuideScreen extends StatelessWidget {
         GainerGroupedSection(
           header: 'Adresse',
           footer: 'Diese Adresse fügst du im Assistenten als URL ein.',
-          children: [ConnectorUrlRow(url: mcpUrl)],
+          children: [
+            ConnectorUrlRow(
+              url: mcpUrl,
+              rowKey: const ValueKey('connector-guide-mcp-url'),
+            ),
+          ],
         ),
         const SizedBox(height: GainerSpacing.l),
         const GainerGroupedSection(
@@ -92,20 +99,43 @@ class ConnectorGuideScreen extends StatelessWidget {
 
 /// Zeile mit der MCP-Adresse, die sie beim Tippen in die Zwischenablage kopiert.
 class ConnectorUrlRow extends StatefulWidget {
-  const ConnectorUrlRow({required this.url, super.key});
+  const ConnectorUrlRow({required this.url, this.rowKey, super.key});
 
   final String url;
+
+  /// Schlüssel der eigentlichen Zeile, je Screen eindeutig.
+  final Key? rowKey;
 
   @override
   State<ConnectorUrlRow> createState() => _ConnectorUrlRowState();
 }
 
 class _ConnectorUrlRowState extends State<ConnectorUrlRow> {
-  bool _copied = false;
+  static const _idle = 'Tippen zum Kopieren';
+
+  String _status = _idle;
+  Timer? _reset;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.url));
-    if (mounted) setState(() => _copied = true);
+    String status;
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.url));
+      status = 'Kopiert';
+    } catch (_) {
+      status = 'Kopieren fehlgeschlagen';
+    }
+    if (!mounted) return;
+    setState(() => _status = status);
+    _reset?.cancel();
+    _reset = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _status = _idle);
+    });
+  }
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
   }
 
   @override
@@ -113,9 +143,9 @@ class _ConnectorUrlRowState extends State<ConnectorUrlRow> {
     return Semantics(
       hint: 'Adresse kopieren',
       child: GainerListRow(
-        key: const ValueKey('connector-mcp-url'),
+        key: widget.rowKey,
         title: widget.url,
-        subtitle: _copied ? 'Kopiert' : 'Tippen zum Kopieren',
+        subtitle: _status,
         leadingIcon: CupertinoIcons.doc_on_doc,
         onTap: _copy,
       ),
@@ -133,7 +163,8 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Padding(
+    // VoiceOver liest Nummer und Text als ein Element.
+    final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: GainerSpacing.m,
         vertical: 11,
@@ -160,6 +191,12 @@ class _Step extends StatelessWidget {
           ),
         ],
       ),
+    );
+    return Semantics(
+      container: true,
+      label: 'Schritt $number: $text',
+      excludeSemantics: true,
+      child: content,
     );
   }
 }

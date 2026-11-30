@@ -135,7 +135,9 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
               style: GainerTypography.body.copyWith(color: colors.destructive),
             ),
           ),
-        if (_mcpUrl case final url?) ...[
+        // Erst nach erfolgreichem Laden: offline oder bei Ladefehler ließe
+        // sich ein neuer Assistent ohnehin nicht freigeben.
+        if ((_mcpUrl, _loading || _loadFailed) case (final url?, false)) ...[
           const SizedBox(height: GainerSpacing.l),
           _addSection(url),
         ],
@@ -149,21 +151,31 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
     return GainerGroupedSection(
       header: 'Assistent hinzufügen',
       children: [
-        ConnectorUrlRow(url: url),
+        ConnectorUrlRow(
+          url: url,
+          rowKey: const ValueKey('connected-apps-mcp-url'),
+        ),
         GainerListRow(
           key: const ValueKey('connector-guide'),
           title: 'KI-Assistent verbinden',
           subtitle: 'Anleitung für ChatGPT und Claude',
           leadingIcon: CupertinoIcons.book,
           showChevron: true,
-          onTap: () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(
-              builder: (_) => ConnectorGuideScreen(mcpUrl: url),
-            ),
-          ),
+          onTap: () => _openGuide(url),
         ),
       ],
     );
+  }
+
+  /// Lädt nach der Rückkehr neu, damit ein gerade verbundener Assistent
+  /// sofort in der Liste steht.
+  Future<void> _openGuide(String url) async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => ConnectorGuideScreen(mcpUrl: url),
+      ),
+    );
+    if (mounted) await _refresh();
   }
 
   Widget _section() {
@@ -228,7 +240,7 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
       children: [
         GainerListRow(
           title: 'Kein Assistent verbunden',
-          subtitle: 'Verbinde ChatGPT oder Claude mit der Adresse unten.',
+          subtitle: 'Verbinde ChatGPT oder Claude über die Anleitung.',
           leadingIcon: CupertinoIcons.sparkles,
         ),
       ],

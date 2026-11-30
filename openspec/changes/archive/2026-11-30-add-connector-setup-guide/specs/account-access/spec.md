@@ -27,4 +27,4 @@ Die App SHALL im Profil neben den Passkeys den Screen „Verbundene Apps“ anbi
 #### Scenario: Offline
 - **GIVEN** das Gerät hat keine Verbindung zum Server
 - **WHEN** der Nutzer „Verbundene Apps“ öffnet
-- **THEN** sieht er den Hinweis, dass verbundene Apps nur mit Verbindung verwaltet werden, und „Erneut versuchen“
+- **THEN** sieht er den Hinweis, dass verbundene Apps nur mit Verbindung verwaltet werden, und „Erneut versuchen“, aber weder MCP-Adresse noch Anleitung, weil sich ohne Verbindung kein Assistent freigeben lässt
