@@ -11,6 +11,10 @@ namespace Gainer.IntegrationTests;
 /// One PostgreSQL server for the whole test run. Every test gets its own database, so tests stay isolated from each
 /// other and run in parallel. Migrated databases are copies of a template that is migrated once per run.
 /// </summary>
+/// <remarks>
+/// The server is not stopped by the tests. Testcontainers' resource reaper removes it as soon as the test process
+/// ends, also after a crash or a cancelled run; stopping it here would add about 11 s for deleting all copies.
+/// </remarks>
 internal static class PostgreSqlTestFixture
 {
     private const string TemplateDatabase = "gainer_template";
@@ -39,15 +43,6 @@ internal static class PostgreSqlTestFixture
         Guid userId,
         params IInterceptor[] interceptors) =>
         CreateContextWithInterceptors(connectionString, new FixtureUserContext(userId), interceptors);
-
-    /// <summary>Stops the server at the end of the run, if a test started it.</summary>
-    public static async Task StopAsync()
-    {
-        if (Server.IsValueCreated)
-        {
-            await (await Server.Value).DisposeAsync();
-        }
-    }
 
     private static AppDbContext CreateContextWithInterceptors(
         string connectionString,
