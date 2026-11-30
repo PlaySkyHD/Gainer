@@ -1012,8 +1012,34 @@ class NutritionRepository {
   /// Version von heute. Alte, noch nicht begonnene Planungen entfallen.
   /// Bearbeitet der Nutzer ein berechnetes Ziel von heute, wird es manuell:
   /// Herkunft „Manual“, ohne Rechner-Version, Begründung, Körperziel und
-  /// Herleitung.
+  /// Herleitung. Sichert er ein berechnetes Ziel ohne geänderte Werte, bleibt
+  /// es berechnet, und es wird nichts geschrieben.
   Future<void> saveTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+  }) async {
+    final current = await currentTargets();
+    if (current != null &&
+        current.isCalculated &&
+        current.hasSameTargets(
+          training: training,
+          restDay: restDay,
+          saltGrams: saltGrams,
+          fiberGrams: fiberGrams,
+        )) {
+      return;
+    }
+    await _saveManualTargets(
+      training: training,
+      restDay: restDay,
+      saltGrams: saltGrams,
+      fiberGrams: fiberGrams,
+    );
+  }
+
+  Future<void> _saveManualTargets({
     required NutritionDayTarget training,
     required NutritionDayTarget? restDay,
     required double? saltGrams,

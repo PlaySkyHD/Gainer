@@ -250,6 +250,77 @@ public sealed class SmartNutritionDomainTests
         Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
     }
 
+    /// <summary>
+    /// The same limits as in the app, which counts utf8.encode(jsonEncode(derivation)); see nutrition_test.dart.
+    /// {"x":"…"} has 8 bytes around the text, so the text may take 8184 bytes.
+    /// </summary>
+    [TestMethod]
+    [DataRow("\U0001F600", 2046, DisplayName = "Emoji: 4 bytes")]
+    [DataRow("ä", 4092, DisplayName = "Umlaut: 2 bytes")]
+    [DataRow("\x2028", 2728, DisplayName = "Line separator: 3 bytes")]
+    [DataRow("\x00a0", 4092, DisplayName = "No-break space: 2 bytes")]
+    [DataRow("\u007f", 8184, DisplayName = "Delete: 1 byte")]
+    [DataRow("\"", 4092, DisplayName = "Quote: 2 bytes")]
+    [DataRow("\\", 4092, DisplayName = "Backslash: 2 bytes")]
+    [DataRow("\b", 4092, DisplayName = "Backspace: 2 bytes")]
+    [DataRow("\t", 4092, DisplayName = "Tab: 2 bytes")]
+    [DataRow("\n", 4092, DisplayName = "Line feed: 2 bytes")]
+    [DataRow("\f", 4092, DisplayName = "Form feed: 2 bytes")]
+    [DataRow("\r", 4092, DisplayName = "Carriage return: 2 bytes")]
+    [DataRow("\u0001", 1364, DisplayName = "Other control character: 6 bytes")]
+    public void DerivationSizeCountsCharactersLikeDartsJsonEncode(string unit, int fitting)
+    {
+        string text = string.Concat(Enumerable.Repeat(unit, fitting));
+
+        Assert.IsNotNull(CreateTarget(Calculated(JsonSerializer.SerializeToElement(new { x = text }))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(JsonSerializer.SerializeToElement(new { x = text + unit }))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
+    [TestMethod]
+    public void DerivationSizeCountsKeysStructureAndTheRawTextOfNumbers()
+    {
+        // Escaped and literal spelling of the same emoji count the same: the unescaped value counts.
+        // Built from parts, so the source cannot silently turn into the literal character.
+        const string escapedEmoji = @"\" + "uD83D" + @"\" + "uDE00";
+        AssertDerivationLimit(filler => $$"""{"x":"{{string.Concat(Enumerable.Repeat(escapedEmoji, 2045))}}{{filler}}"}""", 4);
+
+        // Nesting, separators and literals: 35 bytes around the filler, whitespace does not count.
+        AssertDerivationLimit(filler => $$"""{ "a" : [ 1 , true , false , null , {} ] , "x" : "{{filler}}" }""", 8157);
+
+        // A number counts with the text the client sent.
+        AssertDerivationLimit(filler => $$"""{"n":1e-7,"x":"{{filler}}"}""", 8175);
+        AssertDerivationLimit(filler => $$"""{"n":0.0000001,"x":"{{filler}}"}""", 8170);
+
+        // Keys count like strings: {"😀…":1} has 6 bytes around the key.
+        AssertDerivationLimit(filler => $$"""{"{{string.Concat(Enumerable.Repeat("\U0001F600", 2046))}}{{filler}}":1}""", 2);
+    }
+
+    [TestMethod]
+    public void RestoreAcceptsAStoredDerivationThatIsLargerThanTheWriteLimit()
+    {
+        // jsonb rewrites 1e-7 as 0.0000001, so a derivation that fitted when it was written can come back larger.
+        JsonElement reformatted = JsonSerializer.Deserialize<JsonElement>($$"""{"n":0.0000001,"x":"{{new string('a', 8175)}}"}""");
+
+        NutritionTargetVersionDraft restored = NutritionTargetVersionDraft.Restore(
+            new NutritionTargetPhase(Guid.NewGuid(), "Berechnet", NutritionGoalCategory.Cut, new DateOnly(2026, 8, 1)),
+            NutritionTargetInputMode.Grams,
+            new NutritionMacroTargets(2500m, 180m, 260m, 80m),
+            Calculated(reformatted));
+
+        Assert.IsTrue(JsonElement.DeepEquals(reformatted, restored.Derivation!.Value));
+    }
+
+    private static void AssertDerivationLimit(Func<string, string> json, int fillerLength)
+    {
+        string fitting = json(new string('a', fillerLength));
+        Assert.IsNotNull(CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(fitting))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(json(new string('a', fillerLength + 1))))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
     private static NutritionTargetVersionDraft CreateTarget(NutritionTargetOptions options) =>
         NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 260m, 80m), options);
 

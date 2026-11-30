@@ -149,11 +149,12 @@ void main() {
       'inputs': <String, Object?>{},
       'results': {'tdeeKcal': 2587},
     };
+    const goalId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     NutritionTargetVersion phase({
       String origin = NutritionTargetVersion.calculatedOrigin,
       String? algorithmVersion = 'kcal-calc-v1',
       String? reason = 'Erhaltung',
-      String? bodyGoalId = 'goal-1',
+      String? bodyGoalId = goalId,
       Map<String, Object?>? derivation = derivation,
     }) => NutritionTargetVersion(
       targetVersionId: 'phase',
@@ -191,7 +192,7 @@ void main() {
       expect(restored.isCalculated, isTrue);
       expect(restored.algorithmVersion, 'kcal-calc-v1');
       expect(restored.reason, 'Erhaltung');
-      expect(restored.bodyGoalId, 'goal-1');
+      expect(restored.bodyGoalId, goalId);
       expect(restored.derivation, derivation);
       expect(errorsOf(restored), isEmpty);
       expect(errorsOf(phase(bodyGoalId: null)), isEmpty);
@@ -251,10 +252,80 @@ void main() {
       ]);
     });
 
+    // Dieselben Grenzen wie der Server (SmartNutritionDomainTests).
+    // {"x":"…"} hat 8 Bytes um den Text, der Text darf also 8184 haben.
+    for (final (name, unit, fitting) in [
+      ('Emoji (4 Bytes)', '\u{1F600}', 2046),
+      ('Umlaut (2 Bytes)', 'ä', 4092),
+      ('Zeilentrenner U+2028 (3 Bytes)', '\u{2028}', 2728),
+      ('geschütztes Leerzeichen (2 Bytes)', '\u{a0}', 4092),
+      ('Delete (1 Byte)', '\u007f', 8184),
+      ('Anführungszeichen (2 Bytes)', '"', 4092),
+      ('Backslash (2 Bytes)', r'\', 4092),
+      ('Backspace (2 Bytes)', '\b', 4092),
+      ('Tab (2 Bytes)', '\t', 4092),
+      ('Zeilenumbruch (2 Bytes)', '\n', 4092),
+      ('Seitenvorschub (2 Bytes)', '\f', 4092),
+      ('Wagenrücklauf (2 Bytes)', '\r', 4092),
+      ('anderes Steuerzeichen (6 Bytes)', '\u0001', 1364),
+    ]) {
+      test('derivation size counts like the server: $name', () {
+        expect(errorsOf(phase(derivation: {'x': unit * fitting})), isEmpty);
+        expect(errorsOf(phase(derivation: {'x': unit * fitting + unit})).keys, [
+          'versions.0.derivation',
+        ]);
+      });
+    }
+
+    test(
+      'derivation size counts keys, structure and numbers like the server',
+      () {
+        void expectLimit(
+          Map<String, Object?> Function(String) build,
+          int length,
+        ) {
+          expect(errorsOf(phase(derivation: build('a' * length))), isEmpty);
+          expect(errorsOf(phase(derivation: build('a' * (length + 1)))).keys, [
+            'versions.0.derivation',
+          ]);
+        }
+
+        expectLimit((filler) => {'x': '\u{1F600}' * 2045 + filler}, 4);
+        expectLimit(
+          (filler) => {
+            'a': [1, true, false, null, <String, Object?>{}],
+            'x': filler,
+          },
+          8157,
+        );
+        // Dart schreibt 0.0000001 als 1e-7; der Server zählt diesen Text.
+        expect(jsonEncode(0.0000001), '1e-7');
+        expectLimit((filler) => {'n': 1e-7, 'x': filler}, 8175);
+        expectLimit((filler) => {'\u{1F600}' * 2046 + filler: 1}, 2);
+      },
+    );
+
+    test('a calculated body goal must be a non-empty UUID', () {
+      expect(errorsOf(phase(bodyGoalId: goalId.toUpperCase())), isEmpty);
+      for (final invalid in [
+        '',
+        ' ',
+        'goal-1',
+        '00000000-0000-0000-0000-000000000000',
+        '$goalId ',
+        '$goalId\n',
+        goalId.replaceAll('-', ''),
+      ]) {
+        expect(errorsOf(phase(bodyGoalId: invalid)).keys, [
+          'versions.0.bodyGoalId',
+        ], reason: invalid);
+      }
+    });
+
     test('copies keep the calculation unless they become manual', () {
       final ended = phase().copyWith(effectiveUntil: '2026-10-31');
       expect(ended.isCalculated, isTrue);
-      expect(ended.bodyGoalId, 'goal-1');
+      expect(ended.bodyGoalId, goalId);
       expect(ended.derivation, derivation);
 
       final edited = phase().copyWith(asManual: true);

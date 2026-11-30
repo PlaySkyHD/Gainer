@@ -692,6 +692,20 @@ class NutritionTargetVersion {
     fatPercent: fatPercent,
   );
 
+  /// Sind das die Werte dieses Ziels? Verglichen wird, wie der Editor sie
+  /// zeigt: mit zwei Nachkommastellen, bei Prozenteingabe ohne die daraus
+  /// berechneten Gramm.
+  bool hasSameTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+  }) =>
+      training._enteredValues == trainingDay._enteredValues &&
+      restDay?._enteredValues == this.restDay?._enteredValues &&
+      _entered(saltGrams) == _entered(this.saltGrams) &&
+      _entered(fiberGrams) == _entered(this.fiberGrams);
+
   /// Kopie mit geänderten Werten. Herkunft und Herleitung bleiben erhalten;
   /// [asManual] macht die Kopie zu einem manuellen Ziel ohne Rechner-Angaben.
   NutritionTargetVersion copyWith({
@@ -828,6 +842,19 @@ class NutritionDayTarget {
   double get macroEnergyKilocalories =>
       proteinGrams * 4 + carbohydrateGrams * 4 + fatGrams * 9;
 
+  /// Was der Nutzer eingibt, in der Genauigkeit des Editors.
+  (NutritionTargetInputMode, String?, String?, String?, String?)
+  get _enteredValues {
+    final percent = inputMode == NutritionTargetInputMode.percent;
+    return (
+      inputMode,
+      _entered(kilocalories),
+      _entered(percent ? proteinPercent : proteinGrams),
+      _entered(percent ? carbohydratePercent : carbohydrateGrams),
+      _entered(percent ? fatPercent : fatGrams),
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'inputMode': _title(inputMode.name),
     'kilocalories': kilocalories,
@@ -839,6 +866,9 @@ class NutritionDayTarget {
     'fatPercent': fatPercent,
   };
 }
+
+/// Ein Zielwert mit zwei Nachkommastellen, wie der Ziel-Editor ihn zeigt.
+String? _entered(double? value) => value?.toStringAsFixed(2);
 
 class NutritionTargetSchedule {
   NutritionTargetSchedule({required List<NutritionTargetVersion> versions})
@@ -1091,6 +1121,15 @@ void _validateManualTarget(
   }
 }
 
+/// Eine UUID in der Schreibweise, die der Server als `Guid` liest.
+final _guidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$',
+);
+const _emptyGuid = '00000000-0000-0000-0000-000000000000';
+
+bool _isBodyGoalId(String value) =>
+    value != _emptyGuid && _guidPattern.hasMatch(value);
+
 /// Berechnete Ziele brauchen Rechner-Version, Begründung und Herleitung; das
 /// Körperziel ist optional.
 void _validateCalculatedTarget(
@@ -1098,6 +1137,9 @@ void _validateCalculatedTarget(
   String prefix,
   Map<String, String> errors,
 ) {
+  if (target.bodyGoalId case final id? when !_isBodyGoalId(id)) {
+    errors['$prefix.bodyGoalId'] = 'Das Körperziel ist ungültig.';
+  }
   final algorithm = target.algorithmVersion?.trim() ?? '';
   if (algorithm.isEmpty || algorithm.length > 80) {
     errors['$prefix.algorithmVersion'] = 'Berechnete Ziele brauchen eine Rechner-Version mit höchstens 80 Zeichen.';

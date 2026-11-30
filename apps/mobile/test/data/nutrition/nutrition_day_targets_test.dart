@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -11,6 +13,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 const accountId = '00000000-0000-4000-8000-000000000001';
 String testId(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
+const _goalId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const _training = NutritionDayTarget(
   inputMode: NutritionTargetInputMode.grams,
@@ -85,7 +88,7 @@ void main() {
         'inputs': <String, Object?>{},
         'results': {'tdeeKcal': 2587},
       },
-      bodyGoalId: 'goal-1',
+      bodyGoalId: _goalId,
       category: NutritionTargetCategory.cut,
     );
 
@@ -119,7 +122,7 @@ void main() {
       expect(calculated.category, NutritionTargetCategory.cut);
       expect(calculated.algorithmVersion, 'kcal-calc-v1');
       expect(calculated.reason, '500 kcal unter dem Bedarf für dein Ziel');
-      expect(calculated.bodyGoalId, 'goal-1');
+      expect(calculated.bodyGoalId, _goalId);
       expect(calculated.derivation, calculation.derivation);
       expect(calculated.restDay?.kilocalories, 2200);
       final outbox = await repository.store.readOutbox(
@@ -198,7 +201,7 @@ void main() {
       now = DateTime(2026, 10, 25, 9);
       await repository.saveTargets(
         training: _training,
-        restDay: null,
+        restDay: _rest,
         saltGrams: null,
         fiberGrams: null,
       );
@@ -208,6 +211,116 @@ void main() {
       expect(saved.first.derivation, calculation.derivation);
       expect(saved.last.origin, 'Manual');
     });
+
+    Future<String> waitingBody() async => jsonEncode(
+      (await repository.store.readOutbox(
+        aggregateType: 'nutrition-target-schedule',
+      )).last.body,
+    );
+
+    test(
+      'saving the same values keeps it calculated, writing nothing',
+      () async {
+        await repository.saveCalculatedTargets(
+          training: _training,
+          restDay: _rest,
+          saltGrams: 5,
+          fiberGrams: null,
+          calculation: calculation,
+        );
+        final before = await waitingBody();
+        // Am selben und an einem späteren Tag.
+        for (final day in [22, 25]) {
+          now = DateTime(2026, 10, day, 11);
+          await repository.saveTargets(
+            training: _training,
+            restDay: _rest,
+            saltGrams: 5,
+            fiberGrams: null,
+          );
+          final saved = (await versions()).single;
+          expect(saved.isCalculated, isTrue, reason: 'day $day');
+          expect(saved.reason, calculation.reason);
+          expect(saved.bodyGoalId, _goalId);
+          expect(saved.derivation, calculation.derivation);
+          expect(await waitingBody(), before, reason: 'day $day');
+        }
+      },
+    );
+
+    test('values count as the editor shows them', () async {
+      // Zwei Nachkommastellen; bei Prozenteingabe folgen die Gramm daraus.
+      await repository.saveCalculatedTargets(
+        training: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.percent,
+          kilocalories: 2087.504,
+          proteinGrams: 156.56,
+          carbohydrateGrams: 234.84,
+          fatGrams: 57.99,
+          proteinPercent: 30,
+          carbohydratePercent: 45,
+          fatPercent: 25,
+        ),
+        restDay: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 2000,
+          proteinGrams: 163.333,
+          carbohydrateGrams: 190,
+          fatGrams: 60,
+        ),
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      await repository.saveTargets(
+        training: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.percent,
+          kilocalories: 2087.5,
+          proteinGrams: 156.57,
+          carbohydrateGrams: 234.84,
+          fatGrams: 57.99,
+          proteinPercent: 30,
+          carbohydratePercent: 45,
+          fatPercent: 25,
+        ),
+        restDay: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 2000,
+          proteinGrams: 163.33,
+          carbohydrateGrams: 190,
+          fatGrams: 60,
+        ),
+        saltGrams: null,
+        fiberGrams: null,
+      );
+      expect((await versions()).single.isCalculated, isTrue);
+    });
+
+    for (final (change, training, rest, salt, fiber) in [
+      ('the training day', _rest, _rest, 5.0, 30.0),
+      ('the rest day', _training, _training, 5.0, 30.0),
+      ('removing the rest day', _training, null, 5.0, 30.0),
+      ('salt', _training, _rest, 4.0, 30.0),
+      ('removing salt', _training, _rest, null, 30.0),
+      ('fiber', _training, _rest, 5.0, 35.0),
+    ]) {
+      test('changing $change makes it manual', () async {
+        await repository.saveCalculatedTargets(
+          training: _training,
+          restDay: _rest,
+          saltGrams: 5,
+          fiberGrams: 30,
+          calculation: calculation,
+        );
+        await repository.saveTargets(
+          training: training,
+          restDay: rest,
+          saltGrams: salt,
+          fiberGrams: fiber,
+        );
+        expect((await versions()).single.origin, 'Manual');
+      });
+    }
   });
 
   group('saveTargets', () {

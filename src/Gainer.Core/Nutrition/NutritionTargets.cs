@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.Mutations;
@@ -144,8 +142,6 @@ public sealed record NutritionTargetVersionDraft(
     /// <summary>Derivation of a calculated target as an opaque JSON object; always null for manual targets.</summary>
     public JsonElement? Derivation { get; init; }
 
-    private static readonly JsonWriterOptions CompactJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     public static NutritionTargetVersionDraft Create(
         Guid targetVersionId,
         DateOnly effectiveFrom,
@@ -164,7 +160,7 @@ public sealed record NutritionTargetVersionDraft(
             phase,
             NutritionTargetInputMode.Grams,
             macros with { ProteinPercent = null, CarbohydratePercent = null, FatPercent = null },
-            options ?? new NutritionTargetOptions());
+            options ?? new NutritionTargetOptions()).EnsureDerivationFits();
 
     public static NutritionTargetVersionDraft CreateInPercent(
         NutritionTargetPhase phase,
@@ -187,9 +183,14 @@ public sealed record NutritionTargetVersionDraft(
                 proteinPercent,
                 carbohydratePercent,
                 fatPercent),
-            options ?? new NutritionTargetOptions());
+            options ?? new NutritionTargetOptions()).EnsureDerivationFits();
     }
 
+    /// <summary>
+    /// Rebuilds a version from stored or synced values. It leaves out the derivation size limit: jsonb reformats
+    /// stored derivations (1e-7 becomes 0.0000001), and a sync payload carries every older version along. Whoever
+    /// stores a derivation calls <see cref="EnsureDerivationFits"/>.
+    /// </summary>
     public static NutritionTargetVersionDraft Restore(
         NutritionTargetPhase phase,
         NutritionTargetInputMode inputMode,
@@ -197,6 +198,17 @@ public sealed record NutritionTargetVersionDraft(
         NutritionTargetOptions options,
         NutritionRestDayTargetDraft? restDay = null)
         => CreateCore(phase, inputMode, macros, options, restDay);
+
+    /// <summary>The write rule for the derivation size; returns this draft when it fits.</summary>
+    public NutritionTargetVersionDraft EnsureDerivationFits()
+    {
+        if (Derivation is { } derivation && CompactJsonSize.Of(derivation) > NutritionLimits.MaxTargetDerivationBytes)
+            throw new NutritionValidationException(new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [nameof(Derivation)] = $"The derivation cannot exceed {NutritionLimits.MaxTargetDerivationBytes} bytes.",
+            });
+        return this;
+    }
 
     private static NutritionTargetVersionDraft CreateCore(
         NutritionTargetPhase phase,
@@ -279,24 +291,8 @@ public sealed record NutritionTargetVersionDraft(
         if (metadata.Reason is null or { Length: > NutritionLimits.MaxTargetReasonLength })
             errors[nameof(Reason)] = $"Calculated targets require a reason of 1 to {NutritionLimits.MaxTargetReasonLength} characters.";
         if (metadata.BodyGoalId == Guid.Empty) errors[nameof(BodyGoalId)] = "BodyGoalId cannot be empty.";
-        if (metadata.Derivation is not { ValueKind: JsonValueKind.Object } derivation)
+        if (metadata.Derivation is not { ValueKind: JsonValueKind.Object })
             errors[nameof(Derivation)] = "Calculated targets require the derivation as a JSON object.";
-        else if (CompactByteCount(derivation) > NutritionLimits.MaxTargetDerivationBytes)
-            errors[nameof(Derivation)] = $"The derivation cannot exceed {NutritionLimits.MaxTargetDerivationBytes} bytes.";
-    }
-
-    /// <summary>
-    /// Size of the element as compact UTF-8 JSON without escaped non-ASCII letters, as the app measures it.
-    /// Independent of whitespace, so a stored derivation that jsonb reformats still passes on every read.
-    /// </summary>
-    private static long CompactByteCount(JsonElement element)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer, CompactJson))
-        {
-            element.WriteTo(writer);
-        }
-        return buffer.WrittenCount;
     }
 
     internal static void ValidateMacroDistribution(
