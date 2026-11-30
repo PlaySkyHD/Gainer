@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_preferences.dart';
@@ -61,6 +63,8 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
       return;
     }
     if (!mounted) return;
+    // Die Aufzeichnung läuft: spürbar bestätigen.
+    unawaited(GainerHaptics.confirm());
     setState(() {
       _starting = false;
       _started = true;
@@ -144,31 +148,30 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                 ),
                 if (missingZones) ...[
                   const SizedBox(height: GainerSpacing.xs),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  GainerPressable(
+                    key: const ValueKey('cardio-offer-missing-zones'),
+                    effect: GainerPressEffect.dim,
+                    semanticHint: 'Öffnet die Cardio-Einstellungen',
                     onTap: () => openCardioSettings(
                       context,
                       preferences: _preferences,
                       feature: widget.feature,
                     ),
-                    child: Text(
-                      'Diese Vorlage braucht Pulszonen. Gib Maximalpuls oder '
-                      'Alter in den Cardio-Einstellungen an.',
-                      key: const ValueKey('cardio-offer-missing-zones'),
-                      style: GainerTypography.label.copyWith(
-                        color: colors.accent,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Diese Vorlage braucht Pulszonen. Gib Maximalpuls oder '
+                        'Alter in den Cardio-Einstellungen an.',
+                        style: GainerTypography.label.copyWith(
+                          color: colors.accent,
+                        ),
                       ),
                     ),
                   ),
                 ],
                 if (_error case final error?) ...[
                   const SizedBox(height: GainerSpacing.xs),
-                  Text(
-                    error,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
+                  GainerErrorText(error),
                 ],
                 const SizedBox(height: GainerSpacing.s),
                 GainerPillButton(

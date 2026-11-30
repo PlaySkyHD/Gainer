@@ -223,54 +223,54 @@ class _DayCell extends StatelessWidget {
       calendarDayLabel(day),
       for (final marker in markers) marker.label,
     ].join(', ');
-    return Semantics(
+    return GainerPressable(
       key: ValueKey('calendar-day-${day.toIso()}'),
-      button: true,
       selected: isSelected,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: diameter,
-                height: diameter,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _fillColor(colors),
-                ),
-                child: Text(
-                  '${day.day}',
-                  maxLines: 1,
-                  style: GainerTypography.body.copyWith(
-                    color: isSelected && !isToday
-                        ? colors.background
-                        : textColor,
-                    fontWeight: _weight,
-                  ),
+      semanticLabel: label,
+      effect: GainerPressEffect.dim,
+      // Die Spalte bestimmt die Breite; bei sieben Spalten ist sie ab 375 pt
+      // Bildschirmbreite mindestens 44 pt, die Höhe ebenso.
+      minSize: 0,
+      onTap: () {
+        GainerHaptics.selection();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: diameter,
+              height: diameter,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _fillColor(colors),
+              ),
+              child: Text(
+                '${day.day}',
+                maxLines: 1,
+                style: GainerTypography.body.copyWith(
+                  color: isSelected && !isToday ? colors.background : textColor,
+                  fontWeight: _weight,
                 ),
               ),
-              const SizedBox(height: 3),
-              SizedBox(
-                height: _dotSize,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < markers.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 2),
-                      CalendarMarkerDot(marker: markers[i]),
-                    ],
+            ),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: _dotSize,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < markers.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 2),
+                    CalendarMarkerDot(marker: markers[i]),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

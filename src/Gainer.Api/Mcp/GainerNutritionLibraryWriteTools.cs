@@ -40,10 +40,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        NutritionDayTemplateSnapshot? existing = templateId is { } id
-            ? (await templates.ListAsync(cancellationToken)).FirstOrDefault(item => item.TemplateId == id)
-                ?? throw new McpException("No day template with this ID.")
-            : null;
+        NutritionDayTemplateSnapshot? existing = await FindTemplateAsync(templateId, cancellationToken);
         if (existing is null && (string.IsNullOrWhiteSpace(name) || fromDate is null))
         {
             throw new McpException("A new template needs name and fromDate.");
@@ -52,40 +49,60 @@ public sealed class GainerNutritionLibraryWriteTools(
         DateOnly? source = fromDate is null ? null : McpWrites.Day(timeProvider, fromDate);
         NutritionDayKind? kind = dayKind is null ? existing?.DayKind : ParseKind(dayKind);
         string finalName = string.IsNullOrWhiteSpace(name) ? existing!.Name : name.Trim();
-        if (existing is not null)
+        if (existing is not null &&
+            confirmations.Check<DayTemplateResult>(
+                request,
+                UserId(),
+                string.Join('|', existing.TemplateId, existing.Version, finalName, kind, source),
+                TemplateQuestion(existing, finalName, kind, source),
+                confirmationToken) is { } pending)
         {
-            string question = $"Tagesvorlage „{existing.Name}“ ändern" +
-                (finalName != existing.Name ? $" (neuer Name „{finalName}“)" : string.Empty) +
-                (kind != existing.DayKind ? $" (Tagesart {KindText(existing.DayKind)} → {KindText(kind)})" : string.Empty) +
-                (source is { } day ? $" und durch die Einträge vom {McpWrites.Date(day)} ersetzen" : string.Empty) + "?";
-            string operation = string.Join('|', existing.TemplateId, existing.Version, finalName, kind, source);
-            if (confirmations.Check<DayTemplateResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
-            {
-                return pending;
-            }
+            return pending;
         }
 
         return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
         {
-            IReadOnlyList<NutritionEntryInput> entries = source is { } day
-                ? GainerNutritionWriteTools.Inputs(await nutrition.GetDayAsync(day, token)
-                    ?? throw new McpException("Nothing is logged on fromDate."))
-                : existing!.Entries.Select(entry => GainerNutritionWriteTools.Input(
-                    entry.EntryId, entry.Meal, entry.Position, GainerNutritionWriteTools.Amount(entry))).ToList();
-            if (source is not null)
-            {
-                // A template gets its own entry IDs; the day keeps its entries.
-                entries = entries.Select(entry => NutritionEntryInput.Create(Guid.NewGuid(), entry.Meal, entry.Position,
-                    entry.ProductName, entry.AmountGrams, entry.Per100Grams,
-                    new NutritionItemDetails(entry.Brand, entry.Source, entry.Portion))).ToList();
-            }
-
+            IReadOnlyList<NutritionEntryInput> entries = await TemplateEntriesAsync(source, existing, token);
             NutritionDayTemplateSnapshot saved = await session.SaveNutritionDayTemplateAsync(
                 existing?.TemplateId ?? Guid.NewGuid(), existing?.Version ?? 0, finalName, kind, entries, token);
             return new WriteResult<DayTemplateResult>(WriteStatus.Done, $"Tagesvorlage „{saved.Name}“ gespeichert.",
                 Result: new DayTemplateResult(saved.TemplateId, saved.Name, saved.DayKind, saved.Totals,
                     saved.Entries.Select(GainerNutritionTools.Entry).ToList()));
         }, cancellationToken));
+    }
+
+    private async Task<NutritionDayTemplateSnapshot?> FindTemplateAsync(Guid? templateId, CancellationToken cancellationToken) =>
+        templateId is { } id
+            ? (await templates.ListAsync(cancellationToken)).FirstOrDefault(item => item.TemplateId == id)
+                ?? throw new McpException("No day template with this ID.")
+            : null;
+
+    private static string TemplateQuestion(
+        NutritionDayTemplateSnapshot existing,
+        string finalName,
+        NutritionDayKind? kind,
+        DateOnly? source) =>
+        $"Tagesvorlage „{existing.Name}“ ändern" +
+        (finalName != existing.Name ? $" (neuer Name „{finalName}“)" : string.Empty) +
+        (kind != existing.DayKind ? $" (Tagesart {KindText(existing.DayKind)} → {KindText(kind)})" : string.Empty) +
+        (source is { } day ? $" und durch die Einträge vom {McpWrites.Date(day)} ersetzen" : string.Empty) + "?";
+
+    /// <summary>The entries of the logged day with new IDs (the day keeps its own), or the template's current entries.</summary>
+    private async Task<IReadOnlyList<NutritionEntryInput>> TemplateEntriesAsync(
+        DateOnly? source,
+        NutritionDayTemplateSnapshot? existing,
+        CancellationToken cancellationToken)
+    {
+        if (source is not { } day)
+        {
+            return existing!.Entries.Select(entry => GainerNutritionWriteTools.Input(
+                entry.EntryId, entry.Meal, entry.Position, GainerNutritionWriteTools.Amount(entry))).ToList();
+        }
+
+        NutritionDaySnapshot logged = await nutrition.GetDayAsync(day, cancellationToken)
+            ?? throw new McpException("Nothing is logged on fromDate.");
+        return logged.Entries.Select(entry => GainerNutritionWriteTools.Input(
+            Guid.NewGuid(), entry.Meal, entry.Position, GainerNutritionWriteTools.Amount(entry))).ToList();
     }
 
     [McpServerTool(Name = "delete_day_template", Title = "Tagesvorlage löschen", ReadOnly = false, Destructive = true,
@@ -225,37 +242,21 @@ public sealed class GainerNutritionLibraryWriteTools(
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        DateOnly from = effectiveFrom ?? McpDates.Today(timeProvider);
-        DateOnly today = McpDates.Today(timeProvider);
-        if (from < today || from > today.AddDays(McpWrites.MaximumDaysAhead))
-        {
-            throw new McpException($"effectiveFrom must lie between today and {McpWrites.MaximumDaysAhead} days ahead.");
-        }
-
-        decimal?[] rest = [restKcal, restProtein, restCarbs, restFat];
-        if (rest.Any(value => value is not null) && rest.Any(value => value is null))
-        {
-            throw new McpException("Give all four rest-day values or none.");
-        }
-
+        var target = new TargetRequest(
+            TargetStart(effectiveFrom),
+            new NutritionMacroTargets(kcal, protein, carbs, fat),
+            RestTargets(restKcal, restProtein, restCarbs, restFat),
+            fiber,
+            salt,
+            string.IsNullOrWhiteSpace(name) ? "Ziel" : name.Trim(),
+            category);
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
-        string restText = restKcal is null ? string.Empty
-            : $"; Ruhetag {McpWrites.Number(restKcal.Value)} kcal, Eiweiß {McpWrites.Number(restProtein!.Value)} g, " +
-              $"Kohlenhydrate {McpWrites.Number(restCarbs!.Value)} g, Fett {McpWrites.Number(restFat!.Value)} g";
-        string[] replaced = (schedule?.Versions ?? [])
-            .Where(item => item.EffectiveFrom >= from)
-            .OrderBy(item => item.EffectiveFrom)
-            .Select(item => $"„{item.Name}“ ab {McpWrites.Date(item.EffectiveFrom)}")
-            .ToArray();
-        string replacedText = replaced.Length == 0
-            ? string.Empty
-            : $" Dabei entfallen die geplanten Ziele {string.Join(", ", replaced)}.";
-        string question = $"Ernährungsziel ab {McpWrites.Date(from)}: {McpWrites.Number(kcal)} kcal, Eiweiß " +
-            $"{McpWrites.Number(protein)} g, Kohlenhydrate {McpWrites.Number(carbs)} g, Fett {McpWrites.Number(fat)} g{restText}. " +
-            $"Das bisherige Ziel endet am Vortag.{replacedText} Übernehmen?";
-        string operation = string.Join('|', schedule?.Version, from, kcal, protein, carbs, fat, fiber, salt, restKcal,
-            restProtein, restCarbs, restFat, name, category);
-        if (confirmations.Check<NutritionTargetsResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
+        if (confirmations.Check<NutritionTargetsResult>(
+            request,
+            UserId(),
+            string.Join('|', schedule?.Version, target),
+            TargetQuestion(target, schedule),
+            confirmationToken) is { } pending)
         {
             return pending;
         }
@@ -268,37 +269,88 @@ public sealed class GainerNutritionLibraryWriteTools(
                 throw new McpException("The targets changed since the confirmation; call again without the token.");
             }
 
-            NutritionTargetVersionDraft version = NutritionTargetVersionDraft.CreateInGrams(
-                new NutritionTargetPhase(Guid.NewGuid(), string.IsNullOrWhiteSpace(name) ? "Ziel" : name.Trim(), category, from),
-                new NutritionMacroTargets(kcal, protein, carbs, fat),
-                new NutritionTargetOptions(SaltGrams: salt, FiberGrams: fiber));
-            if (restKcal is { } restKilocalories)
-            {
-                version = version with
-                {
-                    RestDay = NutritionRestDayTargetDraft.Create(
-                        NutritionTargetInputMode.Grams,
-                        new NutritionMacroTargets(restKilocalories, restProtein!.Value, restCarbs!.Value, restFat!.Value)),
-                };
-            }
-
-            List<NutritionTargetVersionDraft> versions = (current?.Versions ?? [])
-                .Where(item => item.EffectiveFrom < from)
-                .Select(item => item.EffectiveUntil is null || item.EffectiveUntil >= from
-                    ? item with { EffectiveUntil = from.AddDays(-1) }
-                    : item)
-                .Append(version)
-                .ToList();
             NutritionTargetScheduleSnapshot saved = await session.SaveNutritionTargetScheduleAsync(
                 current?.NutritionTargetScheduleId ?? Guid.NewGuid(),
                 current?.Version ?? 0,
-                NutritionTargetScheduleDraft.Create(versions),
+                NutritionTargetScheduleDraft.Create(Versions(current, NewVersion(target), target.From)),
                 token);
-            return new WriteResult<NutritionTargetsResult>(WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(from)} gesetzt.",
+            return new WriteResult<NutritionTargetsResult>(WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(target.From)} gesetzt.",
                 Result: new NutritionTargetsResult(saved.Versions.OrderBy(item => item.EffectiveFrom)
                     .Select(GainerNutritionTools.Target).ToList()));
         }, cancellationToken));
     }
+
+    /// <summary>The first day of a new target: today up to 7 days ahead, default today.</summary>
+    private DateOnly TargetStart(DateOnly? effectiveFrom)
+    {
+        DateOnly today = McpDates.Today(timeProvider);
+        DateOnly from = effectiveFrom ?? today;
+        return from >= today && from <= today.AddDays(McpWrites.MaximumDaysAhead)
+            ? from
+            : throw new McpException($"effectiveFrom must lie between today and {McpWrites.MaximumDaysAhead} days ahead.");
+    }
+
+    /// <summary>The rest-day target needs all four values or none.</summary>
+    private static NutritionMacroTargets? RestTargets(decimal? kcal, decimal? protein, decimal? carbs, decimal? fat) =>
+        (kcal, protein, carbs, fat) switch
+        {
+            (null, null, null, null) => null,
+            ({ } k, { } p, { } c, { } f) => new NutritionMacroTargets(k, p, c, f),
+            _ => throw new McpException("Give all four rest-day values or none."),
+        };
+
+    private static string TargetQuestion(TargetRequest target, NutritionTargetScheduleSnapshot? schedule)
+    {
+        string restText = target.Rest is { } rest ? $"; Ruhetag {MacroText(rest)}" : string.Empty;
+        string[] replaced = (schedule?.Versions ?? [])
+            .Where(item => item.EffectiveFrom >= target.From)
+            .OrderBy(item => item.EffectiveFrom)
+            .Select(item => $"„{item.Name}“ ab {McpWrites.Date(item.EffectiveFrom)}")
+            .ToArray();
+        string replacedText = replaced.Length == 0
+            ? string.Empty
+            : $" Dabei entfallen die geplanten Ziele {string.Join(", ", replaced)}.";
+        return $"Ernährungsziel ab {McpWrites.Date(target.From)}: {MacroText(target.Macros)}{restText}. " +
+            $"Das bisherige Ziel endet am Vortag.{replacedText} Übernehmen?";
+    }
+
+    private static string MacroText(NutritionMacroTargets macros) =>
+        $"{McpWrites.Number(macros.Kilocalories)} kcal, Eiweiß {McpWrites.Number(macros.ProteinGrams)} g, " +
+        $"Kohlenhydrate {McpWrites.Number(macros.CarbohydrateGrams)} g, Fett {McpWrites.Number(macros.FatGrams)} g";
+
+    private static NutritionTargetVersionDraft NewVersion(TargetRequest target)
+    {
+        NutritionTargetVersionDraft version = NutritionTargetVersionDraft.CreateInGrams(
+            new NutritionTargetPhase(Guid.NewGuid(), target.Name, target.Category, target.From),
+            target.Macros,
+            new NutritionTargetOptions(SaltGrams: target.Salt, FiberGrams: target.Fiber));
+        return target.Rest is { } rest
+            ? version with { RestDay = NutritionRestDayTargetDraft.Create(NutritionTargetInputMode.Grams, rest) }
+            : version;
+    }
+
+    /// <summary>Earlier versions stay and end the day before; versions from that day on are replaced.</summary>
+    private static List<NutritionTargetVersionDraft> Versions(
+        NutritionTargetScheduleSnapshot? current,
+        NutritionTargetVersionDraft version,
+        DateOnly from) =>
+        (current?.Versions ?? [])
+            .Where(item => item.EffectiveFrom < from)
+            .Select(item => item.EffectiveUntil is null || item.EffectiveUntil >= from
+                ? item with { EffectiveUntil = from.AddDays(-1) }
+                : item)
+            .Append(version)
+            .ToList();
+
+    /// <summary>A requested target; its text form binds the confirmation.</summary>
+    private sealed record TargetRequest(
+        DateOnly From,
+        NutritionMacroTargets Macros,
+        NutritionMacroTargets? Rest,
+        decimal? Fiber,
+        decimal? Salt,
+        string Name,
+        NutritionGoalCategory Category);
 
     private async Task<IReadOnlyList<FoodAmount>?> ComponentsAsync(
         IReadOnlyList<SavedMealComponentInput>? components,

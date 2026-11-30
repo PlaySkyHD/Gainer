@@ -89,6 +89,9 @@ jobs:
         # e2/e3 S6960: splitting the controllers would change tags in the published OpenAPI contract.
         # e4 S6932: the check rejects a second uploaded image; IFormFile binding alone cannot count files.
         # e5 S1144: EF sets UserId through the private setter; without it the property is no longer mapped by convention.
+        # e6 S107: MCP tool parameters are the tool's input schema; assistants fill flat, described parameters more
+        #    reliably than one nested object, and the tool classes take their query and write services by injection.
+        # e7 S107: the OAuth authorize endpoint binds the query parameters RFC 6749 and RFC 8707 define.
         run: >
           dotnet sonarscanner begin
           /k:"playskyhd_gainer_backend"
@@ -98,7 +101,7 @@ jobs:
           /d:sonar.test.exclusions="apps/**"
           /d:sonar.coverage.exclusions="scripts/**,src/Gainer.Api/Connectors/*.js"
           /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml"
-          /d:sonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5
+          /d:sonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5,e6,e7
           /d:sonar.issue.ignore.multicriteria.e1.ruleKey=csharpsquid:S6667
           /d:sonar.issue.ignore.multicriteria.e1.resourceKey=src/Gainer.Infrastructure/Persistence/SyncMutationProcessor.cs
           /d:sonar.issue.ignore.multicriteria.e2.ruleKey=csharpsquid:S6960
@@ -109,6 +112,10 @@ jobs:
           /d:sonar.issue.ignore.multicriteria.e4.resourceKey=src/Gainer.Api/Controllers/NutritionController.cs
           /d:sonar.issue.ignore.multicriteria.e5.ruleKey=csharpsquid:S1144
           /d:sonar.issue.ignore.multicriteria.e5.resourceKey=src/Gainer.Core/Security/UserOwnedEntity.cs
+          /d:sonar.issue.ignore.multicriteria.e6.ruleKey=csharpsquid:S107
+          /d:sonar.issue.ignore.multicriteria.e6.resourceKey=src/Gainer.Api/Mcp/**
+          /d:sonar.issue.ignore.multicriteria.e7.ruleKey=csharpsquid:S107
+          /d:sonar.issue.ignore.multicriteria.e7.resourceKey=src/Gainer.Api/Controllers/OAuthController.cs
 
       - name: Build backend
         run: dotnet build Gainer.slnx --no-restore

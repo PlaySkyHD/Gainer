@@ -243,7 +243,7 @@ public sealed class GainerBodyWriteTools(
         }, cancellationToken));
 
     private async Task<WaterIntakeDaySnapshot?> WaterDayAsync(DateOnly day, CancellationToken cancellationToken) =>
-        (await water.GetDaysAsync(day, day, cancellationToken)).FirstOrDefault();
+        FirstOrNull(await water.GetDaysAsync(day, day, cancellationToken));
 
     /// <summary>The newest check-in of the last year; the query lists them oldest first.</summary>
     private async Task<DailyCheckInSnapshot?> LatestCheckInAsync(CancellationToken cancellationToken)
@@ -254,7 +254,10 @@ public sealed class GainerBodyWriteTools(
     }
 
     private async Task<DailyCheckInSnapshot?> CheckInAsync(DateOnly day, CancellationToken cancellationToken) =>
-        (await body.GetCheckInsBetweenAsync(day, day, cancellationToken)).FirstOrDefault();
+        FirstOrNull(await body.GetCheckInsBetweenAsync(day, day, cancellationToken));
+
+    private static T? FirstOrNull<T>(IReadOnlyList<T> items)
+        where T : class => items.Count > 0 ? items[0] : null;
 
     private static WriteResult<CheckInWriteResult> Done(string summary, DailyCheckInSnapshot saved) =>
         new(WriteStatus.Done, summary, Result: Result(saved));

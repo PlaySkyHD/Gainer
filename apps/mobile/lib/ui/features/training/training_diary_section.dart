@@ -280,10 +280,18 @@ class _DiaryRow extends StatelessWidget {
     final duration = ended == null
         ? 'läuft'
         : formatDurationMinutes(ended.difference(workout.startedAtUtc));
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return GainerPressable(
       onTap: editing ? null : () => onOpen(workout),
       onLongPress: editing ? null : () => _showActions(context),
+      longPressLabel: 'Aktionen',
+      semanticLabel: editing
+          ? null
+          : [
+              workout.title,
+              formatShortDate(local),
+              duration,
+              for (final block in workout.exercises) _blockLine(block),
+            ].join(', '),
       child: Padding(
         padding: const EdgeInsets.all(GainerSpacing.m),
         child: Row(
@@ -316,7 +324,7 @@ class _DiaryRow extends StatelessWidget {
                   for (final block in workout.exercises) ...[
                     const SizedBox(height: GainerSpacing.xxs),
                     Text(
-                      '${block.sets.length}x ${block.exerciseNameSnapshot}',
+                      _blockLine(block),
                       style: GainerTypography.label.copyWith(
                         color: colors.secondaryText,
                       ),
@@ -398,10 +406,19 @@ class _CardioRow extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final local = session.startedAtUtc.toLocal();
     final summary = _summary;
-    final row = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: editing ? null : () => onOpen?.call(session),
+    final open = onOpen;
+    final row = GainerPressable(
+      onTap: editing || open == null ? null : () => open(session),
       onLongPress: editing ? null : () => _showActions(context),
+      longPressLabel: 'Aktionen',
+      semanticLabel: editing
+          ? null
+          : [
+              _title,
+              formatShortDate(local),
+              formatDurationMinutes(session.duration),
+              ?summary,
+            ].join(', '),
       child: Padding(
         padding: const EdgeInsets.all(GainerSpacing.m),
         child: Row(
@@ -475,6 +492,12 @@ class _CardioRow extends StatelessWidget {
       child: row,
     );
   }
+}
+
+/// „3 Sätze · Bankdrücken“.
+String _blockLine(WorkoutBlock block) {
+  final count = block.sets.length;
+  return '$count ${count == 1 ? 'Satz' : 'Sätze'} · ${block.exerciseNameSnapshot}';
 }
 
 class _DateBadge extends StatelessWidget {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
@@ -36,10 +38,37 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
     return '${account.api.configuration.canonicalApiOrigin}$connectorMcpPath';
   }
 
+  /// Stand von [_online] beim letzten Blick, um eine wiederhergestellte
+  /// Verbindung zu erkennen.
+  late bool _wasOnline;
+
   @override
   void initState() {
     super.initState();
+    _wasOnline = _online;
+    widget.controller.addListener(_onAccountChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onAccountChanged);
+    super.dispose();
+  }
+
+  /// Offline sind „Erneut versuchen“ und Ziehen zum Aktualisieren aus. Öffnet
+  /// der Controller das Konto wieder mit Verbindung, lädt der Screen selbst
+  /// nach, statt deaktiviert stehen zu bleiben.
+  void _onAccountChanged() {
+    if (!mounted) return;
+    final online = _online;
+    if (online == _wasOnline) return;
+    _wasOnline = online;
+    if (online && _loadFailed && !_loading) {
+      _load();
+    } else {
+      setState(() {});
+    }
   }
 
   /// [quiet] lädt im Hintergrund nach, ohne die Liste durch den Ladeindikator
@@ -101,15 +130,25 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           if (item.id != connector.id) item,
       ];
     });
+    var removed = true;
     try {
       await widget.controller.removeConnector(connector.id);
     } on ApiException catch (error) {
       // 404: schon getrennt, etwa auf einem anderen Gerät.
-      if (error.statusCode != 404 && mounted) {
-        setState(() => _error = 'Die Verbindung konnte nicht getrennt werden.');
-      }
+      if (error.statusCode != 404) removed = false;
     } catch (_) {
-      if (mounted) {
+      removed = false;
+    }
+    if (mounted) {
+      if (removed) {
+        unawaited(
+          showGainerConfirmation(
+            context,
+            '${connector.name} getrennt',
+            kind: GainerConfirmationKind.deleted,
+          ),
+        );
+      } else {
         setState(() => _error = 'Die Verbindung konnte nicht getrennt werden.');
       }
     }
@@ -120,20 +159,16 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return GainerScaffold(
       title: 'Verbundene Apps',
       onRefresh: _online ? _refresh : null,
       children: [
         _section(),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            key: const ValueKey('connected-apps-error'),
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
         // Erst nach erfolgreichem Laden: offline oder bei Ladefehler ließe
         // sich ein neuer Assistent ohnehin nicht freigeben.
@@ -198,7 +233,9 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           GainerListRow(
             title: 'Erneut versuchen',
             leadingIcon: CupertinoIcons.arrow_clockwise,
-            onTap: _busy ? null : _load,
+            // Offline hilft „Erneut versuchen“ nicht; die Fußnote nennt den Grund.
+            enabled: _online && !_busy,
+            onTap: _load,
           ),
         ],
       );

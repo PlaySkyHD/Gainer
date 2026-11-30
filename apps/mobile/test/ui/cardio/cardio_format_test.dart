@@ -1,17 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/german_number_format.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_format.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_heart_rate_chart.dart';
 import 'package:gainer_mobile/ui/features/training/training_format.dart';
 
 void main() {
   test('Zahlen deutsch formatieren', () {
-    expect(formatCardioNumber(14.2), '14,2');
-    expect(formatCardioNumber(165.0), '165');
-    expect(formatCardioNumber(128.5), '128,5');
-    expect(formatCardioNumber(1234.56, maxDecimals: 0), '1.235');
-    expect(formatCardioNumber(20000), '20.000');
-    expect(formatCardioNumber(0.04), '0');
+    expect(formatGermanNumber(14.2), '14,2');
+    expect(formatGermanNumber(165.0), '165');
+    expect(formatGermanNumber(128.5), '128,5');
+    expect(formatGermanNumber(1234.56, maxDecimals: 0), '1.235');
+    expect(formatGermanNumber(20000), '20.000');
+    expect(formatGermanNumber(0.04), '0');
     expect(formatBpm(132), '132 bpm');
     expect(formatAverageBpm(128.5), '128,5 bpm');
     expect(formatPercent(0.78), '78 %');

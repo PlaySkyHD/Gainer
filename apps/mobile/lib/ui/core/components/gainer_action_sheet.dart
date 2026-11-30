@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_card.dart';
+import 'gainer_pressable.dart';
 
 /// Aktion im Kontext-Sheet. Gewählte Aktionen liefern `value` als Ergebnis.
 final class GainerSheetAction<T> {
@@ -120,6 +121,7 @@ class GainerActionSheet<T> extends StatelessWidget {
                   const SizedBox(height: GainerSpacing.s),
                   GainerCard(
                     padding: EdgeInsets.zero,
+                    clip: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -179,41 +181,37 @@ class _QuickAction<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final tint = action.destructive ? colors.destructive : colors.accent;
-    return Semantics(
-      button: true,
-      label: action.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.of(context).pop<T>(action.value),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 76),
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.xxs,
-            vertical: GainerSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(action.icon, size: 26, color: tint),
-              const SizedBox(height: GainerSpacing.xxs),
-              Text(
-                action.label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GainerTypography.caption.copyWith(
-                  color: action.destructive
-                      ? colors.destructive
-                      : colors.primaryText,
-                ),
+    return GainerPressable(
+      semanticLabel: action.label,
+      effect: GainerPressEffect.scale,
+      onTap: () => Navigator.of(context).pop<T>(action.value),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 76),
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.xxs,
+          vertical: GainerSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(GainerRadii.card),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(action.icon, size: 26, color: tint),
+            const SizedBox(height: GainerSpacing.xxs),
+            Text(
+              action.label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GainerTypography.caption.copyWith(
+                color: action.destructive
+                    ? colors.destructive
+                    : colors.primaryText,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -228,58 +226,52 @@ class _GroupRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final row = Semantics(
-      button: true,
-      enabled: action.enabled,
-      label: action.label,
-      hint: action.hint,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: action.enabled
-            ? () => Navigator.of(context).pop<T>(action.value)
-            : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: GainerSpacing.m,
-              vertical: 11,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+    final row = GainerPressable(
+      semanticLabel: action.label,
+      semanticHint: action.hint,
+      onTap: action.enabled
+          ? () => Navigator.of(context).pop<T>(action.value)
+          : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: 11,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      action.label,
+                      style: GainerTypography.body.copyWith(
+                        color: action.destructive
+                            ? colors.destructive
+                            : colors.primaryText,
+                      ),
+                    ),
+                    if (action.hint case final hint?)
                       Text(
-                        action.label,
-                        style: GainerTypography.body.copyWith(
-                          color: action.destructive
-                              ? colors.destructive
-                              : colors.primaryText,
+                        hint,
+                        style: GainerTypography.label.copyWith(
+                          color: colors.secondaryText,
                         ),
                       ),
-                      if (action.hint case final hint?)
-                        Text(
-                          hint,
-                          style: GainerTypography.label.copyWith(
-                            color: colors.secondaryText,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                Icon(
-                  action.icon,
-                  size: 20,
-                  color: action.destructive
-                      ? colors.destructive
-                      : colors.secondaryText,
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                action.icon,
+                size: 20,
+                color: action.destructive
+                    ? colors.destructive
+                    : colors.secondaryText,
+              ),
+            ],
           ),
         ),
       ),

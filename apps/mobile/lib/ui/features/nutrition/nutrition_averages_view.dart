@@ -109,57 +109,66 @@ class _NutritionAveragesEntryState extends State<NutritionAveragesEntry> {
         ? 'Ø ${shown.windowDays} Tage ${_kcal(shown.averageKilocalories!)} kcal'
               '${shown.averageProteinGrams == null ? '' : ' · Protein ${_grams(shown.averageProteinGrams)}'}'
         : 'Noch keine Einträge';
-    return Padding(
-      padding: const EdgeInsets.only(top: GainerSpacing.s),
-      child: Semantics(
-        button: hasData,
-        label: 'Durchschnitt, $summary',
-        excludeSemantics: true,
-        child: GestureDetector(
-          key: const ValueKey('nutrition-averages-entry'),
-          behavior: HitTestBehavior.opaque,
-          onTap: hasData
-              ? () => showNutritionAverages(
-                  context,
-                  overview,
-                  initialDays: shown.windowDays,
-                )
-              : null,
-          child: GainerCard(
-            child: Row(
+    // VoiceOver liest „Ø“ nicht verständlich vor; die Ansage schreibt aus.
+    final spoken = hasData
+        ? 'Durchschnitt der letzten ${shown.windowDays} Tage: '
+              '${_kcal(shown.averageKilocalories!)} Kilokalorien'
+              '${shown.averageProteinGrams == null ? '' : ', Protein ${_grams(shown.averageProteinGrams)}'}'
+        : 'Durchschnitt, noch keine Einträge';
+    final card = GainerCard(
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.chart_bar_alt_fill, color: colors.accent),
+          const SizedBox(width: GainerSpacing.s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(CupertinoIcons.chart_bar_alt_fill, color: colors.accent),
-                const SizedBox(width: GainerSpacing.s),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Durchschnitt',
-                        style: GainerTypography.body.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                      Text(
-                        summary,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ],
+                Text(
+                  'Durchschnitt',
+                  style: GainerTypography.body.copyWith(
+                    color: colors.primaryText,
                   ),
                 ),
-                if (hasData)
-                  Icon(
-                    CupertinoIcons.chevron_forward,
-                    size: 16,
+                Text(
+                  summary,
+                  style: GainerTypography.label.copyWith(
                     color: colors.secondaryText,
                   ),
+                ),
               ],
             ),
           ),
-        ),
+          if (hasData)
+            Icon(
+              CupertinoIcons.chevron_forward,
+              size: 16,
+              color: colors.secondaryText,
+            ),
+        ],
       ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.s),
+      child: hasData
+          ? GainerPressable(
+              key: const ValueKey('nutrition-averages-entry'),
+              onTap: () => showNutritionAverages(
+                context,
+                overview,
+                initialDays: shown.windowDays,
+              ),
+              semanticLabel: spoken,
+              effect: GainerPressEffect.scale,
+              minSize: 0,
+              child: card,
+            )
+          : Semantics(
+              key: const ValueKey('nutrition-averages-entry'),
+              label: spoken,
+              excludeSemantics: true,
+              child: card,
+            ),
     );
   }
 }

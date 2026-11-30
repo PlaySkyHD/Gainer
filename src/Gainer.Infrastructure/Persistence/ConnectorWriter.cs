@@ -41,7 +41,8 @@ public sealed partial class ConnectorWriter(
         ArgumentNullException.ThrowIfNull(write);
         Guid userId = userContext.UserId
             ?? throw new UnauthorizedAccessException("An authenticated user is required.");
-        for (int attempt = 1; ; attempt++)
+        // A parallel sync push can take the revision first; the next attempt reads the state it left.
+        for (int attempt = 1; attempt < MaximumAttempts; attempt++)
         {
             try
             {
@@ -50,13 +51,18 @@ public sealed partial class ConnectorWriter(
             catch (Exception exception) when (context.IsConcurrentChangeFeedWrite(exception))
             {
                 context.ChangeTracker.Clear();
-                if (attempt >= MaximumAttempts)
-                {
-                    throw new ConnectorWriteException(
-                        ConnectorWriteException.ConcurrentChange,
-                        "Gainer was saving another change at the same moment. Try again.");
-                }
             }
+        }
+
+        try
+        {
+            return await RunAsync(userId, minimumProtocol, write, cancellationToken);
+        }
+        catch (Exception exception) when (context.IsConcurrentChangeFeedWrite(exception))
+        {
+            throw new ConnectorWriteException(
+                ConnectorWriteException.ConcurrentChange,
+                "Gainer was saving another change at the same moment. Try again.");
         }
     }
 

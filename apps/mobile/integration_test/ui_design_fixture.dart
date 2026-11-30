@@ -149,6 +149,7 @@ Future<UiDesignFixture> createUiDesignFixture() async {
       currentSessionIdentity: () =>
           HealthSessionIdentity(accountId: _accountId, generation: 1),
     ),
+    trainingPreferences: trainingLog.preferences,
   );
   final activeWorkout = ActiveWorkoutController(trainingLog);
   final cardioRepository = CardioRepository(store: store);

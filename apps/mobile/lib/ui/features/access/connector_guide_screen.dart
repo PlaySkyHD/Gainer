@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -102,8 +99,9 @@ class ConnectorGuideScreen extends StatelessWidget {
   }
 }
 
-/// Zeile mit der MCP-Adresse, die sie beim Tippen in die Zwischenablage kopiert.
-class ConnectorUrlRow extends StatefulWidget {
+/// Zeile mit der MCP-Adresse, die sie beim Tippen in die Zwischenablage
+/// kopiert und „Kopiert“ zeigt.
+class ConnectorUrlRow extends StatelessWidget {
   const ConnectorUrlRow({required this.url, this.rowKey, super.key});
 
   final String url;
@@ -112,48 +110,13 @@ class ConnectorUrlRow extends StatefulWidget {
   final Key? rowKey;
 
   @override
-  State<ConnectorUrlRow> createState() => _ConnectorUrlRowState();
-}
-
-class _ConnectorUrlRowState extends State<ConnectorUrlRow> {
-  static const _idle = 'Tippen zum Kopieren';
-
-  String _status = _idle;
-  Timer? _reset;
-
-  Future<void> _copy() async {
-    String status;
-    try {
-      await Clipboard.setData(ClipboardData(text: widget.url));
-      status = 'Kopiert';
-    } catch (_) {
-      status = 'Kopieren fehlgeschlagen';
-    }
-    if (!mounted) return;
-    setState(() => _status = status);
-    _reset?.cancel();
-    _reset = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _status = _idle);
-    });
-  }
-
-  @override
-  void dispose() {
-    _reset?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Semantics(
-      hint: 'Adresse kopieren',
-      child: GainerListRow(
-        key: widget.rowKey,
-        title: widget.url,
-        subtitle: _status,
-        leadingIcon: CupertinoIcons.doc_on_doc,
-        onTap: _copy,
-      ),
+    return GainerCopyRow(
+      rowKey: rowKey,
+      title: url,
+      text: url,
+      subtitle: GainerCopyText.idle,
+      semanticHint: 'Adresse kopieren',
     );
   }
 }

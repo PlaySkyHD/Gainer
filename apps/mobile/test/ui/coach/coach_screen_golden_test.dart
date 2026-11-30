@@ -55,6 +55,7 @@ void main() {
         find.byType(CupertinoTextField),
         'Wie regelmäßig war mein Training zuletzt?',
       );
+      await tester.pump();
       await tester.tap(find.text('Frage senden'));
       await tester.pumpAndSettle();
 

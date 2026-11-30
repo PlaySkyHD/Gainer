@@ -2,11 +2,28 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/health/health_review_coordinator.dart';
+import '../../../../data/repositories/training/training_preferences.dart';
 import '../../../../data/services/platform/platform_ports.dart';
+import '../../../../domain/models/training/workout_input.dart';
 
 class HealthReviewViewModel extends ChangeNotifier {
-  HealthReviewViewModel(this.coordinator);
+  HealthReviewViewModel(this.coordinator, {required this.trainingPreferences});
   final HealthReviewCoordinator coordinator;
+
+  /// Kontoeinstellungen; liefern die Gewichtseinheit der Health-Werte.
+  final TrainingPreferences trainingPreferences;
+
+  /// Gewichtseinheit des Kontos für die Anzeige der Health-Werte. Erst nach
+  /// [load] bzw. [prepareReview] sicher gelesen, vorher gilt kg.
+  ValueListenable<WeightUnit> get weightUnit => trainingPreferences.weightUnit;
+
+  Future<void>? _weightUnitRead;
+
+  /// Liest die Kontoeinheit einmal, bevor Gewichte erscheinen. Scheitert das,
+  /// bleibt kg: Anzeige in kg ist besser als keine Anzeige.
+  Future<void> _ensureWeightUnit() => _weightUnitRead ??= trainingPreferences
+      .read()
+      .then<void>((_) {}, onError: (Object _) {});
   HealthWeightReview? review;
   Set<String> selectedProbeIds = {};
   Set<String> replaceCheckInProbeIds = {};
@@ -18,6 +35,7 @@ class HealthReviewViewModel extends ChangeNotifier {
   bool _disposed = false;
 
   Future<void> load() => _run(() async {
+    await _ensureWeightUnit();
     completedWorkouts = await coordinator.completedWorkoutsForExport();
   });
 
@@ -25,6 +43,7 @@ class HealthReviewViewModel extends ChangeNotifier {
     required String fromLocalDate,
     required String toLocalDate,
   }) => _run(() async {
+    await _ensureWeightUnit();
     review = await coordinator.prepareWeightReview(
       fromLocalDate: fromLocalDate,
       toLocalDate: toLocalDate,

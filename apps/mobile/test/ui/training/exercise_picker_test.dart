@@ -158,7 +158,7 @@ void main() {
     });
     final results = await pumpPicker(tester);
 
-    await tester.tap(find.text('Supersatz'));
+    await tester.tap(find.text('Superset'));
     await settle(tester);
     await search(tester, 'curl');
     await tester.tap(pickerRow('Bizeps Curl'));
@@ -184,7 +184,7 @@ void main() {
     await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
     final results = await pumpPicker(tester);
 
-    await tester.tap(find.text('Supersatz'));
+    await tester.tap(find.text('Superset'));
     await settle(tester);
     await search(tester, 'Kniebeuge');
     await tester.tap(pickerRow('Kniebeuge'));
@@ -367,7 +367,7 @@ void main() {
     });
     final results = await pumpPicker(tester);
 
-    await tester.tap(find.text('Supersatz'));
+    await tester.tap(find.text('Superset'));
     await settle(tester);
     await openRegion(tester, 'arms');
     await tester.tap(pickerRow('Bizeps Curl'));

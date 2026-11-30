@@ -33,36 +33,35 @@ class WorkoutMetadataCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            button: true,
-            label: 'Titel bearbeiten',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _editTitle(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  GainerSpacing.m,
-                  GainerSpacing.m,
-                  GainerSpacing.m,
-                  GainerSpacing.s,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        workout.title,
-                        style: GainerTypography.cardTitle.copyWith(
-                          color: colors.primaryText,
-                        ),
+          GainerPressable(
+            onTap: () => _editTitle(context),
+            semanticLabel: 'Titel bearbeiten: ${workout.title}',
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(GainerRadii.card),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.m,
+                GainerSpacing.m,
+                GainerSpacing.s,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      workout.title,
+                      style: GainerTypography.cardTitle.copyWith(
+                        color: colors.primaryText,
                       ),
                     ),
-                    Icon(
-                      CupertinoIcons.pencil,
-                      size: 18,
-                      color: colors.secondaryText,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    CupertinoIcons.pencil,
+                    size: 18,
+                    color: colors.secondaryText,
+                  ),
+                ],
               ),
             ),
           ),
@@ -171,8 +170,14 @@ Future<DateTime?> showWorkoutTimeSheet({
 }) {
   return showCupertinoModalPopup<DateTime>(
     context: context,
-    builder: (_) =>
-        _WorkoutTimeSheet(title: title, initial: initial, validate: validate),
+    builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
+      child: _WorkoutTimeSheet(
+        title: title,
+        initial: initial,
+        validate: validate,
+      ),
+    ),
   );
 }
 
@@ -227,6 +232,14 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Eine andere Zeit gewählt: Schließen ohne „Fertig“ fragt nach.
+    return GainerSheetDiscardGuard(
+      isDirty: () => _toMinute(_value) != _toMinute(_initial),
+      child: _sheet(context),
+    );
+  }
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Container(
       decoration: BoxDecoration(
@@ -243,6 +256,8 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Center(child: GainerSheetGrabber()),
+              const SizedBox(height: GainerSpacing.xs),
               Row(
                 children: [
                   CupertinoButton(

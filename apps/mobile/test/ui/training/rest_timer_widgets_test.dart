@@ -84,7 +84,7 @@ void main() {
       await tester.tap(find.text('03:00'));
       await tester.pumpAndSettle();
 
-      expect(find.text('+15s'), findsOneWidget);
+      expect(find.text('+15 s'), findsOneWidget);
       expect(find.text('Timer'), findsOneWidget);
     });
   });
@@ -104,7 +104,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('+15s'));
+      await tester.tap(find.text('+15 s'));
       await tester.pump();
       expect(controller.remainingSeconds, 195);
 
@@ -137,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.phase, RestTimerPhase.ready);
-      expect(find.text('+15s'), findsNothing);
+      expect(find.text('+15 s'), findsNothing);
     });
   });
 
@@ -164,8 +164,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('03:00'), findsWidgets);
-        expect(find.text('+15s'), findsOneWidget);
-        expect(find.text('−15s'), findsOneWidget);
+        expect(find.text('+15 s'), findsOneWidget);
+        expect(find.text('−15 s'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     });
@@ -191,17 +191,17 @@ void main() {
 
       // Ein kurzer, langsamer Zug federt zurück.
       await tester.timedDrag(
-        find.text('+15s'),
+        find.text('+15 s'),
         const Offset(0, 30),
         const Duration(milliseconds: 600),
       );
       await tester.pumpAndSettle();
-      expect(find.text('+15s'), findsOneWidget);
+      expect(find.text('+15 s'), findsOneWidget);
 
-      await tester.fling(find.text('+15s'), const Offset(0, 300), 1500);
+      await tester.fling(find.text('+15 s'), const Offset(0, 300), 1500);
       await tester.pumpAndSettle();
 
-      expect(find.text('+15s'), findsNothing);
+      expect(find.text('+15 s'), findsNothing);
       expect(controller.phase, RestTimerPhase.running);
     });
   });
