@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261130195647_ImportExerciseDataset")]
+    [Migration("20261130202545_ImportExerciseDataset")]
     partial class ImportExerciseDataset
     {
         /// <inheritdoc />
@@ -22393,6 +22393,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("ConnectorCanWrite")
+                        .HasColumnType("boolean");
 
                     b.Property<byte[]>("ConnectorClientHash")
                         .HasColumnType("bytea");
