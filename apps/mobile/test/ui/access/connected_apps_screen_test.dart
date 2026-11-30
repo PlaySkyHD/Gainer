@@ -396,9 +396,20 @@ void main() {
 
     // Das Konto öffnet sich mit Verbindung neu, der Screen lädt selbst nach.
     server.offline = false;
-    await tester.runAsync(
-      () => controller.login('athlete@example.test', 'password'),
+    // Das alte Konto schließt während des Anmeldens; dafür Frames pumpen.
+    var done = false;
+    unawaited(
+      controller
+          .login('athlete@example.test', 'password')
+          .whenComplete(() => done = true),
     );
+    for (var i = 0; i < 50 && !done; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(done, isTrue);
     await tester.pumpAndSettle();
 
     expect(controller.account?.online, isTrue);
