@@ -109,7 +109,7 @@ The operator can correct the primary and secondary muscles of their own custom e
 
 Scope (documented exception in `.agents/instructions/security.instructions.md`): only the operator's own account (Identity role `AccountOperator`), only the muscle assignment of its own exercises. Any other account is rejected.
 
-The GitHub workflow `admin-exercise-muscles.yml` (manual, with the repository secret `EXERCISE_MUSCLE_FIX`) has been removed. There is no automated path for this correction any more; a new procedure requires a decision and its own documentation here.
+The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command still exists in the API image and reads its payload from standard input or `GAINER_EXERCISE_MUSCLE_FIX`. Run it only manually on the server, never while a deployment is queued or running, and only after all devices have synced: a pending local edit of the same exercise becomes a conflict. Delete any leftover repository secret `EXERCISE_MUSCLE_FIX` (it holds an email address and exercise names). An automated path needs a decision and its own documentation here.
 
 ## Backup and isolated restore
 
