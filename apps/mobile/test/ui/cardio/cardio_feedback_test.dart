@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,7 +104,7 @@ void main() {
       expect(haptics, [hapticSelection]);
       final node = tester.getSemantics(chip);
       expect(node.label, 'Zone 2, 115 bis 130 bpm');
-      expect(node.flagsCollection.isSelected, isTrue);
+      expect(node.flagsCollection.isSelected, Tristate.isTrue);
       semantics.dispose();
     });
 
