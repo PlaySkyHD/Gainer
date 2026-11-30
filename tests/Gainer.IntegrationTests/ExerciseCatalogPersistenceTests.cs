@@ -374,12 +374,7 @@ public sealed class ExerciseCatalogPersistenceTests
         Assert.IsFalse(await context.Exercises.AnyAsync(item => item.Id == exerciseId, TestContext.CancellationToken));
     }
 
-    private static async Task<string> CreateDatabaseAsync()
-    {
-        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        return connectionString;
-    }
+    private static Task<string> CreateDatabaseAsync() => PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
     private static async Task SeedUserAsync(string connectionString, Guid userId)
     {

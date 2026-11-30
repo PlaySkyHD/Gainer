@@ -1,3 +1,4 @@
+using DotNet.Testcontainers.Configurations;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +13,9 @@ namespace Gainer.IntegrationTests;
 /// other and run in parallel. Migrated databases are copies of a template that is migrated once per run.
 /// </summary>
 /// <remarks>
-/// The server is not stopped by the tests. Testcontainers' resource reaper removes it as soon as the test process
-/// ends, also after a crash or a cancelled run; stopping it here would add about 11 s for deleting all copies.
+/// Testcontainers' resource reaper removes the server as soon as the test process ends, also after a crash or a
+/// cancelled run. Stopping it in the run would add about 11 s for deleting all copies, so the run stops it itself
+/// only when the reaper is turned off.
 /// </remarks>
 internal static class PostgreSqlTestFixture
 {
@@ -36,6 +38,15 @@ internal static class PostgreSqlTestFixture
 
     public static AppDbContext CreateContext(string connectionString, IUserContext userContext) =>
         CreateContextWithInterceptors(connectionString, userContext);
+
+    /// <summary>Stops the server when no resource reaper would remove it after the run.</summary>
+    public static async Task StopIfNotReapedAsync()
+    {
+        if (Server.IsValueCreated && !TestcontainersSettings.ResourceReaperEnabled)
+        {
+            await (await Server.Value).DisposeAsync();
+        }
+    }
 
     /// <summary>A context with additional interceptors, e.g. to inject a database failure.</summary>
     public static AppDbContext CreateContextWithInterceptors(
