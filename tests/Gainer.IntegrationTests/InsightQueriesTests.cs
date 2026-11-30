@@ -10,28 +10,11 @@ using System.Data;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class InsightQueriesTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture!;
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestMethod]
     public async Task DashboardUsesOneRevisionAndOnlyCompletedOwnedData()
@@ -232,11 +215,10 @@ public sealed class InsightQueriesTests
 
     private static async Task<(string ConnectionString, Guid FirstUser, Guid SecondUser)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         context.Users.AddRange(User(first), User(second));
         await context.SaveChangesAsync();
         return (connectionString, first, second);

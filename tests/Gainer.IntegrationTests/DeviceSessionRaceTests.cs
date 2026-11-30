@@ -17,38 +17,16 @@ namespace Gainer.IntegrationTests;
 public sealed class DeviceSessionRaceTests
 {
     private static readonly DateTimeOffset Start = new(2026, 8, 18, 12, 0, 0, TimeSpan.Zero);
-    private static PostgreSqlTestFixture? fixture;
     private readonly MutableTimeProvider timeProvider = new(Start);
     private string connectionString = string.Empty;
     private Guid userId;
 
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
-
     [TestInitialize]
     public async Task CreateDatabaseAsync()
     {
-        connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         userId = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync(TestContext.CancellationToken);
         context.Users.Add(new AppUser
         {
             Id = userId,

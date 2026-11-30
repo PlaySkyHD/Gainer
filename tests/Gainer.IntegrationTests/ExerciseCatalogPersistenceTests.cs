@@ -11,35 +11,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class ExerciseCatalogPersistenceTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static PostgreSqlTestFixture? fixture;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
 
     private static readonly string[] ExpectedSecondaryMuscles = new[] { "triceps", "frontDelts" };
     private static readonly string[] ExpectedPrimaryMuscles = new[] { "chest", "frontDelts" };
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
 
     [TestMethod]
     public async Task VersionedSnapshotSeedsStableUniqueBaseExerciseIds()
@@ -398,9 +376,8 @@ public sealed class ExerciseCatalogPersistenceTests
 
     private static async Task<string> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         return connectionString;
     }
 

@@ -17,7 +17,6 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>End-to-end wire contract of the training schedule (design D3a) through the sync HTTP endpoints, with two users.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class TrainingScheduleApiTests
 {
     private const string TestOrigin = "https://schedule.gainer.test";
@@ -25,28 +24,10 @@ public sealed class TrainingScheduleApiTests
     private const string IntruderEmail = "schedule-intruder@example.test";
     private const string Password = "Schedule-test-password-42!";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> keyRingPaths = [];
     private string connectionString = string.Empty;
 
     public TestContext TestContext { get; set; } = null!;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestCleanup]
     public void DeleteKeyRings()
@@ -504,9 +485,7 @@ public sealed class TrainingScheduleApiTests
 
     private async Task<WebApplication> CreateApplicationAsync()
     {
-        connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-training-schedule-api-{Guid.NewGuid():N}");
         keyRingPaths.Add(keyRingPath);

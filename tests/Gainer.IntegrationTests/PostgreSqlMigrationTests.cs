@@ -16,41 +16,19 @@ using Npgsql;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class PostgreSqlMigrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static PostgreSqlTestFixture? fixture;
     private string? connectionString;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
 
     private string ConnectionString =>
         connectionString ?? throw new InvalidOperationException("The test database has not been reset.");
 
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
-
     [TestInitialize]
     public async Task ResetDatabaseAsync()
     {
-        connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        connectionString = await PostgreSqlTestFixture.CreateEmptyDatabaseAsync();
     }
 
     [TestMethod]
