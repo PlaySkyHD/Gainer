@@ -6,6 +6,7 @@
   const page = document.body.dataset;
   const button = document.getElementById('approve');
   const status = document.getElementById('status');
+  const allowWrite = document.getElementById('allow-write');
 
   const toBuffer = (value) => {
     let base64 = value.replaceAll('-', '+').replaceAll('_', '/');
@@ -82,6 +83,7 @@
         request: page.request,
         state: options.state,
         credentialJson: JSON.stringify(credentialJson(credential)),
+        allowWrite: allowWrite?.checked === true,
       });
       if (!approval.ok) {
         fail(approval.status === 400

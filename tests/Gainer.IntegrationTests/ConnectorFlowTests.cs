@@ -53,6 +53,7 @@ public sealed partial class ConnectorFlowTests
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
+        "search_foods", "get_food_by_barcode", "list_recent_foods",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
@@ -303,7 +304,8 @@ public sealed partial class ConnectorFlowTests
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             Assert.Contains("get_exercise_context", named);
-            CollectionAssert.IsSubsetOf(named, ExpectedTools);
+            Assert.Contains("log_food", named);
+            CollectionAssert.IsSubsetOf(named, ExpectedTools.Concat(ExpectedWriteTools).ToArray());
         }
 
         // A client without skills still gets the rules and every tool over the initialize handshake.
@@ -1781,6 +1783,8 @@ public sealed partial class ConnectorFlowTests
         builder.AddGainerApi();
         builder.AddGainerPersistence();
         builder.AddGainerIdentity();
+        // The food catalog answers from memory: no Open Food Facts call in tests.
+        builder.Services.AddSingleton<IExternalFoodCatalog, FakeFoodCatalog>();
         var app = builder.Build();
         app.MapGainerApi();
         await app.StartAsync(TestContext.CancellationToken);
@@ -1820,7 +1824,8 @@ public sealed partial class ConnectorFlowTests
         [property: System.Text.Json.Serialization.JsonPropertyName("access_token")] string AccessToken,
         [property: System.Text.Json.Serialization.JsonPropertyName("token_type")] string TokenType,
         [property: System.Text.Json.Serialization.JsonPropertyName("expires_in")] int ExpiresIn,
-        [property: System.Text.Json.Serialization.JsonPropertyName("refresh_token")] string RefreshToken);
+        [property: System.Text.Json.Serialization.JsonPropertyName("refresh_token")] string RefreshToken,
+        [property: System.Text.Json.Serialization.JsonPropertyName("scope")] string? Scope = null);
 
     public TestContext TestContext { get; set; } = null!;
 

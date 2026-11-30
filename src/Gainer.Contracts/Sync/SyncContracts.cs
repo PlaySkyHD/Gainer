@@ -9,10 +9,15 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
-    /// Protocol 5 removes exercise categories (no <c>ExerciseCategory</c> resource, no <c>categoryIds</c> on custom
-    /// exercises); protocol 4 added the water intake resource. Older clients cannot apply these changes.
+    /// Protocol 6 merges foreign changes into waiting changes (three-way merge); connected assistants write only while
+    /// the active writer speaks it. Protocol 5 removes exercise categories (no <c>ExerciseCategory</c> resource, no
+    /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
+    /// these changes.
     /// </summary>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
+
+    /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
+    public const int ForeignMergeVersion = 6;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

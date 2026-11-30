@@ -13,6 +13,7 @@ import '../../services/api/api_client.dart';
 import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
 import 'day_adoption.dart';
+import 'foreign_change_merge.dart';
 import 'local_conflict_recovery.dart';
 import 'local_sync_store.dart';
 import 'native_handover_repository.dart';
@@ -373,7 +374,8 @@ class SyncRepository implements MobileSyncActions {
   }
 
   /// Push und Pull, höchstens zwei Durchgänge. Zweiter Durchgang nur, wenn
-  /// die Selbstheilung nach dem Pull etwas neu eingereiht hat. [stop] ist
+  /// die Selbstheilung nach dem Pull etwas neu eingereiht oder der Pull eine
+  /// fremde Änderung zusammengeführt hat. [stop] ist
   /// gesetzt, wenn ein Schritt den Lauf abgebrochen hat.
   Future<({int pushed, int pulled, SyncRunReport? stop})> _syncRounds(
     SyncClientRegistrationResponse registration,
@@ -400,9 +402,11 @@ class SyncRepository implements MobileSyncActions {
       if (registration.isActiveWriter) {
         await store.deleteSyncMetadata(_rebaseNeedsPullKey);
       }
-      if (!registration.isActiveWriter || await _healStaleConflicts() == 0) {
-        break;
-      }
+      if (!registration.isActiveWriter) break;
+      // Zusammengeführte fremde Änderungen gehen wie geheilte Konflikte
+      // noch im selben Lauf hinaus.
+      final merged = _mergedInPull;
+      if (await _healStaleConflicts() == 0 && merged == 0) break;
     }
     return (pushed: pushed, pulled: pulled, stop: null);
   }
@@ -866,9 +870,14 @@ class SyncRepository implements MobileSyncActions {
   /// Abbruch lesbar, damit der Bericht sie mitzählt.
   int _appliedInPull = 0;
 
+  /// Im laufenden [_pullAll] zusammengeführte fremde Änderungen
+  /// ([mergeForeignChange]); jede hat einen neuen wartenden Eintrag.
+  int _mergedInPull = 0;
+
   Future<int> _pullAll() async {
     var applied = 0;
     _appliedInPull = 0;
+    _mergedInPull = 0;
     while (true) {
       final cursorValue = await store.readSyncMetadata(_pullCursorKey);
       final cursor = cursorValue is int ? cursorValue : 0;
@@ -1203,10 +1212,28 @@ class SyncRepository implements MobileSyncActions {
     }
     await _flagForeignChange(own, aggregateType, change.resourceId);
     LocalAggregateEnvelope<Object?> envelope;
-    if (existing != null && pending.isNotEmpty) {
-      final old = LocalAggregateEnvelope<Object?>.fromJson(
-        jsonDecode(existing.envelopeJson) as Map<String, dynamic>,
-      );
+    final old = existing == null || pending.isEmpty
+        ? null
+        : LocalAggregateEnvelope<Object?>.fromJson(
+            jsonDecode(existing.envelopeJson) as Map<String, dynamic>,
+          );
+    final merged = old == null || own
+        ? null
+        : await mergeForeignChange(
+            database: database,
+            accountId: store.accountId,
+            aggregateType: aggregateType,
+            aggregateId: change.resourceId,
+            local: old,
+            snapshot: snapshot,
+            version: change.version,
+          );
+    if (merged != null) {
+      // Drei-Wege-Merge: Ein wartender Eintrag mit dem zusammengeführten
+      // Stand auf der gezogenen Version ersetzt die bisherigen.
+      envelope = merged;
+      _mergedInPull++;
+    } else if (old != null) {
       final foreignConflict =
           !own && await _conflictOnForeignChange(change, pending);
       // Die Serverkopie rückt vor, damit „Serverstand nutzen“ und „erneut
@@ -1287,10 +1314,11 @@ class SyncRepository implements MobileSyncActions {
     );
   }
 
-  /// Ein anderes Gerät hat die Ressource geändert, während hier ein Stand
-  /// wartet: Das ist ein sichtbarer Konflikt (Spec `offline-sync`, „Parallel
-  /// auf zwei Geräten geändert“), auch wenn dieses Gerät gerade nicht
-  /// schreibt. Gibt `true` zurück, wenn ein Konflikt angelegt wurde.
+  /// Ein anderes Gerät oder der Server hat die Ressource geändert, während
+  /// hier ein Stand wartet, und [mergeForeignChange] konnte beide nicht
+  /// zusammenführen: Das ist ein sichtbarer Konflikt (Spec `offline-sync`),
+  /// auch wenn dieses Gerät gerade nicht schreibt. Gibt `true` zurück, wenn
+  /// ein Konflikt angelegt wurde.
   Future<bool> _conflictOnForeignChange(
     SyncChangeResponse change,
     List<LocalOutboxData> pending,

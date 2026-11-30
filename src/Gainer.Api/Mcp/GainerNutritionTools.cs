@@ -22,7 +22,7 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "get_nutrition_days", Title = "Ernährungstage", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Logged nutrition per local day: every entry (meal, product, brand, grams, pieces, kcal and macros), " +
+    [Description("Logged nutrition per local day: every entry (entry ID, meal, product, brand, grams, pieces, kcal and macros), " +
         "the day totals, the day type the user chose (DayKind: Training or Rest, if set), the nutrition target version " +
         "in effect that day, the AutomaticDayKind from the training schedule (Training when a strength workout was " +
         "finished that day or a workout of the rhythm is due, done, missed or moved in there; otherwise Rest, also " +
@@ -131,12 +131,13 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "list_saved_meals", Title = "Gespeicherte Gerichte", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saved (reusable) meals with their components, standard portion and nutrition per component.")]
+    [Description("Saved (reusable) meals with their ID, components, standard portion and nutrition per component.")]
     public async Task<SavedMealsResult> ListSavedMeals(
         [Description("Include archived meals.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
         new((await smartNutrition.GetReusableMealsAsync(includeArchived, cancellationToken))
             .Select(meal => new SavedMealResult(
+                meal.ReusableMealId,
                 meal.Name,
                 meal.Description,
                 meal.StandardPortion,
@@ -165,12 +166,13 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "list_day_templates", Title = "Tagesvorlagen", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Nutrition day templates (saved full days that can be applied to a day), by name: day type the " +
+    [Description("Nutrition day templates (saved full days that can be applied to a day), by name: ID, day type the " +
         "template is meant for (training or rest day, if set), the entries (meal, product, brand, grams, pieces, " +
         "kcal and macros) and the template totals.")]
     public async Task<DayTemplatesResult> ListDayTemplates(CancellationToken cancellationToken = default) =>
         new((await dayTemplates.ListAsync(cancellationToken))
             .Select(template => new DayTemplateResult(
+                template.TemplateId,
                 template.Name,
                 template.DayKind,
                 template.Totals,
@@ -189,15 +191,16 @@ public sealed class GainerNutritionTools(
 
     private static decimal? Round(decimal? value) => TrainingStatistics.RoundForOutput(value);
 
-    private static NutritionEntryResult Entry(NutritionEntrySnapshot entry) => new(
+    internal static NutritionEntryResult Entry(NutritionEntrySnapshot entry) => new(
         entry.Meal,
         entry.ProductName,
         entry.Brand,
         entry.AmountGrams,
         entry.Portion?.PieceCount,
-        entry.Totals);
+        entry.Totals,
+        entry.EntryId);
 
-    private static NutritionTargetResult Target(NutritionTargetVersionDraft target) => new(
+    internal static NutritionTargetResult Target(NutritionTargetVersionDraft target) => new(
         target.Name,
         target.Category,
         target.EffectiveFrom,
@@ -233,13 +236,15 @@ public sealed record AppliedTargetResult(
     decimal CarbohydrateGrams,
     decimal FatGrams);
 
+/// <summary>A logged entry; <paramref name="EntryId"/> identifies it for update_nutrition_entry and delete_nutrition_entry.</summary>
 public sealed record NutritionEntryResult(
     MealType Meal,
     string Product,
     string? Brand,
     decimal Grams,
     decimal? Pieces,
-    NutritionTotals Nutrition);
+    NutritionTotals Nutrition,
+    Guid? EntryId = null);
 
 public sealed record NutritionAveragesResult(
     int Days,
@@ -284,6 +289,7 @@ public sealed record RestDayTargetResult(
 public sealed record SavedMealsResult(IReadOnlyList<SavedMealResult> Meals);
 
 public sealed record SavedMealResult(
+    Guid Id,
     string Name,
     string? Description,
     decimal StandardPortion,
@@ -299,6 +305,7 @@ public sealed record WaterDayResult(DateOnly Date, int Milliliters);
 public sealed record DayTemplatesResult(IReadOnlyList<DayTemplateResult> Templates);
 
 public sealed record DayTemplateResult(
+    Guid Id,
     string Name,
     NutritionDayKind? DayKind,
     NutritionTotals Totals,

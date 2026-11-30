@@ -26,7 +26,7 @@ public sealed class ConnectorsController(IDeviceSessionService deviceSessions) :
 
         IReadOnlyList<ConnectorSessionSummary> sessions = await deviceSessions.ListConnectorsAsync(userId, cancellationToken);
         return Ok(sessions
-            .Select(item => new ConnectorSessionResponse(item.SessionId, item.Name, item.CreatedAt, item.LastUsedAt))
+            .Select(item => new ConnectorSessionResponse(item.SessionId, item.Name, item.CreatedAt, item.LastUsedAt, item.CanWrite))
             .ToList());
     }
 

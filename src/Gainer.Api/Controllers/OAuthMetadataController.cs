@@ -23,7 +23,7 @@ public sealed class OAuthMetadataController(ConnectorEndpoints endpoints) : Cont
     public ActionResult<ProtectedResourceMetadata> ProtectedResource() => Ok(new ProtectedResourceMetadata(
         endpoints.Resource,
         [endpoints.Origin],
-        [ConnectorAuthorization.OAuthScope],
+        [ConnectorAuthorization.ReadScope, ConnectorAuthorization.WriteScope],
         ["header"],
         "Gainer"));
 
@@ -36,7 +36,7 @@ public sealed class OAuthMetadataController(ConnectorEndpoints endpoints) : Cont
         endpoints.AuthorizationEndpoint,
         endpoints.TokenEndpoint,
         endpoints.RegistrationEndpoint,
-        [ConnectorAuthorization.OAuthScope],
+        [ConnectorAuthorization.ReadScope, ConnectorAuthorization.WriteScope],
         ["code"],
         ["authorization_code", "refresh_token"],
         ["S256"],

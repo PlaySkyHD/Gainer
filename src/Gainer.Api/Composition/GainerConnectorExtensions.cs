@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using ModelContextProtocol;
 using ModelContextProtocol.Extensions.Skills;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Composition;
 
@@ -30,7 +31,7 @@ public static class GainerConnectorExtensions
     /// </summary>
     public const string ConnectorTokenRateLimitPolicy = "connector-token";
 
-    /// <summary>Adds OAuth helpers and the MCP server with its read-only tools.</summary>
+    /// <summary>Adds OAuth helpers and the MCP server with its read tools and, for connections allowed to write, its write tools.</summary>
     public static IServiceCollection AddGainerConnectors(this IServiceCollection services)
     {
         services.AddOptions<ConnectorOptions>().BindConfiguration(ConnectorOptions.SectionName);
@@ -39,6 +40,9 @@ public static class GainerConnectorExtensions
         services.AddSingleton<ConnectorClientRegistry>();
         services.AddSingleton<ConnectorAuthorizationRequests>();
         services.AddSingleton<ConnectorAuthorizationCodes>();
+        services.AddSingleton<ConnectorConfirmations>();
+        services.AddSingleton<ConnectorWriteDeduplicator>();
+        services.AddScoped<FoodSources>();
         // Stateless: every tool call runs in the HTTP request that carries its own connector token,
         // never in the context of an earlier request.
         IMcpServerBuilder mcp = services
@@ -61,9 +65,45 @@ public static class GainerConnectorExtensions
             .WithTools<GainerCardioTools>(ToolJson)
             .WithTools<GainerBodyTools>(ToolJson)
             .WithTools<GainerNutritionTools>(ToolJson)
-            .WithTools<GainerAccountTools>(ToolJson);
+            .WithTools<GainerAccountTools>(ToolJson)
+            .WithTools<GainerFoodTools>(ToolJson)
+            .WithTools<GainerNutritionWriteTools>(ToolJson)
+            .WithTools<GainerNutritionLibraryWriteTools>(ToolJson)
+            .WithTools<GainerBodyWriteTools>(ToolJson)
+            .WithRequestFilters(filters =>
+            {
+                // Tokens without the owner's write permission neither see nor call tools that write.
+                filters.AddListToolsFilter(next => async (context, cancellationToken) =>
+                {
+                    ListToolsResult result = await next(context, cancellationToken);
+                    if (context.User is not { } user || !ConnectorAuthorization.CanWrite(user))
+                    {
+                        result.Tools = result.Tools.Where(IsReadOnly).ToList();
+                    }
+
+                    return result;
+                });
+                filters.AddCallToolFilter(next => async (context, cancellationToken) =>
+                    context.MatchedPrimitive is McpServerTool tool && !IsReadOnly(tool.ProtocolTool) &&
+                    (context.User is not { } user || !ConnectorAuthorization.CanWrite(user))
+                        ? new CallToolResult
+                        {
+                            IsError = true,
+                            Content =
+                            [
+                                new TextContentBlock
+                                {
+                                    Text = "This connection may only read. To log or change data, the user reconnects " +
+                                        "Gainer and ticks the permission to write on the consent page.",
+                                },
+                            ],
+                        }
+                        : await next(context, cancellationToken));
+            });
         return services;
     }
+
+    private static bool IsReadOnly(Tool tool) => tool.Annotations?.ReadOnlyHint == true;
 
     /// <summary>Limits MCP calls per account and token exchanges per address.</summary>
     public static void AddMcpRateLimit(RateLimiterOptions options)
@@ -106,7 +146,7 @@ public static class GainerConnectorExtensions
                 ConnectorEndpoints endpoints = context.RequestServices.GetRequiredService<ConnectorEndpoints>();
                 context.Response.OnStarting(() =>
                 {
-                    string scope = ConnectorAuthorization.OAuthScope;
+                    string scope = ConnectorAuthorization.SupportedScopes;
                     string metadata = endpoints.ResourceMetadata;
                     switch (context.Response.StatusCode)
                     {
