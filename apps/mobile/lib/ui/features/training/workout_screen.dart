@@ -443,12 +443,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return _NoticeCard(
       message: message,
       retryLabel: _retryLabel(workout),
-      onRetry: _viewModel.hasUnsavedChanges
-          ? _viewModel.retrySave
-          : workout == null
-          ? _viewModel.load
-          : null,
+      onRetry: _retryAction(workout),
     );
+  }
+
+  Future<void> Function()? _retryAction(Workout? workout) {
+    if (_viewModel.hasUnsavedChanges) return _viewModel.retrySave;
+    if (workout == null) return _viewModel.load;
+    return null;
   }
 
   String? _retryLabel(Workout? workout) {
