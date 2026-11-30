@@ -38,10 +38,37 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
     return '${account.api.configuration.canonicalApiOrigin}$connectorMcpPath';
   }
 
+  /// Stand von [_online] beim letzten Blick, um eine wiederhergestellte
+  /// Verbindung zu erkennen.
+  late bool _wasOnline;
+
   @override
   void initState() {
     super.initState();
+    _wasOnline = _online;
+    widget.controller.addListener(_onAccountChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onAccountChanged);
+    super.dispose();
+  }
+
+  /// Offline sind „Erneut versuchen“ und Ziehen zum Aktualisieren aus. Öffnet
+  /// der Controller das Konto wieder mit Verbindung, lädt der Screen selbst
+  /// nach, statt deaktiviert stehen zu bleiben.
+  void _onAccountChanged() {
+    if (!mounted) return;
+    final online = _online;
+    if (online == _wasOnline) return;
+    _wasOnline = online;
+    if (online && _loadFailed && !_loading) {
+      _load();
+    } else {
+      setState(() {});
+    }
   }
 
   /// [quiet] lädt im Hintergrund nach, ohne die Liste durch den Ladeindikator

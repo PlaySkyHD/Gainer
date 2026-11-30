@@ -70,6 +70,8 @@ void main() {
     await tester.tap(find.text('Schließen'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Übergabedaten kopieren'));
+    tester.takeAnnouncements();
+    final feedback = HapticRecorder(tester);
     await tester.tap(find.text('Übergabedaten kopieren'));
     await tester.pumpAndSettle();
     expect(
@@ -80,10 +82,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(clipboardText, contains('gainer-sync-handover'));
     expect(find.text('Kopiert'), findsOneWidget);
-    expect(
-      tester.takeAnnouncements().map((a) => a.message),
-      contains('Kopiert'),
-    );
+    // Nur einmal Rückmeldung: die Statusmeldung danach bleibt still.
+    expect(tester.takeAnnouncements().map((a) => a.message), ['Kopiert']);
+    expect(feedback.haptics, hasLength(1));
     await tester.pump(gainerConfirmationDuration);
     await tester.pumpAndSettle();
     expect(find.text('Kopiert'), findsNothing);
@@ -860,6 +861,89 @@ void main() {
     expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
   });
 
+  testWidgets('the same error after a second try is reported again', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final feedback = HapticRecorder(tester);
+    await tester.pumpWidget(_app(_SyncActions()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
+    tester.testTextInput.hide();
+    await tester.pump();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Übergabedaten einfügen'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.takeAnnouncements(), hasLength(2));
+    expect(feedback.haptics, [
+      'HapticFeedbackType.errorNotification',
+      'HapticFeedbackType.errorNotification',
+    ]);
+  });
+
+  testWidgets('valid handover data keeps the details and confirm in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final expiry = DateTime.now().toUtc().add(const Duration(hours: 1));
+    await tester.pumpWidget(_app(_SyncActions()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(CupertinoTextField).at(0),
+      '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
+    );
+    tester.testTextInput.hide();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final before = page.position.pixels;
+    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+
+    // Kein Sprung nach oben zur Statusmeldung; sie wird nur angesagt.
+    expect(page.position.pixels, before);
+    expect(
+      tester.takeAnnouncements().single.message,
+      startsWith('Übergabedaten sind gültig'),
+    );
+  });
+
+  testWidgets('a failed first load is silent, a failed refresh is not', (
+    tester,
+  ) async {
+    final feedback = HapticRecorder(tester);
+    final sync = _SyncActions()..failReads = 1;
+    await tester.pumpWidget(_app(sync));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Sync-Status kann gerade nicht geladen werden.'),
+      findsOneWidget,
+    );
+    expect(feedback.haptics, isEmpty);
+    expect(tester.takeAnnouncements(), hasLength(1));
+
+    sync.failReads = 1;
+    await tester.tap(find.text('Status aktualisieren'));
+    await tester.pumpAndSettle();
+
+    expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
+    expect(tester.takeAnnouncements(), hasLength(1));
+  });
+
   testWidgets('forcing one conflict asks first, then forces and syncs', (
     tester,
   ) async {
@@ -1066,9 +1150,16 @@ class _SyncActions implements MobileSyncActions {
   bool recoveryBecomesWriter = false;
   final retriedConflictIds = <String>[];
 
+  /// So viele folgende Lesezugriffe schlagen fehl.
+  int failReads = 0;
+
   @override
   Future<PendingHandoverRecord?> readPendingHandover() async {
     pendingReads++;
+    if (failReads > 0) {
+      failReads--;
+      throw StateError('read failed');
+    }
     return pending;
   }
 

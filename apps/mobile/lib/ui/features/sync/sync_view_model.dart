@@ -35,6 +35,10 @@ class SyncViewModel extends ChangeNotifier {
   bool isBusy = false;
   String? statusMessage;
   String? errorMessage;
+
+  /// Zählt jede neu gesetzte Meldung. Dieselbe Meldung nach einem erneuten
+  /// Versuch ist so wieder ein neues Ereignis für Haptik und Ansage.
+  int messageCount = 0;
   bool _disposed = false;
 
   static bool _alwaysActive() => true;
@@ -54,12 +58,14 @@ class SyncViewModel extends ChangeNotifier {
   void reportInputError(String message) {
     if (!_canUpdate) return;
     errorMessage = message;
+    messageCount++;
     notifyListeners();
   }
 
   void reportStatus(String message) {
     if (!_canUpdate) return;
     statusMessage = message;
+    messageCount++;
     errorMessage = null;
     notifyListeners();
   }
@@ -167,6 +173,7 @@ class SyncViewModel extends ChangeNotifier {
     } catch (_) {
       if (_canUpdate) {
         errorMessage = 'Sync-Status kann gerade nicht geladen werden.';
+        messageCount++;
       }
     } finally {
       if (_canUpdate) {
@@ -266,6 +273,7 @@ class SyncViewModel extends ChangeNotifier {
     );
     if (activeWriter == false && _canUpdate) {
       statusMessage = 'Die Übergabe ist abgelaufen. Dieses Gerät bleibt schreibgeschützt; lokale Daten und ausstehende Änderungen bleiben geschützt.';
+      messageCount++;
       notifyListeners();
     }
     return activeWriter;
@@ -481,6 +489,7 @@ class SyncViewModel extends ChangeNotifier {
       final result = await action();
       _requireActiveScope();
       statusMessage = resultMessage?.call() ?? successMessage;
+      messageCount++;
       return result;
     } catch (_) {
       if (!_canUpdate) return null;
@@ -498,6 +507,7 @@ class SyncViewModel extends ChangeNotifier {
       } catch (_) {}
       if (!_canUpdate) return null;
       errorMessage = failureMessage?.call() ?? 'Aktion fehlgeschlagen. Prüfe Verbindung, Übergabedaten und Sync-Status.';
+      messageCount++;
       return null;
     } finally {
       if (_canUpdate) {

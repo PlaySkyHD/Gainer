@@ -21,7 +21,12 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   final _email = TextEditingController();
   List<ApiAccountSummary> _accounts = const [];
   bool _loading = true;
+
+  /// Sperrt alle Aktionen, solange eine läuft.
   bool _busy = false;
+
+  /// Nur „Einladung erstellen“ selbst zeigt den Spinner.
+  bool _inviting = false;
   String? _error;
 
   /// Zählt Fehler, damit dieselbe Meldung nach erneutem Versuch wieder
@@ -76,6 +81,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     }
     setState(() {
       _busy = true;
+      _inviting = true;
       _error = null;
       _issuedInvitation = null;
     });
@@ -98,7 +104,12 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         _fail('Die Einladung konnte nicht erstellt werden.');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _inviting = false;
+        });
+      }
     }
   }
 
@@ -222,7 +233,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         GainerPillButton(
           label: 'Einladung erstellen',
           expand: true,
-          isLoading: _busy,
+          isLoading: _inviting,
           onPressed: _busy ? null : _createInvitation,
         ),
         if (_error case final message?)

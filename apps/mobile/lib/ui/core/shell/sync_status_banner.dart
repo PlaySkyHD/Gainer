@@ -40,9 +40,14 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     setState(() => _busy = true);
     String? problem;
     var becameWriter = false;
+    var confirmation = 'Dieses iPhone ist jetzt dein Schreibgerät.';
     try {
       final report = await widget.synchronize(takeOverWriting: true);
       problem = takeOverProblemMessage(report.state);
+      // Wie unter Mehr: Schreibgerät, aber die Änderungen folgen erst.
+      if (report.state == SyncRunState.retryPending) {
+        confirmation = syncRunMessage(report.state, takeOverWriting: true);
+      }
       becameWriter =
           problem == null && report.state != SyncRunState.upgradeRequired;
     } catch (error) {
@@ -52,10 +57,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     setState(() => _busy = false);
     if (becameWriter) {
       // Der Hinweis verschwindet; die Bestätigung sagt, warum.
-      await showGainerConfirmation(
-        context,
-        'Dieses iPhone ist jetzt dein Schreibgerät.',
-      );
+      await showGainerConfirmation(context, confirmation);
     } else if (problem != null) {
       await showGainerStackedDialog<bool>(
         context: context,
@@ -161,85 +163,29 @@ class _UpgradeCard extends StatelessWidget {
 }
 
 /// Der Server hat Änderungen abgelehnt; bis zur Auflösung fehlen sie dort.
-/// Reicht die Breite nicht für Text und Knopf nebeneinander (schmales Gerät
-/// oder große Schrift), steht „Ansehen“ unter dem Text.
 class _ConflictCard extends StatelessWidget {
   const _ConflictCard({required this.count, required this.onOpen});
 
   final int count;
   final VoidCallback onOpen;
 
-  /// Breite je Textskalierung, ab der Text und Knopf nebeneinander passen.
-  static const _sideBySideWidth = 300.0;
-
   @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          count == 1
-              ? '1 Änderung nicht gespeichert'
-              : '$count Änderungen nicht gespeichert',
-          style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
-        ),
-        const SizedBox(height: GainerSpacing.xxs),
-        Text(
-          'Der Server hat sie abgelehnt.',
-          style: GainerTypography.label.copyWith(color: colors.secondaryText),
-        ),
-      ],
-    );
-    final button = GainerPillButton(
+  Widget build(BuildContext context) => _WarningActionCard(
+    key: const ValueKey('sync-conflict-banner'),
+    title: count == 1
+        ? '1 Änderung nicht gespeichert'
+        : '$count Änderungen nicht gespeichert',
+    subtitle: 'Der Server hat sie abgelehnt.',
+    liveRegion: true,
+    button: GainerPillButton(
       label: 'Ansehen',
       variant: GainerPillVariant.tonal,
       onPressed: onOpen,
-    );
-    final icon = Icon(
-      CupertinoIcons.exclamationmark_triangle,
-      color: colors.warning,
-    );
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: GainerCard(
-        key: const ValueKey('sync-conflict-banner'),
-        padding: const EdgeInsets.all(GainerSpacing.s),
-        child: LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth < _sideBySideWidth * scale
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        icon,
-                        const SizedBox(width: GainerSpacing.s),
-                        Expanded(child: text),
-                      ],
-                    ),
-                    const SizedBox(height: GainerSpacing.s),
-                    button,
-                  ],
-                )
-              : Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: GainerSpacing.s),
-                    Expanded(child: text),
-                    const SizedBox(width: GainerSpacing.s),
-                    button,
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
+/// Ein anderes Gerät schreibt; dieses kann das Schreiben übernehmen.
 class _BannerCard extends StatelessWidget {
   const _BannerCard({required this.busy, required this.onTakeOver});
 
@@ -247,6 +193,42 @@ class _BannerCard extends StatelessWidget {
   final VoidCallback onTakeOver;
 
   @override
+  Widget build(BuildContext context) => _WarningActionCard(
+    title: 'Dieses iPhone lädt nichts hoch',
+    subtitle: 'Ein anderes Gerät schreibt.',
+    button: GainerPillButton(
+      key: const ValueKey('sync-banner-take-over'),
+      label: 'Übernehmen',
+      variant: GainerPillVariant.tonal,
+      isLoading: busy,
+      onPressed: onTakeOver,
+    ),
+  );
+}
+
+/// Breite je Textskalierung, ab der Text und Knopf eines Hinweises
+/// nebeneinander passen.
+const _sideBySideWidth = 300.0;
+
+/// Hinweiskarte mit Warnsymbol, Titel, Untertitel und Knopf. Reicht die
+/// Breite nicht für Text und Knopf nebeneinander (schmales Gerät oder große
+/// Schrift), steht der Knopf unter dem Text, damit die Textspalte nicht zu
+/// einem schmalen Streifen wird.
+class _WarningActionCard extends StatelessWidget {
+  const _WarningActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.button,
+    this.liveRegion = false,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget button;
+  final bool liveRegion;
+
+  @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -258,32 +240,24 @@ class _BannerCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Dieses iPhone lädt nichts hoch',
+          title,
           style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
         ),
         const SizedBox(height: GainerSpacing.xxs),
         Text(
-          'Ein anderes Gerät schreibt.',
+          subtitle,
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ],
     );
-    final button = GainerPillButton(
-      key: const ValueKey('sync-banner-take-over'),
-      label: 'Übernehmen',
-      variant: GainerPillVariant.tonal,
-      isLoading: busy,
-      onPressed: onTakeOver,
-    );
-    // Wie beim Konflikthinweis: Bei großer Schrift steht der Knopf unter dem
-    // Text, damit die Textspalte nicht zu einem schmalen Streifen wird.
     return Semantics(
       container: true,
+      liveRegion: liveRegion,
       child: GainerCard(
         padding: const EdgeInsets.all(GainerSpacing.s),
         child: LayoutBuilder(
           builder: (context, constraints) =>
-              constraints.maxWidth < _ConflictCard._sideBySideWidth * scale
+              constraints.maxWidth < _sideBySideWidth * scale
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

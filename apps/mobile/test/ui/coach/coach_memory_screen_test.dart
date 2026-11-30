@@ -501,7 +501,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 
-    final message = tester.widget<GainerErrorText>(editorError()).message!;
+    final message = tester.widget<GainerErrorText>(editorError()).message;
     expect(message, contains('Lade die Liste neu'));
     expect(message, isNot(contains('neu geladen')));
   });

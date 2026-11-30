@@ -379,6 +379,33 @@ void main() {
     expect(find.text('Assistent hinzufügen'), findsOneWidget);
   });
 
+  testWidgets('reloads by itself once the account is online again', (
+    tester,
+  ) async {
+    final server = _ConnectorServer()
+      ..connectors.add(_chatGpt())
+      ..offline = true;
+    final controller = await _offline(tester, server);
+
+    await _pumpScreen(tester, controller);
+    expect(server.listCalls, 0);
+    expect(
+      tester.getSemantics(find.text('Erneut versuchen')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+
+    // Das Konto öffnet sich mit Verbindung neu, der Screen lädt selbst nach.
+    server.offline = false;
+    await tester.runAsync(
+      () => controller.login('athlete@example.test', 'password'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.account?.online, isTrue);
+    expect(server.listCalls, 1);
+    expect(find.text('ChatGPT'), findsOneWidget);
+  });
+
   testWidgets('offline shows the error state without calling the server', (
     tester,
   ) async {

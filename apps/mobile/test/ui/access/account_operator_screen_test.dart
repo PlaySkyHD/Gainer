@@ -165,6 +165,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a status change locks the invitation without its spinner', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final gate = Completer<void>();
+    final directory = _OperatorDirectory()..statusGate = gate;
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deaktivieren'));
+    await tester.pump();
+
+    final locked = tester.widget<CupertinoButton>(
+      find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
+    );
+    expect(locked.onPressed, isNull);
+    expect(find.bySemanticsLabel('Einladung erstellen, lädt'), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(directory.statusChanges, [(_memberId, false)]);
+  });
+
   testWidgets('invitation button is disabled until the request completes', (
     tester,
   ) async {
@@ -365,6 +390,7 @@ class _OperatorDirectory {
   bool createFails = false;
   bool statusFails = false;
   Completer<void>? createGate;
+  Completer<void>? statusGate;
 }
 
 class _OperatorApi extends ApiClient {
@@ -431,6 +457,7 @@ class _OperatorApi extends ApiClient {
 
   @override
   Future<void> setAccountStatus(String accountId, bool isActive) async {
+    await directory.statusGate?.future;
     if (directory.statusFails) {
       throw const ApiException(
         statusCode: 500,

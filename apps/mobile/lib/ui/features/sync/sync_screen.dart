@@ -12,6 +12,7 @@ import '../../../data/repositories/sync/sync_repository.dart';
 import '../../../data/services/local/pending_handover_secret_store.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
+import '../../core/scroll_into_view.dart';
 import '../../core/theme.dart';
 import 'sync_view_model.dart';
 
@@ -59,13 +60,17 @@ class _SyncScreenState extends State<SyncScreen> {
   DateTime? _watchedExpiry;
   DateTime? _reachedExpiry;
 
-  /// Status und Fehler stehen oben; bei einer neuen Meldung scrollt die Seite
-  /// dorthin, damit das Ergebnis einer Aktion weiter unten nicht unsichtbar
-  /// bleibt.
+  /// Status und Fehler stehen oben. Ein neuer Fehler scrollt dorthin, wenn
+  /// die Meldung außer Sicht ist; Statusmeldungen scrollen nicht, damit
+  /// Details und Knöpfe einer Aktion weiter unten im Bild bleiben.
   final _messagesKey = GlobalKey();
-  String? _shownStatus;
-  String? _shownError;
-  bool _wasLoading = false;
+  int _shownMessageCount = 0;
+
+  /// Das erste, automatische Laden beim Öffnen gibt keine Haptik.
+  bool _initialLoad = true;
+
+  /// Gesetzt, wenn eine Aktion schon selbst Rückmeldung gegeben hat.
+  bool _quietMessage = false;
 
   /// Nur der Gerätewechsel selbst zeigt den Spinner im Bestätigen-Knopf.
   bool _completing = false;
@@ -80,41 +85,36 @@ class _SyncScreenState extends State<SyncScreen> {
       expectedApiOrigin: widget.apiOrigin,
       isScopeActive: widget.isScopeActive,
     )..load();
-    _wasLoading = _model.isLoading;
     _model.addListener(_scheduleExpiryRebuild);
     _model.addListener(_reportNewMessage);
   }
 
-  /// Macht eine neue Status- oder Fehlermeldung sichtbar, spürbar und für
-  /// VoiceOver hörbar. Fehler beim ersten Laden bleiben ohne Haptik, weil sie
-  /// nicht aus einer eigenen Aktion stammen.
+  /// Macht eine neue Status- oder Fehlermeldung spürbar und für VoiceOver
+  /// hörbar; ein Fehler außer Sicht wird ins Bild gescrollt. Fehler beim
+  /// ersten Laden bleiben ohne Haptik, weil sie nicht aus einer eigenen
+  /// Aktion stammen. Neu ist jede Meldung mit neuem Zähler, auch derselbe
+  /// Text nach einem erneuten Versuch.
   void _reportNewMessage() {
-    final fromLoad = _wasLoading;
-    _wasLoading = _model.isLoading;
-    final status = _model.statusMessage;
+    final fromInitialLoad = _initialLoad;
+    if (!_model.isLoading) _initialLoad = false;
+    final count = _model.messageCount;
+    if (count == _shownMessageCount) return;
+    _shownMessageCount = count;
     final error = _model.errorMessage;
-    final newStatus = status != null && status != _shownStatus;
-    final newError = error != null && error != _shownError;
-    _shownStatus = status;
-    _shownError = error;
-    final message = newError ? error : (newStatus ? status : null);
-    if (message == null || !mounted) return;
-    if (!fromLoad) {
-      unawaited(newError ? GainerHaptics.error() : GainerHaptics.confirm());
+    final message = error ?? _model.statusMessage;
+    if (message == null || _quietMessage || !mounted) return;
+    final isError = error != null;
+    if (!fromInitialLoad) {
+      unawaited(isError ? GainerHaptics.error() : GainerHaptics.confirm());
     }
-    unawaited(gainerAnnounce(context, message, assertive: newError));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _messagesKey.currentContext;
-      if (!mounted || target == null) return;
-      final reduceMotion = MediaQuery.disableAnimationsOf(context);
-      Scrollable.ensureVisible(
-        target,
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+    unawaited(gainerAnnounce(context, message, assertive: isError));
+    if (isError) {
+      scrollIntoViewAfterFrame(
+        this,
+        _messagesKey,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
-    });
+    }
   }
 
   /// The expiry is otherwise only evaluated while building, so a handover
@@ -800,9 +800,12 @@ class _SyncScreenState extends State<SyncScreen> {
     if (bundle == null) return;
     final copied = await copyWithFeedback(context, bundle);
     if (!copied || !mounted) return;
+    // copyWithFeedback hat Haptik und Ansage schon gegeben.
+    _quietMessage = true;
     _model.reportStatus(
       'Übergabedaten kopiert. Füge sie nur in deinem neuen Gerät ein.',
     );
+    _quietMessage = false;
   }
 
   Future<void> _confirmForce(List<String> ids) async {

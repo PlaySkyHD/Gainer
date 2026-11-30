@@ -37,8 +37,12 @@ String syncFailureMessage(Object error) {
 }
 
 /// Ob ein Sync-Lauf ohne Hindernis durchlief; sonst gibt es Warn-Haptik.
-bool syncRunSucceeded(SyncRunState state) =>
-    state == SyncRunState.synced || state == SyncRunState.idle;
+bool syncRunSucceeded(SyncRunState state, {bool takeOverWriting = false}) =>
+    state == SyncRunState.synced ||
+    state == SyncRunState.idle ||
+    // Nach einer Übernahme ist das Gerät Schreibgerät, die Änderungen folgen
+    // beim nächsten Versuch: ein Erfolg mit Hinweis, wie im Banner.
+    (takeOverWriting && state == SyncRunState.retryPending);
 
 /// Erklärt das Ergebnis eines Sync-Laufs auf Deutsch. Gemeinsam für den
 /// Abschnitt unter Mehr und das Banner in den Tabs.
@@ -49,7 +53,9 @@ String syncRunMessage(SyncRunState state, {required bool takeOverWriting}) =>
             ? 'Dieses iPhone ist jetzt dein Schreibgerät. Änderungen synchronisiert.'
             : 'Änderungen synchronisiert.',
       SyncRunState.retryPending =>
-        'Änderungen warten auf einen erneuten Sync-Versuch.',
+        takeOverWriting
+            ? 'Dieses iPhone ist jetzt dein Schreibgerät. Änderungen warten auf einen erneuten Sync-Versuch.'
+            : 'Änderungen warten auf einen erneuten Sync-Versuch.',
       SyncRunState.authBlocked =>
         'Bitte melde dich erneut an; lokale Änderungen bleiben gespeichert.',
       SyncRunState.upgradeRequired =>
@@ -145,7 +151,13 @@ class _SyncNowSectionState extends State<SyncNowSection> {
         _inactive = result.state == SyncRunState.inactiveClient;
         _status = message;
       });
-      _report(message, failed: !syncRunSucceeded(result.state));
+      _report(
+        message,
+        failed: !syncRunSucceeded(
+          result.state,
+          takeOverWriting: takeOverWriting,
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       final message = syncFailureMessage(error);

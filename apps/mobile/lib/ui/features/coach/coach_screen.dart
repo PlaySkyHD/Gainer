@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/models/api/api_models.dart';
 import '../../core/components/components.dart';
+import '../../core/scroll_into_view.dart';
 import '../../core/theme.dart';
 import 'coach_memory_screen.dart';
 import 'coach_view_model.dart';
@@ -33,19 +34,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _ask(CoachViewModel model) async {
     await model.ask(_question.text);
     if (!mounted || model.response == null) return;
-    unawaited(GainerHaptics.success());
-    unawaited(gainerAnnounce(context, 'Antwort vom Coach da'));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _answerKey.currentContext;
-      if (!mounted || target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    });
+    unawaited(
+      showGainerConfirmation(context, 'Antwort vom Coach da', showHud: false),
+    );
+    scrollIntoViewAfterFrame(this, _answerKey);
   }
 
   @override

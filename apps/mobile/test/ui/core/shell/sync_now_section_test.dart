@@ -164,4 +164,33 @@ void main() {
     expect(announcement.message, startsWith('Synchronisierung nicht möglich'));
     expect(announcement.assertiveness, Assertiveness.assertive);
   });
+
+  testWidgets('Übernahme mit retryPending ist ein Erfolg mit Hinweis', (
+    tester,
+  ) async {
+    results = [
+      _report(SyncRunState.inactiveClient),
+      _report(SyncRunState.retryPending),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('Jetzt synchronisieren'));
+    await tester.pumpAndSettle();
+    tester.takeAnnouncements();
+    final feedback = HapticRecorder(tester);
+
+    await tester.tap(find.byKey(const ValueKey('sync-take-over')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+
+    expect(calls, [false, true]);
+    expect(feedback.haptics.last, 'HapticFeedbackType.successNotification');
+    final announcement = tester.takeAnnouncements().single;
+    expect(
+      announcement.message,
+      'Dieses iPhone ist jetzt dein Schreibgerät. Änderungen warten auf '
+      'einen erneuten Sync-Versuch.',
+    );
+    expect(announcement.assertiveness, Assertiveness.polite);
+  });
 }

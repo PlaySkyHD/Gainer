@@ -149,6 +149,24 @@ void main() {
     });
   }
 
+  testWidgets('Übernahme mit retryPending nennt den Hinweis', (tester) async {
+    outcome = SyncRunState.retryPending;
+    await tester.pumpWidget(banner());
+
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übernehmen').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.takeAnnouncements().single.message,
+      'Dieses iPhone ist jetzt dein Schreibgerät. Änderungen warten auf '
+      'einen erneuten Sync-Versuch.',
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Übernahme wird bestätigt und angesagt', (tester) async {
     final feedback = HapticRecorder(tester);
     await tester.pumpWidget(banner());
