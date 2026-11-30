@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
+import 'package:gainer_mobile/domain/models/german_number_format.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -69,6 +70,7 @@ void main() {
       expect(
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20T23:30:00-02:00', weightKg: 80),
+          WeightUnit.kg,
         ),
         '20.10.2026: 80 kg',
       );
@@ -101,6 +103,7 @@ void main() {
       expect(
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20', weightKg: 80.5),
+          WeightUnit.kg,
         ),
         '20.10.2026: 80,5 kg',
       );
@@ -569,9 +572,9 @@ void main() {
   });
 
   test('formats German numbers with grouping and comma', () {
-    expect(formatGermanNumber(2350), '2.350');
-    expect(formatGermanNumber(81.54, digits: 1), '81,5');
-    expect(formatGermanNumber(-0.4, digits: 1), '−0,4');
+    expect(formatGermanNumber(2350, maxDecimals: 0), '2.350');
+    expect(formatGermanNumber(81.54, maxDecimals: 1), '81,5');
+    expect(formatGermanNumber(-0.4, maxDecimals: 1), '−0,4');
   });
 }
 
@@ -622,7 +625,11 @@ class _Overview extends StatelessWidget {
           onTap: onWeight,
         ),
         const SizedBox(height: 16),
-        TodayTrainingOverview(viewModel: model, onTap: onTraining),
+        TodayTrainingOverview(
+          viewModel: model,
+          weightUnit: unit,
+          onTap: onTraining,
+        ),
       ],
     ),
   );

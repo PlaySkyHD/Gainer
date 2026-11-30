@@ -38,7 +38,7 @@ class CalendarDayView extends StatelessWidget {
     this.onToday,
     this.liveSteps,
     this.overview,
-    this.weightUnit = WeightUnit.kg,
+    required this.weightUnit,
     super.key,
   });
 

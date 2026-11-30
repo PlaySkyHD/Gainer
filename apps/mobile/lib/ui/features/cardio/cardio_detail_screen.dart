@@ -7,6 +7,7 @@ import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/cardio_health_exporter.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
@@ -585,7 +586,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   }
 
   String _valueOrDash(double? value, String unit) =>
-      value == null ? '–' : '${formatCardioNumber(value)} $unit';
+      value == null ? '–' : '${formatGermanNumber(value)} $unit';
 }
 
 class _Ergometer {

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../domain/models/cardio/cardio_progress.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../training/training_format.dart';
@@ -360,14 +361,14 @@ class _FitnessCard extends StatelessWidget {
                 gridColor: colors.separator,
                 labelStyle: labelStyle,
                 axisFormat: (value) =>
-                    formatCardioNumber(value, maxDecimals: 2),
+                    formatGermanNumber(value, maxDecimals: 2),
                 semanticLabel:
                     'Effizienzfaktor der letzten ${points.length} Einheiten, '
-                    'zuletzt ${formatCardioNumber(points.last.efficiency, maxDecimals: 2)}',
+                    'zuletzt ${formatGermanNumber(points.last.efficiency, maxDecimals: 2)}',
               )
             else
               Text(
-                'EF ${formatCardioNumber(points.single.efficiency, maxDecimals: 2)} · '
+                'EF ${formatGermanNumber(points.single.efficiency, maxDecimals: 2)} · '
                 'Ab zwei Einheiten mit Leistung erscheint der Verlauf.',
                 style: GainerTypography.body.copyWith(
                   color: colors.secondaryText,

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
 import '../../../domain/models/body/body_weight_format.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -18,7 +19,7 @@ class TodayWeightOverview extends StatelessWidget {
     required this.viewModel,
     required this.today,
     this.todayWeightKg,
-    this.weightUnit = WeightUnit.kg,
+    required this.weightUnit,
     this.onTap,
     super.key,
   });
@@ -64,7 +65,7 @@ class TodayWeightOverview extends StatelessWidget {
 class TodayTrainingOverview extends StatelessWidget {
   const TodayTrainingOverview({
     required this.viewModel,
-    this.weightUnit = WeightUnit.kg,
+    required this.weightUnit,
     this.onTap,
     super.key,
   });
@@ -110,18 +111,6 @@ String _isoDate(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
-
-/// Deutsche Zahl mit Komma und Tausenderpunkt, z. B. 2350 → „2.350“.
-String formatGermanNumber(double value, {int digits = 0}) {
-  final fixed = value.abs().toStringAsFixed(digits);
-  final parts = fixed.split('.');
-  final grouped = parts.first.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-  final text = parts.length > 1 ? '$grouped,${parts[1]}' : grouped;
-  return value < 0 && double.parse(fixed) != 0 ? '−$text' : text;
-}
 
 /// Antippbare Karte mit Titel und Chevron oben rechts.
 class _OverviewCard extends StatelessWidget {
@@ -273,7 +262,7 @@ class _WeightCard extends StatelessWidget {
               spacing: GainerSpacing.xs,
               children: [
                 _BigFigure(
-                  value: formatBodyNumber(unit.fromKg(latest.weightKg)),
+                  value: formatGermanNumber(unit.fromKg(latest.weightKg)),
                   unit: unit.label,
                 ),
                 if (trend != null)
@@ -388,10 +377,7 @@ class _Notice extends StatelessWidget {
 }
 
 /// Sprechbarer Text je Messpunkt, z. B. „20.10.2026: 80,5 kg“.
-String weightPointLabel(
-  ApiWeightPoint point, [
-  WeightUnit unit = WeightUnit.kg,
-]) {
+String weightPointLabel(ApiWeightPoint point, WeightUnit unit) {
   final day = _calendarDay(point.date);
   final date = day == null ? point.date : formatGermanDate(day);
   return '$date: ${formatBodyWeight(point.weightKg, unit)}';

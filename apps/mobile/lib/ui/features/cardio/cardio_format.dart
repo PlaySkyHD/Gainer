@@ -3,35 +3,15 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/theme.dart';
-
-/// Zahl mit deutschem Komma und Tausenderpunkt, ohne überflüssige Nachkommastellen.
-String formatCardioNumber(num value, {int maxDecimals = 1}) {
-  var text = value.toStringAsFixed(maxDecimals);
-  if (text.contains('.')) {
-    text = text
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
-  }
-  final negative = text.startsWith('-');
-  if (negative) text = text.substring(1);
-  final parts = text.split('.');
-  final digits = parts.first;
-  final grouped = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) grouped.write('.');
-    grouped.write(digits[i]);
-  }
-  final fraction = parts.length > 1 ? ',${parts[1]}' : '';
-  return '${negative ? '-' : ''}$grouped$fraction';
-}
 
 /// „132 bpm“.
 String formatBpm(num value) =>
-    '${formatCardioNumber(value, maxDecimals: 0)} bpm';
+    '${formatGermanNumber(value, maxDecimals: 0)} bpm';
 
 /// Ø-Puls mit höchstens einer Nachkommastelle: „128,5 bpm“.
-String formatAverageBpm(double value) => '${formatCardioNumber(value)} bpm';
+String formatAverageBpm(double value) => '${formatGermanNumber(value)} bpm';
 
 /// Pulsänderung mit Vorzeichen und Minuszeichen: „−28 bpm“, „+3 bpm“.
 String formatBpmChange(int change) {

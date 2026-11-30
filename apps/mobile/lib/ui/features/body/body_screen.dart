@@ -5,12 +5,12 @@ import 'package:provider/provider.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_format.dart';
 import '../cardio/cardio_hrv_measurement_screen.dart';
-import '../progress/today_overview.dart' show formatGermanNumber;
 import 'body_view_model.dart';
 import 'check_in_format.dart';
 import 'resting_history_card.dart';
@@ -243,7 +243,7 @@ class _BodyScreenState extends State<BodyScreen> {
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
           title: 'Kalorien',
-          value: '${formatGermanNumber(calories)} kcal',
+          value: '${formatGermanNumber(calories, maxDecimals: 0)} kcal',
         ),
       if (entry.steps case final steps?)
         GainerListRow(title: 'Schritte', value: formatStepCount(steps)),

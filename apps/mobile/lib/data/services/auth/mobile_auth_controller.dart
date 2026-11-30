@@ -534,7 +534,7 @@ class MobileAuthController extends ChangeNotifier
           );
         },
       ),
-      weightUnit: training.preferences.weightUnit,
+      trainingPreferences: training.preferences,
     );
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),
