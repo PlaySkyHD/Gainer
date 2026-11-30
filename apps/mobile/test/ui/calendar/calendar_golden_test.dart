@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
 import '../training/training_plans_test_support.dart';
 import 'calendar_test_support.dart';
@@ -74,6 +75,7 @@ void main() {
       await pumpCalendar(
         tester,
         harness,
+        onOpenArea: _openArea,
         brightness: brightness,
         overview: fakeOverview(),
       );
@@ -90,7 +92,7 @@ void main() {
     _useTallPhone(tester);
     final harness = await createCalendarHarness(tester);
     await _seedMonth(tester, harness);
-    await pumpCalendar(tester, harness);
+    await pumpCalendar(tester, harness, onOpenArea: _openArea);
 
     await tapDay(tester, _oct(14));
 
@@ -105,7 +107,12 @@ void main() {
     _useTallPhone(tester);
     final harness = await createCalendarHarness(tester);
     await _seedMonth(tester, harness);
-    await pumpCalendar(tester, harness, brightness: Brightness.dark);
+    await pumpCalendar(
+      tester,
+      harness,
+      onOpenArea: _openArea,
+      brightness: Brightness.dark,
+    );
 
     await tapDay(tester, _oct(26));
 
@@ -124,6 +131,7 @@ void main() {
       await pumpCalendar(
         tester,
         harness,
+        onOpenArea: _openArea,
         textScale: 2,
         overview: fakeOverview(),
       );
@@ -140,7 +148,7 @@ void main() {
   testWidgets('Kalender ohne Rhythmus', (tester) async {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);
-    await pumpCalendar(tester, harness);
+    await pumpCalendar(tester, harness, onOpenArea: _openArea);
 
     expect(tester.takeException(), isNull);
     await expectLater(
@@ -149,3 +157,6 @@ void main() {
     );
   }, tags: ['golden']);
 }
+
+/// Wie in der App: Die Karten führen weiter und zeigen ihren Pfeil.
+void _openArea(MobileArea _) {}

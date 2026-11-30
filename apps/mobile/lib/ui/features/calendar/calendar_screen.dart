@@ -411,6 +411,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ];
   }
 
+  /// Öffnet den Check-in des gewählten Tages, ersatzweise den Körper-Tab;
+  /// null, wenn es keins von beiden gibt.
+  VoidCallback? _openCheckIn(CalendarViewModel model) {
+    if (widget.onOpenCheckInDay case final open?) {
+      return () => open(model.selected.toIso());
+    }
+    if (widget.onOpenArea case final open?) {
+      return () => open(MobileArea.body);
+    }
+    return null;
+  }
+
   Widget _dayView(
     CalendarViewModel model,
     CalendarDay day,
@@ -429,11 +441,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     onOpenCardio: widget.cardio == null ? null : _openCardio,
     onOpenNutrition: () =>
         widget.onOpenNutritionDay?.call(model.selected.toIso()),
-    onOpenCheckIn: () => widget.onOpenCheckInDay == null
-        ? widget.onOpenArea?.call(MobileArea.body)
-        : widget.onOpenCheckInDay!(model.selected.toIso()),
+    // Ohne Ziel null: Die Karten zeigen dann nur an, ohne Pfeil.
+    onOpenCheckIn: _openCheckIn(model),
     onDayKind: () => _chooseDayKind(day),
-    onOpenTraining: () => widget.onOpenArea?.call(MobileArea.training),
+    onOpenTraining: switch (widget.onOpenArea) {
+      final open? => () => open(MobileArea.training),
+      null => null,
+    },
     // Neben der Datumsüberschrift statt in der Kopfzeile: Dort
     // läge es bei langen Daten über dem Pfeil der Tages-Pille.
     onToday: model.selected == model.today ? null : model.goToToday,

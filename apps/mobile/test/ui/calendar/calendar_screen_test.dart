@@ -697,6 +697,47 @@ void main() {
     );
   });
 
+  testWidgets('without targets the overview cards only show, no chevron', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(
+      () => harness.checkIn(calendarToday, weightKg: 81.2, steps: 7000),
+    );
+
+    // Weder onOpenArea noch onOpenCheckInDay: nichts führt weiter.
+    await pumpCalendar(tester, harness, overview: fakeOverview());
+
+    for (final title in ['Gewicht', 'Trainingsübersicht', 'Schritte']) {
+      expect(find.text(title), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byType(CupertinoButton),
+        ),
+        findsNothing,
+        reason: '$title darf kein Button sein',
+      );
+    }
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is GainerListRow && widget.title == 'Schritte',
+      ),
+      findsOneWidget,
+    );
+    final steps = tester.widget<GainerListRow>(
+      find.byWidgetPredicate(
+        (widget) => widget is GainerListRow && widget.title == 'Schritte',
+      ),
+    );
+    expect(steps.onTap, isNull);
+    expect(steps.showChevron, isFalse);
+  });
+
   testWidgets('showing the tab again also reloads the dashboard', (
     tester,
   ) async {
