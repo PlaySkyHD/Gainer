@@ -30,6 +30,7 @@ const _confidenceNames = {
 };
 
 const _addLabel = 'Hinzufügen';
+const _addSeveralLabel = 'Mehrere hinzufügen';
 const _addSaltLabel = 'Salz hinzufügen';
 
 /// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind. Die
@@ -506,24 +507,33 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onEdit: () => showWaterAmountSheet(
         context,
         currentMl: vm.waterMl,
-        onSave: (amountMl) async {
-          if (!await vm.setWater(amountMl)) {
-            return vm.errorMessage ?? 'Speichern nicht möglich.';
-          }
-          if (context.mounted) {
-            showGainerConfirmation(
-              context,
-              amountMl == 0 ? 'Wasser zurückgesetzt.' : 'Wasser gesichert.',
-              kind: amountMl == 0
-                  ? GainerConfirmationKind.deleted
-                  : GainerConfirmationKind.success,
-            );
-          }
-          return null;
-        },
+        onSave: (amountMl) => _saveWater(context, vm, amountMl),
       ),
     ),
   );
+
+  /// Speichert die Wassermenge aus dem Sheet. Liefert die Fehlermeldung oder
+  /// null bei Erfolg.
+  Future<String?> _saveWater(
+    BuildContext context,
+    NutritionViewModel vm,
+    int amountMl,
+  ) async {
+    if (!await vm.setWater(amountMl)) {
+      return vm.errorMessage ?? 'Speichern nicht möglich.';
+    }
+    if (context.mounted) {
+      final reset = amountMl == 0;
+      showGainerConfirmation(
+        context,
+        reset ? 'Wasser zurückgesetzt.' : 'Wasser gesichert.',
+        kind: reset
+            ? GainerConfirmationKind.deleted
+            : GainerConfirmationKind.success,
+      );
+    }
+    return null;
+  }
 
   Widget _templateSuggestion(
     NutritionViewModel vm,
@@ -777,36 +787,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
                     mode == _NutritionEntryMode.choices)
                   _mealSegment(vm),
                 Expanded(
-                  child: ListView(
-                    // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
-                    key: ValueKey('nutrition-entry-page-${mode.name}'),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(
-                      GainerSpacing.m,
-                      GainerSpacing.m,
-                      GainerSpacing.m,
-                      GainerSpacing.l,
-                    ),
-                    children: mode == _NutritionEntryMode.choices
-                        ? _choiceChildren(
-                            target,
-                            (option) => setSheetState(() => mode = option),
-                            onAddSeveral:
-                                target is DayMealTarget && !_addingMultiple
-                                ? () => setSheetState(
-                                    () => _addingMultiple = true,
-                                  )
-                                : null,
-                          )
-                        : _entryChildren(
-                            context,
-                            vm,
-                            mode,
-                            target,
-                            (draft) => Navigator.of(sheetContext).pop(draft),
-                            (option) => setSheetState(() => mode = option),
-                          ),
+                  child: _entryPage(
+                    context,
+                    sheetContext,
+                    vm,
+                    target,
+                    mode,
+                    setSheetState,
+                    (option) => setSheetState(() => mode = option),
                   ),
                 ),
               ],
@@ -815,6 +803,46 @@ class _NutritionScreenState extends State<NutritionScreen> {
         );
       },
     ).whenComplete(_resetEntrySheet);
+  }
+
+  /// Inhalt einer Seite des Eintrags-Sheets: Startseite mit den Wegen oder
+  /// das Werkzeug des gewählten Wegs.
+  Widget _entryPage(
+    BuildContext context,
+    BuildContext sheetContext,
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    _NutritionEntryMode mode,
+    StateSetter setSheetState,
+    ValueChanged<_NutritionEntryMode> onSelectMode,
+  ) {
+    return ListView(
+      // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
+      key: ValueKey('nutrition-entry-page-${mode.name}'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.m,
+        GainerSpacing.m,
+        GainerSpacing.l,
+      ),
+      children: mode == _NutritionEntryMode.choices
+          ? _choiceChildren(
+              target,
+              onSelectMode,
+              onAddSeveral: target is DayMealTarget && !_addingMultiple
+                  ? () => setSheetState(() => _addingMultiple = true)
+                  : null,
+            )
+          : _entryChildren(
+              context,
+              vm,
+              mode,
+              target,
+              (draft) => Navigator.of(sheetContext).pop(draft),
+              onSelectMode,
+            ),
+    );
   }
 
   /// Beim Schließen des Sheets beginnt das nächste Öffnen leer: Startseite,
@@ -862,7 +890,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       groups: const [
         [
           GainerSheetAction(
-            label: 'Mehrere hinzufügen',
+            label: _addSeveralLabel,
             icon: CupertinoIcons.square_stack,
             value: true,
             hint: 'Das Fenster bleibt nach jedem Eintrag offen.',
@@ -888,7 +916,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ? (target is MealDraftTarget
                 ? 'Bestandteil hinzufügen'
                 : multiple
-                ? 'Mehrere hinzufügen'
+                ? _addSeveralLabel
                 : _addLabel)
           : mode.title,
       compactTrailing: true,
@@ -963,7 +991,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             GainerListRow(
               key: const ValueKey('nutrition-add-several'),
               leadingIcon: CupertinoIcons.square_stack,
-              title: 'Mehrere hinzufügen',
+              title: _addSeveralLabel,
               subtitle: 'Das Fenster bleibt nach jedem Eintrag offen.',
               onTap: onAddSeveral,
             ),
@@ -3416,7 +3444,7 @@ class _AddRow extends StatelessWidget {
         onTap: onPressed,
         onLongPress: onPressed == null ? null : onLongPress,
         semanticLabel: label,
-        longPressLabel: 'Mehrere hinzufügen',
+        longPressLabel: _addSeveralLabel,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
@@ -3778,51 +3806,9 @@ class _DayCard extends StatelessWidget {
     final goal = target?.target;
     final kind = target?.kind;
     final kcal = totals.kilocalories;
-    final remaining = goal == null ? null : goal.kilocalories - kcal;
     // Ab dieser Schriftgröße passen drei Spalten nicht mehr in voller Größe.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.25;
-    final macros = <Widget Function({required bool stacked})>[
-      ({required stacked}) => _macroBody(
-        colors,
-        'Protein',
-        totals.proteinGrams,
-        goal?.proteinGrams,
-        tint: colors.protein,
-        stacked: stacked,
-      ),
-      ({required stacked}) => _macroBody(
-        colors,
-        'Kohlenhydrate',
-        totals.carbohydrateGrams,
-        goal?.carbohydrateGrams,
-        tint: colors.carbohydrate,
-        stacked: stacked,
-      ),
-      ({required stacked}) => _macroBody(
-        colors,
-        'Fett',
-        totals.fatGrams,
-        goal?.fatGrams,
-        tint: colors.fat,
-        stacked: stacked,
-      ),
-      ({required stacked}) => _macroBody(
-        colors,
-        'Ballaststoffe',
-        totals.fiberGrams,
-        target?.effectiveFiberGrams,
-        minimum: true,
-        stacked: stacked,
-      ),
-      ({required stacked}) => _macroBody(
-        colors,
-        'Salz',
-        totals.saltGrams,
-        target?.effectiveSaltGrams,
-        barColor: colors.secondaryText,
-        stacked: stacked,
-      ),
-    ];
+    final macros = _macros(colors, goal);
     // Die Karte gibt beim Drücken leicht nach. Der Tagesart-Chip steht über
     // ihr statt darin: Ein gehaltener Druck auf den Chip würde sonst auch die
     // Karte hineindrücken, weil beide Gesten den Zeiger bekommen.
@@ -3838,80 +3824,13 @@ class _DayCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              label: 'Tageskalorien ${_fmtKcal(kcal)} Kilokalorien',
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: _fmtKcal(kcal),
-                      style: GainerTypography.largeTitle.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.primaryText,
-                      ),
-                    ),
-                    TextSpan(
-                      text: goal == null
-                          ? ' kcal'
-                          : ' von ${_fmtKcal(goal.kilocalories)} kcal',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (goal != null && remaining != null) ...[
-              const SizedBox(height: GainerSpacing.xs),
-              GainerProgressBar(consumed: kcal, target: goal.kilocalories),
-              const SizedBox(height: GainerSpacing.xs),
-              Text(
-                remaining >= 0
-                    ? '${_fmtKcal(remaining)} kcal übrig'
-                    : '${_fmtKcal(-remaining)} kcal über',
-                style: GainerTypography.label.copyWith(
-                  color: remaining >= 0 ? colors.secondaryText : colors.warning,
-                ),
-              ),
-            ],
+            _kcalHeadline(colors, kcal, goal),
+            if (goal != null) ..._kcalProgress(colors, kcal, goal),
             const SizedBox(height: GainerSpacing.m),
             if (stacked)
-              // Große Schrift: eine Zeile je Wert, damit Namen und Zahlen in
-              // voller Größe stehen statt abgeschnitten oder verkleinert.
-              for (final (index, macro) in macros.indexed) ...[
-                if (index > 0) const SizedBox(height: GainerSpacing.s),
-                macro(stacked: true),
-              ]
-            else ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (index, macro) in macros.take(3).indexed) ...[
-                    if (index > 0) const SizedBox(width: GainerSpacing.s),
-                    Expanded(child: macro(stacked: false)),
-                  ],
-                ],
-              ),
-              const SizedBox(height: GainerSpacing.s),
-              // Ballaststoffe (Mindestziel) und Salz (Obergrenze) zentriert in
-              // eigener Zeile, je so breit wie eine Makrospalte.
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final column =
-                      (constraints.maxWidth - 2 * GainerSpacing.s) / 3;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: column, child: macros[3](stacked: false)),
-                      const SizedBox(width: GainerSpacing.s),
-                      SizedBox(width: column, child: macros[4](stacked: false)),
-                    ],
-                  );
-                },
-              ),
-            ],
+              ..._stackedMacros(colors, macros)
+            else
+              ..._columnMacros(colors, macros),
             if (goal == null) ...[
               const SizedBox(height: GainerSpacing.m),
               Text(
@@ -3944,19 +3863,140 @@ class _DayCard extends StatelessWidget {
     );
   }
 
-  /// [minimum] markiert Mindestziele: Über dem Ziel gibt es keine Warnfarbe.
-  /// [tint] färbt Punkt und Balken eines Makros; der Text bleibt in
-  /// Textfarbe. [barColor] färbt nur den Balken (z. B. Salz neutral).
+  List<_MacroSpec> _macros(GainerColors colors, NutritionDayTarget? goal) => [
+    _MacroSpec(
+      name: 'Protein',
+      consumed: totals.proteinGrams,
+      goal: goal?.proteinGrams,
+      tint: colors.protein,
+    ),
+    _MacroSpec(
+      name: 'Kohlenhydrate',
+      consumed: totals.carbohydrateGrams,
+      goal: goal?.carbohydrateGrams,
+      tint: colors.carbohydrate,
+    ),
+    _MacroSpec(
+      name: 'Fett',
+      consumed: totals.fatGrams,
+      goal: goal?.fatGrams,
+      tint: colors.fat,
+    ),
+    _MacroSpec(
+      name: 'Ballaststoffe',
+      consumed: totals.fiberGrams,
+      goal: target?.effectiveFiberGrams,
+      minimum: true,
+    ),
+    _MacroSpec(
+      name: 'Salz',
+      consumed: totals.saltGrams,
+      goal: target?.effectiveSaltGrams,
+      barColor: colors.secondaryText,
+    ),
+  ];
+
+  Widget _kcalHeadline(
+    GainerColors colors,
+    double kcal,
+    NutritionDayTarget? goal,
+  ) {
+    return Semantics(
+      label: 'Tageskalorien ${_fmtKcal(kcal)} Kilokalorien',
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: _fmtKcal(kcal),
+              style: GainerTypography.largeTitle.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.primaryText,
+              ),
+            ),
+            TextSpan(
+              text: goal == null
+                  ? ' kcal'
+                  : ' von ${_fmtKcal(goal.kilocalories)} kcal',
+              style: GainerTypography.body.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _kcalProgress(
+    GainerColors colors,
+    double kcal,
+    NutritionDayTarget goal,
+  ) {
+    final remaining = goal.kilocalories - kcal;
+    return [
+      const SizedBox(height: GainerSpacing.xs),
+      GainerProgressBar(consumed: kcal, target: goal.kilocalories),
+      const SizedBox(height: GainerSpacing.xs),
+      Text(
+        remaining >= 0
+            ? '${_fmtKcal(remaining)} kcal übrig'
+            : '${_fmtKcal(-remaining)} kcal über',
+        style: GainerTypography.label.copyWith(
+          color: remaining >= 0 ? colors.secondaryText : colors.warning,
+        ),
+      ),
+    ];
+  }
+
+  /// Große Schrift: eine Zeile je Wert, damit Namen und Zahlen in voller
+  /// Größe stehen statt abgeschnitten oder verkleinert.
+  List<Widget> _stackedMacros(GainerColors colors, List<_MacroSpec> macros) => [
+    for (final (index, macro) in macros.indexed) ...[
+      if (index > 0) const SizedBox(height: GainerSpacing.s),
+      _macroBody(colors, macro, stacked: true),
+    ],
+  ];
+
+  List<Widget> _columnMacros(GainerColors colors, List<_MacroSpec> macros) => [
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, macro) in macros.take(3).indexed) ...[
+          if (index > 0) const SizedBox(width: GainerSpacing.s),
+          Expanded(child: _macroBody(colors, macro)),
+        ],
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.s),
+    // Ballaststoffe (Mindestziel) und Salz (Obergrenze) zentriert in
+    // eigener Zeile, je so breit wie eine Makrospalte.
+    LayoutBuilder(
+      builder: (context, constraints) {
+        final column = (constraints.maxWidth - 2 * GainerSpacing.s) / 3;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: column, child: _macroBody(colors, macros[3])),
+            const SizedBox(width: GainerSpacing.s),
+            SizedBox(width: column, child: _macroBody(colors, macros[4])),
+          ],
+        );
+      },
+    ),
+  ];
+
+  /// [_MacroSpec.minimum] markiert Mindestziele: Über dem Ziel gibt es keine
+  /// Warnfarbe. [_MacroSpec.tint] färbt Punkt und Balken eines Makros; der
+  /// Text bleibt in Textfarbe. [_MacroSpec.barColor] färbt nur den Balken
+  /// (z. B. Salz neutral).
   Widget _macroBody(
     GainerColors colors,
-    String name,
-    double? consumed,
-    double? goal, {
-    bool minimum = false,
+    _MacroSpec macro, {
     bool stacked = false,
-    Color? tint,
-    Color? barColor,
   }) {
+    final _MacroSpec(:name, :consumed, :goal, :minimum, :tint, :barColor) =
+        macro;
     final actual = consumed == null ? '–' : _fmtGrams(consumed);
     final valueText = Text(
       goal == null ? '$actual g' : '$actual / ${_fmtGrams(goal)} g',
@@ -4020,6 +4060,25 @@ class _DayCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ein Wert der Tageskarte: Name, Verzehr und Ziel samt Darstellung.
+class _MacroSpec {
+  const _MacroSpec({
+    required this.name,
+    required this.consumed,
+    required this.goal,
+    this.minimum = false,
+    this.tint,
+    this.barColor,
+  });
+
+  final String name;
+  final double? consumed;
+  final double? goal;
+  final bool minimum;
+  final Color? tint;
+  final Color? barColor;
 }
 
 enum _EntryAction { move, remove }
@@ -4323,7 +4382,7 @@ class _ReusableMealRow extends StatelessWidget {
     final action = await showGainerActionSheet<_ReusableMealAction>(
       context: context,
       title: meal.name,
-      groups: [
+      groups: const [
         [
           GainerSheetAction(
             label: _applyLabel,

@@ -426,19 +426,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 _header(workout),
                 Expanded(child: _contentList(workout)),
                 if (_viewModel.errorMessage case final message?)
-                  _NoticeCard(
-                    message: message,
-                    retryLabel: _viewModel.hasUnsavedChanges
-                        ? 'Erneut speichern'
-                        : workout == null && !_viewModel.isLoading
-                        ? 'Erneut laden'
-                        : null,
-                    onRetry: _viewModel.hasUnsavedChanges
-                        ? _viewModel.retrySave
-                        : workout == null
-                        ? _viewModel.load
-                        : null,
-                  ),
+                  _notice(message, workout),
                 ListenableBuilder(
                   listenable: widget.activeWorkout,
                   builder: (context, _) => _bottomBar(_viewModel.workout),
@@ -449,6 +437,24 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         );
       },
     );
+  }
+
+  Widget _notice(String message, Workout? workout) {
+    return _NoticeCard(
+      message: message,
+      retryLabel: _retryLabel(workout),
+      onRetry: _viewModel.hasUnsavedChanges
+          ? _viewModel.retrySave
+          : workout == null
+          ? _viewModel.load
+          : null,
+    );
+  }
+
+  String? _retryLabel(Workout? workout) {
+    if (_viewModel.hasUnsavedChanges) return 'Erneut speichern';
+    if (workout == null && !_viewModel.isLoading) return 'Erneut laden';
+    return null;
   }
 
   Widget _header(Workout? workout) {

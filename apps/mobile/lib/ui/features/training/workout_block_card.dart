@@ -68,66 +68,7 @@ class WorkoutBlockCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (supersetLabel case final letter?) ...[
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    letter,
-                    style: GainerTypography.caption.copyWith(
-                      color: colors.onAccent,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: GainerSpacing.xs),
-              ],
-              Expanded(
-                child: Text(
-                  block.exerciseNameSnapshot,
-                  style: GainerTypography.cardTitle.copyWith(
-                    color: colors.primaryText,
-                  ),
-                ),
-              ),
-              if (complete)
-                Padding(
-                  padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                  child: Semantics(
-                    label: 'Übung vollständig',
-                    child: Icon(
-                      CupertinoIcons.checkmark_circle_fill,
-                      size: 20,
-                      color: colors.accent,
-                    ),
-                  ),
-                ),
-              Semantics(
-                button: true,
-                label: 'Übungsmenü',
-                excludeSemantics: true,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size.square(
-                    GainerRadii.iconButtonDiameter,
-                  ),
-                  onPressed: () => _showBlockMenu(context),
-                  child: Icon(
-                    CupertinoIcons.ellipsis,
-                    size: 20,
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _buildHeader(context, colors, complete: complete),
           if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: GainerSpacing.xxs),
@@ -169,59 +110,7 @@ class WorkoutBlockCard extends StatelessWidget {
               onTap: () => _showWarmupMenu(context),
             ),
           for (var index = 0; index < block.sets.length; index++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-              child: SetRow(
-                key: ValueKey(block.sets[index].setId),
-                loggedSet: block.sets[index],
-                label: labels[index],
-                kind: block.exerciseTypeSnapshot,
-                unit: viewModel.weightUnit,
-                showRir: viewModel.showRir,
-                weightFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.weight,
-                ),
-                repetitionsFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.repetitions,
-                ),
-                rirFocus: fieldFocus.node(
-                  block.sets[index].setId,
-                  SetField.rir,
-                ),
-                previous: index < previous.length ? previous[index] : null,
-                onWeightChanged: (kg) => viewModel.setWeight(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  kg,
-                ),
-                onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  repetitions,
-                ),
-                onRirChanged: (rir) => viewModel.setRir(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
-                  rir,
-                ),
-                recorded: isSetRecorded(
-                  block.sets[index],
-                  block.exerciseTypeSnapshot,
-                ),
-                onLabelTap:
-                    _canApplyPrevious(
-                      block.sets[index],
-                      index < previous.length ? previous[index] : null,
-                    )
-                    ? () => _applyPrevious(context, index, labels[index])
-                    : null,
-                onNotesTap: () => _editSetNotes(context, block.sets[index]),
-                onMenuTap: () => _showSetMenu(context, index, labels[index]),
-                onEditingChanged: onEditingChanged,
-              ),
-            ),
+            _buildSetRow(context, index, labels, previous),
           const SizedBox(height: GainerSpacing.xs),
           Row(
             children: [
@@ -283,6 +172,123 @@ class WorkoutBlockCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    GainerColors colors, {
+    required bool complete,
+  }) {
+    return Row(
+      children: [
+        if (supersetLabel case final letter?) ...[
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accent,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              letter,
+              style: GainerTypography.caption.copyWith(
+                color: colors.onAccent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+        ],
+        Expanded(
+          child: Text(
+            block.exerciseNameSnapshot,
+            style: GainerTypography.cardTitle.copyWith(
+              color: colors.primaryText,
+            ),
+          ),
+        ),
+        if (complete)
+          Padding(
+            padding: const EdgeInsets.only(left: GainerSpacing.xs),
+            child: Semantics(
+              label: 'Übung vollständig',
+              child: Icon(
+                CupertinoIcons.checkmark_circle_fill,
+                size: 20,
+                color: colors.accent,
+              ),
+            ),
+          ),
+        Semantics(
+          button: true,
+          label: 'Übungsmenü',
+          excludeSemantics: true,
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+            onPressed: () => _showBlockMenu(context),
+            child: Icon(
+              CupertinoIcons.ellipsis,
+              size: 20,
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSetRow(
+    BuildContext context,
+    int index,
+    List<String> labels,
+    List<LoggedSet?> previous,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+      child: SetRow(
+        key: ValueKey(block.sets[index].setId),
+        loggedSet: block.sets[index],
+        label: labels[index],
+        kind: block.exerciseTypeSnapshot,
+        unit: viewModel.weightUnit,
+        showRir: viewModel.showRir,
+        weightFocus: fieldFocus.node(block.sets[index].setId, SetField.weight),
+        repetitionsFocus: fieldFocus.node(
+          block.sets[index].setId,
+          SetField.repetitions,
+        ),
+        rirFocus: fieldFocus.node(block.sets[index].setId, SetField.rir),
+        previous: index < previous.length ? previous[index] : null,
+        onWeightChanged: (kg) => viewModel.setWeight(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          kg,
+        ),
+        onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          repetitions,
+        ),
+        onRirChanged: (rir) => viewModel.setRir(
+          block.workoutExerciseId,
+          block.sets[index].setId,
+          rir,
+        ),
+        recorded: isSetRecorded(block.sets[index], block.exerciseTypeSnapshot),
+        onLabelTap:
+            _canApplyPrevious(
+              block.sets[index],
+              index < previous.length ? previous[index] : null,
+            )
+            ? () => _applyPrevious(context, index, labels[index])
+            : null,
+        onNotesTap: () => _editSetNotes(context, block.sets[index]),
+        onMenuTap: () => _showSetMenu(context, index, labels[index]),
+        onEditingChanged: onEditingChanged,
       ),
     );
   }
