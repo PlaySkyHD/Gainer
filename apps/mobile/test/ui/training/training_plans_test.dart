@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -172,6 +173,23 @@ void main() {
       );
     });
     await pumpSection(tester);
+
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(
+        find
+            .ancestor(
+              of: find.text('Pull'),
+              matching: find.byType(GainerPressable),
+            )
+            .first,
+      ),
+      isSemantics(
+        isButton: true,
+        customActions: [const CustomSemanticsAction(label: 'Aktionen')],
+      ),
+    );
+    semantics.dispose();
 
     await tester.longPress(find.text('Pull'));
     await settle(tester);

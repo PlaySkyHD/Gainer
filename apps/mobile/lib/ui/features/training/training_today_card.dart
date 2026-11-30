@@ -71,6 +71,8 @@ class TrainingTodayCard extends StatelessWidget {
     return Semantics(
       key: const ValueKey('training-today-card'),
       container: true,
+      // „Starten“ bleibt ein eigener Button, statt in die Karte zu verschmelzen.
+      explicitChildNodes: true,
       hint: 'Lange drücken für Tagesaktionen',
       customSemanticsActions: {
         const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,

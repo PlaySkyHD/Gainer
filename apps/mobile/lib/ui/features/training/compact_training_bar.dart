@@ -188,8 +188,9 @@ class _BarBodyState extends State<_BarBody> {
                 if (expired)
                   Text(
                     restTimerExpiredText,
-                    style: GainerTypography.timer.copyWith(
+                    style: GainerTypography.label.copyWith(
                       color: colors.accent,
+                      fontWeight: FontWeight.w600,
                     ),
                   )
                 else

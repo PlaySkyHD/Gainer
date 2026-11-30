@@ -288,6 +288,54 @@ void main() {
     },
   );
 
+  testWidgets('Mini-Leiste zeigt und sagt „Pause vorbei“ nach Ablauf', (
+    tester,
+  ) async {
+    await seedActive(blocks: [_emptyBench()]);
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: Column(
+          children: [
+            const Spacer(),
+            CompactTrainingBar(
+              activeWorkout: active,
+              repository: harness.repository,
+              clock: () => DateTime.utc(2026, 10, 17, 8, 20),
+            ),
+          ],
+        ),
+      ),
+    );
+    await settle(tester);
+    await startTimer(60);
+    await settle(tester);
+    expect(
+      find.descendant(of: _compactBar(), matching: find.text('01:00')),
+      findsOneWidget,
+    );
+    tester.takeAnnouncements();
+
+    await advanceRestTimer(tester, fixture.clock, 61);
+    await settle(tester);
+    expect(active.restTimer!.phase, RestTimerPhase.expired);
+    expect(
+      find.descendant(of: _compactBar(), matching: find.text('00:00')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: _compactBar(),
+        matching: find.text(restTimerExpiredText),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains(restTimerExpiredText),
+    );
+  });
+
   testWidgets(
     'minimieren mit laufendem Timer: Controller lebt, Leiste zeigt dieselbe Restzeit',
     (tester) async {

@@ -557,7 +557,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
                 GainerPillButton(
                   key: const ValueKey('exercise-save'),
                   label: 'Speichern',
-                  isLoading: _saving || _viewModel.isSaving,
+                  isLoading: _viewModel.isSaving,
                   onPressed:
                       _saving || _viewModel.isSaving || !_viewModel.canSave
                       ? null
