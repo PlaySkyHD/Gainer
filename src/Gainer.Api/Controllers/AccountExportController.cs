@@ -34,7 +34,6 @@ public sealed class AccountExportController(IAccountDataExport export, TimeProvi
                 item.ResourceType,
                 item.ResourceId,
                 item.Version,
-                item.Snapshot)).ToList(),
-            data.CoachMemories.Select(CoachMemoriesController.ToResponse).ToList()));
+                item.Snapshot)).ToList()));
     }
 }

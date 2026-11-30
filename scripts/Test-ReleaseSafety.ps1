@@ -44,7 +44,6 @@ foreach ($artifactPath in ($ArtifactPaths | ForEach-Object { $_ -split ',' })) {
     Add-Matches -Path $resolved -Pattern 'sk-(?:proj-|svcacct-)?[A-Za-z0-9_]{32,}' -Label "Possible OpenAI secret"
     Add-Matches -Path $resolved -Pattern '(?i)(password|apikey|api_key|secret)\s*[=:]\s*["''][^"''$\r\n]{8,}["'']|Password=[A-Za-z0-9+/=_-]{16,};' -Label "Possible embedded credential"
     Add-Matches -Path $resolved -Pattern '(?i)(athlete|first-private|second-private)@?example\.test|Correct-horse|secret-test-key' -Label "Test identity or fixture"
-    Add-Matches -Path $resolved -Pattern '(?i)Diagnostiziere meine|Wie entwickelt sich mein Gewicht|Iss 2200 kcal' -Label "Coach prompt or answer fixture"
 }
 
 if ($CheckRepositoryPolicy) {

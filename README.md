@@ -44,7 +44,6 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - Täglicher Check-in mit Gewicht, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körperziele, Gewichtsverlauf und Tagesübersicht
-- KI-Coach, der nur liest und Fragen zu den eigenen Fortschrittsdaten beantwortet
 
 ### Konto und Sync
 
@@ -59,7 +58,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 iOS-App (Flutter, Cupertino)              VPS (Docker Compose)
   Drift-DB + Outbox  ──/api/v1──▶  edge (Caddy) ─▶ api (ASP.NET Core) ─▶ PostgreSQL
   Pigeon ⇄ Swift (HealthKit,                         │
-  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (Coach, KI-Schätzung, Etikett, Muskeln)
+  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (KI-Schätzung, Etikett, Muskeln)
   Spracherkennung, Passkeys)                         ├─▶ Open Food Facts
                                                      └─▶ Strava
   migrator (EF-Migrationen) · backup (Restic)

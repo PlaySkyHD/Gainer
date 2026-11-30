@@ -7,8 +7,8 @@ using Gainer.Core.Profile;
 using Gainer.Core.Training;
 using Gainer.Core.Sync;
 using Gainer.Core.Insights;
-using Gainer.Core.Coach;
-using Gainer.Infrastructure.Coach;
+using Gainer.Core.Ai;
+using Gainer.Infrastructure.Ai;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Core.Integrations;
 using Gainer.Infrastructure.Training;
@@ -82,12 +82,6 @@ public static class GainerPersistenceExtensions
         builder.Services.AddHttpClient<IOpenAiResponsesProvider, OpenAiResponsesProvider>(client =>
             client.BaseAddress = new Uri(OpenAiBaseAddress))
             .AddProviderResilience(static services => services.GetRequiredService<IOptions<OpenAiProviderOptions>>().Value.TimeoutSeconds);
-        builder.Services.AddScoped<ICoachMemoryStore, CoachMemoryStore>();
-        builder.Services.AddScoped<ICoachMemoryQueries>(services => services.GetRequiredService<ICoachMemoryStore>());
-        builder.Services.Configure<CoachOptions>(builder.Configuration.GetSection(CoachOptions.SectionName));
-        builder.Services.AddSingleton<ICoachQuota, CoachQuota>();
-        builder.Services.AddScoped<ICoachRequestBudget, CoachRequestBudget>();
-        builder.Services.AddScoped<ICoachService, CoachService>();
         builder.Services.Configure<MealEstimationOptions>(builder.Configuration.GetSection(MealEstimationOptions.SectionName));
         builder.Services.Configure<MealImageOptions>(builder.Configuration.GetSection(MealImageOptions.SectionName));
         builder.Services.AddSingleton<IMealEstimationQuota, MealEstimationQuota>();

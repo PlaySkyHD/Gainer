@@ -1,4 +1,4 @@
-using Gainer.Infrastructure.Coach;
+using Gainer.Infrastructure.Ai;
 
 namespace Gainer.IntegrationTests;
 
