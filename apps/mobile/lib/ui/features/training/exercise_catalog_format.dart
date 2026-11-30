@@ -11,6 +11,29 @@ String foldCatalogSearch(String value) => value
     .replaceAll('ü', 'ue')
     .replaceAll('ß', 'ss');
 
+/// Ob [exercise] zur Suche [query] passt: Jedes Wort steht im deutschen oder
+/// englischen Namen (Groß-/Kleinschreibung und Umlautschreibweise egal). Ein
+/// Wort ab vier Buchstaben mit „s“ am Ende passt auch ohne, damit „Squats“
+/// „Squat“ findet. Der Server sucht gleich (`ExerciseSearchTerms`).
+bool matchesCatalogSearch(CatalogExercise exercise, String query) {
+  final words = foldCatalogSearch(query)
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty);
+  final names = [
+    foldCatalogSearch(exercise.name),
+    if (exercise.englishName case final english?) foldCatalogSearch(english),
+  ];
+  return words.every(
+    (word) => names.any(
+      (name) =>
+          name.contains(word) ||
+          (word.length >= 4 &&
+              word.endsWith('s') &&
+              name.contains(word.substring(0, word.length - 1))),
+    ),
+  );
+}
+
 String catalogKindLabel(ExerciseKind kind) => switch (kind) {
   ExerciseKind.strength => 'Kraft',
   ExerciseKind.bodyweightLoaded => 'Körpergewicht mit Zusatzlast',

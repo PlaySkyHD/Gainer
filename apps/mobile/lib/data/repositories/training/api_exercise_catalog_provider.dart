@@ -75,8 +75,24 @@ class ApiExerciseCatalogProvider
   }
 
   /// Liest alle Seiten und übernimmt nur Basiseinträge; eigene Übungen des
-  /// Kontos liefert der Store.
+  /// Kontos liefert der Store. Ändert sich der Bestand zwischen zwei Seiten
+  /// (z. B. eine eigene Übung kommt per Sync hinzu), beginnt das Lesen bis zu
+  /// zweimal neu.
   Future<BaseCatalog> _fetchBase() async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _readAllPages();
+      } on _CatalogChangedMidRead {
+        if (attempt >= 3) {
+          throw const FormatException(
+            'Exercise catalog pages changed mid-read.',
+          );
+        }
+      }
+    }
+  }
+
+  Future<BaseCatalog> _readAllPages() async {
     const pageSize = 100;
     final items = <ApiExerciseCatalogItem>[];
     var offset = 0;
@@ -84,7 +100,7 @@ class ApiExerciseCatalogProvider
     while (true) {
       final page = await api.getExercises(offset: offset, limit: pageSize);
       if (page.offset != offset || (total != null && total != page.total)) {
-        throw const FormatException('Exercise catalog pages changed mid-read.');
+        throw const _CatalogChangedMidRead();
       }
       total = page.total;
       items.addAll(page.items);
@@ -137,6 +153,7 @@ class ApiExerciseCatalogProvider
               id: item.id,
               name: item.name,
               exerciseType: ExerciseKind.fromWireValue(item.exerciseType),
+              englishName: item.englishName,
               description: item.description,
               targetMuscle: item.targetMuscle,
               muscleGroup: item.muscleGroup,
@@ -151,4 +168,9 @@ class ApiExerciseCatalogProvider
       ],
     );
   }
+}
+
+/// Der Katalog hat sich während des seitenweisen Lesens geändert.
+class _CatalogChangedMidRead implements Exception {
+  const _CatalogChangedMidRead();
 }

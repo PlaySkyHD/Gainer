@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 using Gainer.Core.Mutations;
@@ -27,6 +28,7 @@ public sealed class NutritionTargetScheduleMutationHandler(
         if (schedule is null)
         {
             if (mutation.BaseVersion != 0) throw new NutritionTargetScheduleNotFoundException();
+            EnsureWrittenDerivationsFit([], incoming);
             schedule = new NutritionTargetSchedule
             {
                 Id = mutation.NutritionTargetScheduleId,
@@ -46,6 +48,7 @@ public sealed class NutritionTargetScheduleMutationHandler(
         {
             if (schedule.Version != mutation.BaseVersion)
                 throw new NutritionTargetScheduleConflictException("The nutrition target schedule changed since the supplied base version.");
+            EnsureWrittenDerivationsFit(schedule.Versions, incoming);
             ReconcileVersions(schedule, incoming, today, materialized);
             schedule.UpdatedAtUtc = utcNow;
             schedule.Version++;
@@ -67,6 +70,22 @@ public sealed class NutritionTargetScheduleMutationHandler(
         NutritionTargetScheduleSnapshot snapshot = SmartNutritionSnapshots.TargetSchedule(schedule, materialized);
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
+    }
+
+    /// <summary>
+    /// The size limit applies to a derivation that gets stored now. A version that keeps its stored derivation is
+    /// not checked again: jsonb may have reformatted it past the limit.
+    /// </summary>
+    private static void EnsureWrittenDerivationsFit(
+        IEnumerable<NutritionTargetVersion> stored,
+        IEnumerable<NutritionTargetVersionDraft> incoming)
+    {
+        Dictionary<Guid, string?> storedById = stored.ToDictionary(item => item.Id, item => item.Derivation);
+        foreach (NutritionTargetVersionDraft item in incoming)
+        {
+            if (!DerivationMatches(storedById.GetValueOrDefault(item.TargetVersionId), item.Derivation))
+                item.EnsureDerivationFits();
+        }
     }
 
     /// <summary>
@@ -158,7 +177,15 @@ public sealed class NutritionTargetScheduleMutationHandler(
         RestDayMatches(stored, candidate.RestDay) &&
         stored.Origin == candidate.Origin &&
         string.Equals(stored.AlgorithmVersion, candidate.AlgorithmVersion, StringComparison.Ordinal) &&
-        string.Equals(stored.Reason, candidate.Reason, StringComparison.Ordinal);
+        string.Equals(stored.Reason, candidate.Reason, StringComparison.Ordinal) &&
+        stored.BodyGoalId == candidate.BodyGoalId &&
+        DerivationMatches(stored.Derivation, candidate.Derivation);
+
+    /// <summary>jsonb re-sorts keys and reformats the text, so derivations compare by content.</summary>
+    private static bool DerivationMatches(string? stored, JsonElement? candidate) =>
+        stored is null || candidate is null
+            ? stored is null && candidate is null
+            : JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(stored), candidate.Value);
 
     private static bool RestDayMatches(NutritionTargetVersion stored, NutritionRestDayTargetDraft? rest) =>
         rest is null
@@ -204,6 +231,11 @@ public sealed class NutritionTargetScheduleMutationHandler(
         target.Origin = input.Origin;
         target.AlgorithmVersion = input.AlgorithmVersion;
         target.Reason = input.Reason;
+        target.BodyGoalId = input.BodyGoalId;
+        // The same content keeps the stored text: only a changed derivation passed the size check, and another
+        // spelling of the same numbers could be longer.
+        if (!DerivationMatches(target.Derivation, input.Derivation))
+            target.Derivation = input.Derivation?.GetRawText();
     }
 
     private Guid CurrentUserId() =>
@@ -232,6 +264,8 @@ public sealed class NutritionTargetScheduleMutationHandler(
             Origin = input.Origin,
             AlgorithmVersion = input.AlgorithmVersion,
             Reason = input.Reason,
+            BodyGoalId = input.BodyGoalId,
+            Derivation = input.Derivation?.GetRawText(),
         };
         ApplyRestDay(version, input.RestDay);
         return version;

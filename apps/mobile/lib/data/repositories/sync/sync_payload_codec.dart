@@ -600,6 +600,11 @@ class SyncPayloadCodec {
           if (version['saltGrams'] != null) 'saltGrams': version['saltGrams'],
           if (version['fiberGrams'] != null)
             'fiberGrams': version['fiberGrams'],
+          // Nur bei berechneten Zielen gesetzt; manuelle senden sie nicht.
+          if (version['bodyGoalId'] != null)
+            'bodyGoalId': version['bodyGoalId'],
+          if (version['derivation'] != null)
+            'derivation': version['derivation'],
           // Nur senden, wenn gesetzt; ältere Server kennen Ruhetag-Ziele nicht.
           if (version['restDay'] case final Map<String, dynamic> rest)
             'restDay': {
