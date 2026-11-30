@@ -15,31 +15,9 @@ using Microsoft.Extensions.Logging;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class AccountOperatorProvisioningTests
 {
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> temporaryPaths = [];
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
 
     [TestCleanup]
     public void DeleteTemporaryFiles()
@@ -121,11 +99,7 @@ public sealed class AccountOperatorProvisioningTests
 
     private async Task<WebApplication> CreateApplicationAsync(string? secretPath = null)
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-operator-keys-{Guid.NewGuid():N}");
         temporaryPaths.Add(keyRingPath);

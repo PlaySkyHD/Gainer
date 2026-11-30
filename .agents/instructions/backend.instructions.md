@@ -42,5 +42,6 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 ## Tests
 
 - Neues Verhalten bekommt einen Test, bevorzugt einen Integrationstest gegen Postgres (`PostgreSqlTestFixture`, Testcontainers). Aufruf: `sg docker -c 'dotnet test <testprojekt> --filter <klassen> --verbosity quiet --logger "console;verbosity=minimal"'`. `quiet` dämpft die Build-Ausgabe, der Logger zeigt fehlgeschlagene Tests mit Name und Meldung; ohne ihn meldet `quiet` nur „1 failed“ und ein zweiter Lauf ist nötig. Nur die betroffenen Testklassen laufen lassen (`--filter`), die CI prüft den Rest.
+- Datenbanktests holen sich mit `PostgreSqlTestFixture.CreateMigratedDatabaseAsync()` eine eigene Datenbank (Kopie der einmal migrierten Vorlage) und laufen parallel. Kein eigener Container je Klasse, kein `[DoNotParallelize]`, kein `MigrateAsync` im Test-Setup; nur Migrationstests nehmen `CreateEmptyDatabaseAsync()`. Gemeinsamer Zustand zwischen Tests (statische Felder, Umgebungsvariablen) ist ein Fehler im Test.
 - Datenzugriffe prüfen Nutzerisolation mit mindestens zwei Testnutzern.
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.

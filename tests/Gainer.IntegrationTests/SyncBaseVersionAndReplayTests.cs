@@ -11,31 +11,13 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>Base versions and replays of workouts, training plans and body goals through the sync processor.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class SyncBaseVersionAndReplayTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset ServerNow = new(2026, 10, 25, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Day = new(2026, 10, 25);
     private static readonly DateTime Started = new(2026, 10, 24, 17, 0, 0, DateTimeKind.Utc);
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture ?? throw new InvalidOperationException("PostgreSQL is not started.");
-
     public TestContext TestContext { get; set; } = null!;
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestMethod]
     public async Task StaleConflictNamesTheServerVersionOfTheOwnResourceOnly()
@@ -271,11 +253,7 @@ public sealed class SyncBaseVersionAndReplayTests
 
     private static async Task<(string ConnectionString, Guid User, Guid Client)> SetupAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync();
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         (Guid user, Guid client) = await AddUserAsync(connectionString);
         return (connectionString, user, client);

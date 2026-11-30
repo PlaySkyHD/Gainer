@@ -23,7 +23,6 @@ namespace Gainer.IntegrationTests;
 /// the version rises, the devices pull the change and a device on the old version cannot overwrite it.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class ExerciseMuscleCorrectionTests
 {
     private const string Owner = "owner@example.test";
@@ -35,27 +34,9 @@ public sealed class ExerciseMuscleCorrectionTests
     private static readonly string[] BicepsAndForearms = ["biceps", "forearms"];
     private static readonly string[] NoMuscles = [];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> temporaryPaths = [];
 
     public TestContext TestContext { get; set; } = null!;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestCleanup]
     public void DeleteTemporaryFiles()
@@ -337,11 +318,7 @@ public sealed class ExerciseMuscleCorrectionTests
 
     private async Task<Scenario> CreateScenarioAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         WebApplication app = CreateApplication(connectionString);
         Guid ownerId = await CreateUserAsync(app, Owner, AccountOperatorAuthorization.RoleName);

@@ -11,27 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed partial class ExerciseCatalogIsolationMatrixTests
 {
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture
-        ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task CustomExercisesCoverEveryRequiredOperationAgainstTwoIndependentActors()
     {
@@ -65,11 +46,10 @@ public sealed partial class ExerciseCatalogIsolationMatrixTests
 
         protected static async Task<(string ConnectionString, Guid First, Guid Second)> CreateDatabaseAsync()
         {
-            string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+            string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
             Guid first = Guid.NewGuid();
             Guid second = Guid.NewGuid();
             await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-            await context.Database.MigrateAsync();
             context.Users.AddRange(User(first), User(second));
             await context.SaveChangesAsync();
             return (connectionString, first, second);

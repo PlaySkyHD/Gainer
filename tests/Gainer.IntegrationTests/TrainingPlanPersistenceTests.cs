@@ -7,31 +7,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class TrainingPlanPersistenceTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture
-        ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
     private static readonly int[] ReorderedSortOrder = [0, 1, 2];
     private static readonly int[] SortOrderAfterRejectedReorder = [0, 2, 1];
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestMethod]
     public async Task SavesOrderedEntriesAndReplacesThemAtomicallyOnUpdate()
@@ -302,9 +283,8 @@ public sealed class TrainingPlanPersistenceTests
 
     private static async Task<(string ConnectionString, Guid FirstUser, Guid SecondUser)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
         context.Users.AddRange(User(first), User(second));

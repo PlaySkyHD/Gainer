@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $FlutterSdkRoot,
-    [ValidateSet('All', 'Toolchain', 'FlutterChecks', 'IosBuild', 'SimulatorBoot', 'NativeTests', 'UiCapture')]
+    [ValidateSet('All', 'Toolchain', 'FlutterChecks', 'FlutterTests', 'IosBuild', 'SimulatorBoot', 'NativeTests', 'UiCapture')]
     [string] $Phase = 'All',
     [string] $RepositoryRoot,
     [switch] $BuildIosSimulator
@@ -674,8 +674,19 @@ function Invoke-FlutterChecksPhase {
         }
         Invoke-Checked $dartCommand (@('format', '--output=none', '--set-exit-if-changed', 'lib', 'test', 'pigeons') + $extraFormatPaths)
         Invoke-Checked $flutterCommand @('analyze', '--fatal-infos')
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+function Invoke-FlutterTestsPhase {
+    Assert-PinnedFlutter
+    Push-Location $mobileRoot
+    try {
+        Invoke-Checked $flutterCommand @('pub', 'get', '--enforce-lockfile')
         # Goldens are Linux references; rasterization differs on macOS, so the
-        # Sonar app pipeline (ubuntu) runs them instead.
+        # Linux jobs run them instead.
         Invoke-Checked $flutterCommand @('test', '--exclude-tags', 'golden')
     }
     finally {
@@ -1121,6 +1132,7 @@ function Invoke-UiCapturePhase {
 $phaseMap = [ordered]@{
     Toolchain = { Invoke-ToolchainPhase }
     FlutterChecks = { Invoke-FlutterChecksPhase }
+    FlutterTests = { Invoke-FlutterTestsPhase }
     IosBuild = { Invoke-IosBuildPhase }
     SimulatorBoot = { Invoke-SimulatorBootPhase }
     NativeTests = { Invoke-NativeTestsPhase }
@@ -1128,7 +1140,7 @@ $phaseMap = [ordered]@{
 }
 
 if ($Phase -eq 'All') {
-    foreach ($phaseName in @('Toolchain', 'FlutterChecks')) {
+    foreach ($phaseName in @('Toolchain', 'FlutterChecks', 'FlutterTests')) {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
