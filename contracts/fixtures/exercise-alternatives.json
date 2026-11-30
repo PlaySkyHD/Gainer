@@ -4,7 +4,7 @@
     "Kandidaten: alle Übungen des Katalogs und eigene Übungen außer der Übung selbst und archivierten Übungen. Ein Kandidat braucht mindestens einen Hauptmuskel der Übung als eigenen Hauptmuskel.",
     "Punkte: 4 je gemeinsamem Hauptmuskel (sharedPrimaryMuscles), 2 je Muskel, der in der einen Übung Haupt- und in der anderen Hilfsmuskel ist, 1 je gemeinsamem Hilfsmuskel (beide zusammen sharedOtherMuscles).",
     "otherPrimaryMuscles: Hauptmuskeln des Kandidaten, die die Übung weder als Haupt- noch als Hilfsmuskel hat.",
-    "Reihenfolge: Punkte absteigend, weniger otherPrimaryMuscles, Name (ordinal), ID (ordinal). Danach die ersten limit.",
+    "Reihenfolge: Punkte absteigend, weniger otherPrimaryMuscles, eigene Übungen vor Katalogübungen, Name (ordinal), ID (ordinal). Danach die ersten limit.",
     "sameEquipment: Geräte nach Trimmen ohne Groß- und Kleinschreibung gleich; null, wenn eines fehlt oder leer ist. Es fließt nicht in die Punkte ein.",
     "Muskellisten in der festen Reihenfolge der Muskelliste. isCustom: eigene Übung (isBase false)."
   ],
@@ -376,6 +376,86 @@
         }
       ],
       "expected": []
+    },
+    {
+      "name": "eigene-vor-katalog",
+      "description": "Bei gleichen Punkten und gleich vielen fremden Hauptmuskeln stehen eigene Übungen vor Katalogübungen, auch wenn ihr Name später sortiert; das Limit schneidet danach ab.",
+      "target": "press",
+      "limit": 2,
+      "exercises": [
+        {
+          "id": "press",
+          "name": "Schrägbankdrücken",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "abase",
+          "name": "Archer-Liegestütze",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "bbase",
+          "name": "Bankdrücken",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": true,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": []
+        },
+        {
+          "id": "own",
+          "name": "Zug Eigen",
+          "exerciseType": "strength",
+          "equipment": "Kurzhantel",
+          "isBase": false,
+          "isArchived": false,
+          "primaryMuscles": [
+            "chest"
+          ],
+          "secondaryMuscles": []
+        }
+      ],
+      "expected": [
+        {
+          "exerciseId": "own",
+          "score": 4,
+          "sameEquipment": true,
+          "isCustom": true,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [],
+          "otherPrimaryMuscles": []
+        },
+        {
+          "exerciseId": "abase",
+          "score": 4,
+          "sameEquipment": true,
+          "isCustom": false,
+          "sharedPrimaryMuscles": [
+            "chest"
+          ],
+          "sharedOtherMuscles": [],
+          "otherPrimaryMuscles": []
+        }
+      ]
     }
   ]
 }

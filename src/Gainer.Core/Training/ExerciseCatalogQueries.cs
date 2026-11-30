@@ -73,7 +73,8 @@ public sealed record ExerciseCatalogItem(
     decimal? BodyweightFactor,
     decimal? WeightFactor,
     IReadOnlyList<string> PrimaryMuscles,
-    IReadOnlyList<string> SecondaryMuscles);
+    IReadOnlyList<string> SecondaryMuscles,
+    string? EnglishName = null);
 
 public sealed record ExerciseCatalogPage(
     IReadOnlyList<ExerciseCatalogItem> Items,

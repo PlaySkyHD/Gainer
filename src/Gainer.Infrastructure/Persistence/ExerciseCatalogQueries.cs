@@ -31,8 +31,10 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
             .Where(item => filter.IncludeArchived || !item.IsArchived), filter, userId);
 
         int total = await query.CountAsync(cancellationToken);
+        // Own exercises first: the base catalog has more than 1,000 entries and would push them off the first page.
         List<ExerciseCatalogItem> items = await Project(query
-            .OrderBy(item => item.Name)
+            .OrderBy(item => item.OwnerUserId == null)
+            .ThenBy(item => item.Name)
             .ThenBy(item => item.Id)
             .Skip(filter.Offset)
             .Take(filter.Limit), cancellationToken);
@@ -91,15 +93,25 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
                 item.BodyweightFactor,
                 item.WeightFactor,
                 item.PrimaryMuscles,
-                item.SecondaryMuscles))
+                item.SecondaryMuscles,
+                item.EnglishName))
             .ToListAsync(cancellationToken);
 
     private static IQueryable<Exercise> ApplyOptionalFilters(IQueryable<Exercise> query, ExerciseCatalogFilter filter, Guid userId)
     {
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            string pattern = $"%{EscapeLikePattern(filter.Search.Trim())}%";
-            query = query.Where(item => EF.Functions.ILike(item.Name, pattern, "\\"));
+            // Every word must appear in the German or the English name, e.g. "squats barbell".
+            foreach (IReadOnlyList<string> variants in ExerciseSearchTerms.Words(filter.Search))
+            {
+                string pattern = $"%{EscapeLikePattern(variants[0])}%";
+                string singular = $"%{EscapeLikePattern(variants[^1])}%";
+                query = query.Where(item =>
+                    EF.Functions.ILike(item.Name, pattern, "\\") ||
+                    EF.Functions.ILike(item.Name, singular, "\\") ||
+                    (item.EnglishName != null && EF.Functions.ILike(item.EnglishName, pattern, "\\")) ||
+                    (item.EnglishName != null && EF.Functions.ILike(item.EnglishName, singular, "\\")));
+            }
         }
         if (!string.IsNullOrWhiteSpace(filter.TargetMuscle))
         {
