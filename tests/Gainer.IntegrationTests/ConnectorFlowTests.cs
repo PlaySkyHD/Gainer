@@ -298,7 +298,7 @@ public sealed class ConnectorFlowTests
             Assert.StartsWith("---", body);
 
             // Every tool the skill names exists, so a renamed tool cannot leave the skill pointing nowhere.
-            string[] named = Regex.Matches(body, "`((?:get|list|search)_[a-z_]+)`")
+            string[] named = Regex.Matches(body, "`([a-z]+(?:_[a-z]+)+)`")
                 .Select(match => match.Groups[1].Value)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -312,7 +312,10 @@ public sealed class ConnectorFlowTests
         {
             Assert.AreEqual(GainerMcpGuidance.Instructions, legacy.ServerInstructions);
             IList<McpClientTool> tools = await legacy.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-            Assert.HasCount(ExpectedTools.Length, tools);
+            Assert.AreSequenceEqual(
+                ExpectedTools.Order(StringComparer.Ordinal).ToArray(),
+                tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray());
+            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
         }
     }
 #pragma warning restore MCPEXP005

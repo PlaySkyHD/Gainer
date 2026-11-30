@@ -30,7 +30,7 @@ Before you give advice, call `list_coach_notes`. It holds the user's preferences
 - Do not call a trend from one or two values. Body weight swings from day to day; judge it by the weekly trend or by averages over at least two weeks. With fewer than three sessions the training analysis reports `InsufficientData`; say so instead of guessing.
 - Warm-up sets do not count in sets and volume unless the tool was asked to include them.
 - Workout summaries and records use effective weights including the body weight share; recommendations use the weight the user logged.
-- Heart rate zones, maximum heart rate, the weekly cardio target and the daily water goal are stored only on the phone. Say that they are not available instead of estimating them.
+- The user's heart rate zone settings, maximum heart rate, weekly cardio target and daily water goal are stored only on the phone. Say that they are not available instead of estimating them. A session's target zone and the time spent in it do come from `get_cardio_session`.
 - Some results use PascalCase values such as `Stagnating` or `IncreaseWeight`. Put them into plain words. The `Text` of a recommendation is the German sentence the app shows.
 
 ## Give advice carefully
