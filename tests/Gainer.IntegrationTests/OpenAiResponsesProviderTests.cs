@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Gainer.Infrastructure.Coach;
-using Gainer.Core.Coach;
+using Gainer.Infrastructure.Ai;
+using Gainer.Core.Ai;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;

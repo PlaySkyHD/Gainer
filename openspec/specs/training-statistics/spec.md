@@ -1,7 +1,7 @@
 # training-statistics Specification
 
 ## Purpose
-Deterministische Kennzahlen für Training, Gewicht und Ernährung: Volumen, 1RM, Rekorde und Übungsverlauf in App und Backend sowie die serverseitige Dashboard-Auswertung für Übersicht und Coach.
+Deterministische Kennzahlen für Training, Gewicht und Ernährung: Volumen, 1RM, Rekorde und Übungsverlauf in App und Backend sowie die serverseitige Dashboard-Auswertung für Übersicht und MCP-Server.
 
 ## Requirements
 
@@ -113,20 +113,6 @@ Das System SHALL je Übung das maximale Gewicht für 1, 3, 5, 8, 10 und 12 Wiede
 - **WHEN** die Wiederholungsrekorde angezeigt werden
 - **THEN** gilt 100 kg als Rekord für 1, 3, 5 und 8 Wiederholungen und für 10 und 12 gibt es keinen Wert
 
-### Requirement: Übungsstatistik und Statistikbereich
-
-Die App SHALL im Statistikbereich eine Übungsliste mit aktuellem Rekord sowie je Übung einen Verlauf von 1RM, maximalem Gewicht und Volumen über die Zeit anzeigen. Der Bereich MUST offline aus lokal vorhandenen Daten mit denselben Formeln wie das Backend berechnet werden.
-
-#### Scenario: Offline-Statistik
-- **GIVEN** das Gerät ist offline und lokal liegen zehn abgeschlossene Trainings vor
-- **WHEN** der Nutzer die Statistik einer Übung öffnet
-- **THEN** werden Verlauf und Rekorde aus den lokalen Daten berechnet und stimmen nach dem Sync mit den Backend-Werten überein
-
-#### Scenario: Gleiche Formel für Coach
-- **GIVEN** der Coach fragt die Übungsentwicklung eines Nutzers ab
-- **WHEN** das Backend die Kennzahl liefert
-- **THEN** entspricht sie dem in der App angezeigten Wert derselben Datengrundlage
-
 ### Requirement: Gewichtsübersicht und Zeiträume
 
 Das System MUST das aktuellste Gewicht, den arithmetischen 7-Tage-Durchschnitt und eine Gewichtsänderung in Kilogramm pro Woche aus den eigenen Check-ins berechnen. Es SHALL Gewichtsreihen für einen angefragten Zeitraum von 1 bis 365 Tagen (Standard 30) bereitstellen und Tage ohne Eintrag nicht als Gewicht null behandeln.
@@ -212,22 +198,6 @@ Das System SHALL für den authentifizierten Nutzer eine Übersicht aus aktivem Z
 - **GIVEN** ein Nutzer besitzt ein Ziel und Gewichtseinträge, aber keine Ernährungs- oder Workout-Daten
 - **WHEN** er das Dashboard öffnet
 - **THEN** bleiben die verfügbaren Kennzahlen sichtbar und die fehlenden Bereiche werden jeweils als `keine Daten` gekennzeichnet
-
-### Requirement: Analytics bleiben unabhängig von der KI
-
-Das System MUST alle numerischen Fortschrittskennzahlen ohne Beteiligung eines Sprachmodells berechnen und SHALL sie über denselben nutzergebundenen Vertrag an UI und AI Coach liefern.
-
-#### Scenario: OpenAI ist nicht erreichbar
-
-- **GIVEN** der externe KI-Dienst ist nicht verfügbar
-- **WHEN** der Nutzer Dashboard oder Übungsfortschritt abruft
-- **THEN** werden alle deterministischen Kennzahlen weiterhin vollständig bereitgestellt
-
-#### Scenario: UI und AI verwenden dieselbe Kennzahl
-
-- **GIVEN** UI und AI Coach fragen dieselbe Kennzahl für denselben Nutzer, Zeitraum und Datenstand ab
-- **WHEN** das Backend beide Anfragen verarbeitet
-- **THEN** erhalten beide denselben Wert und dieselbe Berechnungsversion
 
 ### Requirement: Verlauf im Statistikbereich
 
@@ -399,3 +369,33 @@ Die Trainingsanalyse SHALL für stagnierende und sinkende Übungen Gründe nenne
 - **GIVEN** eine Übung mit Status `Progressing`
 - **WHEN** die Trainingsanalyse rechnet
 - **THEN** hat die Übung keine Gründe
+
+### Requirement: Übungsstatistik im Statistikbereich
+
+Die App SHALL im Statistikbereich eine Übungsliste mit aktuellem Rekord sowie je Übung einen Verlauf von 1RM, maximalem Gewicht und Volumen über die Zeit anzeigen. Der Bereich MUST offline aus lokal vorhandenen Daten mit denselben Formeln wie das Backend berechnet werden.
+
+#### Scenario: Offline-Statistik
+- **GIVEN** das Gerät ist offline und lokal liegen zehn abgeschlossene Trainings vor
+- **WHEN** der Nutzer die Statistik einer Übung öffnet
+- **THEN** werden Verlauf und Rekorde aus den lokalen Daten berechnet und stimmen nach dem Sync mit den Backend-Werten überein
+
+#### Scenario: Gleiche Formel für den MCP-Server
+- **GIVEN** eine verbundene KI-App fragt über den MCP-Server die Übungsentwicklung eines Nutzers ab
+- **WHEN** das Backend die Kennzahl liefert
+- **THEN** entspricht sie dem in der App angezeigten Wert derselben Datengrundlage
+
+### Requirement: Kennzahlen ohne Sprachmodell
+
+Das System MUST alle numerischen Fortschrittskennzahlen ohne Beteiligung eines Sprachmodells berechnen und SHALL sie über denselben nutzergebundenen Vertrag an UI und MCP-Server liefern.
+
+#### Scenario: OpenAI ist nicht erreichbar
+
+- **GIVEN** der externe KI-Dienst ist nicht verfügbar
+- **WHEN** der Nutzer Dashboard oder Übungsfortschritt abruft
+- **THEN** werden alle deterministischen Kennzahlen weiterhin vollständig bereitgestellt
+
+#### Scenario: UI und MCP-Server verwenden dieselbe Kennzahl
+
+- **GIVEN** UI und MCP-Server fragen dieselbe Kennzahl für denselben Nutzer, Zeitraum und Datenstand ab
+- **WHEN** das Backend beide Anfragen verarbeitet
+- **THEN** erhalten beide denselben Wert und dieselbe Berechnungsversion

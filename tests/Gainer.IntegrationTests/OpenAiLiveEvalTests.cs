@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Gainer.Core.Coach;
+using Gainer.Core.Ai;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
-using Gainer.Infrastructure.Coach;
+using Gainer.Infrastructure.Ai;
 using Gainer.Infrastructure.Nutrition;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

@@ -1,6 +1,6 @@
 namespace Gainer.Core.Insights;
 
-/// <summary>Lokale Tagesgrenzen in einer Zeitzone; gemeinsam für Dashboard, Coach und Tageskontingent.</summary>
+/// <summary>Lokale Tagesgrenzen in einer Zeitzone; gemeinsam für Dashboard und Tageskontingent.</summary>
 public static class LocalDays
 {
     private static readonly Lazy<TimeZoneInfo> DefaultZone = new(
