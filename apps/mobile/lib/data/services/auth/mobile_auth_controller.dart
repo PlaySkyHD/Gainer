@@ -6,7 +6,6 @@ import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
-import '../../../ui/features/coach/coach_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
@@ -15,7 +14,6 @@ import '../../models/api/api_models.dart';
 import '../../models/local/local_mutation.dart';
 import '../../repositories/body/body_repository.dart';
 import '../../repositories/cardio/cardio_repository.dart';
-import '../../repositories/coach/coach_memory_repository.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/health_review_coordinator.dart';
@@ -539,11 +537,6 @@ class MobileAuthController extends ChangeNotifier
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),
     );
-    final coachViewModel = CoachViewModel(
-      CoachRepository(api),
-      memories: ApiCoachMemoryRepository(api),
-      online: online,
-    );
     nextScope = AccountScope(
       session: session,
       generation: generation,
@@ -564,7 +557,6 @@ class MobileAuthController extends ChangeNotifier
       nutritionViewModel: nutritionViewModel,
       healthViewModel: healthViewModel,
       progressViewModel: progressViewModel,
-      coachViewModel: coachViewModel,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -731,7 +723,6 @@ class AccountScope {
     required this.nutritionViewModel,
     required this.healthViewModel,
     required this.progressViewModel,
-    required this.coachViewModel,
     required this.nativeLifecycle,
     required this.trainingLiveActivity,
   }) {
@@ -768,7 +759,6 @@ class AccountScope {
   final NutritionViewModel nutritionViewModel;
   final HealthReviewViewModel healthViewModel;
   final ProgressViewModel progressViewModel;
-  final CoachViewModel coachViewModel;
   final NativeFeatureLifecycleCoordinator nativeLifecycle;
   final TrainingLiveActivityCoordinator trainingLiveActivity;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
@@ -878,7 +868,6 @@ class AccountScope {
     nutritionViewModel.dispose();
     healthViewModel.dispose();
     progressViewModel.dispose();
-    coachViewModel.dispose();
     if (closeApi) api.close();
     await store.close();
   }

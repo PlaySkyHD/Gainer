@@ -104,7 +104,7 @@ Das System MUST Kilokalorien und vorhandene Makros pro Mahlzeit und Tag determin
 #### Scenario: Tagebuchsumme statt manuellem Legacy-Wert
 
 - **GIVEN** ein Tag besitzt Ernährungseinträge und zusätzlich einen älteren manuellen Kalorienwert im Check-in
-- **WHEN** Dashboard oder Coach die Tagesernährung abfragt
+- **WHEN** Dashboard oder MCP-Server die Tagesernährung abfragt
 - **THEN** verwendet das System nachvollziehbar die Tagebuchsumme und addiert den manuellen Wert nicht hinzu
 
 #### Scenario: Tag ohne Mahlzeiteneinträge
@@ -216,20 +216,6 @@ Einträge, Tagesvorlagen-Einträge und Gerichtsbestandteile SHALL optional Balla
 - **GIVEN** ein Gericht mit einem Bestandteil von 6 g Ballaststoffen pro 100 g und 200 g Standardportion
 - **WHEN** der Nutzer das Gericht mit Faktor 1 zu einem Tag hinzufügt
 - **THEN** enthält der neue Eintrag 12 g Ballaststoffe
-
-### Requirement: Ballaststoffe in Durchschnitten, Übersicht und Coach
-
-Durchschnitte SHALL Ballaststoffe über Tage mit Angabe mitteln. Die Übersicht SHALL Ballaststoffe wie die Tageskarte zeigen. Das Coach-Tool `get_nutrition_summary` SHALL Ballaststoffe nur aus Daten des angemeldeten Nutzers ausgeben.
-
-#### Scenario: Durchschnitt über Tage mit Angabe
-- **GIVEN** sieben erfasste Tage, davon drei mit 20, 25 und 30 g Ballaststoffen und vier ohne Angabe
-- **WHEN** der Nutzer die 7-Tage-Durchschnitte öffnet
-- **THEN** zeigt die Zeile „Ballaststoffe“ 25 g
-
-#### Scenario: Nutzerisolation im Coach
-- **GIVEN** Nutzer A und Nutzer B mit unterschiedlichen Ballaststoffwerten
-- **WHEN** Nutzer A den Coach nach seinen Ballaststoffen fragt
-- **THEN** enthält die Tool-Antwort nur die Werte von Nutzer A
 
 ### Requirement: Kompatibilität mit älteren Apps
 
@@ -528,3 +514,12 @@ Schließt der Nutzer „Eintrag bearbeiten“, „Gericht bearbeiten“, „Vorl
 - **GIVEN** das Sheet „Wasser“ zeigt 600 ml
 - **WHEN** der Nutzer „Auf 0 ml zurücksetzen“ tippt
 - **THEN** fragt die App „Wasser zurücksetzen?“ und setzt erst nach „Zurücksetzen“ auf 0 ml
+
+### Requirement: Ballaststoffe in Durchschnitten und Übersicht
+
+Durchschnitte SHALL Ballaststoffe über Tage mit Angabe mitteln. Die Übersicht SHALL Ballaststoffe wie die Tageskarte zeigen.
+
+#### Scenario: Durchschnitt über Tage mit Angabe
+- **GIVEN** sieben erfasste Tage, davon drei mit 20, 25 und 30 g Ballaststoffen und vier ohne Angabe
+- **WHEN** der Nutzer die 7-Tage-Durchschnitte öffnet
+- **THEN** zeigt die Zeile „Ballaststoffe“ 25 g

@@ -31,7 +31,6 @@ import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
-import 'package:gainer_mobile/ui/features/coach/coach_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -183,7 +182,6 @@ Future<UiDesignFixture> createUiDesignFixture() async {
     nutritionViewModel: nutrition,
     healthViewModel: health,
     progressViewModel: progress,
-    coachViewModel: CoachViewModel(CoachRepository(api)),
     trainingLiveActivity: TrainingLiveActivityCoordinator(
       activeWorkout: activeWorkout,
       platform: native,

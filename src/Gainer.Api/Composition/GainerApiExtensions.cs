@@ -62,15 +62,6 @@ public static class GainerApiExtensions
                 context.Request.Path.StartsWithSegments(ReadinessPath)
                     ? PerClientWindow(context, "readiness", permitLimit: 30)
                     : RateLimitPartition.GetNoLimiter(string.Empty));
-            options.AddPolicy("coach", context => RateLimitPartition.GetFixedWindowLimiter(
-                $"{context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous"}:{context.Connection.RemoteIpAddress}",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                    AutoReplenishment = true,
-                }));
             options.AddPolicy(
                 ApiConstants.AuthenticationRateLimitPolicy,
                 context => PerClientWindow(context, ApiConstants.AuthenticationRateLimitPolicy, permitLimit: 30));

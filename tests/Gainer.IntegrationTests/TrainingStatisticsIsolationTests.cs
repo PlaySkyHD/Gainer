@@ -1,10 +1,8 @@
 using System.Text.Json;
 using Gainer.Core.BodyTracking;
-using Gainer.Core.Coach;
 using Gainer.Core.Insights;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
-using Gainer.Infrastructure.Coach;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -105,49 +103,6 @@ public sealed class TrainingStatisticsIsolationTests
             .DashboardAsync(new DateOnly(2026, 8, 18), 7, Berlin, TestContext.CancellationToken);
         Assert.IsTrue(dashboard.Training.BodyweightMissing);
         Assert.AreEqual(0m, dashboard.Training.VolumeKgRepetitions);
-    }
-
-    [TestMethod]
-    public async Task CoachReportsTheSameExerciseFiguresAsTheQuery()
-    {
-        (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
-        Guid exerciseId = BaseExercise(ExerciseType.Strength);
-        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, owner))
-        {
-            AddFinishedWorkout(seed, exerciseId, ExerciseType.Strength, Utc(2026, 8, 18, 18), Utc(2026, 8, 18, 19), null, (100m, 5), (90m, 8));
-            await seed.SaveChangesAsync(TestContext.CancellationToken);
-        }
-        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, other))
-        {
-            AddFinishedWorkout(seed, exerciseId, ExerciseType.Strength, Utc(2026, 8, 18, 18), Utc(2026, 8, 18, 19), null, (500m, 5));
-            await seed.SaveChangesAsync(TestContext.CancellationToken);
-        }
-
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
-        var provider = new FakeProvider(
-            Response(FunctionCall("call_1", "get_exercise_progress", $"{{\"exerciseId\":\"{exerciseId}\",\"days\":30}}")),
-            Response(Message("""
-                {"summary":"Die Übung entwickelt sich.","observations":[],"dataGaps":[],"suggestions":[]}
-                """)));
-        var coach = new CoachService(
-            provider,
-            new InsightQueries(context, new TestUserContext(owner)),
-            new EmptyHistory(),
-            new ExerciseCatalogQueries(context, new TestUserContext(owner)),
-            new FixedCoachMemories(),
-            CoachTestBudget.Pass(owner),
-            new FixedTimeProvider(ThroughUtc));
-        CoachAnswer answer = await coach.AnswerAsync("Wie entwickelt sich meine Übung?", TestContext.CancellationToken);
-
-        ExerciseProgressSnapshot query = await new InsightQueries(context, new TestUserContext(owner))
-            .ExerciseProgressAsync(exerciseId, 30, ThroughUtc, Berlin, TestContext.CancellationToken);
-        decimal? coachBest = answer.Facts.Single(item => item.FactId == $"exercise:{exerciseId:N}:e1rm:30").NumericValue;
-        decimal? coachRecord = answer.Facts.Single(item => item.FactId == $"exercise:{exerciseId:N}:record.e1rm").NumericValue;
-        Assert.AreEqual(TrainingStatistics.RoundForOutput(query.BestSet!.EstimatedOneRepMaxKg), coachBest);
-        Assert.AreEqual(
-            TrainingStatistics.RoundForOutput(query.Records.Current(RecordKind.EstimatedOneRepMax)!.Value),
-            coachRecord);
-        Assert.AreEqual(116.67m, coachBest);
     }
 
     [TestMethod]
@@ -312,50 +267,5 @@ public sealed class TrainingStatisticsIsolationTests
         ConcurrencyStamp = Guid.NewGuid().ToString("N"),
     };
 
-    private static JsonElement Response(params object[] output) => JsonSerializer.SerializeToElement(new { output });
-
-    private static object FunctionCall(string callId, string name, string arguments) => new
-    {
-        type = "function_call",
-        call_id = callId,
-        name,
-        arguments,
-    };
-
-    private static object Message(string text) => new
-    {
-        type = "message",
-        content = new[] { new { type = "output_text", text } },
-    };
-
     private sealed record TestUserContext(Guid? UserId) : IUserContext;
-
-    private sealed class FakeProvider(params JsonElement[] responses) : IOpenAiResponsesProvider
-    {
-        private readonly Queue<JsonElement> responses = new(responses);
-
-        public Task<JsonElement> CreateResponseAsync(JsonElement request, CancellationToken cancellationToken = default)
-        {
-            _ = request;
-            _ = cancellationToken;
-            return Task.FromResult(responses.Dequeue());
-        }
-    }
-
-    private sealed class EmptyHistory : IWorkoutHistoryQueries
-    {
-        public Task<IReadOnlyList<WorkoutHistorySummary>> ListAsync(int offset, int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<WorkoutHistorySummary>>([]);
-        public Task<IReadOnlyList<WorkoutHistorySummary>> ListAsync(
-            WorkoutHistoryRange? range, int offset, int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<WorkoutHistorySummary>>([]);
-
-        public Task<WorkoutSnapshot?> GetAsync(Guid workoutId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<WorkoutSnapshot?>(null);
-    }
-
-    private sealed class FixedTimeProvider(DateTime utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc));
-    }
 }

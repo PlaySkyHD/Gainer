@@ -236,9 +236,3 @@ class InsightsRepository {
     }
   }
 }
-
-class CoachRepository {
-  const CoachRepository(this.api);
-  final ApiClient api;
-  Future<ApiCoachResponse> ask(String question) => api.askCoach(question);
-}
