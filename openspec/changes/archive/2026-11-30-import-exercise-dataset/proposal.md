@@ -1,0 +1,27 @@
+# Proposal
+
+## Why
+
+Der Basiskatalog hat 103 Übungen. Viele gängige Varianten fehlen, und Nutzer legen sie als eigene Übungen an, oft ohne passende Muskeln. Damit landen sie in der Übungsauswahl in der falschen Region oder unter „Ohne Muskelzuordnung“. Das MIT-lizenzierte exercises-dataset enthält 1.324 Übungen mit Zielmuskel, Hilfsmuskeln und Equipment.
+
+## What Changes
+
+- Der Katalog übernimmt alle Übungen des Datasets (Stand `7455efae41b330c265e7cd4b78dfa848e7ce5ebd`), ohne Medien: 1.198 neue Einträge, 83 entsprechen bestehenden Basisübungen, 43 reine Duplikate fallen weg. Reine Duplikate (dieselbe Übung aus anderer Kameraperspektive oder als „v. 2“ mit demselben Namen und Equipment) fallen weg.
+- Jede neue Übung hat einen deutschen Namen mit Equipment in Klammern, eine eigene kurze deutsche Anleitung, Equipment, Übungstyp, Körpergewichtsanteil und Haupt- und Hilfsmuskeln aus der festen Muskelliste. Die Dataset-Muskeln sind grob (z. B. „delts“, „upper back“) und werden je Übung auf den richtigen Muskel abgebildet, damit die Region aus den Hauptmuskeln stimmt.
+- Dataset-Übungen, die einer bestehenden Basisübung entsprechen, ersetzen sie nicht: Die bestehende Übung behält ID, Namen, Anleitung und Werte.
+- Neue IDs sind UUIDv5 aus dem URL-Namensraum und `https://github.com/hasaneyldrm/exercises-dataset#<id>`.
+- Katalogversion `2026.12.1`, Migration `ImportExerciseDataset` fügt die neuen Einträge per `HasData` ein. `EXERCISE-CATALOG-NOTICE.md` dokumentiert Quelle, Revision, Lizenz und Prüfentscheidung.
+
+## Capabilities
+
+### New Capabilities
+
+Keine.
+
+### Modified Capabilities
+
+- `exercise-catalog`: Anforderung „Deutscher Basiskatalog“ um die Übernahme aus dem Dataset ergänzt.
+
+## Impact
+
+Geändert: `exercise-catalog.v3.json`, `EXERCISE-CATALOG-NOTICE.md`, neue Migration und Modell-Snapshot, `ExerciseCatalogSnapshotTests`; `ExerciseCatalogSyncPersistenceTests` und `ConnectorFlowTests` suchen gezielt nach ihren Testübungen, weil der Katalog jetzt über 1.300 Einträge hat. Kein neuer Endpunkt, keine Änderung an Sync-Protokoll oder OpenAPI-Vertrag. Die App lädt den Katalog wie bisher seitenweise (100 je Seite) und übernimmt ihn beim nächsten Laden.
