@@ -500,6 +500,7 @@ class MobileAuthController extends ChangeNotifier
     );
     final bodyViewModel = BodyViewModel(
       body,
+      trainingPreferences: training.preferences,
       health: CheckInHealthCoordinator(
         platform: health,
         accountId: session.userId,
@@ -533,6 +534,7 @@ class MobileAuthController extends ChangeNotifier
           );
         },
       ),
+      trainingPreferences: training.preferences,
     );
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),

@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 
+import '../feedback_test_support.dart';
 import '../strava/strava_test_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
@@ -137,6 +138,42 @@ void main() {
 
     expect(find.text('Erlaubt sind 0 bis 3.000 W.'), findsOneWidget);
     expect(find.text('Ergometer-Werte'), findsOneWidget);
+  });
+
+  testWidgets('ein gleicher Ergometer-Fehler meldet sich bei jedem Versuch', (
+    tester,
+  ) async {
+    final session = await seedSmall(tester);
+    await openDetail(tester, session.sessionId);
+    final haptics = recordHaptics(tester);
+    harness.repository.updateDetailsFailures = 2;
+
+    Future<void> saveDistance() async {
+      await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
+      await settle(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-field-distance')),
+        '14,2',
+      );
+      await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+      await settle(tester);
+    }
+
+    await saveDistance();
+    expect(
+      find.byKey(const ValueKey('cardio-ergometer-error')),
+      findsOneWidget,
+    );
+    expect(haptics.where((h) => h == hapticError), hasLength(1));
+
+    // Derselbe Text erneut: Haptik und Ansage kommen trotzdem wieder.
+    await saveDistance();
+    expect(haptics.where((h) => h == hapticError), hasLength(2));
+
+    // Erfolg räumt den Fehler weg.
+    await saveDistance();
+    expect(find.byKey(const ValueKey('cardio-ergometer-error')), findsNothing);
+    expect(find.text('14,2 km'), findsOneWidget);
   });
 
   testWidgets('Notiz lässt sich bearbeiten', (tester) async {

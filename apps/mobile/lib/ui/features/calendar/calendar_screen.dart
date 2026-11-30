@@ -302,18 +302,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   static const _scrollDuration = Duration(milliseconds: 300);
 
+  Duration _scrollDurationOf(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : _scrollDuration;
+
   /// Scrollt zum Kalender unten. Er ist das letzte Element; die Liste baut
   /// ihn womöglich erst beim Scrollen, daher erst ans Ende, dann ausrichten.
   Future<void> _scrollToCalendar() async {
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
-    await scroll.animateTo(
-      scroll.position.maxScrollExtent,
-      duration: _scrollDuration,
-      curve: Curves.easeOutCubic,
-    );
+    // Bei reduzierter Bewegung springt die Liste, statt zu gleiten.
+    final duration = _scrollDurationOf(context);
+    if (duration == Duration.zero) {
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+    } else {
+      await scroll.animateTo(
+        scroll.position.maxScrollExtent,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+      );
+    }
     if (_monthGrid.currentContext case final grid? when grid.mounted) {
-      await Scrollable.ensureVisible(grid, duration: _scrollDuration);
+      await Scrollable.ensureVisible(grid, duration: duration);
     }
   }
 
@@ -322,7 +331,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _viewModel.select(date);
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
-    scroll.animateTo(0, duration: _scrollDuration, curve: Curves.easeOutCubic);
+    final duration = _scrollDurationOf(context);
+    if (duration == Duration.zero) {
+      scroll.jumpTo(0);
+    } else {
+      scroll.animateTo(0, duration: duration, curve: Curves.easeOutCubic);
+    }
   }
 
   @override
@@ -347,7 +361,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
           trailing: [
             GainerToolbarButton(
               key: const ValueKey('calendar-schedule'),
-              icon: CupertinoIcons.ellipsis,
+              // Öffnet direkt den Rhythmus, kein Mehr-Menü: daher kein „…“.
+              icon: CupertinoIcons.repeat,
               semanticLabel: 'Rhythmus',
               onPressed: _openSchedule,
             ),
@@ -396,6 +411,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ];
   }
 
+  /// Öffnet den Check-in des gewählten Tages, ersatzweise den Körper-Tab;
+  /// null, wenn es keins von beiden gibt.
+  VoidCallback? _openCheckIn(CalendarViewModel model) {
+    if (widget.onOpenCheckInDay case final open?) {
+      return () => open(model.selected.toIso());
+    }
+    if (widget.onOpenArea case final open?) {
+      return () => open(MobileArea.body);
+    }
+    return null;
+  }
+
   Widget _dayView(
     CalendarViewModel model,
     CalendarDay day,
@@ -414,11 +441,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     onOpenCardio: widget.cardio == null ? null : _openCardio,
     onOpenNutrition: () =>
         widget.onOpenNutritionDay?.call(model.selected.toIso()),
-    onOpenCheckIn: () => widget.onOpenCheckInDay == null
-        ? widget.onOpenArea?.call(MobileArea.body)
-        : widget.onOpenCheckInDay!(model.selected.toIso()),
+    // Ohne Ziel null: Die Karten zeigen dann nur an, ohne Pfeil.
+    onOpenCheckIn: _openCheckIn(model),
     onDayKind: () => _chooseDayKind(day),
-    onOpenTraining: () => widget.onOpenArea?.call(MobileArea.training),
+    onOpenTraining: switch (widget.onOpenArea) {
+      final open? => () => open(MobileArea.training),
+      null => null,
+    },
     // Neben der Datumsüberschrift statt in der Kopfzeile: Dort
     // läge es bei langen Daten über dem Pfeil der Tages-Pille.
     onToday: model.selected == model.today ? null : model.goToToday,

@@ -78,6 +78,23 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     super.dispose();
   }
 
+  /// Speichert eine Einstellung sofort. Scheitert das, meldet eine kurze
+  /// Fehlerbestätigung es, statt den Schalter still zurückspringen zu lassen.
+  Future<void> _update(
+    CardioPreferenceValues Function(CardioPreferenceValues current) change,
+  ) async {
+    try {
+      await _preferences.update(change);
+    } on Object {
+      if (!mounted) return;
+      await showGainerConfirmation(
+        context,
+        'Die Einstellung konnte nicht gespeichert werden.',
+        kind: GainerConfirmationKind.error,
+      );
+    }
+  }
+
   /// Leer löscht den Wert, ein Wert im Bereich wird gespeichert, sonst
   /// erscheint ein Fehler und nichts wird geändert.
   void _numberChanged(
@@ -94,7 +111,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
       return;
     }
     setState(() => _errors.remove(key));
-    _preferences.update((current) => apply(current, value));
+    _update((current) => apply(current, value));
   }
 
   @override
@@ -228,7 +245,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
               trailing: CupertinoSwitch(
                 key: const ValueKey('cardio-settings-offer'),
                 value: values.offerAfterStrength,
-                onChanged: (value) => _preferences.update(
+                onChanged: (value) => _update(
                   (current) => current.copyWith(offerAfterStrength: value),
                 ),
               ),
@@ -264,7 +281,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
                   return;
                 }
                 setState(() => _errors.remove('weekly'));
-                _preferences.update(
+                _update(
                   (current) => current.copyWith(weeklyTargetMinutes: value),
                 );
               },
@@ -283,7 +300,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
               trailing: CupertinoSwitch(
                 key: const ValueKey('cardio-settings-alerts'),
                 value: values.alertsEnabled,
-                onChanged: (value) => _preferences.update(
+                onChanged: (value) => _update(
                   (current) => current.copyWith(alertsEnabled: value),
                 ),
               ),
@@ -297,7 +314,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
                   const SizedBox(height: GainerSpacing.xs),
                   CardioWarmupPicker(
                     seconds: values.warmupSeconds,
-                    onChanged: (seconds) => _preferences.update(
+                    onChanged: (seconds) => _update(
                       (current) => current.copyWith(warmupSeconds: seconds),
                     ),
                   ),
@@ -322,9 +339,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
               trailing: CupertinoSwitch(
                 key: const ValueKey('cardio-settings-voice'),
                 value: values.voiceEnabled,
-                onChanged: (value) => _preferences.update(
-                  (current) => current.copyWith(voiceEnabled: value),
-                ),
+                onChanged: (value) =>
+                    _update((current) => current.copyWith(voiceEnabled: value)),
               ),
             ),
             Padding(
@@ -346,7 +362,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
                             minutes: minutes == 0 ? 'Aus' : '$minutes',
                         },
                         value: values.voiceIntervalMinutes,
-                        onChanged: (minutes) => _preferences.update(
+                        onChanged: (minutes) => _update(
                           (current) =>
                               current.copyWith(voiceIntervalMinutes: minutes),
                         ),
