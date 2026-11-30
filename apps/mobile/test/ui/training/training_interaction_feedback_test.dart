@@ -1,0 +1,453 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
+import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_text_sheet.dart';
+
+import 'exercise_catalog_test_support.dart';
+import 'rest_timer_test_support.dart';
+import 'training_plans_test_support.dart' show usePhoneSize;
+import 'training_test_support.dart';
+
+/// Zeichnet Haptik über den Plattformkanal auf.
+class _Haptics {
+  _Haptics(WidgetTester tester) {
+    const codec = JSONMethodCodec();
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      SystemChannels.platform.name,
+      (message) async {
+        final call = codec.decodeMethodCall(message);
+        if (call.method == 'HapticFeedback.vibrate') {
+          events.add(call.arguments as String);
+        }
+        return codec.encodeSuccessEnvelope(null);
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        SystemChannels.platform.name,
+        null,
+      ),
+    );
+  }
+
+  final events = <String>[];
+}
+
+Finder _labelled(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == label,
+);
+
+WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
+  workoutExerciseId: 'b1',
+  sourceExerciseId: 'bench',
+  exerciseNameSnapshot: 'Bankdrücken',
+  exerciseTypeSnapshot: ExerciseKind.strength,
+  sets: sets,
+);
+
+void main() {
+  group('Satzerfassung', () {
+    late TrainingHarness harness;
+    late ActiveWorkoutController activeWorkout;
+
+    setUp(() async {
+      harness = await TrainingHarness.create();
+      activeWorkout = ActiveWorkoutController(harness.repository);
+    });
+
+    tearDown(() async {
+      activeWorkout.dispose();
+      await harness.dispose();
+    });
+
+    Future<String> seed(WidgetTester tester, List<LoggedSet> sets) async {
+      final workout = await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Push',
+          start: DateTime.utc(2026, 10, 16, 8),
+          blocks: [_bench(sets)],
+        ),
+      );
+      await tester.runAsync(activeWorkout.load);
+      return workout!.workoutId;
+    }
+
+    Future<void> pump(
+      WidgetTester tester,
+      String id, {
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: textScale,
+          home: WorkoutScreen(
+            repository: harness.repository,
+            activeWorkout: activeWorkout,
+            workoutId: id,
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    testWidgets('Satzlabel ohne Vorwert ist nur Anzeige, Menüs haben 44 pt', (
+      tester,
+    ) async {
+      final id = await seed(tester, const [LoggedSet(setId: 's1')]);
+      await pump(tester, id);
+
+      expect(_labelled('Satz 1'), findsOneWidget);
+      expect(_labelled('Satz 1, Vorwert übernehmen'), findsNothing);
+      for (final label in ['Satzmenü', 'Übungsmenü', 'Verlauf']) {
+        final size = tester.getSize(_labelled(label).first);
+        expect(size.width, greaterThanOrEqualTo(44), reason: label);
+        expect(size.height, greaterThanOrEqualTo(44), reason: label);
+      }
+    });
+
+    testWidgets('vollständiger Satz gibt Haptik, Ansage und gefüllten Kreis', (
+      tester,
+    ) async {
+      final haptics = _Haptics(tester);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1', weightKg: 80),
+      ]);
+      await pump(tester, id);
+      expect(_labelled('Satz 1, erfasst'), findsNothing);
+
+      await tester.enterText(find.byType(CupertinoTextField).at(1), '8');
+      await settle(tester);
+
+      expect(haptics.events, contains('HapticFeedbackType.lightImpact'));
+      expect(
+        tester.takeAnnouncements().map((a) => a.message),
+        contains('Bankdrücken: Satz 1 erfasst'),
+      );
+      expect(_labelled('Satz 1, erfasst'), findsOneWidget);
+    });
+
+    testWidgets('Satz mit Werten wird erst nach Rückfrage entfernt', (
+      tester,
+    ) async {
+      final haptics = _Haptics(tester);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1', weightKg: 60, repetitions: 8),
+      ]);
+      await pump(tester, id);
+
+      await tester.tap(_labelled('Satzmenü'));
+      await settle(tester);
+      await tester.tap(find.text('Entfernen'));
+      await settle(tester);
+      expect(find.text('Satz 1 entfernen?'), findsOneWidget);
+      await tester.tap(find.text('Abbrechen'));
+      await settle(tester);
+      var stored = await tester.runAsync(
+        () => harness.repository.readWorkout(id),
+      );
+      expect(stored!.exercises.single.sets, hasLength(1));
+
+      await tester.tap(_labelled('Satzmenü'));
+      await settle(tester);
+      await tester.tap(find.text('Entfernen'));
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GainerStackedDialog<bool>),
+          matching: find.text('Entfernen'),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text('Satz 1 entfernt'), findsOneWidget);
+      expect(haptics.events, contains('HapticFeedbackType.mediumImpact'));
+      await finishConfirmation(tester);
+      stored = await tester.runAsync(() => harness.repository.readWorkout(id));
+      expect(stored!.exercises.single.sets, isEmpty);
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('Satzzeilen laufen bei Textgröße $scale nicht über', (
+        tester,
+      ) async {
+        final id = await seed(tester, const [
+          LoggedSet(setId: 's1', weightKg: 102.5, repetitions: 8),
+          LoggedSet(setId: 's2'),
+          LoggedSet(setId: 's3', notes: 'Langsam ablassen'),
+        ]);
+        await pump(tester, id, textScale: scale);
+
+        for (final label in ['Satz 1, erfasst', 'Satz 2', 'Satz 3']) {
+          await tester.scrollUntilVisible(
+            _labelled(label),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(_labelled(label), findsOneWidget);
+        }
+        await tester.scrollUntilVisible(
+          find.text('Satz hinzufügen'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Satz hinzufügen'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Tagebuchzeile ist ein benannter Button mit Aktionen', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Legs',
+          start: DateTime.utc(2026, 10, 15, 8),
+          end: DateTime.utc(2026, 10, 15, 9),
+          blocks: [
+            _bench(const [
+              LoggedSet(setId: 'a', weightKg: 60, repetitions: 8),
+              LoggedSet(setId: 'b', weightKg: 60, repetitions: 8),
+            ]),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: TrainingHomeScreen(
+            repository: harness.repository,
+            activeWorkout: activeWorkout,
+          ),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text('2 Sätze · Bankdrücken'), findsOneWidget);
+      final node = tester.getSemantics(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.properties.label?.startsWith('Legs, ') ?? false),
+        ),
+      );
+      expect(node.label, contains('2 Sätze · Bankdrücken'));
+      expect(node, isSemantics(isButton: true));
+      expect(node.getSemanticsData().customSemanticsActionIds, isNotEmpty);
+      semantics.dispose();
+    });
+  });
+
+  group('Pausentimer', () {
+    testWidgets('abgelaufene Pause: Leiste sagt „Pause vorbei“, ±15 s aus', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await tester.pumpWidget(
+          trainingTestApp(
+            home: Align(
+              alignment: Alignment.bottomCenter,
+              child: RestTimerBar(controller: controller),
+            ),
+          ),
+        );
+        await advanceRestTimer(tester, fixture.clock, 181);
+        await tester.pump();
+
+        expect(controller.phase, RestTimerPhase.expired);
+        expect(find.text(restTimerExpiredText), findsOneWidget);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          contains(restTimerExpiredText),
+        );
+
+        await tester.tap(find.byKey(const ValueKey('rest-timer-bar-open')));
+        await tester.pumpAndSettle();
+        final plus = tester.widget<CupertinoButton>(
+          find.ancestor(
+            of: find.text('+15 s'),
+            matching: find.byType(CupertinoButton),
+          ),
+        );
+        expect(plus.onPressed, isNull);
+        expect(_labelled('15 Sekunden mehr'), findsOneWidget);
+      });
+    });
+
+    testWidgets('laufende Pause lässt sich verlängern', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await tester.pumpWidget(
+          trainingTestApp(
+            home: Builder(
+              builder: (context) => CupertinoButton(
+                onPressed: () => showRestTimerSheet(context, controller),
+                child: const Text('Öffnen'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Öffnen'));
+        await tester.pumpAndSettle();
+        final plus = tester.widget<CupertinoButton>(
+          find.ancestor(
+            of: find.text('+15 s'),
+            matching: find.byType(CupertinoButton),
+          ),
+        );
+        expect(plus.onPressed, isNotNull);
+      });
+    });
+  });
+
+  group('Ladefehler und Rückfragen', () {
+    late TrainingHarness harness;
+
+    setUp(() async {
+      harness = await TrainingHarness.create();
+    });
+
+    tearDown(() async {
+      await harness.dispose();
+    });
+
+    testWidgets(
+      'Zusammenfassung mit Ladefehler bietet Erneut laden und Fertig',
+      (tester) async {
+        WorkoutSummaryResult? result;
+        await tester.pumpWidget(
+          trainingTestApp(
+            home: Builder(
+              builder: (context) => CupertinoButton(
+                onPressed: () async {
+                  result = await openWorkoutSummary(
+                    context,
+                    repository: harness.repository,
+                    workoutId: 'fehlt',
+                  );
+                },
+                child: const Text('Öffnen'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Öffnen'));
+        await settle(tester);
+
+        expect(
+          find.text('Die Zusammenfassung konnte nicht geladen werden.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('summary-retry')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('summary-retry')));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('summary-retry')), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('summary-close')));
+        await settle(tester);
+        expect(result, WorkoutSummaryResult.done);
+        expect(find.text('Öffnen'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Notiz-Sheet fragt vor dem Verwerfen geänderter Eingaben', (
+      tester,
+    ) async {
+      String? result = 'unverändert';
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () async {
+                result = await showWorkoutTextSheet(
+                  context: context,
+                  title: 'Notiz zum Satz',
+                  initialText: '',
+                  placeholder: 'Notiz zum Satz',
+                  multiline: true,
+                );
+              },
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(CupertinoTextField), 'Schulter');
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('Änderungen verwerfen?'), findsOneWidget);
+      await tester.tap(find.text('Weiter bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Schulter'), findsOneWidget);
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verwerfen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Schulter'), findsNothing);
+      expect(result, isNull);
+    });
+  });
+
+  group('Übungseditor', () {
+    testWidgets('Zurück mit Änderung fragt nach, ohne Änderung nicht', (
+      tester,
+    ) async {
+      final harness = await tester.runAsync(CatalogHarness.create);
+      addTearDown(() => tester.runAsync(harness!.dispose));
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        catalogHost(
+          buildRoute: (_) =>
+              ExerciseEditorScreen(repository: harness!.repository),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-under-test')));
+      await settle(tester);
+
+      expect(find.text('Körpergewicht'), findsOneWidget);
+      expect(find.text('Zusatzgewicht-Faktor'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('exercise-name')),
+        'Landmine Press',
+      );
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
+      await tester.tap(find.text('Abbrechen').last);
+      await settle(tester);
+      expect(find.byType(ExerciseEditorScreen), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('exercise-name')), '');
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Ungespeicherte Änderungen'), findsNothing);
+      expect(find.byType(ExerciseEditorScreen), findsNothing);
+    });
+  });
+}

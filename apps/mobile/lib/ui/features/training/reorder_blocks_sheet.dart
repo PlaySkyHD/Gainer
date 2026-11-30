@@ -36,10 +36,12 @@ Future<List<String>?> showReorderItemsSheet(
 }) {
   return showCupertinoModalPopup<List<String>>(
     context: context,
-    builder: (_) => _ReorderItemsSheet(
-      items: items,
-      removalNote: removalNote,
-      emptyNote: emptyNote,
+    builder: (_) => GainerSwipeToDismiss(
+      child: _ReorderItemsSheet(
+        items: items,
+        removalNote: removalNote,
+        emptyNote: emptyNote,
+      ),
     ),
   );
 }
@@ -102,6 +104,8 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Center(child: GainerSheetGrabber()),
+            const SizedBox(height: GainerSpacing.xs),
             Row(
               children: [
                 CupertinoButton(
@@ -182,19 +186,9 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
       child: GainerCard(
         child: Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Entfernen ${item.name}',
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(36),
-                onPressed: () => _confirmRemove(item),
-                child: Icon(
-                  CupertinoIcons.minus_circle_fill,
-                  size: 24,
-                  color: colors.destructive,
-                ),
-              ),
+            GainerDeleteMinusButton(
+              semanticLabel: 'Entfernen ${item.name}',
+              onPressed: () => _confirmRemove(item),
             ),
             const SizedBox(width: GainerSpacing.xs),
             Expanded(

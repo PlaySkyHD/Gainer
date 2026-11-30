@@ -80,86 +80,155 @@ class _WorkoutTextSheetState extends State<_WorkoutTextSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(GainerRadii.card),
+    return SheetDiscardGuard(
+      listenable: _controller,
+      isDirty: () => _controller.text.trim() != widget.initialText.trim(),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(GainerRadii.card),
+          ),
         ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(GainerSpacing.m),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(GainerSpacing.m),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(
+                        'Abbrechen',
+                        style: GainerTypography.body.copyWith(
+                          color: colors.accent,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        textAlign: TextAlign.center,
+                        style: GainerTypography.title.copyWith(
+                          color: colors.primaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 72),
+                  ],
+                ),
+                const SizedBox(height: GainerSpacing.m),
+                CupertinoTextField(
+                  controller: _controller,
+                  autofocus: true,
+                  placeholder: widget.placeholder,
+                  placeholderStyle: GainerTypography.value.copyWith(
+                    color: colors.placeholderText,
+                  ),
+                  style: GainerTypography.value.copyWith(
+                    color: colors.primaryText,
+                  ),
+                  minLines: widget.multiline ? 4 : 1,
+                  maxLines: widget.multiline ? 8 : 1,
+                  padding: const EdgeInsets.all(GainerSpacing.s),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(GainerRadii.field),
+                    border: _error == null
+                        ? null
+                        : Border.all(color: colors.destructive, width: 1.5),
+                  ),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
+                if (_error case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: GainerSpacing.xs),
                     child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
+                      error,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.destructive,
                       ),
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.title.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 72),
-                ],
-              ),
-              const SizedBox(height: GainerSpacing.m),
-              CupertinoTextField(
-                controller: _controller,
-                autofocus: true,
-                placeholder: widget.placeholder,
-                placeholderStyle: GainerTypography.value.copyWith(
-                  color: colors.placeholderText,
+                const SizedBox(height: GainerSpacing.m),
+                GainerPillButton(
+                  label: 'Fertig',
+                  expand: true,
+                  onPressed: _save,
                 ),
-                style: GainerTypography.value.copyWith(
-                  color: colors.primaryText,
-                ),
-                minLines: widget.multiline ? 4 : 1,
-                maxLines: widget.multiline ? 8 : 1,
-                padding: const EdgeInsets.all(GainerSpacing.s),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(GainerRadii.field),
-                  border: _error == null
-                      ? null
-                      : Border.all(color: colors.destructive, width: 1.5),
-                ),
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
-              if (_error case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: Text(
-                    error,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: GainerSpacing.m),
-              GainerPillButton(label: 'Fertig', expand: true, onPressed: _save),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Schützt ein Sheet mit Eingaben: Tippen auf den Hintergrund oder Zurück
+/// schließt es erst nach Rückfrage, wenn [isDirty] Änderungen meldet.
+/// „Abbrechen“ und „Fertig“ im Sheet schließen weiterhin direkt.
+class SheetDiscardGuard extends StatefulWidget {
+  const SheetDiscardGuard({
+    required this.isDirty,
+    required this.child,
+    this.listenable,
+    super.key,
+  });
+
+  final bool Function() isDirty;
+
+  /// Löst bei Eingaben einen Neuaufbau aus, damit der Schutz dem Stand folgt.
+  final Listenable? listenable;
+  final Widget child;
+
+  @override
+  State<SheetDiscardGuard> createState() => _SheetDiscardGuardState();
+}
+
+class _SheetDiscardGuardState extends State<SheetDiscardGuard> {
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable?.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  Future<void> _ask() async {
+    final discard = await showGainerStackedDialog<bool>(
+      context: context,
+      title: 'Änderungen verwerfen?',
+      message: 'Deine Eingaben in diesem Fenster gehen verloren.',
+      actions: const [
+        GainerDialogAction(label: 'Verwerfen', value: true, destructive: true),
+        GainerDialogAction(label: 'Weiter bearbeiten', value: false),
+      ],
+    );
+    if (discard == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: !widget.isDirty(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _ask();
+      },
+      child: widget.child,
     );
   }
 }

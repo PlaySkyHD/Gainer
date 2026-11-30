@@ -73,6 +73,21 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   /// Hinweis, wenn der letzte Tipp an einer Höchstzahl gescheitert ist.
   String? _muscleHint;
 
+  /// Formularstand beim Öffnen; weicht der aktuelle ab, fragt Zurück nach.
+  late final String _initialForm;
+
+  String _formSnapshot() => [
+    _nameController.text.trim(),
+    _kind.name,
+    _notesController.text.trim(),
+    _bodyweightController.text.trim(),
+    _weightController.text.trim(),
+    _primaryMuscles.map((m) => m.name).join(','),
+    _secondaryMuscles.map((m) => m.name).join(','),
+  ].join('|');
+
+  bool get _dirty => !_viewModel.readOnly && _formSnapshot() != _initialForm;
+
   @override
   void initState() {
     super.initState();
@@ -93,11 +108,50 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     _nameController.addListener(_nameChanged);
     _primaryMuscles = [...?exercise?.primaryMuscles];
     _secondaryMuscles = [...?exercise?.secondaryMuscles];
+    _initialForm = _formSnapshot();
+    for (final controller in [
+      _notesController,
+      _bodyweightController,
+      _weightController,
+    ]) {
+      controller.addListener(_formChanged);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.load());
   }
 
   /// Vorschlag und KI-Button folgen dem Namen.
   void _nameChanged() => setState(() {});
+
+  /// Zurück-Rückfrage folgt dem Formularstand.
+  void _formChanged() => setState(() {});
+
+  /// Zurück mit ungespeicherten Änderungen: speichern, verwerfen oder bleiben.
+  Future<void> _requestLeave() async {
+    final choice = await showGainerStackedDialog<_LeaveChoice>(
+      context: context,
+      title: 'Ungespeicherte Änderungen',
+      message: 'Willst du die Übung speichern, bevor du sie verlässt?',
+      actions: const [
+        GainerDialogAction(label: 'Speichern', value: _LeaveChoice.save),
+        GainerDialogAction(
+          label: 'Verwerfen',
+          value: _LeaveChoice.discard,
+          destructive: true,
+        ),
+        GainerDialogAction(label: 'Abbrechen', value: _LeaveChoice.cancel),
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case _LeaveChoice.save:
+        await _save();
+      case _LeaveChoice.discard:
+        Navigator.of(context).pop(false);
+      case _LeaveChoice.cancel:
+      case null:
+        break;
+    }
+  }
 
   @override
   void dispose() {
@@ -476,26 +530,32 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       listenable: _viewModel,
       builder: (context, _) {
         final exercise = widget.exercise;
-        return GainerScaffold(
-          title: exercise?.name ?? 'Neue Übung',
-          trailing: [
-            if (!_viewModel.readOnly)
-              GainerPillButton(
-                key: const ValueKey('exercise-save'),
-                label: 'Speichern',
-                isLoading: _viewModel.isSaving,
-                onPressed: _viewModel.isSaving || !_viewModel.canSave
-                    ? null
-                    : _save,
-              ),
-          ],
-          children: [
-            if (_viewModel.readOnly)
-              ..._readOnlyChildren(context)
-            else
-              ..._formChildren(context),
-            const SizedBox(height: GainerSpacing.l),
-          ],
+        return PopScope<Object?>(
+          canPop: !_dirty,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _requestLeave();
+          },
+          child: GainerScaffold(
+            title: exercise?.name ?? 'Neue Übung',
+            trailing: [
+              if (!_viewModel.readOnly)
+                GainerPillButton(
+                  key: const ValueKey('exercise-save'),
+                  label: 'Speichern',
+                  isLoading: _viewModel.isSaving,
+                  onPressed: _viewModel.isSaving || !_viewModel.canSave
+                      ? null
+                      : _save,
+                ),
+            ],
+            children: [
+              if (_viewModel.readOnly)
+                ..._readOnlyChildren(context)
+              else
+                ..._formChildren(context),
+              const SizedBox(height: GainerSpacing.l),
+            ],
+          ),
         );
       },
     );
@@ -550,33 +610,30 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
             ),
           ),
         ),
-      _Section(
+      GainerGroupedSection(
         header: 'Faktoren',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _textField(
-              fieldKey: const ValueKey('exercise-bodyweight'),
-              controller: _bodyweightController,
-              placeholder: 'Körpergewicht in % (leer = Standard)',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              error: errors['bodyweightFactor'],
-            ),
-            const SizedBox(height: GainerSpacing.xs),
-            _textField(
-              fieldKey: const ValueKey('exercise-weight-factor'),
-              controller: _weightController,
-              placeholder: 'Zusatzgewicht-Faktor (leer = 1)',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              error: errors['weightFactor'],
-            ),
-          ],
-        ),
+        footer: 'Leer lassen für den Standard des Übungstyps.',
+        children: [
+          GainerTextFieldRow(
+            fieldKey: const ValueKey('exercise-bodyweight'),
+            label: 'Körpergewicht',
+            controller: _bodyweightController,
+            placeholder: 'Standard',
+            unit: '%',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText: errors['bodyweightFactor'],
+          ),
+          GainerTextFieldRow(
+            fieldKey: const ValueKey('exercise-weight-factor'),
+            label: 'Zusatzgewicht-Faktor',
+            controller: _weightController,
+            placeholder: '1',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText: errors['weightFactor'],
+          ),
+        ],
       ),
+      const SizedBox(height: GainerSpacing.m),
       _Section(
         header: 'Notiz',
         child: _textField(
@@ -705,6 +762,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
 }
 
 enum _WarmupMode { standard, custom, off }
+
+enum _LeaveChoice { save, discard, cancel }
 
 class _Section extends StatelessWidget {
   const _Section({required this.header, required this.child});

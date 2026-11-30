@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -91,8 +93,28 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       activeWorkout: widget.activeWorkout,
       workoutId: widget.workoutId,
     );
+    _viewModel.onSetRecorded = _onSetRecorded;
     WidgetsBinding.instance.addObserver(this);
     _viewModel.load();
+  }
+
+  /// Ein Satz ist vollständig: spürbar und für VoiceOver angesagt. Sichtbar
+  /// wird er über den gefüllten Satzkreis.
+  void _onSetRecorded(String blockId, String setId) {
+    if (!mounted) return;
+    final blocks = _viewModel.workout?.exercises ?? const <WorkoutBlock>[];
+    for (final block in blocks) {
+      if (block.workoutExerciseId != blockId) continue;
+      final index = block.sets.indexWhere((set) => set.setId == setId);
+      if (index < 0) return;
+      final label = setLabels(block.sets)[index];
+      showGainerConfirmation(
+        context,
+        '${block.exerciseNameSnapshot}: Satz $label erfasst',
+        showHud: false,
+      );
+      return;
+    }
   }
 
   /// Zuletzt gemeldeter Lebenszustand. Entsteht der Screen im Hintergrund
@@ -187,6 +209,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       applyPreviousValues: applyPreviousValues,
     );
     if (outcome != WorkoutFinishOutcome.finished || !mounted) return;
+    unawaited(GainerHaptics.success());
     final result = await openWorkoutSummary(
       context,
       repository: widget.repository,
@@ -249,7 +272,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       if (!mounted || focusContext == null) return;
       Scrollable.ensureVisible(
         focusContext,
-        duration: const Duration(milliseconds: 200),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
       );
     });
   }
@@ -400,6 +425,20 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               children: [
                 _header(workout),
                 Expanded(child: _contentList(workout)),
+                if (_viewModel.errorMessage case final message?)
+                  _NoticeCard(
+                    message: message,
+                    retryLabel: _viewModel.hasUnsavedChanges
+                        ? 'Erneut speichern'
+                        : workout == null && !_viewModel.isLoading
+                        ? 'Erneut laden'
+                        : null,
+                    onRetry: _viewModel.hasUnsavedChanges
+                        ? _viewModel.retrySave
+                        : workout == null
+                        ? _viewModel.load
+                        : null,
+                  ),
                 ListenableBuilder(
                   listenable: widget.activeWorkout,
                   builder: (context, _) => _bottomBar(_viewModel.workout),
@@ -446,13 +485,6 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         GainerSpacing.l,
       ),
       children: [
-        if (_viewModel.errorMessage case final message?) ...[
-          _NoticeCard(
-            message: message,
-            onRetry: _viewModel.hasUnsavedChanges ? _viewModel.retrySave : null,
-          ),
-          const SizedBox(height: GainerSpacing.s),
-        ],
         if (workout == null && _viewModel.isLoading)
           const Center(child: CupertinoActivityIndicator()),
         if (workout != null) ..._content(workout),
@@ -696,33 +728,44 @@ class _AccentCloseButton extends StatelessWidget {
   }
 }
 
+/// Fehler beim Laden oder Speichern. Er steht fest über der Timer-Leiste,
+/// damit er auch beim Eintragen weiter unten sichtbar bleibt, und wird
+/// angesagt.
 class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.message, this.onRetry});
+  const _NoticeCard({required this.message, this.retryLabel, this.onRetry});
 
   final String message;
-  final VoidCallback? onRetry;
+  final String? retryLabel;
+  final Future<void> Function()? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return GainerCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            message,
-            style: GainerTypography.body.copyWith(color: colors.destructive),
-          ),
-          if (onRetry case final retry?) ...[
-            const SizedBox(height: GainerSpacing.s),
-            GainerPillButton(
-              label: 'Erneut speichern',
-              variant: GainerPillVariant.tonal,
-              expand: true,
-              onPressed: retry,
-            ),
+    final retry = onRetry;
+    final label = retryLabel;
+    return Padding(
+      key: const ValueKey('workout-error'),
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.xs,
+        GainerSpacing.m,
+        GainerSpacing.xs,
+      ),
+      child: GainerCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerErrorText(message),
+            if (retry != null && label != null) ...[
+              const SizedBox(height: GainerSpacing.s),
+              GainerPillButton(
+                label: label,
+                variant: GainerPillVariant.tonal,
+                expand: true,
+                onPressed: retry,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

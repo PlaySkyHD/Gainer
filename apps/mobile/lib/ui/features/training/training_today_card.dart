@@ -44,24 +44,33 @@ class TrainingTodayCard extends StatelessWidget {
 
     final (:title, :lines) = _headline(open, done, away);
 
+    final card = GainerCard(
+      child: _content(
+        colors,
+        title: title,
+        lines: lines,
+        open: open,
+        showDoneIcon: open.isEmpty && done.isNotEmpty,
+      ),
+    );
+    if (actionable.isEmpty) {
+      return KeyedSubtree(
+        key: const ValueKey('training-today-card'),
+        child: card,
+      );
+    }
+    // Langes Drücken öffnet die Tagesaktionen: mit Haptik, für VoiceOver als
+    // Aktion „Tagesaktionen“.
     return Semantics(
       container: true,
-      hint: actionable.isEmpty ? null : 'Lange drücken für Tagesaktionen',
-      child: GestureDetector(
+      child: GainerPressable(
         key: const ValueKey('training-today-card'),
-        behavior: HitTestBehavior.opaque,
-        onLongPress: actionable.isEmpty
-            ? null
-            : () => _openActions(context, actionable),
-        child: GainerCard(
-          child: _content(
-            colors,
-            title: title,
-            lines: lines,
-            open: open,
-            showDoneIcon: open.isEmpty && done.isNotEmpty,
-          ),
-        ),
+        onTap: null,
+        onLongPress: () => _openActions(context, actionable),
+        longPressLabel: 'Tagesaktionen',
+        semanticHint: 'Lange drücken für Tagesaktionen',
+        borderRadius: BorderRadius.circular(GainerRadii.card),
+        child: card,
       ),
     );
   }

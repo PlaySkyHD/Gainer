@@ -31,11 +31,13 @@ Future<ExercisePickerResult?> showExercisePicker(
   return showCupertinoModalPopup<ExercisePickerResult>(
     context: context,
     builder: (_) => GainerKeyboardInset(
-      child: _ExercisePickerSheet(
-        repository: repository,
-        allowSuperset: allowSuperset,
-        title: title,
-        excludedExerciseId: excludedExerciseId,
+      child: GainerSwipeToDismiss(
+        child: _ExercisePickerSheet(
+          repository: repository,
+          allowSuperset: allowSuperset,
+          title: title,
+          excludedExerciseId: excludedExerciseId,
+        ),
       ),
     ),
   );
@@ -214,10 +216,14 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         ),
         child: Column(
           children: [
+            const Padding(
+              padding: EdgeInsets.only(top: GainerSpacing.xs),
+              child: GainerSheetGrabber(),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 GainerSpacing.xs,
-                GainerSpacing.s,
+                GainerSpacing.xxs,
                 GainerSpacing.xs,
                 0,
               ),
@@ -274,7 +280,32 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   Widget _buildBody(GainerColors colors) {
     final data = _data;
     if (_failed) {
-      return _message(colors, 'Die Übungen konnten nicht geladen werden.');
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(GainerSpacing.l),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const GainerErrorText(
+                'Die Übungen konnten nicht geladen werden.',
+                haptic: false,
+              ),
+              const SizedBox(height: GainerSpacing.m),
+              GainerPillButton(
+                key: const ValueKey('exercise-picker-retry'),
+                label: 'Erneut laden',
+                variant: GainerPillVariant.tonal,
+                expand: true,
+                onPressed: () {
+                  setState(() => _failed = false);
+                  _load();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
     }
     if (data == null) return const Center(child: CupertinoActivityIndicator());
 
@@ -398,7 +429,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           GainerSegmentedControl<_PickerMode>(
             options: const {
               _PickerMode.normal: 'Normal',
-              _PickerMode.superset: 'Supersatz',
+              _PickerMode.superset: 'Superset',
             },
             value: _mode,
             onChanged: _setMode,

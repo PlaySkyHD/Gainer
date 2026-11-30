@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/workout_model.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
 import 'rest_timer_controller.dart';
@@ -121,62 +122,58 @@ class _BarBodyState extends State<_BarBody> {
         (rest.phase == RestTimerPhase.running ||
             rest.phase == RestTimerPhase.paused ||
             rest.phase == RestTimerPhase.expired);
-    return Semantics(
-      button: true,
-      label: '${widget.workout.title}, Trainingszeit $time, öffnen',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpen,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
+    return GainerPressable(
+      onTap: widget.onOpen,
+      semanticLabel: '${widget.workout.title}, Trainingszeit $time, öffnen',
+      effect: GainerPressEffect.scale,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(GainerRadii.card),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: GainerSpacing.s,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: GainerSpacing.m,
-              vertical: GainerSpacing.s,
-            ),
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.timer, size: 20, color: colors.accent),
-                const SizedBox(width: GainerSpacing.s),
-                Expanded(
-                  child: Text(
-                    widget.workout.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-                if (showsRest) ...[
-                  Text(
-                    formatRestTimerCountdown(rest.remainingSeconds),
-                    style: GainerTypography.timer.copyWith(
-                      color: rest.phase == RestTimerPhase.expired
-                          ? colors.accent
-                          : colors.warning,
-                    ),
-                  ),
-                  const SizedBox(width: GainerSpacing.s),
-                ],
-                Text(
-                  time,
-                  style: GainerTypography.timer.copyWith(
+          child: Row(
+            children: [
+              Icon(CupertinoIcons.timer, size: 20, color: colors.accent),
+              const SizedBox(width: GainerSpacing.s),
+              Expanded(
+                child: Text(
+                  widget.workout.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GainerTypography.cardTitle.copyWith(
                     color: colors.primaryText,
                   ),
                 ),
-                const SizedBox(width: GainerSpacing.xs),
-                Icon(
-                  CupertinoIcons.chevron_up,
-                  size: 16,
-                  color: colors.secondaryText,
+              ),
+              if (showsRest) ...[
+                Text(
+                  formatRestTimerCountdown(rest.remainingSeconds),
+                  style: GainerTypography.timer.copyWith(
+                    color: rest.phase == RestTimerPhase.expired
+                        ? colors.accent
+                        : colors.warning,
+                  ),
                 ),
+                const SizedBox(width: GainerSpacing.s),
               ],
-            ),
+              Text(
+                time,
+                style: GainerTypography.timer.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+              const SizedBox(width: GainerSpacing.xs),
+              Icon(
+                CupertinoIcons.chevron_up,
+                size: 16,
+                color: colors.secondaryText,
+              ),
+            ],
           ),
         ),
       ),

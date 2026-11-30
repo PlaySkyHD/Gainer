@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/muscles.dart';
 import '../../core/theme.dart';
@@ -20,9 +21,18 @@ class BodyMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final tap = onMuscleTap;
+    // Mit VoiceOver lässt sich keine Fläche antippen: Jeder eingefärbte Muskel
+    // ist deshalb eine eigene Aktion der Karte.
     return Semantics(
       label: semanticLabel,
       image: true,
+      customSemanticsActions: tap == null
+          ? null
+          : {
+              for (final muscle in fills.keys)
+                CustomSemanticsAction(label: muscle.label): () => tap(muscle),
+            },
       child: AspectRatio(
         aspectRatio: _BodyMapGeometry.width / _BodyMapGeometry.height,
         child: LayoutBuilder(

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 
 enum RestTimerMenuChoice { sound, edit, autoStart }
@@ -102,13 +103,10 @@ class _MenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Semantics(
-      button: true,
       checked: checked,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: GainerPressable(
         onTap: onTap,
+        semanticLabel: label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(

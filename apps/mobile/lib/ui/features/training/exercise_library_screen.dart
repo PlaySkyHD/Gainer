@@ -156,7 +156,24 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     }
     final error = _viewModel.errorMessage;
     if (error != null) {
-      return [_message(colors, error)];
+      return [
+        GainerCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GainerErrorText(error, haptic: false),
+              const SizedBox(height: GainerSpacing.s),
+              GainerPillButton(
+                key: const ValueKey('exercise-library-retry'),
+                label: 'Erneut laden',
+                variant: GainerPillVariant.tonal,
+                expand: true,
+                onPressed: _viewModel.isLoading ? null : _viewModel.load,
+              ),
+            ],
+          ),
+        ),
+      ];
     }
     if (exercises.isEmpty) {
       return [

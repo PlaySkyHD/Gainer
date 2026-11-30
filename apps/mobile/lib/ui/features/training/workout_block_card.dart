@@ -111,7 +111,7 @@ class WorkoutBlockCard extends StatelessWidget {
                 ),
               CupertinoButton(
                 padding: EdgeInsets.zero,
-                minimumSize: const Size.square(36),
+                minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
                 onPressed: () => _showBlockMenu(context),
                 child: Semantics(
                   label: 'Übungsmenü',
@@ -202,10 +202,17 @@ class WorkoutBlockCard extends StatelessWidget {
                   block.sets[index].setId,
                   rir,
                 ),
-                onLabelTap: () => viewModel.applyPreviousValues(
-                  block.workoutExerciseId,
-                  block.sets[index].setId,
+                recorded: isSetRecorded(
+                  block.sets[index],
+                  block.exerciseTypeSnapshot,
                 ),
+                onLabelTap:
+                    _canApplyPrevious(
+                      block.sets[index],
+                      index < previous.length ? previous[index] : null,
+                    )
+                    ? () => _applyPrevious(context, index, labels[index])
+                    : null,
                 onNotesTap: () => _editSetNotes(context, block.sets[index]),
                 onMenuTap: () => _showSetMenu(context, index, labels[index]),
                 onEditingChanged: onEditingChanged,
@@ -219,7 +226,9 @@ class WorkoutBlockCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: CupertinoButton(
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(36),
+                    minimumSize: const Size.square(
+                      GainerRadii.iconButtonDiameter,
+                    ),
                     onPressed: () => viewModel.addSet(block.workoutExerciseId),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -271,6 +280,31 @@ class WorkoutBlockCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// Nur wenn ein Vorwert ein leeres Feld füllen würde, ist das Satzlabel
+  /// tippbar.
+  static bool _canApplyPrevious(LoggedSet set, LoggedSet? previous) {
+    if (previous == null) return false;
+    return (set.weightKg == null && previous.weightKg != null) ||
+        (set.repetitions == null && previous.repetitions != null);
+  }
+
+  Future<void> _applyPrevious(
+    BuildContext context,
+    int index,
+    String label,
+  ) async {
+    await viewModel.applyPreviousValues(
+      block.workoutExerciseId,
+      block.sets[index].setId,
+    );
+    if (!context.mounted) return;
+    await showGainerConfirmation(
+      context,
+      'Vorwert für Satz $label übernommen',
+      showHud: false,
     );
   }
 
@@ -538,9 +572,39 @@ class WorkoutBlockCard extends StatelessWidget {
       case _SetAction.moveDown:
         await viewModel.moveSet(blockId, set.setId, 1);
       case _SetAction.remove:
-        await viewModel.removeSet(blockId, set.setId);
+        await _removeSet(context, set, label);
       case _:
     }
+  }
+
+  /// Ein Satz mit Werten oder Notiz wird erst nach Rückfrage entfernt; ein
+  /// leerer Satz sofort. Beides bestätigt das Entfernen spürbar.
+  Future<void> _removeSet(
+    BuildContext context,
+    LoggedSet set,
+    String label,
+  ) async {
+    final hasContent =
+        set.weightKg != null ||
+        set.repetitions != null ||
+        set.rir != null ||
+        (set.notes?.trim().isNotEmpty ?? false);
+    if (hasContent) {
+      final confirmed = await confirmGainerDelete(
+        context,
+        title: 'Satz $label entfernen?',
+        message: 'Die eingetragenen Werte dieses Satzes gehen verloren.',
+        deleteLabel: 'Entfernen',
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    await viewModel.removeSet(block.workoutExerciseId, set.setId);
+    if (!context.mounted) return;
+    await showGainerConfirmation(
+      context,
+      'Satz $label entfernt',
+      kind: GainerConfirmationKind.deleted,
+    );
   }
 
   Future<void> _editSetNotes(BuildContext context, LoggedSet set) async {
@@ -582,30 +646,25 @@ class _WarmupHintRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: 'Aufwärmhinweis',
-      value: text,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-          child: Row(
-            children: [
-              Icon(CupertinoIcons.flame, size: 14, color: colors.secondaryText),
-              const SizedBox(width: GainerSpacing.xxs),
-              Expanded(
-                child: Text(
-                  text,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
+    return GainerPressable(
+      onTap: onTap,
+      semanticLabel: 'Aufwärmhinweis: $text',
+      effect: GainerPressEffect.dim,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+        child: Row(
+          children: [
+            Icon(CupertinoIcons.flame, size: 14, color: colors.secondaryText),
+            const SizedBox(width: GainerSpacing.xxs),
+            Expanded(
+              child: Text(
+                text,
+                style: GainerTypography.caption.copyWith(
+                  color: colors.secondaryText,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -634,10 +693,10 @@ class _FooterIconButton extends StatelessWidget {
       excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
-        minimumSize: const Size.square(36),
+        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
         color: colors.elevatedSurface,
         disabledColor: colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
         onPressed: onPressed,
         child: Icon(
           icon,

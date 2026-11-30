@@ -143,6 +143,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Archivieren'));
     await settle(tester);
+    expect(find.text('„Push“ archiviert'), findsOneWidget);
+    await finishConfirmation(tester);
 
     plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans!.map((plan) => plan.name), ['Pull']);

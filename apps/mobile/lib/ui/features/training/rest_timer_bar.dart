@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/timer/rest_timer_state.dart';
-import '../../core/components/gainer_toolbar_button.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
 import 'rest_timer_sheet.dart';
 import 'rest_timer_toggle_button.dart';
 import 'training_format.dart';
+
+/// Anzeige und Ansage, sobald die Pause abgelaufen ist.
+const restTimerExpiredText = 'Pause vorbei';
 
 /// Seite der Trainingszeit in der Leiste, solange kein Pausentimer aktiv ist.
 enum RestTimerTrainingTimeSide { left, right }
@@ -39,23 +42,41 @@ class RestTimerBar extends StatefulWidget {
 
 class _RestTimerBarState extends State<RestTimerBar> {
   Timer? _clockTicker;
+  late RestTimerPhase _phase = widget.controller.phase;
 
   @override
   void initState() {
     super.initState();
     _syncClockTicker();
+    widget.controller.addListener(_onTimerChanged);
   }
 
   @override
   void didUpdateWidget(RestTimerBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncClockTicker();
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onTimerChanged);
+      widget.controller.addListener(_onTimerChanged);
+      _phase = widget.controller.phase;
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onTimerChanged);
     _clockTicker?.cancel();
     super.dispose();
+  }
+
+  /// Läuft die Pause ab, sagt VoiceOver es an; die Haptik kommt vom Controller.
+  void _onTimerChanged() {
+    final phase = widget.controller.phase;
+    if (phase == _phase) return;
+    _phase = phase;
+    if (phase == RestTimerPhase.expired && mounted) {
+      gainerAnnounce(context, restTimerExpiredText);
+    }
   }
 
   /// Die Trainingszeit zählt sichtbar weiter, auch ohne laufenden Timer.
@@ -78,6 +99,8 @@ class _RestTimerBarState extends State<RestTimerBar> {
     final controller = widget.controller;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // VoiceOver öffnet über den benannten Countdown in der Mitte.
+      excludeFromSemantics: true,
       onTap: _open,
       onVerticalDragEnd: (details) {
         if ((details.primaryVelocity ?? 0) < -200) _open();
@@ -135,14 +158,28 @@ class _RestTimerBarState extends State<RestTimerBar> {
       running: running,
       onPressed: () => running ? controller.stop() : controller.start(),
     );
-    final countdown = Text(
-      formatRestTimerCountdown(controller.remainingSeconds),
-      textAlign: TextAlign.center,
-      style: GainerTypography.timer.copyWith(
-        fontSize: 24,
-        color: phase == RestTimerPhase.expired
-            ? colors.accent
-            : colors.primaryText,
+    final expired = phase == RestTimerPhase.expired;
+    final countdownText = formatRestTimerCountdown(controller.remainingSeconds);
+    // Abgelaufen steht der Zustand als Text da, nicht nur als Farbe.
+    final countdown = GainerPressable(
+      key: const ValueKey('rest-timer-bar-open'),
+      onTap: _open,
+      effect: GainerPressEffect.dim,
+      semanticLabel: expired
+          ? '$restTimerExpiredText, Timer öffnen'
+          : 'Pausentimer $countdownText, Timer öffnen',
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            expired ? restTimerExpiredText : countdownText,
+            textAlign: TextAlign.center,
+            style: GainerTypography.timer.copyWith(
+              fontSize: expired ? 20 : 24,
+              color: expired ? colors.accent : colors.primaryText,
+            ),
+          ),
+        ),
       ),
     );
     final close = GainerToolbarButton(
@@ -167,7 +204,7 @@ class _RestTimerBarState extends State<RestTimerBar> {
           const SizedBox(width: GainerSpacing.xs),
         ],
         toggle,
-        Expanded(child: Center(child: countdown)),
+        Expanded(child: countdown),
         if (trailing != null) ...[
           const SizedBox(width: GainerSpacing.xs),
           trailing,

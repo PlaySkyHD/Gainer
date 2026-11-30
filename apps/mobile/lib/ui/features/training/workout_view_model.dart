@@ -48,6 +48,10 @@ class WorkoutViewModel extends ChangeNotifier {
   bool _hasUnsavedChanges = false;
   bool _disposed = false;
 
+  /// Wird gerufen, sobald ein Satz durch eine Eingabe vollständig wird. Die
+  /// Ansicht gibt darüber Haptik und VoiceOver-Ansage.
+  void Function(String blockId, String setId)? onSetRecorded;
+
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
 
@@ -560,6 +564,7 @@ class WorkoutViewModel extends ChangeNotifier {
       ),
     );
     if (!wasRecorded && isSetRecorded(updated, block.exerciseTypeSnapshot)) {
+      onSetRecorded?.call(blockId, setId);
       // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
       // ein Satz vollständig ist; Teileingaben tun das nicht.
       final timer = activeWorkout.restTimer;

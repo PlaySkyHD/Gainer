@@ -81,9 +81,12 @@ void main() {
           .onPressed !=
       null;
 
+  /// Speichert und lässt die kurze Bestätigung ablaufen; ob sie kam, steht
+  /// in den VoiceOver-Ansagen.
   Future<void> save(WidgetTester tester) async {
     await tester.tap(find.text('Speichern'));
     await settle(tester);
+    await finishConfirmation(tester);
   }
 
   testWidgets('Plan ohne Namen wird mit Feldfehler abgelehnt', (tester) async {
@@ -123,7 +126,10 @@ void main() {
       () => harness.repository.readPlan(push.planId),
     );
     expect(stored?.name, 'Push');
-    expect(find.text('Gespeichert.'), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains('Plan gespeichert'),
+    );
   });
 
   testWidgets('Doppeltipp auf Speichern legt den neuen Plan nur einmal an', (
@@ -140,11 +146,15 @@ void main() {
     await tester.tap(find.text('Speichern'));
     await tester.tap(find.text('Speichern'));
     await settle(tester);
+    await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans!.map((plan) => plan.name), ['Push']);
     expect(find.textContaining('konnte nicht gespeichert'), findsNothing);
-    expect(find.text('Gespeichert.'), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains('Plan gespeichert'),
+    );
     final outbox = await tester.runAsync(
       () => harness.repository.store.readOutbox(aggregateType: 'training-plan'),
     );

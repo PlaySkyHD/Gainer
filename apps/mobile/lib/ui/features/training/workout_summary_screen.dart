@@ -163,17 +163,51 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         child: data == null
             ? Center(
                 child: _failed
-                    ? Text(
-                        'Die Zusammenfassung konnte nicht geladen werden.',
-                        style: GainerTypography.body.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      )
+                    ? _failure(colors)
                     : const CupertinoActivityIndicator(),
               )
             : _content(context, data),
       ),
     );
+  }
+
+  /// Ladefehler: erneut versuchen oder schließen. Das Vollbild hat keine
+  /// Zurück-Geste, ohne „Fertig“ käme man hier nicht mehr heraus.
+  Widget _failure(GainerColors colors) {
+    return Padding(
+      padding: const EdgeInsets.all(GainerSpacing.l),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const GainerErrorText(
+            'Die Zusammenfassung konnte nicht geladen werden.',
+            haptic: false,
+          ),
+          const SizedBox(height: GainerSpacing.m),
+          GainerPillButton(
+            key: const ValueKey('summary-retry'),
+            label: 'Erneut laden',
+            variant: GainerPillVariant.tonal,
+            expand: true,
+            onPressed: _retry,
+          ),
+          const SizedBox(height: GainerSpacing.s),
+          GainerPillButton(
+            key: const ValueKey('summary-close'),
+            label: 'Fertig',
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).pop(WorkoutSummaryResult.done),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    _load();
   }
 
   Widget _content(BuildContext context, _SummaryData data) {
@@ -249,12 +283,12 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                   _Metric(
                     icon: CupertinoIcons.square_stack_3d_up_fill,
                     label: 'Sätze',
-                    value: '${summary.setCount}',
+                    value: formatCount(summary.setCount),
                   ),
                   _Metric(
                     icon: CupertinoIcons.repeat,
                     label: 'Wdh.',
-                    value: '${summary.totalRepetitions}',
+                    value: formatCount(summary.totalRepetitions),
                   ),
                 ],
               ),
@@ -365,7 +399,9 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
 }
 
 String _bestSetText(SetResult set, WeightUnit unit) {
-  if (set.effectiveWeightKg <= 0) return '${set.repetitions} Wdh.';
+  if (set.effectiveWeightKg <= 0) {
+    return '${formatCount(set.repetitions)} Wdh.';
+  }
   return '${formatWeight(set.effectiveWeightKg, unit)} ${unit.label} × ${set.repetitions}';
 }
 
@@ -376,7 +412,7 @@ String _recordText(NewRecord record, WeightUnit unit) {
     RecordKind.maxWeight => 'Gewicht $weight ${unit.label}',
     RecordKind.volume =>
       'Volumen ${formatStatisticsVolume(record.value, unit)}',
-    RecordKind.maxRepetitions => 'Wdh. ${record.value.round()}',
+    RecordKind.maxRepetitions => 'Wdh. ${formatCount(record.value.round())}',
   };
 }
 
@@ -391,23 +427,27 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Expanded(
-      child: Column(
-        children: [
-          Icon(icon, size: 22, color: colors.accent),
-          const SizedBox(height: GainerSpacing.xxs),
-          Text(
-            value,
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
+      child: Semantics(
+        label: '$label $value',
+        excludeSemantics: true,
+        child: Column(
+          children: [
+            Icon(icon, size: 22, color: colors.accent),
+            const SizedBox(height: GainerSpacing.xxs),
+            Text(
+              value,
+              style: GainerTypography.cardTitle.copyWith(
+                color: colors.primaryText,
+              ),
             ),
-          ),
-          Text(
-            label,
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
+            Text(
+              label,
+              style: GainerTypography.caption.copyWith(
+                color: colors.secondaryText,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

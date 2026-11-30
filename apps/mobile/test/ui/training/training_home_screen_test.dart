@@ -74,8 +74,8 @@ void main() {
     expect(find.text('15'), findsOneWidget);
     expect(find.text('Legs 2'), findsOneWidget);
     expect(find.text('129 min'), findsOneWidget);
-    expect(find.text('2x Beinbeuger'), findsOneWidget);
-    expect(find.text('3x Beinstrecker'), findsOneWidget);
+    expect(find.text('2 Sätze · Beinbeuger'), findsOneWidget);
+    expect(find.text('3 Sätze · Beinstrecker'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
