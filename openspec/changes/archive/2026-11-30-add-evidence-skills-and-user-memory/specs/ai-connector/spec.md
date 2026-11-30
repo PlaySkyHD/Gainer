@@ -11,7 +11,7 @@ Der MCP-Server SHALL mit `get_user_memory` dauerhafte Fakten über den Nutzer li
 
 ### Requirement: Nutzergedächtnis schreiben
 
-`save_user_memory` SHALL einen neuen Eintrag ohne Bestätigung speichern oder mit `entryId` Kategorie und Text eines Eintrags ersetzen; `delete_user_memory` SHALL einen Eintrag löschen. Ersetzen und Löschen MUST die Bestätigung mit Token verlangen, gebunden an Eintrag und Version. Einträge anderer Nutzer MUST wie unbekannte IDs behandelt werden.
+`save_user_memory` SHALL einen neuen Eintrag ohne Bestätigung speichern oder mit `entryId` Kategorie und Text eines Eintrags ersetzen; `delete_user_memory` SHALL einen Eintrag löschen. Ersetzen und Löschen MUST die Bestätigung mit Token verlangen, gebunden an Eintrag und Version. Einträge anderer Nutzer MUST wie unbekannte IDs behandelt werden. Da das Gedächtnis nicht synchronisiert wird, gilt die Prüfung des Schreibgeräts nicht.
 
 #### Scenario: Neuer Fakt ohne Bestätigung
 - **GIVEN** ChatGPT ist mit Schreibrecht verbunden

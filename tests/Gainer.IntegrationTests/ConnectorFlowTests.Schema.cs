@@ -22,6 +22,8 @@ public sealed partial class ConnectorFlowTests
         Guid other = await CreateUserAsync(app, "other@example.test");
         // An active goal without a target date, and no check-in, so no weight at all.
         await SeedGoalWithoutTargetDateAsync(owner);
+        // Plans and a rhythm, so today has a planned day whose optional fields (slot, archived plan) stay empty.
+        await SeedStageFourAsync(owner, "Eigen");
         await SeedCheckInAsync(other, Today.AddDays(-1), 90m);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
@@ -32,6 +34,7 @@ public sealed partial class ConnectorFlowTests
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
         IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
         var checkedTools = new List<string>();
+        var needArguments = new List<string>();
         var errors = new List<string>();
         foreach (McpClientTool tool in tools)
         {
@@ -43,7 +46,8 @@ public sealed partial class ConnectorFlowTests
             CallToolResult result = await CallAsync(mcp, tool.Name, []);
             if (result.IsError ?? false)
             {
-                // Tools such as get_exercise_context need one of several optional arguments; they have no result here.
+                // Tools that need one of several optional arguments have no result here; any other error fails below.
+                needArguments.Add(tool.Name);
                 continue;
             }
 
@@ -54,11 +58,14 @@ public sealed partial class ConnectorFlowTests
         }
 
         Assert.IsEmpty(errors, string.Join("\n", errors));
+        Assert.AreSequenceEqual(ToolsWithAlternativeArguments, needArguments.Order(StringComparer.Ordinal).ToArray());
 
         CollectionAssert.IsSubsetOf(
             new[] { "get_training_today", "get_body_goals", "get_overview", "get_nutrition_targets", "get_training_schedule" },
             checkedTools);
     }
+
+    private static readonly string[] ToolsWithAlternativeArguments = ["get_exercise_context"];
 
     private static bool HasRequiredArguments(JsonElement inputSchema) =>
         inputSchema.TryGetProperty("required", out JsonElement required) && required.GetArrayLength() > 0;

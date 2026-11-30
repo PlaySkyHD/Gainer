@@ -97,6 +97,28 @@ public sealed partial class ConnectorFlowTests
 
             await ConfirmAndWriteAsync(mcp, "delete_user_memory", new() { ["entryId"] = entry });
             Assert.IsNull(await StoredMemoryTextAsync(owner, entry));
+
+            // Write results match their output schema too, also the preview whose result is still empty.
+            JsonElement schema = (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken))
+                .Single(tool => tool.Name == "save_user_memory").ProtocolTool.OutputSchema!.Value;
+            CallToolResult created = await CallAsync(mcp, "save_user_memory", new() { ["category"] = "other", ["text"] = "Laufen samstags" });
+            Guid sport = created.StructuredContent!.Value.GetProperty("result").GetProperty("id").GetGuid();
+            CallToolResult preview = await CallAsync(mcp, "save_user_memory", new()
+            {
+                ["category"] = "other",
+                ["text"] = "Laufen sonntags",
+                ["entryId"] = sport,
+            });
+            Assert.AreEqual("ConfirmationRequired", preview.StructuredContent!.Value.GetProperty("status").GetString());
+            Assert.AreEqual(JsonValueKind.Null, preview.StructuredContent.Value.GetProperty("result").ValueKind);
+            var schemaErrors = new List<string>();
+            foreach ((string name, CallToolResult result) in new[] { ("created", created), ("preview", preview) })
+            {
+                using JsonDocument content = JsonDocument.Parse(result.StructuredContent!.Value.GetRawText());
+                OutputSchemaChecker.Check(schema, schema, content.RootElement, name, schemaErrors);
+            }
+
+            Assert.IsEmpty(schemaErrors, string.Join("\n", schemaErrors));
         }
 
         Assert.AreEqual("Fremdes Knie", await StoredMemoryTextAsync(other, foreignEntry));
