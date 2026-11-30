@@ -327,9 +327,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Als Trainingsplan speichern'));
     await settle(tester);
-    expect(find.text('Plan gespeichert'), findsOneWidget);
-    await tester.tap(_inDialog('OK'));
-    await settle(tester);
+    expect(find.text('„Legs 2“ als Plan gespeichert'), findsOneWidget);
+    await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans?.map((plan) => plan.name), ['Legs 2']);

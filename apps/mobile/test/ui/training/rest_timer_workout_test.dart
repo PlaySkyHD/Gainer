@@ -262,7 +262,7 @@ void main() {
   );
 
   testWidgets(
-    'abgelaufener Timer bleibt bei 00:00, bis der Satz vollständig ist',
+    'abgelaufener Timer zeigt „Pause vorbei“, bis der Satz vollständig ist',
     (tester) async {
       final id = await seedActive(blocks: [_emptyBench()]);
       await pumpWorkout(tester, id);
@@ -270,20 +270,20 @@ void main() {
       await advanceRestTimer(tester, fixture.clock, 61);
       await settle(tester);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
-      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text(restTimerExpiredText), findsOneWidget);
 
       await tester.tap(_field(0));
       await settle(tester);
       await tester.enterText(_field(0), '80');
       await settle(tester);
-      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text(restTimerExpiredText), findsOneWidget);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
 
       await tester.tap(_field(1));
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
-      expect(find.text('00:00'), findsNothing);
+      expect(find.text(restTimerExpiredText), findsNothing);
       expect(active.restTimer!.phase, RestTimerPhase.ready);
     },
   );
