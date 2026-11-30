@@ -154,7 +154,11 @@ public sealed partial class ConnectorFlowTests
             ["grams"] = 400m,
         };
         (await WriteAsync(mcp, "log_food", stated)).Dispose();
-        (await WriteAsync(mcp, "log_food", stated)).Dispose();
+        using (JsonDocument repeated = await JsonAsync(mcp, "log_food", stated))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+        }
+
         NutritionDaySnapshot today = await DayAsync(owner, Today);
         Assert.AreEqual(1, today.Entries.Count(entry => entry.ProductName == "Linsensuppe"));
         Assert.AreEqual(FoodSources.AssistantProvider, today.Entries.Single(entry => entry.ProductName == "Linsensuppe").Source?.Provider);
@@ -238,6 +242,20 @@ public sealed partial class ConnectorFlowTests
             ["fat"] = 72m,
             ["effectiveFrom"] = Iso(Today.AddDays(1)),
         });
+        // A target from today names the planned target from tomorrow that it replaces.
+        using (JsonDocument replacing = await JsonAsync(mcp, "set_nutrition_targets", new()
+        {
+            ["kcal"] = 2100m,
+            ["protein"] = 150m,
+            ["carbs"] = 230m,
+            ["fat"] = 70m,
+        }))
+        {
+            Assert.AreEqual("ConfirmationRequired", replacing.RootElement.GetProperty("status").GetString());
+            Assert.Contains($"entfallen die geplanten Ziele „Ziel“ ab {Today.AddDays(1):dd.MM.yyyy}",
+                replacing.RootElement.GetProperty("summary").GetString()!);
+        }
+
         using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
         {
             JsonElement latest = targets.RootElement.GetProperty("versions").EnumerateArray().Last();
@@ -257,6 +275,7 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         await SeedCheckInAsync(other, Today, 99m);
+        await SeedCheckInAsync(owner, Today.AddDays(-100), 90m);
         await SeedOwnDataAsync(owner, "Skyr", "Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
@@ -266,9 +285,20 @@ public sealed partial class ConnectorFlowTests
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
 
+        // A repeat within 2 minutes is not saved again; again=true is a deliberate second glass.
         (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 250 })).Dispose();
-        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 250 })).Dispose();
+        using (JsonDocument repeated = await JsonAsync(mcp, "log_water", new() { ["addMl"] = 250 }))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+        }
+
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 250, ["again"] = true })).Dispose();
         (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 500 })).Dispose();
+        using (JsonDocument water = await JsonAsync(mcp, "get_water", []))
+        {
+            Assert.AreEqual(1000, water.RootElement.GetProperty("days")[0].GetProperty("milliliters").GetInt32());
+        }
+
         await ConfirmAndWriteAsync(mcp, "log_water", new() { ["totalMl"] = 2000 });
         using (JsonDocument water = await JsonAsync(mcp, "get_water", []))
         {
@@ -289,7 +319,10 @@ public sealed partial class ConnectorFlowTests
         await ConfirmAndWriteAsync(mcp, "set_body_goal", new() { ["kind"] = "Maintain", ["targetWeightKg"] = 81m });
         using (JsonDocument goals = await JsonAsync(mcp, "get_body_goals", []))
         {
-            Assert.AreEqual("Maintain", goals.RootElement.GetProperty("active").GetProperty("kind").GetString());
+            JsonElement active = goals.RootElement.GetProperty("active");
+            Assert.AreEqual("Maintain", active.GetProperty("kind").GetString());
+            // The start weight is the newest check-in, not the oldest.
+            Assert.AreEqual(81.1m, active.GetProperty("startWeightKg").GetDecimal());
         }
 
         CallToolResult strava = await CallAsync(mcp, "update_strava_settings", new() { ["exportCardio"] = true });

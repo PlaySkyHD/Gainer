@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -30,6 +29,9 @@ public enum WriteStatus
 
     /// <summary>The data already had the requested values; nothing changed.</summary>
     Unchanged,
+
+    /// <summary>The same call was saved less than two minutes ago and was not saved again.</summary>
+    AlreadyDone,
 }
 
 /// <summary>Result of a write tool: status, a German summary for the user, the token to confirm and the saved data.</summary>
@@ -160,48 +162,97 @@ public sealed class ConnectorConfirmations(IDataProtectionProvider dataProtectio
 
 /// <summary>
 /// Remembers the result of an appending write for two minutes per connector session, tool and normalized arguments, so
-/// a call the assistant repeats after a timeout does not log twice. It lives in memory like the authorization codes:
-/// the API runs as one instance, and a restart only loses this protection.
+/// a call the assistant repeats after a timeout does not log twice. A repeat gets the first result marked
+/// <see cref="WriteStatus.AlreadyDone" />; a deliberate second entry passes <c>again</c> and skips the check. It lives in
+/// memory like the authorization codes: the API runs as one instance, and a restart only loses this protection.
 /// </summary>
 public sealed class ConnectorWriteDeduplicator(IMemoryCache cache)
 {
     /// <summary>How long a repeated call returns the first result.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
 
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> gates = new(StringComparer.Ordinal);
+    private const string RepeatSummary = "Schon eingetragen: Derselbe Aufruf kam vor weniger als 2 Minuten an und wurde " +
+        "nicht erneut gespeichert. Wollte der Nutzer ihn wirklich ein zweites Mal, rufe das Tool mit again=true auf.";
 
-    public async Task<T> RunOnceAsync<T>(
+    private readonly Dictionary<string, Gate> gates = new(StringComparer.Ordinal);
+    private readonly Lock gatesLock = new();
+
+    public async Task<WriteResult<T>> RunOnceAsync<T>(
         ClaimsPrincipal? user,
         string tool,
         string arguments,
-        Func<Task<T>> write)
+        bool again,
+        Func<Task<WriteResult<T>>> write,
+        CancellationToken cancellationToken)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(write);
         string session = user?.FindFirstValue(GainerIdentityOptions.DeviceSessionClaimType) ?? string.Empty;
         string key = "connector-write:" + Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes($"{session}|{tool}|{arguments}")));
-        SemaphoreSlim gate = gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync();
+        Gate gate = Enter(key);
         try
         {
-            if (cache.TryGetValue(key, out T? earlier) && earlier is not null)
+            await gate.Semaphore.WaitAsync(cancellationToken);
+            try
             {
-                return earlier;
-            }
+                if (!again && cache.TryGetValue(key, out WriteResult<T>? earlier) && earlier is not null)
+                {
+                    return earlier with { Status = WriteStatus.AlreadyDone, Summary = RepeatSummary };
+                }
 
-            T result = await write();
-            cache.Set(key, result, Window);
-            return result;
+                WriteResult<T> result = await write();
+                if (result.Status == WriteStatus.Done)
+                {
+                    cache.Set(key, result, Window);
+                }
+
+                return result;
+            }
+            finally
+            {
+                gate.Semaphore.Release();
+            }
         }
         finally
         {
-            gate.Release();
-            if (gate.CurrentCount == 1)
+            Leave(key, gate);
+        }
+    }
+
+    /// <summary>Takes the gate of the key and counts the caller, so it stays shared until the last caller left.</summary>
+    private Gate Enter(string key)
+    {
+        lock (gatesLock)
+        {
+            if (!gates.TryGetValue(key, out Gate? gate))
             {
-                gates.TryRemove(new KeyValuePair<string, SemaphoreSlim>(key, gate));
+                gate = new Gate();
+                gates[key] = gate;
+            }
+
+            gate.Users++;
+            return gate;
+        }
+    }
+
+    private void Leave(string key, Gate gate)
+    {
+        lock (gatesLock)
+        {
+            if (--gate.Users == 0)
+            {
+                gates.Remove(key);
+                gate.Semaphore.Dispose();
             }
         }
+    }
+
+    private sealed class Gate
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+
+        public int Users { get; set; }
     }
 }
 

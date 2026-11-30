@@ -33,7 +33,8 @@ public sealed class GainerBodyWriteTools(
     [McpServerTool(Name = "log_water", Title = "Wasser eintragen", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Adds water to a local day (addMl, 1 to 3000 ml; a repeated identical call within 2 minutes counts " +
-        "once) or sets the day's total (totalMl, 0 to 10000 ml), like the water card in the app." + ConfirmHint +
+        "once and returns AlreadyDone, again=true adds it anyway) or sets the day's total (totalMl, 0 to 10000 ml), " +
+        "like the water card in the app." + ConfirmHint +
         " Adding needs no confirmation; setting a total over a stored value does.")]
     public async Task<WriteResult<WaterDayResult>> LogWater(
         RequestContext<CallToolRequestParams> request,
@@ -41,6 +42,7 @@ public sealed class GainerBodyWriteTools(
         [Description("New total of the day in milliliters.")] int? totalMl = null,
         [Description("Local day (YYYY-MM-DD), default today.")] DateOnly? date = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        [Description("True to log the same again although an identical call was saved less than 2 minutes ago (the user really wants it twice).")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
@@ -56,9 +58,10 @@ public sealed class GainerBodyWriteTools(
 
         if (addMl is { } added)
         {
-            return await deduplicator.RunOnceAsync(request.User, "log_water", $"{Iso(day)}|{added}", () =>
+            return await deduplicator.RunOnceAsync(request.User, "log_water", $"{Iso(day)}|{added}", again, () =>
                 SetWaterAsync(day, null, current => current + added,
-                    $"{McpWrites.Number(added)} ml Wasser am {McpWrites.Date(day)} hinzugefügt.", cancellationToken));
+                    $"{McpWrites.Number(added)} ml Wasser am {McpWrites.Date(day)} hinzugefügt.", cancellationToken),
+                cancellationToken);
         }
 
         int total = totalMl!.Value;
@@ -160,8 +163,8 @@ public sealed class GainerBodyWriteTools(
     {
         DateOnly start = McpWrites.Day(timeProvider, startDate);
         decimal startWeight = startWeightKg
-            ?? (await body.GetCheckInsAsync(0, 1, cancellationToken)).FirstOrDefault()?.Values.WeightKg
-            ?? throw new McpException("startWeightKg is required while no check-in exists.");
+            ?? (await LatestCheckInAsync(cancellationToken))?.Values.WeightKg
+            ?? throw new McpException("startWeightKg is required while no check-in of the last year exists.");
         BodyGoalSnapshot? active = await body.GetActiveGoalAsync(cancellationToken);
         var plan = new BodyGoalPlan(kind, startWeight, targetWeightKg, start, targetDate);
         if (active is not null)
@@ -231,7 +234,7 @@ public sealed class GainerBodyWriteTools(
             WaterIntakeDaySnapshot? current = await WaterDayAsync(day, token);
             if (confirmedVersion is { } version && (current?.Version ?? 0) != version)
             {
-                throw new McpException("The water of this day changed since the confirmation; call again without the token.");
+                throw new McpException("The water of this day changed in the meantime, for example on the phone; read it again and call again without a token.");
             }
 
             WaterIntakeDaySnapshot saved = await session.SetWaterIntakeAsync(
@@ -241,6 +244,14 @@ public sealed class GainerBodyWriteTools(
 
     private async Task<WaterIntakeDaySnapshot?> WaterDayAsync(DateOnly day, CancellationToken cancellationToken) =>
         (await water.GetDaysAsync(day, day, cancellationToken)).FirstOrDefault();
+
+    /// <summary>The newest check-in of the last year; the query lists them oldest first.</summary>
+    private async Task<DailyCheckInSnapshot?> LatestCheckInAsync(CancellationToken cancellationToken)
+    {
+        DateOnly today = McpDates.Today(timeProvider);
+        return (await body.GetCheckInsBetweenAsync(today.AddDays(-365), today, cancellationToken))
+            .MaxBy(item => item.LocalDate);
+    }
 
     private async Task<DailyCheckInSnapshot?> CheckInAsync(DateOnly day, CancellationToken cancellationToken) =>
         (await body.GetCheckInsBetweenAsync(day, day, cancellationToken)).FirstOrDefault();

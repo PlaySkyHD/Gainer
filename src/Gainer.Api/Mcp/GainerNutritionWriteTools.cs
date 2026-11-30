@@ -36,7 +36,7 @@ public sealed class GainerNutritionWriteTools(
         "recentEntryId (from list_recent_foods), or name with kcalPer100g and optionally macros per 100 g when the " +
         "user states the values or no product fits. Amount in grams or pieces; a recent entry keeps its last amount " +
         "and a product its serving size when no amount is given. A repeated identical call within 2 minutes returns " +
-        "the first result." + WriteHint)]
+        "the first result marked AlreadyDone; pass again=true only when the user wants the same food twice." + WriteHint)]
     public async Task<WriteResult<NutritionDayWriteResult>> LogFood(
         RequestContext<CallToolRequestParams> request,
         [Description("Meal: Breakfast, Lunch, Dinner or Snacks.")] MealType meal,
@@ -55,6 +55,7 @@ public sealed class GainerNutritionWriteTools(
         [Description("Amount in grams.")] decimal? grams = null,
         [Description("Amount in pieces, for foods with a piece weight.")] decimal? pieces = null,
         [Description("Portions of a saved meal, 0.01 to 100.")] decimal? portions = null,
+        [Description("True to log the same again although an identical call was saved less than 2 minutes ago (the user really wants it twice).")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
@@ -70,7 +71,7 @@ public sealed class GainerNutritionWriteTools(
             ? await SavedMealAsync(mealId, portions, cancellationToken)
             : [await foods.ResolveAsync(food, grams, pieces, cancellationToken)];
         string arguments = string.Join('|', Iso(day), meal, savedMealId, Invariant(portions), FoodSources.Describe(food, grams, pieces));
-        return await deduplicator.RunOnceAsync(request.User, "log_food", arguments, () => McpWrites.RunAsync(() =>
+        return await deduplicator.RunOnceAsync(request.User, "log_food", arguments, again, () => McpWrites.RunAsync(() =>
             writer.WriteAsync(async (session, token) =>
             {
                 NutritionDaySnapshot? current = await nutrition.GetDayAsync(day, token);
@@ -89,7 +90,7 @@ public sealed class GainerNutritionWriteTools(
                     ? $"{items[0].Name} ({McpWrites.Number(items[0].Grams)} g)"
                     : $"{items.Count} Einträge";
                 return Done($"{what} zu {Meal(meal)} am {McpWrites.Date(day)} eingetragen.", saved, added);
-            }, cancellationToken)));
+            }, cancellationToken)), cancellationToken);
     }
 
     [McpServerTool(Name = "update_nutrition_entry", Title = "Eintrag ändern", ReadOnly = false, Destructive = true,
@@ -224,15 +225,16 @@ public sealed class GainerNutritionWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Adds all entries of a nutrition day template (IDs from list_day_templates) to a local day, each meal " +
         "behind the entries already there; nothing is replaced. A repeated identical call within 2 minutes returns " +
-        "the first result." + WriteHint)]
+        "the first result marked AlreadyDone; pass again=true only when the user wants it twice." + WriteHint)]
     public async Task<WriteResult<NutritionDayWriteResult>> ApplyDayTemplate(
         RequestContext<CallToolRequestParams> request,
         [Description("ID of the day template.")] Guid templateId,
         [Description("Local day (YYYY-MM-DD), default today.")] DateOnly? date = null,
+        [Description("True to log the same again although an identical call was saved less than 2 minutes ago (the user really wants it twice).")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
-        return await deduplicator.RunOnceAsync(request.User, "apply_day_template", $"{templateId}|{Iso(day)}", () =>
+        return await deduplicator.RunOnceAsync(request.User, "apply_day_template", $"{templateId}|{Iso(day)}", again, () =>
             McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
             {
                 NutritionDayTemplateSnapshot template = (await templates.ListAsync(token))
@@ -254,7 +256,7 @@ public sealed class GainerNutritionWriteTools(
 
                 NutritionDaySnapshot saved = await SaveAsync(session, day, current, entries, current?.DayKind, token);
                 return Done($"Vorlage „{template.Name}“ am {McpWrites.Date(day)} eingetragen ({added.Count} Einträge).", saved, added);
-            }, cancellationToken)));
+            }, cancellationToken)), cancellationToken);
     }
 
     /// <summary>Entries of a saved meal scaled like the app: piece counts scale and give the grams, otherwise grams scale.</summary>

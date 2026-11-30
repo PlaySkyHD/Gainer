@@ -69,7 +69,7 @@ Schreib-Tools SHALL nur für verbundene Apps mit Schreibrecht sichtbar und aufru
 
 ### Requirement: Schreib-Tools für Ernährung, Wasser, Körper und Strava
 
-Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernährung, Wasser, Check-ins, Gewichtsziel und Strava-Einstellungen anlegen, ändern und löschen. Sie MUST nur Daten des Nutzers der verbundenen App ändern, dieselben fachlichen Regeln wie der Sync prüfen und jede Änderung ohne Ursprungsmutation in den Änderungsfeed schreiben. Während eines Gerätewechsels MUST jedes Schreib-Tool ablehnen. Datumsangaben MUST zwischen 30 Tagen vor und 7 Tagen nach heute liegen.
+Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernährung, Wasser, Check-ins, Gewichtsziel und Strava-Export ändern. Sie MUST nur Daten des Nutzers der verbundenen App ändern, dieselben fachlichen Regeln wie der Sync prüfen und jede Änderung ohne Ursprungsmutation in den Änderungsfeed schreiben. Während eines Gerätewechsels MUST jedes Schreib-Tool für synchronisierte Daten ablehnen. Datumsangaben MUST zwischen 30 Tagen vor und 7 Tagen nach heute liegen.
 
 #### Scenario: Werkzeugliste
 - **GIVEN** eine verbundene App mit Schreibrecht
@@ -99,7 +99,7 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 
 ### Requirement: Schreiben nur mit aktueller App
 
-Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
+Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
 
 #### Scenario: Alte App ist Schreibgerät
 - **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 5 registriert
@@ -124,12 +124,13 @@ Tools, die Bestehendes ändern oder löschen, MUST als `destructiveHint` markier
 
 ### Requirement: Keine Doppeleinträge durch Wiederholung
 
-Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis liefern, ohne erneut zu schreiben.
+Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis mit dem Status `AlreadyDone` liefern, ohne erneut zu schreiben. Mit `again` MUST es trotzdem schreiben.
 
 #### Scenario: Wiederholter Aufruf
 - **GIVEN** die verbundene App hat gerade `log_water` mit 250 ml für heute aufgerufen
 - **WHEN** sie denselben Aufruf nach einer Zeitüberschreitung wiederholt
-- **THEN** stehen weiterhin nur 250 ml mehr am Tag
+- **THEN** stehen weiterhin nur 250 ml mehr am Tag und das Ergebnis trägt `AlreadyDone`
+- **AND** mit `again` kommen weitere 250 ml hinzu
 
 ### Requirement: Lebensmittel über MCP
 

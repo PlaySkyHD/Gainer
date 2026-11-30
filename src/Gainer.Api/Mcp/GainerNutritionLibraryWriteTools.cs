@@ -56,6 +56,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         {
             string question = $"Tagesvorlage „{existing.Name}“ ändern" +
                 (finalName != existing.Name ? $" (neuer Name „{finalName}“)" : string.Empty) +
+                (kind != existing.DayKind ? $" (Tagesart {KindText(existing.DayKind)} → {KindText(kind)})" : string.Empty) +
                 (source is { } day ? $" und durch die Einträge vom {McpWrites.Date(day)} ersetzen" : string.Empty) + "?";
             string operation = string.Join('|', existing.TemplateId, existing.Version, finalName, kind, source);
             if (confirmations.Check<DayTemplateResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
@@ -146,7 +147,7 @@ public sealed class GainerNutritionLibraryWriteTools(
                 (items is null ? string.Empty : $" ({items.Count} Komponenten ersetzen)") + "?";
             string operation = string.Join('|', existing.ReusableMealId, existing.Version, finalName, description,
                 standardPortion?.ToString(CultureInfo.InvariantCulture),
-                items is null ? string.Empty : string.Join(';', items.Select(item => $"{item.Name}:{item.Grams.ToString(CultureInfo.InvariantCulture)}")));
+                items is null ? string.Empty : string.Join(';', items.Select(Describe)));
             if (confirmations.Check<SavedMealResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
             {
                 return pending;
@@ -241,9 +242,17 @@ public sealed class GainerNutritionLibraryWriteTools(
         string restText = restKcal is null ? string.Empty
             : $"; Ruhetag {McpWrites.Number(restKcal.Value)} kcal, Eiweiß {McpWrites.Number(restProtein!.Value)} g, " +
               $"Kohlenhydrate {McpWrites.Number(restCarbs!.Value)} g, Fett {McpWrites.Number(restFat!.Value)} g";
+        string[] replaced = (schedule?.Versions ?? [])
+            .Where(item => item.EffectiveFrom >= from)
+            .OrderBy(item => item.EffectiveFrom)
+            .Select(item => $"„{item.Name}“ ab {McpWrites.Date(item.EffectiveFrom)}")
+            .ToArray();
+        string replacedText = replaced.Length == 0
+            ? string.Empty
+            : $" Dabei entfallen die geplanten Ziele {string.Join(", ", replaced)}.";
         string question = $"Ernährungsziel ab {McpWrites.Date(from)}: {McpWrites.Number(kcal)} kcal, Eiweiß " +
             $"{McpWrites.Number(protein)} g, Kohlenhydrate {McpWrites.Number(carbs)} g, Fett {McpWrites.Number(fat)} g{restText}. " +
-            "Das bisherige Ziel endet am Vortag. Übernehmen?";
+            $"Das bisherige Ziel endet am Vortag.{replacedText} Übernehmen?";
         string operation = string.Join('|', schedule?.Version, from, kcal, protein, carbs, fat, fiber, salt, restKcal,
             restProtein, restCarbs, restFat, name, category);
         if (confirmations.Check<NutritionTargetsResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
@@ -334,6 +343,25 @@ public sealed class GainerNutritionLibraryWriteTools(
         _ => throw new McpException("dayKind must be Training, Rest or None."),
     };
 
+    private static string KindText(NutritionDayKind? kind) => kind switch
+    {
+        NutritionDayKind.Training => "Trainingstag",
+        NutritionDayKind.Rest => "Ruhetag",
+        _ => "keine",
+    };
+
+    /// <summary>Everything of a component that is saved, except the retrieval time of its source.</summary>
+    private static string Describe(FoodAmount item) => string.Join(
+        ',',
+        item.Name,
+        item.Brand,
+        item.Grams.ToString(CultureInfo.InvariantCulture),
+        item.Per100Grams,
+        item.Source?.Provider,
+        item.Source?.Barcode,
+        item.Source?.BasisGrams.ToString(CultureInfo.InvariantCulture),
+        item.Portion);
+
     private static SavedMealResult Meal(ReusableMealSnapshot meal) => new(
         meal.ReusableMealId,
         meal.Name,
@@ -357,8 +385,11 @@ public sealed record SavedMealComponentInput(
     [property: Description("Protein in g per 100 g, with name.")] decimal? ProteinPer100g = null,
     [property: Description("Carbohydrates in g per 100 g, with name.")] decimal? CarbsPer100g = null,
     [property: Description("Fat in g per 100 g, with name.")] decimal? FatPer100g = null,
+    [property: Description("Fiber in g per 100 g, with name.")] decimal? FiberPer100g = null,
+    [property: Description("Salt in g per 100 g, with name.")] decimal? SaltPer100g = null,
     [property: Description("Amount in grams.")] decimal? Grams = null,
     [property: Description("Amount in pieces.")] decimal? Pieces = null)
 {
-    public FoodInput Food() => new(Barcode, RecentEntryId, Name, Brand, KcalPer100g, ProteinPer100g, CarbsPer100g, FatPer100g);
+    public FoodInput Food() => new(
+        Barcode, RecentEntryId, Name, Brand, KcalPer100g, ProteinPer100g, CarbsPer100g, FatPer100g, FiberPer100g, SaltPer100g);
 }
