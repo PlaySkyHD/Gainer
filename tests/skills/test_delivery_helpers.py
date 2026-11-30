@@ -26,6 +26,14 @@ layers = module("skill_layers", "scripts/check_skill_layers.py")
 
 
 class IssueReaderTests(unittest.TestCase):
+    def test_missing_gh_returns_actionable_cli_error_without_traceback(self):
+        with patch.object(sys, "argv", ["read_issue.py", "42", "--repo", "acme/demo"]), \
+                patch.object(reader.subprocess, "run", side_effect=FileNotFoundError("gh missing")), \
+                patch.object(sys, "stderr") as stderr:
+            self.assertEqual(1, reader.main())
+        self.assertIn("Issue read failed", str(stderr.write.call_args_list))
+        self.assertIn("gh missing", str(stderr.write.call_args_list))
+
     def test_reads_all_comment_pages_and_preserves_body(self):
         issue = dict(number=42, html_url="https://github.com/acme/demo/issues/42",
                      title="Fehler", body="Text", state="open", updated_at="now")

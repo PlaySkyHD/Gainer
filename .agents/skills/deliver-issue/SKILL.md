@@ -11,6 +11,8 @@ Unterstütze `--mode hybrid|agentic`, Standard hybrid, gemäß [Modusvertrag](..
 
 Lies [die Architektur](../architecture.md). Eingabe: eine Issue-Nummer oder URL, optional Repository. Der explizite Auftrag „deliver issue“ umfasst Implementierung, PR, normale Reparaturen, Merge nach grünen Kriterien und das Erstellen belegter Retro-Issues. Ein engerer Nutzerauftrag begrenzt diese Befugnisse.
 
+Optional den Preflight-Abschlussdatensatz des Batch-Aufrufers übernehmen: Lauf-ID, fachlicher Schritt, stabile Abschluss-ID, Ergebnis/Belege und Retro-Status. Bei erneuter Prüfung desselben Schritts diese ID wiederverwenden, eine erledigte Retro nicht wiederholen und nur zusätzliche Evidenz im nächsten eigenen fachlichen Abschluss behandeln. Eine noch ausstehende Retro separat nachholen.
+
 Führe nacheinander aus; rufe ausschließlich die hier verlinkten tieferen Skills auf:
 
 Für die fachliche Auswahl gilt [specialist-routing.md](../specialist-routing.md). Nach Worktree-Setup und vor der Repository-Untersuchung [graphify](../graphify/SKILL.md) für gezielte Navigation nutzen, sofern dafür Code untersucht werden muss. Für ein ausdrücklich beauftragtes umfassendes Motion-Audit [improve-animations](../improve-animations/SKILL.md) auf den festgelegten Bereich anwenden; vorhandene Audit-Belege wiederverwenden. Eigenständige fachliche Audit-Abschlüsse mit Retro auswerten.

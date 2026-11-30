@@ -11,6 +11,8 @@ Lies [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Unterstütze `--mode
 
 Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md). Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
 
+Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Eine noch offene Hybrid-Rückfrage beendet den fachlichen Schritt nicht. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
+
 Lies [die Architektur](../architecture.md). Eingabe: explizite Issue-Liste oder Filter mit endlicher Obergrenze. Fehlt bei einem Filter die Grenze, einmalig den aktuellen Trefferbestand als feste Menge einfrieren und vor Beginn zeigen.
 
 Bestimme Abhängigkeiten und Reihenfolge. Arbeite standardmäßig seriell: rufe je Issue [deliver-issue](../deliver-issue/SKILL.md) auf, einschließlich dessen Retro. Jeder Lauf holt origin/main nach vorherigen Merges neu. Ein bereits blockiertes Issue wird nicht blind erneut gestartet. Unabhängige Issues können danach weitergehen; abhängige bleiben mit Grund blockiert.

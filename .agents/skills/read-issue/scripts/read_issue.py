@@ -68,7 +68,7 @@ def main():
     args = parser.parse_args()
     try:
         print(json.dumps(read_issue(args.issue, args.repo), ensure_ascii=False, indent=2))
-    except (ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         print(f"Issue read failed: {error}", file=sys.stderr)
         return 1
     return 0

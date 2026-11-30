@@ -15,5 +15,5 @@
 ## 2. Verifikation
 - [x] 2.1 Architekturgraph und Claude-Symlinks lokal prüfen.
 - [x] 2.2 Offline-Verhaltenstests für Pagination, Fehlerfälle, Git-Isolation und Schichtengrenzen ausführen.
-- [x] 2.3 Skill-Validierung, Diff-Prüfung und finalen Review abschließen.
+- [x] 2.3 Skill-Validierung, Diff-Prüfung und lokalen Eigenreview abschließen. Unabhängiges Claude-Review und CI bleiben separate, am aktuellen PR-Head nachzuweisende Merge-Gates; dieser Haken bestätigt sie nicht.
 - [x] 2.4 Change archivieren und Hauptspecs strikt validieren.
