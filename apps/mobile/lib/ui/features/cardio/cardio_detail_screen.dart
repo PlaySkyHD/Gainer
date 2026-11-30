@@ -65,6 +65,11 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   String? _ergometerError;
   String? _notesError;
 
+  /// Zählt jedes Scheitern, damit ein gleicher Fehler beim nächsten Versuch
+  /// erneut Haptik und Ansage auslöst.
+  int _ergometerErrorCount = 0;
+  int _notesErrorCount = 0;
+
   CardioRepository get _repository => widget.feature.repository;
 
   @override
@@ -219,7 +224,12 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         energyKcal: energy == null ? current.energyKcal : energy(current),
         notes: notes == null ? current.notes : notes(current),
       );
-      if (mounted) setState(() => _session = updated);
+      if (mounted) {
+        setState(() {
+          _session = updated;
+          _error = null;
+        });
+      }
       return null;
     } on Object {
       return 'Die Änderung konnte nicht gespeichert werden.';
@@ -239,7 +249,11 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       power: (_) => result.powerWatts,
       energy: (_) => result.energyKcal,
     );
-    if (mounted) setState(() => _ergometerError = error);
+    if (!mounted) return;
+    setState(() {
+      _ergometerError = error;
+      if (error != null) _ergometerErrorCount++;
+    });
   }
 
   Future<void> _editNotes() async {
@@ -254,7 +268,11 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     );
     if (text == null) return;
     final error = await _save(notes: (_) => text);
-    if (mounted) setState(() => _notesError = error);
+    if (!mounted) return;
+    setState(() {
+      _notesError = error;
+      if (error != null) _notesErrorCount++;
+    });
   }
 
   Future<void> _exportToHealth() async {
@@ -412,6 +430,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         GainerErrorText(
           error,
           key: const ValueKey('cardio-ergometer-error'),
+          occurrence: _ergometerErrorCount,
           padding: const EdgeInsets.fromLTRB(
             GainerSpacing.m,
             GainerSpacing.xs,
@@ -435,6 +454,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         GainerErrorText(
           error,
           key: const ValueKey('cardio-notes-error'),
+          occurrence: _notesErrorCount,
           padding: const EdgeInsets.fromLTRB(
             GainerSpacing.m,
             GainerSpacing.xs,

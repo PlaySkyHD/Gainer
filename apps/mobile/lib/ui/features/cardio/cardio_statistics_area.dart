@@ -26,10 +26,30 @@ class CardioStatisticsViewModel extends ChangeNotifier {
   /// Ladefehler; der Bereich zeigt ihn mit „Erneut versuchen“ statt still zu
   /// verschwinden.
   String? errorMessage;
+
+  /// Zählt jedes Scheitern; ein gleicher Fehler nach „Erneut versuchen“ löst
+  /// so wieder Haptik und Ansage aus.
+  int failureCount = 0;
+
+  /// Ein Ladevorgang läuft; „Erneut versuchen“ zeigt ihn und nimmt keine
+  /// weiteren Tipps an.
+  bool get isLoading => _loading != null;
+  Future<void>? _loading;
+
   CardioWeekMetric metric = CardioWeekMetric.target;
   bool _disposed = false;
 
-  Future<void> load() async {
+  /// Lädt neu; ein laufender Ladevorgang wird geteilt statt doppelt gestartet.
+  Future<void> load() {
+    final running = _loading;
+    if (running != null) return running;
+    final next = _load();
+    _loading = next;
+    if (!_disposed) notifyListeners();
+    return next;
+  }
+
+  Future<void> _load() async {
     try {
       final sessions = await repository.readSessions();
       final prefs = await repository.preferences.read();
@@ -46,6 +66,9 @@ class CardioStatisticsViewModel extends ChangeNotifier {
       if (_disposed) return;
       progress = null;
       errorMessage = 'Die Cardio-Statistik konnte nicht geladen werden.';
+      failureCount++;
+    } finally {
+      _loading = null;
     }
     if (!_disposed) notifyListeners();
   }
@@ -104,13 +127,21 @@ class _CardioStatisticsAreaState extends State<CardioStatisticsArea> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  GainerErrorText(error, haptic: false),
+                  // Der erste Fehler kommt beim Öffnen, ohne eigene Aktion;
+                  // erst ein gescheiterter neuer Versuch gibt Haptik.
+                  GainerErrorText(
+                    error,
+                    haptic: _model.failureCount > 1,
+                    occurrence: _model.failureCount,
+                  ),
                   const SizedBox(height: GainerSpacing.s),
                   GainerPillButton(
+                    key: const ValueKey('cardio-stats-retry'),
                     label: 'Erneut versuchen',
                     variant: GainerPillVariant.tonal,
                     expand: true,
-                    onPressed: _model.load,
+                    isLoading: _model.isLoading,
+                    onPressed: _model.isLoading ? null : _model.load,
                   ),
                 ],
               ),

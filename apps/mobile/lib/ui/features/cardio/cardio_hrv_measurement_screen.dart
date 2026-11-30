@@ -52,9 +52,13 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
   bool _adoptFailed = false;
   bool _adopting = false;
 
+  /// Zählt fehlgeschlagene Übernahmen, damit ein erneuter gleicher Fehler
+  /// wieder Haptik und Ansage auslöst.
+  int _adoptFailures = 0;
+
   /// Verlassen ist bestätigt; Zurück ist dann frei.
   bool _leaving = false;
-  late HrvPhase _lastPhase = _controller.phase;
+  late HrvPhase _lastPhase;
 
   @override
   void initState() {
@@ -75,6 +79,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
           preferences: widget.feature.repository.preferences,
           trainingPreferences: widget.feature.session.trainingPreferences,
         );
+    _lastPhase = _controller.phase;
     _controller.addListener(_onChanged);
     _controller.load();
     _watching = true;
@@ -334,6 +339,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
             GainerErrorText(
               message,
               key: const ValueKey('hrv-adopt-message'),
+              occurrence: _adoptFailures,
               padding: const EdgeInsets.fromLTRB(
                 GainerSpacing.m,
                 0,
@@ -380,6 +386,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     setState(() {
       _adoptMessage = message;
       _adoptFailed = !ok;
+      if (!ok) _adoptFailures++;
     });
     // Der Text bleibt stehen; Haptik und Ansage bestätigen das Übernehmen.
     if (ok) unawaited(showGainerConfirmation(context, message, showHud: false));

@@ -181,6 +181,30 @@ class FlakyCardioRepository extends CardioRepository {
     }
     return super.clearDraft();
   }
+
+  /// So oft scheitert `updateDetails` noch.
+  var updateDetailsFailures = 0;
+
+  @override
+  Future<CardioSession> updateDetails(
+    String id, {
+    double? distanceKm,
+    double? averagePowerWatts,
+    double? energyKcal,
+    String? notes,
+  }) async {
+    if (updateDetailsFailures > 0) {
+      updateDetailsFailures--;
+      throw StateError('Speicher nicht verfügbar.');
+    }
+    return super.updateDetails(
+      id,
+      distanceKm: distanceKm,
+      averagePowerWatts: averagePowerWatts,
+      energyKcal: energyKcal,
+      notes: notes,
+    );
+  }
 }
 
 /// In-Memory-Datenbank mit Cardio-Repository, Fake-Gurt und steuerbarer Uhr.

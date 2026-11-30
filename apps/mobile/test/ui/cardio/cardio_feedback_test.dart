@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/cupertino.dart';
@@ -153,6 +154,43 @@ void main() {
     expect(find.text('Noch kein Cardio'), findsOneWidget);
   });
 
+  testWidgets('„Erneut versuchen“ lädt sichtbar, einmal und meldet sich', (
+    tester,
+  ) async {
+    final repository = _FailingSessionsRepository(store: harness.store);
+    final haptics = recordHaptics(tester);
+    phoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: SingleChildScrollView(
+            child: CardioStatisticsArea(repository: repository),
+          ),
+        ),
+      ),
+    );
+    await pumpUi(tester);
+    // Der Fehler beim Öffnen kommt ohne eigene Aktion: keine Haptik.
+    expect(haptics, isNot(contains(hapticError)));
+
+    repository.gate = Completer<void>();
+    final retry = find.byKey(const ValueKey('cardio-stats-retry'));
+    await tester.tap(retry);
+    await tester.pump();
+    expect(tester.widget<GainerPillButton>(retry).isLoading, isTrue);
+    await tester.tap(retry, warnIfMissed: false);
+    await tester.pump();
+    expect(repository.reads, 2);
+
+    repository.gate!.complete();
+    repository.gate = null;
+    await pumpUi(tester);
+    // Wieder derselbe Fehler: diesmal nach eigener Aktion, also Haptik.
+    expect(find.byKey(const ValueKey('cardio-stats-error')), findsOneWidget);
+    expect(tester.widget<GainerPillButton>(retry).isLoading, isFalse);
+    expect(haptics.where((h) => h == hapticError), hasLength(1));
+  });
+
   test('Pulskurve hat eine Textalternative mit Werten', () {
     expect(
       cardioHeartRateChartLabel(
@@ -283,9 +321,15 @@ class _FailingSessionsRepository extends CardioRepository {
   _FailingSessionsRepository({required super.store});
 
   var fail = true;
+  var reads = 0;
+
+  /// Hält das Lesen an, bis der Test es freigibt.
+  Completer<void>? gate;
 
   @override
   Future<List<CardioSession>> readSessions() async {
+    reads++;
+    await gate?.future;
     if (fail) throw StateError('Speicher nicht verfügbar.');
     return super.readSessions();
   }
