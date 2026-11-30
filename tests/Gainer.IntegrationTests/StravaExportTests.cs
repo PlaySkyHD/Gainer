@@ -13,32 +13,14 @@ using Microsoft.Extensions.Options;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class StravaExportTests
 {
     private const long Athlete = 4242;
     private static readonly DateTime Connected = DateTime.UtcNow.AddDays(-10);
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture ?? throw new InvalidOperationException("PostgreSQL is not started.");
-
     private readonly FakeStrava strava = new();
     private readonly MutableTime time = new(DateTime.UtcNow.AddHours(1));
     private readonly IDataProtectionProvider dataProtection = new EphemeralDataProtectionProvider();
     private readonly MemoryCache usedStates = new(new MemoryCacheOptions());
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestCleanup]
     public void DisposeCache() => usedStates.Dispose();
@@ -622,11 +604,10 @@ public sealed class StravaExportTests
 
     private static async Task<(string ConnectionString, Guid FirstUser, Guid SecondUser)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         context.Users.AddRange(User(first), User(second));
         await context.SaveChangesAsync();
         return (connectionString, first, second);

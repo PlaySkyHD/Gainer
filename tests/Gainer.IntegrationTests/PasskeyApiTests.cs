@@ -18,34 +18,12 @@ using Microsoft.Extensions.Logging;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class PasskeyApiTests
 {
     private const string BaseAddress = "https://passkeys.gainer.test";
     private const string Email = "athlete@example.test";
     private const string Password = "Correct-horse-42!";
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> keyRingPaths = [];
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
 
     [TestCleanup]
     public void DeleteKeyRings()
@@ -324,11 +302,7 @@ public sealed class PasskeyApiTests
 
     private async Task<WebApplication> CreateApplicationAsync(TimeProvider? timeProvider = null)
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-passkeys-{Guid.NewGuid():N}");
         keyRingPaths.Add(keyRingPath);

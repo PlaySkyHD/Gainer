@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class TrainingStatisticsIsolationTests
 {
     public TestContext TestContext { get; set; } = null!;
@@ -21,23 +20,6 @@ public sealed class TrainingStatisticsIsolationTests
     private static readonly Guid PullUp = Guid.Parse("42ce4803-05e3-5f07-92b6-326c9aa95658");
     private static readonly Guid PushUp = Guid.Parse("2b8f7aee-2d29-4d6e-8dc8-d5b39bff5f9d");
     private static readonly DateTime ThroughUtc = new(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture!;
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task DeletedActiveAndForeignWorkoutsDoNotFlowIntoStatistics()
     {
@@ -309,11 +291,10 @@ public sealed class TrainingStatisticsIsolationTests
 
     private static async Task<(string ConnectionString, Guid Owner, Guid Other)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid owner = Guid.NewGuid();
         Guid other = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         context.Users.AddRange(User(owner), User(other));
         await context.SaveChangesAsync();
         return (connectionString, owner, other);
