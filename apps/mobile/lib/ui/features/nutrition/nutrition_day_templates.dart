@@ -23,14 +23,14 @@ final class OverwriteTemplate extends SaveTemplateChoice {
   final String templateId;
 }
 
-/// Kurzbeschreibung: „Ruhetag · 2.180 kcal · P 175 g“.
+/// Kurzbeschreibung: „Ruhetag · 2.180 kcal · Protein 175 g“.
 String templateSummary(NutritionDayTemplate template) {
   final totals = template.totals;
   return [
     if (template.dayKind case final kind?) dayKindLabel(kind),
     '${formatNutritionNumber(totals.kilocalories)} kcal',
     if (totals.proteinGrams case final protein?)
-      'P ${formatNutritionNumber(protein)} g',
+      'Protein ${formatNutritionNumber(protein)} g',
   ].join(' · ');
 }
 
@@ -176,13 +176,7 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
             GainerListRow(
               key: ValueKey('template-kind-${kind?.name ?? 'none'}'),
               title: label,
-              trailing: _kind == kind
-                  ? Icon(
-                      CupertinoIcons.checkmark,
-                      color: colors.accent,
-                      size: 18,
-                    )
-                  : null,
+              selected: _kind == kind,
               onTap: () => setState(() => _kind = kind),
             ),
         ],
@@ -278,7 +272,10 @@ Future<TemplateApplyMode?> askTemplateApplyMode(BuildContext context) async {
   };
 }
 
-/// Zeile im Bereich „Tagesvorlagen“; Wischen löscht nach Bestätigung.
+enum _TemplateRowAction { edit, delete }
+
+/// Zeile im Bereich „Tagesvorlagen“. Wischen löscht nach Bestätigung, langes
+/// Drücken öffnet das Kontext-Sheet wie bei Einträgen und Gerichten.
 class NutritionDayTemplateRow extends StatelessWidget {
   const NutritionDayTemplateRow({
     required this.template,
@@ -291,22 +288,59 @@ class NutritionDayTemplateRow extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onDelete;
 
+  Future<bool> _confirmDelete(BuildContext context) => confirmGainerDelete(
+    context,
+    title: 'Vorlage löschen?',
+    message:
+        '„${template.name}“ wird gelöscht. Tage, auf die sie angewendet wurde, behalten ihre Einträge.',
+  );
+
+  Future<void> _showActions(BuildContext context) async {
+    final action = await showGainerActionSheet<_TemplateRowAction>(
+      context: context,
+      title: template.name,
+      groups: const [
+        [
+          GainerSheetAction(
+            label: 'Bearbeiten',
+            icon: CupertinoIcons.pencil,
+            value: _TemplateRowAction.edit,
+          ),
+        ],
+        [
+          GainerSheetAction(
+            label: 'Löschen',
+            icon: CupertinoIcons.trash,
+            value: _TemplateRowAction.delete,
+            destructive: true,
+          ),
+        ],
+      ],
+    );
+    if (!context.mounted) return;
+    switch (action) {
+      case _TemplateRowAction.edit:
+        onOpen();
+      case _TemplateRowAction.delete:
+        if (await _confirmDelete(context)) onDelete();
+      case null:
+    }
+  }
+
   @override
   Widget build(BuildContext context) => GainerSwipeToDelete(
     dismissKey: ValueKey('day-template-swipe-${template.templateId}'),
-    confirm: () => confirmGainerDelete(
-      context,
-      title: 'Vorlage löschen?',
-      message:
-          '„${template.name}“ wird gelöscht. Tage, auf die sie angewendet wurde, behalten ihre Einträge.',
-    ),
+    confirm: () => _confirmDelete(context),
     onDeleted: onDelete,
-    child: GainerListRow(
-      key: ValueKey('day-template-${template.name}'),
-      title: template.name,
-      subtitle: templateSummary(template),
-      showChevron: true,
+    child: GainerPressable(
       onTap: onOpen,
+      onLongPress: () => _showActions(context),
+      child: GainerListRow(
+        key: ValueKey('day-template-${template.name}'),
+        title: template.name,
+        subtitle: templateSummary(template),
+        showChevron: true,
+      ),
     ),
   );
 }

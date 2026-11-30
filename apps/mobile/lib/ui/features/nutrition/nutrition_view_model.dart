@@ -72,6 +72,10 @@ class NutritionViewModel extends ChangeNotifier {
   String? errorMessage;
   NutritionErrorOperation? errorOperation;
   String? statusMessage;
+
+  /// Art von [statusMessage]: Erfolge und Löschungen bestätigt der Screen
+  /// kurz, Hinweise stehen beim Werkzeug.
+  NutritionStatusKind statusKind = NutritionStatusKind.info;
   bool _disposed = false;
   int _dayLoadGeneration = 0;
   String? _failedDate;
@@ -114,7 +118,7 @@ class NutritionViewModel extends ChangeNotifier {
     _dayLoading = true;
     errorMessage = null;
     errorOperation = null;
-    statusMessage = null;
+    _status(null);
     _notify();
     final waterRevision = _waterRevision;
     try {
@@ -213,14 +217,14 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    statusMessage = '„$productName“ hinzugefügt.';
+    _status('„$productName“ hinzugefügt.', NutritionStatusKind.success);
   }, saving: true);
 
   Future<bool> removeEntry(String entryId) => _run(
     () async {
       await repository.removeEntry(localDate, entryId);
       await _refresh();
-      statusMessage = 'Eintrag entfernt.';
+      _status('Eintrag entfernt.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -232,8 +236,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.saveEntry(localDate, updated);
       await _refresh();
-      statusMessage =
-          'Eintrag aktualisiert; Quelle und Nährwertsnapshot bleiben erhalten.';
+      _status('Eintrag gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -261,7 +264,7 @@ class NutritionViewModel extends ChangeNotifier {
       portionScale: portionScale,
     );
     await _refresh();
-    statusMessage = 'Gericht als unabhängige Mahlzeit übernommen.';
+    _status('Gericht übernommen.', NutritionStatusKind.success);
   }, saving: true);
 
   Future<bool> saveReusableMeal({
@@ -272,7 +275,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.saveReusableMeal(meal, id: id);
       await _refresh();
-      statusMessage = 'Gespeichertes Gericht lokal aktualisiert.';
+      _status('Gericht gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: operation,
@@ -282,7 +285,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.archiveReusableMeal(id);
       await _refresh();
-      statusMessage = 'Gericht archiviert. Bereits gespeicherte Tages-Snapshots bleiben unverändert.';
+      _status('Gericht archiviert.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -303,7 +306,7 @@ class NutritionViewModel extends ChangeNotifier {
         fiberGrams: fiberGrams,
       );
       await _refresh();
-      statusMessage = 'Ziele gespeichert. Sie gelten ab heute.';
+      _status('Ziele gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -333,9 +336,12 @@ class NutritionViewModel extends ChangeNotifier {
         dayKind: dayKind,
       );
       await _refresh();
-      statusMessage = overwriteId == null
-          ? 'Tag als Vorlage gespeichert.'
-          : 'Vorlage überschrieben.';
+      _status(
+        overwriteId == null
+            ? 'Tag als Vorlage gesichert.'
+            : 'Vorlage überschrieben.',
+        NutritionStatusKind.success,
+      );
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -349,7 +355,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.applyTemplate(templateId, localDate, mode: mode);
       await _refresh();
-      statusMessage = 'Vorlage übernommen.';
+      _status('Vorlage übernommen.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -369,7 +375,7 @@ class NutritionViewModel extends ChangeNotifier {
         entries: entries,
       );
       await _refresh();
-      statusMessage = 'Vorlage gespeichert.';
+      _status('Vorlage gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -379,7 +385,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.deleteTemplate(templateId);
       await _refresh();
-      statusMessage = 'Vorlage gelöscht. Befüllte Tage bleiben unverändert.';
+      _status('Vorlage gelöscht.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -414,6 +420,7 @@ class NutritionViewModel extends ChangeNotifier {
       isOnlineOperation = true;
       searchResults = await repository.searchFoods(query);
       onlineSearchQuery = query.trim();
+      statusKind = NutritionStatusKind.info;
       statusMessage = searchResults.isEmpty
           ? 'Keine Produkte bei Open Food Facts gefunden.'
           : '${searchResults.length} Produkte von Open Food Facts gefunden.';
@@ -428,6 +435,7 @@ class NutritionViewModel extends ChangeNotifier {
       final barcode = await repository.scanBarcode();
       if (barcode == null) return;
       barcodeFood = await repository.lookupBarcode(barcode);
+      statusKind = NutritionStatusKind.info;
       statusMessage = barcodeFood == null
           ? 'Kein Produkt zu diesem Barcode gefunden.'
           : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.';
@@ -440,6 +448,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       isOnlineOperation = true;
       mealEstimateDraft = await repository.estimateMeal(description);
+      statusKind = NutritionStatusKind.info;
       statusMessage = mealEstimateDraft!.components.isEmpty
           ? 'Keine Bestandteile erkannt.'
           : 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
@@ -459,6 +468,7 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
+      statusKind = NutritionStatusKind.info;
       statusMessage = 'Aufnahme abgebrochen.';
       return;
     }
@@ -466,6 +476,7 @@ class NutritionViewModel extends ChangeNotifier {
       review: image,
       uploadConsentConfirmed: uploadConsentConfirmed,
     );
+    statusKind = NutritionStatusKind.info;
     statusMessage = 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
   }, operation: NutritionErrorOperation.estimate);
 
@@ -502,7 +513,7 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    statusMessage = '„${food.name}“ hinzugefügt.';
+    _status('„${food.name}“ hinzugefügt.', NutritionStatusKind.success);
   }, saving: true);
 
   /// Übernimmt [item] aus dem Schätzvorschlag. Das Objekt statt eines Index
@@ -542,7 +553,7 @@ class NutritionViewModel extends ChangeNotifier {
         if (identical(mealEstimateDraft, open)) {
           mealEstimateDraft = _withoutComponent(open, item, draft);
         }
-        statusMessage = 'Geprüfte Schätzung als Eintrag gespeichert.';
+        _status('Bestandteil hinzugefügt.', NutritionStatusKind.success);
         _notify();
       },
       saving: true,
@@ -636,7 +647,7 @@ class NutritionViewModel extends ChangeNotifier {
 
   void discardEstimate() {
     mealEstimateDraft = null;
-    statusMessage = 'Schätzung verworfen; es wurde nichts gespeichert.';
+    _status('Schätzung verworfen.', NutritionStatusKind.removal);
     _notify();
   }
 
@@ -651,6 +662,7 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
+      statusKind = NutritionStatusKind.info;
       statusMessage = 'Aufnahme abgebrochen.';
       return;
     }
@@ -701,7 +713,7 @@ class NutritionViewModel extends ChangeNotifier {
       );
       await _refresh();
       labelDraft = null;
-      statusMessage = 'Eintrag lokal gespeichert und für den Sync vorgemerkt.';
+      _status('Eintrag hinzugefügt.', NutritionStatusKind.success);
     }, saving: true);
   }
 
@@ -742,16 +754,23 @@ class NutritionViewModel extends ChangeNotifier {
       );
       await _refresh();
       labelDraft = null;
-      statusMessage =
-          'Gericht lokal gespeichert. Es wurde kein Ernährungstag geändert.';
+      _status('Gericht gesichert.', NutritionStatusKind.success);
     }, saving: true);
     return id;
   }
 
   void discardLabelDraft() {
     labelDraft = null;
-    statusMessage = 'Vorschlag verworfen; es wurde nichts gespeichert.';
+    _status('Vorschlag verworfen.', NutritionStatusKind.removal);
     _notify();
+  }
+
+  void _status(
+    String? message, [
+    NutritionStatusKind kind = NutritionStatusKind.info,
+  ]) {
+    statusMessage = message;
+    statusKind = kind;
   }
 
   static const rejectedMessage =
@@ -802,7 +821,7 @@ class NutritionViewModel extends ChangeNotifier {
     }
     errorMessage = null;
     errorOperation = null;
-    statusMessage = null;
+    _status(null);
     _notify();
     var succeeded = false;
     try {
@@ -931,6 +950,18 @@ class NutritionViewModel extends ChangeNotifier {
 
 /// Quellen der Lebensmittelsuche.
 enum FoodSourceFilter { all, bls, openFoodFacts }
+
+/// Art einer Statusmeldung.
+enum NutritionStatusKind {
+  /// Eine Aktion hat gegriffen; der Screen bestätigt sie kurz.
+  success,
+
+  /// Etwas wurde entfernt, archiviert oder verworfen.
+  removal,
+
+  /// Hinweis zum laufenden Werkzeug, etwa „Keine Treffer“.
+  info,
+}
 
 enum NutritionErrorOperation {
   day,

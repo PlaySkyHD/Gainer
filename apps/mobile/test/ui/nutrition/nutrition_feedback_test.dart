@@ -1,0 +1,432 @@
+import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/nutrition/nutrition_day_kind.dart';
+import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
+import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
+
+const _accountId = '00000000-0000-4000-8000-000000000004';
+const _date = '2026-10-12';
+const _entryId = '00000000-0000-4000-8000-000000000201';
+
+/// Rückmeldung, Haptik, Rückfragen und VoiceOver im Bereich Ernährung.
+void main() {
+  late List<String> haptics;
+
+  setUp(() {
+    haptics = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String);
+          }
+          return null;
+        });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  testWidgets('ohne Online-Anbindung sind Barcode, Schätzung und Etikett '
+      'gesperrt und nennen den Grund', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    for (final mode in ['barcode', 'estimate', 'label']) {
+      final row = tester.widget<GainerListRow>(
+        find.byKey(ValueKey('nutrition-mode-$mode'), skipOffstage: false),
+      );
+      expect(row.enabled, isFalse, reason: mode);
+      expect(row.subtitle, 'Braucht Internet.', reason: mode);
+    }
+    final search = tester.widget<GainerListRow>(
+      find.byKey(const ValueKey('nutrition-mode-search')),
+    );
+    expect(search.enabled, isTrue);
+  });
+
+  testWidgets('mit Online-Anbindung sind die Wege verfügbar', (tester) async {
+    await _pump(tester, online: _Online());
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    final row = tester.widget<GainerListRow>(
+      find.byKey(const ValueKey('nutrition-mode-barcode')),
+    );
+    expect(row.enabled, isTrue);
+    expect(row.subtitle, isNot('Braucht Internet.'));
+  });
+
+  testWidgets('Hinzufügen bestätigt kurz mit Haptik statt bleibender Karte', (
+    tester,
+  ) async {
+    final vm = await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nutrition-mode-salt'), skipOffstage: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-salt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teelöffel'));
+    await tester.pump();
+    final add = find.byKey(const ValueKey('nutrition-salt-add'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(vm.statusKind, NutritionStatusKind.success);
+    expect(find.text('„Salz“ hinzugefügt.'), findsOneWidget);
+    expect(haptics, contains('HapticFeedbackType.lightImpact'));
+
+    // Die Bestätigung verschwindet von selbst.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('„Salz“ hinzugefügt.'), findsNothing);
+  });
+
+  testWidgets('Salz-Schnellwahl meldet die Auswahl an VoiceOver', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nutrition-mode-salt'), skipOffstage: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-salt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teelöffel'));
+    await tester.pump();
+
+    final selected = tester.widget<GainerListRow>(
+      find.byKey(const ValueKey('nutrition-salt-6.0')),
+    );
+    final other = tester.widget<GainerListRow>(
+      find.byKey(const ValueKey('nutrition-salt-0.5')),
+    );
+    expect(selected.selected, isTrue);
+    expect(other.selected, isFalse);
+    expect(
+      tester.getSemantics(find.text('Teelöffel')),
+      isSemantics(isSelected: true),
+    );
+    // Der Zurück-Pfeil heißt für VoiceOver „Zurück“.
+    expect(
+      tester
+          .widget<GainerToolbarButton>(
+            find.byKey(const ValueKey('nutrition-entry-options')),
+          )
+          .semanticLabel,
+      'Zurück',
+    );
+    handle.dispose();
+  });
+
+  testWidgets('„Mehrere hinzufügen“ steht ohne langes Drücken im Sheet', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    final row = find.byKey(
+      const ValueKey('nutrition-add-several'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nutrition-entry-done')), findsOneWidget);
+    expect(row, findsNothing);
+  });
+
+  testWidgets('„+ Hinzufügen“ bietet „Mehrere hinzufügen“ auch für '
+      'VoiceOver an', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    final add = find.byKey(const ValueKey('meal-add-breakfast'));
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(add),
+      isSemantics(
+        isButton: true,
+        label: 'Hinzufügen',
+        customActions: [
+          const CustomSemanticsAction(label: 'Mehrere hinzufügen'),
+        ],
+      ),
+    );
+    expect(tester.getSize(add).height, greaterThanOrEqualTo(44));
+    handle.dispose();
+  });
+
+  testWidgets('Eintrag bearbeiten: Schließen mit Änderungen fragt nach', (
+    tester,
+  ) async {
+    final vm = await _pump(tester, entries: true);
+    await tester.tap(find.byKey(const ValueKey('nutrition-entry-$_entryId')));
+    await tester.pumpAndSettle();
+
+    // Unverändert schließt X ohne Rückfrage.
+    await tester.tap(find.byKey(const ValueKey('nutrition-edit-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Eintrag bearbeiten'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-entry-$_entryId')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-edit-name')),
+      'Skyr',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nutrition-edit-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Änderungen verwerfen?'), findsOneWidget);
+
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eintrag bearbeiten'), findsOneWidget);
+    expect(find.text('Skyr'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-edit-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Verwerfen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eintrag bearbeiten'), findsNothing);
+    expect(vm.snapshot!.day.entries.single.productName, 'Joghurt');
+  });
+
+  testWidgets('Löschen per Wischen bestätigt mit Lösch-Haptik', (tester) async {
+    final vm = await _pump(tester, entries: true);
+    await tester.drag(
+      find.byKey(const ValueKey('nutrition-entry-$_entryId')),
+      const Offset(-500, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Löschen').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(vm.snapshot!.day.entries, isEmpty);
+    expect(find.text('Eintrag entfernt.'), findsOneWidget);
+    expect(haptics, contains('HapticFeedbackType.mediumImpact'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Einträge anordnen: Griff 44 pt und VoiceOver-Aktionen', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final vm = await _pump(tester, entries: true, second: true);
+    await tester.longPress(
+      find.byKey(const ValueKey('nutrition-entry-$_entryId')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Verschieben'));
+    await tester.pumpAndSettle();
+
+    final handleFinder = find.byKey(const ValueKey('reorder-handle-$_entryId'));
+    expect(tester.getSize(handleFinder), const Size(44, 44));
+
+    final row = tester.getSemantics(
+      find.ancestor(
+        of: handleFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.properties.label?.startsWith('Joghurt') ?? false),
+        ),
+      ),
+    );
+    expect(
+      row,
+      isSemantics(
+        label: 'Joghurt, Position 1 von 2',
+        customActions: [const CustomSemanticsAction(label: 'Nach unten')],
+      ),
+    );
+    final action = CustomSemanticsAction.getIdentifier(
+      const CustomSemanticsAction(label: 'Nach unten'),
+    );
+    row.owner!.performAction(row.id, SemanticsAction.customAction, action);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+
+    final ordered = [...vm.snapshot!.day.entries]
+      ..sort((a, b) => a.position.compareTo(b.position));
+    expect(ordered.map((entry) => entry.productName), ['Quark', 'Joghurt']);
+    handle.dispose();
+  });
+
+  testWidgets('Anzahl-Feld hat ein VoiceOver-Label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-recent')));
+    await tester.pumpAndSettle();
+
+    final field = tester.getSemantics(
+      find.byKey(const ValueKey('piece-count-field')),
+    );
+    expect(field.label, contains('Anzahl in Stück'));
+    expect(field, isSemantics(isTextField: true));
+    handle.dispose();
+  });
+
+  testWidgets('Tagesart-Chip hat mindestens 44 pt Trefferfläche', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: Center(
+          child: NutritionDayKindChip(
+            kind: NutritionDayKind.rest,
+            manual: false,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    final size = tester.getSize(
+      find.byKey(const ValueKey('nutrition-day-kind-chip')),
+    );
+    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.width, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('Tagesvorlage: langes Drücken öffnet Bearbeiten und Löschen', (
+    tester,
+  ) async {
+    final vm = await _pump(tester, entries: true, template: true);
+    await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('day-template-Frühstück'));
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vorlage löschen?'), findsOneWidget);
+    await tester.tap(find.text('Löschen').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(vm.snapshot!.templates, isEmpty);
+    expect(find.text('Vorlage gelöscht.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('Tageskarte bei Textgröße $scale ohne Überlauf, Makros '
+        'ungekürzt', (tester) async {
+      await _pump(tester, entries: true, scale: scale);
+      await tester.scrollUntilVisible(
+        find.text('Kohlenhydrate'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      final text = tester.widget<Text>(find.text('Kohlenhydrate'));
+      // Gestapelt steht der Name ungekürzt.
+      expect(text.maxLines, isNull);
+      expect(find.byType(FittedBox), findsNothing);
+    });
+  }
+}
+
+Future<NutritionViewModel> _pump(
+  WidgetTester tester, {
+  NutritionOnlineProvider? online,
+  bool entries = false,
+  bool second = false,
+  bool template = false,
+  double scale = 1,
+}) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final database = LocalDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  var nextId = 500;
+  final repository = NutritionRepository(
+    store: LocalSyncStore(database: database, accountId: _accountId),
+    ids: () =>
+        '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
+    clock: () => DateTime.utc(2026, 10, 12, 10),
+    online: online,
+  );
+  if (entries) {
+    for (final (index, name) in ['Joghurt', if (second) 'Quark'].indexed) {
+      await repository.saveEntry(
+        _date,
+        NutritionEntry(
+          entryId: index == 0
+              ? _entryId
+              : '00000000-0000-4000-8000-00000000020${index + 1}',
+          meal: NutritionMeal.breakfast,
+          position: index,
+          productName: name,
+          brand: null,
+          amountGrams: 100,
+          per100Grams: const NutritionTotals(kilocalories: 60),
+          source: null,
+        ),
+      );
+    }
+  }
+  if (template) {
+    await repository.saveDayAsTemplate(_date, name: 'Frühstück');
+  }
+  final viewModel = NutritionViewModel(
+    repository: repository,
+    localDate: _date,
+  );
+  addTearDown(viewModel.dispose);
+  await tester.pumpWidget(
+    CupertinoApp(
+      home: MediaQuery.withClampedTextScaling(
+        minScaleFactor: scale,
+        maxScaleFactor: scale,
+        child: NutritionScreen(viewModel: viewModel),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return viewModel;
+}
+
+/// Online-Anbindung, deren Aufrufe der Test nicht braucht.
+class _Online implements NutritionOnlineProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
