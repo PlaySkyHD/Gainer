@@ -52,7 +52,13 @@ public sealed partial class ConnectorFlowTests
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
-        "search_foods", "get_food_by_barcode", "list_recent_foods",
+        "search_foods", "get_food_by_barcode", "list_recent_foods", "get_user_memory",
+    ];
+    private static readonly string[] ExpectedSkills =
+    [
+        GainerMcpGuidance.PrinciplesSkill, "training-program-design", "training-progression-recovery",
+        "nutrition-energy-macros", "supplement-evidence", "protein-quality-and-diets", "salt-and-hydration",
+        "training-plan-builder", "personal-goal",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
@@ -264,26 +270,51 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(GainerMcpGuidance.Instructions, mcp.ServerInstructions);
             Assert.IsTrue(mcp.ServerCapabilities.SupportsSkills());
             IList<Skill> skills = await mcp.ListSkillsAsync(cancellationToken: TestContext.CancellationToken);
-            Skill skill = skills.Single();
-            Assert.AreEqual(GainerMcpGuidance.PrinciplesSkill, skill.Name);
-            Assert.AreEqual($"skill://{GainerMcpGuidance.PrinciplesSkill}/SKILL.md", skill.Uri);
-            Assert.IsNotNull(skill.Description);
-            Assert.Contains("Gainer tool", skill.Description);
-            Assert.IsNull(skill.AllowedTools);
+            Assert.AreSequenceEqual(
+                ExpectedSkills.Order(StringComparer.Ordinal).ToArray(),
+                skills.Select(skill => skill.Name).Order(StringComparer.Ordinal).ToArray());
+            Skill principles = skills.Single(skill => skill.Name == GainerMcpGuidance.PrinciplesSkill);
+            Assert.Contains("Gainer tool", principles.Description!);
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Skill skill in skills)
+            {
+                Assert.AreEqual($"skill://{skill.Name}/SKILL.md", skill.Uri);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(skill.Description), skill.Name);
+                Assert.IsLessThanOrEqualTo(1024, skill.Description!.Length, skill.Name);
+                Assert.IsNull(skill.AllowedTools);
+                IReadOnlyList<SkillResource> files = skill.Resources.Entries!;
+                Assert.Contains(skill.Uri, files.Select(file => file.Uri).ToArray());
+                foreach (SkillResource file in files)
+                {
+                    // Every file of every skill, references included, is served and matches the digest of the listing.
+                    ReadResourceResult read = await mcp.ReadSkillResourceAsync(
+                        skill, file.Uri, cancellationToken: TestContext.CancellationToken);
+                    string body = read.Contents.OfType<TextResourceContents>().Single().Text;
+                    if (file.Uri == skill.Uri)
+                    {
+                        Assert.StartsWith("---", body);
+                    }
+                    else
+                    {
+                        // A reference the skill points to by its relative path, so the assistant can find it.
+                        string relative = file.Uri[$"skill://{skill.Name}/".Length..];
+                        string main = (await mcp.ReadSkillResourceAsync(
+                                skill, skill.Uri, cancellationToken: TestContext.CancellationToken))
+                            .Contents.OfType<TextResourceContents>().Single().Text;
+                        Assert.Contains(relative, main, $"{skill.Name} does not point to {relative}");
+                    }
 
-            // The read is checked against the digest and size of the listing.
-            ReadResourceResult read = await mcp.ReadSkillResourceAsync(skill, skill.Uri, cancellationToken: TestContext.CancellationToken);
-            string body = read.Contents.OfType<TextResourceContents>().Single().Text;
-            Assert.StartsWith("---", body);
+                    // Every tool a skill names exists, so a renamed tool cannot leave a skill pointing nowhere.
+                    named.UnionWith(ToolNamePattern().Matches(body).Select(match => match.Groups[1].Value));
+                    Assert.DoesNotContain("list_coach_notes", body, file.Uri);
+                }
+            }
 
-            // Every tool the skill names exists, so a renamed tool cannot leave the skill pointing nowhere.
-            string[] named = ToolNamePattern().Matches(body)
-                .Select(match => match.Groups[1].Value)
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
             Assert.Contains("get_exercise_context", named);
             Assert.Contains("log_food", named);
-            CollectionAssert.IsSubsetOf(named, ExpectedTools.Concat(ExpectedWriteTools).ToArray());
+            Assert.Contains("get_user_memory", named);
+            Assert.Contains("save_training_plan", named);
+            CollectionAssert.IsSubsetOf(named.ToArray(), ExpectedTools.Concat(ExpectedWriteTools).ToArray());
         }
 
         // A client without skills still gets the rules and every tool over the initialize handshake.

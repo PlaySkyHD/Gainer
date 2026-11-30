@@ -7,7 +7,9 @@ using Gainer.Core.Training;
 using Gainer.Core.Sync;
 using Gainer.Core.Insights;
 using Gainer.Core.Coach;
+using Gainer.Core.Memory;
 using Gainer.Infrastructure.Coach;
+using Gainer.Infrastructure.Memory;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Core.Integrations;
 using Gainer.Infrastructure.Training;
@@ -75,6 +77,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IWorkoutSummaryQueries, InsightQueries>();
         builder.Services.AddScoped<ITrainingAnalysisQueries, TrainingAnalysisQueries>();
         builder.Services.AddScoped<ITrainingScheduleQueries, TrainingScheduleQueries>();
+        builder.Services.AddScoped<IUserMemory, UserMemoryStore>();
         builder.Services.Configure<OpenAiProviderOptions>(builder.Configuration.GetSection(OpenAiProviderOptions.SectionName));
         builder.Services.AddHttpClient<IOpenAiResponsesProvider, OpenAiResponsesProvider>(client =>
             client.BaseAddress = new Uri(OpenAiBaseAddress))

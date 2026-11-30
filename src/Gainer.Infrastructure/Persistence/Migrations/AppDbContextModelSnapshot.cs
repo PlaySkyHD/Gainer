@@ -321,6 +321,46 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Memory.UserMemoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Category");
+
+                    b.ToTable("user_memory_entries", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_user_memory_entries_category", "\"Category\" IN ('Health', 'Equipment', 'Availability', 'Experience', 'ExercisePreference', 'Sport', 'Nutrition', 'Supplements', 'Goal', 'Observation', 'Other')");
+
+                            t.HasCheckConstraint("CK_user_memory_entries_text", "length(trim(\"Text\")) > 0 AND length(\"Text\") <= 300");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Nutrition.NutritionDay", b =>
                 {
                     b.Property<Guid>("Id")
@@ -23846,6 +23886,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.Integrations.StravaExport", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Memory.UserMemoryEntry", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

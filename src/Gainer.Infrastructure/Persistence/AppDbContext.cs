@@ -3,6 +3,7 @@ using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Coach;
+using Gainer.Core.Memory;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Training;
@@ -84,6 +85,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Notes the user confirmed for the coach.</summary>
     public DbSet<CoachMemory> CoachMemories => Set<CoachMemory>();
 
+    /// <summary>Facts about the user that connected assistants keep with the user's consent.</summary>
+    public DbSet<UserMemoryEntry> UserMemoryEntries => Set<UserMemoryEntry>();
+
     public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
 
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
@@ -140,6 +144,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureCoach(builder);
+        ConfigureMemory(builder);
         ApplyStorageConventions(builder.Model);
         ApplyUserQueryFilters(builder);
     }
@@ -162,6 +167,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             memory.Property(item => item.Category).HasConversion<string>().HasMaxLength(16);
             memory.Property(item => item.Text).HasMaxLength(CoachMemoryRules.MaxTextLength).IsRequired();
             memory.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            memory.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureMemory(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserMemoryEntry>(memory =>
+        {
+            memory.ToTable("user_memory_entries", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_user_memory_entries_category",
+                    "\"Category\" IN ('Health', 'Equipment', 'Availability', 'Experience', 'ExercisePreference', 'Sport', 'Nutrition', 'Supplements', 'Goal', 'Observation', 'Other')");
+                table.HasCheckConstraint(
+                    "CK_user_memory_entries_text",
+                    $"length(trim(\"Text\")) > 0 AND length(\"Text\") <= {UserMemoryRules.MaxTextLength}");
+            });
+            memory.HasKey(item => item.Id);
+            memory.Property(item => item.Id).ValueGeneratedNever();
+            memory.Property(item => item.Category).HasConversion<string>().HasMaxLength(24);
+            memory.Property(item => item.Text).HasMaxLength(UserMemoryRules.MaxTextLength).IsRequired();
+            memory.HasIndex(item => new { item.UserId, item.Category });
             memory.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(item => item.UserId)

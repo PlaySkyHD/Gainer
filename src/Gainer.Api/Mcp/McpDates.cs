@@ -10,6 +10,10 @@ internal static class McpDates
 
     public static DateOnly Today(TimeProvider timeProvider) => timeProvider.Today(TimeZone);
 
+    /// <summary>The local day of a UTC instant.</summary>
+    public static DateOnly LocalDate(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone));
+
     /// <summary>
     /// Resolves an optional range: without <paramref name="through"/> it ends today, without
     /// <paramref name="from"/> it spans <paramref name="defaultDays"/> days. Longer ranges than

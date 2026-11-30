@@ -28,7 +28,8 @@ public sealed partial class ConnectorFlowTests
         "log_water", "save_check_in", "set_body_goal", "update_strava_settings",
         "save_training_plan", "archive_training_plan", "reorder_training_plans", "save_training_schedule",
         "reschedule_workout", "shift_training_schedule", "delete_training_schedule", "log_workout", "update_workout",
-        "delete_workout", "save_exercise", "archive_exercise", "merge_exercises",
+        "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "save_user_memory",
+        "delete_user_memory",
     ];
 
     private static readonly string[] AppendingTools =
