@@ -80,7 +80,7 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
             next is null ? null : Training(next));
     }
 
-    private static ScheduleRhythmResult Rhythm(TrainingScheduleProjection projection, ScheduleProjectionInput schedule) => new(
+    internal static ScheduleRhythmResult Rhythm(TrainingScheduleProjection projection, ScheduleProjectionInput schedule) => new(
         schedule.Mode,
         schedule.Mode == TrainingScheduleMode.Cycle ? schedule.AnchorDate : null,
         schedule.ValidFrom,
@@ -93,7 +93,7 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
                 planId is not null && !projection.IsActivePlan(planId)))
             .ToList());
 
-    private static ScheduleDayResult Day(TrainingScheduleProjection projection, ScheduleDay day) => new(
+    internal static ScheduleDayResult Day(TrainingScheduleProjection projection, ScheduleDay day) => new(
         day.Date,
         day.BaseKind,
         day.SlotIndex,

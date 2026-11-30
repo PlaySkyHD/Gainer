@@ -3,8 +3,10 @@
 /// Trainingsoperationen verlangen Version 3, die Wassermenge Version 4,
 /// eigene Übungen ohne Kategorien Version 5. Version 6 heißt: Die App führt
 /// fremde Änderungen (z. B. vom Assistenten) mit ihren wartenden Änderungen
-/// zusammen; erst dann schreibt der Server selbst. Ältere Versionen beantwortet
-/// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
+/// zusammen; erst dann schreibt der Server selbst. Version 7 führt auch
+/// Trainingspläne, den Rhythmus, Trainings und eigene Übungen zusammen; erst
+/// dann schreibt der Server diese Typen. Ältere Versionen beantwortet der
+/// Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 6;
+const nativeSyncProtocolVersion = 7;

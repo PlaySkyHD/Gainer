@@ -1,3 +1,4 @@
+using Gainer.Core.Insights;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,26 @@ public sealed class ExerciseCatalogQueries(AppDbContext context, IUserContext us
             .Where(item => item.OwnerUserId == null || item.OwnerUserId == userId)
             .Where(item => includeArchived || !item.IsArchived), cancellationToken);
         return items.SingleOrDefault();
+    }
+
+    public async Task<IReadOnlyList<ExerciseLookup>> LookupAsync(
+        IReadOnlyList<ExerciseSelector> selectors,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selectors);
+        if (selectors.Count == 0) return [];
+        Guid userId = userContext.UserId
+            ?? throw new InvalidOperationException("An authenticated user is required.");
+        // Exercises are not user-owned rows: only the base catalog and the user's own ones are visible.
+        List<CatalogExerciseInput> items = await context.Exercises.AsNoTracking()
+            .Where(item => item.OwnerUserId == null || item.OwnerUserId == userId)
+            .OrderBy(item => item.Id)
+            .Select(item => new CatalogExerciseInput(
+                item.Id, item.Name, item.ExerciseType, item.Equipment, item.OwnerUserId != null, item.IsArchived,
+                item.PrimaryMuscles, item.SecondaryMuscles))
+            .ToListAsync(cancellationToken);
+        ExerciseCatalogIndex catalog = ExerciseCatalogIndex.Of(items);
+        return selectors.Select(selector => ExerciseNameResolver.Resolve(catalog, selector)).ToList();
     }
 
     private static Task<List<ExerciseCatalogItem>> Project(IQueryable<Exercise> query, CancellationToken cancellationToken) =>

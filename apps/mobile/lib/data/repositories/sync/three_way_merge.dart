@@ -1,6 +1,11 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/training_plan_model.dart';
+import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_model.dart';
+import '../../../domain/models/training/workout_validation.dart';
 
 /// Drei-Wege-Merge der JSON-Stände eines Aggregats (Spec `offline-sync`,
 /// „Fremde Änderungen zusammenführen“). Basis ist der zuletzt gezogene
@@ -11,13 +16,21 @@ import '../../../domain/models/nutrition/water_intake.dart';
 /// - Felder: Was nur eine Seite gegenüber der Basis geändert hat, gilt; haben
 ///   beide denselben Wert gesetzt, gilt er; Maps werden rekursiv
 ///   zusammengeführt; sonst Konflikt.
-/// - Listen mit ID (Ernährungseinträge, Gerichtskomponenten, Zielphasen):
+/// - Listen mit ID (Ernährungseinträge, Gerichtskomponenten, Zielphasen,
+///   Planeinträge `entryId`, Übungen eines Trainings `workoutExerciseId`):
 ///   je ID wie ein Feld; neue Elemente beider Seiten bleiben; gelöscht gegen
 ///   unverändert entfällt, gelöscht gegen geändert ist ein Konflikt. Die
 ///   Reihenfolge folgt dem eigenen Stand, neue fremde Elemente folgen ihrem
 ///   Vorgänger im fremden Stand oder stehen am Ende. `position` zählt nicht
 ///   als Änderung, sondern wird danach je Gruppe neu nummeriert (ab 0).
-/// - Listen ohne ID-Regel gelten als ein Wert.
+/// - Listen ohne ID-Regel gelten als ein Wert, auch innerhalb eines
+///   Elements: Die Sätze einer Übung im Training sind ein Wert, ebenso Slots,
+///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
+///   Ersetzt nur eine Seite den Rhythmus und ändert die andere Verschiebungen
+///   oder Ausnahmen, ist es ein Konflikt.
+/// - Archivieren (Plan, eigene Übung, Gericht) sendet nur ID und Basis:
+///   Archiviert die fremde Seite, während eigene Änderungen warten, ist es
+///   ein Konflikt.
 /// - Metadaten und abgeleitete Felder (`version`, `createdAtUtc`,
 ///   `updatedAtUtc`, `totals`) vergleicht der Merge nicht; Zeitstempel kommen
 ///   vom fremden Stand, Summen rechnet das Domänenmodell neu.
@@ -52,9 +65,30 @@ Map<String, Object?>? threeWayMerge({
   }
 }
 
+/// True, wenn [merged] fachlich dem fremden Stand [theirs] entspricht:
+/// gleiche Felder und Listen nach der Normalisierung, ohne Metadaten, Summen
+/// und Positionen. Dann bleibt nach dem Merge nichts zu senden. Wirft nie.
+bool matchesForeignState({
+  required Object? merged,
+  required Object? theirs,
+  required String aggregateType,
+}) {
+  final spec = _specs[aggregateType];
+  if (spec == null || merged is! Map || theirs is! Map) return false;
+  try {
+    return _same(
+      _prepare(spec, _clone(merged) as Map<String, dynamic>),
+      _prepare(spec, _clone(theirs) as Map<String, dynamic>),
+    );
+  } on Object {
+    return false;
+  }
+}
+
 /// True, wenn [threeWayMerge] Stände dieses Aggregattyps zusammenführen kann.
 /// Nur Typen, deren JSON-Form geprüft ist; Körperziele (Body mit erwartetem
-/// aktivem Ziel) und Trainingstypen (schreibt der Server noch nicht) fehlen.
+/// aktivem Ziel) und Cardio (schreibt der Server nicht) fehlen. Trainingstypen
+/// gehören ab Sync-Protokoll 7 dazu.
 bool supportsThreeWayMerge(String aggregateType) =>
     _specs.containsKey(aggregateType);
 
@@ -172,7 +206,88 @@ final Map<String, _MergeSpec> _specs = {
     normalize: _normalizedWaterDay,
     counters: {'amountMl'},
   ),
+  'training-plan': const _MergeSpec(
+    normalize: _normalizedPlan,
+    lists: {'entries': _ListRule(idKey: 'entryId')},
+    guard: _keepsLocalChangesOnArchive,
+  ),
+  'training-schedule': const _MergeSpec(
+    normalize: _normalizedSchedule,
+    guard: _keepsRhythmAndDayChangesApart,
+  ),
+  'workout': const _MergeSpec(
+    normalize: _normalizedWorkout,
+    lists: {'exercises': _ListRule(idKey: 'workoutExerciseId')},
+  ),
+  'custom-exercise': const _MergeSpec(
+    normalize: _normalizedExercise,
+    guard: _keepsLocalChangesOnArchive,
+  ),
 };
+
+Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
+  final plan = TrainingPlanModel.fromJson(json);
+  validateTrainingPlan(plan);
+  return plan.toJson();
+}
+
+Map<String, Object?> _normalizedSchedule(Map<String, dynamic> json) =>
+    TrainingSchedule.fromJson(json).toJson();
+
+Map<String, Object?> _normalizedWorkout(Map<String, dynamic> json) {
+  final workout = Workout.fromJson(json);
+  validateWorkout(workout);
+  return workout.toJson();
+}
+
+Map<String, Object?> _normalizedExercise(Map<String, dynamic> json) {
+  final exercise = CatalogExercise.fromJson(json);
+  validateCatalogExercise(exercise);
+  return exercise.toJson();
+}
+
+/// Ein neuer Rhythmus verwirft Verschiebungen und Ausnahmen: Modus oder Slots
+/// ändern sich, oder Anker oder Gültig-ab ändern sich und Verschiebungen und
+/// Ausnahmen sind danach leer (gleiche Slots mit anderem Startslot). Hat nur
+/// eine Seite den Rhythmus ersetzt und die andere verschoben oder ein
+/// Training verlegt, passte das Zusammengeführte zu keinem der beiden
+/// Stände: ein Konflikt. Das Verdichten alter Stände verschiebt Anker und
+/// Gültig-ab auch, behält aber die jüngeren Verschiebungen und Ausnahmen.
+bool _keepsRhythmAndDayChangesApart(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) {
+  bool changed(Map<String, dynamic> side, String key) =>
+      !_same(side[key], base[key]);
+  bool days(Map<String, dynamic> side) =>
+      changed(side, 'shifts') || changed(side, 'exceptions');
+  bool cleared(Map<String, dynamic> side) =>
+      _isEmptyList(side['shifts']) && _isEmptyList(side['exceptions']);
+  bool rhythm(Map<String, dynamic> side) =>
+      changed(side, 'mode') ||
+      changed(side, 'slots') ||
+      ((changed(side, 'anchorDate') || changed(side, 'validFrom')) &&
+          cleared(side));
+  final oursRhythm = rhythm(ours);
+  // Beide oder keine Seite mit neuem Rhythmus: Die Felder entscheiden.
+  if (oursRhythm == rhythm(theirs)) return true;
+  return oursRhythm ? !days(theirs) : !days(ours);
+}
+
+bool _isEmptyList(Object? value) => value is List && value.isEmpty;
+
+/// Archivieren sendet nur ID und Basis: Lokale Änderungen an einem auf dem
+/// Server archivierten Plan oder einer archivierten Übung gingen sonst still
+/// verloren. Hat die eigene Seite ebenfalls archiviert, ist nichts verloren.
+bool _keepsLocalChangesOnArchive(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) =>
+    base['isArchived'] == true ||
+    theirs['isArchived'] != true ||
+    ours['isArchived'] == true;
 
 Map<String, Object?> _normalizedWaterDay(Map<String, dynamic> json) {
   final localDate = json['localDate'];
