@@ -65,8 +65,15 @@ internal static class EnergyInputNormalization
         ("goal", input.Goal is null),
         ("rate", input.Goal is EnergyGoal.Lose or EnergyGoal.Gain && input.Rate is null));
 
-    // The comparisons are negated so that NaN counts as invalid.
+    // The comparisons are negated so that NaN counts as invalid. Enum values only count where the mode or goal uses
+    // them, like the missing-value checks.
     private static string[] InvalidFields(EnergyCalculatorInput input) => Matching(
+        ("sex", IsUndefined(input.Sex)),
+        ("mode", IsUndefined(input.Mode)),
+        ("palLevel", input.Mode == EnergyMode.Quick && IsUndefined(input.PalLevel)),
+        ("dailyActivityLevel", input.Mode == EnergyMode.Detailed && IsUndefined(input.DailyActivityLevel)),
+        ("goal", IsUndefined(input.Goal)),
+        ("rate", input.Goal is EnergyGoal.Lose or EnergyGoal.Gain && IsUndefined(input.Rate)),
         ("birthDate", input.BirthDate > input.OnDate),
         ("heightCm", !(input.HeightCm is >= MinHeightCm and <= MaxHeightCm)),
         ("weightKg", !(input.WeightKg is > 0 and <= MaxWeightKg)),
@@ -75,12 +82,21 @@ internal static class EnergyInputNormalization
         ("sessions", input.Mode == EnergyMode.Detailed && !AreValid(input.Sessions)),
         ("proteinGPerKg", !(input.ProteinGPerKg is >= 1.6 and <= 2.2)));
 
-    /// <summary>Sessions without a frequency count towards the maximum and must be valid too.</summary>
-    private static bool AreValid(IReadOnlyList<EnergySession> sessions) =>
-        sessions.Count <= MaxSessions && sessions.All(IsValid);
+    private static bool IsUndefined<TEnum>(TEnum? value)
+        where TEnum : struct, Enum => value is { } defined && !Enum.IsDefined(defined);
+
+    /// <summary>
+    /// Sessions without a frequency count towards the maximum and must be valid too. A JSON caller can send a null
+    /// list, null entries or a session without a kind; all of them are invalid, not a crash.
+    /// </summary>
+    private static bool AreValid(IReadOnlyList<EnergySession?>? sessions) =>
+        sessions is not null
+        && sessions.Count <= MaxSessions
+        && sessions.All(session => session is not null && IsValid(session));
 
     private static bool IsValid(EnergySession session) =>
-        EnergyActivityKinds.Met.ContainsKey(session.Kind)
+        session.Kind is not null
+        && EnergyActivityKinds.Met.ContainsKey(session.Kind)
         && Enum.IsDefined(session.Intensity)
         && session.PerWeek is >= 0 and <= MaxPerWeek
         && HasAtMostTwoDecimals(session.PerWeek)

@@ -199,6 +199,60 @@ public sealed class EnergyCalculatorTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(
             () => EnergyActivityKinds.Met[EnergyActivityKinds.Running].For((EnergyIntensity)42));
 
+    [TestMethod]
+    public void NullSessionsAreInvalidNotACrash()
+    {
+        // A JSON caller (MCP) can send a null list, a null entry or a session without a kind.
+        EnergyCalculatorInput detailed = DetailedInput(Strength(1));
+        EnergyCalculatorInput[] inputs =
+        [
+            detailed with { Sessions = null! },
+            detailed with { Sessions = [null!] },
+            DetailedInput(Strength(1) with { Kind = null! }),
+        ];
+
+        foreach (EnergyCalculatorInput input in inputs)
+        {
+            EnergyCalculationException exception =
+                Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input));
+
+            Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+            Assert.AreSequenceEqual(SessionsField, exception.Fields.ToArray());
+        }
+    }
+
+    [TestMethod]
+    public void UndefinedEnumValuesAreInvalid()
+    {
+        (EnergyCalculatorInput Input, string Field)[] cases =
+        [
+            (ValidInput() with { Sex = (EnergySex)7 }, "sex"),
+            (ValidInput() with { Mode = (EnergyMode)7 }, "mode"),
+            (ValidInput() with { PalLevel = (EnergyPalLevel)7 }, "palLevel"),
+            (DetailedInput(Strength(1)) with { DailyActivityLevel = (EnergyDailyActivityLevel)7 }, "dailyActivityLevel"),
+            (ValidInput() with { Goal = (EnergyGoal)7 }, "goal"),
+            (ValidInput() with { Goal = EnergyGoal.Gain, Rate = (EnergyRate)7 }, "rate"),
+        ];
+
+        foreach ((EnergyCalculatorInput input, string field) in cases)
+        {
+            EnergyCalculationException exception =
+                Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input));
+
+            Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+            Assert.AreSequenceEqual(new[] { field }, exception.Fields.ToArray());
+        }
+    }
+
+    [TestMethod]
+    public void UnusedUndefinedEnumValuesAreIgnored()
+    {
+        // Like missing values, a value the mode or goal does not use is not checked.
+        EnergyDerivation derivation = EnergyCalculator.Calculate(ValidInput() with { Rate = (EnergyRate)7 });
+
+        Assert.IsNull(derivation.Inputs.Rate);
+    }
+
     private static EnergyCalculatorInput ValidInput() => new()
     {
         Sex = EnergySex.Male,
