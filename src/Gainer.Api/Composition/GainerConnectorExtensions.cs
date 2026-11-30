@@ -70,6 +70,10 @@ public static class GainerConnectorExtensions
             .WithTools<GainerNutritionWriteTools>(ToolJson)
             .WithTools<GainerNutritionLibraryWriteTools>(ToolJson)
             .WithTools<GainerBodyWriteTools>(ToolJson)
+            .WithTools<GainerTrainingPlanWriteTools>(ToolJson)
+            .WithTools<GainerScheduleWriteTools>(ToolJson)
+            .WithTools<GainerWorkoutWriteTools>(ToolJson)
+            .WithTools<GainerExerciseWriteTools>(ToolJson)
             .WithRequestFilters(filters =>
             {
                 // Tokens without the owner's write permission neither see nor call tools that write.

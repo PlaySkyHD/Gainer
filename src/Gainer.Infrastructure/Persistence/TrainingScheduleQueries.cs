@@ -2,6 +2,7 @@ using System.Data;
 using Gainer.Core.Insights;
 using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Gainer.Infrastructure.Persistence;
 
@@ -21,7 +22,10 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
         ArgumentNullException.ThrowIfNull(timeZone);
         DateTime fromUtc = LocalDays.StartOfDayUtc(from, timeZone);
         DateTime beforeUtc = through == DateOnly.MaxValue ? DateTime.MaxValue : LocalDays.StartOfDayUtc(through.AddDays(1), timeZone);
-        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        // A connector write already holds a serializable transaction; reads join it and see the locked state.
+        await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+            : null;
         ScheduleProjectionInput? schedule = await ScheduleAsync(cancellationToken);
         List<SchedulePlanInput> plans = await context.TrainingPlans.AsNoTracking()
             .OrderBy(item => item.SortOrder)
@@ -35,8 +39,46 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
             .ThenBy(item => item.Id)
             .Select(item => new ScheduleWorkoutInput(item.Id, item.StartedAtUtc, item.EndedAtUtc, item.DeletedAtUtc, item.SourcePlanId))
             .ToListAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return new TrainingScheduleProjection(schedule, plans, workouts, today, timeZone);
+    }
+
+    public async Task<StoredTrainingSchedule?> GetStoredAsync(CancellationToken cancellationToken = default)
+    {
+        // The live rhythm first; a tombstone only when none lives.
+        TrainingSchedule? schedule = await context.TrainingSchedules.AsNoTracking()
+            .OrderBy(item => item.DeletedAtUtc != null)
+            .ThenByDescending(item => item.UpdatedAtUtc)
+            .ThenBy(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (schedule is null) return null;
+        TrainingScheduleSlotValues[] slots = await context.TrainingScheduleSlots.AsNoTracking()
+            .Where(item => item.ScheduleId == schedule.Id)
+            .OrderBy(item => item.Position)
+            .Select(item => new TrainingScheduleSlotValues(item.PlanId))
+            .ToArrayAsync(cancellationToken);
+        TrainingScheduleShiftValues[] shifts = await context.TrainingScheduleShifts.AsNoTracking()
+            .Where(item => item.ScheduleId == schedule.Id)
+            .OrderBy(item => item.Position)
+            .Select(item => new TrainingScheduleShiftValues(item.FromDate, item.Days))
+            .ToArrayAsync(cancellationToken);
+        TrainingScheduleExceptionValues[] exceptions = await context.TrainingScheduleExceptions.AsNoTracking()
+            .Where(item => item.ScheduleId == schedule.Id)
+            .OrderBy(item => item.Position)
+            .Select(item => new TrainingScheduleExceptionValues(item.Date, item.PlanId, item.MovedToDate))
+            .ToArrayAsync(cancellationToken);
+        return new StoredTrainingSchedule(
+            new TrainingScheduleSnapshot(
+                schedule.Id,
+                TrainingScheduleModes.ToWireValue(schedule.Mode),
+                schedule.AnchorDate,
+                schedule.ValidFrom,
+                slots,
+                shifts,
+                exceptions,
+                schedule.UpdatedAtUtc,
+                schedule.Version),
+            schedule.DeletedAtUtc is not null);
     }
 
     private async Task<ScheduleProjectionInput?> ScheduleAsync(CancellationToken cancellationToken)

@@ -114,7 +114,9 @@ public sealed class GainerMcpTools(
     /// <summary>One workout with exercises and sets.</summary>
     [McpServerTool(Name = "get_workout", Title = "Training", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("One workout with its exercises and sets (set type, weight in kg, repetitions, reps in reserve).")]
+    [Description("One workout with its exercises and sets (set type, weight in kg, repetitions, reps in reserve), the " +
+        "superset ID shared by exercises trained together and the WorkoutExerciseId that update_workout keeps. " +
+        "EndedAtUtc is null while the phone records the workout.")]
     public async Task<WorkoutResult> GetWorkout(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -125,7 +127,12 @@ public sealed class GainerMcpTools(
             throw new McpException("The workout was not found.");
         }
 
-        return new WorkoutResult(
+        return Workout(workout);
+    }
+
+    /// <summary>A workout as get_workout returns it.</summary>
+    internal static WorkoutResult Workout(WorkoutSnapshot workout) =>
+        new(
             workout.WorkoutId,
             workout.Title,
             workout.Notes,
@@ -139,9 +146,10 @@ public sealed class GainerMcpTools(
                     exercise.Notes,
                     exercise.Sets
                         .Select(set => new WorkoutSetResult(set.SetType, set.WeightKg, set.Repetitions, set.Rir, set.Notes))
-                        .ToList()))
+                        .ToList(),
+                    exercise.WorkoutExerciseId,
+                    exercise.SupersetId))
                 .ToList());
-    }
 
     /// <summary>Exercises of the catalog and the user's own ones.</summary>
     [McpServerTool(Name = "search_exercises", Title = "Übungen suchen", ReadOnly = true, Idempotent = true,
@@ -305,7 +313,9 @@ public sealed record WorkoutExerciseResult(
     string Name,
     string Type,
     string? Notes,
-    IReadOnlyList<WorkoutSetResult> Sets);
+    IReadOnlyList<WorkoutSetResult> Sets,
+    Guid? WorkoutExerciseId = null,
+    Guid? SupersetId = null);
 
 public sealed record WorkoutSetResult(string SetType, decimal? WeightKg, int? Repetitions, decimal? RepsInReserve, string? Notes);
 

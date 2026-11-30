@@ -1,6 +1,11 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/training_plan_model.dart';
+import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_model.dart';
+import '../../../domain/models/training/workout_validation.dart';
 
 /// Drei-Wege-Merge der JSON-Stände eines Aggregats (Spec `offline-sync`,
 /// „Fremde Änderungen zusammenführen“). Basis ist der zuletzt gezogene
@@ -11,13 +16,19 @@ import '../../../domain/models/nutrition/water_intake.dart';
 /// - Felder: Was nur eine Seite gegenüber der Basis geändert hat, gilt; haben
 ///   beide denselben Wert gesetzt, gilt er; Maps werden rekursiv
 ///   zusammengeführt; sonst Konflikt.
-/// - Listen mit ID (Ernährungseinträge, Gerichtskomponenten, Zielphasen):
+/// - Listen mit ID (Ernährungseinträge, Gerichtskomponenten, Zielphasen,
+///   Planeinträge `entryId`, Übungen eines Trainings `workoutExerciseId`):
 ///   je ID wie ein Feld; neue Elemente beider Seiten bleiben; gelöscht gegen
 ///   unverändert entfällt, gelöscht gegen geändert ist ein Konflikt. Die
 ///   Reihenfolge folgt dem eigenen Stand, neue fremde Elemente folgen ihrem
 ///   Vorgänger im fremden Stand oder stehen am Ende. `position` zählt nicht
 ///   als Änderung, sondern wird danach je Gruppe neu nummeriert (ab 0).
-/// - Listen ohne ID-Regel gelten als ein Wert.
+/// - Listen ohne ID-Regel gelten als ein Wert, auch innerhalb eines
+///   Elements: Die Sätze einer Übung im Training sind ein Wert, ebenso Slots,
+///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
+/// - Archivieren (Plan, eigene Übung, Gericht) sendet nur ID und Basis:
+///   Archiviert die fremde Seite, während eigene Änderungen warten, ist es
+///   ein Konflikt.
 /// - Metadaten und abgeleitete Felder (`version`, `createdAtUtc`,
 ///   `updatedAtUtc`, `totals`) vergleicht der Merge nicht; Zeitstempel kommen
 ///   vom fremden Stand, Summen rechnet das Domänenmodell neu.
@@ -54,7 +65,8 @@ Map<String, Object?>? threeWayMerge({
 
 /// True, wenn [threeWayMerge] Stände dieses Aggregattyps zusammenführen kann.
 /// Nur Typen, deren JSON-Form geprüft ist; Körperziele (Body mit erwartetem
-/// aktivem Ziel) und Trainingstypen (schreibt der Server noch nicht) fehlen.
+/// aktivem Ziel) und Cardio (schreibt der Server nicht) fehlen. Trainingstypen
+/// gehören ab Sync-Protokoll 7 dazu.
 bool supportsThreeWayMerge(String aggregateType) =>
     _specs.containsKey(aggregateType);
 
@@ -172,7 +184,51 @@ final Map<String, _MergeSpec> _specs = {
     normalize: _normalizedWaterDay,
     counters: {'amountMl'},
   ),
+  'training-plan': const _MergeSpec(
+    normalize: _normalizedPlan,
+    lists: {'entries': _ListRule(idKey: 'entryId')},
+    guard: _keepsLocalChangesOnArchive,
+  ),
+  'training-schedule': const _MergeSpec(normalize: _normalizedSchedule),
+  'workout': const _MergeSpec(
+    normalize: _normalizedWorkout,
+    lists: {'exercises': _ListRule(idKey: 'workoutExerciseId')},
+  ),
+  'custom-exercise': const _MergeSpec(
+    normalize: _normalizedExercise,
+    guard: _keepsLocalChangesOnArchive,
+  ),
 };
+
+Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
+  final plan = TrainingPlanModel.fromJson(json);
+  validateTrainingPlan(plan);
+  return plan.toJson();
+}
+
+Map<String, Object?> _normalizedSchedule(Map<String, dynamic> json) =>
+    TrainingSchedule.fromJson(json).toJson();
+
+Map<String, Object?> _normalizedWorkout(Map<String, dynamic> json) {
+  final workout = Workout.fromJson(json);
+  validateWorkout(workout);
+  return workout.toJson();
+}
+
+Map<String, Object?> _normalizedExercise(Map<String, dynamic> json) {
+  final exercise = CatalogExercise.fromJson(json);
+  validateCatalogExercise(exercise);
+  return exercise.toJson();
+}
+
+/// Archivieren sendet nur ID und Basis: Lokale Änderungen an einem auf dem
+/// Server archivierten Plan oder einer archivierten Übung gingen sonst still
+/// verloren.
+bool _keepsLocalChangesOnArchive(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) => base['isArchived'] == true || theirs['isArchived'] != true;
 
 Map<String, Object?> _normalizedWaterDay(Map<String, dynamic> json) {
   final localDate = json['localDate'];

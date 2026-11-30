@@ -11,11 +11,12 @@ namespace Gainer.Infrastructure.Persistence;
 
 /// <summary>
 /// Server-side writes of a connected assistant. Same path as <see cref="ExerciseMuscleCorrector" />: the user's sync
-/// state is locked first (the lock order of a sync push), a running handover and an active writer below sync protocol 6
-/// are refused, the handlers run with a change collector, and the changes land in one change-feed batch without an
-/// origin mutation. Devices pull that batch as a foreign change and merge it into their waiting changes.
+/// state is locked first (the lock order of a sync push), a running handover and an active writer below the sync protocol
+/// that merges the written types (6, training types 7) are refused, the handlers run with a change collector, and the
+/// changes land in one change-feed batch without an origin mutation. Devices pull that batch as a foreign change and
+/// merge it into their waiting changes. Workouts the phone is recording (without end) are never touched.
 /// </summary>
-public sealed class ConnectorWriter(
+public sealed partial class ConnectorWriter(
     AppDbContext context,
     IUserContext userContext,
     TimeProvider timeProvider) : IConnectorWriter
@@ -26,10 +27,17 @@ public sealed class ConnectorWriter(
     /// <summary>Attempts of one write; each further attempt follows a parallel push that took the revision first.</summary>
     private const int MaximumAttempts = 3;
 
+    public Task<T> WriteAsync<T>(
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(ForeignMergeProtocol, write, cancellationToken);
+
     public async Task<T> WriteAsync<T>(
+        int minimumProtocol,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumProtocol, ForeignMergeProtocol);
         ArgumentNullException.ThrowIfNull(write);
         Guid userId = userContext.UserId
             ?? throw new UnauthorizedAccessException("An authenticated user is required.");
@@ -37,7 +45,7 @@ public sealed class ConnectorWriter(
         {
             try
             {
-                return await RunAsync(userId, write, cancellationToken);
+                return await RunAsync(userId, minimumProtocol, write, cancellationToken);
             }
             catch (Exception exception) when (context.IsConcurrentChangeFeedWrite(exception))
             {
@@ -54,6 +62,7 @@ public sealed class ConnectorWriter(
 
     private async Task<T> RunAsync<T>(
         Guid userId,
+        int minimumProtocol,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken)
     {
@@ -76,7 +85,7 @@ public sealed class ConnectorWriter(
                 "The user is moving Gainer to another phone right now. Try again once the device change is finished.");
         }
 
-        await EnsureWriterMergesAsync(state, cancellationToken);
+        await EnsureWriterMergesAsync(state, minimumProtocol, cancellationToken);
         var collector = new ChangeCollector();
         T result = await write(new Session(context, userContext, timeProvider, collector), cancellationToken);
         if (collector.Changes.Count > 0)
@@ -89,8 +98,11 @@ public sealed class ConnectorWriter(
         return result;
     }
 
-    /// <summary>An app below protocol 6 cannot merge a foreign change into its waiting changes; it must update first.</summary>
-    private async Task EnsureWriterMergesAsync(UserSyncState state, CancellationToken cancellationToken)
+    /// <summary>
+    /// An app below <paramref name="minimumProtocol"/> cannot merge a foreign change of the written types into its
+    /// waiting changes; it must update first.
+    /// </summary>
+    private async Task EnsureWriterMergesAsync(UserSyncState state, int minimumProtocol, CancellationToken cancellationToken)
     {
         if (state.ActiveClientId is not { } activeClientId)
         {
@@ -101,7 +113,7 @@ public sealed class ConnectorWriter(
             .Where(item => item.Id == activeClientId)
             .Select(item => (int?)item.ProtocolVersion)
             .SingleOrDefaultAsync(cancellationToken);
-        if (protocol is < ForeignMergeProtocol)
+        if (protocol < minimumProtocol)
         {
             throw new ConnectorWriteException(
                 ConnectorWriteException.AppUpdateRequired,
@@ -111,13 +123,22 @@ public sealed class ConnectorWriter(
     }
 
     /// <summary>Handlers with the shared collector; metadata ids identify nothing outside this server-side write.</summary>
-    private sealed class Session(
+    private sealed partial class Session(
         AppDbContext context,
         IUserContext userContext,
         TimeProvider timeProvider,
         ChangeCollector collector) : IConnectorWriteSession
     {
         private static MutationMetadata Metadata() => MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1);
+
+        // The other part of this class (ConnectorWriter.Training.cs) reaches the constructor parameters through these.
+        private AppDbContext Context => context;
+
+        private IUserContext UserContext => userContext;
+
+        private TimeProvider Clock => timeProvider;
+
+        private ChangeCollector Collector => collector;
 
         public Task<NutritionDaySnapshot> SaveNutritionDayAsync(
             Guid nutritionDayId,

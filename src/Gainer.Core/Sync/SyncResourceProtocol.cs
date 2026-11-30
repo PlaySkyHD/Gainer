@@ -9,8 +9,8 @@ namespace Gainer.Core.Sync;
 /// </summary>
 /// <remarks>
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
-/// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>
-/// and <c>CurrentVersion</c>.
+/// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
+/// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -41,8 +41,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolSix = 6;
 
+    /// <summary>
+    /// The app also merges foreign changes of training plans, training schedules, workouts and own exercises. No
+    /// resource type needs it; connector writes of these types need an active writer on this version.
+    /// </summary>
+    public const int ProtocolSeven = 7;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolSix;
+    public const int CurrentVersion = ProtocolSeven;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {

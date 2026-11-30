@@ -536,7 +536,7 @@ void main() {
           base: {'title': 'A'},
           ours: {'title': 'B'},
           theirs: {'title': 'A', 'notes': 'x'},
-          aggregateType: 'workout',
+          aggregateType: 'cardio-session',
         ),
         isNull,
       );

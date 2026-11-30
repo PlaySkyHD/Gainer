@@ -8,9 +8,13 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/nutrition/water_intake_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
+import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
+import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 const _accountId = 'b1234567-1234-4234-8234-123456789abc';
 const _clientId = 'e1234567-1234-4234-8234-123456789abc';
@@ -57,6 +61,54 @@ Map<String, Object?> _serverDay(
   'version': version,
 };
 
+final _planId = _id(0xc00);
+const _bench = '00000000-0000-4000-8000-0000000000e1';
+
+/// Plan im Serverstand; Einträge mit ID und Arbeitssätzen.
+Map<String, Object?> _serverPlan(
+  String name,
+  List<(String, int)> entries,
+  int version,
+) => {
+  'planId': _planId,
+  'name': name,
+  'notes': null,
+  'previousValueSource': 'exercise',
+  'entries': [
+    for (final (id, workingSets) in entries)
+      {
+        'entryId': id,
+        'exerciseId': _bench,
+        'warmupSets': 0,
+        'workingSets': workingSets,
+        'notes': null,
+        'supersetId': null,
+      },
+  ],
+  'sortOrder': 0,
+  'isArchived': false,
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': '2026-11-30T0$version:00:00Z',
+  'version': version,
+};
+
+class _Catalog implements ExerciseCatalogProvider {
+  @override
+  bool get lastLoadWasStale => false;
+
+  @override
+  Future<BaseCatalog> loadBaseCatalog() async => const BaseCatalog(
+    exercises: [
+      CatalogExercise(
+        id: _bench,
+        name: 'Bankdrücken',
+        exerciseType: ExerciseKind.strength,
+        isBase: true,
+      ),
+    ],
+  );
+}
+
 /// Der Assistent schreibt am Server; das Telefon hat offline geändert. Der
 /// Server lehnt den Push mit `stale_base_version` ohne Version ab, weil die
 /// neuere Version fremd ist; der Pull führt beide Stände zusammen und der
@@ -70,6 +122,7 @@ void main() {
   late SyncRepository sync;
   late NutritionRepository nutrition;
   late WaterIntakeRepository water;
+  late TrainingLogRepository training;
 
   /// Jeder PUT, auch abgelehnte.
   late List<Map<String, dynamic>> pushes;
@@ -260,6 +313,12 @@ void main() {
     DateTime clock() => DateTime.utc(2026, 11, 30, 9);
     nutrition = NutritionRepository(store: store, ids: ids, clock: clock);
     water = WaterIntakeRepository(store: store, ids: ids, clock: clock);
+    training = TrainingLogRepository(
+      store: store,
+      catalog: _Catalog(),
+      ids: ids,
+      clock: clock,
+    );
   });
 
   tearDown(() async {
@@ -487,4 +546,63 @@ void main() {
       'Apfel',
     ]);
   });
+
+  test(
+    'Plan: fremde Einträge und eigener Name ohne Konflikt (Protokoll 7)',
+    () async {
+      final a = _id(0xc01);
+      final b = _id(0xc02);
+      final c = _id(0xc03);
+      acceptedResourceType = 'TrainingPlan';
+      acceptedSnapshot = (payload, version) {
+        final plan = payload['plan'] as Map;
+        return _serverPlan(plan['name'] as String, [
+          for (final entry in plan['entries'] as List)
+            ((entry as Map)['entryId'] as String, entry['workingSets'] as int),
+        ], version);
+      };
+      addBatch(
+        resourceType: 'TrainingPlan',
+        resourceId: _planId,
+        version: 3,
+        snapshot: _serverPlan('Push', [(a, 3), (b, 3)], 3),
+      );
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
+      // Offline: neuer Name auf Basis 3.
+      final plan = (await training.readPlan(_planId))!;
+      await training.updatePlan(plan.copyWith(name: 'Push A'));
+      // Der Assistent ändert Eintrag b und hängt c an (Version 4, fremd).
+      addBatch(
+        resourceType: 'TrainingPlan',
+        resourceId: _planId,
+        version: 4,
+        snapshot: _serverPlan('Push', [(a, 3), (b, 5), (c, 2)], 4),
+      );
+      staleRejections = 1;
+
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+      expect(pushes, hasLength(2));
+      final second = pushes.last['payload'] as Map;
+      expect(second['baseVersion'], 4);
+      final sent = second['plan'] as Map;
+      expect(sent['name'], 'Push A');
+      expect(
+        [
+          for (final entry in sent['entries'] as List)
+            ((entry as Map)['entryId'], entry['workingSets']),
+        ],
+        [(a, 3), (b, 5), (c, 2)],
+      );
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      final local = (await training.readPlan(_planId))!;
+      expect(local.name, 'Push A');
+      expect(local.entries.map((entry) => entry.workingSets), [3, 5, 2]);
+      expect(
+        (await store.readAggregate('training-plan', _planId))!.serverVersion,
+        5,
+      );
+    },
+  );
 }

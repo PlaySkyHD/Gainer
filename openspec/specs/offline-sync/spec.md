@@ -417,3 +417,27 @@ Protokoll 6 SHALL bedeuten, dass die App fremde Änderungen zusammenführt. Es k
 - **GIVEN** der Server kennt Protokoll 6
 - **WHEN** eine App mit Protokoll 5 sich registriert, zieht und sendet
 - **THEN** nimmt der Server sie wie bisher an
+
+### Requirement: Protokoll 7 führt Trainingstypen zusammen
+
+Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmus, Trainings und eigenen Übungen zusammenführen: Planeinträge und Übungen eines Trainings je ID. Die Sätze einer Übung sowie Slots, Verschiebungen und Ausnahmen des Rhythmus MUST je als ein Wert gelten. Archiviert die fremde Seite einen Plan oder eine Übung mit wartenden eigenen Änderungen, MUST es ein Konflikt sein. Apps mit Protokoll 5 und 6 MUST weiter synchronisieren.
+
+#### Scenario: Plan von beiden Seiten geändert
+- **GIVEN** das Telefon hat den Plan „Push“ (Version 3) offline in „Push A“ umbenannt, und der Assistent hat danach die Arbeitssätze eines Eintrags geändert und einen Eintrag angehängt (Version 4)
+- **WHEN** das Telefon synchronisiert
+- **THEN** heißt der Plan auf dem Server und in der App „Push A“, enthält die geänderten Sätze und den neuen Eintrag, und es bleibt kein Konflikt
+
+#### Scenario: Sätze derselben Übung
+- **GIVEN** das Telefon hat in einem beendeten Training die Wiederholungen eines Satzes korrigiert, der Assistent das Gewicht eines anderen Satzes derselben Übung
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint das Training in der Konfliktliste mit lokalem und Serverstand
+
+#### Scenario: Plan fremd archiviert
+- **GIVEN** das Telefon hat den Plan „Push“ offline umbenannt und der Assistent ihn archiviert
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint der Plan in der Konfliktliste, statt die Umbenennung still zu verwerfen
+
+#### Scenario: App mit Protokoll 6
+- **GIVEN** der Server kennt Protokoll 7
+- **WHEN** eine App mit Protokoll 6 sich registriert, zieht und sendet
+- **THEN** nimmt der Server sie wie bisher an
