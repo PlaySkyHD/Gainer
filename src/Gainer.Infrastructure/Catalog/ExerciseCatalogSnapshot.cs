@@ -63,4 +63,5 @@ internal sealed record ExerciseCatalogEntry(
     IReadOnlyList<string> SecondaryMuscles,
     decimal? BodyweightFactor,
     decimal? WeightFactor,
-    string? Description = null);
+    string? Description = null,
+    string? EnglishName = null);

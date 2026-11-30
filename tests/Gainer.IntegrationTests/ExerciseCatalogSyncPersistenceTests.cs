@@ -10,30 +10,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class ExerciseCatalogSyncPersistenceTests
 {
     public TestContext TestContext { get; set; } = null!;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture
-        ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task CustomExerciseWithTypeAndFactorsIsCreatedUpdatedAndReplacedAsAWhole()
     {
@@ -238,21 +219,24 @@ public sealed class ExerciseCatalogSyncPersistenceTests
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
         var controller = new Gainer.Api.Controllers.ExerciseCatalogController(new ExerciseCatalogQueries(context, new TestUserContext(owner)));
-        var result = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search(null, null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        // The base catalog has more than one page; search for the custom exercises by name.
+        var result = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search("Movement", null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
         var response = (Gainer.Contracts.Training.ExerciseCatalogResponse)result.Value!;
+        var basePage = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search(null, null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        var baseResponse = (Gainer.Contracts.Training.ExerciseCatalogResponse)basePage.Value!;
 
         Assert.DoesNotContain(item => item.Name == "Other Movement", response.Items);
         Gainer.Contracts.Training.ExerciseCatalogItemResponse mine = response.Items.Single(item => item.Name == "Owner Movement");
         Assert.AreEqual("assisted", mine.ExerciseType);
         Assert.AreEqual("Band", mine.Notes);
         Assert.AreEqual(0.5m, mine.BodyweightFactor);
-        Assert.Contains(item => !item.IsCustom && item.PrimaryMuscles.Count > 0, response.Items);
-        string json = JsonSerializer.Serialize(response, JsonOptions);
+        Assert.Contains(item => !item.IsCustom && item.PrimaryMuscles.Count > 0, baseResponse.Items);
+        string json = JsonSerializer.Serialize(baseResponse, JsonOptions);
         Assert.DoesNotContain("categor", json, StringComparison.OrdinalIgnoreCase);
 
         await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
         var otherController = new Gainer.Api.Controllers.ExerciseCatalogController(new ExerciseCatalogQueries(otherContext, new TestUserContext(other)));
-        var otherResult = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await otherController.Search(null, null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        var otherResult = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await otherController.Search("Movement", null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
         var otherResponse = (Gainer.Contracts.Training.ExerciseCatalogResponse)otherResult.Value!;
         Assert.DoesNotContain(item => item.Name == "Owner Movement", otherResponse.Items);
     }
@@ -300,11 +284,10 @@ public sealed class ExerciseCatalogSyncPersistenceTests
 
     private static async Task<(string ConnectionString, Guid FirstUser, Guid SecondUser)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         context.Users.AddRange(User(first), User(second));
         await context.SaveChangesAsync();
         return (connectionString, first, second);

@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte, Coach-Notizen und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -76,6 +76,13 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **THEN** enthält die Antwort Dauer, gezählte Sätze, Wiederholungen, Volumen, den besten Satz je Übung und den neuen Rekord
 - **AND** die Zähler „2. Training insgesamt“ und „2. in dieser Woche“ (Montag bis Sonntag, lokale Tage)
 - **AND** für ein Training von Nutzer B meldet das Tool, dass es nicht gefunden wurde
+
+#### Scenario: Englische Übungssuche
+- **GIVEN** die Basisübung „Kniebeugen (Langhantel)“ mit englischem Namen „Barbell Back Squat“
+- **WHEN** die verbundene App `search_exercises` mit „barbell back squats“ aufruft
+- **THEN** enthält die Antwort diese Übung mit ID und englischem Namen
+- **AND** jedes Suchwort muss im deutschen oder englischen Namen vorkommen, ein abschließendes „s“ bei Wörtern ab vier Zeichen ist optional
+- **AND** eigene Übungen anderer Nutzer bleiben ausgeschlossen
 
 #### Scenario: Übungsfilter
 - **GIVEN** Nutzer A hat eine eigene Übung ohne Muskeln, eine eigene Übung „Schrägbankdrücken“ mit Brust, Trizeps und vorderer Schulter als Hauptmuskeln und eine archivierte Übung
@@ -136,6 +143,13 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **GIVEN** ein Ziel mit Ruhetag-Ziel, ein Tag mit erledigtem Training, ein Ruhetag laut Rhythmus und ein Ruhetag, den Nutzer A als Trainingstag festgelegt hat
 - **WHEN** die verbundene App `get_nutrition_days` für diese Tage aufruft
 - **THEN** nennt jeder Tag die automatische Tagesart und das geltende Ziel: das Trainingstag-Ziel am Trainingstag und am festgelegten Tag, das Ruhetag-Ziel am Ruhetag laut Rhythmus
+
+#### Scenario: Berechnetes Ernährungsziel
+- **GIVEN** Nutzer A und Nutzer B haben je ein aus dem Bedarfsrechner übernommenes Ziel
+- **WHEN** die verbundene App von Nutzer A `get_nutrition_targets` aufruft
+- **THEN** enthält jede Version Herkunft (`Manual` oder `Calculated`), Rechner-Version, Begründung, Körperziel-ID und die Herleitung als JSON-Objekt
+- **AND** Ziel und Herleitung von Nutzer B fehlen
+- **AND** `set_nutrition_targets` speichert weiterhin nur manuelle Ziele
 
 ### Requirement: OAuth-Discovery
 

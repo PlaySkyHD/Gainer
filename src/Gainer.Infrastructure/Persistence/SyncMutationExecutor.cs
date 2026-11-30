@@ -359,7 +359,8 @@ public sealed class SyncMutationExecutor(
                     item.CarbohydratePercent,
                     item.FatPercent),
                 new NutritionTargetOptions(
-                    ParseTargetOrigin(item.Origin), item.AlgorithmVersion, item.Reason, item.SaltGrams, item.FiberGrams),
+                    ParseTargetOrigin(item.Origin), item.AlgorithmVersion, item.Reason, item.SaltGrams, item.FiberGrams,
+                    item.BodyGoalId, item.Derivation),
                 ToRestDayDraft(item.RestDay));
         }).ToArray();
 
@@ -640,7 +641,11 @@ public sealed class SyncMutationExecutor(
         string? Reason,
         decimal? SaltGrams = null,
         NutritionRestDayPayload? RestDay = null,
-        decimal? FiberGrams = null);
+        decimal? FiberGrams = null,
+        // Only for calculated targets; older apps omit them. Derivation may be any JSON value, the domain accepts only
+        // an object.
+        Guid? BodyGoalId = null,
+        JsonElement? Derivation = null);
     private sealed record NutritionRestDayPayload(
         string? InputMode,
         decimal Kilocalories,

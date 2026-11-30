@@ -16,7 +16,6 @@ import '../../features/calendar/calendar_screen.dart';
 import '../../features/cardio/cardio_feature.dart';
 import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
-import '../../features/coach/coach_screen.dart';
 import '../../features/licenses/licenses_screen.dart';
 import '../../features/nutrition/nutrition_screen.dart';
 import '../../features/strava/strava_screen.dart';
@@ -366,17 +365,6 @@ class _MoreScreen extends StatelessWidget {
         GainerGroupedSection(
           header: 'Weitere Bereiche',
           children: [
-            GainerListRow(
-              title: 'Coach',
-              leadingIcon: CupertinoIcons.chat_bubble_2,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) =>
-                      CoachScreen(viewModel: account.coachViewModel),
-                ),
-              ),
-            ),
             GainerListRow(
               title: 'Cardio',
               leadingIcon: CupertinoIcons.heart_circle,

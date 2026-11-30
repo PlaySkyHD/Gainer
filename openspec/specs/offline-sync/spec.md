@@ -5,22 +5,6 @@ Die App speichert Fachdaten offline-first pro Konto und synchronisiert sie über
 
 ## Requirements
 
-### Requirement: Offline verfügbare Kernreise
-
-Die Anwendung MUST nach einem erfolgreichen Online-Start die lokal vorhandenen Check-ins, Ziele, Übungen, Pläne, Rhythmus, laufenden Trainings, Vorwerte, Trainingshistorie, Cardio-Einheiten und Ernährungsdaten ohne Netzwerkverbindung lesbar machen und erlaubte Trackingänderungen offline annehmen. Online-Funktionen MUST offline eindeutig als nicht verfügbar gekennzeichnet werden.
-
-#### Scenario: Training ohne Verbindung
-
-- **GIVEN** die benötigten Nutzerdaten wurden zuvor lokal gespeichert
-- **WHEN** der Nutzer die App ohne Netzverbindung öffnet
-- **THEN** kann er die lokale Kernreise verwenden und sieht den Offline-Zustand
-
-#### Scenario: AI Coach offline öffnen
-
-- **GIVEN** das Gerät besitzt keine Netzverbindung
-- **WHEN** der Nutzer eine neue AI-Coach-Antwort anfordert
-- **THEN** wird die Anfrage nicht vorgetäuscht, sondern als online erforderliche Funktion mit Retry-Möglichkeit angezeigt
-
 ### Requirement: Atomare lokale Änderung mit Outbox
 
 Die Anwendung MUST jede synchronisierbare Fachänderung atomar gemeinsam mit einer stabilen, nutzergebundenen Mutation-ID in einer persistenten Outbox speichern, bevor sie in der UI als gespeichert bestätigt wird.
@@ -484,3 +468,19 @@ Das Ergebnis von „Jetzt synchronisieren“ SHALL in der Fußnote stehen, mit E
 - **GIVEN** die Textgröße ist auf das Doppelte gestellt und ein anderes Gerät schreibt
 - **WHEN** der Hinweis „Dieses iPhone lädt nichts hoch“ erscheint
 - **THEN** steht „Übernehmen“ unter dem Text und nichts läuft über
+
+### Requirement: Offline nutzbare Kernreise
+
+Die Anwendung MUST nach einem erfolgreichen Online-Start die lokal vorhandenen Check-ins, Ziele, Übungen, Pläne, Rhythmus, laufenden Trainings, Vorwerte, Trainingshistorie, Cardio-Einheiten und Ernährungsdaten ohne Netzwerkverbindung lesbar machen und erlaubte Trackingänderungen offline annehmen. Online-Funktionen MUST offline eindeutig als nicht verfügbar gekennzeichnet werden.
+
+#### Scenario: Training ohne Verbindung
+
+- **GIVEN** die benötigten Nutzerdaten wurden zuvor lokal gespeichert
+- **WHEN** der Nutzer die App ohne Netzverbindung öffnet
+- **THEN** kann er die lokale Kernreise verwenden und sieht den Offline-Zustand
+
+#### Scenario: KI-Schätzung offline öffnen
+
+- **GIVEN** das Gerät besitzt keine Netzverbindung
+- **WHEN** der Nutzer eine KI-Schätzung einer Mahlzeit anfordert
+- **THEN** wird die Anfrage nicht vorgetäuscht, sondern als online erforderliche Funktion mit Retry-Möglichkeit angezeigt

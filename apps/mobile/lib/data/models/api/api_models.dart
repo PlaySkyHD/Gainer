@@ -1,9 +1,5 @@
 import 'dart:convert';
 
-import 'coach_memory_api_models.dart';
-
-export 'coach_memory_api_models.dart';
-
 class ApiSession {
   const ApiSession({
     required this.userId,
@@ -51,6 +47,7 @@ class ApiExerciseCatalogItem {
     required this.isCustom,
     required this.version,
     required this.exerciseType,
+    this.englishName,
     this.description,
     this.targetMuscle,
     this.muscleGroup,
@@ -65,6 +62,7 @@ class ApiExerciseCatalogItem {
 
   final String id;
   final String name;
+  final String? englishName;
   final String? description;
   final String? targetMuscle;
   final String? muscleGroup;
@@ -83,6 +81,7 @@ class ApiExerciseCatalogItem {
       ApiExerciseCatalogItem(
         id: _requiredString(json, 'id'),
         name: _requiredString(json, 'name'),
+        englishName: json['englishName'] as String?,
         description: json['description'] as String?,
         targetMuscle: json['targetMuscle'] as String?,
         muscleGroup: json['muscleGroup'] as String?,
@@ -861,44 +860,6 @@ class ApiTrainingInsights {
       );
 }
 
-class ApiCoachResponse {
-  const ApiCoachResponse({
-    required this.summary,
-    required this.observations,
-    required this.dataGaps,
-    required this.suggestions,
-    required this.asOfRevision,
-    this.memorySuggestions = const [],
-  });
-  final String summary;
-  final List<String> observations, dataGaps, suggestions;
-  final int asOfRevision;
-
-  /// Notizen, die der Coach zum Merken vorschlägt.
-  final List<ApiCoachMemorySuggestion> memorySuggestions;
-  factory ApiCoachResponse.fromJson(Map<String, dynamic> json) {
-    final observations = json['observations'];
-    if (observations is! List ||
-        observations.any(
-          (item) => item is! Map<String, dynamic> || item['text'] is! String,
-        )) {
-      throw const FormatException('Invalid coach observations.');
-    }
-    return ApiCoachResponse(
-      summary: _requiredString(json, 'summary'),
-      observations: observations
-          .map((item) => (item as Map<String, dynamic>)['text'] as String)
-          .toList(growable: false),
-      dataGaps: _requiredStringList(json, 'dataGaps'),
-      suggestions: _requiredStringList(json, 'suggestions'),
-      asOfRevision: _requiredInt(json, 'asOfRevision'),
-      memorySuggestions: ApiCoachMemorySuggestion.listFromJson(
-        json['memorySuggestions'],
-      ),
-    );
-  }
-}
-
 class ApiLoginRequest {
   const ApiLoginRequest({
     required this.email,
@@ -1142,12 +1103,4 @@ Map<String, dynamic> _objectValue(Object? value, String name) {
     throw FormatException('Missing or invalid "$name".');
   }
   return value;
-}
-
-List<String> _requiredStringList(Map<String, dynamic> json, String name) {
-  final value = json[name];
-  if (value is! List || value.any((item) => item is! String)) {
-    throw FormatException('Missing or invalid "$name".');
-  }
-  return value.cast<String>();
 }

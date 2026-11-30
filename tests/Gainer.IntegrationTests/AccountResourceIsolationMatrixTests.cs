@@ -27,31 +27,12 @@ namespace Gainer.IntegrationTests;
 /// exports and sync handovers. Both users talk to one running API over HTTP.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed partial class AccountResourceIsolationMatrixTests
 {
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture
-        ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task PasskeysAreListedAndDeletedOnlyByTheirOwner()
     {
-        await using var api = await TwoUserHttpApp.StartAsync(Fixture, configure: PasskeyConfiguration);
+        await using var api = await TwoUserHttpApp.StartAsync(configure: PasskeyConfiguration);
         using var scenario = new PasskeyScenario(api);
         Guid firstPasskey = await scenario.CreateAsync(api.FirstUser, "first-private-listed");
         Assert.IsTrue(await scenario.ListContainsAsync(api.FirstUser, firstPasskey));
@@ -64,7 +45,7 @@ public sealed partial class AccountResourceIsolationMatrixTests
     [TestMethod]
     public async Task StravaExportsAreReadAndRequestedOnlyByTheirOwner()
     {
-        await using var api = await TwoUserHttpApp.StartAsync(Fixture, configure: StravaConfiguration);
+        await using var api = await TwoUserHttpApp.StartAsync(configure: StravaConfiguration);
         await ConnectStravaAsync(api, api.FirstUser);
         await ConnectStravaAsync(api, api.SecondUser);
         await TwoUserApiIsolationMatrix.VerifyForeignAccessAsync(new StravaExportScenario(api));
@@ -73,7 +54,7 @@ public sealed partial class AccountResourceIsolationMatrixTests
     [TestMethod]
     public async Task SyncHandoversAreCompletedOnlyByTheirOwner()
     {
-        await using var api = await TwoUserHttpApp.StartAsync(Fixture);
+        await using var api = await TwoUserHttpApp.StartAsync();
         var scenario = await HandoverScenario.CreateAsync(api, supportsUpdate: true);
         await TwoUserApiIsolationMatrix.VerifyForeignAccessAsync(scenario);
     }
@@ -81,7 +62,7 @@ public sealed partial class AccountResourceIsolationMatrixTests
     [TestMethod]
     public async Task SyncHandoversAreCancelledOnlyByTheirOwner()
     {
-        await using var api = await TwoUserHttpApp.StartAsync(Fixture);
+        await using var api = await TwoUserHttpApp.StartAsync();
         var scenario = await HandoverScenario.CreateAsync(api, supportsUpdate: false);
         await TwoUserApiIsolationMatrix.VerifyForeignAccessAsync(scenario);
     }
@@ -350,14 +331,9 @@ internal sealed class TwoUserHttpApp : IAsyncDisposable
     public Guid SecondUser { get; private set; }
 
     public static async Task<TwoUserHttpApp> StartAsync(
-        PostgreSqlTestFixture fixture,
         Action<WebApplicationBuilder>? configure = null)
     {
-        string connectionString = await fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync();
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-isolation-{Guid.NewGuid():N}");
         var builder = WebApplication.CreateBuilder();

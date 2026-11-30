@@ -16,41 +16,19 @@ using Npgsql;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class PostgreSqlMigrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static PostgreSqlTestFixture? fixture;
     private string? connectionString;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
 
     private string ConnectionString =>
         connectionString ?? throw new InvalidOperationException("The test database has not been reset.");
 
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
-
     [TestInitialize]
     public async Task ResetDatabaseAsync()
     {
-        connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        connectionString = await PostgreSqlTestFixture.CreateEmptyDatabaseAsync();
     }
 
     [TestMethod]
@@ -479,15 +457,14 @@ public sealed class PostgreSqlMigrationTests
                 UpdatedAtUtc = DateTime.UtcNow,
                 Version = 1,
             });
-            previous.Exercises.Add(new Exercise
-            {
-                Id = exerciseId,
-                OwnerUserId = userId,
-                Name = "Eigene Übung",
-                CreatedAtUtc = DateTime.UtcNow,
-                UpdatedAtUtc = DateTime.UtcNow,
-                Version = 1,
-            });
+            // Plain SQL: the current model has columns (EnglishName) that this older schema does not have yet.
+            DateTime createdAt = DateTime.UtcNow;
+            await previous.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO training.exercises ("Id", "OwnerUserId", "Name", "ExerciseType", "IsArchived", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES ({exerciseId}, {userId}, {"Eigene Übung"}, {"strength"}, {false}, {createdAt}, {createdAt}, {1L})
+                """,
+                TestContext.CancellationToken);
             string exerciseSnapshot = $$"""{"exerciseId":"{{exerciseId}}","values":{"name":"Eigene Übung","categoryIds":["{{categoryId}}"],"primaryMuscles":[]},"version":1}""";
             (Guid MutationId, long Revision, string ResourceType, Guid ResourceId, string Snapshot)[] seeded =
             [

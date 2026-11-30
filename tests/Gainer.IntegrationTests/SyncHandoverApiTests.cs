@@ -19,7 +19,6 @@ using Microsoft.Extensions.Logging;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class SyncHandoverApiTests
 {
     private const string TestOrigin = "https://handover.gainer.test";
@@ -27,25 +26,7 @@ public sealed class SyncHandoverApiTests
     private const string UserBEmail = "handover-b@example.test";
     private const string Password = "Handover-test-password-42!";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> keyRingPaths = [];
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestCleanup]
     public void DeleteKeyRings()
@@ -597,9 +578,7 @@ public sealed class SyncHandoverApiTests
 
     private async Task<WebApplication> CreateApplicationAsync(TestTimeProvider? clock = null)
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-sync-handover-api-{Guid.NewGuid():N}");
         keyRingPaths.Add(keyRingPath);

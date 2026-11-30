@@ -5,20 +5,6 @@ Gainer ist eine Flutter-App für iOS und der einzige Client der API. Sie nutzt n
 
 ## Requirements
 
-### Requirement: Private Kernreise in der App
-
-Die App MUST Zugang, Einladungsannahme, berechtigte Kontooperator-Funktionen, Körperziel und Check-ins, Übungskatalog, Pläne und Rhythmus, Krafttraining und Cardio, Ernährung mit Gerichten, Tagesvorlagen, Zielen, Suche, Barcode und Etikett, Statistik und den lesenden Coach anbieten. Historische Trainings DÜRFEN durch spätere Änderungen an Plänen oder Übungen nicht verändert werden. Onlinepflichtige Funktionen MUST offline einen erklärten Zustand mit Retry statt erfundener Ergebnisse anzeigen.
-
-#### Scenario: Plan nach dem Training ändern
-- **GIVEN** ein aus dem Plan „Push“ gestartetes und beendetes Training
-- **WHEN** der Nutzer den Plan „Push“ danach bearbeitet
-- **THEN** zeigt das Training im Tagebuch weiterhin seine eigenen Übungen und Sätze
-
-#### Scenario: Coach ohne Verbindung
-- **GIVEN** lokale Trackingdaten und keine Netzwerkverbindung
-- **WHEN** der Nutzer den Coach öffnet
-- **THEN** bleiben lokale Trackingfunktionen nutzbar und eine neue Coach-Anfrage wird als online erforderlich mit Retry angezeigt
-
 ### Requirement: Kontogebundene Requests
 
 Die App MUST eingeladene Konten über Bearer-Tokens nutzen (siehe `account-access`). Sync- und Übergabe-Requests MUST `X-Gainer-Account-Id` mit der lokalen Konto-ID mitsenden. Weicht der Header vom angemeldeten Nutzer ab, MUST die API vor Datenrückgabe oder Seiteneffekt `409 account_changed` liefern; Requests ohne Header bleiben zulässig. Der Header ersetzt keine Anmeldung. Ein Kontowechsel DARF Daten des vorherigen Kontos weder anzeigen noch senden.
@@ -77,12 +63,17 @@ Die App MUST Home-Screen-Widgets (klein und mittel) für „Training öffnen“ 
 
 ### Requirement: Prüfung und Auslieferung
 
-Jeder Pull Request MUST in der CI Format, Analyse, Flutter-Tests, einen iOS-Simulator-Build, die XCTest-Suite und die Screenshot-Aufnahmen auf macOS mit festgelegter Xcode- und Flutter-Version bestehen. Ein signierter Build und der TestFlight-Upload MUST nur manuell und nur von `main` ausgelöst werden können. Swift-Code wird nur in der CI gebaut.
+Jeder Pull Request MUST in der CI Format, Analyse und Flutter-Tests mit festgelegter Flutter-Version auf Linux bestehen, die Tests in UTC und in Europe/Berlin, die Goldens in Europe/Berlin. Er MUST außerdem einen iOS-Simulator-Build, die XCTest-Suite und die Screenshot-Aufnahmen auf macOS mit festgelegter Xcode- und Flutter-Version bestehen. Ein signierter Build und der TestFlight-Upload MUST nur manuell und nur von `main` ausgelöst werden können. Swift-Code wird nur in der CI gebaut.
 
 #### Scenario: Pull Request
 - **GIVEN** ein Pull Request mit Änderungen unter `apps/mobile`
 - **WHEN** der Workflow „Mobile CI“ läuft
-- **THEN** laufen Flutter-Checks, Simulator-Build, XCTests und Screenshot-Aufnahme, aber kein Signieren und kein Upload
+- **THEN** laufen Flutter-Checks und Flutter-Tests auf Linux und Simulator-Build, XCTests und Screenshot-Aufnahme auf macOS, aber kein Signieren und kein Upload
+
+#### Scenario: Testaufteilung vollständig
+- **GIVEN** die Flutter-Tests laufen auf mehrere Shards verteilt
+- **WHEN** eine Testdatei in keinem oder in zwei Shards läge
+- **THEN** schlägt jeder Shard-Job fehl, bevor ein Test läuft
 
 #### Scenario: TestFlight von einem Feature-Branch
 - **GIVEN** ein Feature-Branch
@@ -126,3 +117,17 @@ Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API wei
 - **GIVEN** Edge und API laufen
 - **WHEN** der Betreiber `GET /health/ready` über den Edge aufruft
 - **THEN** liefert der Edge die Antwort der API
+
+### Requirement: Private Kernreise in der iOS-App
+
+Die App MUST Zugang, Einladungsannahme, berechtigte Kontooperator-Funktionen, Körperziel und Check-ins, Übungskatalog, Pläne und Rhythmus, Krafttraining und Cardio, Ernährung mit Gerichten, Tagesvorlagen, Zielen, Suche, Barcode und Etikett sowie Statistik anbieten. Historische Trainings DÜRFEN durch spätere Änderungen an Plänen oder Übungen nicht verändert werden. Onlinepflichtige Funktionen MUST offline einen erklärten Zustand mit Retry statt erfundener Ergebnisse anzeigen.
+
+#### Scenario: Plan nach dem Training ändern
+- **GIVEN** ein aus dem Plan „Push“ gestartetes und beendetes Training
+- **WHEN** der Nutzer den Plan „Push“ danach bearbeitet
+- **THEN** zeigt das Training im Tagebuch weiterhin seine eigenen Übungen und Sätze
+
+#### Scenario: Etikett-Scan ohne Verbindung
+- **GIVEN** lokale Trackingdaten und keine Netzwerkverbindung
+- **WHEN** der Nutzer ein Nährwertetikett scannen will
+- **THEN** bleiben lokale Trackingfunktionen nutzbar und der Scan wird als online erforderlich mit Retry angezeigt

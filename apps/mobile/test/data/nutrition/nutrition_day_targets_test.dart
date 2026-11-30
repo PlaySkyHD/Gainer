@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -11,6 +13,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 const accountId = '00000000-0000-4000-8000-000000000001';
 String testId(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
+const _goalId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const _training = NutritionDayTarget(
   inputMode: NutritionTargetInputMode.grams,
@@ -75,6 +78,250 @@ void main() {
   Future<List<NutritionTargetVersion>> versions() async =>
       (await repository.read('2026-10-22')).targetSchedule?.versions ??
       const [];
+
+  group('saveCalculatedTargets', () {
+    const calculation = NutritionTargetCalculation(
+      algorithmVersion: 'kcal-calc-v1',
+      reason: '500 kcal unter dem Bedarf für dein Ziel',
+      derivation: {
+        'algorithmVersion': 'kcal-calc-v1',
+        'inputs': <String, Object?>{},
+        'results': {'tdeeKcal': 2587},
+      },
+      bodyGoalId: _goalId,
+      category: NutritionTargetCategory.cut,
+    );
+
+    test('saves a calculated phase from today and ends the old one', () async {
+      now = DateTime(2026, 10, 1, 9);
+      await repository.saveTargets(
+        training: _training,
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+      );
+      now = DateTime(2026, 10, 22, 9);
+      await repository.saveCalculatedTargets(
+        training: _training,
+        restDay: _rest,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+
+      final saved = await versions();
+      expect(
+        [for (final v in saved) (v.effectiveFrom, v.effectiveUntil, v.origin)],
+        [
+          ('2026-10-01', '2026-10-21', 'Manual'),
+          ('2026-10-22', null, 'Calculated'),
+        ],
+      );
+      final calculated = saved.last;
+      expect(calculated.name, 'Berechnet');
+      expect(calculated.category, NutritionTargetCategory.cut);
+      expect(calculated.algorithmVersion, 'kcal-calc-v1');
+      expect(calculated.reason, '500 kcal unter dem Bedarf für dein Ziel');
+      expect(calculated.bodyGoalId, _goalId);
+      expect(calculated.derivation, calculation.derivation);
+      expect(calculated.restDay?.kilocalories, 2200);
+      final outbox = await repository.store.readOutbox(
+        aggregateType: 'nutrition-target-schedule',
+      );
+      final sent = ((outbox.last.body! as Map)['versions'] as List).last as Map;
+      expect(sent['origin'], 'Calculated');
+      expect(sent['derivation'], calculation.derivation);
+    });
+
+    test('replaces today\'s version under the same ID', () async {
+      await repository.saveTargets(
+        training: _training,
+        restDay: _rest,
+        saltGrams: 5,
+        fiberGrams: null,
+      );
+      final first = (await versions()).single.targetVersionId;
+      await repository.saveCalculatedTargets(
+        training: _training,
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      final saved = (await versions()).single;
+      expect(saved.targetVersionId, first);
+      expect(saved.isCalculated, isTrue);
+      expect(saved.restDay, isNull);
+      expect(saved.saltGrams, isNull);
+    });
+
+    test('editing a calculated version makes it manual again', () async {
+      await repository.saveCalculatedTargets(
+        training: _training,
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      final first = (await versions()).single.targetVersionId;
+      await repository.saveTargets(
+        training: _training,
+        restDay: _rest,
+        saltGrams: null,
+        fiberGrams: null,
+      );
+
+      final edited = (await versions()).single;
+      expect(edited.targetVersionId, first);
+      expect(edited.origin, 'Manual');
+      expect(edited.name, 'Ziele');
+      expect(edited.algorithmVersion, isNull);
+      expect(edited.reason, isNull);
+      expect(edited.bodyGoalId, isNull);
+      expect(edited.derivation, isNull);
+      expect(edited.restDay?.kilocalories, 2200);
+      final outbox = await repository.store.readOutbox(
+        aggregateType: 'nutrition-target-schedule',
+      );
+      final sent =
+          ((outbox.last.body! as Map)['versions'] as List).single as Map;
+      expect(sent['origin'], 'Manual');
+      expect(sent.containsKey('derivation'), isFalse);
+      expect(sent.containsKey('bodyGoalId'), isFalse);
+    });
+
+    test('a later manual edit keeps the calculated history', () async {
+      await repository.saveCalculatedTargets(
+        training: _training,
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      now = DateTime(2026, 10, 25, 9);
+      await repository.saveTargets(
+        training: _training,
+        restDay: _rest,
+        saltGrams: null,
+        fiberGrams: null,
+      );
+      final saved = await versions();
+      expect(saved.first.effectiveUntil, '2026-10-24');
+      expect(saved.first.isCalculated, isTrue);
+      expect(saved.first.derivation, calculation.derivation);
+      expect(saved.last.origin, 'Manual');
+    });
+
+    Future<String> waitingBody() async => jsonEncode(
+      (await repository.store.readOutbox(
+        aggregateType: 'nutrition-target-schedule',
+      )).last.body,
+    );
+
+    test(
+      'saving the same values keeps it calculated, writing nothing',
+      () async {
+        await repository.saveCalculatedTargets(
+          training: _training,
+          restDay: _rest,
+          saltGrams: 5,
+          fiberGrams: null,
+          calculation: calculation,
+        );
+        final before = await waitingBody();
+        // Am selben und an einem späteren Tag.
+        for (final day in [22, 25]) {
+          now = DateTime(2026, 10, day, 11);
+          await repository.saveTargets(
+            training: _training,
+            restDay: _rest,
+            saltGrams: 5,
+            fiberGrams: null,
+          );
+          final saved = (await versions()).single;
+          expect(saved.isCalculated, isTrue, reason: 'day $day');
+          expect(saved.reason, calculation.reason);
+          expect(saved.bodyGoalId, _goalId);
+          expect(saved.derivation, calculation.derivation);
+          expect(await waitingBody(), before, reason: 'day $day');
+        }
+      },
+    );
+
+    test('values count as the editor shows them', () async {
+      // Zwei Nachkommastellen; bei Prozenteingabe folgen die Gramm daraus.
+      await repository.saveCalculatedTargets(
+        training: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.percent,
+          kilocalories: 2087.504,
+          proteinGrams: 156.56,
+          carbohydrateGrams: 234.84,
+          fatGrams: 57.99,
+          proteinPercent: 30,
+          carbohydratePercent: 45,
+          fatPercent: 25,
+        ),
+        restDay: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 2000,
+          proteinGrams: 163.333,
+          carbohydrateGrams: 190,
+          fatGrams: 60,
+        ),
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      await repository.saveTargets(
+        training: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.percent,
+          kilocalories: 2087.5,
+          proteinGrams: 156.57,
+          carbohydrateGrams: 234.84,
+          fatGrams: 57.99,
+          proteinPercent: 30,
+          carbohydratePercent: 45,
+          fatPercent: 25,
+        ),
+        restDay: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 2000,
+          proteinGrams: 163.33,
+          carbohydrateGrams: 190,
+          fatGrams: 60,
+        ),
+        saltGrams: null,
+        fiberGrams: null,
+      );
+      expect((await versions()).single.isCalculated, isTrue);
+    });
+
+    for (final (change, training, rest, salt, fiber) in [
+      ('the training day', _rest, _rest, 5.0, 30.0),
+      ('the rest day', _training, _training, 5.0, 30.0),
+      ('removing the rest day', _training, null, 5.0, 30.0),
+      ('salt', _training, _rest, 4.0, 30.0),
+      ('removing salt', _training, _rest, null, 30.0),
+      ('fiber', _training, _rest, 5.0, 35.0),
+    ]) {
+      test('changing $change makes it manual', () async {
+        await repository.saveCalculatedTargets(
+          training: _training,
+          restDay: _rest,
+          saltGrams: 5,
+          fiberGrams: 30,
+          calculation: calculation,
+        );
+        await repository.saveTargets(
+          training: training,
+          restDay: rest,
+          saltGrams: salt,
+          fiberGrams: fiber,
+        );
+        expect((await versions()).single.origin, 'Manual');
+      });
+    }
+  });
 
   group('saveTargets', () {
     test('first targets start today', () async {

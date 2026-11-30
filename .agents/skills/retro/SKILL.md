@@ -16,8 +16,14 @@ You improve the **environment** for future agent runs: skills, rules, lessons, c
    - needed a skill or rule that did not exist, or worked around a missing one,
    - made a mistake that a test, analyzer, formatter or CI job could have caught,
    - made an expensive or repeated tool call that a better tool or pointer would avoid,
+   - copied boilerplate code, prompts or workflow text instead of reusing a maintained source,
+   - repeatedly wrote temporary scripts or manually performed deterministic steps that a reusable script, generator or skill could handle,
    - lacked information (logs, server state, credentials flow) and had to guess or ask.
 2. **Classify each candidate** with the categories below and pick the cheapest durable fix.
+   - Include repeated work across all providers used in the session, not only the current agent's portion.
+   - Search existing helpers and skills before proposing another. A script handles repeated deterministic operations; a skill guides decisions and invokes the script when useful. Keep shared boilerplate in one maintained source.
+   - For a tooling gap, name the existing or proposed file, its inputs, observable output and validation. Prefer an automated check over another prose rule when the failure is mechanically detectable; keep semantic judgement in review.
+   - Propose a helper only for repetition or a concrete failure observed in this session. Do not invent infrastructure for hypothetical future work or implement a new helper merely to conduct the retro; file the improvement as below.
 3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about compiler behaviour (Swift has no local compiler here) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
 4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; the orchestrator checks it again before use (`orchestrate-issues`, section 2), but do not rely on that.
    - Check every number, threshold, path, command and API name in it against the code (`graphify update .` if `graphify-out/graph.json` is missing, `graphify query`, then grep). Grep every type and member name and write members as `Type.Member` exactly as in the code (PR #232: `NutritionLabelScan.Create` does not exist, it is `NutritionLabelScanDraft.Create`).

@@ -120,8 +120,8 @@ class ExerciseAlternative {
 ///
 /// Kandidaten brauchen mindestens einen Hauptmuskel der Übung als eigenen
 /// Hauptmuskel; die Übung selbst und archivierte Übungen fallen weg.
-/// Reihenfolge: Punkte absteigend, weniger fremde Hauptmuskeln, Name
-/// (ordinal), ID.
+/// Reihenfolge: Punkte absteigend, weniger fremde Hauptmuskeln, eigene
+/// Übungen vor Katalogübungen, Name (ordinal), ID.
 List<ExerciseAlternative> rankExerciseAlternatives(
   CatalogExercise target,
   ExerciseCatalogIndex catalog, {
@@ -143,6 +143,8 @@ int _compare(ExerciseAlternative a, ExerciseAlternative b) {
     b.otherPrimaryMuscles.length,
   );
   if (byOther != 0) return byOther;
+  // Eigene Übungen vor Katalogübungen, sonst verdrängt der große Katalog sie.
+  if (a.isCustom != b.isCustom) return a.isCustom ? -1 : 1;
   final byName = a.name.compareTo(b.name);
   return byName != 0 ? byName : a.exerciseId.compareTo(b.exerciseId);
 }

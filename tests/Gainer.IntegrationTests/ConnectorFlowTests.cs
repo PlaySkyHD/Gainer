@@ -8,7 +8,6 @@ using Gainer.Api.Mcp;
 using Gainer.Api.Security;
 using Gainer.Contracts.Security;
 using Gainer.Core.BodyTracking;
-using Gainer.Core.Coach;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Mutations;
 using Gainer.Core.Security;
@@ -30,7 +29,6 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>Connecting an assistant end to end: consent with a passkey, tokens, MCP tools and revocation.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed partial class ConnectorFlowTests
 {
     private const string BaseAddress = "https://gainer.markfort.xyz";
@@ -49,7 +47,7 @@ public sealed partial class ConnectorFlowTests
     [
         "get_overview", "list_workouts", "get_workout", "search_exercises", "get_exercise_progress",
         "get_body_goals", "list_check_ins", "get_nutrition_days", "get_nutrition_targets", "list_saved_meals",
-        "list_coach_notes", "get_strava_status", "list_training_plans", "get_training_plan", "get_workout_summary",
+        "get_strava_status", "list_training_plans", "get_training_plan", "get_workout_summary",
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
@@ -58,29 +56,8 @@ public sealed partial class ConnectorFlowTests
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
     private static readonly decimal[] ForeignKilocalories = [9999m];
-    private static PostgreSqlTestFixture? fixture;
     private readonly List<string> keyRingPaths = [];
     private string connectionString = string.Empty;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null)
-        {
-            await fixture.DisposeAsync();
-        }
-    }
 
     [TestCleanup]
     public void DeleteKeyRings()
@@ -101,8 +78,8 @@ public sealed partial class ConnectorFlowTests
         Guid foreignWorkout = await SeedWorkoutAsync(other, "Fremd");
         await SeedCheckInAsync(owner, Today.AddDays(-2), 81.5m);
         await SeedCheckInAsync(other, Today.AddDays(-1), 99m);
-        await SeedOwnDataAsync(owner, "Haferflocken", "Kein Training nach 21 Uhr", BodyGoalKind.Cut);
-        await SeedOwnDataAsync(other, "Fremdes Müsli", "Fremde Notiz", BodyGoalKind.Bulk);
+        await SeedOwnDataAsync(owner, "Haferflocken", BodyGoalKind.Cut);
+        await SeedOwnDataAsync(other, "Fremdes Müsli", BodyGoalKind.Bulk);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);
@@ -178,12 +155,6 @@ public sealed partial class ConnectorFlowTests
                 Assert.AreEqual("Breakfast", list[0].GetProperty("entries")[0].GetProperty("meal").GetString());
                 Assert.AreEqual(0, list[1].GetProperty("entries").GetArrayLength());
                 Assert.AreEqual(0m, list[1].GetProperty("totals").GetProperty("kilocalories").GetDecimal());
-            }
-
-            using (JsonDocument notes = await JsonAsync(mcp, "list_coach_notes", []))
-            {
-                JsonElement note = notes.RootElement.GetProperty("notes").EnumerateArray().Single();
-                Assert.AreEqual("Kein Training nach 21 Uhr", note.GetProperty("text").GetString());
             }
 
             foreach (string tool in new[] { "get_nutrition_targets", "list_saved_meals", "get_strava_status" })
@@ -568,6 +539,7 @@ public sealed partial class ConnectorFlowTests
             Assert.Contains("triceps", regions[3].GetProperty("muscles").EnumerateArray().Select(item => item.GetString()));
         }
 
+        // The base catalog has many "drücken" exercises; own exercises come first, so a common word still finds them.
         foreach (Dictionary<string, object?> filter in new Dictionary<string, object?>[]
         {
             new() { ["region"] = "arms", ["query"] = "Drücken" },
@@ -584,6 +556,14 @@ public sealed partial class ConnectorFlowTests
                 PressRegionKeys,
                 press.GetProperty("regions").EnumerateArray().Select(item => item.GetString()).ToArray());
             Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
+        }
+
+        // English words find catalog exercises, and the result carries the English name.
+        using (JsonDocument squats = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "barbell back squats" }))
+        {
+            JsonElement squat = squats.RootElement.GetProperty("exercises").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Kniebeugen (Langhantel)");
+            Assert.AreEqual("Barbell Back Squat", squat.GetProperty("englishName").GetString());
         }
 
         using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Drücken" }))
@@ -1129,6 +1109,22 @@ public sealed partial class ConnectorFlowTests
         await AssertPastScheduleAsync(mcp, own, doneWorkout, foreignWorkout);
         await AssertTrainingTodayAsync(mcp, own);
         await AssertDayTargetsAsync(mcp);
+        await AssertCalculatedTargetAsync(mcp, own);
+    }
+
+    private async Task AssertCalculatedTargetAsync(McpClient mcp, StageFourSeed own)
+    {
+        using JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []);
+        JsonElement version = targets.RootElement.GetProperty("versions").EnumerateArray().Single();
+        Assert.AreEqual("Calculated", version.GetProperty("origin").GetString());
+        Assert.AreEqual("kcal-calc-v1", version.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("Bedarf Eigen", version.GetProperty("reason").GetString());
+        Assert.AreEqual(own.BodyGoalId, version.GetProperty("bodyGoalId").GetGuid());
+        JsonElement derivation = version.GetProperty("derivation");
+        Assert.AreEqual(JsonValueKind.Object, derivation.ValueKind);
+        Assert.AreEqual(2587, derivation.GetProperty("results").GetProperty("tdeeKcal").GetInt32());
+        Assert.AreEqual("Eigen", derivation.GetProperty("inputs").GetProperty("label").GetString());
+        Assert.DoesNotContain("Fremd", targets.RootElement.GetRawText());
     }
 
     private async Task AssertComingScheduleAsync(McpClient mcp, StageFourSeed own)
@@ -1243,7 +1239,7 @@ public sealed partial class ConnectorFlowTests
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
-        var seed = new StageFourSeed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var seed = new StageFourSeed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         context.TrainingPlans.AddRange(
             Plan(seed.PushPlanId, $"Push {label}", null, 0, archived: false, now),
             Plan(seed.PullPlanId, $"Pull {label}", null, 1, archived: false, now),
@@ -1266,7 +1262,11 @@ public sealed partial class ConnectorFlowTests
             RestProteinGrams = 140m,
             RestCarbohydrateGrams = 150m,
             RestFatGrams = 70m,
-            Origin = NutritionTargetOrigin.Manual,
+            Origin = NutritionTargetOrigin.Calculated,
+            AlgorithmVersion = "kcal-calc-v1",
+            Reason = $"Bedarf {label}",
+            BodyGoalId = seed.BodyGoalId,
+            Derivation = $$$"""{"algorithmVersion":"kcal-calc-v1","inputs":{"label":"{{{label}}}"},"results":{"tdeeKcal":2587}}""",
         });
         context.NutritionTargetSchedules.Add(schedule);
         context.NutritionDays.Add(NutritionDayWith(Today.AddDays(-2), 2100m, NutritionDayKind.Training, now));
@@ -1373,6 +1373,7 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         Guid ownExercise = await SeedCustomExerciseAsync(owner, "Schrägbank Kontext");
+        // Own exercises rank before the many chest-only base exercises with the same score.
         Guid ownAlternative = await SeedCustomExerciseAsync(owner, "Fliegende Kontext");
         Guid foreignExercise = await SeedCustomExerciseAsync(other, "Fliegende Fremd");
         TimeZoneInfo zone = Gainer.Core.Insights.LocalDays.Default;
@@ -1514,7 +1515,7 @@ public sealed partial class ConnectorFlowTests
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
-    private sealed record StageFourSeed(Guid PushPlanId, Guid PullPlanId, Guid ArchivedPlanId);
+    private sealed record StageFourSeed(Guid PushPlanId, Guid PullPlanId, Guid ArchivedPlanId, Guid BodyGoalId);
 
     [TestMethod]
     public async Task CodesAreSingleUseAndBoundToTheVerifier()
@@ -1695,8 +1696,8 @@ public sealed partial class ConnectorFlowTests
         return JsonDocument.Parse(Text(result));
     }
 
-    /// <summary>A nutrition day with one entry yesterday, a coach note and an active goal for the user.</summary>
-    private async Task SeedOwnDataAsync(Guid userId, string product, string note, BodyGoalKind goal)
+    /// <summary>A nutrition day with one entry yesterday and an active goal for the user.</summary>
+    private async Task SeedOwnDataAsync(Guid userId, string product, BodyGoalKind goal)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
@@ -1723,15 +1724,6 @@ public sealed partial class ConnectorFlowTests
             ProteinGramsPerBasis = 12.5m,
         });
         context.NutritionDays.Add(day);
-        context.CoachMemories.Add(new CoachMemory
-        {
-            Id = Guid.NewGuid(),
-            Category = CoachMemoryCategory.Preference,
-            Text = note,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now,
-            Version = 1,
-        });
         context.BodyGoals.Add(new BodyGoal
         {
             Id = Guid.NewGuid(),
@@ -1764,11 +1756,7 @@ public sealed partial class ConnectorFlowTests
 
     private async Task<WebApplication> CreateApplicationAsync()
     {
-        connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
-        }
+        connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         string keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-connector-flow-{Guid.NewGuid():N}");
         keyRingPaths.Add(keyRingPath);

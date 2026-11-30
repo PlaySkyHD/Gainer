@@ -13,7 +13,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Trainingspläne mit Blöcken, Reihenfolge, Duplizieren per langem Drücken und einem Wochenplan im Kalender
 - Workout-Erfassung mit Vorwerten, Aufwärmsätzen, Notizen und Zusammenfassung; Workouts lassen sich wiederholen oder als Plan speichern
 - Pausen-Timer mit Tönen, Benachrichtigungen und Live Activity auf dem Sperrbildschirm
-- Deutscher Übungskatalog (103 Übungen) mit Kategorien, eigenen Übungen und Zusammenführen von Duplikaten
+- Deutscher Übungskatalog (1.176 Kraft- und Körpergewichtsübungen, teils aus dem MIT-lizenzierten [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset)) mit Körperregionen, eigenen Übungen und Zusammenführen von Duplikaten
 - Muskelkarte mit Haupt- und Hilfsmuskeln; KI-Vorschlag der Muskeln für eigene Übungen
 - Statistiken je Übung, zum Beispiel geschätztes 1RM und Verlauf
 
@@ -44,7 +44,6 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - Täglicher Check-in mit Gewicht, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körperziele, Gewichtsverlauf und Tagesübersicht
-- KI-Coach, der nur liest und Fragen zu den eigenen Fortschrittsdaten beantwortet
 
 ### Konto und Sync
 
@@ -59,7 +58,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 iOS-App (Flutter, Cupertino)              VPS (Docker Compose)
   Drift-DB + Outbox  ──/api/v1──▶  edge (Caddy) ─▶ api (ASP.NET Core) ─▶ PostgreSQL
   Pigeon ⇄ Swift (HealthKit,                         │
-  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (Coach, KI-Schätzung, Etikett, Muskeln)
+  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (KI-Schätzung, Etikett, Muskeln)
   Spracherkennung, Passkeys)                         ├─▶ Open Food Facts
                                                      └─▶ Strava
   migrator (EF-Migrationen) · backup (Restic)

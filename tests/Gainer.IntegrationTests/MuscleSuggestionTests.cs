@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Gainer.Core.Coach;
+using Gainer.Core.Ai;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Training;

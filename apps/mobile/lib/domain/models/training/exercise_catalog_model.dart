@@ -6,6 +6,7 @@ class CatalogExercise {
     required this.id,
     required this.name,
     required this.exerciseType,
+    this.englishName,
     this.description,
     this.targetMuscle,
     this.muscleGroup,
@@ -27,6 +28,7 @@ class CatalogExercise {
     id: json['id'] as String,
     name: json['name'] as String,
     exerciseType: ExerciseKind.fromWireValue(json['exerciseType'] as String),
+    englishName: json['englishName'] as String?,
     description: json['description'] as String?,
     targetMuscle: json['targetMuscle'] as String?,
     muscleGroup: json['muscleGroup'] as String?,
@@ -47,6 +49,9 @@ class CatalogExercise {
   final String id;
   final String name;
   final ExerciseKind exerciseType;
+
+  /// Englischer Name einer Katalogübung für die Suche; null bei eigenen Übungen.
+  final String? englishName;
   final String? description;
   final String? targetMuscle;
   final String? muscleGroup;
@@ -90,6 +95,7 @@ class CatalogExercise {
     String? id,
     String? name,
     ExerciseKind? exerciseType,
+    String? Function()? englishName,
     String? Function()? description,
     String? Function()? targetMuscle,
     String? Function()? muscleGroup,
@@ -107,6 +113,7 @@ class CatalogExercise {
     id: id ?? this.id,
     name: name ?? this.name,
     exerciseType: exerciseType ?? this.exerciseType,
+    englishName: englishName != null ? englishName() : this.englishName,
     description: description != null ? description() : this.description,
     targetMuscle: targetMuscle != null ? targetMuscle() : this.targetMuscle,
     muscleGroup: muscleGroup != null ? muscleGroup() : this.muscleGroup,
@@ -129,6 +136,8 @@ class CatalogExercise {
     'id': id,
     'name': name,
     'exerciseType': exerciseType.wireValue,
+    // Nur Katalogübungen haben ihn; der Sync eigener Übungen bleibt unverändert.
+    if (englishName != null) 'englishName': englishName,
     'description': description,
     'targetMuscle': targetMuscle,
     'muscleGroup': muscleGroup,
@@ -151,6 +160,7 @@ class CatalogExercise {
       other.id == id &&
       other.name == name &&
       other.exerciseType == exerciseType &&
+      other.englishName == englishName &&
       other.description == description &&
       other.targetMuscle == targetMuscle &&
       other.muscleGroup == muscleGroup &&
@@ -170,6 +180,7 @@ class CatalogExercise {
     id,
     name,
     exerciseType,
+    englishName,
     description,
     targetMuscle,
     muscleGroup,
