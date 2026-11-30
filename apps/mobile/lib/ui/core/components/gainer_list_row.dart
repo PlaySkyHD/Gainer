@@ -10,8 +10,8 @@ import 'gainer_pressable.dart';
 /// eine iOS-Tabellenzelle. `enabled: false` zeigt eine sonst tippbare Zeile
 /// blass und für VoiceOver als deaktiviert; `isDestructive` färbt Titel und
 /// Icon rot (Abmelden, Trennen); `selected` macht sie zur Auswahlzeile mit
-/// Haken. Eine Zeile mit `trailing`-Bedienelement (Switch) liest VoiceOver
-/// zusammen mit dem Titel als ein Element.
+/// Haken. Eine Zeile ohne `onTap` mit `trailing`-Bedienelement (Switch) liest
+/// VoiceOver zusammen mit dem Titel als ein Element.
 class GainerListRow extends StatelessWidget {
   const GainerListRow({
     required this.title,
@@ -156,11 +156,11 @@ class GainerListRow extends StatelessWidget {
     if (tap != null) {
       result = GainerPressable(onTap: tap, selected: selected, child: row);
     } else if (onTap != null || !enabled || selected != null) {
-      // Eine deaktivierte Zeile bleibt für VoiceOver ein (gedimmter) Button.
-      final button = onTap != null || !enabled;
+      // Button ist nur, was eine Aktion hat; deaktiviert bleibt es ein
+      // gedimmter Button. Reine Infozeilen werden nie zum Button.
       result = Semantics(
         container: true,
-        button: button ? true : null,
+        button: onTap != null ? true : null,
         enabled: enabled ? null : false,
         selected: selected,
         child: row,
@@ -168,8 +168,11 @@ class GainerListRow extends StatelessWidget {
     } else {
       result = row;
     }
-    // Switch und Titel als ein VoiceOver-Element.
-    if (trailing != null) result = MergeSemantics(child: result);
+    // Ein Switch ohne eigene Zeilenaktion wird mit dem Titel ein Element;
+    // hat die Zeile selbst eine Aktion, bleiben beide getrennt bedienbar.
+    if (trailing != null && onTap == null) {
+      result = MergeSemantics(child: result);
+    }
     return result;
   }
 }

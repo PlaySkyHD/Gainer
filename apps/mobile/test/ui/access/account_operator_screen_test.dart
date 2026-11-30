@@ -271,10 +271,14 @@ void main() {
     tester,
   ) async {
     _useTallView(tester);
+    final platform = _ClipboardRecorder()..install();
+    addTearDown(platform.uninstall);
     final directory = _OperatorDirectory()..listFailures = 1;
     final controller = await _signedInOperator(tester, directory);
 
     await _pumpScreen(tester, controller);
+    // Ein Ladefehler beim Öffnen ist keine eigene Aktion: keine Fehler-Haptik.
+    expect(platform.haptics, isEmpty);
     expect(
       find.text(
         'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.',

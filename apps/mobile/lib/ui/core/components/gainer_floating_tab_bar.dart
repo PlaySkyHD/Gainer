@@ -72,6 +72,7 @@ class _TabItem extends StatelessWidget {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return GainerPressable(
       semanticLabel: item.label,
+      tooltip: item.label,
       selected: selected,
       effect: GainerPressEffect.dim,
       onTap: onTap,

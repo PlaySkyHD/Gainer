@@ -168,7 +168,7 @@ class _GainerHudState extends State<_GainerHud>
       decoration: BoxDecoration(
         // Hell hebt sich die weiße Fläche mit Schatten vom grauen Hintergrund
         // ab, dunkel die erhöhte Fläche vom Schwarz.
-        color: identical(colors, GainerColors.dark)
+        color: colors.background.computeLuminance() < 0.5
             ? colors.elevatedSurface
             : colors.surface,
         borderRadius: GainerRadii.pill,
