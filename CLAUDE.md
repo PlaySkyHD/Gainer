@@ -1,5 +1,7 @@
 ## Lessons learned
 
+Issue-Delivery und Skill-Schichten: [.agents/skills/architecture.md](.agents/skills/architecture.md). Einstieg: `deliver-issue <nummer|url>` oder `deliver-issues <auswahl>`. Nach fachlichen Skills führt der zuständige Aufrufer die Retro aus; eigenständige Aufträge unter L5 über `run-with-retro` abschließen (Vertrag: [.agents/skills/domain-completion.md](.agents/skills/domain-completion.md)).
+
 Before working in this repo or briefing subagents, read `docs/agent-lessons-learned.md` (worktrees start on main, Swift only builds in CI, Pigeon/format, golden previews via `apps/mobile/tool/preview_goldens.sh`, deploy steps, design and sync rules). Include a pointer to it in every subagent prompt.
 
 ## graphify

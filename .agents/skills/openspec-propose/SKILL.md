@@ -5,14 +5,17 @@ allowed-tools: Bash(openspec:*)
 license: MIT
 compatibility: Requires openspec CLI.
 metadata:
+  layer: "1"
   author: openspec
   version: "1.0"
   generatedBy: "1.14.2"
 ---
 
+**Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
+
 Propose a new change - create the change and generate all artifacts in one step.
 
-**Planning boundary**: This workflow creates planning artifacts only. The user request that selected or triggered this workflow authorizes planning only, even if it asks to build or fix something. Do not edit project code. After the planning artifacts are complete, stop. Do not start implementation in the same response, even if the initial request asks for it. Wait for a new user request after the artifacts are presented; then start the apply workflow.
+**Planning boundary**: This skill creates planning artifacts only and never edits product code. When invoked directly for a proposal, stop after presenting the artifacts; planning alone does not authorize implementation. When called by an already authorized higher-layer implementation or delivery workflow, return the completed artifacts to that caller. The caller may then continue the implementation already requested by the user; no new user turn is required.
 
 I'll create a change with the artifacts your schema defines. With the default spec-driven schema that is:
 - proposal.md (what & why)
@@ -22,7 +25,7 @@ I'll create a change with the artifacts your schema defines. With the default sp
 
 `<capability-path>` is the spec directory relative to `specs/` (for example, `user-auth` or `identity/user-auth`). Preserve an existing capability's full path and follow the project's established organization for new capabilities.
 
-When the user is ready to implement, they must start the apply workflow explicitly.
+For a standalone proposal, the user starts implementation explicitly. In an authorized higher-layer delivery, the caller controls the next phase.
 
 ---
 

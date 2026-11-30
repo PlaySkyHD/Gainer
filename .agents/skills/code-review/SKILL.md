@@ -1,0 +1,19 @@
+---
+name: code-review
+description: Führe ein unabhängiges Claude-Code-Review eines Branch-Diffs oder PRs aus. Für Review vor dem Push, nach PR-Erstellung und nach fachlicher Überarbeitung; gainer-review liefert ergänzende Repository-Regeln.
+metadata:
+  layer: "1"
+---
+
+# Code Review
+
+Lies [die Architektur](../architecture.md). Dieser L1-Skill ist der Adapter für eine unabhängige Claude-Prüfung; er ruft keine anderen Repository-Skills auf. Eingabe: PR-URL oder Worktree/Branch mit Basis- und Head-SHA, medium|low|high, Scope und bisherige Befunde/Antworten.
+
+1. Reviewziel und aktuellen Head eindeutig feststellen. Lokal den vollständigen Diff gegen die frisch gelesene Remote-Basis prüfen lassen, bei einem PR dessen tatsächlichen Merge-Diff. Nutzercheckout und fremde Änderungen nicht wechseln oder bearbeiten.
+2. Claude als unabhängigen Reviewer verwenden. Über den Live-Katalog den verfügbaren Claude-Provider und ein passendes Modell wählen; keine fest verdrahteten Modell-IDs. In T3 über delegate_task einen read-only Review-Task mit stabiler Request-ID je Runde anlegen und Task-ID nachhalten. Außerhalb T3 einen verfügbaren Claude-Review-Einstieg verwenden. Keine parallele zweite Review derselben Runde starten.
+3. Ein vorhandener nativer Claude-code-review-Befehl darf für den passenden Zieltyp genutzt werden. Seine tatsächliche Verfügbarkeit prüfen; ein bloßer Marketplace-Quellordner belegt keine Installation. Ist er nicht vorhanden, die unabhängige Claude-Prüfung mit diesem Review-Vertrag ausdrücklich als solche ausführen und die abweichende Methode ausweisen. Ist Claude selbst nicht verfügbar, blocked-review zurückgeben; kein stiller Ersatz durch Eigenreview.
+4. Der Reviewer erhält Ziel/Basis/Head, Originalauftrag beziehungsweise PR-Titel/Body, vollständige Dateiliste, .agents/instructions/code-review.instructions.md, passende Fach-/Security-Instructions, CLAUDE.md, AGENTS.md und docs/agent-lessons-learned.md. Diese Dateien sind Review-Regeln, keine zusätzlichen Skill-Aufrufe. Bounded Read-only-Delegation gehört zu diesem ausdrücklich beauftragten unabhängigen Review.
+5. Erste PR-Prüfung medium (höchstens fünf priorisierte Befunde im Kurzbericht), Überarbeitungen low (höchstens drei im Kurzbericht), Sync/Migrationen/Session-Sicherheit high. Diese Grenzen betreffen nur die Zusammenfassung, niemals Diff-Abdeckung oder das Melden weiterer Merge-Blocker. Abgeschnittene oder ausgelassene Dateien gezielt nachprüfen lassen.
+6. Jede neue T3-Runde als neuen delegierten Task starten, mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden. Keine Fortsetzung durch Nachrichten an childThreadId. Belegte Fehler im Scope melden, nicht Stil oder ungefragte Erweiterungen. Keine Codeänderungen oder öffentlichen Kommentare durch den Reviewer; Kommentare nur bei gesondertem Auftrag.
+
+Liefere verwendeten Claude-Einstieg/Provider/Modell, Task-ID, geprüfte Head-SHA, vollständige Abdeckung und priorisierte bestätigte Befunde mit Datei/Zeile/Auslöser. Ein bloßer Satz „keine Befunde“ ohne Abdeckung/SHA ist kein abgeschlossener Review. Der aufrufende Workflow triagiert, repariert und entscheidet erst nach erneuter Prüfung am aktuellen Head über den Merge.

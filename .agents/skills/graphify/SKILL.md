@@ -1,9 +1,17 @@
 ---
 name: graphify
-description: "Use for any question about a codebase, its architecture, file relationships, or project content — especially when graphify-out/ exists, where the question should be treated as a graphify query first. Turns any input (code, docs, papers, images, videos) into a persistent knowledge graph with god nodes, community detection, and query/path/explain tools."
+description: "Build, update or query the project knowledge graph with Graphify. Use for graph-based codebase navigation, file relationships and explicitly requested graph extraction or exports."
+metadata:
+  layer: "2"
 ---
 
 # /graphify
+
+Read [the architecture](../architecture.md) and [the domain completion contract](../domain-completion.md). Canonical source and bundled references live in .agents/skills/graphify; .claude holds only its relative alias. This L2 capability calls tools and its own extraction references, not other skills. Distinguish a graph query from a requested full extraction; do not run the full pipeline for every navigation question.
+
+Honor the inherited hybrid/agentic mode. Missing material scope decisions block agentic without an interactive question. Keep tool installation, remote exports and changes outside the requested repository within the user's explicit scope. If Graphify is unavailable, report the limitation and use permitted read-only navigation rather than claiming the graph was updated.
+
+For delegated extraction use the active runtime's live tool/model catalog and bounded task IDs. Delegation requires an explicit user request for parallel agent work; otherwise perform the selected extraction in the host session. Provider-specific Agent examples below describe conceptual chunks, not mandatory tool names or permission to spawn agents. Subagents receive only this skill's own bounded extraction reference, never a same-layer skill invocation.
 
 Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: interactive HTML, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
 
@@ -216,7 +224,7 @@ Path('graphify-out/.graphify_semantic.json').write_text(json.dumps({'nodes':[],'
 "
 ```
 
-**MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden - it is 5-10x slower. If you do not use the Agent tool you are doing this wrong.**
+Use bounded parallel extraction only when explicitly requested and supported. Otherwise process semantic chunks in the host session, preserving the same extraction schema, cache and merge requirements. No particular Agent tool is required.
 
 Before dispatching subagents, print a timing estimate:
 - Load `total_words` and file counts from `graphify-out/.graphify_detect.json`
@@ -265,11 +273,11 @@ Only dispatch subagents for files listed in `graphify-out/.graphify_uncached.txt
 
 Load files from `graphify-out/.graphify_uncached.txt`. Split into chunks of 20-25 files each. Each image gets its own chunk (vision needs separate context). When splitting, group files from the same directory together so related artifacts land in the same chunk and cross-file relationships are more likely to be extracted.
 
-**Step B2 - Dispatch ALL subagents in a single message**
+**Step B2 - Process semantic chunks**
 
-Call the Agent tool multiple times IN THE SAME RESPONSE - one call per chunk. This is the only way they run in parallel. If you make one Agent call, wait, then make another, you are doing it sequentially and defeating the purpose.
+When delegation is requested, dispatch independent chunks concurrently within the active runtime limits and track each task ID. Otherwise execute the same chunks serially in the host session. Do not duplicate already active or cached work.
 
-**IMPORTANT - subagent type:** Always use `subagent_type="general-purpose"`. Do NOT use `Explore` - it is read-only and cannot write chunk files to disk, which silently drops extraction results. General-purpose has Write and Bash access which the subagent needs.
+**Extraction capability:** Each delegated worker must be able to write its assigned chunk artifact. Select an available worker through the runtime catalog rather than a fixed provider-specific type. Read-only auditors cannot perform this write step.
 
 Concrete example for 3 chunks:
 ```

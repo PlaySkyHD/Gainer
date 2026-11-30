@@ -5,12 +5,17 @@ allowed-tools: Bash(openspec:*)
 license: MIT
 compatibility: Requires openspec CLI.
 metadata:
+  layer: "2"
   author: openspec
   version: "1.0"
   generatedBy: "1.14.2"
 ---
 
+**Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
+
 Archive a completed change in the experimental workflow.
+
+When called by an authorized higher-layer delivery workflow, its explicit completed change and normal archive-with-sync instruction already answer the ordinary selection/sync prompts below. Reuse that authorization rather than asking again. Incomplete tasks, invalid specs or ambiguous scope still block delivery; do not select "archive without syncing" to bypass a failure. Standalone archive requests retain the choices below.
 
 **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `openspec/` root.
 
