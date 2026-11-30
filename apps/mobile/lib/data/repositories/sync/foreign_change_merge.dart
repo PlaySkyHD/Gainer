@@ -5,8 +5,10 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
+import 'local_conflict_recovery.dart' show userProfileAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
+import 'user_profile_sync.dart';
 
 /// Konfliktcode, unter dem eine vom Server abgelehnte Basis wartet; nur er
 /// lässt sich durch einen Merge auflösen.
@@ -87,10 +89,12 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
 
   final replaced = [for (final row in rows) row.mutationId];
   if (matchesForeignState(
-    merged: merged,
-    theirs: snapshot,
-    aggregateType: aggregateType,
-  )) {
+        merged: merged,
+        theirs: snapshot,
+        aggregateType: aggregateType,
+      ) &&
+      !(aggregateType == userProfileAggregateType &&
+          userProfileNeedsMarkers(rows, snapshot))) {
     // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
     // Serverstand enthält schon alles, es bleibt nichts zu senden.
     await _dropWaiting(
@@ -142,7 +146,9 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
           payloadJson: jsonEncode({
             'operation': LocalMutationOperation.update.name,
             'baseVersion': version,
-            'body': merged,
+            'body': aggregateType == userProfileAggregateType
+                ? userProfileMergedBody(merged, rows)
+                : merged,
           }),
           baseVersion: Value(version),
         ),
@@ -185,11 +191,13 @@ Future<void> _dropWaiting(
 }
 
 /// Wartet als einfache Änderung oder als vom Server wegen veralteter Basis
-/// abgelehnte Änderung.
+/// abgelehnte Änderung. Übernahmen ins Profil (`fillMissingOnly`) zählen nie:
+/// Der Merge machte aus ihnen eine überschreibende Speicherung.
 bool _mergeableRow(LocalOutboxData row) {
   final payload = jsonDecode(row.payloadJson);
   if (payload is! Map ||
-      payload['operation'] != LocalMutationOperation.update.name) {
+      payload['operation'] != LocalMutationOperation.update.name ||
+      isUserProfileFillRow(row)) {
     return false;
   }
   if (row.status == LocalMutationStatus.pending.name) return true;

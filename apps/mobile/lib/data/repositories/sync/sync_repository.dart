@@ -19,6 +19,7 @@ import 'local_sync_store.dart';
 import 'native_handover_repository.dart';
 import 'sync_payload_codec.dart';
 import 'sync_protocol.dart';
+import 'user_profile_sync.dart';
 
 export 'sync_protocol.dart' show nativeSyncProtocolVersion;
 
@@ -1233,6 +1234,19 @@ class SyncRepository implements MobileSyncActions {
       // Stand auf der gezogenen Version ersetzt die bisherigen.
       envelope = merged;
       _mergedInPull++;
+    } else if (old != null &&
+        !own &&
+        aggregateType == userProfileAggregateType &&
+        snapshot is Map<String, dynamic> &&
+        onlyUserProfileFills(pending)) {
+      // Nur Übernahmen warten: Der Server füllt sie auf seinem aktuellen
+      // Stand, eine fremde Änderung ist kein Konflikt. Die Einträge bleiben.
+      envelope = rebaseUserProfileFills(
+        local: old,
+        snapshot: snapshot,
+        version: change.version,
+        pending: pending,
+      );
     } else if (old != null) {
       final foreignConflict =
           !own && await _conflictOnForeignChange(change, pending);
@@ -2017,6 +2031,7 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'nutrition-day-template' => 'NutritionDayTemplate',
       'cardio-session' => 'CardioSession',
       waterIntakeAggregateType => 'WaterIntakeDay',
+      userProfileAggregateType => 'UserProfile',
       _ => throw ArgumentError.value(
         aggregateType,
         'aggregateType',

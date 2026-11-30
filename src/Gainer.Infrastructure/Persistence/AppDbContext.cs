@@ -5,6 +5,7 @@ using Gainer.Core.BodyTracking;
 using Gainer.Core.Coach;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Training;
 using Gainer.Core.Sync;
 using Gainer.Infrastructure.Catalog;
@@ -53,6 +54,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     public DbSet<NutritionDayTemplateEntry> NutritionDayTemplateEntries => Set<NutritionDayTemplateEntry>();
 
     public DbSet<WaterIntakeDay> WaterIntakeDays => Set<WaterIntakeDay>();
+
+    public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
     public DbSet<NutritionTargetSchedule> NutritionTargetSchedules => Set<NutritionTargetSchedule>();
 
@@ -134,6 +137,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         base.OnModelCreating(builder);
         ConfigureIdentity(builder);
         ConfigureBodyTracking(builder);
+        ConfigureUserProfile(builder);
         ConfigureNutrition(builder);
         ConfigureTraining(builder);
         ConfigureSync(builder);
@@ -141,6 +145,43 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureCoach(builder);
         ApplyStorageConventions(builder.Model);
         ApplyUserQueryFilters(builder);
+    }
+
+    /// <summary>One profile per user; the limits repeat <see cref="UserProfileLimits"/> as check constraints.</summary>
+    private static void ConfigureUserProfile(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserProfile>(profile =>
+        {
+            profile.ToTable("user_profiles", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_user_profiles_birth_date",
+                    $"\"BirthDate\" IS NULL OR \"BirthDate\" >= DATE '{UserProfileLimits.MinBirthYear}-01-01'");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_height",
+                    $"\"HeightCm\" IS NULL OR (\"HeightCm\" >= {UserProfileLimits.MinHeightCm} AND \"HeightCm\" <= {UserProfileLimits.MaxHeightCm})");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_max_heart_rate",
+                    $"\"MaxHeartRateBpm\" IS NULL OR (\"MaxHeartRateBpm\" >= {UserProfileLimits.MinMaxHeartRateBpm} AND \"MaxHeartRateBpm\" <= {UserProfileLimits.MaxMaxHeartRateBpm})");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_resting_heart_rate",
+                    $"\"RestingHeartRateBpm\" IS NULL OR (\"RestingHeartRateBpm\" >= {UserProfileLimits.MinRestingHeartRateBpm} AND \"RestingHeartRateBpm\" <= {UserProfileLimits.MaxRestingHeartRateBpm})");
+                table.HasCheckConstraint("CK_user_profiles_sex", "\"Sex\" IS NULL OR \"Sex\" IN ('Male', 'Female')");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_weight_unit",
+                    "\"WeightUnit\" IS NULL OR \"WeightUnit\" IN ('Kg', 'Lb')");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_initialized_fields",
+                    $"\"InitializedFields\" >= 0 AND \"InitializedFields\" <= {(int)UserProfileLimits.AllFields}");
+            });
+            profile.HasKey(item => item.Id);
+            profile.Property(item => item.HeightCm).HasPrecision(4, 1);
+            profile.Property(item => item.Sex).HasConversion<string>().HasMaxLength(8);
+            profile.Property(item => item.WeightUnit).HasConversion<string>().HasMaxLength(8);
+            profile.Property(item => item.Version).IsConcurrencyToken();
+            profile.HasIndex(item => item.UserId).IsUnique();
+            profile.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureCoach(ModelBuilder modelBuilder)

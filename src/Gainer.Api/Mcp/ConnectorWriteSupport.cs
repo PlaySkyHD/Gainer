@@ -7,6 +7,7 @@ using Gainer.Core.BodyTracking;
 using Gainer.Core.Connectors;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
 using ModelContextProtocol;
@@ -302,15 +303,20 @@ internal static class McpWrites
         {
             throw Invalid(exception.Errors);
         }
+        catch (UserProfileValidationException exception)
+        {
+            throw Invalid(exception.Errors);
+        }
         catch (Exception exception) when (exception is NutritionDayConflictException or NutritionDayTemplateConflictException
             or ReusableMealConflictException or NutritionTargetScheduleConflictException or WaterIntakeConflictException
-            or WaterIntakeDayExistsException or DailyCheckInConflictException or BodyGoalConflictException)
+            or WaterIntakeDayExistsException or DailyCheckInConflictException or BodyGoalConflictException
+            or UserProfileConflictException)
         {
             throw new McpException("The data changed at the same moment, for example on the phone. Read it again and retry.");
         }
         catch (Exception exception) when (exception is NutritionDayNotFoundException or NutritionDayTemplateNotFoundException
             or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or WaterIntakeNotFoundException
-            or DailyCheckInNotFoundException)
+            or DailyCheckInNotFoundException or UserProfileNotFoundException)
         {
             throw new McpException("Not found.");
         }

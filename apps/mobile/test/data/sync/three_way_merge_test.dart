@@ -575,4 +575,64 @@ void main() {
       expect(jsonEncode([base, ours, theirs]), before);
     });
   });
+
+  group('Profil', () {
+    Map<String, Object?> profile(
+      Map<String, Object?> values,
+      List<String> initialized,
+    ) => {
+      'birthDate': null,
+      'heightCm': null,
+      'sex': null,
+      'maxHeartRateBpm': null,
+      'restingHeartRateBpm': null,
+      'weightUnit': null,
+      ...values,
+      'initializedFields': initialized,
+      'createdAtUtc': '2026-11-30T06:00:00Z',
+      'updatedAtUtc': '2026-11-30T06:00:00Z',
+    };
+
+    test('je Feld; die Marker beider Seiten bleiben', () {
+      final merged = threeWayMerge(
+        base: profile({'heightCm': 170}, ['heightCm']),
+        ours: profile({'heightCm': 171}, ['heightCm', 'restingHeartRateBpm']),
+        theirs: profile({'heightCm': 170, 'sex': 'Male'}, ['heightCm', 'sex']),
+        aggregateType: 'user-profile',
+      )!;
+
+      expect(merged['heightCm'], 171);
+      expect(merged['sex'], 'Male');
+      expect(merged['initializedFields'], [
+        'heightCm',
+        'sex',
+        'restingHeartRateBpm',
+      ]);
+    });
+
+    test('beide ändern dasselbe Feld verschieden: Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: profile({'maxHeartRateBpm': 190}, ['maxHeartRateBpm']),
+          ours: profile({'maxHeartRateBpm': 192}, ['maxHeartRateBpm']),
+          theirs: profile({'maxHeartRateBpm': 195}, ['maxHeartRateBpm']),
+          aggregateType: 'user-profile',
+        ),
+        isNull,
+      );
+    });
+
+    // Ob eine reine Markeränderung trotzdem hinausgeht, entscheidet
+    // `foreign_change_merge` (siehe profile_sync_flow_test.dart).
+    test('Marker zählen beim Vergleich der Werte nicht', () {
+      expect(
+        matchesForeignState(
+          merged: profile({'heightCm': 170}, ['heightCm', 'sex']),
+          theirs: profile({'heightCm': 170}, ['heightCm']),
+          aggregateType: 'user-profile',
+        ),
+        isTrue,
+      );
+    });
+  });
 }

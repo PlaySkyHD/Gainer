@@ -3,6 +3,7 @@ using Gainer.Core.BodyTracking;
 using Gainer.Core.Connectors;
 using Gainer.Core.Mutations;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>
 /// Server-side writes of a connected assistant. Same path as <see cref="ExerciseMuscleCorrector" />: the user's sync
 /// state is locked first (the lock order of a sync push), a running handover and an active writer below the sync protocol
-/// that merges the written types (6, training types 7) are refused, the handlers run with a change collector, and the
+/// that merges the written types (6, training types 7, the profile 8) are refused, the handlers run with a change collector, and the
 /// changes land in one change-feed batch without an origin mutation. Devices pull that batch as a foreign change and
 /// merge it into their waiting changes. Workouts the phone is recording (without end) are never touched.
 /// </summary>
@@ -210,6 +211,11 @@ public sealed partial class ConnectorWriter(
             CancellationToken cancellationToken) =>
             new WaterIntakeMutationHandler(context, userContext, timeProvider, collector).SetAsync(
                 SetWaterIntakeMutation.Create(Metadata(), waterIntakeDayId, localDate, baseVersion, amountMl),
+                cancellationToken);
+
+        public Task<UserProfileSnapshot> SaveUserProfileAsync(UserProfileChange change, CancellationToken cancellationToken) =>
+            new UserProfileMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveUserProfileMutation.Create(Metadata(), change, timeProvider.GetUtcNow().UtcDateTime),
                 cancellationToken);
 
         public Task<DailyCheckInSnapshot> CreateCheckInAsync(

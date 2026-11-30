@@ -5,6 +5,7 @@ using Gainer.Api.Composition;
 using Gainer.Api.Security;
 using Gainer.Contracts.Security;
 using Gainer.Contracts.Sync;
+using Gainer.Core.Profile;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -152,6 +153,75 @@ public sealed class SyncClientApiTests
         Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
     }
 
+    [TestMethod]
+    public async Task ProtocolSevenAppsAreAskedToUpdateOnceTheProfileIsInTheFeed()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid userId = await CreateUserAsync(app);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri(TestOrigin);
+        await client.AuthenticateAsync(Email, Password);
+        Guid clientId = Guid.NewGuid();
+        using (HttpResponseMessage registration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{clientId}",
+            new RegisterSyncClientRequest(clientId, "Neues iPhone", SyncProtocol.CurrentVersion, false), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, registration.StatusCode, await registration.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        // Without a profile in the feed a protocol-7 app still pulls.
+        using (HttpResponseMessage before = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TrainingMergeVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, before.StatusCode);
+        }
+
+        Guid profileId = UserProfileIdentity.For(userId);
+        using (HttpResponseMessage push = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}",
+            new PushMutationRequest(
+                SyncProtocol.CurrentVersion,
+                clientId,
+                1,
+                "saveUserProfile",
+                [new ResourceVersionRequest("UserProfile", profileId, 0)],
+                null,
+                JsonSerializer.SerializeToElement(new
+                {
+                    userProfileId = profileId,
+                    baseVersion = 0,
+                    values = new { heightCm = 178.5m },
+                    explicitFields = new[] { "heightCm" },
+                })), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, push.StatusCode, await push.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        using (HttpResponseMessage old = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TrainingMergeVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
+        }
+        using (HttpResponseMessage current = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.CurrentVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
+            PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;
+            SyncChangeResponse profile = page.Batches.Single().Changes.Single();
+            Assert.AreEqual("UserProfile", profile.ResourceType);
+            Assert.AreEqual(profileId, profile.ResourceId);
+        }
+
+        // A protocol-7 app of this account learns it at registration, and cannot push the profile either.
+        Guid oldDevice = Guid.NewGuid();
+        using HttpResponseMessage oldRegistration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{oldDevice}",
+            new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.TrainingMergeVersion, false), cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
+        Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
+    }
+
     private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
     {
         using JsonDocument problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -182,19 +252,21 @@ public sealed class SyncClientApiTests
         return app;
     }
 
-    private static async Task CreateUserAsync(WebApplication app)
+    private static async Task<Guid> CreateUserAsync(WebApplication app)
     {
         await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
         UserManager<AppUser> users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var id = Guid.NewGuid();
         IdentityResult result = await users.CreateAsync(new AppUser
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             UserName = Email,
             Email = Email,
             EmailConfirmed = true,
             IsActive = true,
         }, Password);
         Assert.IsTrue(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Code)));
+        return id;
     }
 
     public TestContext TestContext { get; set; } = null!;
