@@ -331,9 +331,11 @@ class _Figure extends StatelessWidget {
             ),
           ),
         ),
+        // „kcal gegessen“ passt neben dem Ring nicht in eine Zeile: umbrechen
+        // statt abschneiden.
         Text(
           label,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
