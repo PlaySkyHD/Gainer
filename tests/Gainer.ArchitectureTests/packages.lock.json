@@ -611,6 +611,7 @@
           "Gainer.ServiceDefaults": "[1.0.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "ModelContextProtocol.AspNetCore": "[2.4.0, )",
+          "ModelContextProtocol.Extensions.Skills": "[2.4.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.158.0, )"
         }
       },
@@ -703,6 +704,15 @@
         "requested": "[2.4.0, )",
         "resolved": "2.4.0",
         "contentHash": "qo04FrgNKc5obyjzqd8CTu1vofrxcbKnOFVzxQ1+b3G9SBluwRMT31NZTztegJ1QDri4Z/3jUe8UqaIc+2xmCw==",
+        "dependencies": {
+          "ModelContextProtocol": "[2.4.0]"
+        }
+      },
+      "ModelContextProtocol.Extensions.Skills": {
+        "type": "CentralTransitive",
+        "requested": "[2.4.0, )",
+        "resolved": "2.4.0",
+        "contentHash": "Oqvf6RpSGQNJmB8HoPzuv4k62DZ2nOtsMa9tm7NgpYX7I0hxaAUE/4TwBGLz2uiKITO3kuKYkR9ke1FcppBo4g==",
         "dependencies": {
           "ModelContextProtocol": "[2.4.0]"
         }

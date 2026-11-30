@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Gainer.Api.Composition;
+using Gainer.Api.Mcp;
 using Gainer.Api.Security;
 using Gainer.Contracts.Security;
 using Gainer.Core.BodyTracking;
@@ -20,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Extensions.Skills;
 using ModelContextProtocol.Protocol;
 using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
 
@@ -28,7 +31,7 @@ namespace Gainer.IntegrationTests;
 /// <summary>Connecting an assistant end to end: consent with a passkey, tokens, MCP tools and revocation.</summary>
 [TestClass]
 [DoNotParallelize]
-public sealed class ConnectorFlowTests
+public sealed partial class ConnectorFlowTests
 {
     private const string BaseAddress = "https://gainer.markfort.xyz";
     private const string Password = "Correct-horse-42!";
@@ -264,6 +267,58 @@ public sealed class ConnectorFlowTests
         using HttpResponseMessage rejected = await afterRevoke.PostAsJsonAsync("/api/v1/mcp", new { }, TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.Unauthorized, rejected.StatusCode);
     }
+
+#pragma warning disable MCPEXP005 // The client side of the Skills extension is still experimental in the SDK.
+    [TestMethod]
+    public async Task AssistantGetsThePrinciplesAsInstructionsAndAsSkill()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
+
+        await using (McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken))
+        {
+            Assert.AreEqual(GainerMcpGuidance.Instructions, mcp.ServerInstructions);
+            Assert.IsTrue(mcp.ServerCapabilities.SupportsSkills());
+            IList<Skill> skills = await mcp.ListSkillsAsync(cancellationToken: TestContext.CancellationToken);
+            Skill skill = skills.Single();
+            Assert.AreEqual(GainerMcpGuidance.PrinciplesSkill, skill.Name);
+            Assert.AreEqual($"skill://{GainerMcpGuidance.PrinciplesSkill}/SKILL.md", skill.Uri);
+            Assert.IsNotNull(skill.Description);
+            Assert.Contains("Gainer tool", skill.Description);
+            Assert.IsNull(skill.AllowedTools);
+
+            // The read is checked against the digest and size of the listing.
+            ReadResourceResult read = await mcp.ReadSkillResourceAsync(skill, skill.Uri, cancellationToken: TestContext.CancellationToken);
+            string body = read.Contents.OfType<TextResourceContents>().Single().Text;
+            Assert.StartsWith("---", body);
+
+            // Every tool the skill names exists, so a renamed tool cannot leave the skill pointing nowhere.
+            string[] named = ToolNamePattern().Matches(body)
+                .Select(match => match.Groups[1].Value)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            Assert.Contains("get_exercise_context", named);
+            CollectionAssert.IsSubsetOf(named, ExpectedTools);
+        }
+
+        // A client without skills still gets the rules and every tool over the initialize handshake.
+        await using (McpClient legacy = await ConnectMcpAsync(
+            app, tokens.AccessToken, new McpClientOptions { ProtocolVersion = "2025-11-25" }))
+        {
+            Assert.AreEqual(GainerMcpGuidance.Instructions, legacy.ServerInstructions);
+            IList<McpClientTool> tools = await legacy.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.AreSequenceEqual(
+                ExpectedTools.Order(StringComparer.Ordinal).ToArray(),
+                tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray());
+            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
+        }
+    }
+#pragma warning restore MCPEXP005
 
     [TestMethod]
     public async Task AssistantReadsPlansCardioWaterTemplatesAndWorkoutSummariesOfItsOwnerOnly()
@@ -1588,7 +1643,7 @@ public sealed class ConnectorFlowTests
         ("redirect_uri", RedirectUri),
         ("code_verifier", verifier));
 
-    private async Task<McpClient> ConnectMcpAsync(WebApplication app, string accessToken)
+    private async Task<McpClient> ConnectMcpAsync(WebApplication app, string accessToken, McpClientOptions? options = null)
     {
         HttpClient http = CreateClient(app);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -1597,7 +1652,7 @@ public sealed class ConnectorFlowTests
             http,
             null,
             true);
-        return await McpClient.CreateAsync(transport, null, null, TestContext.CancellationToken);
+        return await McpClient.CreateAsync(transport, options, null, TestContext.CancellationToken);
     }
 
     private async Task<CallToolResult> CallAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments) =>
@@ -1766,4 +1821,8 @@ public sealed class ConnectorFlowTests
         [property: System.Text.Json.Serialization.JsonPropertyName("refresh_token")] string RefreshToken);
 
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>A snake_case name in backticks, as the skill writes tool names.</summary>
+    [GeneratedRegex("`([a-z]+(?:_[a-z]+)+)`")]
+    private static partial Regex ToolNamePattern();
 }

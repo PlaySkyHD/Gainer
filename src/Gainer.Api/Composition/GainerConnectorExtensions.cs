@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ModelContextProtocol;
+using ModelContextProtocol.Extensions.Skills;
 using ModelContextProtocol.Protocol;
 
 namespace Gainer.Api.Composition;
@@ -40,9 +41,17 @@ public static class GainerConnectorExtensions
         services.AddSingleton<ConnectorAuthorizationCodes>();
         // Stateless: every tool call runs in the HTTP request that carries its own connector token,
         // never in the context of an earlier request.
-        services
-            .AddMcpServer(options => options.ServerInfo = new Implementation { Name = "gainer", Version = "1.0.0" })
-            .WithHttpTransport(options => options.Stateless = true)
+        IMcpServerBuilder mcp = services
+            .AddMcpServer(options =>
+            {
+                options.ServerInfo = new Implementation { Name = "gainer", Version = "1.0.0" };
+                options.ServerInstructions = GainerMcpGuidance.Instructions;
+            })
+            .WithHttpTransport(options => options.Stateless = true);
+#pragma warning disable MCPEXP005 // The Skills extension (SEP-2640) is final but still experimental in the SDK.
+        mcp.WithSkillsFromSubdirectories(GainerMcpGuidance.SkillsDirectory);
+#pragma warning restore MCPEXP005
+        mcp
             .WithTools<GainerMcpTools>(ToolJson)
             .WithTools<GainerTrainingTools>(ToolJson)
             .WithTools<GainerStatisticsTools>(ToolJson)
