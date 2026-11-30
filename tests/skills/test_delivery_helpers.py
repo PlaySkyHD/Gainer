@@ -1,5 +1,6 @@
 """Offline behavioural checks: fresh Git bases, preserved edits, full API pagination."""
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -26,6 +27,16 @@ layers = module("skill_layers", "scripts/check_skill_layers.py")
 
 
 class IssueReaderTests(unittest.TestCase):
+    def test_url_and_inferred_repository_are_resolved_without_changing_identity(self):
+        self.assertEqual(("acme/demo", 42), reader.resolve_issue("https://github.com/acme/demo/issues/42", None))
+        with patch.object(reader, "gh_json", return_value={"nameWithOwner": "acme/demo"}):
+            self.assertEqual(("acme/demo", 42), reader.resolve_issue("42", None))
+        with self.assertRaises(ValueError):
+            reader.resolve_issue("42", "--bad")
+        for value in ["4٢", "https://github.com/acme/demo/issues/4٢"]:
+            with self.assertRaises(ValueError):
+                reader.resolve_issue(value, "acme/demo")
+
     def test_missing_gh_returns_actionable_cli_error_without_traceback(self):
         with patch.object(sys, "argv", ["read_issue.py", "42", "--repo", "acme/demo"]), \
                 patch.object(reader.subprocess, "run", side_effect=FileNotFoundError("gh missing")), \
@@ -83,6 +94,29 @@ class IssueReaderTests(unittest.TestCase):
 
 
 class SonarTests(unittest.TestCase):
+    def test_http_request_has_timeout_encodes_parameters_and_keeps_auth_in_header(self):
+        with patch.dict(sonar.os.environ, {"SONAR_TOKEN": "test-only-token"}), \
+                patch.object(sonar.urllib.request, "urlopen", return_value=io.BytesIO(b'{"ok": true}')) as http:
+            self.assertEqual({"ok": True}, sonar.request("issues/search", {"componentKeys": "a/b", "p": 1}))
+        request = http.call_args.args[0]
+        self.assertIn("componentKeys=a%2Fb", request.full_url)
+        self.assertNotIn("test-only-token", request.full_url)
+        self.assertTrue(request.get_header("Authorization").startswith("Basic "))
+        self.assertEqual(30, http.call_args.kwargs["timeout"])
+
+    def test_cli_reports_successful_snapshot_and_network_failure(self):
+        args = ["read_sonar.py", "--project", "demo", "--pr", "42"]
+        with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
+                patch.object(sonar, "request", side_effect=[{"projectStatus": {"status": "OK"}},
+                    {"issues": [], "paging": {"pageIndex": 1, "total": 0}},
+                    {"hotspots": [], "paging": {"pageIndex": 1, "total": 0}}]):
+            self.assertEqual(0, sonar.main())
+            self.assertFalse(json.loads(out.getvalue())["headShaVerified"])
+        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
+                patch.object(sonar, "request", side_effect=OSError("network failed")):
+            self.assertEqual(1, sonar.main())
+            self.assertIn("network failed", err.getvalue())
+
     def test_issues_and_hotspots_both_paginate(self):
         def response(endpoint, params):
             if endpoint.startswith("qualitygates"):
@@ -108,6 +142,36 @@ class SonarTests(unittest.TestCase):
 
 
 class WorktreeTests(unittest.TestCase):
+    def test_cli_creates_worktree_and_reports_collision_without_traceback(self):
+        args = ["prepare_worktree.py", "--repo", str(self.clone), "--branch", "fix/cli", "--path", str(self.home / "cli")]
+        with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, worktrees.main())
+            self.assertEqual(self.latest, json.loads(out.getvalue())["baseSha"])
+        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, worktrees.main())
+            self.assertIn("target already exists", err.getvalue())
+
+    def test_relative_target_and_file_repository_are_rejected(self):
+        with self.assertRaises(ValueError):
+            worktrees.prepare_worktree(self.clone, "fix/path", "relative-target")
+        with self.assertRaises(ValueError):
+            worktrees.prepare_worktree(self.clone / "file", "fix/path", self.home / "target")
+
+    def test_option_and_revision_expressions_are_rejected_before_git(self):
+        for branch in ["--orphan=bad", "@{-1}", "fix/ok --detach", "fix/line\nbreak"]:
+            with self.subTest(branch=branch), patch.object(worktrees, "git") as git:
+                with self.assertRaises(ValueError):
+                    worktrees.prepare_worktree(self.clone, branch, self.home / "unsafe")
+                git.assert_not_called()
+        self.assertFalse((self.home / "unsafe").exists())
+
+    def test_repository_path_is_not_interpreted_as_git_options(self):
+        # A leading-dash directory remains a cwd operand, never a Git switch.
+        special = self.home / "--exec-path=untrusted"
+        self.run_git(self.home, "clone", str(self.remote), str(special))
+        result = worktrees.prepare_worktree(special, "fix/plain", self.home / "safe")
+        self.assertEqual(self.latest, result["baseSha"])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -160,6 +224,28 @@ class WorktreeTests(unittest.TestCase):
 
 
 class LayerTests(unittest.TestCase):
+    def test_invalid_metadata_and_missing_sources_fail_closed(self):
+        self.skill("a", 1)
+        self.registry(a={"layer": True, "calls": []}, absent={"layer": 2, "calls": []})
+        errors = layers.validate(self.root)
+        self.assertTrue(any("layer must be an integer" in e for e in errors))
+        self.assertTrue(any("has no SKILL.md" in e for e in errors))
+        self.registry(a={"layer": 1, "calls": "not-a-list"})
+        self.assertTrue(any("calls must be a list" in e for e in layers.validate(self.root)))
+        self.registry(a={"layer": 1, "calls": ["missing", "missing"]})
+        self.assertTrue(any("duplicate calls" in e for e in layers.validate(self.root)))
+
+    def test_missing_frontmatter_broken_links_and_identity_mismatch_are_reported(self):
+        self.skill("a", 1)
+        self.registry(a={"layer": 1, "calls": []})
+        skill = self.home / "a/SKILL.md"
+        skill.write_text("no frontmatter")
+        self.assertTrue(any("missing YAML" in e for e in layers.validate(self.root)))
+        skill.write_text('---\nname: wrong\nmetadata:\n  layer: "2"\n---\n[broken](../missing/SKILL.md)\n')
+        errors = layers.validate(self.root)
+        for expected in ["name disagree", "metadata.layer", "broken skill link"]:
+            self.assertTrue(any(expected in e for e in errors), errors)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

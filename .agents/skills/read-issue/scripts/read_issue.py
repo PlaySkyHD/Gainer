@@ -27,12 +27,12 @@ def gh_json(*args):
 
 
 def resolve_issue(value, repo):
-    match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)/?", value)
+    match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/([1-9]\d*)/?", value, re.ASCII)
     if match:
         if repo and repo.lower() != match[1].lower():
             raise ValueError("Issue URL and --repo disagree")
         return match[1], int(match[2])
-    if not re.fullmatch(r"[1-9][0-9]*", value):
+    if not re.fullmatch(r"[1-9]\d*", value, re.ASCII):
         raise ValueError("Expected a positive issue number or a github.com issue URL")
     repo = repo or gh_json("repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):

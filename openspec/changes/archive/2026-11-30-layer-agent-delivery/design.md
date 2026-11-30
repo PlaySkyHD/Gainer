@@ -27,4 +27,6 @@ Die tatsächlichen bestehenden Skills wurden auf aktuellem origin/main gefunden;
 
 ## Risiken und Validierung
 
+Die Backend-Sonar-Analyse erfasst auch Python-Helfer. Derselbe Job führt daher deren Offline-Tests mit gepinnter Coverage.py-Version aus und importiert den Cobertura-Bericht; zusätzlich gilt mindestens 80 Prozent gemessene Python-Quellabdeckung ohne Testdateien. Repository-Pfade werden ausschließlich als cwd übergeben, Branches vor dem ersten Git-Aufruf validiert und Worktree-Operanden hinter -- gesetzt. Die Architekturprüfung bleibt in kleine Prüffunktionen getrennt, ohne Schichten-/Aliasregeln zu entfernen.
+
 Offline-Verhaltenstests decken frische Git-Basis, lokale Änderungen, Fetch-Fehler, Kollisionen, paginierte Kommentare und Sonar-Befunde sowie Architekturverstöße ab. Die Live-Delivery wird bei dieser Skill-Änderung nicht mit einem echten Issue/PR/Merge ausprobiert. GitHub-Berechtigungen, erforderliche Freigaben und Sonar-Analysezuordnung bleiben Bedingungen des späteren konkreten Laufs.
