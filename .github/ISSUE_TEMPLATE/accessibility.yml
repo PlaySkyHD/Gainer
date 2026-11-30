@@ -1,0 +1,38 @@
+name: Barriere melden
+description: Etwas ist mit VoiceOver, großer Schrift oder anderer Hilfstechnik nicht bedienbar.
+title: "[Barriere] "
+labels: [accessibility]
+body:
+  - type: textarea
+    id: screen
+    attributes:
+      label: Bildschirm und Aktion
+      description: Wo in der App bist du, und was wolltest du tun?
+    validations:
+      required: true
+  - type: dropdown
+    id: assistive-tech
+    attributes:
+      label: Verwendete Hilfstechnik
+      multiple: true
+      options:
+        - VoiceOver
+        - Große Schrift / dynamische Schriftgröße
+        - Schaltersteuerung
+        - Sprachsteuerung
+        - Bewegung reduzieren
+        - Sonstiges
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du erwartet, und was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Gerät, iOS- und App-Version
+      placeholder: iPhone 15, iOS 26.1, Build 123
