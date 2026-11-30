@@ -16,14 +16,16 @@ public sealed record IssuedDeviceSession(
     Guid UserId,
     string RefreshToken,
     DateTimeOffset ExpiresAt,
-    DeviceSessionKind Kind = DeviceSessionKind.App);
+    DeviceSessionKind Kind = DeviceSessionKind.App,
+    bool CanWrite = false);
 
 /// <summary>An active connected assistant as shown in the account settings.</summary>
 public sealed record ConnectorSessionSummary(
     Guid SessionId,
     string Name,
     DateTimeOffset CreatedAt,
-    DateTimeOffset LastUsedAt);
+    DateTimeOffset LastUsedAt,
+    bool CanWrite = false);
 
 /// <summary>Possible outcomes of a refresh attempt.</summary>
 public enum DeviceSessionRefreshStatus
@@ -53,11 +55,13 @@ public interface IDeviceSessionService
     /// <summary>
     /// Starts a session for an external assistant the account owner just approved. An earlier session
     /// of the same client for this account is revoked, so reconnecting leaves one connection.
+    /// <paramref name="canWrite"/> is the owner's explicit permission to let the assistant write.
     /// </summary>
     Task<IssuedDeviceSession> CreateConnectorAsync(
         Guid userId,
         string clientName,
         string connectorClient,
+        bool canWrite = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>

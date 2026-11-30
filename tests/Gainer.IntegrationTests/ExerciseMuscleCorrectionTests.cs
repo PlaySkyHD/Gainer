@@ -124,11 +124,12 @@ public sealed class ExerciseMuscleCorrectionTests
             Assert.AreEqual(1, (await other.UserSyncStates.SingleAsync(TestContext.CancellationToken)).CurrentRevision);
         }
 
-        // A device still on version 1 is rejected with the server's version and cannot overwrite the correction.
+        // A device still on version 1 is rejected. The correction is a server-side change, so the server does not name
+        // its version: the device cannot resend its state on top of it, it pulls and merges instead.
         SyncMutationConflictException stale = await Assert.ThrowsAsync<SyncMutationConflictException>(() => ProcessAsync(
             scenario.ConnectionString, scenario.OwnerId, UpdateCommand(scenario.OwnerClientId, 2, scenario.OwnerExerciseId, 1)));
         Assert.AreEqual("stale_base_version", stale.Code);
-        Assert.AreEqual(2, stale.ServerVersion);
+        Assert.IsNull(stale.ServerVersion);
 
         (int secondExit, string secondOutput) = await RunAsync(scenario, Payload(Owner, apply: true));
         Assert.AreEqual(0, secondExit, secondOutput);

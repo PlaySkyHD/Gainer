@@ -10,7 +10,8 @@ public sealed record ConnectorAuthorizationRequest(
     string ClientName,
     string RedirectUri,
     string? State,
-    string CodeChallenge);
+    string CodeChallenge,
+    bool WriteRequested = false);
 
 /// <summary>
 /// Carries the request through the consent page as a protected, time-limited document, so the

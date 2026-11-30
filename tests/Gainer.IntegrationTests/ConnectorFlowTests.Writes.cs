@@ -1,0 +1,648 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Gainer.Api.Mcp;
+using Gainer.Api.Security;
+using Gainer.Contracts.Security;
+using Gainer.Contracts.Sync;
+using Gainer.Core.Mutations;
+using Gainer.Core.Nutrition;
+using Gainer.Core.Sync;
+using Gainer.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
+
+namespace Gainer.IntegrationTests;
+
+/// <summary>Write tools of the connector: permission, isolation, confirmation, de-duplication and the sync guard.</summary>
+public sealed partial class ConnectorFlowTests
+{
+    private static readonly string[] ExpectedWriteTools =
+    [
+        "log_food", "update_nutrition_entry", "delete_nutrition_entry", "set_day_kind", "apply_day_template",
+        "save_day_template", "delete_day_template", "save_saved_meal", "archive_saved_meal", "set_nutrition_targets",
+        "log_water", "save_check_in", "set_body_goal", "update_strava_settings",
+    ];
+
+    private static readonly string[] AppendingTools = ["log_food", "apply_day_template"];
+    private static readonly decimal[] ScaledMealGrams = [75m, 300m];
+    private static readonly string[] PhoneAndAssistantEntries = ["Banane", "Skyr"];
+    private static readonly string[] MergedEntries = ["Apfel", "Banane", "Skyr"];
+
+    private static readonly JsonSerializerOptions SyncJson = new(JsonSerializerDefaults.Web);
+
+    [TestMethod]
+    public async Task ReadOnlyConnectionNeitherSeesNorCallsWriteTools()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+
+        // Writing asked for, but the owner did not tick it.
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: false);
+        Assert.AreEqual(ConnectorAuthorization.ReadScope, tokens.Scope);
+
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
+        CallToolResult call = await CallAsync(mcp, "log_water", new() { ["addMl"] = 250 });
+        Assert.IsTrue(call.IsError);
+        Assert.Contains("only read", Text(call));
+        Assert.AreEqual(0, await CountAsync<WaterIntakeDay>(await UserIdAsync(app, "owner@example.test")));
+
+        List<ConnectorSessionResponse>? listed = await appClient.GetFromJsonAsync<List<ConnectorSessionResponse>>(
+            "/api/v1/auth/connectors", TestContext.CancellationToken);
+        Assert.IsFalse(listed!.Single().CanWrite);
+    }
+
+    [TestMethod]
+    public async Task AssistantWithWritePermissionLogsNutritionOnlyForItsOwner()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        Guid ownMeal = await SeedMealAsync(owner, "Overnight Oats");
+        Guid foreignMeal = await SeedMealAsync(other, "Fremdgericht");
+        await SeedOwnDataAsync(owner, "Skyr", "Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
+        await SeedOwnDataAsync(other, "Fremdes Müsli", "Fremde Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Bulk);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        Assert.AreEqual(ConnectorAuthorization.SupportedScopes, tokens.Scope);
+
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreSequenceEqual(
+            ExpectedTools.Concat(ExpectedWriteTools).Order(StringComparer.Ordinal).ToArray(),
+            tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray());
+        foreach (McpClientTool tool in tools.Where(tool => ExpectedWriteTools.Contains(tool.Name)))
+        {
+            Assert.IsFalse(tool.ProtocolTool.Annotations?.ReadOnlyHint ?? true, tool.Name);
+            Assert.AreEqual(!AppendingTools.Contains(tool.Name), tool.ProtocolTool.Annotations?.DestructiveHint, tool.Name);
+        }
+
+        // A saved meal: every component scaled by the portion, behind the entries of the meal.
+        using (JsonDocument logged = await WriteAsync(mcp, "log_food", new()
+        {
+            ["meal"] = "Breakfast",
+            ["savedMealId"] = ownMeal,
+            ["portions"] = 1.5m,
+        }))
+        {
+            JsonElement entries = logged.RootElement.GetProperty("result").GetProperty("entries");
+            decimal[] grams = entries.EnumerateArray()
+                .Where(entry => entry.GetProperty("product").GetString()!.StartsWith("Hafer", StringComparison.Ordinal)
+                    || entry.GetProperty("product").GetString() == "Milch")
+                .Select(entry => entry.GetProperty("grams").GetDecimal())
+                .ToArray();
+            Assert.AreSequenceEqual(ScaledMealGrams, grams);
+        }
+
+        CallToolResult foreign = await CallAsync(mcp, "log_food", new()
+        {
+            ["meal"] = "Breakfast",
+            ["savedMealId"] = foreignMeal,
+        });
+        Assert.IsTrue(foreign.IsError);
+        Assert.DoesNotContain("Fremd", Text(foreign));
+
+        // A recent food from yesterday, logged again today with its last amount.
+        Guid recent;
+        using (JsonDocument recentFoods = await JsonAsync(mcp, "list_recent_foods", new() { ["limit"] = 10 }))
+        {
+            JsonElement skyr = recentFoods.RootElement.GetProperty("foods").EnumerateArray()
+                .Single(food => food.GetProperty("name").GetString() == "Skyr");
+            recent = skyr.GetProperty("entryId").GetGuid();
+            Assert.DoesNotContain("Fremdes Müsli", recentFoods.RootElement.GetRawText());
+        }
+
+        using (JsonDocument logged = await WriteAsync(mcp, "log_food", new() { ["meal"] = "Snacks", ["recentEntryId"] = recent }))
+        {
+            Assert.Contains("Skyr (80 g)", logged.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        // A catalog product by barcode, with its serving size; an unknown barcode logs nothing.
+        using (JsonDocument found = await JsonAsync(mcp, "search_foods", new() { ["query"] = "skyr" }))
+        {
+            Assert.AreEqual(FakeFoodCatalog.Barcode, found.RootElement.GetProperty("products")[0].GetProperty("barcode").GetString());
+        }
+
+        using (JsonDocument logged = await WriteAsync(mcp, "log_food", new() { ["meal"] = "Snacks", ["barcode"] = FakeFoodCatalog.Barcode }))
+        {
+            Assert.Contains("Skyr Natur (150 g)", logged.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        CallToolResult unknown = await CallAsync(mcp, "log_food", new() { ["meal"] = "Snacks", ["barcode"] = "4000000000024", ["grams"] = 100m });
+        Assert.IsTrue(unknown.IsError);
+        Assert.Contains("No product", Text(unknown));
+
+        // Stated values with grams, repeated after a timeout: logged once.
+        Dictionary<string, object?> stated = new()
+        {
+            ["meal"] = "Lunch",
+            ["name"] = "Linsensuppe",
+            ["kcalPer100g"] = 90m,
+            ["proteinPer100g"] = 6m,
+            ["grams"] = 400m,
+        };
+        (await WriteAsync(mcp, "log_food", stated)).Dispose();
+        using (JsonDocument repeated = await JsonAsync(mcp, "log_food", stated))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+        }
+
+        NutritionDaySnapshot today = await DayAsync(owner, Today);
+        _ = Assert.ContainsSingle(entry => entry.ProductName == "Linsensuppe", today.Entries);
+        Assert.AreEqual(FoodSources.AssistantProvider, today.Entries.Single(entry => entry.ProductName == "Linsensuppe").Source?.Provider);
+
+        // Every write reached the change feed as a server-side batch; the other user has none.
+        Assert.IsGreaterThanOrEqualTo(3, await ServerBatchesAsync(owner));
+        Assert.AreEqual(0, await ServerBatchesAsync(other));
+        Assert.IsNull(await DayOrNullAsync(other, Today));
+
+        // Deleting needs a confirmation bound to the entry and to the day as shown.
+        Guid soup = today.Entries.Single(entry => entry.ProductName == "Linsensuppe").EntryId;
+        Guid skyrToday = today.Entries.Single(entry => entry.ProductName == "Skyr").EntryId;
+        string token = await ConfirmationTokenAsync(mcp, "delete_nutrition_entry", new() { ["date"] = Iso(Today), ["entryId"] = soup });
+        Assert.IsNotNull((await DayAsync(owner, Today)).Entries.SingleOrDefault(entry => entry.EntryId == soup));
+        using (JsonDocument mismatch = await JsonAsync(mcp, "delete_nutrition_entry", new()
+        {
+            ["date"] = Iso(Today),
+            ["entryId"] = skyrToday,
+            ["confirmationToken"] = token,
+        }))
+        {
+            Assert.AreEqual("ConfirmationRequired", mismatch.RootElement.GetProperty("status").GetString());
+        }
+
+        using (JsonDocument deleted = await WriteAsync(mcp, "delete_nutrition_entry", new()
+        {
+            ["date"] = Iso(Today),
+            ["entryId"] = soup,
+            ["confirmationToken"] = token,
+        }))
+        {
+            Assert.IsFalse(deleted.RootElement.GetRawText().Contains(soup.ToString(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Changing an amount follows the same two steps.
+        await ConfirmAndWriteAsync(mcp, "update_nutrition_entry", new() { ["date"] = Iso(Today), ["entryId"] = skyrToday, ["grams"] = 150m });
+        Assert.AreEqual(150m, (await DayAsync(owner, Today)).Entries.Single(entry => entry.EntryId == skyrToday).AmountGrams);
+
+        // The day type: setting it on an open day needs no confirmation, replacing it does.
+        (await WriteAsync(mcp, "set_day_kind", new() { ["dayKind"] = "Rest" })).Dispose();
+        await ConfirmAndWriteAsync(mcp, "set_day_kind", new() { ["dayKind"] = "Training" });
+        Assert.AreEqual(NutritionDayKind.Training, (await DayAsync(owner, Today)).DayKind);
+
+        // A template from today, applied to tomorrow, then removed.
+        Guid templateId;
+        using (JsonDocument template = await WriteAsync(mcp, "save_day_template", new() { ["name"] = "Mein Tag", ["fromDate"] = Iso(Today) }))
+        {
+            templateId = template.RootElement.GetProperty("result").GetProperty("id").GetGuid();
+        }
+
+        (await WriteAsync(mcp, "apply_day_template", new() { ["templateId"] = templateId, ["date"] = Iso(Today.AddDays(1)) })).Dispose();
+        Assert.HasCount(today.Entries.Count - 1, (await DayAsync(owner, Today.AddDays(1))).Entries);
+        await ConfirmAndWriteAsync(mcp, "save_day_template", new() { ["templateId"] = templateId, ["name"] = "Mein Ruhetag", ["dayKind"] = "Rest" });
+        await ConfirmAndWriteAsync(mcp, "delete_day_template", new() { ["templateId"] = templateId });
+        Assert.AreEqual(0, await CountAsync<NutritionDayTemplate>(owner));
+
+        // A saved meal from today's breakfast, changed and archived.
+        Guid savedMeal;
+        using (JsonDocument meal = await WriteAsync(mcp, "save_saved_meal", new()
+        {
+            ["name"] = "Frühstück vom Assistenten",
+            ["fromDate"] = Iso(Today),
+            ["fromMeal"] = "Breakfast",
+        }))
+        {
+            savedMeal = meal.RootElement.GetProperty("result").GetProperty("id").GetGuid();
+            Assert.AreEqual(2, meal.RootElement.GetProperty("result").GetProperty("components").GetArrayLength());
+        }
+
+        await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["standardPortion"] = 2m });
+        await ConfirmAndWriteAsync(mcp, "archive_saved_meal", new() { ["savedMealId"] = savedMeal });
+        CallToolResult archivedMeal = await CallAsync(mcp, "log_food", new() { ["meal"] = "Dinner", ["savedMealId"] = savedMeal });
+        Assert.IsTrue(archivedMeal.IsError);
+
+        // Targets from tomorrow: the current target ends today.
+        await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", new()
+        {
+            ["kcal"] = 2300m,
+            ["protein"] = 160m,
+            ["carbs"] = 250m,
+            ["fat"] = 72m,
+            ["effectiveFrom"] = Iso(Today.AddDays(1)),
+        });
+        // A target from today names the planned target from tomorrow that it replaces.
+        using (JsonDocument replacing = await JsonAsync(mcp, "set_nutrition_targets", new()
+        {
+            ["kcal"] = 2100m,
+            ["protein"] = 150m,
+            ["carbs"] = 230m,
+            ["fat"] = 70m,
+        }))
+        {
+            Assert.AreEqual("ConfirmationRequired", replacing.RootElement.GetProperty("status").GetString());
+            Assert.Contains($"entfallen die geplanten Ziele „Ziel“ ab {Today.AddDays(1):dd.MM.yyyy}",
+                replacing.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
+        {
+            JsonElement latest = targets.RootElement.GetProperty("versions").EnumerateArray().Last();
+            Assert.AreEqual(2300m, latest.GetProperty("kilocalories").GetDecimal());
+            Assert.AreEqual(Iso(Today.AddDays(1)), latest.GetProperty("effectiveFrom").GetString());
+        }
+
+        // The other user's data stays untouched.
+        Assert.AreEqual(0, await CountAsync<NutritionTargetSchedule>(other));
+        Assert.AreEqual(1, await CountAsync<ReusableMeal>(other));
+    }
+
+    [TestMethod]
+    public async Task AssistantLogsWaterCheckInsAndGoalsOnlyForItsOwner()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedCheckInAsync(other, Today, 99m);
+        await SeedCheckInAsync(owner, Today.AddDays(-100), 90m);
+        await SeedOwnDataAsync(owner, "Skyr", "Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // A repeat within 2 minutes is not saved again; again=true is a deliberate second glass.
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 250 })).Dispose();
+        using (JsonDocument repeated = await JsonAsync(mcp, "log_water", new() { ["addMl"] = 250 }))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+        }
+
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 250, ["again"] = true })).Dispose();
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 500 })).Dispose();
+        using (JsonDocument water = await JsonAsync(mcp, "get_water", []))
+        {
+            Assert.AreEqual(1000, water.RootElement.GetProperty("days")[0].GetProperty("milliliters").GetInt32());
+        }
+
+        await ConfirmAndWriteAsync(mcp, "log_water", new() { ["totalMl"] = 2000 });
+        using (JsonDocument water = await JsonAsync(mcp, "get_water", []))
+        {
+            Assert.AreEqual(2000, water.RootElement.GetProperty("days")[0].GetProperty("milliliters").GetInt32());
+        }
+
+        // A new check-in needs no confirmation; correcting it does, and the other user's check-in stays.
+        (await WriteAsync(mcp, "save_check_in", new() { ["weightKg"] = 81.4m, ["sleepMinutes"] = 420 })).Dispose();
+        await ConfirmAndWriteAsync(mcp, "save_check_in", new() { ["weightKg"] = 81.1m });
+        using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", []))
+        {
+            JsonElement todays = checkIns.RootElement.GetProperty("checkIns").EnumerateArray()
+                .Single(item => item.GetProperty("date").GetString() == Iso(Today));
+            Assert.AreEqual(81.1m, todays.GetProperty("weightKg").GetDecimal());
+            Assert.AreEqual(420, todays.GetProperty("sleepMinutes").GetInt32());
+        }
+
+        await ConfirmAndWriteAsync(mcp, "set_body_goal", new() { ["kind"] = "Maintain", ["targetWeightKg"] = 81m });
+        using (JsonDocument goals = await JsonAsync(mcp, "get_body_goals", []))
+        {
+            JsonElement active = goals.RootElement.GetProperty("active");
+            Assert.AreEqual("Maintain", active.GetProperty("kind").GetString());
+            // The start weight is the newest check-in, not the oldest.
+            Assert.AreEqual(81.1m, active.GetProperty("startWeightKg").GetDecimal());
+        }
+
+        CallToolResult strava = await CallAsync(mcp, "update_strava_settings", new() { ["exportCardio"] = true });
+        Assert.IsTrue(strava.IsError);
+        Assert.Contains("not connected", Text(strava));
+
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        Assert.AreEqual(99m, (await otherContext.DailyCheckIns.SingleAsync(TestContext.CancellationToken)).WeightKg);
+        Assert.AreEqual(0, await otherContext.WaterIntakeDays.CountAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task WritesWaitForTheUpdatedAppAndRefuseDuringAHandover()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        CallToolResult noDevice = await CallAsync(mcp, "log_water", new() { ["addMl"] = 300 });
+        Assert.IsTrue(noDevice.IsError);
+        Assert.Contains("open the app once", Text(noDevice));
+
+        Guid writer = await RegisterWriterAsync(appClient, SyncProtocol.ForeignMergeVersion - 1);
+        CallToolResult oldApp = await CallAsync(mcp, "log_water", new() { ["addMl"] = 300 });
+        Assert.IsTrue(oldApp.IsError);
+        Assert.Contains("update the app", Text(oldApp));
+        Assert.AreEqual(0, await ServerBatchesAsync(owner));
+
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion, writer);
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 300 })).Dispose();
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            context.SyncHandovers.Add(new SyncHandover
+            {
+                Id = Guid.NewGuid(),
+                RequestId = Guid.NewGuid(),
+                SourceClientId = writer,
+                FrozenRevision = 1,
+                CodeHash = new byte[32],
+                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10),
+                Status = SyncHandoverStatuses.Pending,
+                CreatedAtUtc = DateTime.UtcNow,
+            });
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        CallToolResult duringHandover = await CallAsync(mcp, "log_water", new() { ["addMl"] = 200 });
+        Assert.IsTrue(duringHandover.IsError);
+        Assert.Contains("moving Gainer to another phone", Text(duringHandover));
+    }
+
+    [TestMethod]
+    public async Task PhoneDoesNotOverwriteAnAssistantChangeWhenItSendsAStaleDay()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        Guid phone = await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        Guid dayId = Guid.NewGuid();
+        (Guid, string, decimal) banana = (Guid.NewGuid(), "Banane", 120m);
+        (Guid, string, decimal) apple = (Guid.NewGuid(), "Apfel", 150m);
+
+        // The phone creates the day (version 1); a lost response makes it send the create again: its own version is named.
+        await ProcessAsync(owner, DayCommand(dayId, 0, phone, 1, banana));
+        SyncMutationConflictException ownVersion = await Assert.ThrowsAsync<SyncMutationConflictException>(() =>
+            ProcessAsync(owner, DayCommand(dayId, 0, phone, 2, banana)));
+        Assert.AreEqual(1L, ownVersion.ServerVersion);
+
+        // The assistant adds an entry (version 2); the phone's change on version 1 is rejected without a version.
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        (await WriteAsync(mcp, "log_food", new()
+        {
+            ["meal"] = "Breakfast",
+            ["name"] = "Skyr",
+            ["kcalPer100g"] = 65m,
+            ["grams"] = 200m,
+        })).Dispose();
+        SyncMutationConflictException foreign = await Assert.ThrowsAsync<SyncMutationConflictException>(() =>
+            ProcessAsync(owner, DayCommand(dayId, 1, phone, 3, banana, apple)));
+        Assert.AreEqual("stale_base_version", foreign.Code);
+        Assert.IsNull(foreign.ServerVersion);
+        NutritionDaySnapshot stored = await DayAsync(owner, Today);
+        Assert.AreSequenceEqual(
+            PhoneAndAssistantEntries,
+            stored.Entries.Select(entry => entry.ProductName).Order(StringComparer.Ordinal).ToArray());
+
+        // After pulling and merging, the phone sends its entries and the assistant's on version 2.
+        NutritionEntrySnapshot skyr = stored.Entries.Single(entry => entry.ProductName == "Skyr");
+        await ProcessAsync(owner, DayCommand(dayId, 2, phone, 4, banana, apple, (skyr.EntryId, "Skyr", 200m)));
+        Assert.AreSequenceEqual(
+            MergedEntries,
+            (await DayAsync(owner, Today)).Entries.Select(entry => entry.ProductName).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ClientWithElicitationConfirmsThroughTheUser()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        bool agree = false;
+        string? asked = null;
+        var options = new McpClientOptions
+        {
+            Handlers = new McpClientHandlers
+            {
+                ElicitationHandler = (request, _) =>
+                {
+                    asked = request?.Message;
+                    return ValueTask.FromResult(agree
+                        ? new ElicitResult
+                        {
+                            Action = "accept",
+                            Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonSerializer.SerializeToElement(true) },
+                        }
+                        : new ElicitResult { Action = "decline" });
+                },
+            },
+        };
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken, options);
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 500 })).Dispose();
+
+        using (JsonDocument declined = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
+        {
+            Assert.AreEqual("Declined", declined.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.Contains("1.000 ml", asked!);
+        agree = true;
+        (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1000 })).Dispose();
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+        Assert.AreEqual(1000, (await context.WaterIntakeDays.SingleAsync(TestContext.CancellationToken)).AmountMl);
+    }
+
+    private async Task<OAuthTokens> ConnectWithScopeAsync(WebApplication app, SoftwarePasskeyAuthenticator authenticator, bool allowWrite)
+    {
+        using HttpClient anonymous = CreateClient(app);
+        string clientId = await RegisterAsync(anonymous, TestContext.CancellationToken);
+        string verifier = NewVerifier();
+        string url = QueryHelpers.AddQueryString(
+            AuthorizeUrl(clientId, RedirectUri, Challenge(verifier)), "scope", ConnectorAuthorization.SupportedScopes);
+        using HttpResponseMessage page = await anonymous.GetAsync(url, TestContext.CancellationToken);
+        string html = await page.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        Assert.Contains("id=\"allow-write\"", html);
+        string request = ProtectedRequest(html);
+        using HttpResponseMessage optionsResponse = await anonymous.PostAsync("/api/v1/auth/passkeys/request-options", content: null, TestContext.CancellationToken);
+        PasskeyOptionsResponse passkeyOptions = (await optionsResponse.Content.ReadFromJsonAsync<PasskeyOptionsResponse>(TestContext.CancellationToken))!;
+        using HttpResponseMessage approved = await anonymous.PostAsJsonAsync(
+            "/api/v1/oauth/authorize/approve",
+            new { request, state = passkeyOptions.State, credentialJson = authenticator.SignIn(passkeyOptions.OptionsJson), allowWrite },
+            TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, approved.StatusCode, await approved.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        using JsonDocument body = JsonDocument.Parse(await approved.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        string code = Query(new Uri(body.RootElement.GetProperty("redirectUri").GetString()!))["code"]!;
+        using HttpResponseMessage response = await anonymous.PostAsync("/api/v1/oauth/token", CodeForm(clientId, code, verifier), TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        OAuthTokens tokens = (await response.Content.ReadFromJsonAsync<OAuthTokens>(TestContext.CancellationToken))!;
+
+        // A refresh keeps the permission.
+        using HttpResponseMessage refreshed = await anonymous.PostAsync("/api/v1/oauth/token", Form(
+            ("grant_type", "refresh_token"), ("client_id", clientId), ("refresh_token", tokens.RefreshToken)), TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, refreshed.StatusCode);
+        OAuthTokens renewed = (await refreshed.Content.ReadFromJsonAsync<OAuthTokens>(TestContext.CancellationToken))!;
+        Assert.AreEqual(tokens.Scope, renewed.Scope);
+        return renewed;
+    }
+
+    /// <summary>Registers the app installation as active writer with the given sync protocol.</summary>
+    private async Task<Guid> RegisterWriterAsync(HttpClient appClient, int protocol, Guid? clientId = null)
+    {
+        Guid id = clientId ?? Guid.NewGuid();
+        using HttpResponseMessage response = await appClient.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{id}",
+            new RegisterSyncClientRequest(id, "iPhone", protocol, true),
+            TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        return id;
+    }
+
+    /// <summary>Calls a write tool and expects it to have saved.</summary>
+    private async Task<JsonDocument> WriteAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    {
+        JsonDocument result = await JsonAsync(mcp, tool, arguments);
+        Assert.AreEqual("Done", result.RootElement.GetProperty("status").GetString(), $"{tool}: {result.RootElement.GetRawText()}");
+        return result;
+    }
+
+    private async Task<string> ConfirmationTokenAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    {
+        using JsonDocument pending = await JsonAsync(mcp, tool, arguments);
+        Assert.AreEqual("ConfirmationRequired", pending.RootElement.GetProperty("status").GetString(), $"{tool}: {pending.RootElement.GetRawText()}");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(pending.RootElement.GetProperty("summary").GetString()));
+        return pending.RootElement.GetProperty("confirmationToken").GetString()!;
+    }
+
+    /// <summary>First call returns a preview and changes nothing; the call with its token saves.</summary>
+    private async Task ConfirmAndWriteAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    {
+        string token = await ConfirmationTokenAsync(mcp, tool, arguments);
+        (await WriteAsync(mcp, tool, new Dictionary<string, object?>(arguments) { ["confirmationToken"] = token })).Dispose();
+    }
+
+    private async Task<Guid> SeedMealAsync(Guid userId, string name)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        Guid mealId = Guid.NewGuid();
+        await new ReusableMealMutationHandler(context, new CurrentUser(userId), TimeProvider.System).SaveAsync(
+            SaveReusableMealMutation.Create(
+                MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1),
+                mealId,
+                0,
+                ReusableMealDraft.Create(name, null, 1m,
+                [
+                    ReusableMealComponentDraft.Create(Guid.NewGuid(), 0, "Haferflocken", 50m, new NutritionPer100Grams(370m, 13m, 59m, 7m)),
+                    ReusableMealComponentDraft.Create(Guid.NewGuid(), 1, "Milch", 200m, new NutritionPer100Grams(64m, 3.4m, 4.8m, 3.5m)),
+                ])),
+            TestContext.CancellationToken);
+        return mealId;
+    }
+
+    private async Task<NutritionDaySnapshot> DayAsync(Guid userId, DateOnly date) =>
+        await DayOrNullAsync(userId, date) ?? throw new AssertFailedException($"No nutrition day on {date}.");
+
+    private async Task<NutritionDaySnapshot?> DayOrNullAsync(Guid userId, DateOnly date)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        return await new NutritionQueries(context).GetDayAsync(date, TestContext.CancellationToken);
+    }
+
+    private async Task<int> ServerBatchesAsync(Guid userId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        return await context.ChangeBatches.CountAsync(batch => batch.MutationId == null, TestContext.CancellationToken);
+    }
+
+    private async Task<int> CountAsync<TEntity>(Guid userId)
+        where TEntity : class
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        return await context.Set<TEntity>().CountAsync(TestContext.CancellationToken);
+    }
+
+    private static async Task<Guid> UserIdAsync(WebApplication app, string email)
+    {
+        await using Microsoft.Extensions.DependencyInjection.AsyncServiceScope scope =
+            Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateAsyncScope(app.Services);
+        var users = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<AppUser>>(scope.ServiceProvider);
+        return (await users.FindByEmailAsync(email))!.Id;
+    }
+
+    private async Task ProcessAsync(Guid userId, ProcessSyncMutationCommand command)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        var user = new CurrentUser(userId);
+        _ = await new SyncMutationProcessor(context, user, new SyncMutationExecutor(context, user, TimeProvider.System), TimeProvider.System)
+            .ProcessAsync(command, TestContext.CancellationToken);
+    }
+
+    private static ProcessSyncMutationCommand DayCommand(
+        Guid dayId, long baseVersion, Guid client, long sequence, params (Guid Id, string Name, decimal Grams)[] entries) => new(
+            Guid.NewGuid(),
+            new CanonicalMutationContent(
+                SyncProtocol.CurrentVersion,
+                client,
+                sequence,
+                "saveNutritionDay",
+                [new CanonicalResourceVersion("NutritionDay", dayId, baseVersion)],
+                null,
+                JsonSerializer.SerializeToElement(new
+                {
+                    nutritionDayId = dayId,
+                    localDate = Today,
+                    baseVersion,
+                    entries = entries.Select((entry, position) => new
+                    {
+                        entryId = entry.Id,
+                        meal = "Breakfast",
+                        position,
+                        productName = entry.Name,
+                        amountGrams = entry.Grams,
+                        kilocaloriesPer100Grams = 100m,
+                    }).ToArray(),
+                }, SyncJson)));
+
+    /// <summary>A food catalog with one product, so tools that use the catalog run without network.</summary>
+    private sealed class FakeFoodCatalog : IExternalFoodCatalog
+    {
+        public const string Barcode = "4000000000017";
+
+        private static readonly FoodCatalogProduct Skyr = new(
+            Barcode, "Skyr Natur", "Testmolkerei", 100m, new NutritionPer100Grams(63m, 11m, 4m, 0.2m),
+            [], DateTime.UtcNow, false, ServingGrams: 150m);
+
+        public Task<FoodCatalogProduct> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default) =>
+            barcode == Barcode
+                ? Task.FromResult(Skyr)
+                : throw new FoodCatalogException("product_not_found", "Not found.", isTemporary: false);
+
+        public Task<FoodCatalogSearchResult> SearchAsync(
+            string query, int page, int pageSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new FoodCatalogSearchResult(
+                query.Contains("skyr", StringComparison.OrdinalIgnoreCase) ? [Skyr] : [], page, false));
+    }
+}

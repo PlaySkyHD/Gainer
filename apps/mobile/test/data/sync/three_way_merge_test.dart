@@ -1,0 +1,578 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/sync/three_way_merge.dart';
+
+const _day = '2026-11-30';
+
+/// Eintrag wie im Serverstand (Summen, `portion`) oder, mit [local], wie die
+/// App ihn schreibt (flache Stückfelder).
+Map<String, Object?> _entry(
+  String id,
+  String name, {
+  String meal = 'Breakfast',
+  int position = 0,
+  num amount = 100,
+  num kcal = 100,
+  num? protein,
+  num? pieceGrams,
+  bool local = false,
+}) => {
+  'entryId': id,
+  'meal': meal,
+  'position': position,
+  'productName': name,
+  'brand': null,
+  'amountGrams': amount,
+  'totals': {'kilocalories': kcal * amount / 100},
+  'per100Grams': {'kilocalories': kcal, 'proteinGrams': ?protein},
+  'source': null,
+  if (pieceGrams != null && local) 'pieceGrams': pieceGrams,
+  if (pieceGrams != null && !local)
+    'portion': {'pieceGrams': pieceGrams, 'pieceCount': null},
+};
+
+Map<String, Object?> _nutritionDay(
+  List<Map<String, Object?>> entries, {
+  String updatedAtUtc = '2026-11-30T08:00:00Z',
+  bool server = true,
+}) => {
+  'localDate': _day,
+  'entries': entries,
+  if (server) 'totals': {'kilocalories': 0},
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': updatedAtUtc,
+};
+
+Map<String, Object?>? _mergeDays(
+  List<Map<String, Object?>> base,
+  List<Map<String, Object?>> ours,
+  List<Map<String, Object?>> theirs,
+) => threeWayMerge(
+  base: _nutritionDay(base),
+  ours: _nutritionDay(ours, server: false),
+  theirs: _nutritionDay(theirs, updatedAtUtc: '2026-11-30T09:00:00Z'),
+  aggregateType: 'nutrition-day',
+);
+
+List<String> _names(Map<String, Object?>? day) => [
+  for (final entry in day!['entries']! as List) (entry as Map)['productName'],
+];
+
+List<(String, int)> _positions(Map<String, Object?>? day) => [
+  for (final entry in day!['entries']! as List)
+    ((entry as Map)['meal'] as String, entry['position'] as int),
+];
+
+Map<String, Object?> _checkIn({
+  num weightKg = 80,
+  int? steps,
+  num? caloriesKcal,
+  String updatedAtUtc = '2026-11-30T08:00:00Z',
+}) => {
+  'localDate': _day,
+  'weightKg': weightKg,
+  'caloriesKcal': caloriesKcal,
+  'proteinGrams': null,
+  'carbohydrateGrams': null,
+  'fatGrams': null,
+  'steps': steps,
+  'sleepMinutes': null,
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': updatedAtUtc,
+};
+
+Map<String, Object?> _water(int amountMl, {bool setLocally = false}) => {
+  'localDate': _day,
+  'amountMl': amountMl,
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': '2026-11-30T08:00:00Z',
+  if (setLocally) 'amountSetLocally': true,
+};
+
+void main() {
+  group('Felder', () {
+    test('was nur eine Seite geändert hat, gilt', () {
+      final merged = threeWayMerge(
+        base: _checkIn(),
+        ours: _checkIn(weightKg: 81.5),
+        theirs: _checkIn(steps: 4000, updatedAtUtc: '2026-11-30T09:00:00Z'),
+        aggregateType: 'daily-check-in',
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!['weightKg'], 81.5);
+      expect(merged['steps'], 4000);
+      expect(merged['updatedAtUtc'], '2026-11-30T09:00:00Z');
+    });
+
+    test('derselbe Wert auf beiden Seiten gilt', () {
+      final merged = threeWayMerge(
+        base: _checkIn(),
+        ours: _checkIn(weightKg: 82),
+        theirs: _checkIn(weightKg: 82.0),
+        aggregateType: 'daily-check-in',
+      );
+
+      expect(merged!['weightKg'], 82);
+    });
+
+    test('verschiedene Werte im selben Feld sind ein Konflikt', () {
+      final merged = threeWayMerge(
+        base: _checkIn(),
+        ours: _checkIn(weightKg: 81),
+        theirs: _checkIn(weightKg: 79),
+        aggregateType: 'daily-check-in',
+      );
+
+      expect(merged, isNull);
+    });
+
+    test('Maps werden rekursiv zusammengeführt', () {
+      final merged = _mergeDays(
+        [_entry('a', 'Skyr', kcal: 60)],
+        [_entry('a', 'Skyr', kcal: 65, local: true)],
+        [_entry('a', 'Skyr', kcal: 60, protein: 11)],
+      );
+
+      final per100 =
+          ((merged!['entries']! as List).single as Map)['per100Grams'] as Map;
+      expect(per100['kilocalories'], 65);
+      expect(per100['proteinGrams'], 11);
+    });
+
+    test('Server- und App-Form desselben Stands sind keine Änderung', () {
+      // Server: `portion`, Summen, Zeitformat; App: flache Stückfelder.
+      final merged = _mergeDays(
+        [_entry('a', 'Ei', amount: 120, pieceGrams: 60)],
+        [
+          _entry('a', 'Ei', amount: 120, pieceGrams: 60, local: true),
+          _entry('b', 'Banane', position: 1, local: true),
+        ],
+        [_entry('a', 'Ei', amount: 120, pieceGrams: 60)],
+      );
+
+      expect(_names(merged), ['Ei', 'Banane']);
+      expect(((merged!['entries']! as List).first as Map)['pieceGrams'], 60);
+    });
+  });
+
+  group('Listen mit ID', () {
+    test('neue Einträge beider Seiten bleiben', () {
+      final merged = _mergeDays(
+        [_entry('x', 'Haferflocken')],
+        [_entry('x', 'Haferflocken'), _entry('b', 'Banane', position: 1)],
+        [_entry('x', 'Haferflocken'), _entry('s', 'Skyr', position: 1)],
+      );
+
+      expect(_names(merged), ['Haferflocken', 'Skyr', 'Banane']);
+      expect(_positions(merged), [
+        ('Breakfast', 0),
+        ('Breakfast', 1),
+        ('Breakfast', 2),
+      ]);
+    });
+
+    test(
+      'auf einer Seite gelöscht und auf der anderen unverändert entfällt',
+      () {
+        final merged = _mergeDays(
+          [_entry('x', 'Haferflocken'), _entry('y', 'Toast', position: 1)],
+          [_entry('x', 'Haferflocken')],
+          [
+            _entry('x', 'Haferflocken'),
+            _entry('y', 'Toast', position: 1),
+            _entry('s', 'Skyr', meal: 'Lunch'),
+          ],
+        );
+
+        expect(_names(merged), ['Haferflocken', 'Skyr']);
+      },
+    );
+
+    test('gelöscht gegen geändert ist ein Konflikt', () {
+      final merged = _mergeDays(
+        [_entry('x', 'Haferflocken'), _entry('y', 'Toast', position: 1)],
+        [_entry('x', 'Haferflocken')],
+        [
+          _entry('x', 'Haferflocken'),
+          _entry('y', 'Toast', position: 1, amount: 150),
+        ],
+      );
+
+      expect(merged, isNull);
+    });
+
+    test('derselbe Eintrag verschieden geändert ist ein Konflikt', () {
+      final merged = _mergeDays(
+        [_entry('s', 'Skyr', amount: 200)],
+        [_entry('s', 'Skyr', amount: 150)],
+        [_entry('s', 'Skyr', amount: 250)],
+      );
+
+      expect(merged, isNull);
+    });
+
+    test('Neunummerierung nach einem Löschen ist keine Änderung', () {
+      // Lokal fällt der erste Eintrag weg und die übrigen rücken auf; der
+      // Server ändert den letzten. Kein Konflikt „gelöscht gegen geändert“.
+      final merged = _mergeDays(
+        [
+          _entry('v', 'Apfel'),
+          _entry('w', 'Brot', position: 1),
+          _entry('x', 'Käse', position: 2),
+        ],
+        [_entry('w', 'Brot'), _entry('x', 'Käse', position: 1)],
+        [
+          _entry('v', 'Apfel'),
+          _entry('w', 'Brot', position: 1),
+          _entry('x', 'Käse', position: 2, amount: 30),
+        ],
+      );
+
+      expect(_names(merged), ['Brot', 'Käse']);
+      expect(_positions(merged), [('Breakfast', 0), ('Breakfast', 1)]);
+      expect(((merged!['entries']! as List).last as Map)['amountGrams'], 30);
+    });
+
+    test('Reihenfolge: eigener Stand, fremde neue hinter ihrem Vorgänger, '
+        'sonst am Ende', () {
+      final merged = _mergeDays(
+        [_entry('a', 'A'), _entry('b', 'B', position: 1)],
+        // Lokal umsortiert und B gelöscht.
+        [_entry('c', 'C'), _entry('a', 'A', position: 1)],
+        [
+          _entry('a', 'A'),
+          _entry('n1', 'Neu hinter A', position: 1),
+          _entry('b', 'B', position: 2),
+          _entry('n2', 'Neu hinter B', position: 3),
+        ],
+      );
+
+      expect(_names(merged), ['C', 'A', 'Neu hinter A', 'Neu hinter B']);
+    });
+
+    test('Positionen zählen je Mahlzeit ab 0', () {
+      final merged = _mergeDays(
+        [_entry('a', 'A'), _entry('l', 'L', meal: 'Lunch')],
+        [
+          _entry('a', 'A'),
+          _entry('b', 'B', position: 1),
+          _entry('l', 'L', meal: 'Lunch'),
+        ],
+        [
+          _entry('a', 'A'),
+          _entry('l', 'L', meal: 'Lunch'),
+          _entry('m', 'M', meal: 'Lunch', position: 1),
+          _entry('d', 'D', meal: 'Dinner', position: 4),
+        ],
+      );
+
+      expect(_positions(merged), [
+        ('Breakfast', 0),
+        ('Breakfast', 1),
+        ('Lunch', 0),
+        ('Lunch', 1),
+        ('Dinner', 0),
+      ]);
+    });
+
+    test('Tagesvorlagen: neue Einträge beider Seiten je Mahlzeit', () {
+      Map<String, Object?> template(
+        List<Map<String, Object?>> entries, {
+        String name = 'Trainingstag',
+        String updatedAtUtc = '2026-11-30T08:00:00Z',
+      }) => {
+        'templateId': 'tpl',
+        'name': name,
+        'dayKind': 'Training',
+        'entries': entries,
+        'totals': {'kilocalories': 0},
+        'createdAtUtc': '2026-11-30T06:00:00Z',
+        'updatedAtUtc': updatedAtUtc,
+      };
+
+      final merged = threeWayMerge(
+        base: template([_entry('a', 'Haferflocken')]),
+        ours: template([
+          _entry('a', 'Haferflocken', local: true),
+          _entry('o', 'Reis', meal: 'Lunch', local: true),
+        ], updatedAtUtc: '2026-11-30T08:30:00Z'),
+        theirs: template(
+          [
+            _entry('a', 'Haferflocken'),
+            _entry('t', 'Skyr', position: 1),
+            _entry('l', 'Lachs', meal: 'Lunch'),
+          ],
+          name: 'Trainingstag lang',
+          updatedAtUtc: '2026-11-30T09:00:00Z',
+        ),
+        aggregateType: 'nutrition-day-template',
+      );
+
+      expect(merged!['name'], 'Trainingstag lang');
+      expect(merged['updatedAtUtc'], '2026-11-30T09:00:00Z');
+      // Fremde neue Einträge folgen ihrem Vorgänger im fremden Stand.
+      expect(_names(merged), ['Haferflocken', 'Skyr', 'Lachs', 'Reis']);
+      expect(_positions(merged), [
+        ('Breakfast', 0),
+        ('Breakfast', 1),
+        ('Lunch', 0),
+        ('Lunch', 1),
+      ]);
+    });
+
+    test('Gerichtskomponenten werden insgesamt neu nummeriert', () {
+      Map<String, Object?> component(String id, String name, int position) => {
+        'componentId': id,
+        'position': position,
+        'name': name,
+        'brand': null,
+        'amountGrams': 100,
+        'totals': {'kilocalories': 100},
+        'per100Grams': {'kilocalories': 100},
+        'source': null,
+      };
+      Map<String, Object?> meal(
+        List<Map<String, Object?>> components, {
+        String status = 'Active',
+        String name = 'Bowl',
+      }) => {
+        'name': name,
+        'description': null,
+        'standardPortion': 1,
+        'status': status,
+        'components': components,
+        'createdAtUtc': '2026-11-30T06:00:00Z',
+        'updatedAtUtc': '2026-11-30T08:00:00Z',
+      };
+
+      final merged = threeWayMerge(
+        base: meal([component('a', 'Reis', 0)]),
+        ours: meal([component('a', 'Reis', 0), component('o', 'Ei', 1)]),
+        theirs: meal([
+          component('a', 'Reis', 0),
+          component('t', 'Lachs', 1),
+        ], name: 'Lachs-Bowl'),
+        aggregateType: 'reusable-meal',
+      );
+
+      expect(merged!['name'], 'Lachs-Bowl');
+      expect(
+        [
+          for (final item in merged['components']! as List)
+            ((item as Map)['name'], item['position']),
+        ],
+        [('Reis', 0), ('Lachs', 1), ('Ei', 2)],
+      );
+
+      // Auf dem Server archiviert: Archivieren sendet nur die ID, lokale
+      // Änderungen gingen verloren.
+      expect(
+        threeWayMerge(
+          base: meal([component('a', 'Reis', 0)]),
+          ours: meal([component('a', 'Reis', 0), component('o', 'Ei', 1)]),
+          theirs: meal([component('a', 'Reis', 0)], status: 'Archived'),
+          aggregateType: 'reusable-meal',
+        ),
+        isNull,
+      );
+    });
+
+    test('Zielphasen nach ID', () {
+      Map<String, Object?> phase(
+        String id,
+        String from, {
+        String? until,
+        num kcal = 2500,
+      }) => {
+        'targetVersionId': id,
+        'name': 'Phase $id',
+        'category': 'Maintenance',
+        'effectiveFrom': from,
+        'effectiveUntil': until,
+        'inputMode': 'Grams',
+        'kilocalories': kcal,
+        'proteinGrams': 150,
+        'carbohydrateGrams': 300,
+        'fatGrams': 70,
+        'proteinPercent': null,
+        'carbohydratePercent': null,
+        'fatPercent': null,
+        'origin': 'Manual',
+        'algorithmVersion': null,
+        'reason': null,
+      };
+      Map<String, Object?> schedule(List<Map<String, Object?>> versions) => {
+        'versions': versions,
+        'createdAtUtc': '2026-11-30T06:00:00Z',
+        'updatedAtUtc': '2026-11-30T08:00:00Z',
+      };
+
+      final merged = threeWayMerge(
+        base: schedule([phase('a', '2026-01-01')]),
+        ours: schedule([phase('a', '2026-01-01', kcal: 2400)]),
+        theirs: schedule([
+          phase('a', '2026-01-01', until: '2026-11-30'),
+          phase('b', '2026-12-01', kcal: 2800),
+        ]),
+        aggregateType: 'nutrition-target-schedule',
+      );
+
+      final versions = merged!['versions']! as List;
+      expect(versions, hasLength(2));
+      expect((versions.first as Map)['kilocalories'], 2400);
+      expect((versions.first as Map)['effectiveUntil'], '2026-11-30');
+      expect((versions.last as Map)['targetVersionId'], 'b');
+    });
+  });
+
+  group('Wasser als Zähler', () {
+    test('eigener Wert plus fremder Zuwachs', () {
+      final merged = threeWayMerge(
+        base: _water(1000),
+        ours: _water(1250),
+        theirs: _water(1500),
+        aggregateType: 'water-intake-day',
+      );
+
+      expect(merged!['amountMl'], 1750);
+      expect(merged.containsKey('amountSetLocally'), isFalse);
+    });
+
+    test('begrenzt auf 0 bis 10.000 ml', () {
+      expect(
+        threeWayMerge(
+          base: _water(9000),
+          ours: _water(9800),
+          theirs: _water(9900),
+          aggregateType: 'water-intake-day',
+        )!['amountMl'],
+        10000,
+      );
+      expect(
+        threeWayMerge(
+          base: _water(1000),
+          ours: _water(0),
+          theirs: _water(500),
+          aggregateType: 'water-intake-day',
+        )!['amountMl'],
+        0,
+      );
+    });
+
+    test('der lokale Merker entfällt', () {
+      final merged = threeWayMerge(
+        base: _water(1000),
+        ours: _water(1200, setLocally: true),
+        theirs: _water(1000),
+        aggregateType: 'water-intake-day',
+      );
+
+      expect(merged, {
+        'localDate': _day,
+        'amountMl': 1200,
+        'createdAtUtc': '2026-11-30T06:00:00Z',
+        'updatedAtUtc': '2026-11-30T08:00:00Z',
+      });
+    });
+  });
+
+  group('Abgeleitete Felder und Gültigkeit', () {
+    test('Summen und Zeitstempel zählen nicht und werden neu gesetzt', () {
+      final base = _nutritionDay([_entry('a', 'Skyr', amount: 200, kcal: 60)]);
+      final ours = {
+        ..._nutritionDay([
+          _entry('a', 'Skyr', amount: 200, kcal: 60, local: true),
+        ], server: false),
+        'updatedAtUtc': '2026-11-30T08:30:00Z',
+      };
+      final theirs = {
+        ..._nutritionDay([
+          {
+            ..._entry('a', 'Skyr', amount: 200, kcal: 60),
+            'totals': {'kilocalories': 999},
+          },
+          _entry('b', 'Banane', position: 1),
+        ], updatedAtUtc: '2026-11-30T09:00:00Z'),
+        'totals': {'kilocalories': 12345},
+        'version': 4,
+      };
+
+      final merged = threeWayMerge(
+        base: base,
+        ours: ours,
+        theirs: theirs,
+        aggregateType: 'nutrition-day',
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!.containsKey('version'), isFalse);
+      expect(merged.containsKey('totals'), isFalse);
+      expect(merged['updatedAtUtc'], '2026-11-30T09:00:00Z');
+      expect(merged['createdAtUtc'], '2026-11-30T06:00:00Z');
+      final skyr = (merged['entries']! as List).first as Map;
+      expect((skyr['totals'] as Map)['kilocalories'], 120);
+    });
+
+    test('ein ungültiger zusammengeführter Stand ist ein Konflikt', () {
+      final full = [
+        for (var index = 0; index < 199; index++)
+          _entry('e$index', 'Eintrag $index', position: index),
+      ];
+
+      final merged = _mergeDays(
+        full,
+        [...full, _entry('o', 'Ours', position: 199)],
+        [...full, _entry('t', 'Theirs', position: 199)],
+      );
+
+      expect(merged, isNull);
+    });
+
+    test('unbekannte Typen und unlesbare Stände führen nicht zusammen', () {
+      expect(
+        threeWayMerge(
+          base: {'title': 'A'},
+          ours: {'title': 'B'},
+          theirs: {'title': 'A', 'notes': 'x'},
+          aggregateType: 'workout',
+        ),
+        isNull,
+      );
+      expect(
+        threeWayMerge(
+          base: {'weightKg': 80},
+          ours: {'weightKg': 81},
+          theirs: {'weightKg': 80, 'steps': 1},
+          aggregateType: 'daily-check-in',
+        ),
+        isNull,
+      );
+      expect(supportsThreeWayMerge('body-goal'), isFalse);
+      expect(supportsThreeWayMerge('nutrition-day'), isTrue);
+    });
+
+    test('die Eingaben bleiben unverändert', () {
+      final base = _nutritionDay([_entry('x', 'Haferflocken')]);
+      final ours = _nutritionDay([
+        _entry('x', 'Haferflocken'),
+        _entry('b', 'Banane', position: 1),
+      ], server: false);
+      final theirs = _nutritionDay([
+        _entry('x', 'Haferflocken'),
+        _entry('s', 'Skyr', position: 1),
+      ]);
+      final before = jsonEncode([base, ours, theirs]);
+
+      threeWayMerge(
+        base: base,
+        ours: ours,
+        theirs: theirs,
+        aggregateType: 'nutrition-day',
+      );
+
+      expect(jsonEncode([base, ours, theirs]), before);
+    });
+  });
+}

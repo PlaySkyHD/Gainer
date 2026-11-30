@@ -4261,6 +4261,12 @@
           "lastUsedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "canWrite": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

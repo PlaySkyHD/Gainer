@@ -590,6 +590,43 @@ class NutritionTargetVersion {
     this.fiberGrams,
   });
 
+  /// Liest eine Zielphase aus dem lokalen oder dem Server-Stand. Unbekannte
+  /// Kategorien und Eingabearten sind ein [FormatException].
+  factory NutritionTargetVersion.fromJson(Map<String, dynamic> json) =>
+      NutritionTargetVersion(
+        targetVersionId: json['targetVersionId'] as String,
+        name: json['name'] as String,
+        category: _enumByName(
+          NutritionTargetCategory.values,
+          json['category'] as String,
+          (e) => e.name,
+        ),
+        effectiveFrom: json['effectiveFrom'] as String,
+        effectiveUntil: json['effectiveUntil'] as String?,
+        inputMode: _enumByName(
+          NutritionTargetInputMode.values,
+          json['inputMode'] as String,
+          (e) => e.name,
+        ),
+        kilocalories: (json['kilocalories'] as num).toDouble(),
+        proteinGrams: (json['proteinGrams'] as num).toDouble(),
+        carbohydrateGrams: (json['carbohydrateGrams'] as num).toDouble(),
+        fatGrams: (json['fatGrams'] as num).toDouble(),
+        proteinPercent: (json['proteinPercent'] as num?)?.toDouble(),
+        carbohydratePercent: (json['carbohydratePercent'] as num?)?.toDouble(),
+        fatPercent: (json['fatPercent'] as num?)?.toDouble(),
+        origin: json['origin'] as String? ?? 'Manual',
+        algorithmVersion: json['algorithmVersion'] as String?,
+        reason: json['reason'] as String?,
+        saltGrams: (json['saltGrams'] as num?)?.toDouble(),
+        fiberGrams: (json['fiberGrams'] as num?)?.toDouble(),
+        restDay: json['restDay'] is Map<String, dynamic>
+            ? NutritionDayTarget.fromJson(
+                json['restDay'] as Map<String, dynamic>,
+              )
+            : null,
+      );
+
   /// Standard-Salzgrenze, wenn eine Zielphase keine eigene hat (DGE-Richtwert).
   static const defaultSaltGrams = 6.0;
 
@@ -1021,6 +1058,17 @@ NutritionMeal nutritionMealFromWire(String value) =>
       orElse: () => throw FormatException('Unbekannte Mahlzeit: $value'),
     );
 String nutritionMealToWire(NutritionMeal value) => _title(value.name);
+
+/// Wert aus [values], dessen Name [wire] ohne Groß- und Kleinschreibung
+/// entspricht.
+T _enumByName<T>(List<T> values, String wire, String Function(T) name) {
+  final lower = wire.toLowerCase();
+  for (final value in values) {
+    if (name(value).toLowerCase() == lower) return value;
+  }
+  throw const FormatException('Unknown enum value.');
+}
+
 String _title(String value) => value[0].toUpperCase() + value.substring(1);
 bool isValidLocalDate(String value) {
   if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;

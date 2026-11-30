@@ -11,7 +11,8 @@ public sealed record ConnectorAuthorizationGrant(
     string ClientId,
     string ClientName,
     string RedirectUri,
-    string CodeChallenge);
+    string CodeChallenge,
+    bool CanWrite = false);
 
 /// <summary>
 /// One-time authorization codes with a short lifetime. They live in memory: the API runs as one

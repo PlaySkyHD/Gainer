@@ -17,6 +17,9 @@ public sealed class DeviceSession
     /// <summary>SHA-256 hash of the OAuth client a connector session belongs to; null for app sessions.</summary>
     public byte[]? ConnectorClientHash { get; set; }
 
+    /// <summary>Whether the owner allowed a connector session to write; always false for app sessions.</summary>
+    public bool ConnectorCanWrite { get; set; }
+
     /// <summary>SHA-256 hash of the current refresh token.</summary>
     public byte[] RefreshTokenHash { get; set; } = [];
 

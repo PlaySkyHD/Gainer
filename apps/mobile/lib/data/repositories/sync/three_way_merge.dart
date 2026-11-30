@@ -1,0 +1,419 @@
+import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/water_intake.dart';
+
+/// Drei-Wege-Merge der JSON-Stände eines Aggregats (Spec `offline-sync`,
+/// „Fremde Änderungen zusammenführen“). Basis ist der zuletzt gezogene
+/// Serverstand, „ours“ der lokale Arbeitsstand mit wartenden Änderungen,
+/// „theirs“ der neue, fremde Serverstand (z. B. vom Assistenten).
+///
+/// Regeln:
+/// - Felder: Was nur eine Seite gegenüber der Basis geändert hat, gilt; haben
+///   beide denselben Wert gesetzt, gilt er; Maps werden rekursiv
+///   zusammengeführt; sonst Konflikt.
+/// - Listen mit ID (Ernährungseinträge, Gerichtskomponenten, Zielphasen):
+///   je ID wie ein Feld; neue Elemente beider Seiten bleiben; gelöscht gegen
+///   unverändert entfällt, gelöscht gegen geändert ist ein Konflikt. Die
+///   Reihenfolge folgt dem eigenen Stand, neue fremde Elemente folgen ihrem
+///   Vorgänger im fremden Stand oder stehen am Ende. `position` zählt nicht
+///   als Änderung, sondern wird danach je Gruppe neu nummeriert (ab 0).
+/// - Listen ohne ID-Regel gelten als ein Wert.
+/// - Metadaten und abgeleitete Felder (`version`, `createdAtUtc`,
+///   `updatedAtUtc`, `totals`) vergleicht der Merge nicht; Zeitstempel kommen
+///   vom fremden Stand, Summen rechnet das Domänenmodell neu.
+/// - Wassermenge als Zähler: eigener Wert plus fremder Zuwachs, begrenzt auf
+///   0 bis [WaterIntakeLimits.maxDailyMl].
+/// - Lehnt das Domänenmodell den Stand ab, ist es ein Konflikt.
+///
+/// Gibt den zusammengeführten Arbeitsstand zurück oder `null` bei einem
+/// Konflikt, einem unbekannten Aggregattyp oder einem unlesbaren Stand. Wirft
+/// nie und verändert die Eingaben nicht.
+Map<String, Object?>? threeWayMerge({
+  required Object? base,
+  required Object? ours,
+  required Object? theirs,
+  required String aggregateType,
+}) {
+  final spec = _specs[aggregateType];
+  if (spec == null || base is! Map || ours is! Map || theirs is! Map) {
+    return null;
+  }
+  try {
+    return _merge(
+      spec,
+      _clone(base) as Map<String, dynamic>,
+      _clone(ours) as Map<String, dynamic>,
+      _clone(theirs) as Map<String, dynamic>,
+    );
+  } on Object {
+    // Konflikt, ungültiger zusammengeführter Stand oder unerwartete Form.
+    // Der Aufrufer behält dann das bisherige Verhalten (sichtbarer Konflikt).
+    return null;
+  }
+}
+
+/// True, wenn [threeWayMerge] Stände dieses Aggregattyps zusammenführen kann.
+/// Nur Typen, deren JSON-Form geprüft ist; Körperziele (Body mit erwartetem
+/// aktivem Ziel) und Trainingstypen (schreibt der Server noch nicht) fehlen.
+bool supportsThreeWayMerge(String aggregateType) =>
+    _specs.containsKey(aggregateType);
+
+/// Lokaler, nie gesendeter Merker eines Wassertags (siehe `day_adoption.dart`).
+const _waterAmountSetLocallyKey = 'amountSetLocally';
+
+/// Zeitstempel, die der zusammengeführte Stand vom fremden Stand übernimmt.
+const _timestampKeys = ['createdAtUtc', 'updatedAtUtc'];
+
+/// Felder auf oberster Ebene, die der Merge nicht vergleicht.
+const _metadataKeys = {
+  'version',
+  ..._timestampKeys,
+  'totals',
+  _waterAmountSetLocallyKey,
+};
+
+/// Abgeleitete Summen, auf jeder Ebene (Tag und Eintrag).
+const _derivedKey = 'totals';
+const _positionKey = 'position';
+
+final class _MergeConflict implements Exception {
+  const _MergeConflict();
+}
+
+/// Fehlender Schlüssel; unterscheidet sich von einem Schlüssel mit `null`.
+final class _Absent {
+  const _Absent();
+}
+
+const _absent = _Absent();
+
+final class _ListRule {
+  const _ListRule({
+    required this.idKey,
+    this.positioned = false,
+    this.groupKey,
+  });
+
+  final String idKey;
+
+  /// Die Elemente tragen `position`; nach dem Merge neu nummeriert.
+  final bool positioned;
+
+  /// Positionen zählen je Wert dieses Felds (z. B. je Mahlzeit), sonst über
+  /// die ganze Liste.
+  final String? groupKey;
+}
+
+final class _MergeSpec {
+  const _MergeSpec({
+    required this.normalize,
+    this.lists = const {},
+    this.counters = const {},
+    this.guard,
+  });
+
+  /// Liest den Stand über das Domänenmodell und schreibt ihn neu. Wirft bei
+  /// ungültigen Ständen.
+  final Map<String, Object?> Function(Map<String, dynamic>) normalize;
+
+  /// Listenfelder auf oberster Ebene mit ID.
+  final Map<String, _ListRule> lists;
+
+  /// Felder auf oberster Ebene, die als Zähler zusammengehen.
+  final Set<String> counters;
+
+  /// Zusätzliche Prüfung der vorbereiteten Stände; `false` ist ein Konflikt.
+  final bool Function(
+    Map<String, dynamic> base,
+    Map<String, dynamic> ours,
+    Map<String, dynamic> theirs,
+  )?
+  guard;
+}
+
+const _mealEntries = _ListRule(
+  idKey: 'entryId',
+  positioned: true,
+  groupKey: 'meal',
+);
+
+final Map<String, _MergeSpec> _specs = {
+  'nutrition-day': _MergeSpec(
+    normalize: (json) => NutritionDay.fromJson(json).toJson(),
+    lists: const {'entries': _mealEntries},
+  ),
+  'nutrition-day-template': _MergeSpec(
+    normalize: (json) => NutritionDayTemplate.fromJson(json).toJson(),
+    lists: const {'entries': _mealEntries},
+  ),
+  'reusable-meal': _MergeSpec(
+    normalize: (json) => ReusableMeal.fromJson(json).toJson(),
+    lists: const {
+      'components': _ListRule(idKey: 'componentId', positioned: true),
+    },
+    // Archivieren sendet nur ID und Basis: Lokale Änderungen an einem auf dem
+    // Server archivierten Gericht gingen sonst still verloren.
+    guard: (base, ours, theirs) =>
+        base['status'] == 'Archived' || theirs['status'] != 'Archived',
+  ),
+  'nutrition-target-schedule': _MergeSpec(
+    normalize: (json) => NutritionTargetSchedule(
+      versions: [
+        for (final version in json['versions'] as List)
+          NutritionTargetVersion.fromJson(version as Map<String, dynamic>),
+      ],
+    ).toJson(),
+    lists: const {'versions': _ListRule(idKey: 'targetVersionId')},
+  ),
+  'daily-check-in': _MergeSpec(
+    normalize: (json) => DailyCheckIn.fromJson(json).toJson(),
+  ),
+  'water-intake-day': const _MergeSpec(
+    normalize: _normalizedWaterDay,
+    counters: {'amountMl'},
+  ),
+};
+
+Map<String, Object?> _normalizedWaterDay(Map<String, dynamic> json) {
+  final localDate = json['localDate'];
+  final amount = json['amountMl'];
+  if (localDate is! String ||
+      !isValidLocalDate(localDate) ||
+      amount is! num ||
+      amount != amount.roundToDouble() ||
+      !WaterIntakeLimits.isValidDaily(amount.toInt())) {
+    throw const FormatException('Invalid water intake day.');
+  }
+  return {'localDate': localDate, 'amountMl': amount.toInt()};
+}
+
+Map<String, Object?> _merge(
+  _MergeSpec spec,
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) {
+  final preparedBase = _prepare(spec, base);
+  final preparedOurs = _prepare(spec, ours);
+  final preparedTheirs = _prepare(spec, theirs);
+  if (spec.guard case final guard?
+      when !guard(preparedBase, preparedOurs, preparedTheirs)) {
+    throw const _MergeConflict();
+  }
+  final merged = <String, dynamic>{};
+  for (final key in _keys(preparedBase, preparedOurs, preparedTheirs)) {
+    final b = _valueOf(preparedBase, key);
+    final o = _valueOf(preparedOurs, key);
+    final t = _valueOf(preparedTheirs, key);
+    final Object? value;
+    if (spec.counters.contains(key)) {
+      value = _counter(b, o, t);
+    } else if (spec.lists[key] case final rule?) {
+      value = _mergeListField(rule, b, o, t);
+    } else {
+      value = _mergeValue(b, o, t);
+    }
+    if (!identical(value, _absent)) merged[key] = value;
+  }
+  final timestamps = <String, Object?>{
+    for (final key in _timestampKeys) key: ?(theirs[key] ?? ours[key]),
+  };
+  // Erst mit Zeitstempeln normalisieren (der Check-in verlangt sie), danach
+  // erneut setzen (der Ernährungstag schreibt sie nicht).
+  return {
+    ...spec.normalize(
+      _clone({...merged, ...timestamps}) as Map<String, dynamic>,
+    ),
+    ...timestamps,
+  };
+}
+
+/// Normalisierter Stand ohne Metadaten, Summen und Positionen.
+Map<String, dynamic> _prepare(_MergeSpec spec, Map<String, dynamic> raw) {
+  final normalized = _clone(spec.normalize(raw)) as Map<String, dynamic>;
+  for (final key in _metadataKeys) {
+    normalized.remove(key);
+  }
+  _removeDerived(normalized);
+  for (final MapEntry(key: field, value: rule) in spec.lists.entries) {
+    if (!rule.positioned) continue;
+    final list = normalized[field];
+    if (list is! List) continue;
+    for (final element in list) {
+      if (element is Map) element.remove(_positionKey);
+    }
+  }
+  return normalized;
+}
+
+void _removeDerived(Object? value) {
+  if (value is Map) {
+    value.remove(_derivedKey);
+    value.values.forEach(_removeDerived);
+  } else if (value is List) {
+    value.forEach(_removeDerived);
+  }
+}
+
+Object? _mergeValue(Object? base, Object? ours, Object? theirs) {
+  if (_same(ours, base)) return theirs;
+  if (_same(theirs, base)) return ours;
+  if (_same(ours, theirs)) return ours;
+  if (base is Map && ours is Map && theirs is Map) {
+    return _mergeMaps(base, ours, theirs);
+  }
+  throw const _MergeConflict();
+}
+
+Map<String, dynamic> _mergeMaps(Map base, Map ours, Map theirs) {
+  final result = <String, dynamic>{};
+  for (final key in _keys(base, ours, theirs)) {
+    final value = _mergeValue(
+      _valueOf(base, key),
+      _valueOf(ours, key),
+      _valueOf(theirs, key),
+    );
+    if (!identical(value, _absent)) result[key] = value;
+  }
+  return result;
+}
+
+Object? _mergeListField(
+  _ListRule rule,
+  Object? base,
+  Object? ours,
+  Object? theirs,
+) {
+  if (base is! List || ours is! List || theirs is! List) {
+    return _mergeValue(base, ours, theirs);
+  }
+  final List<Object?> merged;
+  if (_same(ours, base)) {
+    merged = theirs;
+  } else if (_same(theirs, base) || _same(ours, theirs)) {
+    merged = ours;
+  } else {
+    merged = _mergeKeyed(rule, base, ours, theirs);
+  }
+  _renumber(rule, merged);
+  return merged;
+}
+
+List<Object?> _mergeKeyed(
+  _ListRule rule,
+  List<Object?> base,
+  List<Object?> ours,
+  List<Object?> theirs,
+) {
+  final baseById = _byId(base, rule.idKey);
+  final oursById = _byId(ours, rule.idKey);
+  final theirsById = _byId(theirs, rule.idKey);
+  final kept = <String, Object?>{};
+  for (final id in {...oursById.keys, ...theirsById.keys, ...baseById.keys}) {
+    final value = _mergeValue(
+      baseById[id] ?? _absent,
+      oursById[id] ?? _absent,
+      theirsById[id] ?? _absent,
+    );
+    if (!identical(value, _absent)) kept[id] = value;
+  }
+  final order = _mergedOrder(oursById.keys, theirsById.keys.toList(), kept);
+  return [for (final id in order) kept[id]];
+}
+
+/// Reihenfolge des eigenen Stands; neue fremde Elemente stehen hinter ihrem
+/// Vorgänger im fremden Stand, sonst am Ende.
+List<String> _mergedOrder(
+  Iterable<String> oursIds,
+  List<String> theirsIds,
+  Map<String, Object?> kept,
+) {
+  final order = <String>[
+    for (final id in oursIds)
+      if (kept.containsKey(id)) id,
+  ];
+  for (var index = 0; index < theirsIds.length; index++) {
+    final id = theirsIds[index];
+    if (!kept.containsKey(id) || order.contains(id)) continue;
+    final predecessor = index == 0 ? -1 : order.indexOf(theirsIds[index - 1]);
+    order.insert(predecessor == -1 ? order.length : predecessor + 1, id);
+  }
+  return order;
+}
+
+/// Elemente nach ID in Listenreihenfolge. Fehlt eine ID oder ist sie doppelt,
+/// lässt sich die Liste nicht sicher zusammenführen.
+Map<String, Map> _byId(List<Object?> list, String idKey) {
+  final result = <String, Map>{};
+  for (final element in list) {
+    final id = element is Map ? element[idKey] : null;
+    if (id is! String || id.isEmpty || result.containsKey(id)) {
+      throw const _MergeConflict();
+    }
+    result[id] = element! as Map;
+  }
+  return result;
+}
+
+void _renumber(_ListRule rule, List<Object?> list) {
+  if (!rule.positioned) return;
+  final counters = <Object?, int>{};
+  for (var index = 0; index < list.length; index++) {
+    final element = list[index];
+    if (element is! Map) throw const _MergeConflict();
+    final group = rule.groupKey == null ? null : element[rule.groupKey];
+    final position = counters[group] ?? 0;
+    counters[group] = position + 1;
+    list[index] = <String, dynamic>{
+      ...element.cast<String, dynamic>(),
+      _positionKey: position,
+    };
+  }
+}
+
+int _counter(Object? base, Object? ours, Object? theirs) {
+  if (base is! num || ours is! num || theirs is! num) {
+    throw const _MergeConflict();
+  }
+  return (ours + theirs - base)
+      .clamp(WaterIntakeLimits.minDailyMl, WaterIntakeLimits.maxDailyMl)
+      .toInt();
+}
+
+/// Schlüssel aller drei Stände: eigene zuerst, dann fremde, dann die der
+/// Basis.
+Iterable<String> _keys(Map base, Map ours, Map theirs) => {
+  for (final key in [...ours.keys, ...theirs.keys, ...base.keys]) key as String,
+};
+
+Object? _valueOf(Map map, Object? key) =>
+    map.containsKey(key) ? map[key] : _absent;
+
+/// Strukturgleichheit von JSON-Werten, unabhängig von der
+/// Schlüsselreihenfolge; ein fehlender Schlüssel ist nicht `null`.
+bool _same(Object? left, Object? right) {
+  if (identical(left, right)) return true;
+  if (left is Map && right is Map) {
+    return left.length == right.length &&
+        left.keys.every(
+          (key) => right.containsKey(key) && _same(left[key], right[key]),
+        );
+  }
+  if (left is List && right is List) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (!_same(left[index], right[index])) return false;
+    }
+    return true;
+  }
+  return left == right;
+}
+
+/// Tiefe Kopie mit veränderbaren Maps und Listen.
+Object? _clone(Object? value) => switch (value) {
+  Map() => <String, dynamic>{
+    for (final entry in value.entries) entry.key as String: _clone(entry.value),
+  },
+  List() => <dynamic>[for (final element in value) _clone(element)],
+  _ => value,
+};

@@ -48,12 +48,13 @@ internal sealed class DeviceSessionService(
         Guid userId,
         string deviceName,
         CancellationToken cancellationToken = default) =>
-        CreateAsync(userId, deviceName, DeviceSessionKind.App, null, cancellationToken);
+        CreateAsync(userId, deviceName, DeviceSessionKind.App, null, false, cancellationToken);
 
     public async Task<IssuedDeviceSession> CreateConnectorAsync(
         Guid userId,
         string clientName,
         string connectorClient,
+        bool canWrite = false,
         CancellationToken cancellationToken = default)
     {
         byte[] clientHash = HashToken(connectorClient);
@@ -62,7 +63,7 @@ internal sealed class DeviceSessionService(
                 && item.Kind == DeviceSessionKind.Connector
                 && item.ConnectorClientHash == clientHash,
             cancellationToken);
-        return await CreateAsync(userId, clientName, DeviceSessionKind.Connector, clientHash, cancellationToken);
+        return await CreateAsync(userId, clientName, DeviceSessionKind.Connector, clientHash, canWrite, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ConnectorSessionSummary>> ListConnectorsAsync(
@@ -76,7 +77,8 @@ internal sealed class DeviceSessionService(
                 && item.RevokedAt == null
                 && item.ExpiresAt > now)
             .OrderByDescending(item => item.CreatedAt)
-            .Select(item => new ConnectorSessionSummary(item.Id, item.DeviceName, item.CreatedAt, item.LastUsedAt))
+            .Select(item => new ConnectorSessionSummary(
+                item.Id, item.DeviceName, item.CreatedAt, item.LastUsedAt, item.ConnectorCanWrite))
             .ToListAsync(cancellationToken);
     }
 
@@ -93,6 +95,7 @@ internal sealed class DeviceSessionService(
         string deviceName,
         DeviceSessionKind kind,
         byte[]? connectorClientHash,
+        bool canWrite,
         CancellationToken cancellationToken)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -108,6 +111,7 @@ internal sealed class DeviceSessionService(
             DeviceName = NormalizeDeviceName(deviceName),
             Kind = kind,
             ConnectorClientHash = connectorClientHash,
+            ConnectorCanWrite = kind == DeviceSessionKind.Connector && canWrite,
             RefreshTokenHash = HashToken(token),
             CreatedAt = now,
             LastUsedAt = now,
@@ -116,7 +120,7 @@ internal sealed class DeviceSessionService(
         session.ExpiresAt = NextExpiry(session, now);
         database.DeviceSessions.Add(session);
         await database.SaveChangesAsync(cancellationToken);
-        return new IssuedDeviceSession(session.Id, userId, token, session.ExpiresAt, kind);
+        return new IssuedDeviceSession(session.Id, userId, token, session.ExpiresAt, kind, session.ConnectorCanWrite);
     }
 
     public Task<DeviceSessionRefreshResult> RefreshAsync(
@@ -225,7 +229,8 @@ internal sealed class DeviceSessionService(
 
         return new DeviceSessionRefreshResult(
             DeviceSessionRefreshStatus.Refreshed,
-            new IssuedDeviceSession(session.Id, session.UserId, token, session.ExpiresAt, session.Kind));
+            new IssuedDeviceSession(
+                session.Id, session.UserId, token, session.ExpiresAt, session.Kind, session.ConnectorCanWrite));
     }
 
     public Task<bool> IsActiveAsync(

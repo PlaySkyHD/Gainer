@@ -1080,7 +1080,7 @@ class NutritionRepository {
     if (rows.isEmpty) return null;
     return NutritionTargetSchedule(
       versions: _list(_map(rows.first.workingCopy)['versions'])
-          .map(_targetFromJson)
+          .map(NutritionTargetVersion.fromJson)
           .toList(),
     );
   }
@@ -1292,37 +1292,6 @@ List<Map<String, dynamic>> _list(Object? value) =>
     value is List && value.every((item) => item is Map<String, dynamic>)
     ? value.cast<Map<String, dynamic>>()
     : throw const FormatException('Expected nutrition list.');
-NutritionTargetVersion _targetFromJson(Map<String, dynamic> json) =>
-    NutritionTargetVersion(
-      targetVersionId: json['targetVersionId'] as String,
-      name: json['name'] as String,
-      category: NutritionTargetCategory.values.firstWhere(
-        (e) =>
-            e.name.toLowerCase() == (json['category'] as String).toLowerCase(),
-      ),
-      effectiveFrom: json['effectiveFrom'] as String,
-      effectiveUntil: json['effectiveUntil'] as String?,
-      inputMode: NutritionTargetInputMode.values.firstWhere(
-        (e) =>
-            e.name.toLowerCase() == (json['inputMode'] as String).toLowerCase(),
-      ),
-      kilocalories: (json['kilocalories'] as num).toDouble(),
-      proteinGrams: (json['proteinGrams'] as num).toDouble(),
-      carbohydrateGrams: (json['carbohydrateGrams'] as num).toDouble(),
-      fatGrams: (json['fatGrams'] as num).toDouble(),
-      proteinPercent: (json['proteinPercent'] as num?)?.toDouble(),
-      carbohydratePercent: (json['carbohydratePercent'] as num?)?.toDouble(),
-      fatPercent: (json['fatPercent'] as num?)?.toDouble(),
-      origin: json['origin'] as String? ?? 'Manual',
-      algorithmVersion: json['algorithmVersion'] as String?,
-      reason: json['reason'] as String?,
-      saltGrams: (json['saltGrams'] as num?)?.toDouble(),
-      fiberGrams: (json['fiberGrams'] as num?)?.toDouble(),
-      restDay: json['restDay'] is Map<String, dynamic>
-          ? NutritionDayTarget.fromJson(json['restDay'] as Map<String, dynamic>)
-          : null,
-    );
-
 String _dateString(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
