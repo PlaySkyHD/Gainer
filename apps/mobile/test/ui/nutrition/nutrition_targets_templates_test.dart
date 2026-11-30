@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +36,14 @@ Future<_Harness> _pump(
   NutritionDayTarget? rest,
   List<String> breakfast = const [],
   String localDate = '2026-10-12',
+  NutritionTargetCalculation? calculation,
+  NutritionDayTarget calculatedTraining = const NutritionDayTarget(
+    inputMode: NutritionTargetInputMode.grams,
+    kilocalories: 2100,
+    proteinGrams: 170,
+    carbohydrateGrams: 220,
+    fatGrams: 65,
+  ),
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -69,6 +79,17 @@ Future<_Harness> _pump(
         restDay: rest,
         saltGrams: null,
         fiberGrams: null,
+      ),
+    );
+  }
+  if (calculation != null) {
+    await tester.runAsync(
+      () => repository.saveCalculatedTargets(
+        training: calculatedTraining,
+        restDay: rest,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
       ),
     );
   }
@@ -268,6 +289,142 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('2.200 kcal'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a calculated target shows its reason and only a change makes it manual',
+      (tester) async {
+        const calculation = NutritionTargetCalculation(
+          algorithmVersion: 'kcal-calc-v1',
+          reason: '500 kcal unter dem Bedarf für dein Ziel',
+          derivation: {
+            'algorithmVersion': 'kcal-calc-v1',
+            'inputs': <String, Object?>{},
+            'results': {'tdeeKcal': 2587},
+          },
+        );
+        // Prozentwerte und lange Nachkommastellen: Der Editor zeigt zwei
+        // Stellen und rechnet die Gramm neu.
+        final grams = macroGramsFromPercent(
+          kilocalories: 2087.5,
+          proteinPercent: 30.25,
+          carbohydratePercent: 44.75,
+          fatPercent: 25,
+        );
+        final harness = await _pump(
+          tester,
+          calculation: calculation,
+          calculatedTraining: NutritionDayTarget(
+            inputMode: NutritionTargetInputMode.percent,
+            kilocalories: 2087.5,
+            proteinGrams: grams.proteinGrams!,
+            carbohydrateGrams: grams.carbohydrateGrams!,
+            fatGrams: grams.fatGrams!,
+            proteinPercent: 30.25,
+            carbohydratePercent: 44.75,
+            fatPercent: 25,
+          ),
+          rest: const NutritionDayTarget(
+            inputMode: NutritionTargetInputMode.grams,
+            kilocalories: 1900,
+            proteinGrams: 163.333,
+            carbohydrateGrams: 180.005,
+            fatGrams: 60,
+          ),
+        );
+        Future<String> waitingBody() async => jsonEncode(
+          (await tester.runAsync(
+            () => harness.store.readOutbox(
+              aggregateType: 'nutrition-target-schedule',
+            ),
+          ))!.last.body,
+        );
+        final before = await waitingBody();
+        await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+        final row = find.byKey(const ValueKey('nutrition-targets-calculated'));
+        await tester.scrollUntilVisible(
+          row,
+          240,
+          scrollable: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .last,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('Berechnet')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text('500 kcal unter dem Bedarf für dein Ziel'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('nutrition-targets-calculated-hint')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Berechnetes Ziel. Änderungen machen es zu einem eigenen Ziel.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('nutrition-targets-save')));
+        await tester.pumpAndSettle();
+        // Ohne Änderung bleibt alles, wie es ist.
+        expect(
+          find.byKey(const ValueKey('nutrition-targets-save')),
+          findsNothing,
+        );
+        expect(
+          harness
+              .viewModel
+              .snapshot!
+              .targetSchedule!
+              .versions
+              .single
+              .derivation,
+          calculation.derivation,
+        );
+        expect(await waitingBody(), before);
+
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('nutrition-targets-training-kcal')),
+          '2150',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('nutrition-targets-save')));
+        await tester.pumpAndSettle();
+        final version =
+            harness.viewModel.snapshot!.targetSchedule!.versions.single;
+        expect(version.origin, NutritionTargetVersion.manualOrigin);
+        expect(version.reason, isNull);
+        expect(version.derivation, isNull);
+        expect(
+          find.byKey(const ValueKey('nutrition-targets-calculated')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('a manual target has no calculation hint', (tester) async {
+      await _pump(tester, withTargets: true);
+      await _openMenu(tester, 'Ziele');
+      expect(find.text('Ziel pro Tag'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('nutrition-targets-calculated-hint')),
+        findsNothing,
+      );
     });
   });
 

@@ -1010,12 +1010,120 @@ class NutritionRepository {
   /// Speichert die Ziele mit Wirkung ab heute (lokaler Tag). Vergangene Tage
   /// behalten ihr Ziel; eine zweite Änderung am selben Tag ersetzt die
   /// Version von heute. Alte, noch nicht begonnene Planungen entfallen.
+  /// Bearbeitet der Nutzer ein berechnetes Ziel von heute, wird es manuell:
+  /// Herkunft „Manual“, ohne Rechner-Version, Begründung, Körperziel und
+  /// Herleitung. Sichert er ein berechnetes Ziel ohne geänderte Werte, bleibt
+  /// es berechnet, und es wird nichts geschrieben.
   Future<void> saveTargets({
     required NutritionDayTarget training,
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
   }) async {
+    final current = await currentTargets();
+    if (current != null &&
+        current.isCalculated &&
+        current.hasSameTargets(
+          training: training,
+          restDay: restDay,
+          saltGrams: saltGrams,
+          fiberGrams: fiberGrams,
+        )) {
+      return;
+    }
+    await _saveManualTargets(
+      training: training,
+      restDay: restDay,
+      saltGrams: saltGrams,
+      fiberGrams: fiberGrams,
+    );
+  }
+
+  Future<void> _saveManualTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+  }) => _saveTodayTargets(
+    (id, today) => NutritionTargetVersion(
+      targetVersionId: id,
+      name: 'Ziele',
+      category: NutritionTargetCategory.custom,
+      effectiveFrom: today,
+      effectiveUntil: null,
+      inputMode: training.inputMode,
+      kilocalories: training.kilocalories,
+      proteinGrams: training.proteinGrams,
+      carbohydrateGrams: training.carbohydrateGrams,
+      fatGrams: training.fatGrams,
+      proteinPercent: training.proteinPercent,
+      carbohydratePercent: training.carbohydratePercent,
+      fatPercent: training.fatPercent,
+      saltGrams: saltGrams,
+      restDay: restDay,
+      fiberGrams: fiberGrams,
+    ),
+    (active) => active.copyWith(
+      name: active.isCalculated ? 'Ziele' : null,
+      clearEffectiveUntil: true,
+      trainingDay: training,
+      saltGrams: saltGrams,
+      clearSaltGrams: saltGrams == null,
+      fiberGrams: fiberGrams,
+      clearFiberGrams: fiberGrams == null,
+      restDay: restDay,
+      clearRestDay: restDay == null,
+      asManual: true,
+    ),
+  );
+
+  /// Speichert Ziele aus dem Bedarfsrechner wie [saveTargets] ab heute, aber
+  /// als berechnete Zielphase „Berechnet“ mit Rechner-Version, Begründung,
+  /// optionalem Körperziel und Herleitung. Nur nach einer ausdrücklichen
+  /// Nutzeraktion aufrufen.
+  Future<void> saveCalculatedTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+    required NutritionTargetCalculation calculation,
+  }) => _saveTodayTargets(
+    (id, today) => NutritionTargetVersion(
+      targetVersionId: id,
+      name: 'Berechnet',
+      category: calculation.category,
+      effectiveFrom: today,
+      effectiveUntil: null,
+      inputMode: training.inputMode,
+      kilocalories: training.kilocalories,
+      proteinGrams: training.proteinGrams,
+      carbohydrateGrams: training.carbohydrateGrams,
+      fatGrams: training.fatGrams,
+      proteinPercent: training.proteinPercent,
+      carbohydratePercent: training.carbohydratePercent,
+      fatPercent: training.fatPercent,
+      origin: NutritionTargetVersion.calculatedOrigin,
+      algorithmVersion: calculation.algorithmVersion,
+      reason: calculation.reason,
+      saltGrams: saltGrams,
+      restDay: restDay,
+      fiberGrams: fiberGrams,
+      bodyGoalId: calculation.bodyGoalId,
+      derivation: calculation.derivation,
+    ),
+    null,
+  );
+
+  /// Gemeinsamer Ablauf: Versionen ab morgen entfallen, die laufende Version
+  /// endet gestern, die neue gilt ab heute. Beginnt die laufende Version
+  /// heute, behält die neue ihre ID (der Server lehnt das Entfernen einer
+  /// begonnenen Version ab); [replaceToday] passt sie dann an, ohne
+  /// [replaceToday] ersetzt [create] sie unter derselben ID.
+  Future<void> _saveTodayTargets(
+    NutritionTargetVersion Function(String id, String today) create,
+    NutritionTargetVersion Function(NutritionTargetVersion active)?
+    replaceToday,
+  ) async {
     final today = _dateString(clock());
     final current = await _readTargetSchedule();
     final versions = [
@@ -1031,42 +1139,15 @@ class NutritionRepository {
         )
         .lastOrNull;
     if (active != null && active.effectiveFrom == today) {
-      versions[versions.indexOf(active)] = active.copyWith(
-        clearEffectiveUntil: true,
-        trainingDay: training,
-        saltGrams: saltGrams,
-        clearSaltGrams: saltGrams == null,
-        fiberGrams: fiberGrams,
-        clearFiberGrams: fiberGrams == null,
-        restDay: restDay,
-        clearRestDay: restDay == null,
-      );
+      versions[versions.indexOf(active)] =
+          replaceToday?.call(active) ?? create(active.targetVersionId, today);
     } else {
       if (active != null) {
         versions[versions.indexOf(active)] = active.copyWith(
           effectiveUntil: shiftLocalDate(today, -1),
         );
       }
-      versions.add(
-        NutritionTargetVersion(
-          targetVersionId: ids(),
-          name: 'Ziele',
-          category: NutritionTargetCategory.custom,
-          effectiveFrom: today,
-          effectiveUntil: null,
-          inputMode: training.inputMode,
-          kilocalories: training.kilocalories,
-          proteinGrams: training.proteinGrams,
-          carbohydrateGrams: training.carbohydrateGrams,
-          fatGrams: training.fatGrams,
-          proteinPercent: training.proteinPercent,
-          carbohydratePercent: training.carbohydratePercent,
-          fatPercent: training.fatPercent,
-          saltGrams: saltGrams,
-          restDay: restDay,
-          fiberGrams: fiberGrams,
-        ),
-      );
+      versions.add(create(ids(), today));
     }
     await saveTargetSchedule(NutritionTargetSchedule(versions: versions));
   }

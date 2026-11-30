@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 enum NutritionMeal { breakfast, lunch, dinner, snacks }
@@ -582,12 +583,14 @@ class NutritionTargetVersion {
     required this.proteinPercent,
     required this.carbohydratePercent,
     required this.fatPercent,
-    this.origin = 'Manual',
+    this.origin = manualOrigin,
     this.algorithmVersion,
     this.reason,
     this.saltGrams,
     this.restDay,
     this.fiberGrams,
+    this.bodyGoalId,
+    this.derivation,
   });
 
   /// Liest eine Zielphase aus dem lokalen oder dem Server-Stand. Unbekannte
@@ -615,7 +618,7 @@ class NutritionTargetVersion {
         proteinPercent: (json['proteinPercent'] as num?)?.toDouble(),
         carbohydratePercent: (json['carbohydratePercent'] as num?)?.toDouble(),
         fatPercent: (json['fatPercent'] as num?)?.toDouble(),
-        origin: json['origin'] as String? ?? 'Manual',
+        origin: _targetOrigin(json['origin'] as String?),
         algorithmVersion: json['algorithmVersion'] as String?,
         reason: json['reason'] as String?,
         saltGrams: (json['saltGrams'] as num?)?.toDouble(),
@@ -625,7 +628,18 @@ class NutritionTargetVersion {
                 json['restDay'] as Map<String, dynamic>,
               )
             : null,
+        bodyGoalId: json['bodyGoalId'] as String?,
+        derivation: json['derivation'] as Map<String, Object?>?,
       );
+
+  /// Vom Nutzer eingegebenes Ziel.
+  static const manualOrigin = 'Manual';
+
+  /// Vom Nutzer aus dem Bedarfsrechner übernommenes Ziel.
+  static const calculatedOrigin = 'Calculated';
+
+  /// Höchstgröße der Herleitung als kompaktes UTF-8-JSON, wie der Server sie prüft.
+  static const maxDerivationBytes = 8192;
 
   /// Standard-Salzgrenze, wenn eine Zielphase keine eigene hat (DGE-Richtwert).
   static const defaultSaltGrams = 6.0;
@@ -641,6 +655,17 @@ class NutritionTargetVersion {
   final double? proteinPercent, carbohydratePercent, fatPercent;
   final String origin;
   final String? algorithmVersion, reason;
+
+  /// Körperziel, für das ein berechnetes Ziel entstand. Kein Verweis, der
+  /// gepflegt wird: Der Verlauf bleibt, auch wenn das Körperziel endet.
+  final String? bodyGoalId;
+
+  /// Herleitung eines berechneten Ziels als JSON-Objekt; den Inhalt legt der
+  /// Bedarfsrechner fest.
+  final Map<String, Object?>? derivation;
+
+  /// Stammt das Ziel aus dem Bedarfsrechner?
+  bool get isCalculated => origin == calculatedOrigin;
 
   /// Eigene Salzgrenze in Gramm; null bedeutet [defaultSaltGrams].
   final double? saltGrams;
@@ -667,6 +692,22 @@ class NutritionTargetVersion {
     fatPercent: fatPercent,
   );
 
+  /// Sind das die Werte dieses Ziels? Verglichen wird, wie der Editor sie
+  /// zeigt: mit zwei Nachkommastellen, bei Prozenteingabe ohne die daraus
+  /// berechneten Gramm.
+  bool hasSameTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+  }) =>
+      training._enteredValues == trainingDay._enteredValues &&
+      restDay?._enteredValues == this.restDay?._enteredValues &&
+      _entered(saltGrams) == _entered(this.saltGrams) &&
+      _entered(fiberGrams) == _entered(this.fiberGrams);
+
+  /// Kopie mit geänderten Werten. Herkunft und Herleitung bleiben erhalten;
+  /// [asManual] macht die Kopie zu einem manuellen Ziel ohne Rechner-Angaben.
   NutritionTargetVersion copyWith({
     String? targetVersionId,
     String? name,
@@ -681,6 +722,7 @@ class NutritionTargetVersion {
     bool clearFiberGrams = false,
     NutritionDayTarget? restDay,
     bool clearRestDay = false,
+    bool asManual = false,
   }) {
     final training = trainingDay ?? this.trainingDay;
     return NutritionTargetVersion(
@@ -699,12 +741,14 @@ class NutritionTargetVersion {
       proteinPercent: training.proteinPercent,
       carbohydratePercent: training.carbohydratePercent,
       fatPercent: training.fatPercent,
-      origin: origin,
-      algorithmVersion: algorithmVersion,
-      reason: reason,
+      origin: asManual ? manualOrigin : origin,
+      algorithmVersion: asManual ? null : algorithmVersion,
+      reason: asManual ? null : reason,
       saltGrams: clearSaltGrams ? null : saltGrams ?? this.saltGrams,
       restDay: clearRestDay ? null : restDay ?? this.restDay,
       fiberGrams: clearFiberGrams ? null : fiberGrams ?? this.fiberGrams,
+      bodyGoalId: asManual ? null : bodyGoalId,
+      derivation: asManual ? null : derivation,
     );
   }
 
@@ -731,7 +775,35 @@ class NutritionTargetVersion {
     if (saltGrams != null) 'saltGrams': saltGrams,
     if (restDay case final rest?) 'restDay': rest.toJson(),
     if (fiberGrams != null) 'fiberGrams': fiberGrams,
+    if (bodyGoalId != null) 'bodyGoalId': bodyGoalId,
+    if (derivation != null) 'derivation': derivation,
   };
+}
+
+/// Angaben des Bedarfsrechners zu einem berechneten Ziel.
+class NutritionTargetCalculation {
+  const NutritionTargetCalculation({
+    required this.algorithmVersion,
+    required this.reason,
+    required this.derivation,
+    this.bodyGoalId,
+    this.category = NutritionTargetCategory.custom,
+  });
+
+  /// Version des Rechners, z. B. `kcal-calc-v1`.
+  final String algorithmVersion;
+
+  /// Kurze Begründung, die die App unter dem Ziel zeigt.
+  final String reason;
+
+  /// Herleitung als JSON-Objekt (höchstens 8 KB).
+  final Map<String, Object?> derivation;
+
+  /// Körperziel, für das gerechnet wurde.
+  final String? bodyGoalId;
+
+  /// Kategorie der neuen Zielphase.
+  final NutritionTargetCategory category;
 }
 
 /// kcal und Makros eines Tagesziels (Trainings- oder Ruhetag).
@@ -770,6 +842,19 @@ class NutritionDayTarget {
   double get macroEnergyKilocalories =>
       proteinGrams * 4 + carbohydrateGrams * 4 + fatGrams * 9;
 
+  /// Was der Nutzer eingibt, in der Genauigkeit des Editors.
+  (NutritionTargetInputMode, String?, String?, String?, String?)
+  get _enteredValues {
+    final percent = inputMode == NutritionTargetInputMode.percent;
+    return (
+      inputMode,
+      _entered(kilocalories),
+      _entered(percent ? proteinPercent : proteinGrams),
+      _entered(percent ? carbohydratePercent : carbohydrateGrams),
+      _entered(percent ? fatPercent : fatGrams),
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'inputMode': _title(inputMode.name),
     'kilocalories': kilocalories,
@@ -781,6 +866,9 @@ class NutritionDayTarget {
     'fatPercent': fatPercent,
   };
 }
+
+/// Ein Zielwert mit zwei Nachkommastellen, wie der Ziel-Editor ihn zeigt.
+String? _entered(double? value) => value?.toStringAsFixed(2);
 
 class NutritionTargetSchedule {
   NutritionTargetSchedule({required List<NutritionTargetVersion> versions})
@@ -1000,7 +1088,85 @@ void _validateTargetVersion(
     errors['versions.$index.fiberGrams'] =
         'Das Ballaststoffziel muss zwischen 0 und 100 g liegen.';
   }
+  switch (target.origin) {
+    case NutritionTargetVersion.manualOrigin:
+      _validateManualTarget(target, 'versions.$index', errors);
+    case NutritionTargetVersion.calculatedOrigin:
+      _validateCalculatedTarget(target, 'versions.$index', errors);
+    default:
+      errors['versions.$index.origin'] =
+          'Die Herkunft des Ziels ist unbekannt.';
+  }
 }
+
+/// Manuelle Ziele haben keine Angaben aus dem Bedarfsrechner (wie der Server).
+void _validateManualTarget(
+  NutritionTargetVersion target,
+  String prefix,
+  Map<String, String> errors,
+) {
+  if (_hasText(target.algorithmVersion)) {
+    errors['$prefix.algorithmVersion'] =
+        'Manuelle Ziele haben keine Rechner-Version.';
+  }
+  if (_hasText(target.reason)) {
+    errors['$prefix.reason'] = 'Manuelle Ziele haben keine Begründung.';
+  }
+  if (target.bodyGoalId != null) {
+    errors['$prefix.bodyGoalId'] =
+        'Manuelle Ziele verweisen auf kein Körperziel.';
+  }
+  if (target.derivation != null) {
+    errors['$prefix.derivation'] = 'Manuelle Ziele haben keine Herleitung.';
+  }
+}
+
+/// Eine UUID in der Schreibweise, die der Server als `Guid` liest.
+final _guidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$',
+);
+const _emptyGuid = '00000000-0000-0000-0000-000000000000';
+
+bool _isBodyGoalId(String value) =>
+    value != _emptyGuid && _guidPattern.hasMatch(value);
+
+/// Berechnete Ziele brauchen Rechner-Version, Begründung und Herleitung; das
+/// Körperziel ist optional.
+void _validateCalculatedTarget(
+  NutritionTargetVersion target,
+  String prefix,
+  Map<String, String> errors,
+) {
+  if (target.bodyGoalId case final id? when !_isBodyGoalId(id)) {
+    errors['$prefix.bodyGoalId'] = 'Das Körperziel ist ungültig.';
+  }
+  final algorithm = target.algorithmVersion?.trim() ?? '';
+  if (algorithm.isEmpty || algorithm.length > 80) {
+    errors['$prefix.algorithmVersion'] = 'Berechnete Ziele brauchen eine Rechner-Version mit höchstens 80 Zeichen.';
+  }
+  final reason = target.reason?.trim() ?? '';
+  if (reason.isEmpty || reason.length > 500) {
+    errors['$prefix.reason'] =
+        'Berechnete Ziele brauchen eine Begründung mit höchstens 500 Zeichen.';
+  }
+  final derivation = target.derivation;
+  if (derivation == null) {
+    errors['$prefix.derivation'] = 'Berechnete Ziele brauchen eine Herleitung.';
+  } else if (utf8.encode(jsonEncode(derivation)).length >
+      NutritionTargetVersion.maxDerivationBytes) {
+    errors['$prefix.derivation'] = 'Die Herleitung ist größer als 8 KB.';
+  }
+}
+
+bool _hasText(String? value) => value != null && value.trim().isNotEmpty;
+
+/// Herkunft wie der Server ohne Rücksicht auf Groß- und Kleinschreibung;
+/// fehlt sie, ist das Ziel manuell.
+String _targetOrigin(String? wire) => switch (wire?.toLowerCase()) {
+  null || 'manual' => NutritionTargetVersion.manualOrigin,
+  'calculated' => NutritionTargetVersion.calculatedOrigin,
+  _ => wire!,
+};
 
 /// Prüft kcal, Makros und Prozentanteile eines Tagesziels.
 void _validateDayTarget(

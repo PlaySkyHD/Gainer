@@ -3757,6 +3757,14 @@ class _TargetsSummary extends StatelessWidget {
               ),
             ]
           : [
+              if (current.isCalculated)
+                GainerListRow(
+                  key: const ValueKey('nutrition-targets-calculated'),
+                  title: 'Berechnet',
+                  subtitle: current.reason,
+                  leadingIcon: CupertinoIcons.function,
+                  onTap: onEdit,
+                ),
               GainerListRow(
                 key: const ValueKey('nutrition-targets-training'),
                 title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
