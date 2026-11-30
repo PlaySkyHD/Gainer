@@ -31,7 +31,7 @@ namespace Gainer.IntegrationTests;
 /// <summary>Connecting an assistant end to end: consent with a passkey, tokens, MCP tools and revocation.</summary>
 [TestClass]
 [DoNotParallelize]
-public sealed class ConnectorFlowTests
+public sealed partial class ConnectorFlowTests
 {
     private const string BaseAddress = "https://gainer.markfort.xyz";
     private const string Password = "Correct-horse-42!";
@@ -298,7 +298,7 @@ public sealed class ConnectorFlowTests
             Assert.StartsWith("---", body);
 
             // Every tool the skill names exists, so a renamed tool cannot leave the skill pointing nowhere.
-            string[] named = Regex.Matches(body, "`([a-z]+(?:_[a-z]+)+)`")
+            string[] named = ToolNamePattern().Matches(body)
                 .Select(match => match.Groups[1].Value)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -1821,4 +1821,8 @@ public sealed class ConnectorFlowTests
         [property: System.Text.Json.Serialization.JsonPropertyName("refresh_token")] string RefreshToken);
 
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>A snake_case name in backticks, as the skill writes tool names.</summary>
+    [GeneratedRegex("`([a-z]+(?:_[a-z]+)+)`")]
+    private static partial Regex ToolNamePattern();
 }
