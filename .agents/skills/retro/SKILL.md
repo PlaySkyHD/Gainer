@@ -1,15 +1,23 @@
 ---
 name: retro
-description: Retrospective on the current coding session that files improvements to the agent environment as GitHub issues. Use right after creating a pull request (a hook reminds you), or when the user asks for a retro.
+description: Retrospective after a completed domain skill or final abort, reporting evidenced agent-environment improvements as GitHub issues. Also use when explicitly requested.
+metadata:
+  layer: "3"
 ---
 
 # Retro
+
+Read [the architecture](../architecture.md) and [the domain completion contract](../domain-completion.md). Layer 3; only declared lower skills may be called. Execute once per completed domain step or final domain abort, including idea creation and refinement without any PR. The authorized higher-layer caller or top-level session schedules this retro after the domain skill returns; lower layers never call upwards. PR creation and CI wake-ups alone are technical events, not extra retros. Use the supplied completion ID to avoid duplicate retros and consider only evidence not already handled by earlier retros. The domain/retro request authorizes filing its evidenced findings within the user's scope; never recursively refine or deliver those new issues.
+
+Collect the deviations of all involved agents. Use [read-issue](../read-issue/SKILL.md) when inspecting existing retro issues and [create-issue](../create-issue/SKILL.md) for all new findings or duplicate comments. The sections below specify their required evidence and format.
 
 You improve the **environment** for future agent runs: skills, rules, lessons, checks, tooling. You do not review the product code; `gainer-review` does that.
 
 ## Steps
 
-1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id>` (path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; per agent: model, turns, context, cache rebuilds, share of the total) instead of reading transcripts. Run it in every retro, not only on request: report the three largest cost drivers (transcript, model, average context, rework rounds) and treat any driver above about 15 % as a candidate. Note each moment where the agent:
+Run the usage helper only when a matching Claude transcript exists. Other runtimes use their available usage evidence; if none is exposed, report the limitation without fabricating cost drivers or blocking the retro. Never inspect unrelated session transcripts.
+
+1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id>` (path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; per agent: model, turns, context, cache rebuilds, share of the total) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
    - was corrected by the user or had to redo work,
    - searched long for a file, command, skill or fact,
    - followed a skill, rule or lesson that was wrong, outdated or contradicted the code,
@@ -25,7 +33,7 @@ You improve the **environment** for future agent runs: skills, rules, lessons, c
    - For a tooling gap, name the existing or proposed file, its inputs, observable output and validation. Prefer an automated check over another prose rule when the failure is mechanically detectable; keep semantic judgement in review.
    - Propose a helper only for repetition or a concrete failure observed in this session. Do not invent infrastructure for hypothetical future work or implement a new helper merely to conduct the retro; file the improvement as below.
 3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about compiler behaviour (Swift has no local compiler here) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
-4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; the orchestrator checks it again before use (`orchestrate-issues`, section 2), but do not rely on that.
+4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; refinement checks it again before implementation, but do not rely on that.
    - Check every number, threshold, path, command and API name in it against the code (`graphify update .` if `graphify-out/graph.json` is missing, `graphify query`, then grep). Grep every type and member name and write members as `Type.Member` exactly as in the code (PR #232: `NutritionLabelScan.Create` does not exist, it is `NutritionLabelScanDraft.Create`).
    - Read the section the Vorschlag goes into. The new text must not contradict a neighbouring rule; if it overrides one, change that rule in the same Vorschlag (PR #232: new `sonnet` routing vs. existing `haiku` routing).
    - Put a rule in one file and point to it from others (see Steering hygiene). If it must stand in two files, both get the same wording and scope.
@@ -46,10 +54,12 @@ You improve the **environment** for future agent runs: skills, rules, lessons, c
 
 ## Issues
 
+Use the declared create-issue skill for these writes; the commands below describe the underlying operations, not a second filing pass.
+
 - Search first: `gh issue list --label agent-retro --state open --search "<keywords>"`. If an open issue covers the same cause, add a comment with the new evidence instead of a new issue.
 - Create: `gh issue create --label agent-retro --title "<Bereich>: <Problem>" --body-file <file>`. Write title and body in German.
 - Body, short:
-  - **Beobachtung**: what happened in the session, with the PR number.
+  - **Beobachtung**: what happened in this domain step, with its issue/PR URL or completion ID when no PR exists.
   - **Ursache**: the file or missing piece that caused it.
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
   - **Kategorie**: one of the categories above.

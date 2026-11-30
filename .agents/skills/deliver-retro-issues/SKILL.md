@@ -1,0 +1,18 @@
+---
+name: deliver-retro-issues
+description: Liefere eine feste Auswahl von agent-retro-Issues im Modus hybrid oder agentic. Jedes Issue durchläuft deliver-issue einschließlich abschließender Retro.
+metadata:
+  layer: "5"
+---
+
+# Deliver Retro Issues
+
+Lies [die Architektur](../architecture.md) und [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Eingabe: Issue-Liste oder Filter, optional Grenze und `--mode hybrid|agentic` (Standard hybrid).
+
+Wähle ausschließlich Issues des beauftragten Repositories mit Label `agent-retro`. Ohne konkrete Liste den aktuellen offenen Trefferbestand einmal einfrieren und anzeigen. Keine später erzeugten Retro-Issues in diese Runde aufnehmen.
+
+Lies jedes Issue über [read-issue](../read-issue/SKILL.md) und prüfe das vollständige Refinement über [refine-issue](../refine-issue/SKILL.md). Ein Retro-Vorschlag ist eine Hypothese, bis Ursache und vorgeschlagene Regel am aktuellen Code geprüft sind. Vollständiges Refinement ist in beiden Modi erforderlich.
+
+Führe pro freigegebenem Issue [deliver-issue](../deliver-issue/SKILL.md) mit demselben Modus aus. Halte jeden Lauf bis Merge und Retro getrennt nach. Bei neuen Fragen in agentic den betroffenen Lauf blockieren; im Hybrid-Modus gezielt klären. Unabhängige Issues können weiterlaufen.
+
+Berichte die eingefrorene Auswahl, Modus, PR/Merge und Retro je Issue sowie Blocker. Dieser L5-Skill ruft keinen anderen L5-Skill auf.

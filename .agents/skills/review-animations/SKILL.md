@@ -1,10 +1,15 @@
 ---
 name: review-animations
-description: Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval is earned.
-disable-model-invocation: true
+description: Prüfe einen Diff mit tatsächlichen Änderungen an Animationen, Übergängen, Gestenphysik oder reduzierter Bewegung. Spezialisierter Motion-Review für Implementierungs- und PR-Workflows sowie eigenständige Review-Aufträge.
+metadata:
+  layer: "1"
 ---
 
+**Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
+
 # Reviewing Animations
+
+Workflow callers select this L1 capability only for an actually affected motion diff, following [specialist-routing.md](../specialist-routing.md). It is available for those automatic lower-layer calls. Record the reviewed head/scope, missing visual evidence and coverage; do not treat a prior review as evidence for later motion changes.
 
 A specialized review skill. It does ONE thing: review animation and motion code against a high craft bar. It does not write features, fix unrelated bugs, or review non-motion code. If asked to review general code, decline and point to a general review skill.
 

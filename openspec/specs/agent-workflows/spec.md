@@ -1,0 +1,175 @@
+# agent-workflows Specification
+
+## Purpose
+Die Entwicklungsumgebung stellt wiederverwendbare Skills für eine nachvollziehbare Issue-Lieferung bereit. Gerichtete Schichten begrenzen Abhängigkeiten; Qualitätsbelege, explizite Betriebsmodi und eine abschließende Retro ermöglichen kontrollierte autonome Arbeit.
+
+## Requirements
+
+### Requirement: Gerichtete Skill-Schichten
+Die Agent-Umgebung SHALL jeden Repository-Skill in einer Schicht von L1 bis L5 registrieren. Ein Skill SHALL ausschließlich deklarierte Skills mit niedrigerer Schicht aufrufen; L1 SHALL keine weiteren Skills aufrufen. CLI-Aufrufe und eigene Referenzdateien zählen nicht als Skill-Aufrufe.
+
+#### Scenario: Direkter Aufruf einer tieferen Schicht
+- **GIVEN** ein L5-Skill deklariert einen L1-Skill als Abhängigkeit
+- **WHEN** die Architekturprüfung ausgeführt wird
+- **THEN** akzeptiert sie diese Kante ohne künstliche Zwischen-Skills.
+
+#### Scenario: Ungültiger Aufruf
+- **GIVEN** ein Skill deklariert eine gleiche oder höhere Schicht als Abhängigkeit
+- **WHEN** die Architekturprüfung ausgeführt wird
+- **THEN** schlägt sie fehl und benennt die verletzte Kante.
+
+### Requirement: Issue-Delivery mit Qualitätsnachweis
+Die Agent-Umgebung SHALL ein Issue über Lesen, isolierten Worktree auf frisch geholtem origin/main, Refinement, OpenSpec-Planung, Implementierung, Review, PR, CI und Sonar bis zum autorisierten Merge begleiten. Ein Merge SHALL nur für die aktuelle nachweislich geprüfte Head-SHA erfolgen. Die abschließende Retro SHALL belegte neue Umgebungsprobleme getrennt erfassen.
+
+#### Scenario: Neuer Commit während der Prüfung
+- **GIVEN** ein PR hat grüne Belege für eine frühere Head-SHA
+- **WHEN** ein neuer Commit gepusht wird
+- **THEN** müssen Review, Checks und Sonar für den neuen Stand nachgewiesen werden, bevor der Merge zulässig ist.
+
+#### Scenario: Endliche Retro-Auswahl
+- **GIVEN** ein Batch liefert einen festen Bestand von agent-retro-Issues
+- **WHEN** eine abschließende Retro weitere Issues erzeugt
+- **THEN** bleiben diese außerhalb des laufenden Batches.
+
+### Requirement: Hybrid und Agentic
+Die Delivery-Skills SHALL den gewählten Modus unverändert weitergeben und in beiden Modi vollständiges Refinement vor Implementierung verlangen. Hybrid SHALL neue materielle Fragen interaktiv klären. Agentic SHALL bereits zu Beginn ohne offene Fragen starten und bei neuen materiellen Fragen den betroffenen Lauf mit Klärungsbedarf blockieren.
+
+#### Scenario: Neue Frage in Hybrid
+- **GIVEN** ein vollständig refinedes Issue wird im Modus hybrid bearbeitet
+- **WHEN** eine neue wesentliche Produktentscheidung erforderlich wird
+- **THEN** fragt der Agent gezielt nach und wartet mit der abhängigen Umsetzung auf die Antwort.
+
+#### Scenario: Neue Frage in Agentic
+- **GIVEN** ein vollständig refinedes Issue ohne offene Fragen wird im Modus agentic bearbeitet
+- **WHEN** eine neue wesentliche Produktentscheidung erforderlich wird
+- **THEN** liefert der Agent blocked-needs-refinement mit Evidenz und Wiederaufnahmepunkt, ohne die Entscheidung zu erfinden.
+
+### Requirement: Wiederverwendbare Delivery-Operationen
+Die Agent-Umgebung SHALL Issue-Lesen und -Erstellen, Worktree-Erstellung, PR-Erstellung und -Lesen, PR-Watch, Sonar-Lesen und Merge als einzeln nutzbare Skills bereitstellen. Deterministische Lese- und Setup-Helfer SHALL paginierte Ergebnisse vollständig liefern und Fehler als Fehler ausweisen.
+
+#### Scenario: Fetch fehlgeschlagen
+- **GIVEN** im Nutzercheckout liegen lokale Änderungen und ein veralteter origin/main-Ref
+- **WHEN** das Holen von origin/main scheitert
+- **THEN** erzeugt der Helfer weder Branch noch Worktree auf dem veralteten Ref und erhält die Nutzeränderungen.
+
+#### Scenario: Mehrseitige API-Ergebnisse
+- **GIVEN** Kommentare oder Sonar-Befunde liegen auf mehreren Seiten vor
+- **WHEN** der jeweilige Lesehelfer ausgeführt wird
+- **THEN** liefert er alle Seiten einschließlich separat geladener Security-Hotspots; ein API-Fehler wird nicht als leere grüne Liste ausgegeben.
+
+### Requirement: Ideen erfassen und bis zur Umsetzung klären
+Die Agent-Umgebung SHALL Ideen als GitHub-Issue mit Nutzen, Annahmen, offenen Fragen und Refinement-Empfehlung erfassen. Der Refinement-Einstieg SHALL Ideen-Issues zu einem überprüfbaren Arbeitsauftrag entwickeln und ready nur bei geklärten materiellen Entscheidungen und prüfbaren Akzeptanzkriterien vergeben.
+
+#### Scenario: Idee als GitHub-Issue
+- **GIVEN** der Nutzer beschreibt eine frühe Idee mit offenen Fragen
+- **WHEN** create-idea im eindeutig zugeordneten Repository aufgerufen wird
+- **THEN** erstellt der Skill ein GitHub-Issue mit offenen Fragen und Refinement-Empfehlung, bestätigt dessen URL und startet keine Implementierung.
+
+#### Scenario: Bestehendes Issue refinieren
+- **GIVEN** ein Issue besitzt Kommentare mit bereits getroffenen fachlichen Entscheidungen
+- **WHEN** refinement das Issue bearbeitet
+- **THEN** liest es den vollständigen Stand, erhält bestehende Entscheidungen und klärt nur noch offene materielle Fragen.
+
+#### Scenario: Agentic-Bereitschaft einer Idee prüfen
+- **GIVEN** eine Idee enthält eine offene Produktentscheidung
+- **WHEN** refinement im Modus agentic die Umsetzungsbereitschaft prüft
+- **THEN** meldet es blocked-needs-refinement mit der konkreten Frage, ohne eine Antwort zu erfinden oder eine Implementierung zu starten.
+
+### Requirement: Refinement-Übergabe in eine neue Session
+Erfolgreiches eigenständiges Refinement SHALL nach Veröffentlichung des vollständigen Issue-Stands passende Delivery in einer neuen Session empfehlen und eine kurze Übergabe liefern. Es SHALL weder Implementierung noch eine neue Session automatisch starten. Die Retro SHALL noch im bisherigen fachlichen Abschluss ausgeführt werden.
+
+#### Scenario: Übergabe nach Refinement
+- **GIVEN** das veröffentlichte Issue ist vollständig refined und bereit zur Umsetzung
+- **WHEN** der Refinement-Auftrag abgeschlossen wird
+- **THEN** empfiehlt die Ausgabe einen passenden deliver-issue-Aufruf in einer neuen Session, enthält den Bereitschaftsbeleg und startet keine Delivery oder neue Session.
+
+### Requirement: Retro nach fachlichen Abschlüssen
+Die Agent-Umgebung SHALL nach jedem abgeschlossenen fachlichen Skill eine Retro durchführen, auch nach Ideenaufnahme und Refinement ohne PR. Der zuständige höhere Aufrufer SHALL die L3-Retro nach Rückkehr des fachlichen Skills ausführen und Abschluss-IDs zur Vermeidung von Wiederholungen verwenden. Technische Hilfsschritte und bloßes Warten SHALL keine zusätzliche Retro auslösen. Keine Retro SHALL eine weitere Retro oder automatische Bearbeitung ihrer neuen Issues starten.
+
+#### Scenario: Fachlicher Skill unter L3 abgeschlossen
+- **GIVEN** create-idea auf L2 hat ein GitHub-Issue erstellt
+- **WHEN** der fachliche Schritt zurückkehrt
+- **THEN** führt der zuständige L5-Abschlussablauf die L3-Retro aus; create-idea erzeugt keinen Aufruf nach oben.
+
+#### Scenario: Retros bei Wiederaufnahme
+- **GIVEN** eine Abschluss-ID wurde bereits mit Retro abgeschlossen
+- **WHEN** ein übergeordneter Lauf oder CI-Wake-up denselben Abschluss erneut sieht
+- **THEN** wird dessen Retro nicht wiederholt und nur zusätzliche eigene fachliche Evidenz separat betrachtet.
+
+### Requirement: Vollständige zentrale Skill-Registrierung
+Alle Repository-Skills SHALL ihre Quelle unter .agents/skills und einen Eintrag im Schichtenmanifest besitzen. Claude SHALL ausschließlich relative Aliase auf diese Quelle verwenden. Die Architekturprüfung SHALL auch eigenständige Claude-Skills und unbekannte oder defekte Aliase erkennen.
+
+#### Scenario: Claude-Skill außerhalb des Manifests
+- **GIVEN** ein Skill liegt ausschließlich unter .claude/skills oder ein Alias zeigt auf keinen registrierten Skill
+- **WHEN** die Architekturprüfung ausgeführt wird
+- **THEN** schlägt sie fehl und benennt die nicht integrierte Quelle beziehungsweise den Alias.
+
+#### Scenario: Gemeinsame Graphify-Quelle
+- **GIVEN** Graphify wird durch einen Agent im Repository verwendet
+- **WHEN** dessen Skill-Anweisungen geladen werden
+- **THEN** stammen Einstieg, Versionsmarker und Referenzen aus .agents/skills/graphify; Claude nutzt denselben Inhalt über einen relativen Symlink.
+
+### Requirement: Getrennte Animationsverantwortung
+Animationsaudits SHALL als L1-Fähigkeit ohne Delegation oder Produktänderung bereitstehen. Audit-Koordination auf L2 SHALL ausschließlich tiefere Auditoren verwenden. Die Umsetzung eines ausgewählten Plans SHALL über einen getrennten L3-Einstieg mit Implementierungsauftrag, OpenSpec und Review erfolgen.
+
+#### Scenario: Umsetzung über den Audit-Einstieg angefragt
+- **GIVEN** improve-animations wird mit execute und einem Plan aufgerufen
+- **WHEN** der L2-Einstieg die Anfrage einordnet
+- **THEN** empfiehlt er implement-animation-plan als gesonderten Einstieg, ohne den höheren Skill aufzurufen oder selbst Produktcode zu ändern.
+
+### Requirement: TDD mit vorhandenem Refinement
+TDD SHALL Testgrenzen aus abgestimmten Akzeptanzkriterien und öffentlichen Schnittstellen ableiten, ohne pauschale zusätzliche Freigabe für jeden Testbereich. Ungeklärte materielle Entscheidungen SHALL in hybrid gezielt geklärt und in agentic als blocked-needs-refinement zurückgegeben werden. Ein ausdrücklich gewünschter Freigabeschritt SHALL erhalten bleiben.
+
+#### Scenario: Agentic-TDD mit geklärten Kriterien
+- **GIVEN** das Issue besitzt vollständiges Refinement und prüfbare Akzeptanzkriterien
+- **WHEN** TDD eine passende öffentliche Schnittstelle als Testgrenze auswählt
+- **THEN** kann der Agent im vereinbarten Scope mit einem roten Test beginnen, ohne eine neue interaktive Pflichtfreigabe anzufordern.
+
+### Requirement: Bedingte Spezialskills im Delivery-Workflow
+Der Issue-Workflow SHALL Graph-Navigation und Motion-Spezialskills anhand des refineden Scopes und aktuellen Diffs auswählen und deren Belege nachhalten. Nicht betroffene Änderungen SHALL keine Motion-Audits oder zusätzlichen Animationen auslösen. Vorhandene Worktrees, Changes und Audit-Belege SHALL wiederverwendet werden.
+
+#### Scenario: Motion-Anteil in einem gemischten Feature
+- **GIVEN** ein vollständiges Issue umfasst Backend-Verhalten und eine akzeptierte Animation
+- **WHEN** deliver-issue den Implementierungsweg auswählt
+- **THEN** bleibt implement-issue verantwortlich und nutzt animate nur für die Motion-Tasks; der aktuelle Motion-Diff wird zusätzlich durch review-animations geprüft.
+
+#### Scenario: Ausgewählter Animationsplan als vollständiger Scope
+- **GIVEN** ein bestätigter Animationsplan deckt den gesamten Implementierungsumfang ab
+- **WHEN** deliver-issue die Umsetzung startet
+- **THEN** wählt es implement-animation-plan anstelle des allgemeinen Implementierungswegs und übergibt den vorhandenen Worktree; pr-delivery bleibt für die spätere Archivierung verantwortlich.
+
+#### Scenario: Keine Motion-Änderung
+- **GIVEN** ein Issue und sein Diff betreffen ausschließlich Backend, Text oder statisches Layout
+- **WHEN** die Spezialskill-Auswahl erfolgt
+- **THEN** wird kein Motion-Audit ausgelöst und die Nichtbetroffenheit mit Scope-Beleg festgehalten.
+
+#### Scenario: Graph-Navigation in einem frischen Worktree
+- **GIVEN** eine Repository-Untersuchung ist nötig und der Worktree besitzt noch keinen Graph
+- **WHEN** der zuständige höhere Workflow graphify zur Navigation aufruft
+- **THEN** verwendet er den verfügbaren AST-Update- und Query-Weg statt einer vollständigen semantischen Extraktion; ein fehlendes Werkzeug wird als Einschränkung ausgewiesen.
+
+### Requirement: Apple Design im UI-Refinement
+Bei fachlichen UI-Entscheidungen SHALL refine-issue den tieferen apple-design-Skill verwenden und relevante Erkenntnisse in überprüfbare Akzeptanzkriterien übersetzen. Die Grundsätze SHALL auf vorhandene Gainer-/Flutter-/Cupertino-Konventionen angewendet werden. Der Aufruf SHALL weder Implementierung noch ein ungefragtes Redesign auslösen.
+
+#### Scenario: Sheet im UI-Refinement
+- **GIVEN** ein Issue verändert ein Eingabe-Sheet mit Tastatur und großer Schrift
+- **WHEN** refine-issue dessen Verhalten klärt
+- **THEN** verwendet es apple-design und hält die relevanten Interaktions- und Barrierefreiheitskriterien samt passenden Prüfungen fest, ohne Web-Beispiele wörtlich zu übernehmen.
+
+#### Scenario: Kein UI-Entscheidungsbedarf
+- **GIVEN** ein Issue betrifft ausschließlich Backend-Verhalten oder eine reine Textkorrektur ohne Darstellungsentscheidung
+- **WHEN** refine-issue die Spezialskills auswählt
+- **THEN** wird apple-design nicht zusätzlich aufgerufen.
+
+### Requirement: Unabhängiges Claude-Code-Review
+Implementierungs- und PR-Workflows SHALL vor dem Push beziehungsweise nach PR-Erstellung ein unabhängiges Claude-Code-Review über den registrierten code-review-Einstieg ausführen. gainer-review SHALL ergänzende Repository-Regeln liefern und diese Prüfung nicht ersetzen. Fehlende Claude-Verfügbarkeit SHALL den Review-Abschluss blockieren.
+
+#### Scenario: Repository-Regeln allein sind kein Review
+- **GIVEN** die Gainer-Review-Regeln wurden geladen, aber keine unabhängige Claude-Prüfung abgeschlossen
+- **WHEN** der Workflow die Merge-Bereitschaft bewertet
+- **THEN** bleibt der Review offen; grüne CI oder ein Eigenreview reichen nicht aus.
+
+#### Scenario: Claude-Prüfung nach Überarbeitung
+- **GIVEN** Claude hat einen früheren PR-Head geprüft und der Autor hat Befunde bearbeitet
+- **WHEN** eine weitere Review-Runde startet
+- **THEN** erhält ein neuer Review-Task den Originalauftrag, bisherigen Befunde, Antworten und offenen Einwände sowie den aktuellen Head; die tatsächliche Abdeckung wird ausgewiesen.

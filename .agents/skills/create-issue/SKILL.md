@@ -1,0 +1,17 @@
+---
+name: create-issue
+description: Erstelle ein klar abgegrenztes GitHub-Issue oder ergänze ein bestehendes Duplikat mit belegter neuer Evidenz. Auch für agent-retro-Findings.
+metadata:
+  layer: "1"
+---
+
+# Create Issue
+
+Lies [die Architektur](../architecture.md). Eingabe: Repository, Problem, Evidenz, erwartetes Verhalten, Akzeptanzkriterien, Labels und Veröffentlichungsauftrag. Ein expliziter übergeordneter Delivery-/Retro-Auftrag autorisiert dessen Retro-Issues.
+
+Suche zuerst offene und geschlossene Issues mit denselben Ursachen, nicht nur demselben Titel. Bei passendem offenen Issue ergänze neue Evidenz als Kommentar, falls das vom Auftrag umfasst ist. Bereits behobene Ursachen nicht erneut melden. Prüfe unmittelbar vor dem Schreiben nochmals auf Duplikate.
+
+Schreibe auf Deutsch und halte Produkt-Issues und Verbesserungen der Agent-Umgebung getrennt. Für `agent-retro`: Beobachtung mit PR/Commit, belegte Ursache mit Datei, unmittelbar anwendbarer Vorschlag und Kategorie. Für Produkt-Issues: Problem, Ist/Soll, Scope, überprüfbare Akzeptanzkriterien und Abhängigkeiten. Keine Secrets, privaten Daten oder fremden Projektinhalte.
+
+Nutze verfügbare GitHub-Tools oder `gh issue create --repo <repo> --title <titel> --body-file <datei>` und explizite Labels. Kein Shell-interpolierter mehrzeiliger Body. Nach unklarer Tool-Antwort erst nach dem Issue suchen, bevor du das Schreiben wiederholst. Liefere URL/Nummer und ob erstellt, ergänzt oder bereits abgedeckt.
+

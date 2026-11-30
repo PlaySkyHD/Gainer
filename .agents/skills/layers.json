@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "skills": {
+    "animate": {
+      "layer": 1,
+      "calls": []
+    },
+    "animation-vocabulary": {
+      "layer": 1,
+      "calls": []
+    },
+    "apple-design": {
+      "layer": 1,
+      "calls": []
+    },
+    "codebase-design": {
+      "layer": 1,
+      "calls": []
+    },
+    "create-issue": {
+      "layer": 1,
+      "calls": []
+    },
+    "create-idea": {
+      "layer": 2,
+      "calls": [
+        "create-issue"
+      ]
+    },
+    "refinement": {
+      "layer": 3,
+      "calls": [
+        "read-issue",
+        "create-idea",
+        "refine-issue",
+        "graphify"
+      ]
+    },
+    "deliver-issue": {
+      "layer": 4,
+      "calls": [
+        "read-issue",
+        "prepare-worktree",
+        "refine-issue",
+        "implement-issue",
+        "pr-delivery",
+        "retro",
+        "graphify",
+        "improve-animations",
+        "implement-animation-plan"
+      ]
+    },
+    "deliver-issues": {
+      "layer": 5,
+      "calls": [
+        "read-issue",
+        "refine-issue",
+        "deliver-issue",
+        "retro"
+      ]
+    },
+    "emil-design-eng": {
+      "layer": 1,
+      "calls": []
+    },
+    "find-animation-opportunities": {
+      "layer": 1,
+      "calls": []
+    },
+    "gainer-review": {
+      "layer": 1,
+      "calls": []
+    },
+    "implement-issue": {
+      "layer": 2,
+      "calls": [
+        "openspec-propose",
+        "openspec-apply-change",
+        "openspec-verify-change",
+        "gainer-review",
+        "animate",
+        "review-animations",
+        "code-review"
+      ]
+    },
+    "improve-animations": {
+      "layer": 2,
+      "calls": [
+        "audit-animations"
+      ]
+    },
+    "openspec-apply-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-archive-change": {
+      "layer": 2,
+      "calls": [
+        "openspec-sync-specs"
+      ]
+    },
+    "openspec-continue-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-explore": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-ff-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-new-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-onboard": {
+      "layer": 3,
+      "calls": [
+        "openspec-explore",
+        "openspec-new-change",
+        "openspec-continue-change",
+        "openspec-apply-change",
+        "openspec-verify-change",
+        "openspec-archive-change"
+      ]
+    },
+    "openspec-propose": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-sync-specs": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-update-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "openspec-verify-change": {
+      "layer": 1,
+      "calls": []
+    },
+    "pr-delivery": {
+      "layer": 3,
+      "calls": [
+        "implement-issue",
+        "openspec-archive-change",
+        "gainer-review",
+        "create-pull-request",
+        "read-pull-request",
+        "watch-pull-request",
+        "read-sonar-issues",
+        "merge-pull-request",
+        "review-animations",
+        "code-review"
+      ]
+    },
+    "prepare-worktree": {
+      "layer": 1,
+      "calls": []
+    },
+    "read-issue": {
+      "layer": 1,
+      "calls": []
+    },
+    "refine-issue": {
+      "layer": 2,
+      "calls": [
+        "read-issue",
+        "create-issue",
+        "audit-animations",
+        "apple-design"
+      ]
+    },
+    "retro": {
+      "layer": 3,
+      "calls": [
+        "read-issue",
+        "create-issue"
+      ]
+    },
+    "review-animations": {
+      "layer": 1,
+      "calls": []
+    },
+    "tdd": {
+      "layer": 2,
+      "calls": [
+        "codebase-design",
+        "gainer-review"
+      ]
+    },
+    "create-pull-request": {
+      "layer": 1,
+      "calls": []
+    },
+    "read-pull-request": {
+      "layer": 1,
+      "calls": []
+    },
+    "watch-pull-request": {
+      "layer": 1,
+      "calls": []
+    },
+    "read-sonar-issues": {
+      "layer": 1,
+      "calls": []
+    },
+    "merge-pull-request": {
+      "layer": 1,
+      "calls": []
+    },
+    "deliver-retro-issues": {
+      "layer": 5,
+      "calls": [
+        "read-issue",
+        "refine-issue",
+        "deliver-issue",
+        "retro"
+      ]
+    },
+    "run-with-retro": {
+      "layer": 5,
+      "calls": [
+        "animate",
+        "animation-vocabulary",
+        "apple-design",
+        "codebase-design",
+        "create-idea",
+        "refinement",
+        "deliver-issue",
+        "emil-design-eng",
+        "find-animation-opportunities",
+        "gainer-review",
+        "implement-issue",
+        "improve-animations",
+        "openspec-apply-change",
+        "openspec-archive-change",
+        "openspec-continue-change",
+        "openspec-explore",
+        "openspec-ff-change",
+        "openspec-new-change",
+        "openspec-onboard",
+        "openspec-propose",
+        "openspec-sync-specs",
+        "openspec-update-change",
+        "openspec-verify-change",
+        "pr-delivery",
+        "refine-issue",
+        "retro",
+        "review-animations",
+        "tdd",
+        "create-issue",
+        "graphify",
+        "audit-animations",
+        "implement-animation-plan",
+        "code-review"
+      ]
+    },
+    "graphify": {
+      "layer": 2,
+      "calls": []
+    },
+    "audit-animations": {
+      "layer": 1,
+      "calls": []
+    },
+    "implement-animation-plan": {
+      "layer": 3,
+      "calls": [
+        "prepare-worktree",
+        "openspec-propose",
+        "openspec-apply-change",
+        "animate",
+        "tdd",
+        "openspec-verify-change",
+        "review-animations",
+        "gainer-review",
+        "openspec-archive-change"
+      ]
+    },
+    "code-review": {
+      "layer": 1,
+      "calls": []
+    }
+  }
+}

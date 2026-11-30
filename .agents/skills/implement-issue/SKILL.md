@@ -1,0 +1,25 @@
+---
+name: implement-issue
+description: "Setze ein vorbereitetes Issue im isolierten Worktree um: zuerst OpenSpec-Proposal und Tasks, dann Implementierung, Prüfungen und Code-Review."
+metadata:
+  layer: "2"
+---
+
+# Implement Issue
+
+Übernimm den Modus aus dem Aufrufer. Bei neuen materiellen Fragen in agentic `blocked-needs-refinement` mit Evidenz zurückgeben, ohne zu raten oder den Nutzer interaktiv abzuwarten. In hybrid gezielt klären und abhängige Arbeit bis zur Antwort anhalten. Vererbe diese Regel auch an OpenSpec-Aufrufe.
+
+Lies [die Architektur](../architecture.md). Eingabe: refinierter Auftrag (`ready`), Worktree/Branch/Basis und optional vorhandener Change.
+
+1. Prüfe Arbeitsverzeichnis und fremde Änderungen. Erzeuge vor Produktcode einen thematisch passenden Change mit [openspec-propose](../openspec-propose/SKILL.md); verwende vorhandene fachliche Capabilities. Ein bereits passender aktiver Change wird weiterverwendet. Der Proposal-Aufruf endet mit Artefakten und kehrt hierher zurück; der explizite Implementierungsauftrag erlaubt danach die nächste Phase.
+2. Prüfe Scope und `openspec validate <change> --strict`. Bei wesentlichen offenen Produktentscheidungen nicht raten.
+3. Implementiere mit [openspec-apply-change](../openspec-apply-change/SKILL.md). Wenn akzeptierte Tasks Animationen oder Gestenbewegung ändern, diese Tasks unter diesem L2-Aufrufer gezielt mit [animate](../animate/SKILL.md) ausführen; Apply und Animate rufen einander nicht auf und bearbeiten nicht gleichzeitig dieselben Dateien. Vorhandene Motion-Pläne/Audit-Belege übernehmen. Nutze Backend-/Mobile-/Security-Instructions. Bei Bugs Ursache belegen und einen sinnvollen Regressionstest mit beobachtetem Rot vor dem Fix und Grün danach liefern. Keine fremden Änderungen zurücksetzen.
+4. Führe die passenden Format-, Analyzer- und Bereichstests aus. Eine neue Worktree-Installation benötigt etwa `flutter pub get`; Swift-Builds werden durch CI belegt. Keine vollständigen langen Suiten ohne konkreten Bedarf. Jede Task-Checkbox erst bei nachgewiesenem Ergebnis setzen.
+5. [openspec-verify-change](../openspec-verify-change/SKILL.md) gleicht Code und Artefakte ab. Prüfe den vollständigen Diff gegen die Remote-Basis mit [gainer-review](../gainer-review/SKILL.md). Für tatsächliche Motion-Änderungen zusätzlich [review-animations](../review-animations/SKILL.md) auf den betroffenen Diff anwenden. Übersehene/abgeschnittene Dateien ausdrücklich nachprüfen. Korrigiere belegte Fehler im Scope und wiederhole betroffene Checks; begründet verworfene Hinweise festhalten.
+
+Die Auswahlbedingungen stehen in [specialist-routing.md](../specialist-routing.md). Verwendete Spezialskills und begründete Nichtbetroffenheit ausweisen. Keine zweite Implementierung über einen höheren Plan-Skill starten.
+
+Vor dem Push den vollständigen lokalen Diff zusätzlich über [code-review](../code-review/SKILL.md) unabhängig durch Claude prüfen lassen. gainer-review beschreibt die Gainer-Regeln; es ist kein Ersatz für diese unabhängige Prüfung. Befunde beheben oder belegt triagieren und nach Änderungen den relevanten Stand erneut prüfen lassen.
+
+Liefere Change-Pfad, Implementierungsstand, Prüfbelege, Review-Abdeckung/Befunde und Umwege. Noch kein Merge. Bei Nacharbeit auf einem bereits archivierten Change die archivierten Artefakte und betroffenen Hauptspecs konsistent aktualisieren und strikt validieren; keinen zweiten identischen Change erzeugen.
+

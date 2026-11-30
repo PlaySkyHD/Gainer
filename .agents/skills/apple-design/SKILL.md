@@ -1,9 +1,15 @@
 ---
 name: apple-design
-description: Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring animations, drag/swipe/sheet interactions, momentum and interruptible transitions, translucent materials and depth, typography (optical sizing, tracking, leading), reduced-motion, or the design foundations (feedback, spatial consistency, restraint) behind Apple-style interfaces.
+description: Apple-orientierte UI-Gestaltung für Refinement, Umsetzung und Review. Nutze bei visueller Hierarchie, Navigation, Sheets, Gesten, Rückmeldung, Typografie und Barrierefreiheit; in Gainer auf Flutter und Cupertino anwenden.
+metadata:
+  layer: "1"
 ---
 
+**Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
+
 # Apple Design
+
+Im UI-Refinement liefert dieser L1-Skill ausschließlich Designentscheidungen, offene fachliche Fragen und prüfbare Akzeptanz-/Verifikationskriterien an den Aufrufer. Keine Implementierung starten, keine anderen Skills aufrufen und den vereinbarten Scope nicht erweitern. Bestehende Gainer-/Cupertino-Komponenten und native Plattformkonventionen haben Vorrang. Die folgenden Web-/CSS-/JavaScript-Beispiele erläutern Prinzipien; sie sind für Flutter keine wörtlichen technischen Vorgaben. Geerbte hybrid/agentic-Regeln für materielle offene Fragen beachten.
 
 How Apple builds interfaces that stop feeling like a computer and start feeling like an extension of you. This knowledge comes from Apple's WWDC design talks — chiefly *Designing Fluid Interfaces* (WWDC 2018) — distilled and translated into the web platform (CSS, Pointer Events, `requestAnimationFrame`, spring libraries like Motion/Framer Motion).
 
