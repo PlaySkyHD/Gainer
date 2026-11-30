@@ -861,7 +861,6 @@ class _SyncScreenState extends State<SyncScreen> {
     'training-plan' => 'Plan',
     'training-schedule' => 'Rhythmus',
     'custom-exercise' => 'Übung',
-    'exercise-category' => 'Kategorie',
     'daily-check-in' => 'Check-in',
     'nutrition-day' => 'Ernährung',
     'cardio-session' => 'Cardio',

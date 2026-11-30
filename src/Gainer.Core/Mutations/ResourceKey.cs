@@ -37,7 +37,8 @@ public enum ResourceKind
     NutritionDay = 7,
     ReusableMeal = 8,
     NutritionTargetSchedule = 9,
-    ExerciseCategory = 10,
+
+    // 10 was the removed exercise category and stays unused.
     CardioSession = 11,
 
     /// <summary>Replaces the removed workout rotation (formerly 5, which stays unused).</summary>

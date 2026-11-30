@@ -155,7 +155,7 @@ void main() {
       );
     });
 
-    test('maps plan, schedule, exercise and category operations', () {
+    test('maps plan, schedule and exercise operations', () {
       String op(String type, LocalMutationOperation operation, Object? body) =>
           SyncPayloadCodec.serverOperation(
             _mutation(type, operation, _planId, body),
@@ -200,26 +200,6 @@ void main() {
           'targetExerciseId': _planId2,
         }),
         'mergeExercises',
-      );
-      expect(
-        op('exercise-category', LocalMutationOperation.create, {
-          'name': 'Beine',
-        }),
-        'createExerciseCategory',
-      );
-      expect(
-        op('exercise-category', LocalMutationOperation.update, {
-          'name': 'Beine',
-          'isArchived': false,
-        }),
-        'updateExerciseCategory',
-      );
-      expect(
-        op('exercise-category', LocalMutationOperation.update, {
-          'name': 'Beine',
-          'isArchived': true,
-        }),
-        'archiveExerciseCategory',
       );
     });
   });
@@ -501,40 +481,39 @@ void main() {
       );
     });
 
-    test(
-      'custom exercise create sends values without empty optional fields',
-      () {
-        final exercise = CatalogExercise(
+    test('custom exercise create sends values without empty optional fields '
+        'and without categoryIds of an older pending body', () {
+      final exercise = {
+        ...const CatalogExercise(
           id: _exerciseId,
           name: 'Kurzhantelzug',
           exerciseType: ExerciseKind.strength,
           weightFactor: 0.5,
-          categoryIds: const [_categoryId],
           isBase: false,
-        ).toJson();
-        expect(
-          SyncPayloadCodec.serverPayload(
-            _mutation(
-              'custom-exercise',
-              LocalMutationOperation.create,
-              _exerciseId,
-              exercise,
-            ),
+        ).toJson(),
+        'categoryIds': [_categoryId],
+      };
+      expect(
+        SyncPayloadCodec.serverPayload(
+          _mutation(
+            'custom-exercise',
+            LocalMutationOperation.create,
+            _exerciseId,
             exercise,
-            0,
           ),
-          {
-            'exerciseId': _exerciseId,
-            'values': {
-              'name': 'Kurzhantelzug',
-              'exerciseType': 'strength',
-              'weightFactor': 0.5,
-              'categoryIds': [_categoryId],
-            },
+          exercise,
+          0,
+        ),
+        {
+          'exerciseId': _exerciseId,
+          'values': {
+            'name': 'Kurzhantelzug',
+            'exerciseType': 'strength',
+            'weightFactor': 0.5,
           },
-        );
-      },
-    );
+        },
+      );
+    });
 
     test('custom exercise update sends muscle keys', () {
       final exercise = CatalogExercise(
@@ -615,51 +594,6 @@ void main() {
         },
       );
     });
-
-    test('category create, update and archive payloads', () {
-      final create = {'id': _categoryId, 'name': 'Beine'};
-      expect(
-        SyncPayloadCodec.serverPayload(
-          _mutation(
-            'exercise-category',
-            LocalMutationOperation.create,
-            _categoryId,
-            create,
-          ),
-          create,
-          0,
-        ),
-        {'categoryId': _categoryId, 'name': 'Beine'},
-      );
-      final update = {'id': _categoryId, 'name': 'Core', 'isArchived': false};
-      expect(
-        SyncPayloadCodec.serverPayload(
-          _mutation(
-            'exercise-category',
-            LocalMutationOperation.update,
-            _categoryId,
-            update,
-          ),
-          update,
-          1,
-        ),
-        {'categoryId': _categoryId, 'baseVersion': 1, 'name': 'Core'},
-      );
-      final archive = {'id': _categoryId, 'name': 'Core', 'isArchived': true};
-      expect(
-        SyncPayloadCodec.serverPayload(
-          _mutation(
-            'exercise-category',
-            LocalMutationOperation.update,
-            _categoryId,
-            archive,
-          ),
-          archive,
-          1,
-        ),
-        {'categoryId': _categoryId, 'baseVersion': 1},
-      );
-    });
   });
 
   group('snapshots', () {
@@ -699,7 +633,8 @@ void main() {
       );
     });
 
-    test('custom exercise snapshot becomes a catalog exercise', () {
+    test('custom exercise snapshot becomes a catalog exercise without '
+        'categoryIds of an older server', () {
       final snapshot =
           SyncPayloadCodec.normalizeSnapshot('CustomExercise', {
                 'exerciseId': _exerciseId,
@@ -718,23 +653,10 @@ void main() {
       expect(exercise.id, _exerciseId);
       expect(exercise.isBase, isFalse);
       expect(exercise.exerciseType, ExerciseKind.bodyweightLoaded);
-      expect(exercise.categoryIds, [_categoryId]);
+      expect(snapshot.containsKey('categoryIds'), isFalse);
     });
 
-    test('category and schedule snapshots keep their identifiers', () {
-      final category =
-          SyncPayloadCodec.normalizeSnapshot('ExerciseCategory', {
-                'categoryId': _categoryId,
-                'name': 'Beine',
-                'isArchived': true,
-                'createdAtUtc': '2026-10-17T08:00:00Z',
-                'updatedAtUtc': '2026-10-17T08:00:00Z',
-                'version': 1,
-              })!
-              as Map<String, dynamic>;
-      expect(CatalogCategory.fromJson(category).id, _categoryId);
-      expect(CatalogCategory.fromJson(category).isArchived, isTrue);
-
+    test('schedule snapshots keep their identifiers', () {
       final schedule =
           SyncPayloadCodec.normalizeSnapshot('TrainingSchedule', {
                 ..._scheduleBody(),

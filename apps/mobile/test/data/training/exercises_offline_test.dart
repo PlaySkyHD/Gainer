@@ -42,7 +42,7 @@ class _LocalCatalog implements ExerciseCatalogProvider {
 
   @override
   Future<BaseCatalog> loadBaseCatalog() async =>
-      const BaseCatalog(exercises: [_pushup], categories: []);
+      const BaseCatalog(exercises: [_pushup]);
 }
 
 void main() {
@@ -63,9 +63,7 @@ void main() {
       );
 
   test('uses the cached base catalog without a network request', () async {
-    final catalog = _CachedCatalog(
-      const BaseCatalog(exercises: [_pushup], categories: []),
-    );
+    final catalog = _CachedCatalog(const BaseCatalog(exercises: [_pushup]));
 
     final exercises = await repository(catalog).readExercisesOffline();
 

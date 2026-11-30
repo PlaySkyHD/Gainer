@@ -11,9 +11,6 @@ public sealed class CustomExerciseMutationHandler(
     TimeProvider timeProvider,
     IChangeCollector? changeCollector = null) : ICustomExerciseMutationHandler
 {
-    private const int MaximumCategories = 10;
-    private const string UnavailableCategoriesMessage = "One or more categories are unknown or unavailable.";
-
     public async Task<CustomExerciseSnapshot> CreateAsync(
         CreateCustomExerciseMutation mutation,
         CancellationToken cancellationToken = default)
@@ -29,7 +26,6 @@ public sealed class CustomExerciseMutationHandler(
         {
             throw new CustomExerciseConflictException("The exercise identifier already exists.");
         }
-        await EnsureCategoriesAvailableAsync(userId, values.CategoryIds!, cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         var exercise = new Exercise
         {
@@ -41,13 +37,8 @@ public sealed class CustomExerciseMutationHandler(
         };
         Apply(exercise, values);
         context.Exercises.Add(exercise);
-        context.ExerciseCategoryAssignments.AddRange(values.CategoryIds!.Select(categoryId => new ExerciseCategoryAssignment
-        {
-            ExerciseId = exercise.Id,
-            CategoryId = categoryId,
-        }));
         await context.SaveChangesAsync(cancellationToken);
-        return Capture(exercise, values.CategoryIds!);
+        return Capture(exercise);
     }
 
     public async Task<CustomExerciseSnapshot> UpdateAsync(
@@ -56,18 +47,15 @@ public sealed class CustomExerciseMutationHandler(
     {
         ArgumentNullException.ThrowIfNull(mutation);
         CustomExerciseValues values = ValidateAndNormalize(mutation.Values);
-        Guid userId = CurrentUserId();
         Exercise exercise = await FindOwnedAsync(mutation.ExerciseId, cancellationToken);
         if (exercise.Version != mutation.BaseVersion || exercise.IsArchived)
         {
             throw new CustomExerciseConflictException("The custom exercise cannot be updated from this version.");
         }
-        await EnsureCategoriesAvailableAsync(userId, values.CategoryIds!, cancellationToken);
-        await ReplaceCategoriesAsync(exercise.Id, values.CategoryIds!, cancellationToken);
         Apply(exercise, values);
         Advance(exercise);
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(exercise, values.CategoryIds!);
+        return Capture(exercise);
     }
 
     public async Task<CustomExerciseSnapshot> ArchiveAsync(
@@ -83,12 +71,7 @@ public sealed class CustomExerciseMutationHandler(
         exercise.IsArchived = true;
         Advance(exercise);
         await SaveOrConflictAsync(cancellationToken);
-        Guid[] categoryIds = await context.ExerciseCategoryAssignments.AsNoTracking()
-            .Where(item => item.ExerciseId == exercise.Id)
-            .Select(item => item.CategoryId)
-            .OrderBy(item => item)
-            .ToArrayAsync(cancellationToken);
-        return Capture(exercise, categoryIds);
+        return Capture(exercise);
     }
 
     private async Task<Exercise> FindOwnedAsync(Guid exerciseId, CancellationToken cancellationToken)
@@ -97,38 +80,6 @@ public sealed class CustomExerciseMutationHandler(
         return await context.Exercises.SingleOrDefaultAsync(
             item => item.Id == exerciseId && item.OwnerUserId == userId,
             cancellationToken) ?? throw new CustomExerciseNotFoundException();
-    }
-
-    /// <summary>Base categories and own, non-archived categories are assignable; anything else is reported as unavailable.</summary>
-    private async Task EnsureCategoriesAvailableAsync(Guid userId, IReadOnlyList<Guid> categoryIds, CancellationToken cancellationToken)
-    {
-        if (categoryIds.Count == 0)
-        {
-            return;
-        }
-        Guid[] requested = categoryIds.ToArray();
-        int available = await context.ExerciseCategories.AsNoTracking()
-            .Where(item => requested.Contains(item.Id))
-            .Where(item => item.OwnerUserId == null || (item.OwnerUserId == userId && !item.IsArchived))
-            .CountAsync(cancellationToken);
-        if (available != requested.Length)
-        {
-            throw new CustomExerciseValidationException(new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [nameof(CustomExerciseValues.CategoryIds)] = UnavailableCategoriesMessage,
-            });
-        }
-    }
-
-    private async Task ReplaceCategoriesAsync(Guid exerciseId, IReadOnlyList<Guid> categoryIds, CancellationToken cancellationToken)
-    {
-        List<ExerciseCategoryAssignment> current = await context.ExerciseCategoryAssignments
-            .Where(item => item.ExerciseId == exerciseId)
-            .ToListAsync(cancellationToken);
-        context.ExerciseCategoryAssignments.RemoveRange(current.Where(item => !categoryIds.Contains(item.CategoryId)));
-        context.ExerciseCategoryAssignments.AddRange(categoryIds
-            .Except(current.Select(item => item.CategoryId))
-            .Select(categoryId => new ExerciseCategoryAssignment { ExerciseId = exerciseId, CategoryId = categoryId }));
     }
 
     private Guid CurrentUserId() => userContext.UserId
@@ -152,14 +103,14 @@ public sealed class CustomExerciseMutationHandler(
         }
     }
 
-    private CustomExerciseSnapshot Capture(Exercise exercise, IReadOnlyList<Guid> categoryIds)
+    private CustomExerciseSnapshot Capture(Exercise exercise)
     {
-        CustomExerciseSnapshot snapshot = Snapshot(exercise, categoryIds);
+        CustomExerciseSnapshot snapshot = Snapshot(exercise);
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
     }
 
-    internal static CustomExerciseSnapshot Snapshot(Exercise exercise, IReadOnlyList<Guid> categoryIds) => new(
+    internal static CustomExerciseSnapshot Snapshot(Exercise exercise) => new(
         exercise.Id,
         new CustomExerciseValues(
             exercise.Name,
@@ -171,7 +122,6 @@ public sealed class CustomExerciseMutationHandler(
             exercise.Notes,
             exercise.BodyweightFactor,
             exercise.WeightFactor,
-            categoryIds,
             exercise.PrimaryMuscles,
             exercise.SecondaryMuscles),
         exercise.IsArchived,
@@ -205,15 +155,6 @@ public sealed class CustomExerciseMutationHandler(
         {
             errors[nameof(values.WeightFactor)] = "The weight factor must be greater than 0 and at most 10.";
         }
-        Guid[] categoryIds = values.CategoryIds?.ToArray() ?? [];
-        if (categoryIds.Length > MaximumCategories)
-        {
-            errors[nameof(values.CategoryIds)] = $"An exercise can belong to at most {MaximumCategories} categories.";
-        }
-        else if (categoryIds.Distinct().Count() != categoryIds.Length)
-        {
-            errors[nameof(values.CategoryIds)] = "Categories must not be repeated.";
-        }
         string[] primaryMuscles = values.PrimaryMuscles?.ToArray() ?? [];
         string[] secondaryMuscles = values.SecondaryMuscles?.ToArray() ?? [];
         string? muscleError = MuscleKeys.Validate(primaryMuscles, secondaryMuscles);
@@ -235,7 +176,6 @@ public sealed class CustomExerciseMutationHandler(
             Normalize(values.Notes),
             values.BodyweightFactor,
             values.WeightFactor,
-            categoryIds.Order().ToArray(),
             primaryMuscles,
             secondaryMuscles);
     }

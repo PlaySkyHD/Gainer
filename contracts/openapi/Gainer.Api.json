@@ -4393,7 +4393,6 @@
           "notes",
           "bodyweightFactor",
           "weightFactor",
-          "categoryIds",
           "primaryMuscles",
           "secondaryMuscles"
         ],
@@ -4474,13 +4473,6 @@
             ],
             "format": "double"
           },
-          "categoryIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
           "primaryMuscles": {
             "type": "array",
             "items": {
@@ -4500,8 +4492,7 @@
           "items",
           "offset",
           "limit",
-          "total",
-          "categories"
+          "total"
         ],
         "type": "object",
         "properties": {
@@ -4534,32 +4525,6 @@
               "string"
             ],
             "format": "int32"
-          },
-          "categories": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExerciseCategoryResponse"
-            }
-          }
-        }
-      },
-      "ExerciseCategoryResponse": {
-        "required": [
-          "id",
-          "name",
-          "isBase"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "isBase": {
-            "type": "boolean"
           }
         }
       },

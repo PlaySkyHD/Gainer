@@ -621,16 +621,36 @@ class SyncRepository implements MobileSyncActions {
     Set<String> waiting,
   ) async {
     final request = _toRequest(syncing, clientId);
-    final response = await api.pushMutation(
-      mutationId: syncing.mutationId,
-      mutation: request,
-      expectedAccountId: store.accountId,
-    );
-    if (response.mutationId != syncing.mutationId) {
-      throw const FormatException(
-        'Sync response mutation id does not match the request.',
+    try {
+      final response = await api.pushMutation(
+        mutationId: syncing.mutationId,
+        mutation: request,
+        expectedAccountId: store.accountId,
       );
+      if (response.mutationId != syncing.mutationId) {
+        throw const FormatException(
+          'Sync response mutation id does not match the request.',
+        );
+      }
+    } on ApiException catch (error) {
+      // Der Server hat eine Quittung für diese ID, nur der Inhalt weicht ab.
+      // Als angewendet gilt das nur für Einträge, die schon Protokoll 4
+      // gesendet hat (Marke aus dem Upgrade auf Schema 5): Der Server hasht
+      // die Protokollversion, und ohne Antwort sendet die App dieselbe ID nach
+      // dem Update neu. Wie nach einer Antwort bringt der Pull den
+      // Serverstand und räumt den Eintrag über die Herkunft des Batches ab.
+      // Jeder andere Eintrag bleibt ein Konflikt, damit keine abweichende
+      // lokale Änderung still verloren geht.
+      if (error.statusCode != 409 ||
+          error.code != 'mutation_id_reused' ||
+          await store.readSyncMetadata(
+                sentBeforeProtocol5Key(syncing.mutationId),
+              ) !=
+              true) {
+        rethrow;
+      }
     }
+    await store.deleteSyncMetadata(sentBeforeProtocol5Key(syncing.mutationId));
     // Keep the same id/payload until pull applies the canonical server
     // batch. This makes a timeout/retry safe under server idempotency.
     await store.updateMutation(
@@ -1960,7 +1980,6 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'body-goal' => 'BodyGoal',
       'daily-check-in' => 'DailyCheckIn',
       'custom-exercise' => 'CustomExercise',
-      'exercise-category' => 'ExerciseCategory',
       'training-plan' => 'TrainingPlan',
       'training-schedule' => 'TrainingSchedule',
       'workout' => 'Workout',

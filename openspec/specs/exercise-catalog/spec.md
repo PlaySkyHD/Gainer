@@ -21,7 +21,7 @@ Jede Übung MUST genau einen Übungstyp besitzen. In dieser Phase SHALL das Syst
 
 ### Requirement: Basiskatalog
 
-Das System MUST einen nur lesbaren Basiskatalog mit stabilen IDs, Typ, Kategorien, Muskelgruppen, Equipment und Faktoren bereitstellen. Basisübungen DÜRFEN durch Nutzer nicht verändert oder archiviert werden.
+Das System MUST einen nur lesbaren Basiskatalog mit stabilen IDs, Typ, Haupt- und Hilfsmuskeln, Equipment und Faktoren bereitstellen. Basisübungen DÜRFEN durch Nutzer nicht verändert oder archiviert werden.
 
 #### Scenario: Basisübung ändern
 - **GIVEN** ein Nutzer kennt die ID einer Basisübung
@@ -30,7 +30,7 @@ Das System MUST einen nur lesbaren Basiskatalog mit stabilen IDs, Typ, Kategorie
 
 ### Requirement: Eigene Übungen
 
-Der Nutzer SHALL eigene Übungen mit Name (1–160 Zeichen), Typ, Kategorien, Notiz sowie optionalem Körpergewichts- und Zusatzgewichtsfaktor anlegen, bearbeiten und archivieren können. Eigene Übungen MUST nur für ihren Eigentümer sichtbar sein.
+Der Nutzer SHALL eigene Übungen mit Name (1–160 Zeichen), Typ, Muskeln, Notiz sowie optionalem Körpergewichts- und Zusatzgewichtsfaktor anlegen, bearbeiten und archivieren können. Eigene Übungen MUST nur für ihren Eigentümer sichtbar sein.
 
 #### Scenario: Eigene Übung offline anlegen
 - **GIVEN** das Gerät ist offline
@@ -47,18 +47,9 @@ Der Nutzer SHALL eigene Übungen mit Name (1–160 Zeichen), Typ, Kategorien, No
 - **WHEN** der Nutzer sie archiviert
 - **THEN** wird sie für neue Trainings nicht mehr angeboten, bleibt aber in Historie, Plan und Statistiken auflösbar
 
-### Requirement: Kategorien
-
-Das System SHALL Basis-Kategorien (z. B. Brust, Rücken, Beine) und eigene Kategorien bereitstellen. Eine Übung kann mehreren Kategorien angehören. Der Nutzer kann eigene Kategorien anlegen, umbenennen und archivieren; Basis-Kategorien sind unveränderlich.
-
-#### Scenario: Eigene Kategorie archivieren
-- **GIVEN** eine eigene Kategorie „Reha“ mit zwei zugeordneten Übungen
-- **WHEN** der Nutzer die Kategorie archiviert
-- **THEN** verschwindet sie aus der Auswahl und die beiden Übungen bleiben unverändert erhalten
-
 ### Requirement: Übungsauswahl und Suche
 
-Die Übungsauswahl SHALL nicht archivierte Basis- und eigene Übungen alphabetisch anzeigen, nach Kategorie filtern und nach Namen unabhängig von Groß-/Kleinschreibung und Umlautschreibweise durchsuchen. Zuletzt verwendete Übungen werden zuerst angeboten.
+Die Übungsauswahl SHALL nicht archivierte Basis- und eigene Übungen alphabetisch anzeigen, nach Körperregion filtern und nach Namen unabhängig von Groß-/Kleinschreibung und Umlautschreibweise durchsuchen. Zuletzt verwendete Übungen werden zuerst angeboten.
 
 #### Scenario: Suche
 - **GIVEN** die Übungen „Kniebeuge“ und „Bulgarische Kniebeuge“
@@ -69,6 +60,11 @@ Die Übungsauswahl SHALL nicht archivierte Basis- und eigene Übungen alphabetis
 - **GIVEN** die Übungsauswahl ist aus einem Training geöffnet
 - **WHEN** der Nutzer zwei Übungen markiert und „Als Superset hinzufügen“ wählt
 - **THEN** werden beide Übungen als Superset in das Training übernommen
+
+#### Scenario: Nach Region filtern
+- **GIVEN** „Klimmzüge im Untergriff“ mit Latissimus und Bizeps als Hauptmuskeln
+- **WHEN** der Nutzer die Region „Arme“ wählt
+- **THEN** erscheint die Übung in den Treffern, und mit der Region „Beine“ nicht
 
 ### Requirement: Rechenfaktoren
 
@@ -100,7 +96,7 @@ Der Nutzer SHALL eine eigene Übung in eine andere eigene oder Basis-Übung zusa
 
 ### Requirement: Deutscher Basiskatalog
 
-Der Basiskatalog SHALL gängige Übungen mit deutschem Namen, Equipment, Kategorien, mindestens einem Hauptmuskel und einer kurzen Anleitung enthalten. Bestehende Basisübungen MUST ihre IDs behalten.
+Der Basiskatalog SHALL gängige Übungen mit deutschem Namen, Equipment, mindestens einem Hauptmuskel und einer kurzen Anleitung enthalten. Bestehende Basisübungen MUST ihre IDs behalten.
 
 #### Scenario: Basisübung ansehen
 - **GIVEN** die Basisübung „Bankdrücken (Langhantel)“
@@ -312,8 +308,8 @@ Ein einmaliger Befehl im API-Image SHALL die Muskeln eigener Übungen korrigiere
 - **WHEN** der Befehl läuft
 - **THEN** meldet er „unmatched“, endet mit Fehler und ändert keine Übung
 
-#### Scenario: Archivierte Kategorie
-- **GIVEN** „Latzug“ gehört zu einer inzwischen archivierten eigenen Kategorie
+#### Scenario: Abgelehnte Änderung
+- **GIVEN** die reguläre Prüfung eigener Übungen lehnt die Änderung an „Latzug“ ab
 - **WHEN** der Betreiber den Probelauf startet
 - **THEN** meldet er „rejected“ wie beim Anwenden und endet mit Fehler
 
@@ -330,3 +326,17 @@ Der Befehl wählt das Konto per E-Mail aus einem Secret und weicht damit bewusst
 - **GIVEN** die E-Mail gehört einem Konto ohne Betreiberrolle
 - **WHEN** der Befehl läuft
 - **THEN** endet er mit Fehler, ohne Übungen dieses Kontos zu lesen oder zu ändern
+
+### Requirement: Körperregionen
+
+App und Backend SHALL jeden der 18 Muskeln genau einer von sechs Körperregionen zuordnen: Brust, Rücken, Schultern, Arme, Beine und Rumpf. Die Regionen einer Übung MUST nur aus ihren Hauptmuskeln folgen, jede Region einmal in dieser Reihenfolge; Hilfsmuskeln zählen nicht. Ohne bekannten Hauptmuskel SHALL sie unter „Ohne Muskelzuordnung“ stehen. Zuordnung und Fälle stehen in `contracts/fixtures/muscle-regions.json`.
+
+#### Scenario: Übung in mehreren Regionen
+- **GIVEN** „Kreuzheben (Langhantel)“ mit Beinbeuger, unterem Rücken und Gesäß als Hauptmuskeln
+- **WHEN** der Nutzer die Übungsverwaltung nach Regionen gruppiert ansieht
+- **THEN** steht die Übung unter „Rücken“ und unter „Beine“, aber nicht unter „Rumpf“
+
+#### Scenario: Übung ohne Muskeln
+- **GIVEN** eine eigene Übung ohne Hauptmuskeln
+- **WHEN** der Nutzer die Übungsauswahl öffnet
+- **THEN** steht sie unter „Ohne Muskelzuordnung“ und erscheint nach dem Eintragen von Bizeps als Hauptmuskel unter „Arme“

@@ -17,7 +17,6 @@ import 'training_schedule_repository.dart';
 const _workoutType = 'workout';
 const _planType = 'training-plan';
 const _customExerciseType = 'custom-exercise';
-const _categoryType = 'exercise-category';
 const _checkInType = 'daily-check-in';
 
 /// Ein zweites aktives Training ist nicht erlaubt. Die UI kann das laufende
@@ -194,23 +193,6 @@ class TrainingLogRepository {
       for (final row in await store.readAggregates(_customExerciseType))
         CatalogExercise.fromJson(_asMap(row.workingCopy)),
     ];
-  }
-
-  /// Kategorien: Basiskategorien und eigene Kategorien.
-  Future<List<CatalogCategory>> readCategories({
-    bool includeArchived = false,
-  }) async {
-    final base = await catalog.loadBaseCatalog();
-    final own = [
-      for (final row in await store.readAggregates(_categoryType))
-        CatalogCategory.fromJson(_asMap(row.workingCopy)),
-    ];
-    final all = [
-      ...base.categories,
-      ...own,
-    ].where((category) => includeArchived || !category.isArchived).toList();
-    all.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return all;
   }
 
   /// Lokale Check-ins, die für die Statistik zu einem Training gehören.
@@ -512,7 +494,6 @@ class TrainingLogRepository {
   Future<CatalogExercise> createCustomExercise(CatalogExercise draft) async {
     if (draft.isBase) throw StateError('Basisübungen sind nicht änderbar.');
     validateCatalogExercise(draft);
-    await _requireActiveCategories(draft.categoryIds);
     final exercise = draft.copyWith(isArchived: false);
     await _commit(
       aggregateType: _customExerciseType,
@@ -531,7 +512,6 @@ class TrainingLogRepository {
   Future<CatalogExercise> updateCustomExercise(CatalogExercise exercise) async {
     final old = await _requireOwnExercise(exercise.id);
     validateCatalogExercise(exercise);
-    await _requireActiveCategories(exercise.categoryIds);
     final next = exercise.copyWith(isArchived: false);
     await _commit(
       aggregateType: _customExerciseType,
@@ -556,54 +536,6 @@ class TrainingLogRepository {
       baseVersion: old.serverVersion,
       body: body,
       envelope: _pending(exerciseId, old, body),
-    );
-  }
-
-  Future<CatalogCategory> createCategory(CatalogCategory draft) async {
-    if (draft.isBase) throw StateError('Basiskategorien sind nicht änderbar.');
-    validateCatalogCategory(draft);
-    final category = draft.copyWith(isArchived: false);
-    await _commit(
-      aggregateType: _categoryType,
-      aggregateId: category.id,
-      operation: LocalMutationOperation.create,
-      baseVersion: 0,
-      body: category.toJson(),
-      envelope: localEnvelope(
-        aggregateId: category.id,
-        workingCopy: category.toJson(),
-      ),
-    );
-    return category;
-  }
-
-  Future<CatalogCategory> updateCategory(CatalogCategory category) async {
-    final old = await _requireOwnCategory(category.id);
-    validateCatalogCategory(category);
-    final next = category.copyWith(isArchived: false, isBase: false);
-    await _commit(
-      aggregateType: _categoryType,
-      aggregateId: category.id,
-      operation: LocalMutationOperation.update,
-      baseVersion: old.serverVersion,
-      body: next.toJson(),
-      envelope: _pending(category.id, old, next.toJson()),
-    );
-    return next;
-  }
-
-  Future<void> archiveCategory(String categoryId) async {
-    final old = await _requireOwnCategory(categoryId);
-    final current = CatalogCategory.fromJson(_asMap(old.workingCopy));
-    if (current.isArchived) return;
-    final body = current.copyWith(isArchived: true).toJson();
-    await _commit(
-      aggregateType: _categoryType,
-      aggregateId: categoryId,
-      operation: LocalMutationOperation.update,
-      baseVersion: old.serverVersion,
-      body: body,
-      envelope: _pending(categoryId, old, body),
     );
   }
 
@@ -791,28 +723,6 @@ class TrainingLogRepository {
       throw StateError('Basisübungen sind nicht änderbar.');
     }
     return row;
-  }
-
-  Future<LocalAggregateEnvelope<Object?>> _requireOwnCategory(
-    String categoryId,
-  ) async {
-    final row = await _requireEnvelope(_categoryType, categoryId);
-    if (CatalogCategory.fromJson(_asMap(row.workingCopy)).isBase) {
-      throw StateError('Basiskategorien sind nicht änderbar.');
-    }
-    return row;
-  }
-
-  Future<void> _requireActiveCategories(List<String> categoryIds) async {
-    if (categoryIds.isEmpty) return;
-    final available = {
-      for (final category in await readCategories()) category.id,
-    };
-    if (!categoryIds.every(available.contains)) {
-      throw const WorkoutValidationException({
-        'categoryIds': 'Eine Kategorie ist nicht verfügbar.',
-      });
-    }
   }
 
   LocalAggregateEnvelope<Object?> _pending(

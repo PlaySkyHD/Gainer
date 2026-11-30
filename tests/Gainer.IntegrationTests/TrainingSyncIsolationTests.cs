@@ -335,7 +335,6 @@ public sealed class TrainingSyncIsolationTests
         (string connectionString, Guid owner, Guid intruder, Guid ownerClient, Guid intruderClient) = await SetupAsync();
         Guid[] baseExercises = await BaseExerciseIdsAsync(connectionString, owner, 2);
         Guid ownCustom = Guid.NewGuid();
-        Guid categoryId = Guid.NewGuid();
         Guid workoutId = Guid.NewGuid();
         Guid deletedWorkoutId = Guid.NewGuid();
         Guid planId = Guid.NewGuid();
@@ -345,17 +344,15 @@ public sealed class TrainingSyncIsolationTests
         await Run(connectionString, intruder, intruderClient, CreateExerciseCommand(intruderClient, 1, Guid.NewGuid(), "Intruder only"));
 
         await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, ownCustom, "Eigene Übung"));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createExerciseCategory", "ExerciseCategory", categoryId, 0,
-            new { categoryId, name = "Reha" }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", workoutId, 0,
+        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
             new { workout = SupersetWorkout(workoutId, started, baseExercises[0], ownCustom, superset) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 4, "createWorkout", "Workout", deletedWorkoutId, 0,
+        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", deletedWorkoutId, 0,
             new { workout = Workout(deletedWorkoutId, started.AddDays(1), started.AddDays(1).AddHours(1), baseExercises[0], Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 5, "createTrainingPlan", "TrainingPlan", planId, 0,
+        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 4, "createTrainingPlan", "TrainingPlan", planId, 0,
             new { plan = Plan(planId, Guid.NewGuid(), baseExercises[1]) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 6, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
+        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 5, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
             Schedule(scheduleId, 0, planId)));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 7, "deleteWorkout", "Workout", deletedWorkoutId, 1,
+        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 6, "deleteWorkout", "Workout", deletedWorkoutId, 1,
             new { workoutId = deletedWorkoutId, baseVersion = 1 }));
 
         await using AppDbContext ownerContext = PostgreSqlTestFixture.CreateContext(connectionString, owner);
@@ -375,7 +372,7 @@ public sealed class TrainingSyncIsolationTests
         Assert.AreEqual("cycle", schedule.Snapshot!.Value.GetProperty("mode").GetString());
         Assert.AreEqual(planId, schedule.Snapshot.Value.GetProperty("slots")[0].GetProperty("planId").GetGuid());
         Assert.Contains(change => change.ResourceType == "CustomExercise" && change.ResourceId == ownCustom, ownerChanges);
-        Assert.Contains(change => change.ResourceType == "ExerciseCategory" && change.ResourceId == categoryId, ownerChanges);
+        Assert.DoesNotContain(change => change.ResourceType == "ExerciseCategory", ownerChanges);
 
         await using AppDbContext intruderContext = PostgreSqlTestFixture.CreateContext(connectionString, intruder);
         List<SyncFeedChange> intruderChanges = (await new SyncChangeFeed(intruderContext).GetAsync(0, 200, Gainer.Contracts.Sync.SyncProtocol.CurrentVersion, TestContext.CancellationToken))
@@ -473,7 +470,7 @@ public sealed class TrainingSyncIsolationTests
         return new ProcessSyncMutationCommand(
             mutationId,
             new CanonicalMutationContent(
-                3,
+                Gainer.Contracts.Sync.SyncProtocol.CurrentVersion,
                 clientId,
                 sequence,
                 "mergeExercises",

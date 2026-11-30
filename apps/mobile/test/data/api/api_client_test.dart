@@ -146,15 +146,11 @@ void main() {
                 'notes': null,
                 'bodyweightFactor': null,
                 'weightFactor': null,
-                'categoryIds': [],
               },
             ],
             'offset': 0,
             'limit': 100,
             'total': 1,
-            'categories': [
-              {'id': 'category-1', 'name': 'Beine', 'isBase': true},
-            ],
           });
         }
         if (request.uri.path == '/api/v1/foods/search') {

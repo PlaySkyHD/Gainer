@@ -6,7 +6,6 @@ import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
-import 'category_library_screen.dart';
 import 'exercise_library_screen.dart';
 import 'plan_editor_screen.dart';
 import 'plan_start.dart';
@@ -127,14 +126,6 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
-  Future<void> _openCategoryLibrary() async {
-    await Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        builder: (_) => CategoryLibraryScreen(repository: widget.repository),
-      ),
-    );
-  }
-
   Widget _buildCatalogSection() {
     return GainerGroupedSection(
       header: 'Katalog',
@@ -145,13 +136,6 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           leadingIcon: CupertinoIcons.list_bullet,
           showChevron: true,
           onTap: _openExerciseLibrary,
-        ),
-        GainerListRow(
-          key: const ValueKey('training-plans-categories'),
-          title: 'Kategorien verwalten',
-          leadingIcon: CupertinoIcons.tag,
-          showChevron: true,
-          onTap: _openCategoryLibrary,
         ),
       ],
     );

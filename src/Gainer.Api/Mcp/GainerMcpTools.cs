@@ -147,13 +147,18 @@ public sealed class GainerMcpTools(
     [McpServerTool(Name = "search_exercises", Title = "Übungen suchen", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Searches the user's exercise catalog by name and returns IDs for get_exercise_progress, " +
-        "with type, category IDs and primary and secondary muscles. Filters: a category, archived exercises and " +
-        "only the user's own custom exercises without any muscles. The result lists all categories once " +
-        "(ID, name, whether it is a base category).")]
+        "with type, primary and secondary muscles and the body regions derived from the primary muscles " +
+        "(chest, back, shoulders, arms, legs, core; an exercise is in every region of its primary muscles, an " +
+        "empty list means no muscle assignment). Filters: a body region (or \"none\" for exercises without " +
+        "primary muscles), a muscle, archived exercises and only the user's own custom exercises without any " +
+        "muscles. The result lists all regions once with label and muscles.")]
     public async Task<ExerciseListResult> SearchExercises(
         [Description("Part of the exercise name, e.g. \"Kniebeuge\"; empty lists all.")] string? query = null,
         [Description("Number of exercises to return, 1 to 50.")] int limit = 20,
-        [Description("Only exercises in this category (ID from the categories list).")] Guid? categoryId = null,
+        [Description("Only exercises with a primary muscle in this body region: chest, back, shoulders, arms, " +
+            "legs or core; \"none\" lists exercises without primary muscles.")] string? region = null,
+        [Description("Only exercises with this muscle as primary or secondary muscle, e.g. \"triceps\" " +
+            "(keys as in primaryMuscles).")] string? muscle = null,
         [Description("Include archived exercises.")] bool includeArchived = false,
         [Description("Only the user's own custom exercises without primary and secondary muscles.")]
         bool onlyWithoutMuscles = false,
@@ -168,26 +173,31 @@ public sealed class GainerMcpTools(
             new ExerciseCatalogFilter(
                 Search: string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
                 Limit: limit,
-                CategoryId: categoryId,
                 IncludeArchived: includeArchived,
-                OnlyWithoutMuscles: onlyWithoutMuscles),
+                OnlyWithoutMuscles: onlyWithoutMuscles,
+                Region: RegionFilter(region),
+                Muscle: MuscleFilter(muscle)),
             cancellationToken);
-        if (categoryId is { } id && page.Categories.All(category => category.Id != id))
-        {
-            throw new McpException("The category was not found.");
-        }
-
-        // Archived own categories are not listed, so their ids are left out here too, as in the app.
-        HashSet<Guid> listed = page.Categories.Select(category => category.Id).ToHashSet();
         return new ExerciseListResult(
             page.Items
                 .Select(item => new ExerciseResult(
                     item.Id, item.Name, item.ExerciseType.ToString(), item.IsCustom,
-                    item.CategoryIds.Where(listed.Contains).ToList(),
+                    MuscleRegions.OfPrimary(item.PrimaryMuscles),
                     item.PrimaryMuscles, item.SecondaryMuscles))
                 .ToList(),
-            page.Categories.Select(category => new ExerciseCategoryResult(category.Id, category.Name, category.IsBase)).ToList());
+            MuscleRegions.All.Select(item => new MuscleRegionResult(item.Key, item.Label, item.Muscles)).ToList());
     }
+
+    private static ExerciseRegionFilter? RegionFilter(string? region) =>
+        string.IsNullOrWhiteSpace(region)
+            ? null
+            : ExerciseRegionFilter.Parse(region)
+              ?? throw new McpException("region must be chest, back, shoulders, arms, legs, core or none.");
+
+    private static string? MuscleFilter(string? muscle) =>
+        string.IsNullOrWhiteSpace(muscle)
+            ? null
+            : MuscleKeys.Canonical(muscle.Trim()) ?? throw new McpException("The muscle is unknown.");
 
     /// <summary>Development of one exercise over time.</summary>
     [McpServerTool(Name = "get_exercise_progress", Title = "Übungsentwicklung", ReadOnly = true, Idempotent = true,
@@ -299,16 +309,16 @@ public sealed record WorkoutExerciseResult(
 
 public sealed record WorkoutSetResult(string SetType, decimal? WeightKg, int? Repetitions, decimal? RepsInReserve, string? Notes);
 
-public sealed record ExerciseListResult(IReadOnlyList<ExerciseResult> Exercises, IReadOnlyList<ExerciseCategoryResult> Categories);
+public sealed record ExerciseListResult(IReadOnlyList<ExerciseResult> Exercises, IReadOnlyList<MuscleRegionResult> Regions);
 
-public sealed record ExerciseCategoryResult(Guid CategoryId, string Name, bool IsBase);
+public sealed record MuscleRegionResult(string Region, string Label, IReadOnlyList<string> Muscles);
 
 public sealed record ExerciseResult(
     Guid ExerciseId,
     string Name,
     string Type,
     bool IsCustom,
-    IReadOnlyList<Guid> CategoryIds,
+    IReadOnlyList<string> Regions,
     IReadOnlyList<string> PrimaryMuscles,
     IReadOnlyList<string> SecondaryMuscles);
 

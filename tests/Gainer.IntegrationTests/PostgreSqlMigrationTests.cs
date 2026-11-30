@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
@@ -430,6 +431,149 @@ public sealed class PostgreSqlMigrationTests
             Assert.AreEqual(2, page.NextCursor);
             Assert.IsFalse(await context.ProcessedMutations.AnyAsync(item => item.MutationId == rotationMutation, TestContext.CancellationToken));
             Assert.IsTrue(await context.ProcessedMutations.AnyAsync(item => item.MutationId == workoutMutation, TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
+    public async Task RemoveExerciseCategoriesPurgesCategoryHistoryAndStripsCategoryIdsFromExercises()
+    {
+        const string previousMigration = "20261128191412_CorrectButterflyMuscles";
+        Guid userId = Guid.NewGuid();
+        Guid clientId = Guid.NewGuid();
+        Guid categoryMutation = Guid.NewGuid();
+        Guid exerciseMutation = Guid.NewGuid();
+        Guid categoryId = Guid.NewGuid();
+        Guid exerciseId = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+            previous.Users.Add(new AppUser
+            {
+                Id = userId,
+                UserName = "categories@example.test",
+                NormalizedUserName = "CATEGORIES@EXAMPLE.TEST",
+                Email = "categories@example.test",
+                NormalizedEmail = "CATEGORIES@EXAMPLE.TEST",
+                IsActive = true,
+                SecurityStamp = Guid.NewGuid().ToString("N"),
+                ConcurrencyStamp = Guid.NewGuid().ToString("N"),
+            });
+            await previous.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            previous.SyncClients.Add(new SyncClient
+            {
+                Id = clientId,
+                DisplayName = "Category device",
+                ProtocolVersion = 4,
+                RegisteredAtUtc = DateTime.UtcNow,
+                LastSeenAtUtc = DateTime.UtcNow,
+            });
+            await previous.SaveChangesAsync(TestContext.CancellationToken);
+            previous.UserSyncStates.Add(new UserSyncState
+            {
+                CurrentRevision = 2,
+                ActiveClientId = clientId,
+                UpdatedAtUtc = DateTime.UtcNow,
+                Version = 1,
+            });
+            previous.Exercises.Add(new Exercise
+            {
+                Id = exerciseId,
+                OwnerUserId = userId,
+                Name = "Eigene Übung",
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow,
+                Version = 1,
+            });
+            string exerciseSnapshot = $$"""{"exerciseId":"{{exerciseId}}","values":{"name":"Eigene Übung","categoryIds":["{{categoryId}}"],"primaryMuscles":[]},"version":1}""";
+            (Guid MutationId, long Revision, string ResourceType, Guid ResourceId, string Snapshot)[] seeded =
+            [
+                (categoryMutation, 1, "ExerciseCategory", categoryId, "{\"name\":\"Reha\",\"version\":1}"),
+                (exerciseMutation, 2, "CustomExercise", exerciseId, exerciseSnapshot),
+            ];
+            foreach ((Guid mutationId, long revision, string resourceType, Guid resourceId, string snapshot) in seeded)
+            {
+                previous.ProcessedMutations.Add(new ProcessedMutation
+                {
+                    MutationId = mutationId,
+                    ClientId = clientId,
+                    ClientSequence = revision,
+                    ContentHash = Enumerable.Repeat((byte)revision, 32).ToArray(),
+                    ResultJson = $$"""{"revision":{{revision}},"changes":[{"resourceType":"{{resourceType}}","resourceId":"{{resourceId}}","version":1,"snapshot":{{snapshot}},"isTombstone":false}]}""",
+                    Revision = revision,
+                    AppliedAtUtc = DateTime.UtcNow,
+                });
+                Guid batchId = Guid.NewGuid();
+                previous.ChangeBatches.Add(new ChangeBatch
+                {
+                    Id = batchId,
+                    Revision = revision,
+                    MutationId = mutationId,
+                    CreatedAtUtc = DateTime.UtcNow,
+                });
+                previous.ChangeItems.Add(new ChangeItem
+                {
+                    Id = Guid.NewGuid(),
+                    BatchId = batchId,
+                    Position = 0,
+                    ResourceType = resourceType,
+                    ResourceId = resourceId,
+                    ResourceVersion = 1,
+                    SnapshotJson = snapshot,
+                });
+            }
+            await previous.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        // The category tables are no longer mapped, so the own category and its assignment are seeded directly.
+        await using (var connection = new NpgsqlConnection(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await using NpgsqlCommand insert = new(
+                """
+                INSERT INTO training.exercise_categories
+                    ("Id", "OwnerUserId", "Name", "IsArchived", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (@category, @user, 'Reha', FALSE, now(), now(), 1);
+                INSERT INTO training.exercise_category_assignments ("ExerciseId", "CategoryId")
+                VALUES (@exercise, @category);
+                """,
+                connection);
+            insert.Parameters.AddWithValue("category", categoryId);
+            insert.Parameters.AddWithValue("user", userId);
+            insert.Parameters.AddWithValue("exercise", exerciseId);
+            await insert.ExecuteNonQueryAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+            long categoryTables = await context.Database.SqlQueryRaw<long>(
+                "SELECT count(*) AS \"Value\" FROM information_schema.tables WHERE table_schema = 'training' AND table_name LIKE 'exercise_categor%'")
+                .SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(0, categoryTables);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            SyncChangeFeedPage page = await new SyncChangeFeed(context).GetAsync(0, 200, Gainer.Contracts.Sync.SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+            SyncFeedChange change = page.Batches.SelectMany(batch => batch.Changes).Single();
+            Assert.AreEqual(exerciseId, change.ResourceId);
+            Assert.AreEqual(2, page.NextCursor);
+            JsonElement values = change.Snapshot!.Value.GetProperty("values");
+            Assert.IsFalse(values.TryGetProperty("categoryIds", out _));
+            Assert.AreEqual("Eigene Übung", values.GetProperty("name").GetString());
+
+            Assert.IsFalse(await context.ProcessedMutations.AnyAsync(item => item.MutationId == categoryMutation, TestContext.CancellationToken));
+            string receipt = await context.ProcessedMutations
+                .Where(item => item.MutationId == exerciseMutation)
+                .Select(item => item.ResultJson)
+                .SingleAsync(TestContext.CancellationToken);
+            Assert.DoesNotContain("categoryIds", receipt);
+            Assert.Contains("Eigene Übung", receipt);
+            Assert.IsTrue(await context.Exercises.AnyAsync(item => item.Id == exerciseId, TestContext.CancellationToken));
         }
     }
 

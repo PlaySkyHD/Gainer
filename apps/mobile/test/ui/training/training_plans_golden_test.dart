@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -120,23 +121,29 @@ void main() {
       );
     }, tags: ['golden']);
 
-    testWidgets('Übungsauswahl Kategorien $name', (tester) async {
+    testWidgets('Übungsauswahl Regionen $name', (tester) async {
       usePhoneSize(tester);
       final harness = await tester.runAsync(TrainingHarness.create);
       if (harness == null) throw StateError('Harness nicht erstellt.');
       addTearDown(() => tester.runAsync(harness.dispose));
       await tester.runAsync(() async {
-        final legs = await seedCategory(harness, 'Beine');
-        final back = await seedCategory(harness, 'Rücken');
-        await seedCategory(harness, 'Brust');
-        await seedExercise(harness, name: 'Kniebeuge', categoryIds: [legs.id]);
-        await seedExercise(harness, name: 'Rudern', categoryIds: [back.id]);
+        await seedExercise(
+          harness,
+          name: 'Kniebeuge',
+          primaryMuscles: const [Muscle.quads],
+        );
+        await seedExercise(
+          harness,
+          name: 'Rudern',
+          primaryMuscles: const [Muscle.lats],
+        );
+        await seedExercise(harness, name: 'Facepulls');
       });
       await _pumpPickerHost(tester, harness, brightness: brightness);
 
       await expectLater(
         find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/exercise_picker_categories_$name.png'),
+        matchesGoldenFile('goldens/exercise_picker_regions_$name.png'),
       );
     }, tags: ['golden']);
 
@@ -148,14 +155,21 @@ void main() {
       if (harness == null) throw StateError('Harness nicht erstellt.');
       addTearDown(() => tester.runAsync(harness.dispose));
       await tester.runAsync(() async {
-        final legs = await seedCategory(harness, 'Beine');
-        await seedExercise(harness, name: 'Kniebeuge', categoryIds: [legs.id]);
+        await seedExercise(
+          harness,
+          name: 'Kniebeuge',
+          primaryMuscles: const [Muscle.quads],
+        );
         await seedExercise(
           harness,
           name: 'Bulgarische Kniebeuge',
-          categoryIds: [legs.id],
+          primaryMuscles: const [Muscle.quads],
         );
-        await seedExercise(harness, name: 'Beinpresse', categoryIds: [legs.id]);
+        await seedExercise(
+          harness,
+          name: 'Beinpresse',
+          primaryMuscles: const [Muscle.quads],
+        );
       });
       await _pumpPickerHost(tester, harness, brightness: brightness);
 

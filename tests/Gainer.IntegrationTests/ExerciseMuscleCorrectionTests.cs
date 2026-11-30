@@ -238,27 +238,25 @@ public sealed class ExerciseMuscleCorrectionTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task ArchivedCategoryIsRejectedInDryRunAndApply(bool apply)
+    public async Task StoredValueFailingTheUpdateCheckIsRejectedInDryRunAndApply(bool apply)
     {
         await using Scenario scenario = await CreateScenarioAsync();
-        Guid categoryId = Guid.NewGuid();
-        await ProcessAsync(scenario.ConnectionString, scenario.OwnerId, Command(
-            scenario.OwnerClientId, 2, "createExerciseCategory", nameof(ResourceKind.ExerciseCategory), categoryId, 0,
-            new { categoryId, name = "Reha" }));
-        await ProcessAsync(scenario.ConnectionString, scenario.OwnerId, Command(
-            scenario.OwnerClientId, 3, "updateCustomExercise", nameof(ResourceKind.CustomExercise), scenario.OwnerExerciseId, 1,
-            new { exerciseId = scenario.OwnerExerciseId, baseVersion = 1, values = Values() with { CategoryIds = [categoryId] } }));
-        await ProcessAsync(scenario.ConnectionString, scenario.OwnerId, Command(
-            scenario.OwnerClientId, 4, "archiveExerciseCategory", nameof(ResourceKind.ExerciseCategory), categoryId, 1,
-            new { categoryId, baseVersion = 1 }));
+        // PostgreSQL counts 1001 characters, the update check 2002 UTF-16 code units, so the stored description
+        // passes the column limit but not the regular validation.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(scenario.ConnectionString, scenario.OwnerId))
+        {
+            Exercise stored = await context.Exercises.SingleAsync(item => item.Id == scenario.OwnerExerciseId, TestContext.CancellationToken);
+            stored.Description = string.Concat(Enumerable.Repeat("\U0001F4AA", 1001));
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
 
         (int exitCode, string output) = await RunAsync(scenario, Payload(Owner, apply));
 
         Assert.AreEqual(1, exitCode, output);
         Assert.Contains("#1 [rejected]: primary [traps] -> [lats]", output);
-        Assert.Contains("CategoryIds", output);
+        Assert.Contains("Description", output);
         AssertNoPersonalData(output);
-        await AssertOwnerUnchangedAsync(scenario, expectedVersion: 2, expectedRevision: 4);
+        await AssertOwnerUnchangedAsync(scenario, expectedVersion: 1, expectedRevision: 1);
     }
 
     [TestMethod]

@@ -3,18 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 
 import 'training_test_support.dart';
 
-/// Legt eine eigene Übung an. Kategorien müssen vorher existieren.
+/// Legt eine eigene Übung an.
 Future<CatalogExercise> seedExercise(
   TrainingHarness harness, {
   required String name,
   ExerciseKind kind = ExerciseKind.strength,
-  List<String> categoryIds = const [],
+  List<Muscle> primaryMuscles = const [],
   bool archived = false,
 }) async {
   final exercise = await harness.repository.createCustomExercise(
@@ -22,7 +23,7 @@ Future<CatalogExercise> seedExercise(
       id: harness.repository.newId(),
       name: name,
       exerciseType: kind,
-      categoryIds: categoryIds,
+      primaryMuscles: primaryMuscles,
       isBase: false,
     ),
   );
@@ -30,15 +31,6 @@ Future<CatalogExercise> seedExercise(
   await harness.repository.archiveCustomExercise(exercise.id);
   return exercise.copyWith(isArchived: true);
 }
-
-Future<CatalogCategory> seedCategory(TrainingHarness harness, String name) =>
-    harness.repository.createCategory(
-      CatalogCategory(
-        id: harness.repository.newId(),
-        name: name,
-        isBase: false,
-      ),
-    );
 
 Future<TrainingPlanModel> seedPlan(
   TrainingHarness harness, {

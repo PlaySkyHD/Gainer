@@ -37,6 +37,8 @@ public sealed class ConnectorFlowTests
     private static readonly DateOnly Today = DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Gainer.Core.Insights.LocalDays.Default));
     private static readonly string[] ExpectedPlanNames = ["Plan Eigen", "Altplan Eigen"];
+    private static readonly string[] AllRegionKeys = ["chest", "back", "shoulders", "arms", "legs", "core"];
+    private static readonly string[] PressRegionKeys = ["chest", "shoulders", "arms"];
     private static readonly int[] ExpectedHeartRate = [0, 120, 130, 140];
     private static readonly int[] ExpectedRrIntervals = [500, 510];
     private static readonly int[] ExpectedWater = [2000, 1500];
@@ -490,23 +492,47 @@ public sealed class ConnectorFlowTests
 
     private async Task AssertExerciseFiltersAsync(McpClient mcp, StageTwoSeed own, StageTwoSeed foreign)
     {
-        using (JsonDocument incomplete = await JsonAsync(mcp, "search_exercises", new() { ["onlyWithoutMuscles"] = true }))
+        foreach (Dictionary<string, object?> filter in new Dictionary<string, object?>[]
         {
+            new() { ["onlyWithoutMuscles"] = true },
+            new() { ["region"] = "none" },
+            new() { ["region"] = "None" },
+        })
+        {
+            using JsonDocument incomplete = await JsonAsync(mcp, "search_exercises", filter);
             JsonElement exercise = incomplete.RootElement.GetProperty("exercises").EnumerateArray().Single();
             Assert.AreEqual(own.CustomExerciseId, exercise.GetProperty("exerciseId").GetGuid());
-            Assert.AreEqual(own.CategoryId, exercise.GetProperty("categoryIds")[0].GetGuid());
-            Guid[] categories = incomplete.RootElement.GetProperty("categories").EnumerateArray()
-                .Select(item => item.GetProperty("categoryId").GetGuid()).ToArray();
-            Assert.Contains(own.CategoryId, categories);
-            Assert.DoesNotContain(foreign.CategoryId, categories);
-            Assert.Contains(true, incomplete.RootElement.GetProperty("categories").EnumerateArray()
-                .Select(item => item.GetProperty("isBase").GetBoolean()));
+            Assert.AreEqual(0, exercise.GetProperty("regions").GetArrayLength());
+            JsonElement[] regions = [.. incomplete.RootElement.GetProperty("regions").EnumerateArray()];
+            Assert.AreSequenceEqual(
+                AllRegionKeys,
+                regions.Select(item => item.GetProperty("region").GetString()).ToArray());
+            Assert.AreEqual("Arme", regions[3].GetProperty("label").GetString());
+            Assert.Contains("triceps", regions[3].GetProperty("muscles").EnumerateArray().Select(item => item.GetString()));
         }
 
-        using (JsonDocument inCategory = await JsonAsync(mcp, "search_exercises", new() { ["categoryId"] = own.CategoryId }))
+        foreach (Dictionary<string, object?> filter in new Dictionary<string, object?>[]
         {
-            Assert.AreEqual(own.CustomExerciseId,
-                inCategory.RootElement.GetProperty("exercises").EnumerateArray().Single().GetProperty("exerciseId").GetGuid());
+            new() { ["region"] = "arms", ["query"] = "Drücken" },
+            new() { ["muscle"] = "triceps", ["query"] = "Drücken" },
+            // Groß-/Kleinschreibung zählt nicht, es gelten die kanonischen Schlüssel.
+            new() { ["region"] = "Arms", ["query"] = "Drücken" },
+            new() { ["muscle"] = "Triceps", ["query"] = "Drücken" },
+        })
+        {
+            using JsonDocument found = await JsonAsync(mcp, "search_exercises", filter);
+            JsonElement[] exercises = [.. found.RootElement.GetProperty("exercises").EnumerateArray()];
+            JsonElement press = exercises.Single(item => item.GetProperty("exerciseId").GetGuid() == own.PressExerciseId);
+            Assert.AreSequenceEqual(
+                PressRegionKeys,
+                press.GetProperty("regions").EnumerateArray().Select(item => item.GetString()).ToArray());
+            Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
+        }
+
+        using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Drücken" }))
+        {
+            Assert.DoesNotContain(own.PressExerciseId, legs.RootElement.GetProperty("exercises").EnumerateArray()
+                .Select(item => item.GetProperty("exerciseId").GetGuid()));
         }
 
         using (JsonDocument archived = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "Alte Übung" }))
@@ -524,8 +550,8 @@ public sealed class ConnectorFlowTests
                 archived.RootElement.GetProperty("exercises").EnumerateArray().Single().GetProperty("exerciseId").GetGuid());
         }
 
-        CallToolResult foreignCategory = await CallAsync(mcp, "search_exercises", new() { ["categoryId"] = foreign.CategoryId });
-        Assert.IsTrue(foreignCategory.IsError);
+        Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["region"] = "neck" })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["muscle"] = "neck" })).IsError);
     }
 
     private async Task<(Guid Id, string Name)> BaseStrengthExerciseAsync(Guid userId)
@@ -540,28 +566,29 @@ public sealed class ConnectorFlowTests
         return (exercise.Id, exercise.Name);
     }
 
-    /// <summary>Category, exercises, two plans, two cardio sessions, water and a day template of one user.</summary>
+    /// <summary>Exercises, two plans, two cardio sessions, water and a day template of one user.</summary>
     private async Task<StageTwoSeed> SeedStageTwoAsync(Guid userId, string label, Guid baseExercise, int waterTodayMl)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
         var seed = new StageTwoSeed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid());
-        context.ExerciseCategories.Add(new ExerciseCategory
-        {
-            Id = seed.CategoryId,
-            OwnerUserId = userId,
-            Name = $"Fokus {label}",
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now,
-            Version = 1,
-        });
         context.Exercises.AddRange(
             new Exercise
             {
                 Id = seed.CustomExerciseId,
                 OwnerUserId = userId,
                 Name = $"Eigene Übung {label}",
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                Version = 1,
+            },
+            new Exercise
+            {
+                Id = seed.PressExerciseId,
+                OwnerUserId = userId,
+                Name = $"Drücken {label}",
+                PrimaryMuscles = ["triceps", "chest", "frontDelts"],
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 Version = 1,
@@ -577,11 +604,6 @@ public sealed class ConnectorFlowTests
                 UpdatedAtUtc = now,
                 Version = 1,
             });
-        context.ExerciseCategoryAssignments.Add(new ExerciseCategoryAssignment
-        {
-            ExerciseId = seed.CustomExerciseId,
-            CategoryId = seed.CategoryId,
-        });
         Guid superset = Guid.NewGuid();
         context.TrainingPlans.AddRange(
             Plan(seed.PlanId, $"Plan {label}", $"Notiz {label}", 0, archived: false, now),
@@ -715,7 +737,7 @@ public sealed class ConnectorFlowTests
     }
 
     private sealed record StageTwoSeed(
-        Guid CategoryId,
+        Guid PressExerciseId,
         Guid CustomExerciseId,
         Guid ArchivedExerciseId,
         Guid PlanId,

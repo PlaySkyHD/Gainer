@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -87,6 +88,14 @@ class InstallationMetadata extends Table {
 const trainingSchemaVersionKey = 'training-schema-version';
 const currentTrainingSchemaVersion = 2;
 
+/// Prefix of the sync metadata key that marks an outbox entry as sent under
+/// protocol 4, before the schema 5 upgrade. See
+/// [LocalDatabase.markSentBeforeProtocol5].
+const sentBeforeProtocol5KeyPrefix = 'sent-before-protocol-5:';
+
+String sentBeforeProtocol5Key(String mutationId) =>
+    '$sentBeforeProtocol5KeyPrefix$mutationId';
+
 @DriftDatabase(
   tables: [
     LocalResources,
@@ -129,7 +138,7 @@ class LocalDatabase extends _$LocalDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -163,6 +172,14 @@ class LocalDatabase extends _$LocalDatabase {
       // (add-training-calendar D4). Rotation data is discarded without
       // migration; every other row stays untouched.
       if (from < 4) await discardWorkoutRotation();
+      // Version 5 removes exercise categories (sync protocol 5). Category
+      // rows and their pending changes are dropped; pending exercise
+      // changes stay, without `categoryIds`. Entries already sent under
+      // protocol 4 are marked, see [markSentBeforeProtocol5].
+      if (from < 5) {
+        await discardExerciseCategories();
+        await markSentBeforeProtocol5();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -173,27 +190,100 @@ class LocalDatabase extends _$LocalDatabase {
   /// Removes local rotation resources and their outbox, conflict, tombstone
   /// and auto-heal entries. Entries that waited for a removed mutation are
   /// released so they are sent normally.
-  Future<void> discardWorkoutRotation() async {
-    const type = "'workout-rotation'";
+  Future<void> discardWorkoutRotation() =>
+      _discardAggregateType('workout-rotation', 'WorkoutRotation');
+
+  /// Removes local exercise categories with their outbox, conflict,
+  /// tombstone and auto-heal entries, releases entries that waited for a
+  /// removed category mutation, and strips `categoryIds` from custom
+  /// exercises in the outbox and in local resources. Every other row stays.
+  Future<void> discardExerciseCategories() async {
+    await _discardAggregateType('exercise-category', 'ExerciseCategory');
+
+    const exerciseType = 'custom-exercise';
+    final outbox = await (select(
+      localOutbox,
+    )..where((t) => t.aggregateType.equals(exerciseType))).get();
+    for (final row in outbox) {
+      final payload = jsonDecode(row.payloadJson);
+      if (payload is! Map<String, dynamic>) continue;
+      if (!_removeCategoryIds(payload['body'])) continue;
+      await (update(localOutbox)
+            ..where((t) => t.mutationId.equals(row.mutationId)))
+          .write(LocalOutboxCompanion(payloadJson: Value(jsonEncode(payload))));
+    }
+    final resources = await (select(
+      localResources,
+    )..where((t) => t.aggregateType.equals(exerciseType))).get();
+    for (final row in resources) {
+      final envelope = jsonDecode(row.envelopeJson);
+      if (envelope is! Map<String, dynamic>) continue;
+      final changedWorking = _removeCategoryIds(envelope['workingCopy']);
+      final changedServer = _removeCategoryIds(envelope['serverSnapshot']);
+      if (!changedWorking && !changedServer) continue;
+      await (update(localResources)..where(
+            (t) =>
+                t.aggregateType.equals(exerciseType) &
+                t.aggregateId.equals(row.aggregateId),
+          ))
+          .write(
+            LocalResourcesCompanion(envelopeJson: Value(jsonEncode(envelope))),
+          );
+    }
+  }
+
+  /// Removes all local rows of one aggregate type: outbox entries (releasing
+  /// entries that waited for them), resources, conflicts, tombstones of the
+  /// server [resourceType] and auto-heal guards.
+  Future<void> _discardAggregateType(
+    String aggregateType,
+    String resourceType,
+  ) async {
+    final type = [aggregateType];
     await customStatement(
       'UPDATE local_outbox SET depends_on_mutation_id = NULL '
       'WHERE depends_on_mutation_id IN '
-      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = $type)',
+      '(SELECT mutation_id FROM local_outbox WHERE aggregate_type = ?)',
+      type,
     );
     await customStatement(
-      'DELETE FROM local_outbox WHERE aggregate_type = $type',
+      'DELETE FROM local_outbox WHERE aggregate_type = ?',
+      type,
     );
     await customStatement(
-      'DELETE FROM local_resources WHERE aggregate_type = $type',
+      'DELETE FROM local_resources WHERE aggregate_type = ?',
+      type,
     );
     await customStatement(
-      'DELETE FROM local_conflicts WHERE aggregate_type = $type',
+      'DELETE FROM local_conflicts WHERE aggregate_type = ?',
+      type,
     );
     await customStatement(
-      "DELETE FROM local_tombstones WHERE resource_type = 'WorkoutRotation'",
+      'DELETE FROM local_tombstones WHERE resource_type = ?',
+      [resourceType],
     );
-    await customStatement(
-      "DELETE FROM local_sync_metadata WHERE key LIKE 'auto-heal:workout-rotation:%'",
-    );
+    await customStatement('DELETE FROM local_sync_metadata WHERE key LIKE ?', [
+      'auto-heal:$aggregateType:%',
+    ]);
+  }
+
+  /// Records [sentBeforeProtocol5Key] for every outbox entry that was
+  /// already sent under protocol 4. Only these may count a 409
+  /// `mutation_id_reused` as applied: the server hashes the protocol
+  /// version, so their resend under protocol 5 differs although the server
+  /// already applied them.
+  Future<void> markSentBeforeProtocol5() => customStatement(
+    'INSERT OR IGNORE INTO local_sync_metadata (key, value_json) '
+    "SELECT ? || mutation_id, 'true' FROM local_outbox "
+    'WHERE sent_at_utc IS NOT NULL',
+    [sentBeforeProtocol5KeyPrefix],
+  );
+
+  /// Removes `categoryIds` from a decoded exercise; true if it was present.
+  static bool _removeCategoryIds(Object? value) {
+    if (value is! Map<String, dynamic>) return false;
+    if (!value.containsKey('categoryIds')) return false;
+    value.remove('categoryIds');
+    return true;
   }
 }

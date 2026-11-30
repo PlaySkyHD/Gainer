@@ -60,10 +60,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<Exercise> Exercises => Set<Exercise>();
 
-    public DbSet<ExerciseCategory> ExerciseCategories => Set<ExerciseCategory>();
-
-    public DbSet<ExerciseCategoryAssignment> ExerciseCategoryAssignments => Set<ExerciseCategoryAssignment>();
-
     public DbSet<TrainingPlan> TrainingPlans => Set<TrainingPlan>();
 
     public DbSet<TrainingPlanEntry> TrainingPlanEntries => Set<TrainingPlanEntry>();
@@ -420,61 +416,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 UpdatedAtUtc = catalogUpdatedAt,
                 Version = 1,
             }));
-        });
-
-        modelBuilder.Entity<ExerciseCategory>(category =>
-        {
-            category.ToTable("exercise_categories", DatabaseSchemas.Training, table =>
-            {
-                table.HasCheckConstraint("CK_exercise_categories_name", NameNotBlankCheck);
-                table.HasCheckConstraint(
-                    "CK_exercise_categories_catalog_ownership",
-                    "(\"OwnerUserId\" IS NULL AND \"CatalogVersion\" IS NOT NULL AND \"IsArchived\" = FALSE) OR " +
-                    "(\"OwnerUserId\" IS NOT NULL AND \"CatalogVersion\" IS NULL)");
-            });
-            category.HasKey(item => item.Id);
-            category.Property(item => item.Name).HasMaxLength(80).IsRequired();
-            category.Property(item => item.CatalogVersion).HasMaxLength(32);
-            category.Property(item => item.Version).IsConcurrencyToken();
-            category.HasIndex(item => new { item.OwnerUserId, item.Name });
-            category.HasOne<AppUser>()
-                .WithMany()
-                .HasForeignKey(item => item.OwnerUserId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            DateTime catalogTimestamp = new(2026, 10, 17, 0, 0, 0, DateTimeKind.Utc);
-            category.HasData(ExerciseCatalogSnapshot.Document.Categories.Select(item => new ExerciseCategory
-            {
-                Id = item.Id,
-                Name = item.Name,
-                CatalogVersion = ExerciseCatalogSnapshot.Document.CatalogVersion,
-                CreatedAtUtc = catalogTimestamp,
-                UpdatedAtUtc = catalogTimestamp,
-                Version = 1,
-            }));
-        });
-
-        modelBuilder.Entity<ExerciseCategoryAssignment>(assignment =>
-        {
-            assignment.ToTable("exercise_category_assignments", DatabaseSchemas.Training);
-            assignment.HasKey(item => new { item.ExerciseId, item.CategoryId });
-            assignment.HasIndex(item => item.CategoryId);
-            assignment.HasOne<Exercise>()
-                .WithMany()
-                .HasForeignKey(item => item.ExerciseId)
-                .OnDelete(DeleteBehavior.Cascade);
-            assignment.HasOne<ExerciseCategory>()
-                .WithMany()
-                .HasForeignKey(item => item.CategoryId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            ExerciseCatalogDocument document = ExerciseCatalogSnapshot.Document;
-            assignment.HasData(document.Entries.SelectMany(entry => entry.CategoryKeys.Select(key =>
-                new ExerciseCategoryAssignment
-                {
-                    ExerciseId = entry.Id,
-                    CategoryId = document.CategoryId(key),
-                })));
         });
 
         modelBuilder.Entity<TrainingPlan>(plan =>

@@ -208,7 +208,6 @@ void main() {
           'notes': 'Griff eng',
           'bodyweightFactor': null,
           'weightFactor': 2.5,
-          'categoryIds': ['shoulders'],
           'primaryMuscles': <String>[],
           'secondaryMuscles': <String>[],
           'isBase': false,
@@ -222,15 +221,16 @@ void main() {
       },
     );
 
-    test('catalog category round-trips', () {
-      const json = {
-        'id': 'cat-1',
-        'name': 'Reha',
+    test('categoryIds of an older local copy are ignored', () {
+      final exercise = CatalogExercise.fromJson({
+        'id': 'custom-1',
+        'name': 'Landmine Press',
+        'exerciseType': 'strength',
+        'categoryIds': ['shoulders'],
         'isBase': false,
-        'isArchived': true,
-      };
+      });
 
-      expect(CatalogCategory.fromJson(json).toJson(), equals(json));
+      expect(exercise.toJson(), isNot(contains('categoryIds')));
     });
   });
 }

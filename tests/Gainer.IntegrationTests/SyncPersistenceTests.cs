@@ -393,6 +393,7 @@ public sealed class SyncPersistenceTests
     /// <summary>Save operation per resource type; a type missing here makes the protocol-3 test fail.</summary>
     private static readonly Dictionary<string, string> SaveOperations = new(StringComparer.Ordinal)
     {
+        [nameof(ResourceKind.CustomExercise)] = "createCustomExercise",
         [nameof(ResourceKind.CardioSession)] = "saveCardioSession",
         [nameof(ResourceKind.TrainingSchedule)] = "saveTrainingSchedule",
         [nameof(ResourceKind.NutritionDayTemplate)] = "saveNutritionDayTemplate",

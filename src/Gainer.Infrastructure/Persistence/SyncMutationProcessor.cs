@@ -26,7 +26,10 @@ public sealed class SyncMutationProcessor(
     private static readonly JsonSerializerOptions JsonOptions = SyncChangeFeedWriter.JsonOptions;
     private readonly ILogger log = logger ?? NullLogger<SyncMutationProcessor>.Instance;
 
-    /// <summary>Operations of the rebuilt training contract and of the contract it replaces; older clients must upgrade before sending them.</summary>
+    /// <summary>
+    /// Operations of the rebuilt training contract and of the contract it replaces, including the removed exercise
+    /// category operations; older clients must upgrade before sending them.
+    /// </summary>
     private static readonly HashSet<string> TrainingOperations = new(StringComparer.Ordinal)
     {
         "createWorkout", "saveWorkout", "deleteWorkout", "startWorkout", "editWorkout", "completeWorkout", "discardWorkout",
@@ -96,7 +99,6 @@ public sealed class SyncMutationProcessor(
             throw new SyncMutationConflictException("active_workout_exists", "The user already has an active workout.");
         }
         catch (Exception exception) when (exception is DailyCheckInConflictException or CustomExerciseConflictException or
-            ExerciseCategoryConflictException or
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
             CardioSessionConflictException or WaterIntakeConflictException)
@@ -104,7 +106,6 @@ public sealed class SyncMutationProcessor(
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
         catch (Exception exception) when (exception is DailyCheckInNotFoundException or CustomExerciseNotFoundException or
-            ExerciseCategoryNotFoundException or
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
             WaterIntakeNotFoundException)

@@ -6,6 +6,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'exercise_catalog_format.dart';
 
 /// Ergebnis der Übungsauswahl. Im Normalmodus liefert sie genau eine Übung,
 /// im Supersatz-Modus mehrere in gewählter Reihenfolge.
@@ -45,15 +46,17 @@ enum _PickerMode { normal, superset }
 const _recentLimit = 5;
 
 class _PickerData {
-  const _PickerData({
-    required this.exercises,
-    required this.categories,
-    required this.recent,
-  });
+  _PickerData({required this.exercises, required this.recent})
+    : regions = ExerciseRegionIndex(exercises);
 
   final List<CatalogExercise> exercises;
-  final List<CatalogCategory> categories;
   final List<CatalogExercise> recent;
+
+  /// Regionen je Übung, einmal beim Laden berechnet.
+  final ExerciseRegionIndex regions;
+
+  /// Regionen der Liste; „Ohne Muskelzuordnung“ nur, wenn es solche gibt.
+  late final List<ExerciseRegionGroup> regionGroups = regions.groups(exercises);
 }
 
 class _ExercisePickerSheet extends StatefulWidget {
@@ -83,10 +86,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   _PickerMode _mode = _PickerMode.normal;
   String _query = '';
 
-  /// Kategorie, deren Übungen gerade angezeigt werden. Ohne Auswahl steht
-  /// die Kategorienliste; „Alle Übungen“ ist [_browsing] ohne Kategorie.
+  /// Region, deren Übungen gerade angezeigt werden. Ohne Auswahl steht die
+  /// Regionsliste; „Alle Übungen“ ist [_browsing] ohne Region.
   bool _browsing = false;
-  CatalogCategory? _category;
+  ExerciseRegionGroup? _region;
 
   @override
   void initState() {
@@ -106,15 +109,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         for (final exercise in await widget.repository.readExercises())
           if (exercise.id != widget.excludedExerciseId) exercise,
       ];
-      final categories = await widget.repository.readCategories();
       final recent = await _recentExercises(exercises);
       if (!mounted) return;
       setState(() {
-        _data = _PickerData(
-          exercises: exercises,
-          categories: categories,
-          recent: recent,
-        );
+        _data = _PickerData(exercises: exercises, recent: recent);
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -148,11 +146,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           if (_fold(exercise.name).contains(query)) exercise,
       ];
     }
-    final category = _category;
+    final region = _region;
     return [
       for (final exercise in data.exercises)
-        if (category == null || exercise.categoryIds.contains(category.id))
-          exercise,
+        if (region == null || data.regions.contains(region, exercise)) exercise,
     ];
   }
 
@@ -190,7 +187,6 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     setState(() {
       _data = _PickerData(
         exercises: [...data.exercises, created]..sort(_byName),
-        categories: data.categories,
         recent: data.recent,
       );
     });
@@ -283,26 +279,27 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     if (data == null) return const Center(child: CupertinoActivityIndicator());
 
     if (_query.trim().isNotEmpty) return _searchBody(colors, data);
-    if (_browsing) return _categoryBody(colors, data);
+    if (_browsing) return _regionBody(colors, data);
 
     return _list([
       if (data.recent.isNotEmpty) ...[
         _sectionHeader(colors, 'Zuletzt verwendet'),
         for (final exercise in data.recent) _exerciseRow(exercise),
       ],
-      _sectionHeader(colors, 'Kategorien'),
+      _sectionHeader(colors, 'Regionen'),
       GainerListRow(
         title: 'Alle Übungen',
         showChevron: true,
         onTap: () => setState(() => _browsing = true),
       ),
-      for (final category in data.categories)
+      for (final group in data.regionGroups)
         GainerListRow(
-          title: category.name,
+          key: ValueKey('exercise-picker-region-${group.key}'),
+          title: group.label,
           showChevron: true,
           onTap: () => setState(() {
             _browsing = true;
-            _category = category;
+            _region = group;
           }),
         ),
     ]);
@@ -316,19 +313,20 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     return _list([for (final exercise in matches) _exerciseRow(exercise)]);
   }
 
-  Widget _categoryBody(GainerColors colors, _PickerData data) {
+  Widget _regionBody(GainerColors colors, _PickerData data) {
     final exercises = _visibleExercises(data);
     return _list([
       GainerListRow(
-        title: 'Kategorien',
+        title: 'Regionen',
         leadingIcon: CupertinoIcons.chevron_back,
         onTap: () => setState(() {
           _browsing = false;
-          _category = null;
+          _region = null;
         }),
       ),
+      _sectionHeader(colors, _region?.label ?? 'Alle Übungen'),
       if (exercises.isEmpty)
-        _messageRow(colors, 'Keine Übungen in dieser Kategorie.')
+        _messageRow(colors, 'Keine Übungen in dieser Region.')
       else
         for (final exercise in exercises) _exerciseRow(exercise),
     ]);

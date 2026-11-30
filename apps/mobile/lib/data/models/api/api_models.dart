@@ -58,7 +58,6 @@ class ApiExerciseCatalogItem {
     this.notes,
     this.bodyweightFactor,
     this.weightFactor,
-    this.categoryIds = const [],
     this.primaryMuscles = const [],
     this.secondaryMuscles = const [],
     this.catalogVersion,
@@ -74,7 +73,6 @@ class ApiExerciseCatalogItem {
   final String? notes;
   final double? bodyweightFactor;
   final double? weightFactor;
-  final List<String> categoryIds;
   final List<String> primaryMuscles;
   final List<String> secondaryMuscles;
   final bool isCustom;
@@ -93,10 +91,6 @@ class ApiExerciseCatalogItem {
         notes: json['notes'] as String?,
         bodyweightFactor: (json['bodyweightFactor'] as num?)?.toDouble(),
         weightFactor: (json['weightFactor'] as num?)?.toDouble(),
-        categoryIds: [
-          for (final id in (json['categoryIds'] as List<Object?>? ?? const []))
-            id! as String,
-        ],
         primaryMuscles: [
           for (final key in (json['primaryMuscles'] as List<Object?>? ?? []))
             key! as String,
@@ -111,50 +105,24 @@ class ApiExerciseCatalogItem {
       );
 }
 
-class ApiExerciseCategory {
-  const ApiExerciseCategory({
-    required this.id,
-    required this.name,
-    required this.isBase,
-  });
-
-  final String id;
-  final String name;
-  final bool isBase;
-
-  factory ApiExerciseCategory.fromJson(Map<String, dynamic> json) =>
-      ApiExerciseCategory(
-        id: _requiredString(json, 'id'),
-        name: _requiredString(json, 'name'),
-        isBase: _requiredBool(json, 'isBase'),
-      );
-}
-
 class ApiExerciseCatalogResponse {
   const ApiExerciseCatalogResponse({
     required this.items,
     required this.offset,
     required this.limit,
     required this.total,
-    required this.categories,
   });
 
   final List<ApiExerciseCatalogItem> items;
   final int offset;
   final int limit;
   final int total;
-  final List<ApiExerciseCategory> categories;
 
   factory ApiExerciseCatalogResponse.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'];
     if (rawItems is! List ||
         rawItems.any((item) => item is! Map<String, dynamic>)) {
       throw const FormatException('Invalid exercise catalog items.');
-    }
-    final rawCategories = json['categories'];
-    if (rawCategories is! List ||
-        rawCategories.any((item) => item is! Map<String, dynamic>)) {
-      throw const FormatException('Invalid exercise categories.');
     }
     return ApiExerciseCatalogResponse(
       items: rawItems
@@ -164,10 +132,6 @@ class ApiExerciseCatalogResponse {
       offset: _requiredInt(json, 'offset'),
       limit: _requiredInt(json, 'limit'),
       total: _requiredInt(json, 'total'),
-      categories: rawCategories
-          .cast<Map<String, dynamic>>()
-          .map(ApiExerciseCategory.fromJson)
-          .toList(growable: false),
     );
   }
 }

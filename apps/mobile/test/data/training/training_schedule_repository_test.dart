@@ -24,7 +24,7 @@ class _NoCatalog implements ExerciseCatalogProvider {
 
   @override
   Future<BaseCatalog> loadBaseCatalog() async =>
-      const BaseCatalog(exercises: [], categories: []);
+      const BaseCatalog(exercises: []);
 }
 
 void main() {

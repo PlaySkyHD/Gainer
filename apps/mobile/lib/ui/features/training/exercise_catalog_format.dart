@@ -1,3 +1,5 @@
+import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/muscle_regions.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
 
@@ -37,3 +39,61 @@ String catalogErrorMessage(Object error, String fallback) => switch (error) {
     fields.values.first,
   _ => fallback,
 };
+
+/// Gruppe in Übungsauswahl und Übungsverwaltung: eine Körperregion oder, ohne
+/// [region], „Ohne Muskelzuordnung“ für Übungen ohne bekannten Hauptmuskel.
+class ExerciseRegionGroup {
+  const ExerciseRegionGroup(this.region);
+
+  final MuscleRegion? region;
+
+  String get label => region?.label ?? withoutMuscleRegionLabel;
+
+  /// Stabiler Schlüssel für Widget-Keys, z. B. `arms` oder `none`.
+  String get key => region?.wireValue ?? 'none';
+
+  /// Ob eine Übung mit den Hauptmuskel-[regions] in dieser Gruppe steht:
+  /// in jeder Region ihrer Hauptmuskeln, ohne Hauptmuskel in „Ohne
+  /// Muskelzuordnung“.
+  bool _containsRegions(List<MuscleRegion> regions) {
+    final target = region;
+    return target == null ? regions.isEmpty : regions.contains(target);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExerciseRegionGroup && other.region == region;
+
+  @override
+  int get hashCode => region.hashCode;
+}
+
+/// Regionen je Übung, einmal beim Laden berechnet statt bei jedem Build je
+/// Gruppe und Übung. Übungen außerhalb des Index werden direkt berechnet.
+class ExerciseRegionIndex {
+  ExerciseRegionIndex(Iterable<CatalogExercise> exercises)
+    : _regions = Map.identity()
+        ..addEntries([
+          for (final exercise in exercises)
+            MapEntry(exercise, MuscleRegion.ofPrimary(exercise.primaryMuscles)),
+        ]);
+
+  final Map<CatalogExercise, List<MuscleRegion>> _regions;
+
+  /// Ob [exercise] in [group] steht; eine Übung steht in jeder Region ihrer
+  /// Hauptmuskeln.
+  bool contains(ExerciseRegionGroup group, CatalogExercise exercise) =>
+      group._containsRegions(
+        _regions[exercise] ?? MuscleRegion.ofPrimary(exercise.primaryMuscles),
+      );
+
+  /// Die sechs Regionen in Anzeigereihenfolge, dazu „Ohne Muskelzuordnung“
+  /// nur, wenn [exercises] eine Übung ohne Hauptmuskel enthält.
+  List<ExerciseRegionGroup> groups(Iterable<CatalogExercise> exercises) {
+    const without = ExerciseRegionGroup(null);
+    return [
+      for (final region in MuscleRegion.values) ExerciseRegionGroup(region),
+      if (exercises.any((exercise) => contains(without, exercise))) without,
+    ];
+  }
+}
