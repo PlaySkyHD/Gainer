@@ -13,6 +13,7 @@ public sealed class UserProfileDomainTests
     private static readonly string[] AllNames =
         ["birthDate", "heightCm", "sex", "maxHeartRateBpm", "restingHeartRateBpm", "weightUnit"];
     private static readonly string[] CalculatorNames = ["birthDate", "heightCm", "sex"];
+    private static readonly string[] BirthDateAndSex = ["birthDate", "sex"];
 
     public static IEnumerable<object[]> IdCases => CaseNames(IdFixture);
 
@@ -170,7 +171,7 @@ public sealed class UserProfileDomainTests
 
         Assert.AreEqual(ResourceKey.Create(ResourceKind.UserProfile, ProfileId), snapshot.Resource);
         Assert.AreEqual(ProfileSex.Female, snapshot.Values.Sex);
-        Assert.AreSequenceEqual(new[] { "birthDate", "sex" }, snapshot.InitializedFields.ToArray());
+        Assert.AreSequenceEqual(BirthDateAndSex, snapshot.InitializedFields.ToArray());
         Assert.AreEqual(3, snapshot.Version);
     }
 

@@ -15,6 +15,9 @@ public sealed partial class ConnectorFlowTests
 {
     private static readonly string[] AllCalculatorFields = ["birthDate", "heightCm", "sex"];
     private static readonly string[] MissingBirthDate = ["birthDate"];
+    private static readonly string[] ClearSex = ["sex"];
+    private static readonly string[] ClearUnknownField = ["weight"];
+    private static readonly string[] ClearMaxHeartRate = ["maxHeartRateBpm"];
 
     [TestMethod]
     public async Task AssistantReadsAndSetsTheProfileOnlyForItsOwner()
@@ -61,11 +64,11 @@ public sealed partial class ConnectorFlowTests
 
         // Changing a stored value and clearing one need the user's confirmation.
         await ConfirmAndWriteAsync(mcp, "set_profile", new() { ["heightCm"] = 183m, ["birthDate"] = "1990-05-17" });
-        await ConfirmAndWriteAsync(mcp, "set_profile", new() { ["clear"] = new[] { "sex" } });
+        await ConfirmAndWriteAsync(mcp, "set_profile", new() { ["clear"] = ClearSex });
         CallToolResult invalid = await CallAsync(mcp, "set_profile", new() { ["restingHeartRateBpm"] = 29 });
         Assert.IsTrue(invalid.IsError);
         Assert.Contains("restingHeartRateBpm", Text(invalid));
-        CallToolResult unknown = await CallAsync(mcp, "set_profile", new() { ["clear"] = new[] { "weight" } });
+        CallToolResult unknown = await CallAsync(mcp, "set_profile", new() { ["clear"] = ClearUnknownField });
         Assert.IsTrue(unknown.IsError);
 
         using (JsonDocument profile = await JsonAsync(mcp, "get_profile", []))
@@ -112,7 +115,7 @@ public sealed partial class ConnectorFlowTests
 
         // Clearing the never set maximum heart rate changes no value, so it needs no confirmation, but it is saved:
         // the field now counts as cleared on purpose.
-        (await WriteAsync(mcp, "set_profile", new() { ["clear"] = new[] { "maxHeartRateBpm" } })).Dispose();
+        (await WriteAsync(mcp, "set_profile", new() { ["clear"] = ClearMaxHeartRate })).Dispose();
 
         // A value outside its limits fails at once, also over a stored value, instead of asking first.
         CallToolResult invalid = await CallAsync(mcp, "set_profile", new() { ["restingHeartRateBpm"] = 29 });

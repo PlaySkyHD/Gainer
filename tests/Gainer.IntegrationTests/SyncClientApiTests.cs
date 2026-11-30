@@ -23,6 +23,7 @@ public sealed class SyncClientApiTests
     private const string TestOrigin = "https://sync.gainer.test";
     private const string Email = "sync-client@example.test";
     private const string Password = "Sync-client-password-42!";
+    private static readonly string[] HeightOnly = ["heightCm"];
     private string? keyRingPath;
 
     [TestCleanup]
@@ -172,7 +173,7 @@ public sealed class SyncClientApiTests
                     userProfileId = profileId,
                     baseVersion = 0,
                     values = new { heightCm = 178.5m },
-                    explicitFields = new[] { "heightCm" },
+                    explicitFields = HeightOnly,
                 })), cancellationToken: TestContext.CancellationToken))
         {
             Assert.AreEqual(HttpStatusCode.OK, push.StatusCode, await push.Content.ReadAsStringAsync(TestContext.CancellationToken));
