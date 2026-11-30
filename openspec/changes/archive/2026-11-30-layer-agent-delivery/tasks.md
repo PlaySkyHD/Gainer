@@ -11,6 +11,8 @@
 - [x] 1.10 Bedingtes Specialist-Routing in Refinement, Delivery, Implementierung und PR-Review samt manifestierten tieferen Aufrufen und Belegübergaben integrieren.
 - [x] 1.11 apple-design als bedingten L1-Aufruf des UI-Refinements integrieren und Planungsgrenze sowie native Plattformanwendung festlegen.
 - [x] 1.12 Unabhängiges Claude-Review als registrierten Einstieg vor Push und nach PR-Erstellung einbinden.
+- [x] 1.13 Gemeinsame native Statuspflege, Besitzprüfung/Selbstzuweisung und L1-Beziehungspflege einschließlich Parent/Sub-Issues integrieren.
+- [x] 1.14 OpenSpec Explore in refinement verankern, Kontext veröffentlichen und endliche Folge-Issue-Refinements koordinieren; Delivery auf Readiness ohne Explorer begrenzen.
 
 ## 2. Verifikation
 - [x] 2.1 Architekturgraph und Claude-Symlinks lokal prüfen.

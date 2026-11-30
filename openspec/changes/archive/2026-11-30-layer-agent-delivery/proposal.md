@@ -18,6 +18,8 @@ Die bestehende Issue-Orchestrierung bündelt Lesen, Delegation, Review, PR, Sona
 - Spezialskills bedingt in den tatsächlichen Issue-Ablauf integrieren: Graph-Navigation im höheren Workflow, Motion-Audit bei betroffenem Refinement, gezielte Animationstasks und Motion-Review am aktuellen PR-Diff.
 - Apple Design bei fachlichen UI-Entscheidungen im Refinement aufrufen und in native Gainer-Akzeptanzkriterien übersetzen.
 - Unabhängiges Claude-Code-Review vor Push und nach PR-Erstellung erhalten; gainer-review bleibt ergänzende Regelquelle.
+- Native Issue-Statuses durch alle fachlichen Abläufe pflegen; Delivery prüft Zuständigkeit und übernimmt freie Issues durch Selbstzuweisung.
+- Refinement verwendet intern OpenSpec Explore, speichert Kontext und pflegt native blocked-by/blocking- sowie Parent/Sub-Issue-Beziehungen. Eine endliche Auswahl von Folge-Issues wird einzeln refined; Delivery wiederholt Explore nicht.
 
 ## Capabilities
 

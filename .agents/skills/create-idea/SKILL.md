@@ -7,6 +7,8 @@ metadata:
 
 # Create Idea
 
+Nach Neuanlage über [set-issue-status](../set-issue-status/SKILL.md) Backlog gemäß [Issue-Lifecycle](../issue-lifecycle.md) verifizieren/setzen. Bei wiederverwendeten Issues keinen bestehenden Fortschritt zurückstufen.
+
 Lies [die Architektur](../architecture.md) und den [fachlichen Abschlussvertrag](../domain-completion.md). Eingabe: eine kurze Idee, optional Repository. Übernimm einen geerbten Modus. Der Auftrag umfasst das Erstellen eines GitHub-Issues. Eine Idee ist ein früher Backlog-Eintrag; ihr Erfassen setzt kein vollständiges Refinement voraus. Es gibt keinen reinen Entwurfsmodus in diesem Skill.
 
 1. Verstehe das beschriebene Problem und den gewünschten Nutzen. Erfasse vorhandene Informationen, ohne technische Lösungen oder Akzeptanzkriterien zu erfinden. Fehlende Angaben als offene Fragen markieren; nur nachfragen, wenn selbst der Sinn der Idee oder ihr Zielrepository unklar ist.

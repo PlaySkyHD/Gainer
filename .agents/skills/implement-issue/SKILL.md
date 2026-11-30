@@ -7,6 +7,8 @@ metadata:
 
 # Implement Issue
 
+Bei Issue-Kontext vor tatsächlicher Umsetzung über [set-issue-status](../set-issue-status/SKILL.md) In progress setzen/verifizieren; fremde Zuständigkeit blockiert. Vorhandenen Delivery-Besitzbeleg übernehmen, eigenständig keine automatische Selbstzuweisung. [Issue-Lifecycle](../issue-lifecycle.md) beachten. Gespeicherten Refinement-/Explore-Kontext verwenden, keinen Explorer aus diesem Implementierungsweg starten.
+
 Übernimm den Modus aus dem Aufrufer. Bei neuen materiellen Fragen in agentic `blocked-needs-refinement` mit Evidenz zurückgeben, ohne zu raten oder den Nutzer interaktiv abzuwarten. In hybrid gezielt klären und abhängige Arbeit bis zur Antwort anhalten. Vererbe diese Regel auch an OpenSpec-Aufrufe.
 
 Lies [die Architektur](../architecture.md). Eingabe: refinierter Auftrag (`ready`), Worktree/Branch/Basis und optional vorhandener Change.

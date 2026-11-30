@@ -7,6 +7,12 @@ metadata:
 
 # Refine Issue
 
+Dieser L2-Baustein prüft den Arbeitsauftrag; OpenSpec Explore gehört ausschließlich zum vorgelagerten refinement. Übergebenen beziehungsweise im Issue gespeicherten Explore-Kontext verwenden. Im Delivery-Preflight nur Bereitschaft validieren: fehlt wesentlicher Kontext, zurück ins Refinement verweisen, keinen Explorer starten.
+
+Abhängigkeiten und Parent/Sub-Issues über [link-issue-relations](../link-issue-relations/SKILL.md) lesen. Bei autorisiertem Refinement echte Voraussetzungen als blocked_by und fachliche Zerlegung als Sub-Issues speichern; reine Readiness-Prüfung verändert nichts. Neue benötigte Folge-Issues über [create-issue](../create-issue/SKILL.md) mit begrenztem Scope anlegen, Duplikate wiederverwenden und verknüpfen. Folge-Issues samt offenen Fragen als endliche Refinement-Queue an den höheren Aufrufer zurückgeben; kein rekursiver Aufruf dieses L2-Skills aus sich selbst.
+
+Statusvorschlag gemäß [Issue-Lifecycle](../issue-lifecycle.md) zurückgeben. Bei eigenständig beauftragtem schreibendem Refinement Todo erst nach gespeicherter vollständiger Klärung über [set-issue-status](../set-issue-status/SKILL.md) setzen; unter refinement übernimmt der L3-Aufrufer diesen Write nach Veröffentlichung. Im reinen Delivery-Preflight keinen Status schreiben. Fachlich refined und aktuell lieferbar getrennt ausweisen: eine noch offene Voraussetzung ergibt blocked-by-dependency, auch bei vollständigen eigenen Kriterien.
+
 Übernimm den Modus aus dem Aufrufer (Standard hybrid), siehe [Modusvertrag](../batch-delivery.md). In hybrid können fehlende oder neue fachliche Entscheidungen interaktiv geklärt werden. In agentic nur validieren: fehlt eine Entscheidung, liefere `blocked-needs-refinement` mit konkreten offenen Fragen statt sie zu erfinden oder eine interaktive Schleife zu beginnen. Beide Modi erfordern vollständiges Refinement vor Implementierung.
 
 Lies [die Architektur](../architecture.md). Nutze [read-issue](../read-issue/SKILL.md), falls ein bestehendes Issue, aber kein aktueller vollständiger Issue-Snapshot vorliegt. Ein strukturierter Ideenentwurf aus dem Aufrufer ist ebenfalls eine gültige Eingabe; keine Issue-Nummer erfinden und kein Issue allein für diese Prüfung erzeugen.

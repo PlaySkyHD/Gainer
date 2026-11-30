@@ -7,6 +7,8 @@ metadata:
 
 # Create Issue
 
+Neue Issues gehören gemäß [Issue-Lifecycle](../issue-lifecycle.md) zunächst in Backlog. Nativen status aus der Antwort liefern; falls nicht initialisiert, notwendigen Übergang an den höheren Aufrufer zurückgeben. Kein L1-Skill-Aufruf zur Statuspflege. Bestehende Duplikate nicht zurückstufen. Bei Folge-Issues Parent-/Abhängigkeitsabsicht und URLs an den Aufrufer zurückgeben; Beziehungen nicht nur durch Titel/Body behaupten.
+
 Lies [die Architektur](../architecture.md). Eingabe: Repository, Problem, Evidenz, erwartetes Verhalten, Akzeptanzkriterien, Labels und Veröffentlichungsauftrag. Ein expliziter übergeordneter Delivery-/Retro-Auftrag autorisiert dessen Retro-Issues.
 
 Suche zuerst offene und geschlossene Issues mit denselben Ursachen, nicht nur demselben Titel. Bei passendem offenen Issue ergänze neue Evidenz als Kommentar, falls das vom Auftrag umfasst ist. Bereits behobene Ursachen nicht erneut melden. Prüfe unmittelbar vor dem Schreiben nochmals auf Duplikate.

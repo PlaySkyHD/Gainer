@@ -4,6 +4,38 @@ Die Entwicklungsumgebung stellt wiederverwendbare Skills für eine nachvollziehb
 
 ## ADDED Requirements
 
+### Requirement: Native Issue-Statuses und Zuständigkeit
+Fachliche Workflows SHALL native Issue-Statuses passend zum belegten Fortschritt pflegen: Backlog, Todo, In progress, In review und Done. Lesende Schritte SHALL den Status erhalten. Delivery SHALL vor Selbstzuweisung fremde Assignees und aktive Läufe prüfen und die Übernahme verifizieren. Gleicher Login allein SHALL keine Wiederaufnahme belegen.
+
+#### Scenario: Fremd zugewiesenes Issue
+- **GIVEN** ein Issue ist einer anderen Person zugewiesen oder ein anderer aktiver Lauf ist erkennbar
+- **WHEN** Delivery starten soll
+- **THEN** blockiert der Lauf ohne Implementierung, Entfernen fremder Assignees oder Statusüberschreibung.
+
+#### Scenario: Status bleibt fachlich korrekt
+- **GIVEN** ein Issue wurde vollständig refined und gespeichert
+- **WHEN** der Workflow abschließt
+- **THEN** wird Todo verifiziert; ein lesender Audit oder eine anschließende Retro setzt das unerfüllte Issue nicht auf Done.
+
+### Requirement: Explore und strukturierte Refinement-Beziehungen
+Refinement SHALL OpenSpec Explore verwenden und Kontext veröffentlichen; Delivery SHALL ihn ohne erneuten Explore-Aufruf wiederverwenden. Refinement SHALL Voraussetzungen als native blocked-by/blocking-Beziehungen und Zerlegungen als Parent/Sub-Issues pflegen. Folge-Issues der endlichen Auswahl SHALL einzeln refined und mit eigenen Abschlussdatensätzen geführt werden, ohne Implementierung zu starten.
+
+#### Scenario: Voraussetzung noch offen
+- **GIVEN** A besitzt vollständige Kriterien, benötigt aber das noch unerfüllte Issue B
+- **WHEN** Refinement die Bereitschaft bewertet
+- **THEN** ist A fachlich refined, aber blocked-by-dependency; die native Beziehung A blocked by B wird verifiziert und kein sofortiger Delivery-Start für A empfohlen.
+
+#### Scenario: Fachliche Aufteilung
+- **GIVEN** im Refinement entstehen zwei echte Teilaufgaben
+- **WHEN** sie innerhalb der begrenzten Auswahl weiter verfeinert werden
+- **THEN** werden duplikatfreie Sub-Issues mit verifiziertem Parent angelegt oder wiederverwendet, separat refined und mit eigenen Status-/Retro-Datensätzen geführt; der Parent wird nicht durch ein einzelnes fertiges Kind geschlossen.
+
+#### Scenario: Delivery ohne erneute Exploration
+- **GIVEN** ein Issue enthält den veröffentlichten Refinement- und Explore-Kontext
+- **WHEN** Delivery die Umsetzung vorbereitet
+- **THEN** validiert es Bereitschaft und Voraussetzungen ohne neuen Explore-Aufruf; fehlende wesentliche Klärung verweist zurück ins Refinement.
+
+
 ### Requirement: Gerichtete Skill-Schichten
 Die Agent-Umgebung SHALL jeden Repository-Skill in einer Schicht von L1 bis L5 registrieren. Ein Skill SHALL ausschließlich deklarierte Skills mit niedrigerer Schicht aufrufen; L1 SHALL keine weiteren Skills aufrufen. CLI-Aufrufe und eigene Referenzdateien zählen nicht als Skill-Aufrufe.
 

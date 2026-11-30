@@ -7,6 +7,8 @@ metadata:
 
 # Run With Retro
 
+Für eigenständige fachliche L1-Aufträge mit Issue-Kontext vor tatsächlicher Umsetzung In progress über [set-issue-status](../set-issue-status/SKILL.md) setzen/verifizieren; weitere vom Ziel gelieferte notwendige Übergänge nach Rückkehr übernehmen. [Issue-Lifecycle](../issue-lifecycle.md) beachten: technische/lesende Schritte verändern nichts, reine Planung/Review schließt kein Issue. Bereits vom Ziel verifizierte Übergänge wiederverwenden.
+
 Lies [die Architektur](../architecture.md) und den [fachlichen Abschlussvertrag](../domain-completion.md). Eingabe: beauftragter fachlicher Skill unter L5, dessen Eingaben und geerbter Modus. Der Top-Level-Agent verwendet diesen Einstieg auch, wenn der Nutzer direkt einen fachlichen Skill nennt; keine zusätzliche Bestätigung für die bereits beauftragte Retro verlangen.
 
 1. Prüfe, dass der Zielskill in layers.json als erlaubter Aufruf dieses Einstiegs deklariert ist. Originalauftrag, Modus und Grenzen unverändert weitergeben. Bei einem L5-Ziel übernimmt der Top-Level-Agent dessen eigenen Ablauf; keine L5-Kante erzeugen.

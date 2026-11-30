@@ -1,5 +1,7 @@
 # Fachlicher Abschluss und Retro
 
+Für jeden fachlichen Schritt mit Issue-Kontext gilt zusätzlich [der gemeinsame Issue-Lifecycle](issue-lifecycle.md). Refinement von Folge-/Sub-Issues erhält je Issue einen eigenen Abschlussdatensatz und eine eigene Retro. Technische Status- oder Relationsupdates erzeugen keinen zusätzlichen fachlichen Abschluss.
+
 Nach jedem abgeschlossenen fachlichen Skill läuft eine Retro, auch ohne PR oder Merge. Dies gilt insbesondere für create-idea, refinement, refine-issue, implement-issue, fachliche Reviews/Planungs-/Design-Aufträge, pr-delivery und den Abschluss von deliver-issue. Die Retro betrachtet nur Evidenz aus dem jeweiligen fachlichen Schritt und dessen Hilfsaufrufen.
 
 Der Top-Level-Agent wählt vor dem Aufruf eines eigenständig beauftragten fachlichen Skills unter L5 den registrierten L5-Einstieg run-with-retro. Dieser führt den gewünschten Skill und anschließend retro (L3) aus. Ein L5-Batch verantwortet denselben Abschluss für seine enthaltenen fachlichen Aufträge selbst und wird nicht aus einem anderen L5-Skill aufgerufen.

@@ -51,6 +51,7 @@ def read_issue(value, repo=None):
         "repository": repository, "number": issue["number"], "url": issue["html_url"],
         "title": issue["title"], "body": issue.get("body") or "", "state": issue["state"],
         "updatedAt": issue["updated_at"],
+        "status": issue.get("status"),
         "labels": [label["name"] for label in issue.get("labels", [])],
         "assignees": [user["login"] for user in issue.get("assignees", [])],
         "comments": [

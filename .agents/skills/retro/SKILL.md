@@ -7,6 +7,8 @@ metadata:
 
 # Retro
 
+New retro issues start in Backlog: verify/set through [set-issue-status](../set-issue-status/SKILL.md) after creation. Existing duplicates keep their status. The completed domain's issue retains its evidenced lifecycle state; finishing a retro does not close an unfulfilled issue. Follow [the issue lifecycle](../issue-lifecycle.md).
+
 Read [the architecture](../architecture.md) and [the domain completion contract](../domain-completion.md). Layer 3; only declared lower skills may be called. Execute once per completed domain step or final domain abort, including idea creation and refinement without any PR. The authorized higher-layer caller or top-level session schedules this retro after the domain skill returns; lower layers never call upwards. PR creation and CI wake-ups alone are technical events, not extra retros. Use the supplied completion ID to avoid duplicate retros and consider only evidence not already handled by earlier retros. The domain/retro request authorizes filing its evidenced findings within the user's scope; never recursively refine or deliver those new issues.
 
 Collect the deviations of all involved agents. Use [read-issue](../read-issue/SKILL.md) when inspecting existing retro issues and [create-issue](../create-issue/SKILL.md) for all new findings or duplicate comments. The sections below specify their required evidence and format.

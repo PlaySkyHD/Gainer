@@ -45,6 +45,17 @@ class IssueReaderTests(unittest.TestCase):
         self.assertEqual("Text", result["body"])
         self.assertIn("--paginate", api.call_args.args)
         self.assertNotIn("--slurp", api.call_args.args)
+        self.assertIsNone(result["status"])
+
+    def test_native_issue_status_is_preserved_separately_from_open_closed(self):
+        issue = dict(number=42, html_url="url", title="Issue", state="open", updated_at="now",
+                     status={"id": 4, "name": "In progress", "category": "started"},
+                     assignees=[{"login": "someone"}])
+        with patch.object(reader, "gh_json", side_effect=[issue, [[]]]):
+            result = reader.read_issue("42", "acme/demo")
+        self.assertEqual("open", result["state"])
+        self.assertEqual(issue["status"], result["status"])
+        self.assertEqual(["someone"], result["assignees"])
 
     def test_decodes_consecutive_pages_from_installed_gh_without_slurp(self):
         response = subprocess.CompletedProcess([], 0, stdout='[{"id": 1}]\n[{"id": 2}]\n')

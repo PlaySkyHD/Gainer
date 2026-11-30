@@ -6,6 +6,9 @@ Die tatsächlichen bestehenden Skills wurden auf aktuellem origin/main gefunden;
 
 ## Entscheidungen
 
+- Gemeinsamer Issue-Lifecycle statt Statuslogik je technischer Operation. set-issue-status, claim-issue und link-issue-relations liegen auf L1. Fachliche L2+-Aufrufer pflegen Backlog/Todo/In progress/In review/Done; lesende Helfer erhalten den Status. Delivery reserviert lokal, prüft fremde Assignees und aktive Läufe, weist sich selbst zu und verifiziert den Write. Dies ist keine atomare verteilte Sperre.
+- Explore läuft ausschließlich im vorgelagerten refinement, sein Kontext wird veröffentlicht. Delivery prüft gespeicherte Bereitschaft und offene native Voraussetzungen, beginnt keinen neuen Explorer. Folge-Issues werden duplikatfrei als begrenzte Refinement-Queue geführt, echte Teilaufgaben als Sub-Issues und Voraussetzungen als blocked_by verknüpft. L3 koordiniert wiederholte L2-Prüfungen ohne rekursive Geschwisteraufrufe; pro Issue eigene Abschlüsse/Retros. Refined und aktuell lieferbar sind getrennte Aussagen.
+
 - create-idea auf L2 erstellt über create-issue auf L1 ein GitHub-Issue mit Refinement-Empfehlung. refinement auf L3 klärt das Issue über refine-issue auf L2. Nach readiness folgt eine Empfehlung für Delivery in einer neuen Session, kein automatischer Start. Die Veröffentlichung des refineden Stands ist Voraussetzung der Übergabe.
 - run-with-retro auf L5 führt eigenständig beauftragte fachliche Skills und danach retro auf L3 aus. Untere Skills geben Abschlussdatensätze zurück; sie rufen keine gleichrangige oder höhere Retro auf. Bestehende höhere Delivery-Aufrufer schließen ihre fachlichen Phasen selbst ab. Stabile Abschluss-IDs verhindern doppelte Retros, technische Hilfsschritte werden nicht einzeln ausgewertet.
 - Flache Skill-Ordner für automatische Discovery behalten. metadata.layer und layers.json bestimmen Schicht und tatsächliche Abhängigkeiten. Jede Kante muss strikt absteigen; Schichten dürfen übersprungen werden.

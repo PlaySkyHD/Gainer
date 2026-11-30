@@ -21,10 +21,23 @@
       "layer": 1,
       "calls": []
     },
+    "claim-issue": {
+      "layer": 1,
+      "calls": []
+    },
+    "set-issue-status": {
+      "layer": 1,
+      "calls": []
+    },
+    "link-issue-relations": {
+      "layer": 1,
+      "calls": []
+    },
     "create-idea": {
       "layer": 2,
       "calls": [
-        "create-issue"
+        "create-issue",
+        "set-issue-status"
       ]
     },
     "refinement": {
@@ -33,7 +46,10 @@
         "read-issue",
         "create-idea",
         "refine-issue",
-        "graphify"
+        "graphify",
+        "openspec-explore",
+        "link-issue-relations",
+        "set-issue-status"
       ]
     },
     "deliver-issue": {
@@ -47,7 +63,9 @@
         "retro",
         "graphify",
         "improve-animations",
-        "implement-animation-plan"
+        "implement-animation-plan",
+        "claim-issue",
+        "set-issue-status"
       ]
     },
     "deliver-issues": {
@@ -80,7 +98,8 @@
         "gainer-review",
         "animate",
         "review-animations",
-        "code-review"
+        "code-review",
+        "set-issue-status"
       ]
     },
     "improve-animations": {
@@ -154,7 +173,8 @@
         "read-sonar-issues",
         "merge-pull-request",
         "review-animations",
-        "code-review"
+        "code-review",
+        "set-issue-status"
       ]
     },
     "prepare-worktree": {
@@ -171,14 +191,17 @@
         "read-issue",
         "create-issue",
         "audit-animations",
-        "apple-design"
+        "apple-design",
+        "link-issue-relations",
+        "set-issue-status"
       ]
     },
     "retro": {
       "layer": 3,
       "calls": [
         "read-issue",
-        "create-issue"
+        "create-issue",
+        "set-issue-status"
       ]
     },
     "review-animations": {
@@ -256,7 +279,8 @@
         "graphify",
         "audit-animations",
         "implement-animation-plan",
-        "code-review"
+        "code-review",
+        "set-issue-status"
       ]
     },
     "graphify": {
@@ -278,7 +302,8 @@
         "openspec-verify-change",
         "review-animations",
         "gainer-review",
-        "openspec-archive-change"
+        "openspec-archive-change",
+        "set-issue-status"
       ]
     },
     "code-review": {

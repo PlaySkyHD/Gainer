@@ -7,6 +7,12 @@ metadata:
 
 # Refinement
 
+Vor Scope-/Lösungsfestlegung intern [openspec-explore](../openspec-explore/SKILL.md) für Kontext aus bestehenden Specs, Repository und verwandten Issues verwenden. Explore untersucht, implementiert nicht und erzeugt keinen Delivery-Start. Relevante Erkenntnisse, Quellen, Entscheidungen und verbleibende Unsicherheit im Issue speichern; diese Evidenz an refine-issue und die spätere Delivery übergeben. So muss deliver-issue keinen Explorer erneut ausführen.
+
+Native Voraussetzungen und Parent/Sub-Issues über [link-issue-relations](../link-issue-relations/SKILL.md) mit belegter Richtung pflegen. Die durch refine-issue erkannten neuen Folge-Issues gehören zur Refinement-Arbeit: die einmal vereinbarte endliche Auswahl in einer Queue nachhalten, jedes enthaltene Issue mit demselben L2-Baustein einzeln refinen und speichern. Weitere neu entdeckte Zweige als Vorschlag zurückgeben, statt den Auftrag unbegrenzt zu erweitern. Ein explizit nur auf das Hauptissue beschränkter Auftrag hat Vorrang. Pro Issue eigene Bereitschaft, offene Fragen und Abschluss-ID samt vorgemerkter Retro; keine automatische Umsetzung.
+
+Nach Veröffentlichung jedes refineden Issues über [set-issue-status](../set-issue-status/SKILL.md) Todo setzen/verifizieren, sofern der Lifecycle diesen Übergang erlaubt. Bei offenen Voraussetzungen refined=true von deliverable=false trennen; keinen sofortigen Delivery-Start für das blockierte Issue empfehlen. Stattdessen Voraussetzung und passende Reihenfolge zeigen. Sub-Issues schließen den Parent weder fachlich noch technisch automatisch.
+
 Wenn für das Refinement Repository-Code untersucht wird, über [graphify](../graphify/SKILL.md) zuerst die konkrete Navigationsfrage bearbeiten. Nur Graphzustand/AST-Update und query/path/explain benötigen, keinen vollständigen Extraktionslauf. Die Bedingungen und Motion-Auswahl stehen in [specialist-routing.md](../specialist-routing.md); das gezielte Motion-Audit führt der darunterliegende refine-issue-Skill aus.
 
 Lies [die Architektur](../architecture.md), den [Modusvertrag](../batch-delivery.md) und den [fachlichen Abschlussvertrag](../domain-completion.md). Eingabe: Issue-Nummer/URL oder Beschreibung einer Idee, optional Repository und `--mode hybrid|agentic` (Standard hybrid). Ein Refinement-Auftrag umfasst Planung und Klärung; er startet keine Implementierung oder Delivery. Wird eine rohe Idee übergeben, umfasst dieser Einstieg zunächst deren Erfassung als GitHub-Issue.

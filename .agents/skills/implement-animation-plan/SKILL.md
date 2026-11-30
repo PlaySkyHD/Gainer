@@ -7,6 +7,8 @@ metadata:
 
 # Implement Animation Plan
 
+Bei Issue-Kontext vor tatsächlicher Umsetzung über [set-issue-status](../set-issue-status/SKILL.md) In progress setzen/verifizieren, vorhandenen Besitzbeleg verwenden und bei fremder laufender Arbeit stoppen. Ohne Issue kein künstliches Tracking-Issue erzeugen. Nach reiner Implementierung nicht Done setzen; [Issue-Lifecycle](../issue-lifecycle.md) gilt bis zum belegten Abschluss des gesamten Issues.
+
 Lies [die Architektur](../architecture.md), [den Modusvertrag](../batch-delivery.md) und [den fachlichen Abschlussvertrag](../domain-completion.md). Eingabe: ein ausgewählter Plan, zugehöriger Scope und Implementierungsauftrag, optional bereits vorbereiteter Worktree/Change. Ein Audit allein autorisiert diese Umsetzung nicht.
 
 Wird dieser Skill durch deliver-issue ausgewählt, den vorhandenen Issue-Worktree und Change weiterverwenden. Der Aufrufer legt den Archivierungsverantwortlichen fest: bei pr-delivery als Verantwortlichem keine Archivierung, kein Commit/PR und keinen neuen Worktree erzeugen; nur die Implementierung mit Prüfbelegen zurückgeben. Die konkrete Auswahl steht in [specialist-routing.md](../specialist-routing.md).

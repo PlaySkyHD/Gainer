@@ -7,6 +7,8 @@ metadata:
 
 # PR Delivery
 
+Native Statuspflege über [set-issue-status](../set-issue-status/SKILL.md) nach [Issue-Lifecycle](../issue-lifecycle.md): nach verknüpftem bereitem PR In review verifizieren/setzen, bei Draft In progress erhalten. Nach vollständigem Merge-/Akzeptanzbeleg Done und closed/completed verifizieren, bei fehlender automatischer Schließung gezielt setzen. Teil- oder Kind-PRs schließen kein unerfülltes Parent-Issue. Vor Writes fremde Zuständigkeit prüfen; bei Blockade/Warten keinen Erfolgsstatus setzen.
+
 Übernimm den Modus unverändert. Neue materielle Fragen in agentic als `blocked-needs-refinement` zurückgeben; in hybrid gezielt klären. Der Ablauf unten verwendet für seine Operationen diese Basis-Skills:
 
 - PR anlegen/wiederverwenden: [create-pull-request](../create-pull-request/SKILL.md).
