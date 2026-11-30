@@ -1,11 +1,15 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
+import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
+import 'package:gainer_mobile/ui/features/training/plan_entry_editor_sheet.dart';
+import 'package:gainer_mobile/ui/features/training/reorder_blocks_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
@@ -41,6 +45,20 @@ class _Haptics {
   }
 
   final events = <String>[];
+}
+
+/// Repository, dessen Speichern sich für Tests gezielt fehlschlagen lässt.
+class _FailingSaves extends TrainingLogRepository {
+  _FailingSaves(TrainingLogRepository base)
+    : super(store: base.store, catalog: base.catalog);
+
+  bool failing = false;
+
+  @override
+  Future<Workout> saveWorkout(Workout workout) async {
+    if (failing) throw StateError('Speicher nicht verfügbar.');
+    return super.saveWorkout(workout);
+  }
 }
 
 Finder _labelled(String label) => find.byWidgetPredicate(
@@ -82,10 +100,32 @@ void main() {
       return workout!.workoutId;
     }
 
+    /// Abgeschlossenes Training davor, damit die Sätze Vorwerte haben. Es
+    /// zählt nur, wenn mindestens ein Satz vollständig ist.
+    Future<void> seedPrevious(WidgetTester tester, List<LoggedSet> sets) async {
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Push alt',
+          start: DateTime.utc(2026, 10, 10, 8),
+          end: DateTime.utc(2026, 10, 10, 9),
+          blocks: [
+            WorkoutBlock(
+              workoutExerciseId: 'old',
+              sourceExerciseId: 'bench',
+              exerciseNameSnapshot: 'Bankdrücken',
+              exerciseTypeSnapshot: ExerciseKind.strength,
+              sets: sets,
+            ),
+          ],
+        ),
+      );
+    }
+
     Future<void> pump(
       WidgetTester tester,
       String id, {
       double textScale = 1,
+      TrainingLogRepository? repository,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -95,7 +135,7 @@ void main() {
         trainingTestApp(
           textScale: textScale,
           home: WorkoutScreen(
-            repository: harness.repository,
+            repository: repository ?? harness.repository,
             activeWorkout: activeWorkout,
             workoutId: id,
           ),
@@ -103,6 +143,82 @@ void main() {
       );
       await settle(tester);
     }
+
+    Iterable<String> announced(WidgetTester tester) =>
+        tester.takeAnnouncements().map((a) => a.message);
+
+    testWidgets('Vorwert, der den Satz vollständig macht, bestätigt einmal', (
+      tester,
+    ) async {
+      await seedPrevious(tester, const [
+        LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
+      ]);
+      final id = await seed(tester, const [LoggedSet(setId: 's1')]);
+      await pump(tester, id);
+      announced(tester);
+
+      await tester.tap(_labelled('Satz 1, Vorwert übernehmen'));
+      await settle(tester);
+
+      final messages = announced(tester).toList();
+      expect(messages, contains('Bankdrücken: Satz 1 erfasst'));
+      expect(messages, isNot(contains('Vorwert für Satz 1 übernommen')));
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('Vorwert ohne vollständigen Satz bestätigt die Übernahme', (
+      tester,
+    ) async {
+      await seedPrevious(tester, const [
+        LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
+        LoggedSet(setId: 'o2', weightKg: 60),
+      ]);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1', weightKg: 100, repetitions: 8),
+        LoggedSet(setId: 's2'),
+      ]);
+      await pump(tester, id);
+      announced(tester);
+
+      await tester.tap(_labelled('Satz 2, Vorwert übernehmen'));
+      await settle(tester);
+
+      expect(announced(tester), ['Vorwert für Satz 2 übernommen']);
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('fehlgeschlagenes Entfernen und Übernehmen bestätigt nicht', (
+      tester,
+    ) async {
+      await seedPrevious(tester, const [
+        LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
+        LoggedSet(setId: 'o2', weightKg: 60),
+      ]);
+      final repository = _FailingSaves(harness.repository);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1'),
+        LoggedSet(setId: 's2'),
+      ]);
+      await pump(tester, id, repository: repository);
+      repository.failing = true;
+      announced(tester);
+
+      await tester.tap(_labelled('Satz 2, Vorwert übernehmen'));
+      await settle(tester);
+      expect(
+        announced(tester),
+        isNot(contains('Vorwert für Satz 2 übernommen')),
+      );
+
+      // Satz 1 ist leer und wird ohne Rückfrage entfernt.
+      await tester.tap(_labelled('Satzmenü').first);
+      await settle(tester);
+      await tester.tap(find.text('Entfernen'));
+      await settle(tester);
+      expect(find.text('Satz 1 entfernt'), findsNothing);
+      expect(announced(tester), isNot(contains('Satz 1 entfernt')));
+      expect(find.textContaining('Speichern fehlgeschlagen'), findsOneWidget);
+    });
 
     testWidgets('Satzlabel ohne Vorwert ist nur Anzeige, Menüs haben 44 pt', (
       tester,
@@ -408,6 +524,116 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Schulter'), findsNothing);
       expect(result, isNull);
+    });
+  });
+
+  group('Rückfragen in Sheets', () {
+    Future<void> openWith(
+      WidgetTester tester,
+      Future<void> Function(BuildContext context) open,
+    ) async {
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => open(context),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Eintrag-Editor fragt nach, wenn nur die Notiz geändert ist', (
+      tester,
+    ) async {
+      PlanEntryEdit? result;
+      await openWith(tester, (context) async {
+        result = await showPlanEntryEditor(
+          context,
+          entry: const PlanEntry(entryId: 'e1', exerciseId: 'bench'),
+          exerciseName: 'Bankdrücken',
+        );
+      });
+      await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('Änderungen verwerfen?'), findsOneWidget);
+      await tester.tap(find.text('Weiter bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Langsam'), findsOneWidget);
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verwerfen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Langsam'), findsNothing);
+      expect(result, isNull);
+    });
+
+    testWidgets('Umordnen: Wischen fragt nach Änderungen nach', (tester) async {
+      List<String>? result = const ['unverändert'];
+      await openWith(tester, (context) async {
+        result = await showReorderItemsSheet(
+          context,
+          items: const [
+            (id: 'a', name: 'Bankdrücken'),
+            (id: 'b', name: 'Kniebeuge'),
+          ],
+          removalNote: 'wird entfernt.',
+          emptyNote: 'Leer.',
+        );
+      });
+      Future<void> swipeDown() async {
+        await tester.drag(find.text('Übungen anordnen'), const Offset(0, 500));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.byType(GainerDeleteMinusButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GainerStackedDialog<bool>),
+          matching: find.text('Entfernen'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bankdrücken'), findsNothing);
+
+      await swipeDown();
+      expect(find.text('Änderungen verwerfen?'), findsOneWidget);
+      await tester.tap(find.text('Weiter bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Übungen anordnen'), findsOneWidget);
+      expect(find.text('Kniebeuge'), findsOneWidget);
+
+      await swipeDown();
+      await tester.tap(find.text('Verwerfen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Übungen anordnen'), findsNothing);
+      expect(result, isNull);
+    });
+
+    testWidgets('Umordnen ohne Änderung schließt beim Wischen direkt', (
+      tester,
+    ) async {
+      await openWith(tester, (context) async {
+        await showReorderItemsSheet(
+          context,
+          items: const [(id: 'a', name: 'Bankdrücken')],
+          removalNote: 'wird entfernt.',
+          emptyNote: 'Leer.',
+        );
+      });
+      await tester.drag(find.text('Übungen anordnen'), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('Änderungen verwerfen?'), findsNothing);
+      expect(find.text('Übungen anordnen'), findsNothing);
     });
   });
 
