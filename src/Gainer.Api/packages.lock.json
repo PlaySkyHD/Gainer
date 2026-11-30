@@ -43,6 +43,15 @@
           "ModelContextProtocol": "[2.4.0]"
         }
       },
+      "ModelContextProtocol.Extensions.Skills": {
+        "type": "Direct",
+        "requested": "[2.4.0, )",
+        "resolved": "2.4.0",
+        "contentHash": "Oqvf6RpSGQNJmB8HoPzuv4k62DZ2nOtsMa9tm7NgpYX7I0hxaAUE/4TwBGLz2uiKITO3kuKYkR9ke1FcppBo4g==",
+        "dependencies": {
+          "ModelContextProtocol": "[2.4.0]"
+        }
+      },
       "SkiaSharp.NativeAssets.Linux.NoDependencies": {
         "type": "Direct",
         "requested": "[4.158.0, )",
