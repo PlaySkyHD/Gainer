@@ -153,6 +153,7 @@ class ApiExerciseCatalogProvider
               id: item.id,
               name: item.name,
               exerciseType: ExerciseKind.fromWireValue(item.exerciseType),
+              englishName: item.englishName,
               description: item.description,
               targetMuscle: item.targetMuscle,
               muscleGroup: item.muscleGroup,

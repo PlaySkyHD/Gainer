@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-public sealed class ExerciseCatalogSnapshotTests
+public sealed partial class ExerciseCatalogSnapshotTests
 {
     private static readonly Guid ButterflyMachineId = new("9f814341-7b1e-5432-8829-f614d124e1c9");
     private static readonly string[] ChestOnly = ["chest"];
@@ -52,12 +52,17 @@ public sealed class ExerciseCatalogSnapshotTests
         Assert.IsGreaterThan(1_000, entries.Count);
         Assert.HasCount(entries.Count, entries.Select(item => item.Name.ToUpperInvariant()).Distinct());
         // Stretching, mobility and pure cardio are not part of the strength catalog.
-        Assert.IsFalse(entries.Any(item => item.Name.Contains("dehnung", StringComparison.OrdinalIgnoreCase) &&
-            !item.Name.StartsWith("Ausfallschritte", StringComparison.Ordinal)));
-        Assert.IsFalse(entries.Any(item => item.Id == DatasetId("0685")));
+        Assert.DoesNotContain(
+            item => item.Name.Contains("dehnung", StringComparison.OrdinalIgnoreCase) &&
+                !item.Name.StartsWith("Ausfallschritte", StringComparison.Ordinal),
+            entries);
+        Assert.DoesNotContain(item => item.Id == DatasetId("0685"), entries);
         // No near-duplicates: same equipment and the same words apart from punctuation, equipment and "Variante N".
         Assert.HasCount(entries.Count, entries.Select(item => (NameWords(item.Name), item.Equipment)).Distinct());
         Assert.IsTrue(entries.All(item => !string.IsNullOrWhiteSpace(item.Description) && !string.IsNullOrWhiteSpace(item.Equipment)));
+        // Every catalog entry has an English name for search, e.g. "squats" finds the barbell squat.
+        Assert.IsTrue(entries.All(item => !string.IsNullOrWhiteSpace(item.EnglishName)));
+        Assert.AreEqual("Barbell Back Squat", entries.Single(item => item.Name == "Kniebeugen (Langhantel)").EnglishName);
 
         // Existing base exercises keep their ID and name.
         ExerciseCatalogEntry butterfly = entries.Single(item => item.Id == ButterflyMachineId);
@@ -66,23 +71,27 @@ public sealed class ExerciseCatalogSnapshotTests
 
         // Dataset IDs are UUIDv5 in the URL namespace. "0025" (barbell bench press) and "0334" (dumbbell lateral raise)
         // were merged into the existing entries.
-        Assert.IsFalse(entries.Any(item => item.Id == DatasetId("0025")));
-        Assert.IsFalse(entries.Any(item => item.Id == DatasetId("0334")));
+        Assert.DoesNotContain(item => item.Id == DatasetId("0025"), entries);
+        Assert.DoesNotContain(item => item.Id == DatasetId("0334"), entries);
         Assert.AreEqual(new Guid("1393f790-a84e-5884-9e40-8f0149a21848"), DatasetId("0396"));
         ExerciseCatalogEntry lateralRaise = entries.Single(item => item.Id == DatasetId("0396"));
         Assert.AreEqual("Seitheben sitzend (Kurzhantel)", lateralRaise.Name);
         Assert.AreEqual("sideDelts", lateralRaise.PrimaryMuscles[0]);
         Assert.AreEqual("Kurzhantel", lateralRaise.Equipment);
+        Assert.AreEqual("Dumbbell Seated Lateral Raise", lateralRaise.EnglishName);
     }
 
     private static string NameWords(string name)
     {
-        string folded = Regex.Replace(
-            name.ToLowerInvariant(),
-            "variante \\d+|kabelzug|kabel|kurzhantel|langhantel|maschine|sz-stange",
-            " ");
-        return string.Join(' ', Regex.Split(folded, "[^a-zäöüß0-9]+").Where(word => word.Length > 0).Order(StringComparer.Ordinal));
+        string folded = EquipmentAndVariant().Replace(name.ToLowerInvariant(), " ");
+        return string.Join(' ', NonWord().Split(folded).Where(word => word.Length > 0).Order(StringComparer.Ordinal));
     }
+
+    [GeneratedRegex("variante \\d+|kabelzug|kabel|kurzhantel|langhantel|maschine|sz-stange")]
+    private static partial Regex EquipmentAndVariant();
+
+    [GeneratedRegex("[^a-zäöüß0-9]+")]
+    private static partial Regex NonWord();
 
     private static Guid DatasetId(string datasetId)
     {

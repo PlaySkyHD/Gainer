@@ -20,10 +20,11 @@ Keine.
 
 ### Modified Capabilities
 
+- `ai-connector`: englische Übungssuche mit englischem Namen in der Antwort.
 - `exercise-catalog`: Anforderung „Deutscher Basiskatalog“ um die Übernahme aus dem Dataset ergänzt.
 
 ## Impact
 
 Geändert: `exercise-catalog.v3.json`, `EXERCISE-CATALOG-NOTICE.md`, neue Migration und Modell-Snapshot, `ExerciseCatalogSnapshotTests`; `ExerciseCatalogSyncPersistenceTests` und `ConnectorFlowTests` suchen gezielt nach ihren Testübungen, weil der Katalog jetzt 1.176 Einträge hat. Eigene Übungen stehen in der Katalogsuche (auch MCP `search_exercises`) und bei gleicher Punktzahl in den Alternativen vor Katalogübungen, sonst verdrängt der große Katalog sie. Die App liest den Katalog neu, wenn er sich zwischen zwei Seiten ändert (bis zu drei Versuche). Bei der Namensauflösung (`ExerciseNameResolver`) gewinnt die eigene Übung, wenn sie exakt so heißt wie eine Katalogübung; mehrdeutige Kandidaten nennen eigene Übungen zuerst. Geändert dafür: `ExerciseCatalogQueries`, `ExerciseAlternatives.Rank`, `ExerciseNameResolver`, `exercise_alternatives.dart`, `contracts/fixtures/exercise-alternatives.json`, `api_exercise_catalog_provider.dart`.
 
-Kein neuer Endpunkt, keine Änderung an Sync-Protokoll oder OpenAPI-Vertrag. Die App lädt den Katalog wie bisher seitenweise (100 je Seite) und übernimmt ihn beim nächsten Laden.
+Jede Basisübung erhält zusätzlich `englishName`. App, API und MCP suchen wortweise in beiden Namen und akzeptieren ein optionales Plural-s. Das optionale Antwortfeld erweitert den OpenAPI-Vertrag; es gibt keinen neuen Endpunkt und keine Änderung am Sync-Protokoll. Die App lädt den Katalog wie bisher seitenweise (100 je Seite) und übernimmt ihn beim nächsten Laden.

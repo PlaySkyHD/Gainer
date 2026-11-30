@@ -101,13 +101,12 @@ class ExerciseLibraryViewModel extends ChangeNotifier {
   /// Übungen nach Suche, Region, Archiv- und Muskel-Schalter gefiltert, jede
   /// einmal. Die Suche läuft über alle Regionen, wenn keine gewählt ist.
   List<CatalogExercise> get visibleExercises {
-    final needle = foldCatalogSearch(query.trim());
+    final needle = query.trim();
     final selected = region;
     return [
       for (final exercise in _switchedExercises)
         if ((selected == null || _regions.contains(selected, exercise)) &&
-            (needle.isEmpty ||
-                foldCatalogSearch(exercise.name).contains(needle)))
+            (needle.isEmpty || matchesCatalogSearch(exercise, needle)))
           exercise,
     ];
   }

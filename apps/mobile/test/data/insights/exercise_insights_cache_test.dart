@@ -151,12 +151,15 @@ void main() {
       final api = _CatalogApi();
       clients.add(api);
       final provider = ApiExerciseCatalogProvider(api, store: store);
-      expect((await provider.loadBaseCatalog()).exercises.single.name, 'Squat');
+      final fresh = (await provider.loadBaseCatalog()).exercises.single;
+      expect(fresh.name, 'Squat');
+      expect(fresh.englishName, 'Barbell Squat');
       expect(provider.lastLoadWasStale, isFalse);
       api.fail = true;
       final offline = ApiExerciseCatalogProvider(api, store: store);
       final cached = await offline.loadBaseCatalog();
       expect(cached.exercises.single.id, _exerciseA);
+      expect(cached.exercises.single.englishName, 'Barbell Squat');
       expect(offline.lastLoadWasStale, isTrue);
       expect(offline.lastLoadedAtUtc, isNotNull);
       await closeDatabase(database);
@@ -329,6 +332,7 @@ class _CatalogApi extends ApiClient {
         ApiExerciseCatalogItem(
           id: _exerciseA,
           name: 'Squat',
+          englishName: 'Barbell Squat',
           isCustom: false,
           version: 2,
           exerciseType: 'strength',

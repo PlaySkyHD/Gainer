@@ -51,6 +51,7 @@ class ApiExerciseCatalogItem {
     required this.isCustom,
     required this.version,
     required this.exerciseType,
+    this.englishName,
     this.description,
     this.targetMuscle,
     this.muscleGroup,
@@ -65,6 +66,7 @@ class ApiExerciseCatalogItem {
 
   final String id;
   final String name;
+  final String? englishName;
   final String? description;
   final String? targetMuscle;
   final String? muscleGroup;
@@ -83,6 +85,7 @@ class ApiExerciseCatalogItem {
       ApiExerciseCatalogItem(
         id: _requiredString(json, 'id'),
         name: _requiredString(json, 'name'),
+        englishName: json['englishName'] as String?,
         description: json['description'] as String?,
         targetMuscle: json['targetMuscle'] as String?,
         muscleGroup: json['muscleGroup'] as String?,

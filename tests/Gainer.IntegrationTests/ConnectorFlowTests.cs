@@ -587,6 +587,14 @@ public sealed partial class ConnectorFlowTests
             Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
         }
 
+        // English words find catalog exercises, and the result carries the English name.
+        using (JsonDocument squats = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "barbell back squats" }))
+        {
+            JsonElement squat = squats.RootElement.GetProperty("exercises").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Kniebeugen (Langhantel)");
+            Assert.AreEqual("Barbell Back Squat", squat.GetProperty("englishName").GetString());
+        }
+
         using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Drücken" }))
         {
             Assert.DoesNotContain(own.PressExerciseId, legs.RootElement.GetProperty("exercises").EnumerateArray()

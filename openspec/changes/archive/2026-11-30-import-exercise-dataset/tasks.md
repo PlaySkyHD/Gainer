@@ -13,3 +13,9 @@
 ## 3. Spec
 
 - [x] 3.1 `openspec validate import-exercise-dataset --strict`, nach dem Archivieren `openspec validate --specs --strict` grün.
+
+## 4. Englische Namen und Sonar
+
+- [x] 4.1 Allen 1.176 Basisübungen `englishName` geben, Modell, Migration, API, MCP und App-Cache erweitern. Prüfung: Snapshot- und Cache-Tests.
+- [x] 4.2 Wortsuche in deutschen und englischen Namen mit optionalem Plural-s in App, API und MCP. Prüfung: Suchtests, zwei Nutzer in PostgreSQL und MCP-Connector-Test.
+- [x] 4.3 Sonar-Hinweise im Snapshot-Test durch passende Assertions und generierte Regex beheben. Prüfung: Build und Sonar-Analyse in CI.
