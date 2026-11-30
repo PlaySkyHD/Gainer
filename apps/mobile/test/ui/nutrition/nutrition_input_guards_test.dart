@@ -731,8 +731,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fotomediathek'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Einmalig hochladen'));
-      await tester.pumpAndSettle();
 
       Finder field(String label) => find.descendant(
         of: find.widgetWithText(GainerTextFieldRow, label),

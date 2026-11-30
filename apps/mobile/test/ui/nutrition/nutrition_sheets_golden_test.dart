@@ -20,7 +20,12 @@ void main() {
     (name: 'dark', brightness: Brightness.dark),
   ]) {
     testWidgets('add food sheet ${variant.name}', (tester) async {
-      final harness = await _pump(tester, variant.brightness);
+      // Mit Online-Anbindung, sonst sind Barcode und KI gesperrt.
+      final harness = await _pump(
+        tester,
+        variant.brightness,
+        online: _UnusedOnline(),
+      );
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
       await expectLater(
@@ -31,7 +36,12 @@ void main() {
     }, tags: ['golden']);
 
     testWidgets('add several sheet ${variant.name}', (tester) async {
-      final harness = await _pump(tester, variant.brightness);
+      // Mit Online-Anbindung, sonst sind Barcode und KI gesperrt.
+      final harness = await _pump(
+        tester,
+        variant.brightness,
+        online: _UnusedOnline(),
+      );
       await tester.longPress(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mehrere hinzufügen'));
