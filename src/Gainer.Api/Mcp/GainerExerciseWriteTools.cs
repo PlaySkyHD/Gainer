@@ -263,17 +263,7 @@ public sealed class GainerExerciseWriteTools(
         Muscles(arguments.PrimaryMuscles, existing?.PrimaryMuscles),
         Muscles(arguments.SecondaryMuscles, existing?.SecondaryMuscles));
 
-    private static string Type(string type) =>
-        ExerciseTypes.TryParse(type.Trim(), out ExerciseType parsed)
-            ? ExerciseTypes.ToStorageValue(parsed)
-            : throw new McpException("type must be Strength, BodyweightLoaded, BodyweightOnly or Assisted.");
-
-    /// <summary>Muscle keys in their canonical spelling; unknown keys stay and the handler rejects them.</summary>
-    private static IReadOnlyList<string> Muscles(IReadOnlyList<string>? argument, IReadOnlyList<string>? current) =>
-        argument is null
-            ? current ?? []
-            : argument.Select(key => MuscleKeys.Canonical(key?.Trim()) ?? key?.Trim() ?? string.Empty).ToArray();
-
+    /// <summary>The stored values of an exercise.</summary>
     private static CustomExerciseValues Values(ExerciseCatalogItem item) => new(
         item.Name,
         ExerciseTypes.ToStorageValue(item.ExerciseType),
@@ -286,6 +276,17 @@ public sealed class GainerExerciseWriteTools(
         item.WeightFactor,
         item.PrimaryMuscles,
         item.SecondaryMuscles);
+
+    private static string Type(string type) =>
+        ExerciseTypes.TryParse(type.Trim(), out ExerciseType parsed)
+            ? ExerciseTypes.ToStorageValue(parsed)
+            : throw new McpException("type must be Strength, BodyweightLoaded, BodyweightOnly or Assisted.");
+
+    /// <summary>Muscle keys in their canonical spelling; unknown keys stay and the handler rejects them.</summary>
+    private static IReadOnlyList<string> Muscles(IReadOnlyList<string>? argument, IReadOnlyList<string>? current) =>
+        argument is null
+            ? current ?? []
+            : argument.Select(key => MuscleKeys.Canonical(key?.Trim()) ?? key?.Trim() ?? string.Empty).ToArray();
 
     /// <summary>Everything of an exercise that is saved: the binding of a confirmation and the unchanged check.</summary>
     private static string Describe(CustomExerciseValues values) => string.Join('|',

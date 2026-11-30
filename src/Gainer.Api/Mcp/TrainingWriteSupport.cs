@@ -165,8 +165,15 @@ internal static class TrainingWrites
     public static string Invariant(decimal? value) => value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
     /// <summary>Optional text argument: null keeps the current value, an empty or blank string clears it.</summary>
-    public static string? Text(string? argument, string? current) =>
-        argument is null ? current : (string.IsNullOrWhiteSpace(argument) ? null : argument.Trim());
+    public static string? Text(string? argument, string? current)
+    {
+        if (argument is null)
+        {
+            return current;
+        }
+
+        return string.IsNullOrWhiteSpace(argument) ? null : argument.Trim();
+    }
 }
 
 /// <summary>
