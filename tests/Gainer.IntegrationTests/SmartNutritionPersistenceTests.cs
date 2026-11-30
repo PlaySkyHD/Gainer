@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Mutations;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
@@ -93,6 +94,106 @@ public sealed class SmartNutritionPersistenceTests
                 .GetEffectiveNutritionTargetAsync(new DateOnly(2026, 8, 15), TestContext.CancellationToken))?.Kilocalories);
         }
     }
+
+    [TestMethod]
+    public async Task CalculatedPredecessorEndsUnchangedWhileItsMetadataStaysImmutable()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        Guid scheduleId = Guid.NewGuid();
+        Guid goalId = Guid.NewGuid();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 20, 12, 0, 0, TimeSpan.Zero));
+        // About 8100 bytes as compact JSON with keys out of jsonb order. jsonb adds a space after every colon and
+        // comma and sorts the keys, so a text comparison or a raw size check would fail after the round trip.
+        string entries = string.Join(',', Enumerable.Range(100, 900).Reverse().Select(index => $"\"k{index}\":1"));
+        JsonElement derivation = JsonSerializer.Deserialize<JsonElement>($$"""{{{entries}}}""");
+        NutritionTargetVersionDraft august = CalculatedTarget(new DateOnly(2026, 8, 1), goalId, derivation);
+        NutritionTargetVersionDraft september = Target(new DateOnly(2026, 9, 1), 2700m);
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            var handler = new NutritionTargetScheduleMutationHandler(context, new TestUserContext(firstUser), time);
+            await handler.SaveAsync(SaveTargets(scheduleId, 0, august), TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            NutritionTargetVersionDraft stored = (await new SmartNutritionQueries(context)
+                .GetNutritionTargetScheduleAsync(TestContext.CancellationToken) ?? throw new AssertFailedException()).Versions.Single();
+            Assert.AreEqual(NutritionTargetOrigin.Calculated, stored.Origin);
+            Assert.IsTrue(JsonElement.DeepEquals(derivation, stored.Derivation!.Value));
+
+            var handler = new NutritionTargetScheduleMutationHandler(context, new TestUserContext(firstUser), time);
+            NutritionTargetScheduleSnapshot ended = await handler.SaveAsync(
+                SaveTargets(scheduleId, 1, august with { EffectiveUntil = new DateOnly(2026, 8, 31) }, september),
+                TestContext.CancellationToken);
+            Assert.AreEqual(2, ended.Version);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            var handler = new NutritionTargetScheduleMutationHandler(context, new TestUserContext(firstUser), time);
+            NutritionTargetVersionDraft closed = august with { EffectiveUntil = new DateOnly(2026, 8, 31) };
+            JsonElement otherDerivation = JsonSerializer.Deserialize<JsonElement>("""{"algorithmVersion":"kcal-calc-v1","inputs":{},"results":{"tdeeKcal":2600}}""");
+            foreach (NutritionTargetVersionDraft changed in new[] { closed with { Derivation = otherDerivation }, closed with { BodyGoalId = Guid.NewGuid() } })
+            {
+                await Assert.ThrowsAsync<NutritionTargetScheduleConflictException>(() =>
+                    handler.SaveAsync(SaveTargets(scheduleId, 2, changed, september), TestContext.CancellationToken));
+            }
+
+            NutritionTargetVersionDraft stored = (await new SmartNutritionQueries(context)
+                .GetEffectiveNutritionTargetAsync(new DateOnly(2026, 8, 15), TestContext.CancellationToken))!;
+            Assert.AreEqual(new DateOnly(2026, 8, 31), stored.EffectiveUntil);
+            Assert.AreEqual(NutritionTargetOrigin.Calculated, stored.Origin);
+            Assert.AreEqual(goalId, stored.BodyGoalId);
+            Assert.IsTrue(JsonElement.DeepEquals(derivation, stored.Derivation!.Value));
+        }
+
+        await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
+        {
+            Assert.IsNull(await new SmartNutritionQueries(foreign).GetNutritionTargetScheduleAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
+    public async Task DatabaseRejectsVersionsThatBreakTheOriginRules()
+    {
+        (string connectionString, Guid firstUser, _) = await CreateDatabaseAsync();
+        (NutritionTargetOrigin Origin, string? AlgorithmVersion, string? Derivation, string Constraint)[] invalid =
+        [
+            (NutritionTargetOrigin.Manual, null, """{"results":{}}""", "CK_nutrition_target_versions_manual_metadata"),
+            (NutritionTargetOrigin.Calculated, "kcal-calc-v1", null, "CK_nutrition_target_versions_calculated_metadata"),
+            (NutritionTargetOrigin.Calculated, "kcal-calc-v1", "[1]", "CK_nutrition_target_versions_calculated_metadata"),
+        ];
+        foreach ((NutritionTargetOrigin origin, string? algorithmVersion, string? derivation, string constraint) in invalid)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+            var schedule = new NutritionTargetSchedule { Id = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow, Version = 1 };
+            schedule.Versions.Add(StoredVersion(schedule.Id, origin, algorithmVersion, derivation));
+            context.NutritionTargetSchedules.Add(schedule);
+
+            DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+            Assert.Contains(constraint, error.InnerException!.Message, derivation ?? "null");
+        }
+    }
+
+    private static NutritionTargetVersion StoredVersion(
+        Guid scheduleId, NutritionTargetOrigin origin, string? algorithmVersion, string? derivation) => new()
+        {
+            Id = Guid.NewGuid(),
+            NutritionTargetScheduleId = scheduleId,
+            EffectiveFrom = new DateOnly(2026, 8, 1),
+            Name = "Ziel",
+            Category = NutritionGoalCategory.Custom,
+            InputMode = NutritionTargetInputMode.Grams,
+            Kilocalories = 2500m,
+            ProteinGrams = 180m,
+            CarbohydrateGrams = 260m,
+            FatGrams = 80m,
+            Origin = origin,
+            AlgorithmVersion = algorithmVersion,
+            Reason = algorithmVersion is null ? null : "Erhaltung",
+            Derivation = derivation,
+        };
 
     [TestMethod]
     public async Task TargetScheduleSupportsPercentagePhaseBoundariesGapsAndFutureEditing()
@@ -282,6 +383,13 @@ public sealed class SmartNutritionPersistenceTests
 
     private static NutritionTargetVersionDraft Target(DateOnly effectiveFrom, decimal kcal) =>
         NutritionTargetVersionDraft.Create(Guid.NewGuid(), effectiveFrom, new NutritionMacroTargets(kcal, 180m, 260m, 80m));
+
+    private static NutritionTargetVersionDraft CalculatedTarget(DateOnly effectiveFrom, Guid goalId, JsonElement derivation) =>
+        NutritionTargetVersionDraft.CreateInGrams(
+            new NutritionTargetPhase(Guid.NewGuid(), "Berechnet", NutritionGoalCategory.Cut, effectiveFrom),
+            new NutritionMacroTargets(2100m, 170m, 220m, 65m),
+            new NutritionTargetOptions(
+                NutritionTargetOrigin.Calculated, "kcal-calc-v1", "500 kcal unter dem Bedarf", BodyGoalId: goalId, Derivation: derivation));
 
     private static SaveNutritionTargetScheduleMutation SaveTargets(
         Guid id, long version, params NutritionTargetVersionDraft[] targets) =>

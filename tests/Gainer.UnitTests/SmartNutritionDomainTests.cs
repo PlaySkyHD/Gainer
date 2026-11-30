@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Gainer.Core.Nutrition;
 
 namespace Gainer.UnitTests;
@@ -6,6 +8,14 @@ namespace Gainer.UnitTests;
 public sealed class SmartNutritionDomainTests
 {
     private static readonly string[] ExpectedPortionErrorFields = ["Name", "StandardPortion"];
+
+    // Sorted ordinally, because the tests compare the sorted error keys.
+    private static readonly string[] CalculationMetadataFields = ["AlgorithmVersion", "BodyGoalId", "Derivation", "Reason"];
+    private static readonly string[] CalculationTextFields = ["AlgorithmVersion", "Reason"];
+    private static readonly JsonSerializerOptions CompactRelaxedJson =
+        new() { WriteIndented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions IndentedRelaxedJson =
+        new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     [TestMethod]
     public void ReusableMealDraftNormalizesAndOrdersComponents()
@@ -172,15 +182,165 @@ public sealed class SmartNutritionDomainTests
     }
 
     [TestMethod]
-    public void TargetVersionsRejectAutomatedOriginsAndMetadata()
+    public void CalculatedTargetsKeepTheirMetadata()
     {
-        NutritionValidationException automated = Assert.Throws<NutritionValidationException>(() =>
-            NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 260m, 80m), new NutritionTargetOptions((NutritionTargetOrigin)2, "policy-v1", "Automated suggestion")));
+        Guid goalId = Guid.NewGuid();
+        NutritionTargetVersionDraft calculated = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, " kcal-calc-v1 ", " Defizit für Ziel Diät ", BodyGoalId: goalId, Derivation: Derivation()));
 
-        Assert.IsTrue(automated.Errors.ContainsKey("Origin"));
-        Assert.IsTrue(automated.Errors.ContainsKey("AlgorithmVersion"));
-        Assert.IsTrue(automated.Errors.ContainsKey("Reason"));
+        Assert.AreEqual(NutritionTargetOrigin.Calculated, calculated.Origin);
+        Assert.AreEqual("kcal-calc-v1", calculated.AlgorithmVersion);
+        Assert.AreEqual("Defizit für Ziel Diät", calculated.Reason);
+        Assert.AreEqual(goalId, calculated.BodyGoalId);
+        Assert.IsTrue(JsonElement.DeepEquals(Derivation(), calculated.Derivation!.Value));
+
+        NutritionTargetVersionDraft withoutGoal = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, "kcal-calc-v1", "Erhaltung", Derivation: Derivation()));
+        Assert.IsNull(withoutGoal.BodyGoalId);
     }
+
+    [TestMethod]
+    public void CalculatedTargetsRequireAlgorithmVersionReasonAndDerivation()
+    {
+        NutritionValidationException missing = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(NutritionTargetOrigin.Calculated, " ", null, BodyGoalId: Guid.Empty)));
+        Assert.AreSequenceEqual(CalculationMetadataFields, SortedKeys(missing));
+
+        NutritionValidationException tooLong = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(
+                NutritionTargetOrigin.Calculated, new string('v', 81), new string('r', 501), Derivation: Derivation())));
+        Assert.AreSequenceEqual(CalculationTextFields, SortedKeys(tooLong));
+
+        NutritionTargetVersionDraft longest = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, new string('v', 80), new string('r', 500), Derivation: Derivation()));
+        Assert.AreEqual(500, longest.Reason!.Length);
+    }
+
+    [TestMethod]
+    public void ManualTargetsRejectCalculationMetadata()
+    {
+        NutritionValidationException manual = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(
+                NutritionTargetOrigin.Manual, "kcal-calc-v1", "Begründung", BodyGoalId: Guid.NewGuid(), Derivation: Derivation())));
+        Assert.AreSequenceEqual(CalculationMetadataFields, SortedKeys(manual));
+
+        NutritionValidationException unknown = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions((NutritionTargetOrigin)99)));
+        Assert.IsTrue(unknown.Errors.ContainsKey("Origin"));
+
+        NutritionTargetVersionDraft plain = CreateTarget(new NutritionTargetOptions());
+        Assert.IsNull(plain.BodyGoalId);
+        Assert.IsNull(plain.Derivation);
+    }
+
+    [TestMethod]
+    public void DerivationMustBeAnObjectOfAtMostEightKilobytesAsCompactJson()
+    {
+        foreach (string json in new[] { "[1,2]", "\"Text\"", "2587" })
+        {
+            NutritionValidationException notObject = Assert.Throws<NutritionValidationException>(() =>
+                CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(json))));
+            Assert.IsTrue(notObject.Errors.ContainsKey("Derivation"), json);
+        }
+
+        // {"x":"…"} has 8 bytes around the text; whitespace in the raw text does not count.
+        Assert.IsNotNull(CreateTarget(Calculated(Text(new string('a', 8184), indented: true))).Derivation);
+        Assert.Throws<NutritionValidationException>(() => CreateTarget(Calculated(Text(new string('a', 8185), indented: false))));
+
+        // Umlauts count with their two UTF-8 bytes, not as escaped ä.
+        Assert.IsNotNull(CreateTarget(Calculated(Text(new string('ä', 4092), indented: false))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(Text(new string('ä', 4093), indented: false))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
+    /// <summary>
+    /// The same limits as in the app, which counts utf8.encode(jsonEncode(derivation)); see nutrition_test.dart.
+    /// {"x":"…"} has 8 bytes around the text, so the text may take 8184 bytes.
+    /// </summary>
+    [TestMethod]
+    [DataRow("\U0001F600", 2046, DisplayName = "Emoji: 4 bytes")]
+    [DataRow("ä", 4092, DisplayName = "Umlaut: 2 bytes")]
+    [DataRow("\x2028", 2728, DisplayName = "Line separator: 3 bytes")]
+    [DataRow("\x00a0", 4092, DisplayName = "No-break space: 2 bytes")]
+    [DataRow("\u007f", 8184, DisplayName = "Delete: 1 byte")]
+    [DataRow("\"", 4092, DisplayName = "Quote: 2 bytes")]
+    [DataRow("\\", 4092, DisplayName = "Backslash: 2 bytes")]
+    [DataRow("\b", 4092, DisplayName = "Backspace: 2 bytes")]
+    [DataRow("\t", 4092, DisplayName = "Tab: 2 bytes")]
+    [DataRow("\n", 4092, DisplayName = "Line feed: 2 bytes")]
+    [DataRow("\f", 4092, DisplayName = "Form feed: 2 bytes")]
+    [DataRow("\r", 4092, DisplayName = "Carriage return: 2 bytes")]
+    [DataRow("\u0001", 1364, DisplayName = "Other control character: 6 bytes")]
+    public void DerivationSizeCountsCharactersLikeDartsJsonEncode(string unit, int fitting)
+    {
+        string text = string.Concat(Enumerable.Repeat(unit, fitting));
+
+        Assert.IsNotNull(CreateTarget(Calculated(JsonSerializer.SerializeToElement(new { x = text }))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(JsonSerializer.SerializeToElement(new { x = text + unit }))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
+    [TestMethod]
+    public void DerivationSizeCountsKeysStructureAndTheRawTextOfNumbers()
+    {
+        // Escaped and literal spelling of the same emoji count the same: the unescaped value counts.
+        // Built from parts, so the source cannot silently turn into the literal character.
+        const string escapedEmoji = @"\" + "uD83D" + @"\" + "uDE00";
+        AssertDerivationLimit(filler => $$"""{"x":"{{string.Concat(Enumerable.Repeat(escapedEmoji, 2045))}}{{filler}}"}""", 4);
+
+        // Nesting, separators and literals: 35 bytes around the filler, whitespace does not count.
+        AssertDerivationLimit(filler => $$"""{ "a" : [ 1 , true , false , null , {} ] , "x" : "{{filler}}" }""", 8157);
+
+        // A number counts with the text the client sent.
+        AssertDerivationLimit(filler => $$"""{"n":1e-7,"x":"{{filler}}"}""", 8175);
+        AssertDerivationLimit(filler => $$"""{"n":0.0000001,"x":"{{filler}}"}""", 8170);
+
+        // Keys count like strings: {"😀…":1} has 6 bytes around the key.
+        AssertDerivationLimit(filler => $$"""{"{{string.Concat(Enumerable.Repeat("\U0001F600", 2046))}}{{filler}}":1}""", 2);
+    }
+
+    [TestMethod]
+    public void RestoreAcceptsAStoredDerivationThatIsLargerThanTheWriteLimit()
+    {
+        // jsonb rewrites 1e-7 as 0.0000001, so a derivation that fitted when it was written can come back larger.
+        JsonElement reformatted = JsonSerializer.Deserialize<JsonElement>($$"""{"n":0.0000001,"x":"{{new string('a', 8175)}}"}""");
+
+        NutritionTargetVersionDraft restored = NutritionTargetVersionDraft.Restore(
+            new NutritionTargetPhase(Guid.NewGuid(), "Berechnet", NutritionGoalCategory.Cut, new DateOnly(2026, 8, 1)),
+            NutritionTargetInputMode.Grams,
+            new NutritionMacroTargets(2500m, 180m, 260m, 80m),
+            Calculated(reformatted));
+
+        Assert.IsTrue(JsonElement.DeepEquals(reformatted, restored.Derivation!.Value));
+    }
+
+    private static void AssertDerivationLimit(Func<string, string> json, int fillerLength)
+    {
+        string fitting = json(new string('a', fillerLength));
+        Assert.IsNotNull(CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(fitting))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(json(new string('a', fillerLength + 1))))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
+    private static NutritionTargetVersionDraft CreateTarget(NutritionTargetOptions options) =>
+        NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 260m, 80m), options);
+
+    private static NutritionTargetOptions Calculated(JsonElement derivation) =>
+        new(NutritionTargetOrigin.Calculated, "kcal-calc-v1", "Erhaltung", Derivation: derivation);
+
+    private static JsonElement Derivation() => JsonSerializer.Deserialize<JsonElement>(
+        """{"algorithmVersion":"kcal-calc-v1","inputs":{},"results":{"tdeeKcal":2587}}""");
+
+    private static JsonElement Text(string value, bool indented) =>
+        JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(
+            new { x = value },
+            indented ? IndentedRelaxedJson : CompactRelaxedJson));
+
+    private static string[] SortedKeys(NutritionValidationException exception) =>
+        [.. exception.Errors.Keys.Order(StringComparer.Ordinal)];
 
     [TestMethod]
     public void TargetScheduleRejectsDuplicateEffectiveDatesAndOutOfRangeValues()

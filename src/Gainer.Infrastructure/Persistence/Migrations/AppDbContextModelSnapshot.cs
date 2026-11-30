@@ -660,6 +660,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<Guid?>("BodyGoalId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("CarbohydrateGrams")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
@@ -674,6 +677,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
                         .HasDefaultValue("Custom");
+
+                    b.Property<string>("Derivation")
+                        .HasColumnType("jsonb");
 
                     b.Property<DateOnly>("EffectiveFrom")
                         .HasColumnType("date");
@@ -777,6 +783,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("nutrition_target_versions", "tracking", t =>
                         {
+                            t.HasCheckConstraint("CK_nutrition_target_versions_calculated_metadata", "\"Origin\" <> 'Calculated' OR (\"AlgorithmVersion\" IS NOT NULL AND \"Reason\" IS NOT NULL AND \"Derivation\" IS NOT NULL AND jsonb_typeof(\"Derivation\") = 'object')");
+
                             t.HasCheckConstraint("CK_nutrition_target_versions_category", "\"Category\" IN ('Custom', 'Cut', 'Maintenance', 'Bulk')");
 
                             t.HasCheckConstraint("CK_nutrition_target_versions_dates", "\"EffectiveUntil\" IS NULL OR \"EffectiveUntil\" >= \"EffectiveFrom\"");
@@ -789,9 +797,11 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_nutrition_target_versions_macros", "\"ProteinGrams\" > 0 AND \"ProteinGrams\" <= 2000 AND \"CarbohydrateGrams\" > 0 AND \"CarbohydrateGrams\" <= 2000 AND \"FatGrams\" > 0 AND \"FatGrams\" <= 2000");
 
+                            t.HasCheckConstraint("CK_nutrition_target_versions_manual_metadata", "\"Origin\" <> 'Manual' OR (\"AlgorithmVersion\" IS NULL AND \"Reason\" IS NULL AND \"BodyGoalId\" IS NULL AND \"Derivation\" IS NULL)");
+
                             t.HasCheckConstraint("CK_nutrition_target_versions_name", "length(trim(\"Name\")) > 0");
 
-                            t.HasCheckConstraint("CK_nutrition_target_versions_origin", "\"Origin\" = 'Manual'");
+                            t.HasCheckConstraint("CK_nutrition_target_versions_origin", "\"Origin\" IN ('Manual', 'Calculated')");
 
                             t.HasCheckConstraint("CK_nutrition_target_versions_rest", "(\"RestKilocalories\" IS NULL AND \"RestInputMode\" IS NULL AND \"RestProteinGrams\" IS NULL AND \"RestCarbohydrateGrams\" IS NULL AND \"RestFatGrams\" IS NULL AND \"RestProteinPercent\" IS NULL AND \"RestCarbohydratePercent\" IS NULL AND \"RestFatPercent\" IS NULL) OR (\"RestKilocalories\" > 0 AND \"RestKilocalories\" <= 20000 AND \"RestProteinGrams\" > 0 AND \"RestProteinGrams\" <= 2000 AND \"RestCarbohydrateGrams\" > 0 AND \"RestCarbohydrateGrams\" <= 2000 AND \"RestFatGrams\" > 0 AND \"RestFatGrams\" <= 2000 AND ((\"RestInputMode\" = 'Grams' AND \"RestProteinPercent\" IS NULL AND \"RestCarbohydratePercent\" IS NULL AND \"RestFatPercent\" IS NULL) OR (\"RestInputMode\" = 'Percent' AND \"RestProteinPercent\" > 0 AND \"RestCarbohydratePercent\" > 0 AND \"RestFatPercent\" > 0 AND \"RestProteinPercent\" + \"RestCarbohydratePercent\" + \"RestFatPercent\" = 100)))");
 

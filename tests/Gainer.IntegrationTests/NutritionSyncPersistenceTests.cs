@@ -444,6 +444,175 @@ public sealed class NutritionSyncPersistenceTests
         }
     }
 
+    [TestMethod]
+    public async Task CalculatedTargetRoundTripsThroughSyncAndStaysWithItsOwner()
+    {
+        (string connectionString, Guid user, Guid otherUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid scheduleId = Guid.NewGuid();
+        Guid goalId = Guid.NewGuid();
+        // Keys out of jsonb order: the pull must still return the same object.
+        JsonElement derivation = JsonSerializer.Deserialize<JsonElement>(
+            """{"results":{"tdeeKcal":2587,"targetKcal":2087.5},"algorithmVersion":"kcal-calc-v1","inputs":{"activity":"Mäßig"}}""");
+        ProcessSyncMutationCommand save = SmartCommand(
+            Guid.NewGuid(), client, 1, "saveNutritionTargetSchedule", "NutritionTargetSchedule", scheduleId, 0,
+            new
+            {
+                nutritionTargetScheduleId = scheduleId,
+                baseVersion = 0,
+                versions = new object[]
+                {
+                    new { targetVersionId = Guid.NewGuid(), name = "Berechnet", category = "Cut", inputMode = "Grams", effectiveFrom = new DateOnly(2026, 9, 1), kilocalories = 2087.5m, proteinGrams = 160m, carbohydrateGrams = 220m, fatGrams = 65m, origin = "Calculated", algorithmVersion = "kcal-calc-v1", reason = "500 kcal unter dem Bedarf für dein Ziel", bodyGoalId = goalId, derivation },
+                },
+            });
+
+        await using (AppDbContext owner = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(owner, user).ProcessAsync(save, TestContext.CancellationToken);
+        }
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            NutritionTargetVersionDraft stored = (await new SmartNutritionQueries(reader)
+                .GetNutritionTargetScheduleAsync(TestContext.CancellationToken) ?? throw new AssertFailedException()).Versions.Single();
+            Assert.AreEqual(NutritionTargetOrigin.Calculated, stored.Origin);
+            Assert.AreEqual("kcal-calc-v1", stored.AlgorithmVersion);
+            Assert.AreEqual("500 kcal unter dem Bedarf für dein Ziel", stored.Reason);
+            Assert.AreEqual(goalId, stored.BodyGoalId);
+            Assert.IsTrue(JsonElement.DeepEquals(derivation, stored.Derivation!.Value));
+
+            string pulled = await reader.ChangeItems
+                .Where(item => item.ResourceType == "NutritionTargetSchedule")
+                .Select(item => item.SnapshotJson!)
+                .SingleAsync(TestContext.CancellationToken);
+            JsonElement version = JsonDocument.Parse(pulled).RootElement.GetProperty("versions")[0];
+            Assert.AreEqual("Calculated", version.GetProperty("origin").GetString());
+            Assert.AreEqual(goalId, version.GetProperty("bodyGoalId").GetGuid());
+            Assert.AreEqual(JsonValueKind.Object, version.GetProperty("derivation").ValueKind);
+            Assert.IsTrue(JsonElement.DeepEquals(derivation, version.GetProperty("derivation")));
+        }
+        await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, otherUser))
+        {
+            Assert.IsNull(await new SmartNutritionQueries(foreign).GetNutritionTargetScheduleAsync(TestContext.CancellationToken));
+            Assert.IsFalse(await foreign.ChangeItems.AnyAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
+    public async Task TargetMetadataThatBreaksTheOriginRulesIsRejected()
+    {
+        (string connectionString, Guid user, _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        JsonElement derivation = JsonSerializer.Deserialize<JsonElement>("""{"algorithmVersion":"kcal-calc-v1","inputs":{},"results":{"tdeeKcal":2587}}""");
+        object[] invalidVersions =
+        [
+            new { origin = "Manual", algorithmVersion = (string?)null, reason = (string?)null, derivation = (JsonElement?)derivation },
+            new { origin = "Calculated", algorithmVersion = (string?)"kcal-calc-v1", reason = (string?)"Erhaltung", derivation = (JsonElement?)null },
+            new { origin = "Calculated", algorithmVersion = (string?)"kcal-calc-v1", reason = (string?)"Erhaltung", derivation = (JsonElement?)JsonSerializer.Deserialize<JsonElement>("[1]") },
+            new { origin = "Calculated", algorithmVersion = (string?)null, reason = (string?)"Erhaltung", derivation = (JsonElement?)derivation },
+            // 8193 bytes: one more than the limit.
+            new { origin = "Calculated", algorithmVersion = (string?)"kcal-calc-v1", reason = (string?)"Erhaltung", derivation = (JsonElement?)DerivationWithSmallNumber("1e-7", 8176) },
+        ];
+        long sequence = 0;
+        foreach (object invalid in invalidVersions)
+        {
+            JsonElement metadata = JsonSerializer.SerializeToElement(invalid, JsonOptions);
+            Guid scheduleId = Guid.NewGuid();
+            ProcessSyncMutationCommand save = SmartCommand(
+                Guid.NewGuid(), client, ++sequence, "saveNutritionTargetSchedule", "NutritionTargetSchedule", scheduleId, 0,
+                new
+                {
+                    nutritionTargetScheduleId = scheduleId,
+                    baseVersion = 0,
+                    versions = new object[]
+                    {
+                        new { targetVersionId = Guid.NewGuid(), name = "Ziel", category = "Custom", inputMode = "Grams", effectiveFrom = new DateOnly(2026, 9, 1), kilocalories = 2500m, proteinGrams = 180m, carbohydrateGrams = 260m, fatGrams = 80m, origin = metadata.GetProperty("origin").GetString(), algorithmVersion = metadata.GetProperty("algorithmVersion"), reason = metadata.GetProperty("reason"), derivation = metadata.GetProperty("derivation") },
+                    },
+                });
+
+            await using AppDbContext owner = PostgreSqlTestFixture.CreateContext(connectionString, user);
+            SyncMutationValidationException error = await Assert.ThrowsAsync<SyncMutationValidationException>(() =>
+                Processor(owner, user).ProcessAsync(save, TestContext.CancellationToken));
+            Assert.AreEqual("invalid_payload", error.Code, metadata.GetRawText());
+        }
+        await using AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        Assert.IsFalse(await reader.NutritionTargetVersions.AnyAsync(TestContext.CancellationToken));
+    }
+
+    /// <summary>
+    /// jsonb rewrites 1e-7 as 0.0000001. A derivation at the limit is then larger when it is read, which must
+    /// neither break reading nor block later changes of the schedule.
+    /// </summary>
+    [TestMethod]
+    public async Task DerivationThatJsonbMakesLargerStaysReadableAndDoesNotBlockLaterVersions()
+    {
+        (string connectionString, Guid user, _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid scheduleId = Guid.NewGuid();
+        Guid calculatedId = Guid.NewGuid();
+        Guid secondId = Guid.NewGuid();
+        JsonElement sent = DerivationWithSmallNumber("1e-7", 8175); // exactly 8192 bytes
+        await SaveAsync(1, 0, CalculatedVersion(calculatedId, new DateOnly(2026, 9, 1), null, sent));
+
+        // A fresh context reads what jsonb stored.
+        JsonElement pulled;
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            var queries = new SmartNutritionQueries(reader);
+            pulled = (await queries.GetNutritionTargetScheduleAsync(TestContext.CancellationToken)
+                ?? throw new AssertFailedException()).Versions.Single().Derivation!.Value;
+            Assert.IsNotNull(await queries.GetEffectiveNutritionTargetAsync(new DateOnly(2026, 9, 2), TestContext.CancellationToken));
+        }
+        Assert.Contains("0.0000001", pulled.GetRawText());
+
+        // The same content in a longer spelling replaces nothing, so the stored text cannot grow past the limit.
+        JsonElement padded = DerivationWithSmallNumber("0.0000001" + new string('0', 500), 8175);
+        await SaveAsync(2, 1, CalculatedVersion(calculatedId, new DateOnly(2026, 9, 1), null, padded));
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            string stored = (await reader.NutritionTargetVersions.SingleAsync(TestContext.CancellationToken)).Derivation!;
+            Assert.AreEqual(pulled.GetRawText(), stored);
+        }
+
+        // The app ends the calculated version and sends its derivation with 1e-7 again.
+        await SaveAsync(3, 2,
+            CalculatedVersion(calculatedId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), sent),
+            ManualVersion(secondId, new DateOnly(2026, 10, 1), null));
+        // Another client sends the older version back exactly as the server returned it.
+        await SaveAsync(4, 3,
+            CalculatedVersion(calculatedId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), pulled),
+            ManualVersion(secondId, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)),
+            ManualVersion(Guid.NewGuid(), new DateOnly(2026, 11, 1), null));
+
+        await using AppDbContext after = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        NutritionTargetScheduleSnapshot schedule = await new SmartNutritionQueries(after)
+            .GetNutritionTargetScheduleAsync(TestContext.CancellationToken) ?? throw new AssertFailedException();
+        Assert.HasCount(3, schedule.Versions);
+        Assert.AreEqual(new DateOnly(2026, 9, 30), schedule.Versions[0].EffectiveUntil);
+        Assert.IsTrue(JsonElement.DeepEquals(sent, schedule.Versions[0].Derivation!.Value));
+
+        async Task SaveAsync(long sequence, long baseVersion, params object[] versions)
+        {
+            await using AppDbContext owner = PostgreSqlTestFixture.CreateContext(connectionString, user);
+            _ = await Processor(owner, user).ProcessAsync(
+                SmartCommand(
+                    Guid.NewGuid(), client, sequence, "saveNutritionTargetSchedule", "NutritionTargetSchedule", scheduleId, baseVersion,
+                    new { nutritionTargetScheduleId = scheduleId, baseVersion, versions }),
+                TestContext.CancellationToken);
+        }
+    }
+
+    private static JsonElement DerivationWithSmallNumber(string number, int textLength) =>
+        JsonSerializer.Deserialize<JsonElement>($$"""{"n":{{number}},"x":"{{new string('a', textLength)}}"}""");
+
+    private static object CalculatedVersion(Guid id, DateOnly from, DateOnly? until, JsonElement derivation) =>
+        new { targetVersionId = id, name = "Berechnet", category = "Cut", inputMode = "Grams", effectiveFrom = from, effectiveUntil = until, kilocalories = 2100m, proteinGrams = 160m, carbohydrateGrams = 220m, fatGrams = 65m, origin = "Calculated", algorithmVersion = "kcal-calc-v1", reason = "Erhaltung", derivation };
+
+    private static object ManualVersion(Guid id, DateOnly from, DateOnly? until) =>
+        new { targetVersionId = id, name = "Ziel", category = "Custom", inputMode = "Grams", effectiveFrom = from, effectiveUntil = until, kilocalories = 2500m, proteinGrams = 180m, carbohydrateGrams = 260m, fatGrams = 80m, origin = "Manual" };
+
     private static SyncMutationProcessor Processor(AppDbContext context, Guid userId)
     {
         var user = new UserContext(userId);

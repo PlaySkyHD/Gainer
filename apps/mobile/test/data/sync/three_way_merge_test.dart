@@ -425,6 +425,92 @@ void main() {
       expect((versions.first as Map)['effectiveUntil'], '2026-11-30');
       expect((versions.last as Map)['targetVersionId'], 'b');
     });
+
+    test('die Herleitung ist ein Wert', () {
+      Map<String, Object?> schedule(
+        Map<String, Object?> derivation, {
+        String? until,
+      }) => {
+        'versions': [
+          {
+            'targetVersionId': 'a',
+            'name': 'Berechnet',
+            'category': 'Cut',
+            'effectiveFrom': '2026-01-01',
+            'effectiveUntil': until,
+            'inputMode': 'Grams',
+            'kilocalories': 2100,
+            'proteinGrams': 160,
+            'carbohydrateGrams': 220,
+            'fatGrams': 65,
+            'proteinPercent': null,
+            'carbohydratePercent': null,
+            'fatPercent': null,
+            'origin': 'Calculated',
+            'algorithmVersion': 'kcal-calc-v1',
+            'reason': 'Erhaltung',
+            'derivation': derivation,
+          },
+        ],
+        'createdAtUtc': '2026-11-30T06:00:00Z',
+        'updatedAtUtc': '2026-11-30T08:00:00Z',
+      };
+      Map<String, Object?>? merge(
+        Map<String, Object?> ours,
+        Map<String, Object?> theirs,
+      ) => threeWayMerge(
+        base: schedule({'a': 1, 'b': 1}),
+        ours: ours,
+        theirs: theirs,
+        aggregateType: 'nutrition-target-schedule',
+      );
+      Object? mergedDerivation(Map<String, Object?>? merged) =>
+          ((merged!['versions']! as List).single as Map)['derivation'];
+
+      // Beide Seiten ändern die Herleitung verschieden: Konflikt, auch wenn
+      // es verschiedene Schlüssel sind.
+      expect(
+        merge(schedule({'a': 2, 'b': 1}), schedule({'a': 1, 'b': 2})),
+        isNull,
+      );
+      // Nur eine Seite ändert sie: Ihre Herleitung gilt ganz.
+      final oneSide = merge(
+        schedule({'a': 1, 'b': 1}, until: '2026-11-30'),
+        schedule({'b': 2}),
+      );
+      expect(mergedDerivation(oneSide), {'b': 2});
+      // Beide setzen dieselbe, in anderer Schlüsselreihenfolge.
+      expect(
+        mergedDerivation(
+          merge(schedule({'a': 2, 'b': 2}), schedule({'b': 2, 'a': 2})),
+        ),
+        {'a': 2, 'b': 2},
+      );
+
+      // Der Inhalt bleibt unverändert, auch ein Schlüssel „totals“.
+      final totals = {
+        'totals': {'kcal': 1},
+      };
+      expect(
+        mergedDerivation(
+          merge(
+            schedule({'a': 1, 'b': 1}, until: '2026-11-30'),
+            schedule(totals),
+          ),
+        ),
+        totals,
+      );
+      expect(
+        matchesForeignState(
+          merged: schedule(totals),
+          theirs: schedule({
+            'totals': {'kcal': 2},
+          }),
+          aggregateType: 'nutrition-target-schedule',
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('Wasser als Zähler', () {

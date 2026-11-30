@@ -28,6 +28,10 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
 ///   Ersetzt nur eine Seite den Rhythmus und ändert die andere Verschiebungen
 ///   oder Ausnahmen, ist es ein Konflikt.
+/// - Die Herleitung eines berechneten Ziels (`derivation`) ist undurchsichtig
+///   und gilt wie diese Listen als ein Wert: Ändern beide Seiten sie
+///   verschieden, ist es ein Konflikt. Ihr Inhalt bleibt unverändert, auch
+///   Schlüssel wie `totals`.
 /// - Archivieren (Plan, eigene Übung, Gericht) sendet nur ID und Basis:
 ///   Archiviert die fremde Seite, während eigene Änderungen warten, ist es
 ///   ein Konflikt.
@@ -109,6 +113,9 @@ const _metadataKeys = {
 /// Abgeleitete Summen, auf jeder Ebene (Tag und Eintrag).
 const _derivedKey = 'totals';
 const _positionKey = 'position';
+
+/// Objekte, in die der Merge nicht hineinsieht.
+const _opaqueKeys = {'derivation'};
 
 final class _MergeConflict implements Exception {
   const _MergeConflict();
@@ -364,17 +371,25 @@ Map<String, dynamic> _prepare(_MergeSpec spec, Map<String, dynamic> raw) {
 void _removeDerived(Object? value) {
   if (value is Map) {
     value.remove(_derivedKey);
-    value.values.forEach(_removeDerived);
+    for (final entry in value.entries) {
+      if (!_opaqueKeys.contains(entry.key)) _removeDerived(entry.value);
+    }
   } else if (value is List) {
     value.forEach(_removeDerived);
   }
 }
 
-Object? _mergeValue(Object? base, Object? ours, Object? theirs) {
+/// Drei Stände eines Werts. Mit [whole] gilt auch eine Map als ein Wert.
+Object? _mergeValue(
+  Object? base,
+  Object? ours,
+  Object? theirs, {
+  bool whole = false,
+}) {
   if (_same(ours, base)) return theirs;
   if (_same(theirs, base)) return ours;
   if (_same(ours, theirs)) return ours;
-  if (base is Map && ours is Map && theirs is Map) {
+  if (!whole && base is Map && ours is Map && theirs is Map) {
     return _mergeMaps(base, ours, theirs);
   }
   throw const _MergeConflict();
@@ -387,6 +402,7 @@ Map<String, dynamic> _mergeMaps(Map base, Map ours, Map theirs) {
       _valueOf(base, key),
       _valueOf(ours, key),
       _valueOf(theirs, key),
+      whole: _opaqueKeys.contains(key),
     );
     if (!identical(value, _absent)) result[key] = value;
   }

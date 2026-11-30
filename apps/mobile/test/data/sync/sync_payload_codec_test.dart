@@ -330,4 +330,57 @@ void main() {
       expect((targetPayload['versions'] as List).single['fiberGrams'], 25);
     },
   );
+
+  test('sends body goal and derivation only for calculated targets', () {
+    Map<String, dynamic> version(String id, String origin) => {
+      'targetVersionId': id,
+      'name': 'Ziel',
+      'category': 'Custom',
+      'effectiveFrom': '2026-10-01',
+      'effectiveUntil': null,
+      'inputMode': 'Grams',
+      'kilocalories': 2200,
+      'proteinGrams': 150,
+      'carbohydrateGrams': 250,
+      'fatGrams': 70,
+      'proteinPercent': null,
+      'carbohydratePercent': null,
+      'fatPercent': null,
+      'origin': origin,
+      'algorithmVersion': origin == 'Calculated' ? 'kcal-calc-v1' : null,
+      'reason': origin == 'Calculated' ? 'Erhaltung' : null,
+      if (origin == 'Calculated') ...{
+        'bodyGoalId': 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        'derivation': {
+          'algorithmVersion': 'kcal-calc-v1',
+          'inputs': <String, Object?>{},
+          'results': {'tdeeKcal': 2587},
+        },
+      },
+    };
+    final body = {
+      'versions': [
+        version('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Manual'),
+        version('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Calculated'),
+      ],
+    };
+    final payload =
+        SyncPayloadCodec.serverPayload(
+              _mutation(
+                'nutrition-target-schedule',
+                LocalMutationOperation.update,
+                body,
+              ),
+              body,
+              3,
+            )!
+            as Map<String, dynamic>;
+    final [manual, calculated] = (payload['versions'] as List)
+        .cast<Map<String, dynamic>>();
+    expect(manual.containsKey('bodyGoalId'), isFalse);
+    expect(manual.containsKey('derivation'), isFalse);
+    expect(calculated['origin'], 'Calculated');
+    expect(calculated['bodyGoalId'], 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+    expect((calculated['derivation'] as Map)['results'], {'tdeeKcal': 2587});
+  });
 }

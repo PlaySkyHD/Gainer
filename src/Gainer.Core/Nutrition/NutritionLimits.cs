@@ -10,6 +10,10 @@ public static class NutritionLimits
     public const int MaxDayTemplates = 50;
     public const int MaxDayTemplateNameLength = 80;
     public const int MaxTargetPhaseNameLength = 80;
+    public const int MaxTargetAlgorithmVersionLength = 80;
+    public const int MaxTargetReasonLength = 500;
+    /// <summary>Size limit of a calculated target's derivation, as compact UTF-8 JSON.</summary>
+    public const int MaxTargetDerivationBytes = 8192;
     public const int MaxEstimateComponents = 20;
     public const int MaxDataGapsPerEstimateComponent = 10;
     public const int MaxDataGapLength = 240;
