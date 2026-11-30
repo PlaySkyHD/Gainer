@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Gainer.Core.Coach;
+namespace Gainer.Core.Ai;
 
 public interface IOpenAiResponsesProvider
 {

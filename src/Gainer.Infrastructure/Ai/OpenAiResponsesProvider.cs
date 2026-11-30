@@ -1,13 +1,13 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Gainer.Core.Coach;
+using Gainer.Core.Ai;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
-namespace Gainer.Infrastructure.Coach;
+namespace Gainer.Infrastructure.Ai;
 
 public sealed class OpenAiProviderOptions
 {

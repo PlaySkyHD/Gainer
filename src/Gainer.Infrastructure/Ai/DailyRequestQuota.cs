@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Gainer.Core.Insights;
 
-namespace Gainer.Infrastructure.Coach;
+namespace Gainer.Infrastructure.Ai;
 
 /// <summary>Per-user daily request budget plus a shared concurrency limit for AI calls.</summary>
 internal sealed class DailyRequestQuota(int dailyRequestsPerUser, int maximumConcurrentRequests, TimeProvider timeProvider)

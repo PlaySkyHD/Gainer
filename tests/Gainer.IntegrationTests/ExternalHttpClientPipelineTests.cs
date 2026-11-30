@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Gainer.Core.Coach;
+using Gainer.Core.Ai;
 using Gainer.Core.Nutrition;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Persistence;
