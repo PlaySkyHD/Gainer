@@ -9,7 +9,8 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>
 /// Takes the newest change of every resource from the user-scoped change feed and drops
 /// tombstones. Ordering uses the batch revision, not the resource version, because a hard
-/// deleted resource recreated under the same id starts again at version 1./// </summary>
+/// deleted resource recreated under the same id starts again at version 1.
+/// </summary>
 public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataExport
 {
     public async Task<AccountDataExport> ExportAsync(CancellationToken cancellationToken = default)
