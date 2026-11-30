@@ -10,30 +10,11 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>Two-user isolation matrix for the training sync operations: foreign and unknown identifiers must look identical.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class TrainingSyncIsolationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture
-        ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task ForeignWorkoutAndPlanOperationsAreRejectedLikeUnknownResources()
     {
@@ -638,14 +619,13 @@ public sealed class TrainingSyncIsolationTests
 
     private static async Task<(string ConnectionString, Guid Owner, Guid Intruder, Guid OwnerClient, Guid IntruderClient)> SetupAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid owner = Guid.NewGuid();
         Guid intruder = Guid.NewGuid();
         Guid ownerClient = Guid.NewGuid();
         Guid intruderClient = Guid.NewGuid();
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
         {
-            await context.Database.MigrateAsync();
             context.Users.AddRange(User(owner), User(intruder));
             await context.SaveChangesAsync();
         }

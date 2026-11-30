@@ -9,27 +9,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class SmartNutritionPersistenceTests
 {
     private static readonly string[] ExpectedComponentNames = ["Reis", "Hähnchen"];
-    private static PostgreSqlTestFixture? fixture;
-    private static PostgreSqlTestFixture Fixture => fixture ?? throw new InvalidOperationException("PostgreSQL is not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
-
     [TestMethod]
     public async Task ReusableMealCrudPreservesOrderVersionAndArchiveState()
     {
@@ -176,7 +158,7 @@ public sealed class SmartNutritionPersistenceTests
     [TestMethod]
     public async Task AdditiveMigrationPreservesExistingNutritionDaySnapshot()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateEmptyDatabaseAsync();
         Guid userId = Guid.NewGuid();
         Guid dayId = Guid.NewGuid();
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
@@ -216,7 +198,7 @@ public sealed class SmartNutritionPersistenceTests
     [TestMethod]
     public async Task GoalPhaseMigrationUpgradesAndCanRollbackLegacyTargetVersions()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateEmptyDatabaseAsync();
         Guid userId = Guid.NewGuid();
         Guid scheduleId = Guid.NewGuid();
         Guid firstId = Guid.NewGuid();
@@ -309,11 +291,10 @@ public sealed class SmartNutritionPersistenceTests
 
     private static async Task<(string ConnectionString, Guid FirstUser, Guid SecondUser)> CreateDatabaseAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
         Guid firstUser = Guid.NewGuid();
         Guid secondUser = Guid.NewGuid();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        await context.Database.MigrateAsync();
         context.Users.AddRange(User(firstUser, "first-smart-nutrition@example.test"), User(secondUser, "second-smart-nutrition@example.test"));
         await context.SaveChangesAsync();
         return (connectionString, firstUser, secondUser);
