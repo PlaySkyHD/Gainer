@@ -2,9 +2,8 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../../data/repositories/health/health_review_coordinator.dart';
 import '../../../../data/services/platform/platform_ports.dart';
+import '../../../../domain/models/body/body_weight_format.dart';
 import '../../../../domain/models/training/training_schedule.dart';
-import '../../../../domain/models/training/workout_input.dart'
-    show WeightUnit, formatWeight;
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
@@ -25,6 +24,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   late DateTime _from;
   late DateTime _to;
 
+  /// Workout, das gerade nach Apple Health exportiert wird.
+  String? _exportingId;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -43,7 +45,10 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: widget.viewModel,
+    animation: Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.weightUnit,
+    ]),
     builder: (context, _) {
       final vm = widget.viewModel;
       final review = vm.review;
@@ -65,7 +70,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           if (vm.errorMessage != null)
             _notice(context, vm.errorMessage!, isError: true),
           ..._workoutExportChildren(context, vm),
-          if (vm.isLoading)
+          // Beim Export zeigt die Zeile den Ladezustand selbst.
+          if (vm.isLoading && _exportingId == null)
             const Padding(
               padding: EdgeInsets.all(12),
               child: Center(child: CupertinoActivityIndicator()),
@@ -137,7 +143,10 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           ),
         for (final sample in review.samples)
           GainerListRow(
-            title: '${formatWeight(sample.weightKilograms, WeightUnit.kg)} kg',
+            title: formatBodyWeight(
+              sample.weightKilograms,
+              vm.weightUnit.value,
+            ),
             subtitle:
                 '${_localTime(sample.measuredAtUtc)} · ${sample.sourceName}',
             trailing: CupertinoSwitch(
@@ -181,7 +190,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           _dataRow(
             context,
             _status(result.status),
-            '${formatWeight(result.sample.weightKilograms, WeightUnit.kg)} kg · ${_localTime(result.sample.measuredAtUtc)}',
+            '${formatBodyWeight(result.sample.weightKilograms, vm.weightUnit.value)} · ${_localTime(result.sample.measuredAtUtc)}',
           ),
       ],
     ),
@@ -210,7 +219,11 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
               subtitle:
                   '${_localTime(workout.value.startedAtUtc)} · ${_localTime(workout.value.endedAtUtc!)}',
               leadingIcon: CupertinoIcons.arrow_up_doc,
-              showChevron: true,
+              // Der Ladezustand steht an der angetippten Zeile.
+              trailing: _exportingId == workout.id
+                  ? const CupertinoActivityIndicator()
+                  : null,
+              showChevron: _exportingId != workout.id,
               onTap: vm.isLoading ? null : () => _export(workout),
             ),
           ),
@@ -232,7 +245,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         context: context,
         title: 'Check-in an diesem Tag vorhanden',
         message:
-            'Für ${HealthReviewCoordinator.localDateForSample(conflict.sample)} gibt es bereits einen Check-in. Soll nur das Gewicht durch ${formatWeight(conflict.sample.weightKilograms, WeightUnit.kg)} kg ersetzt werden? Andere Check-in-Werte bleiben erhalten.',
+            'Für ${HealthReviewCoordinator.localDateForSample(conflict.sample)} gibt es bereits einen Check-in. Soll nur das Gewicht durch ${formatBodyWeight(conflict.sample.weightKilograms, widget.viewModel.weightUnit.value)} ersetzt werden? Andere Check-in-Werte bleiben erhalten.',
         actions: const [
           GainerDialogAction(label: 'Überspringen', value: false),
           GainerDialogAction(
@@ -261,10 +274,16 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       ],
     );
     if (confirmed != true || !mounted) return;
-    final receipt = await widget.viewModel.exportWorkout(
-      workout.id,
-      confirmed: true,
-    );
+    setState(() => _exportingId = workout.id);
+    final WorkoutExportReceipt? receipt;
+    try {
+      receipt = await widget.viewModel.exportWorkout(
+        workout.id,
+        confirmed: true,
+      );
+    } finally {
+      if (mounted) setState(() => _exportingId = null);
+    }
     if (!mounted || receipt == null) return;
     await showGainerStackedDialog<bool>(
       context: context,

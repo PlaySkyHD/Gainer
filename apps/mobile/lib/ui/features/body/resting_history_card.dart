@@ -114,8 +114,12 @@ class RestingHistoryCard extends StatelessWidget {
             ],
             gridColor: colors.separator,
             labelStyle: labelStyle,
-            semanticLabel:
-                'Verlauf von HRV und Ruhepuls der letzten $days Tage',
+            semanticLabel: [
+              'Verlauf von HRV und Ruhepuls der letzten $days Tage, '
+                  '${visible.length} Messungen',
+              if (latestHrv != null) 'zuletzt HRV $latestHrv ms',
+              if (latestRate != null) 'Ruhepuls $latestRate bpm',
+            ].join(', '),
           ),
           const SizedBox(height: GainerSpacing.xxs),
           Row(

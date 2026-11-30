@@ -60,6 +60,11 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   bool _stravaRequesting = false;
   String? _stravaError;
 
+  /// Fehler beim Ändern der Ergometer-Werte bzw. der Notiz; steht an der
+  /// jeweiligen Sektion statt oben auf der Seite.
+  String? _ergometerError;
+  String? _notesError;
+
   CardioRepository get _repository => widget.feature.repository;
 
   @override
@@ -177,7 +182,15 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     if (!confirmed || !mounted) return;
     try {
       await _repository.deleteSession(session.sessionId);
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      unawaited(
+        showGainerConfirmation(
+          context,
+          'Einheit gelöscht',
+          kind: GainerConfirmationKind.deleted,
+        ),
+      );
+      Navigator.of(context).pop(true);
     } on Object {
       if (mounted) {
         setState(() => _error = 'Die Einheit konnte nicht gelöscht werden.');
@@ -185,14 +198,15 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     }
   }
 
-  Future<void> _save({
+  /// Speichert die Änderung; liefert den Fehlertext oder null bei Erfolg.
+  Future<String?> _save({
     double? Function(CardioSession)? distanceKm,
     double? Function(CardioSession)? power,
     double? Function(CardioSession)? energy,
     String? Function(CardioSession)? notes,
   }) async {
     final current = _session;
-    if (current == null) return;
+    if (current == null) return null;
     try {
       final updated = await _repository.updateDetails(
         current.sessionId,
@@ -205,18 +219,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         energyKcal: energy == null ? current.energyKcal : energy(current),
         notes: notes == null ? current.notes : notes(current),
       );
-      if (mounted) {
-        setState(() {
-          _session = updated;
-          _error = null;
-        });
-      }
+      if (mounted) setState(() => _session = updated);
+      return null;
     } on Object {
-      if (mounted) {
-        setState(
-          () => _error = 'Die Änderung konnte nicht gespeichert werden.',
-        );
-      }
+      return 'Die Änderung konnte nicht gespeichert werden.';
     }
   }
 
@@ -228,11 +234,12 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       builder: (_) => _ErgometerSheet(session: current),
     );
     if (result == null) return;
-    await _save(
+    final error = await _save(
       distanceKm: (_) => result.distanceKm,
       power: (_) => result.powerWatts,
       energy: (_) => result.energyKcal,
     );
+    if (mounted) setState(() => _ergometerError = error);
   }
 
   Future<void> _editNotes() async {
@@ -246,7 +253,8 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       multiline: true,
     );
     if (text == null) return;
-    await _save(notes: (_) => text);
+    final error = await _save(notes: (_) => text);
+    if (mounted) setState(() => _notesError = error);
   }
 
   Future<void> _exportToHealth() async {
@@ -314,12 +322,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final hasSignal = session.heartRateBpm.any((bpm) => bpm > 0);
     return [
       if (_error case final error?) ...[
-        GainerCard(
-          child: Text(
-            error,
-            style: GainerTypography.body.copyWith(color: colors.destructive),
-          ),
-        ),
+        GainerCard(child: GainerErrorText(error)),
         const SizedBox(height: GainerSpacing.s),
       ],
       GainerCard(
@@ -405,6 +408,17 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           ),
         ],
       ),
+      if (_ergometerError case final error?)
+        GainerErrorText(
+          error,
+          key: const ValueKey('cardio-ergometer-error'),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.xs,
+            GainerSpacing.m,
+            0,
+          ),
+        ),
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         header: 'Notiz',
@@ -417,6 +431,17 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           ),
         ],
       ),
+      if (_notesError case final error?)
+        GainerErrorText(
+          error,
+          key: const ValueKey('cardio-notes-error'),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.xs,
+            GainerSpacing.m,
+            0,
+          ),
+        ),
       const SizedBox(height: GainerSpacing.l),
       _health(),
       if (_stravaAvailable) ...[

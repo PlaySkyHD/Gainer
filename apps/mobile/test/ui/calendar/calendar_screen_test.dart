@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_format.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 
+import '../feedback_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
 import 'calendar_test_support.dart';
@@ -17,6 +18,27 @@ import 'calendar_test_support.dart';
 LocalDay _oct(int day) => LocalDay(2026, 10, day);
 
 void main() {
+  testWidgets('Tag antippen gibt Auswahl-Haptik; Rhythmus ohne „…“', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await pumpCalendar(tester, harness);
+    final haptics = recordHaptics(tester);
+
+    await tapDay(tester, _oct(14));
+    expect(haptics, [hapticSelection]);
+    final cell = find.byKey(ValueKey('calendar-day-${_oct(14).toIso()}'));
+    expect(tester.widget<GainerPressable>(cell).selected, isTrue);
+
+    // Der Toolbar-Button öffnet direkt den Rhythmus, kein Mehr-Menü.
+    final schedule = tester.widget<GainerToolbarButton>(
+      find.byKey(const ValueKey('calendar-schedule')),
+    );
+    expect(schedule.icon, CupertinoIcons.repeat);
+    expect(schedule.semanticLabel, 'Rhythmus');
+  });
+
   testWidgets('opens on today with title, month and weekday names', (
     tester,
   ) async {
@@ -40,10 +62,10 @@ void main() {
       expect(find.text(name), findsOneWidget);
     }
     expect(dayLabel(tester, calendarToday), 'Heute, Donnerstag, 22. Oktober');
-    final today = tester.widget<Semantics>(
+    final today = tester.widget<GainerPressable>(
       find.byKey(ValueKey('calendar-day-${calendarToday.toIso()}')),
     );
-    expect(today.properties.selected, isTrue);
+    expect(today.selected, isTrue);
     expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -305,7 +327,7 @@ void main() {
     expect(find.text('Pull'), findsNWidgets(2));
     expect(find.text('58 min · Volumen 1.200 kg'), findsOneWidget);
     expect(find.text('2.350'), findsOneWidget);
-    expect(find.text('Übrig'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsOneWidget);
     expect(find.text('142 / 180 g'), findsOneWidget);
     expect(find.text('82,4 kg'), findsOneWidget);
     expect(find.text('8.432'), findsOneWidget);
@@ -499,7 +521,7 @@ void main() {
 
     final card = find.byKey(const ValueKey('calendar-nutrition-card'));
     await scrollIntoView(tester, card);
-    expect(find.text('Gegessen'), findsOneWidget);
+    expect(find.text('kcal gegessen'), findsOneWidget);
     await tester.tap(card);
     await settle(tester);
 

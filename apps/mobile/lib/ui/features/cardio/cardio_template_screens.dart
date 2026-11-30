@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -72,15 +74,39 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     return full ? _limitText : null;
   }
 
-  Future<void> _delete(CardioTemplate template) {
-    return _preferences.update(
-      (current) => current.copyWith(
-        templates: [
-          for (final entry in current.templates)
-            if (entry.id != template.id) entry,
-        ],
-      ),
-    );
+  /// Löscht die Vorlage; ein Fehler wird gemeldet statt still verschluckt.
+  /// Aus dem Aktions-Sheet bestätigt eine Pille das Löschen; beim Wischen
+  /// verschwindet die Zeile sichtbar und der Baustein gibt die Haptik.
+  Future<void> _delete(
+    CardioTemplate template, {
+    bool confirmation = true,
+  }) async {
+    try {
+      await _preferences.update(
+        (current) => current.copyWith(
+          templates: [
+            for (final entry in current.templates)
+              if (entry.id != template.id) entry,
+          ],
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        await showGainerConfirmation(
+          context,
+          'Die Vorlage konnte nicht gelöscht werden.',
+          kind: GainerConfirmationKind.error,
+        );
+      }
+      return;
+    }
+    if (confirmation && mounted) {
+      await showGainerConfirmation(
+        context,
+        'Vorlage gelöscht',
+        kind: GainerConfirmationKind.deleted,
+      );
+    }
   }
 
   // Der Editor speichert selbst und bleibt offen, wenn das scheitert.
@@ -103,8 +129,23 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
 
   Future<void> _duplicate(CardioTemplate template) async {
     if (_atLimit(_preferences.values.value)) return;
-    await _save(
-      template.copyWith(id: _newTemplateId(), name: '${template.name} Kopie'),
+    final name = '${template.name} Kopie';
+    String? problem;
+    try {
+      problem = await _save(
+        template.copyWith(id: _newTemplateId(), name: name),
+      );
+    } on Object {
+      problem = 'Die Vorlage konnte nicht dupliziert werden.';
+    }
+    if (!mounted) return;
+    // Die Kopie steht unten in „Eigene“; die Bestätigung nennt ihren Namen.
+    await showGainerConfirmation(
+      context,
+      problem ?? '„$name“ angelegt',
+      kind: problem == null
+          ? GainerConfirmationKind.success
+          : GainerConfirmationKind.error,
     );
   }
 
@@ -193,12 +234,13 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
           '${template.phases.length == 1 ? 'Phase' : 'Phasen'} · '
           '${formatTemplateTotal(template.totalSeconds)}',
       showChevron: !template.builtIn,
+    );
+    // Langes Drücken öffnet die Aktionen mit Haptik; VoiceOver erreicht sie
+    // als Aktion „Optionen“.
+    final pressable = GainerPressable(
       onTap: template.builtIn
           ? () => _showActions(template)
           : () => _edit(template),
-    );
-    final pressable = GestureDetector(
-      behavior: HitTestBehavior.opaque,
       onLongPress: () => _showActions(template),
       child: row,
     );
@@ -206,7 +248,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     return GainerSwipeToDelete(
       dismissKey: ValueKey('cardio-template-dismiss-${template.id}'),
       confirm: () => _confirmDelete(template),
-      onDeleted: () => _delete(template),
+      onDeleted: () => unawaited(_delete(template, confirmation: false)),
       child: pressable,
     );
   }
@@ -476,11 +518,11 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                       'gedrückt zum Verschieben, Duplizieren oder Löschen.',
                   children: [
                     for (var i = 0; i < _phases.length; i++)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      GainerPressable(
+                        key: ValueKey('cardio-template-phase-$i'),
+                        onTap: () => _editPhase(i),
                         onLongPress: () => _phaseActions(i),
                         child: GainerListRow(
-                          key: ValueKey('cardio-template-phase-$i'),
                           title: _phases[i].name,
                           // Dauer im Untertitel, damit der Name bei großer
                           // Schrift die ganze Zeilenbreite nutzt.
@@ -488,7 +530,6 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                               '${formatPhaseDuration(_phases[i].durationSeconds)}'
                               ' · ${formatTemplateTarget(_phases[i].target, widget.zones)}',
                           showChevron: true,
-                          onTap: () => _editPhase(i),
                         ),
                       ),
                     GainerListRow(

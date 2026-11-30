@@ -116,12 +116,12 @@ class CalendarNutritionOverview extends StatelessWidget {
     final eaten = _Figure(
       key: const ValueKey('calendar-nutrition-eaten'),
       value: calendarWholeNumber(nutrition.kilocalories),
-      label: 'Gegessen',
+      label: 'kcal gegessen',
     );
     final goal = _Figure(
       key: const ValueKey('calendar-nutrition-target'),
       value: calendarWholeNumber(target),
-      label: 'Ziel',
+      label: 'kcal Ziel',
     );
     if (stacked) {
       return Column(
@@ -253,7 +253,7 @@ class _Summary {
     if (target == null) {
       return _Summary(
         centreValue: eaten,
-        centreLabel: 'Gegessen',
+        centreLabel: 'kcal gegessen',
         progress: 0,
         exceeded: false,
       );
@@ -261,7 +261,7 @@ class _Summary {
     final remaining = target - eaten;
     return _Summary(
       centreValue: remaining.abs(),
-      centreLabel: remaining < 0 ? 'Über' : 'Übrig',
+      centreLabel: remaining < 0 ? 'kcal über' : 'kcal übrig',
       progress: target <= 0 ? 0 : (eaten / target).clamp(0.0, 1.0),
       exceeded: remaining < 0,
     );

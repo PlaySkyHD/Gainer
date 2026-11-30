@@ -3,10 +3,17 @@ import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/health/health_review_coordinator.dart';
 import '../../../../data/services/platform/platform_ports.dart';
+import '../../../../domain/models/training/workout_input.dart';
 
 class HealthReviewViewModel extends ChangeNotifier {
-  HealthReviewViewModel(this.coordinator);
+  HealthReviewViewModel(
+    this.coordinator, {
+    ValueListenable<WeightUnit>? weightUnit,
+  }) : weightUnit = weightUnit ?? ValueNotifier(WeightUnit.kg);
   final HealthReviewCoordinator coordinator;
+
+  /// Gewichtseinheit des Kontos für die Anzeige der Health-Werte.
+  final ValueListenable<WeightUnit> weightUnit;
   HealthWeightReview? review;
   Set<String> selectedProbeIds = {};
   Set<String> replaceCheckInProbeIds = {};

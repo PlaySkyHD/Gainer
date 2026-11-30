@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_preferences.dart';
+import '../../../domain/models/cardio/resting_measurement.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
@@ -46,6 +49,12 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
   bool _askedAboutNoise = false;
   bool _watching = false;
   String? _adoptMessage;
+  bool _adoptFailed = false;
+  bool _adopting = false;
+
+  /// Verlassen ist bestätigt; Zurück ist dann frei.
+  bool _leaving = false;
+  late HrvPhase _lastPhase = _controller.phase;
 
   @override
   void initState() {
@@ -96,6 +105,12 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     if (_controller.phase != HrvPhase.result) _askedAboutNoise = false;
     final result = _controller.result;
     if (_controller.phase == HrvPhase.result &&
+        _lastPhase != HrvPhase.result &&
+        result != null) {
+      _announceResult(result);
+    }
+    _lastPhase = _controller.phase;
+    if (_controller.phase == HrvPhase.result &&
         result != null &&
         result.isNoisy &&
         result.isStorable &&
@@ -103,6 +118,70 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
       _askedAboutNoise = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _askNoisy());
     }
+  }
+
+  /// Das Ende der Messung ist spürbar und wird angesagt: Wer ruhig liegt,
+  /// schaut nicht aufs Display.
+  void _announceResult(RestingMeasurement result) {
+    if (!mounted) return;
+    final clean = result.isStorable && !result.isNoisy;
+    if (clean) {
+      GainerHaptics.success();
+    } else {
+      GainerHaptics.warning();
+    }
+    final rate = result.restingHeartRateBpm;
+    final hrv = result.rmssdMs;
+    gainerAnnounce(
+      context,
+      result.isStorable && rate != null && hrv != null
+          ? 'Messung fertig. Ruhepuls ${formatBpm(rate)}, HRV $hrv ms.'
+          : 'Messung fertig. Aus dieser Messung lässt sich kein Wert ableiten.',
+    );
+  }
+
+  /// Läuft eine Messung oder liegt ein ungesichertes Ergebnis vor, würde
+  /// Verlassen oder Abbrechen Daten verwerfen.
+  bool get _wouldLoseData {
+    final controller = _controller;
+    if (controller.isRunning) return true;
+    final result = controller.result;
+    return controller.phase == HrvPhase.result &&
+        result != null &&
+        result.isStorable &&
+        controller.saved == null;
+  }
+
+  Future<bool> _confirmDiscard() {
+    final running = _controller.isRunning;
+    return confirmGainerDelete(
+      context,
+      title: running ? 'Messung abbrechen?' : 'Ergebnis verwerfen?',
+      message: running
+          ? 'Die bisherige Messung geht verloren.'
+          : 'Das Ergebnis ist noch nicht gespeichert und geht verloren.',
+      deleteLabel: running ? 'Messung abbrechen' : 'Verwerfen',
+    );
+  }
+
+  Future<void> _cancel() async {
+    if (!await _confirmDiscard() || !mounted) return;
+    await _controller.cancel();
+  }
+
+  Future<void> _repeat() async {
+    if (_wouldLoseData && (!await _confirmDiscard() || !mounted)) return;
+    await _controller.repeat();
+  }
+
+  Future<void> _leave() async {
+    if (!await _confirmDiscard() || !mounted) return;
+    // Erst freigeben, dann schließen: sonst hält PopScope das Zurück auf.
+    setState(() => _leaving = true);
+    if (_controller.isRunning) await _controller.cancel();
+    // PopScope übernimmt die Freigabe erst mit dem nächsten Bild.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _askNoisy() async {
@@ -137,13 +216,20 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
         widget.feature.session,
         widget.feature.repository.preferences.values,
       ]),
-      builder: (context, _) => GainerScaffold(
-        title: 'HRV-Messung',
-        children: switch (_controller.phase) {
-          HrvPhase.idle => _idle(context),
-          HrvPhase.settling || HrvPhase.measuring => _running(context),
-          HrvPhase.result => _result(context),
+      builder: (context, _) => PopScope(
+        // Zurückwischen verwirft eine laufende Messung nicht unbemerkt.
+        canPop: _leaving || !_wouldLoseData,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
         },
+        child: GainerScaffold(
+          title: 'HRV-Messung',
+          children: switch (_controller.phase) {
+            HrvPhase.idle => _idle(context),
+            HrvPhase.settling || HrvPhase.measuring => _running(context),
+            HrvPhase.result => _result(context),
+          },
+        ),
       ),
     );
   }
@@ -240,10 +326,22 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
               label: 'Als Ruhepuls übernehmen',
               expand: true,
               variant: GainerPillVariant.tonal,
-              onPressed: controller.canAdopt ? _adopt : null,
+              isLoading: _adopting,
+              onPressed: controller.canAdopt && !_adopting ? _adopt : null,
             ),
           ),
-          if (_adoptMessage case final message?)
+          if (_adoptMessage case final message? when _adoptFailed)
+            GainerErrorText(
+              message,
+              key: const ValueKey('hrv-adopt-message'),
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                0,
+                GainerSpacing.m,
+                GainerSpacing.s,
+              ),
+            )
+          else if (_adoptMessage case final message?)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 GainerSpacing.m,
@@ -266,13 +364,25 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
 
   Future<void> _adopt() async {
     final median = _controller.medianRestingHeartRate;
-    final ok = await _controller.adoptRestingHeartRate();
+    setState(() => _adopting = true);
+    bool ok;
+    try {
+      ok = await _controller.adoptRestingHeartRate();
+    } on Object {
+      ok = false;
+    } finally {
+      if (mounted) setState(() => _adopting = false);
+    }
     if (!mounted) return;
-    setState(
-      () => _adoptMessage = ok
-          ? 'Ruhepuls ${formatBpm(median!)} für die Zonen übernommen.'
-          : 'Der Ruhepuls konnte nicht übernommen werden.',
-    );
+    final message = ok
+        ? 'Ruhepuls ${formatBpm(median!)} für die Zonen übernommen.'
+        : 'Der Ruhepuls konnte nicht übernommen werden.';
+    setState(() {
+      _adoptMessage = message;
+      _adoptFailed = !ok;
+    });
+    // Der Text bleibt stehen; Haptik und Ansage bestätigen das Übernehmen.
+    if (ok) unawaited(showGainerConfirmation(context, message, showHud: false));
   }
 
   List<Widget> _running(BuildContext context) {
@@ -336,7 +446,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
         label: 'Abbrechen',
         expand: true,
         variant: GainerPillVariant.tonal,
-        onPressed: controller.cancel,
+        onPressed: _cancel,
       ),
     ];
   }
@@ -414,7 +524,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
           variant: storable
               ? GainerPillVariant.tonal
               : GainerPillVariant.filled,
-          onPressed: controller.repeat,
+          onPressed: _repeat,
         ),
       ],
     ];

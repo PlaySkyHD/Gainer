@@ -70,7 +70,7 @@ void main() {
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20T23:30:00-02:00', weightKg: 80),
         ),
-        '20.10.2026: 80,0 kg',
+        '20.10.2026: 80 kg',
       );
     });
 
@@ -117,7 +117,14 @@ void main() {
       addTearDown(model.dispose);
       addTearDown(api.close);
 
-      await _pumpScreen(tester, model, brightness: brightness);
+      await _pumpScreen(
+        tester,
+        model,
+        brightness: brightness,
+        // Wie im Kalender: beide Karten führen weiter.
+        onWeight: () {},
+        onTraining: () {},
+      );
 
       await expectLater(
         find.byType(CupertinoApp),
@@ -148,9 +155,13 @@ void main() {
     expect(_rich('81,5 kg'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
-    expect(find.text('Ziel 82,0 kg'), findsOneWidget);
+    expect(find.text('Ziel 82 kg'), findsOneWidget);
+    // Zusammenfassung statt jedes einzelnen Punkts.
     expect(
-      _chartLabel('Gewichtsverlauf. 12.10.2026: 82,0 kg, 14.10.2026: 81,5 kg'),
+      _chartLabel(
+        'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
+        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg.',
+      ),
       findsOneWidget,
     );
 
@@ -228,7 +239,14 @@ void main() {
           final model = ProgressViewModel(InsightsRepository(api));
           addTearDown(model.dispose);
           addTearDown(api.close);
-          await _pumpScreen(tester, model, brightness: brightness);
+          await _pumpScreen(
+        tester,
+        model,
+        brightness: brightness,
+        // Wie im Kalender: beide Karten führen weiter.
+        onWeight: () {},
+        onTraining: () {},
+      );
 
           final finder = find.text(label).last;
           expect(find.text(label), findsWidgets);
@@ -271,7 +289,8 @@ void main() {
     addTearDown(model.dispose);
     addTearDown(api.close);
 
-    await _pumpScreen(tester, model);
+    // „Check-in eintragen“ erscheint nur, wenn die Karte dorthin führt.
+    await _pumpScreen(tester, model, onWeight: () {});
 
     expect(find.text('Noch kein Gewicht'), findsOneWidget);
     expect(find.text('Check-in eintragen'), findsOneWidget);
@@ -302,21 +321,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(taps, ['weight', 'training']);
-  });
-
-  testWidgets('cards do nothing without a tap callback', (tester) async {
-    _useTallView(tester);
-    final api = _DashboardApi((_) async => _insights());
-    final model = ProgressViewModel(InsightsRepository(api));
-    addTearDown(model.dispose);
-    addTearDown(api.close);
-
-    await _pumpScreen(tester, model);
-    await tester.tap(find.widgetWithText(CupertinoButton, 'Gewicht'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Gewicht'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('spinner shows until the first dashboard response arrives', (
@@ -519,11 +523,49 @@ void main() {
 
     expect(
       _chartLabel(
-        'Gewichtsverlauf. 10.10.2026: 80,0 kg, 11.10.2026: 80,0 kg, 12.10.2026: 80,0 kg',
+        'Gewichtsverlauf, 3 Messungen, von 10.10.2026: 80 kg bis '
+        '12.10.2026: 80 kg. Niedrigster Wert 80 kg, höchster Wert 80 kg.',
       ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Gewichtskarte folgt der Kontoeinheit lbs', (tester) async {
+    _useTallView(tester);
+    final api = _DashboardApi((_) async => _insights(trendKgPerWeek: -0.4));
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model, unit: WeightUnit.lbs, onWeight: () {});
+
+    // 81,5 kg = 179,7 lbs; −0,4 kg = −0,9 lbs; 82 kg = 180,8 lbs
+    expect(_rich('179,7 lbs'), findsOneWidget);
+    expect(find.text('−0,9 lbs/Woche'), findsOneWidget);
+    expect(find.text('Ziel 180,8 lbs'), findsOneWidget);
+    expect(find.textContaining('kg/Woche'), findsNothing);
+  });
+
+  testWidgets('ohne Ziel ist die Gewichtskarte kein Button und ohne Pfeil', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi((_) async => _insights(trendKgPerWeek: -0.4));
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    expect(find.text('Gewicht'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Gewicht'),
+        matching: find.byType(CupertinoButton),
+      ),
+      findsNothing,
+    );
   });
 
   test('formats German numbers with grouping and comma', () {
@@ -555,9 +597,15 @@ void _useTallView(WidgetTester tester) {
 
 /// Beide Übersichtskarten wie in der Tagesansicht von heute.
 class _Overview extends StatelessWidget {
-  const _Overview({required this.model, this.onWeight, this.onTraining});
+  const _Overview({
+    required this.model,
+    this.onWeight,
+    this.onTraining,
+    this.unit = WeightUnit.kg,
+  });
 
   final ProgressViewModel model;
+  final WeightUnit unit;
   final VoidCallback? onWeight;
   final VoidCallback? onTraining;
 
@@ -567,7 +615,12 @@ class _Overview extends StatelessWidget {
     builder: (context, _) => GainerScaffold(
       title: 'Kalender',
       children: [
-        TodayWeightOverview(viewModel: model, today: _today(), onTap: onWeight),
+        TodayWeightOverview(
+          viewModel: model,
+          today: _today(),
+          weightUnit: unit,
+          onTap: onWeight,
+        ),
         const SizedBox(height: 16),
         TodayTrainingOverview(viewModel: model, onTap: onTraining),
       ],
@@ -582,6 +635,7 @@ Future<void> _pumpScreen(
   double textScale = 1,
   VoidCallback? onWeight,
   VoidCallback? onTraining,
+  WeightUnit unit = WeightUnit.kg,
 }) async {
   await tester.pumpWidget(
     CupertinoApp(
@@ -592,7 +646,12 @@ Future<void> _pumpScreen(
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: _Overview(model: model, onWeight: onWeight, onTraining: onTraining),
+      home: _Overview(
+        model: model,
+        onWeight: onWeight,
+        onTraining: onTraining,
+        unit: unit,
+      ),
     ),
   );
   unawaited(model.load());

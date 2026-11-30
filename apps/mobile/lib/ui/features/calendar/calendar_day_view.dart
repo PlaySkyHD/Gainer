@@ -169,6 +169,7 @@ class CalendarDayView extends StatelessWidget {
           viewModel: dashboard,
           today: today.toDateTime(),
           todayWeightKg: day.checkIn?.weightKg,
+          weightUnit: weightUnit,
           onTap: onOpenCheckIn,
         ),
       if (dashboard != null && dashboard.dashboard != null)
@@ -307,7 +308,7 @@ class CalendarDayView extends StatelessWidget {
       if (!weightShown)
         _ValueRow(
           label: 'Gewicht',
-          value: calendarWeight(checkIn.weightKg),
+          value: calendarWeight(checkIn.weightKg, weightUnit),
           onTap: onOpenCheckIn,
         ),
       if (steps != null)

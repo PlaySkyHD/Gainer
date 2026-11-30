@@ -1,4 +1,6 @@
+import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_input.dart';
 import '../cardio/cardio_format.dart';
 import '../training/training_format.dart';
 import '../training/training_schedule_format.dart';
@@ -12,8 +14,10 @@ String calendarDayLabel(LocalDay day) =>
     '${scheduleWeekdayLong(day.weekday - 1)}, ${day.day}. '
     '${formatMonthName(day.month)}';
 
-/// Gewicht mit höchstens einer Nachkommastelle: „82,4 kg“, „82 kg“.
-String calendarWeight(double kg) => '${formatCardioNumber(kg)} kg';
+/// Gewicht in der Kontoeinheit mit höchstens einer Nachkommastelle:
+/// „82,4 kg“, „82 kg“, „181,7 lbs“.
+String calendarWeight(double kg, [WeightUnit unit = WeightUnit.kg]) =>
+    formatBodyWeight(kg, unit);
 
 /// „2.350 von 2.600 kcal“ bzw. „2.350 kcal“ ohne Ziel.
 String calendarKcal(double value, double? target) =>

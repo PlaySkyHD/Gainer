@@ -22,6 +22,10 @@ class CardioStatisticsViewModel extends ChangeNotifier {
   final DateTime Function() _clock;
 
   CardioProgress? progress;
+
+  /// Ladefehler; der Bereich zeigt ihn mit „Erneut versuchen“ statt still zu
+  /// verschwinden.
+  String? errorMessage;
   CardioWeekMetric metric = CardioWeekMetric.target;
   bool _disposed = false;
 
@@ -37,9 +41,11 @@ class CardioStatisticsViewModel extends ChangeNotifier {
         zones: prefs.zones,
       );
       if (!progress!.hasZone2) metric = CardioWeekMetric.target;
+      errorMessage = null;
     } on Object {
       if (_disposed) return;
       progress = null;
+      errorMessage = 'Die Cardio-Statistik konnte nicht geladen werden.';
     }
     if (!_disposed) notifyListeners();
   }
@@ -85,7 +91,34 @@ class _CardioStatisticsAreaState extends State<CardioStatisticsArea> {
     listenable: _model,
     builder: (context, _) {
       final progress = _model.progress;
-      if (progress == null) return const SizedBox.shrink();
+      if (progress == null) {
+        final error = _model.errorMessage;
+        if (error == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const GainerSectionHeader(title: 'Cardio'),
+            const SizedBox(height: GainerSpacing.xs),
+            GainerCard(
+              key: const ValueKey('cardio-stats-error'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GainerErrorText(error, haptic: false),
+                  const SizedBox(height: GainerSpacing.s),
+                  GainerPillButton(
+                    label: 'Erneut versuchen',
+                    variant: GainerPillVariant.tonal,
+                    expand: true,
+                    onPressed: _model.load,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: GainerSpacing.l),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
