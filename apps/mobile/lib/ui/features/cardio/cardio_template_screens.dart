@@ -74,10 +74,11 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     return full ? _limitText : null;
   }
 
-  /// Löscht die Vorlage; ein Fehler wird gemeldet statt still verschluckt.
-  /// Aus dem Aktions-Sheet bestätigt eine Pille das Löschen; beim Wischen
-  /// verschwindet die Zeile sichtbar und der Baustein gibt die Haptik.
-  Future<void> _delete(
+  /// Löscht die Vorlage und liefert, ob das gelang; ein Fehler wird gemeldet
+  /// statt still verschluckt. Aus dem Aktions-Sheet bestätigt eine Pille das
+  /// Löschen; beim Wischen verschwindet die Zeile sichtbar und der Baustein
+  /// gibt die Haptik.
+  Future<bool> _delete(
     CardioTemplate template, {
     bool confirmation = true,
   }) async {
@@ -98,7 +99,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
           kind: GainerConfirmationKind.error,
         );
       }
-      return;
+      return false;
     }
     if (confirmation && mounted) {
       await showGainerConfirmation(
@@ -107,6 +108,14 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
         kind: GainerConfirmationKind.deleted,
       );
     }
+    return true;
+  }
+
+  /// Wischen: erst nachfragen, dann löschen, und erst nach Erfolg die Zeile
+  /// entfernen. Scheitert das Löschen, gleitet die Zeile zurück.
+  Future<bool> _confirmAndDeleteBySwipe(CardioTemplate template) async {
+    if (!await _confirmDelete(template) || !mounted) return false;
+    return _delete(template, confirmation: false);
   }
 
   // Der Editor speichert selbst und bleibt offen, wenn das scheitert.
@@ -247,8 +256,9 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     if (template.builtIn) return pressable;
     return GainerSwipeToDelete(
       dismissKey: ValueKey('cardio-template-dismiss-${template.id}'),
-      confirm: () => _confirmDelete(template),
-      onDeleted: () => unawaited(_delete(template, confirmation: false)),
+      confirm: () => _confirmAndDeleteBySwipe(template),
+      // Gelöscht ist schon in confirm; die Liste baut sich ohne die Zeile neu.
+      onDeleted: () {},
       child: pressable,
     );
   }

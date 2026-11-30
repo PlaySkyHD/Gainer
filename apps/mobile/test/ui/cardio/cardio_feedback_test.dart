@@ -3,8 +3,10 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_heart_rate_chart.dart';
@@ -217,7 +219,64 @@ void main() {
       await tester.pump(gainerConfirmationDuration);
       await tester.pumpAndSettle();
     });
+
+    testWidgets('scheitert das Löschen per Wischen, kommt die Zeile zurück', (
+      tester,
+    ) async {
+      final preferences = _FailingPreferences(store: harness.store);
+      final custom = CardioTemplate.zone2.copyWith(
+        id: 'tpl-1',
+        name: 'Meine Vorlage',
+      );
+      await tester.runAsync(
+        () => preferences.write(CardioPreferenceValues(templates: [custom])),
+      );
+      preferences.failWrites = true;
+      final haptics = recordHaptics(tester);
+      phoneSize(tester, height: 1200);
+      await tester.pumpWidget(
+        trainingTestApp(home: CardioTemplatesScreen(preferences: preferences)),
+      );
+      await pumpUi(tester);
+
+      await tester.drag(find.text('Meine Vorlage'), const Offset(-500, 0));
+      await pumpUi(tester);
+      await tester.tap(inDialog('Löschen'));
+      await pumpUi(tester);
+
+      // Die Zeile gleitet zurück und bleibt bedienbar; der Fehler wird gemeldet.
+      expect(
+        find.text('Die Vorlage konnte nicht gelöscht werden.'),
+        findsOneWidget,
+      );
+      expect(haptics, isNot(contains(hapticDelete)));
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Meine Vorlage'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Ein zweiter Versuch gelingt und entfernt die Zeile.
+      preferences.failWrites = false;
+      await tester.drag(find.text('Meine Vorlage'), const Offset(-500, 0));
+      await pumpUi(tester);
+      await tester.tap(inDialog('Löschen'));
+      await pumpUi(tester);
+      expect(find.text('Meine Vorlage'), findsNothing);
+      expect(preferences.values.value.templates, isEmpty);
+    });
   });
+}
+
+class _FailingPreferences extends CardioPreferences {
+  _FailingPreferences({required super.store});
+
+  var failWrites = false;
+
+  @override
+  Future<void> write(CardioPreferenceValues next) async {
+    if (failWrites) throw StateError('Speicher nicht verfügbar.');
+    return super.write(next);
+  }
 }
 
 class _FailingSessionsRepository extends CardioRepository {
