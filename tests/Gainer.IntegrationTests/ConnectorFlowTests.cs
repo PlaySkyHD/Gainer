@@ -568,6 +568,7 @@ public sealed partial class ConnectorFlowTests
             Assert.Contains("triceps", regions[3].GetProperty("muscles").EnumerateArray().Select(item => item.GetString()));
         }
 
+        // The base catalog has many "drücken" exercises; own exercises come first, so a common word still finds them.
         foreach (Dictionary<string, object?> filter in new Dictionary<string, object?>[]
         {
             new() { ["region"] = "arms", ["query"] = "Drücken" },
@@ -584,6 +585,14 @@ public sealed partial class ConnectorFlowTests
                 PressRegionKeys,
                 press.GetProperty("regions").EnumerateArray().Select(item => item.GetString()).ToArray());
             Assert.DoesNotContain(foreign.PressExerciseId, exercises.Select(item => item.GetProperty("exerciseId").GetGuid()));
+        }
+
+        // English words find catalog exercises, and the result carries the English name.
+        using (JsonDocument squats = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "barbell back squats" }))
+        {
+            JsonElement squat = squats.RootElement.GetProperty("exercises").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Kniebeugen (Langhantel)");
+            Assert.AreEqual("Barbell Back Squat", squat.GetProperty("englishName").GetString());
         }
 
         using (JsonDocument legs = await JsonAsync(mcp, "search_exercises", new() { ["region"] = "legs", ["query"] = "Drücken" }))
@@ -1373,6 +1382,7 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         Guid ownExercise = await SeedCustomExerciseAsync(owner, "Schrägbank Kontext");
+        // Own exercises rank before the many chest-only base exercises with the same score.
         Guid ownAlternative = await SeedCustomExerciseAsync(owner, "Fliegende Kontext");
         Guid foreignExercise = await SeedCustomExerciseAsync(other, "Fliegende Fremd");
         TimeZoneInfo zone = Gainer.Core.Insights.LocalDays.Default;

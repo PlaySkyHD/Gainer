@@ -119,7 +119,7 @@ public static class ExerciseAlternatives
     /// <summary>
     /// Up to <paramref name="limit"/> exercises of <paramref name="catalog"/> that share at least one primary muscle
     /// with <paramref name="target"/> as primary muscle; the target itself and archived exercises are excluded.
-    /// Order: score descending, fewer other primary muscles, name (ordinal), ID.
+    /// Order: score descending, fewer other primary muscles, own exercises before catalog exercises, name (ordinal), ID.
     /// </summary>
     public static IReadOnlyList<ExerciseAlternative> Rank(
         CatalogExerciseInput target,
@@ -136,6 +136,7 @@ public static class ExerciseAlternatives
             .OfType<ExerciseAlternative>()
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.OtherPrimaryMuscles.Count)
+            .ThenByDescending(item => item.IsCustom)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId.ToString(), StringComparer.Ordinal)
             .Take(limit)

@@ -50,7 +50,8 @@ public sealed class ExerciseCatalogController(IExerciseCatalogQueries queries) :
                 item.BodyweightFactor,
                 item.WeightFactor,
                 item.PrimaryMuscles,
-                item.SecondaryMuscles)).ToList(),
+                item.SecondaryMuscles,
+                item.EnglishName)).ToList(),
             page.Offset,
             page.Limit,
             page.Total));

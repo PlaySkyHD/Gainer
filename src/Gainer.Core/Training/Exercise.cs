@@ -10,6 +10,9 @@ public sealed class Exercise
 
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>English name of a base-catalog exercise for search; null for custom exercises.</summary>
+    public string? EnglishName { get; init; }
+
     public string? Description { get; set; }
 
     public string? TargetMuscle { get; set; }

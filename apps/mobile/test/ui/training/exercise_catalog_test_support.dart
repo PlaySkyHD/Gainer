@@ -22,6 +22,7 @@ const baseBench = CatalogExercise(
 const baseSquat = CatalogExercise(
   id: 'base-squat',
   name: 'Kniebeuge',
+  englishName: 'Barbell Back Squat',
   exerciseType: ExerciseKind.strength,
   primaryMuscles: [Muscle.quads, Muscle.glutes],
   isBase: true,
