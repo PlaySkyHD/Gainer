@@ -42,11 +42,14 @@ class RestTimerBar extends StatefulWidget {
 
 class _RestTimerBarState extends State<RestTimerBar> {
   Timer? _clockTicker;
-  late RestTimerPhase _phase = widget.controller.phase;
+  late RestTimerPhase _phase;
 
   @override
   void initState() {
     super.initState();
+    // Sofort lesen: Ein lazy Initialisierer liefe erst im Listener und sähe
+    // dort schon die neue Phase, der Wechsel bliebe unbemerkt.
+    _phase = widget.controller.phase;
     _syncClockTicker();
     widget.controller.addListener(_onTimerChanged);
   }

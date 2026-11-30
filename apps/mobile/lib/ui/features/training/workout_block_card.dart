@@ -109,12 +109,16 @@ class WorkoutBlockCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-                onPressed: () => _showBlockMenu(context),
-                child: Semantics(
-                  label: 'Übungsmenü',
+              Semantics(
+                button: true,
+                label: 'Übungsmenü',
+                excludeSemantics: true,
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size.square(
+                    GainerRadii.iconButtonDiameter,
+                  ),
+                  onPressed: () => _showBlockMenu(context),
                   child: Icon(
                     CupertinoIcons.ellipsis,
                     size: 20,

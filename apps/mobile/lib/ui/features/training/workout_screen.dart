@@ -680,25 +680,32 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: GainerSpacing.s,
-        vertical: GainerSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          leading,
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: GainerTypography.title.copyWith(color: colors.primaryText),
+    // Wie eine Navigationsleiste: Bei sehr großer Schrift passen „Beenden“
+    // und die Werkzeuge sonst nicht mehr in eine Zeile.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.s,
+          vertical: GainerSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            leading,
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GainerTypography.title.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
             ),
-          ),
-          trailing,
-        ],
+            trailing,
+          ],
+        ),
       ),
     );
   }
