@@ -1116,6 +1116,22 @@ public sealed partial class ConnectorFlowTests
         await AssertPastScheduleAsync(mcp, own, doneWorkout, foreignWorkout);
         await AssertTrainingTodayAsync(mcp, own);
         await AssertDayTargetsAsync(mcp);
+        await AssertCalculatedTargetAsync(mcp, own);
+    }
+
+    private async Task AssertCalculatedTargetAsync(McpClient mcp, StageFourSeed own)
+    {
+        using JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []);
+        JsonElement version = targets.RootElement.GetProperty("versions").EnumerateArray().Single();
+        Assert.AreEqual("Calculated", version.GetProperty("origin").GetString());
+        Assert.AreEqual("kcal-calc-v1", version.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("Bedarf Eigen", version.GetProperty("reason").GetString());
+        Assert.AreEqual(own.BodyGoalId, version.GetProperty("bodyGoalId").GetGuid());
+        JsonElement derivation = version.GetProperty("derivation");
+        Assert.AreEqual(JsonValueKind.Object, derivation.ValueKind);
+        Assert.AreEqual(2587, derivation.GetProperty("results").GetProperty("tdeeKcal").GetInt32());
+        Assert.AreEqual("Eigen", derivation.GetProperty("inputs").GetProperty("label").GetString());
+        Assert.DoesNotContain("Fremd", targets.RootElement.GetRawText());
     }
 
     private async Task AssertComingScheduleAsync(McpClient mcp, StageFourSeed own)
@@ -1230,7 +1246,7 @@ public sealed partial class ConnectorFlowTests
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
-        var seed = new StageFourSeed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var seed = new StageFourSeed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         context.TrainingPlans.AddRange(
             Plan(seed.PushPlanId, $"Push {label}", null, 0, archived: false, now),
             Plan(seed.PullPlanId, $"Pull {label}", null, 1, archived: false, now),
@@ -1253,7 +1269,11 @@ public sealed partial class ConnectorFlowTests
             RestProteinGrams = 140m,
             RestCarbohydrateGrams = 150m,
             RestFatGrams = 70m,
-            Origin = NutritionTargetOrigin.Manual,
+            Origin = NutritionTargetOrigin.Calculated,
+            AlgorithmVersion = "kcal-calc-v1",
+            Reason = $"Bedarf {label}",
+            BodyGoalId = seed.BodyGoalId,
+            Derivation = $$$"""{"algorithmVersion":"kcal-calc-v1","inputs":{"label":"{{{label}}}"},"results":{"tdeeKcal":2587}}""",
         });
         context.NutritionTargetSchedules.Add(schedule);
         context.NutritionDays.Add(NutritionDayWith(Today.AddDays(-2), 2100m, NutritionDayKind.Training, now));
@@ -1502,7 +1522,7 @@ public sealed partial class ConnectorFlowTests
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
-    private sealed record StageFourSeed(Guid PushPlanId, Guid PullPlanId, Guid ArchivedPlanId);
+    private sealed record StageFourSeed(Guid PushPlanId, Guid PullPlanId, Guid ArchivedPlanId, Guid BodyGoalId);
 
     [TestMethod]
     public async Task CodesAreSingleUseAndBoundToTheVerifier()

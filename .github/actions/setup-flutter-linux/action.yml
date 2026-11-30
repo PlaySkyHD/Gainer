@@ -39,3 +39,12 @@ runs:
       shell: bash
       working-directory: apps/mobile
       run: flutter pub get --enforce-lockfile
+
+    # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
+    # failed main runs with "618 jwt:expired". Its build hook checks a present file against the
+    # SHA-256 pinned in the package and only downloads on a mismatch, so a cache is safe.
+    - name: Cache SQLite binaries
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+        key: ${{ runner.os }}-sqlite3-${{ hashFiles('apps/mobile/pubspec.lock') }}

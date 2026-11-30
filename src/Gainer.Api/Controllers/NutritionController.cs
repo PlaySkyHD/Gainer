@@ -340,7 +340,11 @@ public sealed class NutritionController(
                 rest.MacroEnergyKilocalories,
                 rest.RequiresEnergyMismatchConfirmation),
         target.FiberGrams,
-        target.EffectiveFiberGrams);
+        target.EffectiveFiberGrams)
+    {
+        BodyGoalId = target.BodyGoalId,
+        Derivation = target.Derivation,
+    };
 
     private static NutritionProgressResponse? Progress(NutritionTotals totals, NutritionTargetVersionDraft? target) =>
         target is null ? null : new NutritionProgressResponse(

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Nutrition;
 
 namespace Gainer.Infrastructure.Persistence;
@@ -82,8 +83,12 @@ internal static class SmartNutritionSnapshots
                 version.CarbohydratePercent,
                 version.FatPercent),
             new NutritionTargetOptions(
-                version.Origin, version.AlgorithmVersion, version.Reason, version.SaltGrams, version.FiberGrams),
+                version.Origin, version.AlgorithmVersion, version.Reason, version.SaltGrams, version.FiberGrams,
+                version.BodyGoalId, Derivation(version.Derivation)),
             RestDay(version));
+
+    private static JsonElement? Derivation(string? json) =>
+        json is null ? null : JsonSerializer.Deserialize<JsonElement>(json);
 
     private static NutritionRestDayTargetDraft? RestDay(NutritionTargetVersion version) =>
         version.RestKilocalories is not { } kilocalories
