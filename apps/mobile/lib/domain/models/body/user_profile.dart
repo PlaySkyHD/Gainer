@@ -38,6 +38,12 @@ abstract final class UserProfileLimits {
   static const minRestingHeartRateBpm = 30;
   static const maxRestingHeartRateBpm = 120;
   static const minBirthDate = '1900-01-01';
+
+  /// Spätestes Geburtsdatum zum Zeitpunkt [now]: der heutige Tag in der
+  /// Zeitzone mit dem größten Vorsprung vor UTC (UTC+14), wie auf dem Server.
+  /// So lehnt die App keinen Stand ab, den der Server angenommen hat.
+  static String latestBirthDate(DateTime now) =>
+      _isoDate(now.toUtc().add(const Duration(hours: 14)));
 }
 
 class UserProfileValidationException implements Exception {
@@ -161,14 +167,15 @@ class UserProfile {
         field,
   };
 
-  /// Fehler je Feld (leer, wenn alles gilt); [today] ist der lokale Tag.
-  Map<String, String> validate(DateTime today) {
+  /// Fehler je Feld (leer, wenn alles gilt); [now] ist der aktuelle Zeitpunkt
+  /// ([UserProfileLimits.latestBirthDate]).
+  Map<String, String> validate(DateTime now) {
     final errors = <String, String>{};
     final birth = birthDate;
     if (birth != null &&
         (!isValidLocalDate(birth) ||
             birth.compareTo(UserProfileLimits.minBirthDate) < 0 ||
-            birth.compareTo(_isoDate(today)) > 0)) {
+            birth.compareTo(UserProfileLimits.latestBirthDate(now)) > 0)) {
       errors[UserProfileField.birthDate.name] =
           'Das Geburtsdatum muss zwischen dem 01.01.1900 und heute liegen.';
     }
@@ -201,8 +208,8 @@ class UserProfile {
   }
 
   /// Wirft [UserProfileValidationException], wenn ein Wert nicht gilt.
-  void requireValid(DateTime today) {
-    final errors = validate(today);
+  void requireValid(DateTime now) {
+    final errors = validate(now);
     if (errors.isNotEmpty) throw UserProfileValidationException(errors);
   }
 

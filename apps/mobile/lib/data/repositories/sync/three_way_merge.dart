@@ -247,6 +247,8 @@ final Map<String, _MergeSpec> _specs = {
 };
 
 /// Prüft die Grenzen; ein ungültiger zusammengeführter Stand ist ein Konflikt.
+/// Das Geburtsdatum darf wie auf dem Server bis heute in UTC+14 reichen, damit
+/// ein vom Server angenommener Stand hier nicht als Zukunft gilt.
 Map<String, Object?> _normalizedProfile(Map<String, dynamic> json) {
   final profile = UserProfile.fromJson(json);
   profile.requireValid(DateTime.now());

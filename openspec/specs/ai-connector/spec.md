@@ -400,7 +400,7 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Train
 
 ### Requirement: Persönliche Daten über MCP
 
-Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. Es MUST nur die genannten Felder ändern, mit `clear` Felder leeren, dieselben Grenzen wie der Sync prüfen und nur das Profil des Nutzers der verbundenen App ändern. Das Füllen eines leeren Felds SHALL ohne Rückfrage gelingen; das Ändern oder Leeren eines gespeicherten Werts MUST die Bestätigung des Nutzers verlangen.
+Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. Es MUST nur die genannten Felder ändern, mit `clear` Felder leeren, dieselben Grenzen wie der Sync vor jeder Rückfrage prüfen und nur das Profil des Nutzers der verbundenen App ändern. Das Füllen oder Leeren eines leeren Felds SHALL ohne Rückfrage gelingen und das Feld markieren; das Ändern oder Leeren eines gespeicherten Werts MUST die Bestätigung des Nutzers verlangen.
 
 #### Scenario: Persönliche Daten setzen
 - **GIVEN** das Profil von Nutzer A ist leer, Nutzer B hat ein Profil
@@ -411,4 +411,9 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **GIVEN** das Profil von Nutzer A hat Größe und Geschlecht
 - **WHEN** die verbundene App eine andere Größe setzt oder das Geschlecht mit `clear` leert
 - **THEN** liefert der erste Aufruf eine Zusammenfassung und einen Bestätigungstoken und ändert nichts, erst der Aufruf mit Token speichert
-- **AND** ein Ruhepuls von 29 bpm oder ein unbekanntes Feld in `clear` ergibt einen Tool-Fehler
+- **AND** ein Ruhepuls von 29 bpm, auch über einem gespeicherten Wert, oder ein unbekanntes Feld in `clear` ergibt sofort einen Tool-Fehler ohne Bestätigungstoken
+
+#### Scenario: Leeres Feld bewusst leeren
+- **GIVEN** die maximale Herzfrequenz von Nutzer A war nie gesetzt
+- **WHEN** die verbundene App sie mit `clear` leert und später ein Telefon seine lokalen Werte übernimmt
+- **THEN** speichert das Tool ohne Rückfrage, und die maximale Herzfrequenz bleibt leer

@@ -95,13 +95,65 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1L, foreign.Version);
     }
 
-    private async Task SeedProfileAsync(Guid userId, UserProfileValues values)
+    [TestMethod]
+    public async Task AssistantClearsAnEmptyFieldForGoodAndRejectsInvalidValuesBeforeAsking()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedProfileAsync(owner, new UserProfileValues(RestingHeartRateBpm: 60));
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // Clearing the never set maximum heart rate changes no value, so it needs no confirmation, but it is saved:
+        // the field now counts as cleared on purpose.
+        (await WriteAsync(mcp, "set_profile", new() { ["clear"] = new[] { "maxHeartRateBpm" } })).Dispose();
+
+        // A value outside its limits fails at once, also over a stored value, instead of asking first.
+        CallToolResult invalid = await CallAsync(mcp, "set_profile", new() { ["restingHeartRateBpm"] = 29 });
+        Assert.IsTrue(invalid.IsError);
+        Assert.Contains("restingHeartRateBpm", Text(invalid));
+        Assert.DoesNotContain("confirmationToken", Text(invalid));
+
+        // A phone migrating its local values later fills only fields nobody set or cleared.
+        await FillProfileAsync(owner, new UserProfileValues(HeightCm: 180m, MaxHeartRateBpm: 190, RestingHeartRateBpm: 55));
+        await FillProfileAsync(other, new UserProfileValues(MaxHeartRateBpm: 190));
+
+        await using (AppDbContext ownerContext = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            UserProfile stored = await ownerContext.UserProfiles.SingleAsync(TestContext.CancellationToken);
+            Assert.IsNull(stored.MaxHeartRateBpm);
+            Assert.AreEqual(60, stored.RestingHeartRateBpm);
+            Assert.AreEqual(180m, stored.HeightCm);
+            Assert.AreEqual(
+                UserProfileFields.HeightCm | UserProfileFields.MaxHeartRateBpm | UserProfileFields.RestingHeartRateBpm,
+                stored.InitializedFields);
+        }
+
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        Assert.AreEqual(190, (await otherContext.UserProfiles.SingleAsync(TestContext.CancellationToken)).MaxHeartRateBpm);
+    }
+
+    private async Task SeedProfileAsync(Guid userId, UserProfileValues values) =>
+        await SaveProfileDirectlyAsync(userId, values, fillMissingOnly: false);
+
+    /// <summary>The migration of values a phone stored before (#424), as the sync handler applies it.</summary>
+    private async Task FillProfileAsync(Guid userId, UserProfileValues values) =>
+        await SaveProfileDirectlyAsync(userId, values, fillMissingOnly: true);
+
+    private async Task SaveProfileDirectlyAsync(Guid userId, UserProfileValues values, bool fillMissingOnly)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        UserProfileFields named = fillMissingOnly ? UserProfileFields.None : UserProfileFieldRules.Present(values);
         await new UserProfileMutationHandler(context, new CurrentUser(userId), TimeProvider.System).SaveAsync(
             SaveUserProfileMutation.Create(
                 MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1),
-                new UserProfileChange(UserProfileIdentity.For(userId), 0, values, UserProfileFieldRules.Present(values)),
+                new UserProfileChange(UserProfileIdentity.For(userId), 0, values, named, fillMissingOnly),
                 DateTime.UtcNow),
             TestContext.CancellationToken);
     }

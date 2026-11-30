@@ -90,7 +90,9 @@ class ProfileRepository {
 
   /// Speichert die Felder [fields] aus [profile], auch leere Werte (Leeren);
   /// alle übrigen Felder bleiben, wie sie sind. Die Felder gelten danach als
-  /// ausdrücklich gesetzt, eine spätere Übernahme füllt sie nie.
+  /// ausdrücklich gesetzt, eine spätere Übernahme füllt sie nie. Geprüft
+  /// werden nur diese Felder: Ein gespeicherter Wert eines anderen Felds (vom
+  /// Assistenten oder einem anderen Gerät) blockiert keine Änderung.
   Future<UserProfile> saveProfile(
     UserProfile profile, {
     required Set<UserProfileField> fields,
@@ -98,7 +100,7 @@ class ProfileRepository {
     () => _change((current) {
       final next = current.withFieldsFrom(profile, fields).marking(fields);
       if (next == current) return null;
-      next.requireValid(clock().toLocal());
+      const UserProfile().withFieldsFrom(next, fields).requireValid(clock());
       return (
         profile: next,
         body: {
@@ -123,7 +125,7 @@ class ProfileRepository {
       final fillable = current.fillableFrom(values);
       if (fillable.isEmpty) return null;
       final filled = const UserProfile().withFieldsFrom(values, fillable);
-      filled.requireValid(clock().toLocal());
+      filled.requireValid(clock());
       return (
         profile: current.withFieldsFrom(values, fillable).marking(fillable),
         body: {

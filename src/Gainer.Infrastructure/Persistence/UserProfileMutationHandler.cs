@@ -38,6 +38,9 @@ public sealed class UserProfileMutationHandler(
             {
                 throw new UserProfileConflictException("The profile changed since the supplied base version.");
             }
+            // Also a fill that fills nothing gets a new version: every applied sync mutation needs a change in its
+            // batch (SyncChangeFeedWriter.Append), and the app removes a sent entry only when it pulls that batch.
+            // Another device's waiting change on the old version merges on its next pull.
             profile.UpdatedAtUtc = utcNow;
             profile.Version++;
         }

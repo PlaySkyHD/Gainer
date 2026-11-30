@@ -326,7 +326,7 @@ internal static class McpWrites
         }
     }
 
-    private static McpException Invalid(IReadOnlyDictionary<string, string> errors) =>
+    public static McpException Invalid(IReadOnlyDictionary<string, string> errors) =>
         new("The values are invalid: " + string.Join("; ", errors.Select(error => $"{error.Key}: {error.Value}")));
 
     /// <summary>German number with up to two decimals, as the app shows it.</summary>

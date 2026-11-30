@@ -503,7 +503,7 @@ Das Ergebnis von „Jetzt synchronisieren“ SHALL in der Fußnote stehen, mit E
 
 ### Requirement: Profiländerungen im Sync
 
-Abweichend von „Fremde Änderungen zusammenführen“ gilt für das Nutzerprofil: Die zusammengeführte Änderung MUST genau die Felder der ersetzten Änderungen nennen. Übernahmen ins Profil MUST nie zusammengeführt werden. Warten nur Übernahmen, MUST eine fremde Änderung ohne Konflikt den Serverstand vorrücken; die Übernahmen warten unverändert weiter, und die App zeigt den fremden Stand mit den noch füllbaren Werten.
+Abweichend von „Fremde Änderungen zusammenführen“ gilt für das Nutzerprofil: Die App MUST nur normale Änderungen zusammenführen, und die zusammengeführte Änderung MUST genau deren Felder nennen. Übernahmen MUST nie zusammengeführt werden und warten unverändert weiter; die App zeigt den Serverstand mit den noch füllbaren Werten. Hat das Gerät das Profil nie gezogen, MUST es vom leeren Profil ausgehen. Ein Konflikt entsteht nur, wenn beide Seiten dasselbe Feld verschieden ändern.
 
 #### Scenario: Profil von beiden Seiten
 - **GIVEN** das Telefon hat offline die Größe geändert und der Assistent danach die maximale Herzfrequenz gesetzt
@@ -514,3 +514,13 @@ Abweichend von „Fremde Änderungen zusammenführen“ gilt für das Nutzerprof
 - **GIVEN** auf einem Gerät, das nicht schreibt, wartet eine Übernahme mit Größe und maximaler Herzfrequenz, und ein anderes Gerät hat inzwischen die Größe gesetzt
 - **WHEN** das Gerät synchronisiert
 - **THEN** entsteht kein Konflikt, die App zeigt die Größe des anderen Geräts und die übernommene Herzfrequenz, und die Übernahme wartet unverändert
+
+#### Scenario: Übernahme und Änderung warten zusammen
+- **GIVEN** auf dem Telefon warten offline eine Übernahme mit dem Ruhepuls und danach eine Änderung der Größe, und der Assistent setzt die maximale Herzfrequenz
+- **WHEN** das Telefon synchronisiert
+- **THEN** entsteht kein Konflikt, und Ruhepuls, Größe und maximale Herzfrequenz stehen im Profil
+
+#### Scenario: Gerät ohne gezogenes Profil
+- **GIVEN** Gerät B hat das Profil nie gezogen und speichert offline die Größe, während Gerät A das Profil mit dem Geschlecht anlegt
+- **WHEN** Gerät B synchronisiert
+- **THEN** entsteht kein Konflikt, und das Profil hat die Größe von B und das Geschlecht von A

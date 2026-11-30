@@ -215,20 +215,23 @@ public sealed class GainerBodyWriteTools(
     {
         var requested = new UserProfileValues(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit);
         UserProfileFields named = UserProfileFieldRules.Present(requested) | ProfileWrites.Cleared(requested, clear);
+        ProfileWrites.RequireValid(requested, timeProvider.GetUtcNow().UtcDateTime);
         UserProfileSnapshot? stored = await profiles.GetAsync(cancellationToken);
         UserProfileValues current = stored?.Values ?? new UserProfileValues();
-        UserProfileFields changed = named & UserProfileFieldRules.Differing(current, requested);
+        UserProfileFields changed = ProfileWrites.Changed(named, stored, requested);
         if (changed == UserProfileFields.None)
         {
             return new WriteResult<ProfileResult>(WriteStatus.Unchanged, "Die persönlichen Daten waren schon so.",
                 Result: ProfileResult.From(stored, McpDates.Today(timeProvider)));
         }
 
-        UserProfileFields overwritten = changed & UserProfileFieldRules.Present(current);
+        // Only a stored value that changes or is cleared needs the user's agreement; marking a field alone does not.
+        UserProfileFields differing = changed & UserProfileFieldRules.Differing(current, requested);
+        UserProfileFields overwritten = differing & UserProfileFieldRules.Present(current);
         long version = stored?.Version ?? 0;
         if (overwritten != UserProfileFields.None &&
             confirmations.Check<ProfileResult>(request, UserId(), ProfileWrites.Operation(version, changed, requested),
-                ProfileWrites.Question(changed, current, requested), confirmationToken) is { } pending)
+                ProfileWrites.Question(differing, current, requested), confirmationToken) is { } pending)
         {
             return pending;
         }

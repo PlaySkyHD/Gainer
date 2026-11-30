@@ -3,7 +3,8 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/unknown_wire_value_exception.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 
-final _today = DateTime(2026, 11, 30, 10);
+/// 09:00 UTC: Auch in UTC+14 ist noch der 30.11. (23:00).
+final _today = DateTime.utc(2026, 11, 30, 9);
 
 void main() {
   group('Grenzen', () {
@@ -71,6 +72,18 @@ void main() {
         );
       });
     }
+
+    test('das Geburtsdatum reicht wie auf dem Server bis heute in UTC+14, '
+        'unabhängig von der lokalen Zeitzone', () {
+      // 10:00 UTC ist in UTC+14 schon der 01.12.
+      final now = DateTime.utc(2026, 11, 30, 10);
+      expect(UserProfileLimits.latestBirthDate(now), '2026-12-01');
+      expect(UserProfileLimits.latestBirthDate(now.toLocal()), '2026-12-01');
+      expect(const UserProfile(birthDate: '2026-12-01').validate(now), isEmpty);
+      expect(const UserProfile(birthDate: '2026-12-02').validate(now).keys, [
+        'birthDate',
+      ]);
+    });
   });
 
   group('Alter', () {

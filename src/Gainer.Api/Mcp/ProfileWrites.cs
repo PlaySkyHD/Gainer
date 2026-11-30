@@ -29,6 +29,33 @@ internal static class ProfileWrites
             : throw new McpException("Give at least one value or a field to clear.");
     }
 
+    /// <summary>
+    /// Fails at once when a requested value is outside its limits, before any confirmation is asked for; the birth
+    /// date bound is the one of the save.
+    /// </summary>
+    public static void RequireValid(UserProfileValues requested, DateTime utcNow)
+    {
+        var errors = new Dictionary<string, string>(StringComparer.Ordinal);
+        UserProfileValidation.Collect(requested, utcNow, errors);
+        if (errors.Count > 0)
+        {
+            throw McpWrites.Invalid(errors);
+        }
+    }
+
+    /// <summary>
+    /// The fields <paramref name="named"/> changes: those with another value and those never set or cleared on purpose.
+    /// Clearing an empty field without a marker changes no value, but saving it marks the field, so a later migration
+    /// of values stored on a phone leaves it empty.
+    /// </summary>
+    public static UserProfileFields Changed(UserProfileFields named, UserProfileSnapshot? stored, UserProfileValues requested)
+    {
+        UserProfileValues current = stored?.Values ?? new UserProfileValues();
+        UserProfileFields marked = (stored?.InitializedFields ?? []).Aggregate(UserProfileFields.None, (fields, name) =>
+            UserProfileFieldRules.TryParse(name, out UserProfileFields flag) ? fields | flag : fields);
+        return named & (UserProfileFieldRules.Differing(current, requested) | (UserProfileLimits.AllFields & ~marked));
+    }
+
     /// <summary>Binds the confirmation to the profile version and to every changed value.</summary>
     public static string Operation(long version, UserProfileFields changed, UserProfileValues requested) =>
         string.Join('|', UserProfileFieldRules.All

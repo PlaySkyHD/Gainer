@@ -2,7 +2,7 @@
 
 ### Requirement: Persönliche Daten
 
-Jeder Nutzer SHALL höchstens ein synchronisiertes Profil mit Geburtsdatum, Größe (100 bis 250 cm, höchstens eine Nachkommastelle), Geschlecht für die Formeln (männlich oder weiblich), maximaler Herzfrequenz (100 bis 250 bpm), Ruhepuls (30 bis 120 bpm) und Gewichtseinheit (kg oder lb) haben. Jedes Feld MUST leer sein dürfen; ein Geburtsdatum MUST zwischen dem 01.01.1900 und heute liegen. App und Server MUST Werte außerhalb der Grenzen ablehnen.
+Jeder Nutzer SHALL höchstens ein synchronisiertes Profil mit Geburtsdatum, Größe (100 bis 250 cm, höchstens eine Nachkommastelle), Geschlecht für die Formeln (männlich oder weiblich), maximaler Herzfrequenz (100 bis 250 bpm), Ruhepuls (30 bis 120 bpm) und Gewichtseinheit (kg oder lb) haben. Jedes Feld MUST leer sein dürfen; ein Geburtsdatum MUST zwischen dem 01.01.1900 und heute in UTC+14 liegen. App und Server MUST Werte außerhalb der Grenzen ablehnen; die App prüft nur geänderte Felder.
 
 #### Scenario: Anlegen, ändern und teilweise leeren
 - **GIVEN** Nutzer A hat noch kein Profil

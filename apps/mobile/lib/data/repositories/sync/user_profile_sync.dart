@@ -68,9 +68,44 @@ Map<String, dynamic>? _bodyOf(LocalOutboxData row) {
 
 /// Eine Übernahme vorhandener Gerätewerte (`fillMissingOnly`). Sie nimmt nie
 /// an einem Drei-Wege-Merge teil, der sie in eine Vollspeicherung verwandeln
-/// würde.
+/// würde, und braucht keine Basis: Der Server füllt sie auf seinem aktuellen
+/// Stand.
 bool isUserProfileFillRow(LocalOutboxData row) =>
     _bodyOf(row)?[userProfileFillMissingOnlyKey] == true;
+
+/// Basis eines Profils, das dieses Gerät nie gezogen hat: Der Server legt das
+/// Profil unter der festen ID an, eine Änderung ohne bekannten Stand gilt wie
+/// eine Änderung des leeren Profils in Version 0.
+Map<String, Object?> get emptyUserProfileSnapshot =>
+    const UserProfile().toJson();
+
+/// Felder, die die normalen Profiländerungen [rows] ausdrücklich nennen.
+Set<UserProfileField> userProfileNamedFields(Iterable<LocalOutboxData> rows) {
+  final byName = UserProfileField.values.asNameMap();
+  return {
+    for (final row in rows)
+      for (final name
+          in (_bodyOf(row)?[userProfileExplicitFieldsKey] as List?) ?? const [])
+        if (name is String) ?byName[name],
+  };
+}
+
+/// Der eigene Stand für den Drei-Wege-Merge: [base] mit genau den Feldern,
+/// die die normalen Änderungen [edits] nennen, und deren Werten aus der
+/// Arbeitskopie [working]. Was die Arbeitskopie für wartende Übernahmen
+/// vorhersagt, gehört nicht dazu: Eine Übernahme ersetzt nie einen Wert und
+/// darf deshalb auch keinen Konflikt auslösen.
+Map<String, Object?> userProfileOwnEdits({
+  required Map<String, dynamic> base,
+  required Map<String, dynamic> working,
+  required List<LocalOutboxData> edits,
+}) {
+  final named = userProfileNamedFields(edits);
+  final own = UserProfile.fromJson(base)
+      .withFieldsFrom(UserProfile.fromJson(working), named)
+      .marking(named);
+  return {..._timestampsOf(working), ...own.toJson()};
+}
 
 /// Ersatz-Body nach einem Drei-Wege-Merge: die zusammengeführten Werte und
 /// als ausdrücklich geändert genau die Felder der ersetzten Einträge. Felder,
@@ -79,12 +114,7 @@ Map<String, Object?> userProfileMergedBody(
   Map<String, Object?> merged,
   List<LocalOutboxData> replaced,
 ) {
-  final named = <String>{
-    for (final row in replaced)
-      for (final name
-          in (_bodyOf(row)?[userProfileExplicitFieldsKey] as List?) ?? const [])
-        if (name is String) name,
-  };
+  final named = userProfileNamedFields(replaced);
   return {
     userProfileValuesKey: {
       for (final field in UserProfileField.values)
@@ -92,7 +122,7 @@ Map<String, Object?> userProfileMergedBody(
     },
     userProfileExplicitFieldsKey: [
       for (final field in UserProfileField.values)
-        if (named.contains(field.name)) field.name,
+        if (named.contains(field)) field.name,
     ],
     userProfileFillMissingOnlyKey: false,
   };
@@ -103,15 +133,10 @@ Map<String, Object?> userProfileMergedBody(
 /// (z. B. ein leeres Feld bewusst geleert) muss die Änderung dann hinaus,
 /// sonst setzte der Server den Marker nie und eine Übernahme füllte das Feld.
 bool userProfileNeedsMarkers(List<LocalOutboxData> replaced, Object? theirs) {
-  final markers = theirs is Map ? theirs['initializedFields'] : null;
-  final marked = {
-    for (final name in markers is List ? markers : const []) name,
-  };
-  return replaced.any(
-    (row) =>
-        ((_bodyOf(row)?[userProfileExplicitFieldsKey] as List?) ?? const [])
-            .any((name) => !marked.contains(name)),
-  );
+  final marked = theirs is Map<String, dynamic>
+      ? UserProfile.fromJson(theirs).initializedFields
+      : const <UserProfileField>{};
+  return !marked.containsAll(userProfileNamedFields(replaced));
 }
 
 /// True, wenn alle wartenden Einträge des Profils Übernahmen sind und keiner
@@ -125,17 +150,21 @@ bool onlyUserProfileFills(List<LocalOutboxData> pending) =>
           isUserProfileFillRow(row),
     );
 
-/// Hülle nach einer fremden Änderung, während nur Übernahmen warten: Der
-/// Serverstand rückt vor, die Einträge warten weiter, und die Arbeitskopie ist
-/// der fremde Stand plus die Werte, die die Übernahmen dort noch füllen
-/// dürfen (leer und nie ausdrücklich gesetzt oder geleert).
+/// Hülle nach einer fremden Änderung, während Übernahmen warten: Der
+/// Serverstand rückt auf [snapshot] vor, die Übernahmen [pending] warten
+/// unverändert weiter, und die Arbeitskopie ist [state] (ohne Angabe der
+/// fremde Stand, nach einem Merge der zusammengeführte) plus die Werte, die
+/// die Übernahmen dort noch füllen dürfen (leer und nie ausdrücklich gesetzt
+/// oder geleert).
 LocalAggregateEnvelope<Object?> rebaseUserProfileFills({
   required LocalAggregateEnvelope<Object?> local,
   required Map<String, dynamic> snapshot,
   required int version,
   required List<LocalOutboxData> pending,
+  Map<String, dynamic>? state,
 }) {
-  var working = UserProfile.fromJson(snapshot);
+  final start = state ?? snapshot;
+  var working = UserProfile.fromJson(start);
   final rows = [...pending]..sort((a, b) => a.sequence.compareTo(b.sequence));
   for (final row in rows) {
     final values = _bodyOf(row)?[userProfileValuesKey];
@@ -147,13 +176,14 @@ LocalAggregateEnvelope<Object?> rebaseUserProfileFills({
   return LocalAggregateEnvelope(
     aggregateId: local.aggregateId,
     serverSnapshot: snapshot,
-    workingCopy: {
-      ...working.toJson(),
-      for (final key in ['createdAtUtc', 'updatedAtUtc'])
-        if (snapshot.containsKey(key)) key: snapshot[key],
-    },
+    workingCopy: {...working.toJson(), ..._timestampsOf(start)},
     serverVersion: version,
     optimisticVersion: local.optimisticVersion + 1,
     syncState: LocalSyncState.pending,
   );
 }
+
+Map<String, Object?> _timestampsOf(Map<String, dynamic> state) => {
+  for (final key in ['createdAtUtc', 'updatedAtUtc'])
+    if (state.containsKey(key)) key: state[key],
+};
