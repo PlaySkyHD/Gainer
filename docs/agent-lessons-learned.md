@@ -100,3 +100,16 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
 - Ursachen im Code belegen, bevor ein Fix gebaut wird (HealthKit-Ende, Schreibgerät-Registrierung, Konfliktcodes).
 - **Fix an der Stelle des Aufrufs prüfen.** Ein Fix im Repository oder ViewModel braucht einen Test über die Schicht, die der Nutzer auslöst (Controller bzw. Widget), wenn dazwischen eigene Logik liegt (Deduplizierung, Erfolgsauswertung). Beispiele: `MobileAuthController._synchronizeIfWritable` ignorierte die Übernahme des Schreibrechts (#183), `_closeAfterSave` schloss das Sheet nach einem still zurückkehrenden Guard in `NutritionViewModel._run` (#184).
 - **Auch die Quelle prüfen.** Kommt ein Wert von außerhalb der Schicht (Server, Scanner, Sync, nativer Code), prüft der Fix auch, ob die Quelle ihn überhaupt so liefert. Beispiel: #222 (PR #226), `NutritionLabelScanDraft.Create` verwarf 0 kcal schon vor der App.
+
+## 9. Community-Dateien pflegen
+
+GitHub prüft das Community-Profil (Beschreibung, README, Verhaltenskodex, Mitwirken, Lizenz, Sicherheitsrichtlinie, Issue- und PR-Vorlagen, Barrierefreiheit). Diese Dateien veralten still, wenn Features sie nicht mitziehen. Jeder PR prüft, ob er eine davon betrifft, und aktualisiert sie im selben PR:
+
+- **`ACCESSIBILITY.md`:** neue Plattform, Sprache, Hilfstechnik, neue rein visuelle Elemente (Diagramme, Karten, Kamera) oder eine behobene bzw. neue Einschränkung.
+- **`SECURITY.md`:** neue Drittdienste, Datenflüsse, Auth- oder Sync-Wege, geänderte unterstützte Versionen.
+- **`.github/ISSUE_TEMPLATE/bug_report.yml`:** Die Auswahl „Bereich“ entspricht den Tabs und Bereichen der App. Neuer oder entfallener Tab → Liste anpassen.
+- **`.github/pull_request_template.md`:** folgt der Definition of Done in `CONTRIBUTING.md`. Ändert sich die DoD, ändert sich die Vorlage mit.
+- **`README.md`:** Funktionsliste und Architektur bleiben aktuell; die Links auf die Community-Dateien bleiben erhalten.
+- **Repo-Beschreibung** (`gh repo edit --description`): bei grundlegender Änderung von Zweck, Plattform oder Stack.
+- Keine persönlichen Kontaktdaten (E-Mail) in diese Dateien schreiben; Meldungen laufen über GitHub.
+- Kontrolle: `https://github.com/PlaySkyHD/Gainer/community` zeigt alle Punkte grün.
