@@ -1,9 +1,5 @@
 {
   "baseRef": null,
-  "reason": "replace-categories-with-muscle-regions: exercise categories are removed entirely; GET /api/v1/exercises no longer returns categories or categoryIds. The app ships the matching change (sync protocol 5) and is the only client. Empty this list again after merge.",
-  "accepted": [
-    "Removed schema: ExerciseCategoryResponse",
-    "Removed property: ExerciseCatalogItemResponse.categoryIds",
-    "Removed property: ExerciseCatalogResponse.categories"
-  ]
+  "reason": "No accepted breaking changes. Add exact findings here only for an intentional, coordinated contract break and empty the list again after merge.",
+  "accepted": []
 }
