@@ -1,10 +1,12 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/timer/rest_timer_sound.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/components/gainer_grouped_section.dart';
 import '../../core/components/gainer_list_row.dart';
 import '../../core/components/gainer_sheet.dart';
+import '../../core/components/gainer_swipe_to_delete.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
@@ -192,7 +194,9 @@ class _ShortcutList extends StatelessWidget {
               key: ValueKey(shortcuts[index]),
               seconds: shortcuts[index],
               index: index,
+              count: shortcuts.length,
               onDelete: () => controller.removeShortcut(shortcuts[index]),
+              onMove: (target) => controller.moveShortcut(index, target),
             ),
           ),
         ),
@@ -216,13 +220,19 @@ class _ShortcutRow extends StatelessWidget {
   const _ShortcutRow({
     required this.seconds,
     required this.index,
+    required this.count,
     required this.onDelete,
+    required this.onMove,
     super.key,
   });
 
   final int seconds;
   final int index;
+  final int count;
   final VoidCallback onDelete;
+
+  /// Verschiebt den Shortcut an die Position; für VoiceOver-Aktionen.
+  final ValueChanged<int> onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -234,20 +244,9 @@ class _ShortcutRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
         child: Row(
           children: [
-            Semantics(
-              button: true,
-              label: '$label löschen',
-              excludeSemantics: true,
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(36),
-                onPressed: onDelete,
-                child: Icon(
-                  CupertinoIcons.minus_circle_fill,
-                  size: 24,
-                  color: colors.destructive,
-                ),
-              ),
+            GainerDeleteMinusButton(
+              semanticLabel: '$label löschen',
+              onPressed: onDelete,
             ),
             Expanded(
               child: Text(
@@ -260,7 +259,15 @@ class _ShortcutRow extends StatelessWidget {
             ReorderableDragStartListener(
               index: index,
               child: Semantics(
-                label: 'Ziehen zum Umordnen',
+                label: '$label verschieben',
+                customSemanticsActions: {
+                  if (index > 0)
+                    const CustomSemanticsAction(label: 'Nach oben'): () =>
+                        onMove(index - 1),
+                  if (index < count - 1)
+                    const CustomSemanticsAction(label: 'Nach unten'): () =>
+                        onMove(index + 1),
+                },
                 child: Padding(
                   padding: const EdgeInsets.all(GainerSpacing.xxs),
                   child: Icon(

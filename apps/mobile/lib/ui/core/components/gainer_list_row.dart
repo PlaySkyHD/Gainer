@@ -25,6 +25,8 @@ class GainerListRow extends StatelessWidget {
     this.enabled = true,
     this.isDestructive = false,
     this.selected,
+    this.onLongPress,
+    this.longPressLabel = 'Optionen',
     super.key,
   }) : assert(
          value == null || trailing == null,
@@ -53,20 +55,17 @@ class GainerListRow extends StatelessWidget {
   /// Auswahlzeile. VoiceOver sagt den Zustand als „ausgewählt“ an.
   final bool? selected;
 
+  /// Langes Drücken auf eine tippbare Zeile, etwa ein Kontext-Sheet: mit
+  /// Haptik und für VoiceOver als Aktion [longPressLabel]. Wirkt nur
+  /// zusammen mit `onTap`.
+  final VoidCallback? onLongPress;
+
+  /// Name der VoiceOver-Aktion für [onLongPress].
+  final String longPressLabel;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final tap = enabled ? onTap : null;
-    final titleColor = !enabled
-        ? colors.placeholderText
-        : isDestructive
-        ? colors.destructive
-        : colors.primaryText;
-    final iconColor = !enabled
-        ? colors.placeholderText
-        : isDestructive
-        ? colors.destructive
-        : colors.accent;
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
@@ -77,101 +76,127 @@ class GainerListRow extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
-              if (leadingIcon case final icon?) ...[
-                _LeadingIcon(
-                  icon: icon,
-                  background: leadingIconBackground,
-                  color: iconColor,
-                  onBackground: enabled
-                      ? colors.onAccent
-                      : colors.placeholderText,
-                ),
-                const SizedBox(width: GainerSpacing.s),
-              ],
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: GainerTypography.body.copyWith(color: titleColor),
-                    ),
-                    if (subtitle case final text?)
-                      Text(
-                        text,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (value case final text?)
-                ConstrainedBox(
-                  // Long values wrap instead of overflowing the row.
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.6,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                    child: Text(
-                      text,
-                      textAlign: TextAlign.end,
-                      style: GainerTypography.value.copyWith(
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                  ),
-                ),
-              if (trailing case final widget?)
-                Padding(
-                  padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                  child: widget,
-                ),
-              if (selected == true)
-                Padding(
-                  padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                  child: Icon(
-                    CupertinoIcons.checkmark_alt,
-                    size: 20,
-                    color: enabled ? colors.accent : colors.placeholderText,
-                  ),
-                ),
-              if (showChevron)
-                Padding(
-                  padding: const EdgeInsets.only(left: GainerSpacing.xs),
-                  child: Icon(
-                    CupertinoIcons.chevron_forward,
-                    size: 16,
-                    color: colors.secondaryText,
-                  ),
-                ),
+              ..._leading(colors),
+              Expanded(child: _texts(colors)),
+              ..._trailing(colors, constraints),
             ],
           ),
         ),
       ),
     );
-    Widget result;
+    return _withSwitchSemantics(_interactive(row));
+  }
+
+  /// Rot für Destruktives, blass wenn deaktiviert.
+  Color _tinted(GainerColors colors, Color normal) {
+    if (!enabled) return colors.placeholderText;
+    return isDestructive ? colors.destructive : normal;
+  }
+
+  List<Widget> _leading(GainerColors colors) {
+    final icon = leadingIcon;
+    if (icon == null) return const [];
+    return [
+      _LeadingIcon(
+        icon: icon,
+        background: leadingIconBackground,
+        color: _tinted(colors, colors.accent),
+        onBackground: enabled ? colors.onAccent : colors.placeholderText,
+      ),
+      const SizedBox(width: GainerSpacing.s),
+    ];
+  }
+
+  Widget _texts(GainerColors colors) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GainerTypography.body.copyWith(
+            color: _tinted(colors, colors.primaryText),
+          ),
+        ),
+        if (subtitle case final text?)
+          Text(
+            text,
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+      ],
+    );
+  }
+
+  /// Wert, Bedienelement, Haken und Pfeil rechts.
+  List<Widget> _trailing(GainerColors colors, BoxConstraints constraints) {
+    Widget spaced(Widget child) => Padding(
+      padding: const EdgeInsets.only(left: GainerSpacing.xs),
+      child: child,
+    );
+    return [
+      if (value case final text?)
+        ConstrainedBox(
+          // Long values wrap instead of overflowing the row.
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+          child: spaced(
+            Text(
+              text,
+              textAlign: TextAlign.end,
+              style: GainerTypography.value.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+        ),
+      if (trailing case final widget?) spaced(widget),
+      if (selected == true)
+        spaced(
+          Icon(
+            CupertinoIcons.checkmark_alt,
+            size: 20,
+            color: enabled ? colors.accent : colors.placeholderText,
+          ),
+        ),
+      if (showChevron)
+        spaced(
+          Icon(
+            CupertinoIcons.chevron_forward,
+            size: 16,
+            color: colors.secondaryText,
+          ),
+        ),
+    ];
+  }
+
+  /// Tippbare Zeile mit Druckzustand; sonst nur die passende Semantik.
+  Widget _interactive(Widget row) {
+    final tap = enabled ? onTap : null;
     if (tap != null) {
-      result = GainerPressable(onTap: tap, selected: selected, child: row);
-    } else if (onTap != null || !enabled || selected != null) {
-      // Button ist nur, was eine Aktion hat; deaktiviert bleibt es ein
-      // gedimmter Button. Reine Infozeilen werden nie zum Button.
-      result = Semantics(
-        container: true,
-        button: onTap != null ? true : null,
-        enabled: enabled ? null : false,
+      return GainerPressable(
+        onTap: tap,
+        onLongPress: onLongPress,
+        longPressLabel: longPressLabel,
         selected: selected,
         child: row,
       );
-    } else {
-      result = row;
     }
-    // Ein Switch ohne eigene Zeilenaktion wird mit dem Titel ein Element;
-    // hat die Zeile selbst eine Aktion, bleiben beide getrennt bedienbar.
+    if (onTap == null && enabled && selected == null) return row;
+    // Button ist nur, was eine Aktion hat; deaktiviert bleibt es ein
+    // gedimmter Button. Reine Infozeilen werden nie zum Button.
+    return Semantics(
+      container: true,
+      button: onTap != null ? true : null,
+      enabled: enabled ? null : false,
+      selected: selected,
+      child: row,
+    );
+  }
+
+  /// Ein Switch ohne eigene Zeilenaktion wird mit dem Titel ein Element;
+  /// hat die Zeile selbst eine Aktion, bleiben beide getrennt bedienbar.
+  Widget _withSwitchSemantics(Widget result) {
     if (trailing != null && onTap == null) {
-      result = MergeSemantics(child: result);
+      return MergeSemantics(child: result);
     }
     return result;
   }

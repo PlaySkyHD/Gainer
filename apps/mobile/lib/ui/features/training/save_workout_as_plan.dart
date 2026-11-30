@@ -28,6 +28,7 @@ Future<void> saveWorkoutAsPlanFlow(
           GainerDialogAction(
             label: 'Überschreiben',
             value: _ExistingPlanChoice.overwrite,
+            destructive: true,
           ),
           GainerDialogAction(
             label: 'Als neuen Plan speichern',
@@ -59,10 +60,8 @@ Future<void> saveWorkoutAsPlanFlow(
   }
 
   if (!context.mounted) return;
-  await showGainerStackedDialog<bool>(
-    context: context,
-    title: 'Plan gespeichert',
-    message: '„${workout.title}“ steht jetzt in den Trainingsplänen.',
-    actions: const [GainerDialogAction(label: 'OK', value: true)],
+  await showGainerConfirmation(
+    context,
+    '„${workout.title}“ als Plan gespeichert',
   );
 }
