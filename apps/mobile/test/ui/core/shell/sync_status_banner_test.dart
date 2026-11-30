@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
 import '../../../../integration_test/ui_design_fixture.dart'
     show createUiDesignFixture;
+import '../../../support/platform_feedback.dart';
 import '../components/component_harness.dart';
 
 SyncRunReport _report(SyncRunState state) => SyncRunState.values.contains(state)
@@ -117,6 +118,54 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('Schreibgerät-Hinweis stapelt bei Textgröße $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        componentHarness(
+          textScale: scale,
+          child: SyncStatusBanner(
+            status: status,
+            synchronize: fake,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+
+      final button = find.byKey(const ValueKey('sync-banner-take-over'));
+      final text = find.text('Ein anderes Gerät schreibt.');
+      // Der Knopf steht unter dem Text statt ihn zusammenzudrücken.
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(text).dy),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Übernahme wird bestätigt und angesagt', (tester) async {
+    final feedback = HapticRecorder(tester);
+    await tester.pumpWidget(banner());
+
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übernehmen').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.takeAnnouncements().single.message,
+      'Dieses iPhone ist jetzt dein Schreibgerät.',
+    );
+    expect(feedback.haptics, ['HapticFeedbackType.lightImpact']);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('Schreibgerät: kein Hinweis, Inhalt bleibt sichtbar', (
     tester,
@@ -412,7 +461,8 @@ void main() {
           reason: area.label,
         );
       }
-      final footnote = find.text(
+      // Offline steht der Grund für den deaktivierten Sync davor.
+      final footnote = find.textContaining(
         'Zuletzt synchronisiert vor 2 Min. · 3 ausstehend',
       );
       await tester.scrollUntilVisible(

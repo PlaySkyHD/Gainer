@@ -25,6 +25,9 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
   bool _busy = false;
   String? _error;
 
+  static const _loadError =
+      'Passkeys konnten nicht geladen werden. Prüfe deine Verbindung.';
+
   bool get _online => widget.controller.account?.online ?? false;
 
   @override
@@ -48,10 +51,7 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
       setState(() => _passkeys = passkeys);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error =
-            'Passkeys konnten nicht geladen werden. Prüfe deine Verbindung.',
-      );
+      setState(() => _error = _loadError);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -167,6 +167,8 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
           GainerErrorText(
             message,
             key: const ValueKey('passkeys-error'),
+            // Ladefehler beim Öffnen sind keine Folge einer eigenen Aktion.
+            haptic: message != _loadError,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
           ),
       ],

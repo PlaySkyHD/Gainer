@@ -48,3 +48,45 @@ Future<void> confirmLogoutEverywhere(
     );
   }
 }
+
+/// Abschnitt „Abmelden“ unter Mehr: beide Zeilen rot und mit Rückfrage;
+/// „Auf allen Geräten abmelden“ braucht Verbindung und ist offline
+/// deaktiviert, die Fußnote nennt den Grund.
+class LogoutSection extends StatelessWidget {
+  const LogoutSection({
+    required this.online,
+    required this.logout,
+    required this.logoutEverywhere,
+    super.key,
+  });
+
+  final bool online;
+  final Future<void> Function() logout;
+  final Future<void> Function() logoutEverywhere;
+
+  @override
+  Widget build(BuildContext context) {
+    return GainerGroupedSection(
+      footer: online
+          ? null
+          : 'Auf allen Geräten abmelden geht nur mit Verbindung.',
+      children: [
+        GainerListRow(
+          key: const ValueKey('account-logout'),
+          title: 'Abmelden',
+          leadingIcon: CupertinoIcons.square_arrow_right,
+          isDestructive: true,
+          onTap: () => confirmLogout(context, logout),
+        ),
+        GainerListRow(
+          key: const ValueKey('account-logout-everywhere'),
+          title: 'Auf allen Geräten abmelden',
+          leadingIcon: CupertinoIcons.device_phone_portrait,
+          isDestructive: true,
+          enabled: online,
+          onTap: () => confirmLogoutEverywhere(context, logoutEverywhere),
+        ),
+      ],
+    );
+  }
+}

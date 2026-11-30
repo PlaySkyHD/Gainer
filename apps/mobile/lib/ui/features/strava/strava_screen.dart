@@ -46,11 +46,7 @@ class _StravaScreenState extends State<StravaScreen> {
       if (mounted) setState(() => _status = status);
     } on Object {
       if (mounted) {
-        setState(
-          () => _error =
-              'Der Strava-Stand konnte nicht geladen werden. Prüfe deine '
-              'Verbindung.',
-        );
+        setState(() => _error = _loadError);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -86,6 +82,9 @@ class _StravaScreenState extends State<StravaScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  static const _loadError =
+      'Der Strava-Stand konnte nicht geladen werden. Prüfe deine Verbindung.';
 
   static const _connectFailed =
       'Die Verbindung mit Strava hat nicht geklappt. Versuche es erneut.';
@@ -172,6 +171,7 @@ class _StravaScreenState extends State<StravaScreen> {
           GainerErrorText(
             message,
             key: const ValueKey('strava-error'),
+            haptic: message != _loadError,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
           ),
       ],

@@ -250,6 +250,8 @@ void main() {
     expect(server.listCalls, 2);
     expect(find.text('ChatGPT'), findsNothing);
     expect(find.text('Claude'), findsOneWidget);
+    // Trennen bestätigt sich, statt still zu verschwinden.
+    expect(tester.takeAnnouncements().single.message, 'ChatGPT getrennt');
     expect(tester.takeException(), isNull);
   });
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
@@ -11,6 +12,8 @@ import 'package:gainer_mobile/data/services/local/pending_handover_secret_store.
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
+
+import '../../support/platform_feedback.dart';
 
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
@@ -827,6 +830,36 @@ void main() {
     },
   );
 
+  testWidgets('a new error far below is scrolled into view and announced', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final feedback = HapticRecorder(tester);
+    final sync = _SyncActions();
+    await tester.pumpWidget(_app(sync));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
+    tester.testTextInput.hide();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+
+    final message = find.textContaining('Übergabepaket ungültig');
+    expect(message, findsOneWidget);
+    final top = tester.getTopLeft(message).dy;
+    expect(top, inInclusiveRange(0, 844));
+    final announcement = tester.takeAnnouncements().single;
+    expect(announcement.message, startsWith('Übergabepaket ungültig'));
+    expect(announcement.assertiveness, Assertiveness.assertive);
+    expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
+  });
+
   testWidgets('forcing one conflict asks first, then forces and syncs', (
     tester,
   ) async {
@@ -916,7 +949,7 @@ void main() {
       tester.getSemantics(
         find.byKey(const ValueKey('sync-conflict-c-workout')),
       ),
-      containsSemantics(isSelected: true, isButton: true),
+      isSemantics(isSelected: true, isButton: true),
     );
     await tester.tap(find.byKey(const ValueKey('sync-force-selected')));
     await tester.pumpAndSettle();

@@ -133,6 +133,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('coach-memory-category-other')));
     await tester.pumpAndSettle();
+    // Die gewählte Art ist für VoiceOver „ausgewählt“, die vorige nicht mehr.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-other')),
+      ),
+      isSemantics(isSelected: true, hasSelectedState: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-goal')),
+      ),
+      isSemantics(isSelected: false, hasSelectedState: true),
+    );
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 
@@ -728,6 +741,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('coach-memory-category-other')));
     await tester.pumpAndSettle();
+    // Die gewählte Art ist für VoiceOver „ausgewählt“, die vorige nicht mehr.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-other')),
+      ),
+      isSemantics(isSelected: true, hasSelectedState: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('coach-memory-category-goal')),
+      ),
+      isSemantics(isSelected: false, hasSelectedState: true),
+    );
     await tester.tap(find.byKey(const ValueKey('coach-memory-save')));
     await tester.pumpAndSettle();
 
