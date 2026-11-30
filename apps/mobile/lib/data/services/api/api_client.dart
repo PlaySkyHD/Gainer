@@ -13,8 +13,6 @@ const syncProtocolVersion = 3;
 /// Keychain checkpoint format. Version 1 held cookies, version 2 a refresh token.
 const secureCheckpointSchemaVersion = 2;
 
-const _coachMemoriesPath = '/api/v1/coach/memories';
-
 class ApiConfiguration {
   ApiConfiguration({
     required this.apiOrigin,
@@ -199,103 +197,6 @@ class ApiClient {
       queryParameters: {'window': window, 'timeZone': timeZone},
     );
     return ApiExerciseProgress.fromJson(_asObject(response.data));
-  }
-
-  /// Coach answers are read-only, server-grounded suggestions. They do not
-  /// write mutations or accept client-supplied facts.
-  Future<ApiCoachResponse> askCoach(String question) async {
-    if (question.trim().isEmpty || question.length > 1000) {
-      throw ArgumentError.value(
-        question,
-        'question',
-        'Expected 1 to 1000 characters.',
-      );
-    }
-    final response = await _mutate(
-      'POST',
-      '/api/v1/coach/responses',
-      body: {'question': question},
-    );
-    return ApiCoachResponse.fromJson(_asObject(response.data));
-  }
-
-  /// Notizen des Coach-Gedächtnisses, neueste zuerst.
-  Future<ApiCoachMemoryList> listCoachMemories() async {
-    final response = await _request('GET', _coachMemoriesPath);
-    return ApiCoachMemoryList.fromJson(_asObject(response.data));
-  }
-
-  /// Legt eine Notiz an, auch um einen Vorschlag zu übernehmen. Ein schon
-  /// vorhandener Text liefert den bestehenden Eintrag, mit der neuen
-  /// Kategorie.
-  Future<ApiCoachMemory> createCoachMemory(
-    CoachMemoryCategory category,
-    String text,
-  ) async {
-    final response = await _mutate(
-      'POST',
-      _coachMemoriesPath,
-      body: _coachMemoryBody(category, text),
-    );
-    return ApiCoachMemory.fromJson(_asObject(response.data));
-  }
-
-  /// Ändert eine Notiz. Mit [baseVersion] lehnt der Server mit
-  /// `memory_conflict` ab, wenn sie inzwischen anderswo geändert wurde.
-  /// [unknownCategory] ist ein Wire-Wert, den die App nicht kennt; er geht
-  /// statt [category] unverändert zurück.
-  Future<ApiCoachMemory> updateCoachMemory(
-    String id,
-    CoachMemoryCategory category,
-    String text, {
-    int? baseVersion,
-    String? unknownCategory,
-  }) async {
-    _validateIdentifier(id, 'id');
-    // Der Server prüft die Kategorie; ein unbekannter Wert stammt von ihm
-    // selbst und darf die Textänderung nicht lokal blockieren.
-    if (unknownCategory != null &&
-        (unknownCategory.isEmpty || unknownCategory.length > 64)) {
-      throw ArgumentError.value(
-        unknownCategory,
-        'unknownCategory',
-        'Expected 1 to 64 characters.',
-      );
-    }
-    final response = await _mutate(
-      'PUT',
-      '$_coachMemoriesPath/$id',
-      body: {
-        ..._coachMemoryBody(category, text),
-        'category': unknownCategory ?? category.wireName,
-        'baseVersion': ?baseVersion,
-      },
-    );
-    return ApiCoachMemory.fromJson(_asObject(response.data));
-  }
-
-  Future<void> deleteCoachMemory(String id) async {
-    _validateIdentifier(id, 'id');
-    await _mutate('DELETE', '$_coachMemoriesPath/$id');
-  }
-
-  /// „Alles vergessen“.
-  Future<void> deleteAllCoachMemories() async {
-    await _mutate('DELETE', _coachMemoriesPath);
-  }
-
-  Map<String, Object?> _coachMemoryBody(
-    CoachMemoryCategory category,
-    String text,
-  ) {
-    if (!isValidCoachMemoryText(text)) {
-      throw ArgumentError.value(
-        text,
-        'text',
-        'Expected 1 to 200 UTF-16 code units.',
-      );
-    }
-    return {'category': category.wireName, 'text': text.trim()};
   }
 
   Future<ApiFoodProduct> lookupFoodByBarcode(String barcode) async {
