@@ -58,6 +58,13 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **AND** die Zähler „2. Training insgesamt“ und „2. in dieser Woche“ (Montag bis Sonntag, lokale Tage)
 - **AND** für ein Training von Nutzer B meldet das Tool, dass es nicht gefunden wurde
 
+#### Scenario: Englische Übungssuche
+- **GIVEN** die Basisübung „Kniebeugen (Langhantel)“ mit englischem Namen „Barbell Back Squat“
+- **WHEN** die verbundene App `search_exercises` mit „barbell back squats“ aufruft
+- **THEN** enthält die Antwort diese Übung mit ID und englischem Namen
+- **AND** jedes Suchwort muss im deutschen oder englischen Namen vorkommen, ein abschließendes „s“ bei Wörtern ab vier Zeichen ist optional
+- **AND** eigene Übungen anderer Nutzer bleiben ausgeschlossen
+
 #### Scenario: Übungsfilter
 - **GIVEN** Nutzer A hat eine eigene Übung ohne Muskeln, eine eigene Übung „Schrägbankdrücken“ mit Brust, Trizeps und vorderer Schulter als Hauptmuskeln und eine archivierte Übung
 - **WHEN** die verbundene App `search_exercises` mit `onlyWithoutMuscles` oder der Region `none` aufruft

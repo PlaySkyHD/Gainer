@@ -5,20 +5,6 @@ Gainer ist eine Flutter-App für iOS und der einzige Client der API. Sie nutzt n
 
 ## Requirements
 
-### Requirement: Private Kernreise in der App
-
-Die App MUST Zugang, Einladungsannahme, berechtigte Kontooperator-Funktionen, Körperziel und Check-ins, Übungskatalog, Pläne und Rhythmus, Krafttraining und Cardio, Ernährung mit Gerichten, Tagesvorlagen, Zielen, Suche, Barcode und Etikett, Statistik und den lesenden Coach anbieten. Historische Trainings DÜRFEN durch spätere Änderungen an Plänen oder Übungen nicht verändert werden. Onlinepflichtige Funktionen MUST offline einen erklärten Zustand mit Retry statt erfundener Ergebnisse anzeigen.
-
-#### Scenario: Plan nach dem Training ändern
-- **GIVEN** ein aus dem Plan „Push“ gestartetes und beendetes Training
-- **WHEN** der Nutzer den Plan „Push“ danach bearbeitet
-- **THEN** zeigt das Training im Tagebuch weiterhin seine eigenen Übungen und Sätze
-
-#### Scenario: Coach ohne Verbindung
-- **GIVEN** lokale Trackingdaten und keine Netzwerkverbindung
-- **WHEN** der Nutzer den Coach öffnet
-- **THEN** bleiben lokale Trackingfunktionen nutzbar und eine neue Coach-Anfrage wird als online erforderlich mit Retry angezeigt
-
 ### Requirement: Kontogebundene Requests
 
 Die App MUST eingeladene Konten über Bearer-Tokens nutzen (siehe `account-access`). Sync- und Übergabe-Requests MUST `X-Gainer-Account-Id` mit der lokalen Konto-ID mitsenden. Weicht der Header vom angemeldeten Nutzer ab, MUST die API vor Datenrückgabe oder Seiteneffekt `409 account_changed` liefern; Requests ohne Header bleiben zulässig. Der Header ersetzt keine Anmeldung. Ein Kontowechsel DARF Daten des vorherigen Kontos weder anzeigen noch senden.
@@ -126,3 +112,17 @@ Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API wei
 - **GIVEN** Edge und API laufen
 - **WHEN** der Betreiber `GET /health/ready` über den Edge aufruft
 - **THEN** liefert der Edge die Antwort der API
+
+### Requirement: Private Kernreise in der iOS-App
+
+Die App MUST Zugang, Einladungsannahme, berechtigte Kontooperator-Funktionen, Körperziel und Check-ins, Übungskatalog, Pläne und Rhythmus, Krafttraining und Cardio, Ernährung mit Gerichten, Tagesvorlagen, Zielen, Suche, Barcode und Etikett sowie Statistik anbieten. Historische Trainings DÜRFEN durch spätere Änderungen an Plänen oder Übungen nicht verändert werden. Onlinepflichtige Funktionen MUST offline einen erklärten Zustand mit Retry statt erfundener Ergebnisse anzeigen.
+
+#### Scenario: Plan nach dem Training ändern
+- **GIVEN** ein aus dem Plan „Push“ gestartetes und beendetes Training
+- **WHEN** der Nutzer den Plan „Push“ danach bearbeitet
+- **THEN** zeigt das Training im Tagebuch weiterhin seine eigenen Übungen und Sätze
+
+#### Scenario: Etikett-Scan ohne Verbindung
+- **GIVEN** lokale Trackingdaten und keine Netzwerkverbindung
+- **WHEN** der Nutzer ein Nährwertetikett scannen will
+- **THEN** bleiben lokale Trackingfunktionen nutzbar und der Scan wird als online erforderlich mit Retry angezeigt
