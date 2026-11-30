@@ -332,14 +332,19 @@ class NutritionDayTemplateRow extends StatelessWidget {
     dismissKey: ValueKey('day-template-swipe-${template.templateId}'),
     confirm: () => _confirmDelete(context),
     onDeleted: onDelete,
-    child: GainerPressable(
-      onTap: onOpen,
-      onLongPress: () => _showActions(context),
-      child: GainerListRow(
-        key: ValueKey('day-template-${template.name}'),
-        title: template.name,
-        subtitle: templateSummary(template),
-        showChevron: true,
+    // Eigener Knoten wie `_ContextRow`: Titel, Zusammenfassung und die
+    // Aktion für langes Drücken gehören zur Zeile.
+    child: Semantics(
+      container: true,
+      child: GainerPressable(
+        onTap: onOpen,
+        onLongPress: () => _showActions(context),
+        child: GainerListRow(
+          key: ValueKey('day-template-${template.name}'),
+          title: template.name,
+          subtitle: templateSummary(template),
+          showChevron: true,
+        ),
       ),
     ),
   );

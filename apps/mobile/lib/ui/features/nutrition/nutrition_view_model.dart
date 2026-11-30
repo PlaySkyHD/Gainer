@@ -73,6 +73,11 @@ class NutritionViewModel extends ChangeNotifier {
   NutritionErrorOperation? errorOperation;
   String? statusMessage;
 
+  /// Zählt gesetzte Statusmeldungen. Der Screen bestätigt jede neue einmal,
+  /// auch dieselbe Meldung zweimal hintereinander, und ein neu erzeugter
+  /// Screen merkt sich den Stand, statt eine alte Meldung erneut zu zeigen.
+  int statusId = 0;
+
   /// Art von [statusMessage]: Erfolge und Löschungen bestätigt der Screen
   /// kurz, Hinweise stehen beim Werkzeug.
   NutritionStatusKind statusKind = NutritionStatusKind.info;
@@ -391,7 +396,10 @@ class NutritionViewModel extends ChangeNotifier {
     operation: NutritionErrorOperation.planning,
   );
 
-  /// Gibt es eine Produktsuche online (Open Food Facts)?
+  /// Gibt es die Online-Dienste (Produktsuche, Barcode, KI-Schätzung,
+  /// Etikett)? Sie fehlen, wenn die App ohne Verbindung geöffnet wurde
+  /// (`AccountScope.online`); einen laufend geprüften Netzstatus gibt es
+  /// nicht.
   bool get canSearchOnline => repository.canSearchOnline;
 
   /// Sucht beim Tippen im lokalen Katalog. Ältere Online-Treffer passen nicht
@@ -420,38 +428,49 @@ class NutritionViewModel extends ChangeNotifier {
       isOnlineOperation = true;
       searchResults = await repository.searchFoods(query);
       onlineSearchQuery = query.trim();
-      statusKind = NutritionStatusKind.info;
-      statusMessage = searchResults.isEmpty
-          ? 'Keine Produkte bei Open Food Facts gefunden.'
-          : '${searchResults.length} Produkte von Open Food Facts gefunden.';
+      _status(
+        searchResults.isEmpty
+            ? 'Keine Produkte bei Open Food Facts gefunden.'
+            : '${searchResults.length} Produkte von Open Food Facts gefunden.',
+      );
     },
     saving: false,
     operation: NutritionErrorOperation.search,
   );
 
-  Future<void> lookupBarcode() => _run(
-    () async {
-      isOnlineOperation = true;
-      final barcode = await repository.scanBarcode();
-      if (barcode == null) return;
-      barcodeFood = await repository.lookupBarcode(barcode);
-      statusKind = NutritionStatusKind.info;
-      statusMessage = barcodeFood == null
-          ? 'Kein Produkt zu diesem Barcode gefunden.'
-          : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.';
-    },
-    saving: false,
-    operation: NutritionErrorOperation.barcode,
-  );
+  /// Liefert true, wenn ein gescannter Barcode ohne Fehler nachgeschlagen
+  /// wurde; [barcodeFood] ist dann der Treffer oder null. Abgebrochener Scan,
+  /// Fehler und abgewiesener zweiter Tipp liefern false.
+  Future<bool> lookupBarcode() async {
+    var scanned = false;
+    final succeeded = await _run(
+      () async {
+        isOnlineOperation = true;
+        final barcode = await repository.scanBarcode();
+        if (barcode == null) return;
+        scanned = true;
+        barcodeFood = await repository.lookupBarcode(barcode);
+        _status(
+          barcodeFood == null
+              ? 'Kein Produkt zu diesem Barcode gefunden.'
+              : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.',
+        );
+      },
+      saving: false,
+      operation: NutritionErrorOperation.barcode,
+    );
+    return succeeded && scanned;
+  }
 
   Future<void> estimateMeal(String description) => _run(
     () async {
       isOnlineOperation = true;
       mealEstimateDraft = await repository.estimateMeal(description);
-      statusKind = NutritionStatusKind.info;
-      statusMessage = mealEstimateDraft!.components.isEmpty
-          ? 'Keine Bestandteile erkannt.'
-          : 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
+      _status(
+        mealEstimateDraft!.components.isEmpty
+            ? 'Keine Bestandteile erkannt.'
+            : 'Schätzung prüfen. Es wurde noch nichts gespeichert.',
+      );
     },
     saving: false,
     operation: NutritionErrorOperation.estimate,
@@ -468,16 +487,14 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
-      statusKind = NutritionStatusKind.info;
-      statusMessage = 'Aufnahme abgebrochen.';
+      _status('Aufnahme abgebrochen.');
       return;
     }
     mealEstimateDraft = await repository.estimateCapturedMeal(
       review: image,
       uploadConsentConfirmed: uploadConsentConfirmed,
     );
-    statusKind = NutritionStatusKind.info;
-    statusMessage = 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
+    _status('Schätzung prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.estimate);
 
   /// [pieceCount] gesetzt: Menge wurde in Stück eingegeben ([amountGrams] ist
@@ -662,16 +679,14 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
-      statusKind = NutritionStatusKind.info;
-      statusMessage = 'Aufnahme abgebrochen.';
+      _status('Aufnahme abgebrochen.');
       return;
     }
     labelDraft = await repository.scanCapturedLabel(
       review: image,
       uploadConsentConfirmed: uploadConsentConfirmed,
     );
-    statusMessage =
-        'Nährwertvorschlag prüfen. Es wurde noch nichts gespeichert.';
+    _status('Nährwertvorschlag prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.label);
 
   Future<void> confirmLabelDraft({
@@ -771,6 +786,7 @@ class NutritionViewModel extends ChangeNotifier {
   ]) {
     statusMessage = message;
     statusKind = kind;
+    if (message != null) statusId++;
   }
 
   static const rejectedMessage =

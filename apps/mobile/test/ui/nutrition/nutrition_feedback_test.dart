@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_day_kind.dart';
@@ -47,7 +48,7 @@ void main() {
         find.byKey(ValueKey('nutrition-mode-$mode'), skipOffstage: false),
       );
       expect(row.enabled, isFalse, reason: mode);
-      expect(row.subtitle, 'Braucht Internet.', reason: mode);
+      expect(row.subtitle, 'Nur mit Verbindung.', reason: mode);
     }
     final search = tester.widget<GainerListRow>(
       find.byKey(const ValueKey('nutrition-mode-search')),
@@ -64,7 +65,7 @@ void main() {
       find.byKey(const ValueKey('nutrition-mode-barcode')),
     );
     expect(row.enabled, isTrue);
-    expect(row.subtitle, isNot('Braucht Internet.'));
+    expect(row.subtitle, isNot('Nur mit Verbindung.'));
   });
 
   testWidgets('Hinzufügen bestätigt kurz mit Haptik statt bleibender Karte', (
@@ -345,6 +346,108 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('dieselbe Bestätigung zweimal hintereinander kommt zweimal', (
+    tester,
+  ) async {
+    final vm = await _pump(tester);
+    vm.discardEstimate();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    vm.discardEstimate();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      haptics.where((type) => type == 'HapticFeedbackType.mediumImpact'),
+      hasLength(2),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ein neues ViewModel wiederholt seine alte Bestätigung nicht', (
+    tester,
+  ) async {
+    final first = await _pump(tester);
+    final other = NutritionViewModel(
+      repository: first.repository,
+      localDate: _date,
+    );
+    addTearDown(other.dispose);
+    // Meldung aus der Zeit, bevor der Screen dieses ViewModel zeigt.
+    other.discardEstimate();
+    // Gleicher Baum wie in _pump: Der State bleibt und bekommt das neue
+    // ViewModel über didUpdateWidget.
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: MediaQuery.withClampedTextScaling(
+          minScaleFactor: 1,
+          maxScaleFactor: 1,
+          child: NutritionScreen(viewModel: other),
+        ),
+      ),
+    );
+    // Eine Benachrichtigung ohne neue Meldung bestätigt nichts.
+    other.selectMeal(NutritionMeal.lunch);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Schätzung verworfen.'), findsNothing);
+    expect(haptics, isNot(contains('HapticFeedbackType.mediumImpact')));
+  });
+
+  testWidgets('Barcode: Haptik nur nach einem Nachschlagen, nicht nach '
+      'Abbruch', (tester) async {
+    final capture = _Capture();
+    final vm = await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+    final scan = find.text('Barcode scannen');
+
+    capture.barcode = '4001234567890';
+    await tester.tap(scan);
+    await tester.pumpAndSettle();
+    expect(vm.barcodeFood?.name, 'Testprodukt');
+    expect(haptics, ['HapticFeedbackType.successNotification']);
+
+    // Abgebrochener Scan: kein Feedback aus dem Stand davor.
+    haptics.clear();
+    capture.barcode = null;
+    await tester.tap(scan);
+    await tester.pumpAndSettle();
+    expect(haptics, isEmpty);
+  });
+
+  test('lookupBarcode liefert nur nach einem Nachschlagen true', () async {
+    final capture = _Capture();
+    final vm = NutritionViewModel(
+      repository: NutritionRepository(
+        store: LocalSyncStore(
+          database: _memoryDatabase(),
+          accountId: _accountId,
+        ),
+        clock: () => DateTime.utc(2026, 10, 12, 10),
+        online: _Online(),
+        capture: capture,
+      ),
+      localDate: _date,
+    );
+    addTearDown(vm.dispose);
+
+    capture.barcode = '4001234567890';
+    expect(await vm.lookupBarcode(), isTrue);
+    capture.barcode = '40012345678901';
+    expect(await vm.lookupBarcode(), isTrue);
+    expect(vm.barcodeFood, isNull);
+    capture.barcode = null;
+    expect(await vm.lookupBarcode(), isFalse);
+    capture.barcode = 'kein-barcode';
+    expect(await vm.lookupBarcode(), isFalse);
+    expect(vm.errorMessage, isNotNull);
+  });
+
   for (final scale in [1.3, 2.0]) {
     testWidgets('Tageskarte bei Textgröße $scale ohne Überlauf, Makros '
         'ungekürzt', (tester) async {
@@ -366,6 +469,7 @@ void main() {
 Future<NutritionViewModel> _pump(
   WidgetTester tester, {
   NutritionOnlineProvider? online,
+  CapturePlatform? capture,
   bool entries = false,
   bool second = false,
   bool template = false,
@@ -375,8 +479,7 @@ Future<NutritionViewModel> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final database = LocalDatabase(NativeDatabase.memory());
-  addTearDown(database.close);
+  final database = _memoryDatabase();
   var nextId = 500;
   final repository = NutritionRepository(
     store: LocalSyncStore(database: database, accountId: _accountId),
@@ -384,6 +487,7 @@ Future<NutritionViewModel> _pump(
         '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
     clock: () => DateTime.utc(2026, 10, 12, 10),
     online: online,
+    capture: capture,
   );
   if (entries) {
     for (final (index, name) in ['Joghurt', if (second) 'Quark'].indexed) {
@@ -425,8 +529,41 @@ Future<NutritionViewModel> _pump(
   return viewModel;
 }
 
-/// Online-Anbindung, deren Aufrufe der Test nicht braucht.
+LocalDatabase _memoryDatabase() {
+  final database = LocalDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  return database;
+}
+
+/// Online-Anbindung; nur der Barcode „4001234567890“ hat ein Produkt.
 class _Online implements NutritionOnlineProvider {
+  @override
+  Future<NutritionFood?> lookupBarcode(String barcode) async =>
+      barcode == '4001234567890'
+      ? NutritionFood(
+          name: 'Testprodukt',
+          brand: null,
+          per100Grams: const NutritionTotals(kilocalories: 90),
+          source: NutritionSource(
+            provider: 'Open Food Facts',
+            barcode: barcode,
+            retrievedAtUtc: DateTime.utc(2026, 10, 12, 10),
+            basisGrams: 100,
+          ),
+        )
+      : null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Scanner, der [barcode] liefert; null heißt abgebrochen.
+class _Capture implements CapturePlatform {
+  String? barcode;
+
+  @override
+  Future<String?> scanBarcode() async => barcode;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

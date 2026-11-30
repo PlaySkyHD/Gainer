@@ -32,8 +32,10 @@ const _confidenceNames = {
 const _addLabel = 'Hinzufügen';
 const _addSaltLabel = 'Salz hinzufügen';
 
-/// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind.
-const _needsInternetLabel = 'Braucht Internet.';
+/// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind. Die
+/// Online-Dienste fehlen genau dann, wenn die App ohne Verbindung geöffnet
+/// wurde ([NutritionViewModel.canSearchOnline]).
+const _needsConnectionLabel = 'Nur mit Verbindung.';
 const _saltName = 'Salz';
 const _saltPer100 = NutritionTotals(
   kilocalories: 0,
@@ -207,17 +209,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   bool get _visible => widget.isVisible?.call() ?? true;
 
-  /// Zuletzt bestätigte Statusmeldung; jede neue bestätigt der Screen einmal.
-  String? _shownStatus;
+  /// [NutritionViewModel.statusId] der zuletzt gesehenen Statusmeldung.
+  /// Beim Erzeugen gilt der aktuelle Stand als gesehen, damit ein neuer
+  /// State keine alte Bestätigung wiederholt.
+  late int _shownStatusId;
 
   /// Erfolge und Löschungen bestätigt eine kurze Pille mit Haptik und
   /// Ansage, auch auf „Gerichte und Vorlagen“ und in Editoren. Hinweise
   /// stehen beim Werkzeug im Hinzufügen-Sheet.
   void _onStatus() {
     final vm = widget.viewModel;
+    if (vm.statusId == _shownStatusId) return;
+    _shownStatusId = vm.statusId;
     final message = vm.statusMessage;
-    if (message == _shownStatus) return;
-    _shownStatus = message;
     if (message == null || !mounted) return;
     final kind = switch (vm.statusKind) {
       NutritionStatusKind.success => GainerConfirmationKind.success,
@@ -275,6 +279,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     }
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
       oldWidget.viewModel.removeListener(_onStatus);
+      _shownStatusId = widget.viewModel.statusId;
       widget.viewModel.addListener(_onStatus);
     }
     if (!identical(oldWidget.refresh, widget.refresh)) {
@@ -288,6 +293,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     super.initState();
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
+    _shownStatusId = widget.viewModel.statusId;
     widget.viewModel.addListener(_onStatus);
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     _wasVisible = _visible;
@@ -376,7 +382,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
         children: [
           if (vm.errorMessage != null &&
               vm.errorOperation == NutritionErrorOperation.day) ...[
-            _notice(context, vm.errorMessage!, isError: true),
+            // Ladefehler: kein eigener Tipp, also keine Haptik.
+            GainerErrorText(
+              vm.errorMessage!,
+              haptic: false,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
             GainerPillButton(
               label: 'Tagebuch erneut laden',
               icon: CupertinoIcons.refresh,
@@ -936,7 +947,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 // Ohne Online-Anbindung würde der Weg erst nach Scan oder
                 // Foto scheitern; der Grund steht in der Zeile.
                 subtitle: option.needsOnline && !online
-                    ? _needsInternetLabel
+                    ? _needsConnectionLabel
                     : option.description,
                 showChevron: true,
                 enabled: online || !option.needsOnline,
@@ -1075,7 +1086,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               ? null
               : _scanLabel,
         ),
-        if (!vm.canSearchOnline) _hint(_needsInternetLabel),
+        if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
       ],
       _NutritionEntryMode.choices => const [],
     };
@@ -1132,12 +1143,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
     return [
       GainerGroupedSection(
         children: [
+          // Im Hinzufügen-Sheet übernimmt ein Tipp das Gericht; Bearbeiten
+          // und Archivieren gibt es unter „Gerichte und Vorlagen“.
           for (final meal in meals)
-            _ReusableMealRow(
-              meal: meal.value,
-              onAdd: () => _addReusableMeal(meal.id, meal.value),
-              onEdit: null,
-              onArchive: null,
+            GainerListRow(
+              key: ValueKey('reusable-meal-${meal.value.name}'),
+              title: meal.value.name,
+              subtitle: _reusableMealSummary(meal.value),
+              onTap: () => _addReusableMeal(meal.id, meal.value),
             ),
         ],
       ),
@@ -1276,7 +1289,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ? null
           : () => _lookupBarcode(vm),
     ),
-    if (!vm.canSearchOnline) _hint(_needsInternetLabel),
+    if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
     if (vm.barcodeFood case final food?) ...[
       const SizedBox(height: GainerSpacing.m),
       _foodResults([food], 'Barcode', onSelect),
@@ -1284,12 +1297,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
   ];
 
   /// Ein Treffer ist ein Erfolg, „nicht gefunden“ eine Warnung; beides ist
-  /// spürbar, die Meldung steht beim Werkzeug.
+  /// spürbar, die Meldung steht beim Werkzeug. Abbruch, Fehler und ein
+  /// abgewiesener Tipp geben hier keine Haptik; Fehler meldet
+  /// `GainerErrorText`.
   Future<void> _lookupBarcode(NutritionViewModel vm) async {
-    await vm.lookupBarcode();
-    if (!mounted || vm.errorMessage != null || vm.statusMessage == null) {
-      return;
-    }
+    final looked = await vm.lookupBarcode();
+    if (!mounted || !looked) return;
     if (vm.barcodeFood != null) {
       await GainerHaptics.success();
     } else {
@@ -1416,7 +1429,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ),
     const SizedBox(height: GainerSpacing.m),
     _estimateButton(vm),
-    if (!vm.canSearchOnline) _hint(_needsInternetLabel),
+    if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
     if (vm.mealEstimateDraft case final estimate?)
       ..._estimateProposal(vm, estimate, onSelectMode),
   ];
@@ -3023,21 +3036,18 @@ IconData _mealIcon(NutritionMeal meal) => switch (meal) {
 const _decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
 const _applyLabel = 'Übernehmen';
 
-Widget _notice(BuildContext context, String text, {bool isError = false}) {
+Widget _notice(BuildContext context, String text) {
   final colors = GainerDesign.colorsOf(context);
-  final tone = isError ? colors.destructive : colors.accent;
   return Container(
     margin: const EdgeInsets.symmetric(vertical: 6),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: tone.withValues(alpha: .12),
+      color: colors.accent.withValues(alpha: .12),
       borderRadius: BorderRadius.circular(GainerRadii.field),
     ),
     child: Text(
       text,
-      style: GainerTypography.body.copyWith(
-        color: isError ? colors.destructive : colors.primaryText,
-      ),
+      style: GainerTypography.body.copyWith(color: colors.primaryText),
     ),
   );
 }
@@ -3553,19 +3563,7 @@ class _EntryEditControllers {
   }
 
   void dispose() {
-    for (final controller in [
-      name,
-      brand,
-      amount,
-      kcal,
-      protein,
-      carbs,
-      fat,
-      salt,
-      fiber,
-      pieceGrams,
-      pieceCount,
-    ]) {
+    for (final controller in _all) {
       controller.dispose();
     }
   }
@@ -3825,9 +3823,10 @@ class _DayCard extends StatelessWidget {
         stacked: stacked,
       ),
     ];
-    // Die Karte gibt beim Drücken leicht nach; der Tagesart-Chip darin ist
-    // ein eigener Button und fängt seine Taps selbst.
-    return GainerPressable(
+    // Die Karte gibt beim Drücken leicht nach. Der Tagesart-Chip steht über
+    // ihr statt darin: Ein gehaltener Druck auf den Chip würde sonst auch die
+    // Karte hineindrücken, weil beide Gesten den Zeiger bekommen.
+    final card = GainerPressable(
       key: const ValueKey('nutrition-target-card'),
       onTap: onManage,
       semanticHint: goal == null
@@ -3839,18 +3838,6 @@ class _DayCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Tagesart nur, wenn es ein Ruhetag-Ziel gibt.
-            if (kind != null) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: NutritionDayKindChip(
-                  kind: kind,
-                  manual: target!.manual,
-                  onTap: onDayKind,
-                ),
-              ),
-              const SizedBox(height: GainerSpacing.xs),
-            ],
             Semantics(
               label: 'Tageskalorien ${_fmtKcal(kcal)} Kilokalorien',
               child: Text.rich(
@@ -3938,6 +3925,22 @@ class _DayCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+    // Tagesart nur, wenn es ein Ruhetag-Ziel gibt.
+    if (kind == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: NutritionDayKindChip(
+            kind: kind,
+            manual: target!.manual,
+            onTap: onDayKind,
+          ),
+        ),
+        card,
+      ],
     );
   }
 
@@ -4285,9 +4288,12 @@ class _ReorderSheetState extends State<_ReorderSheet> {
 
 enum _ReusableMealAction { add, edit, archive }
 
-/// Gespeichertes Gericht als Listenzeile. Antippen öffnet die Bearbeitung
-/// (oder übernimmt das Gericht, wenn nur [onAdd] gesetzt ist). Langes Drücken
-/// öffnet das Kontext-Sheet mit Übernehmen, Bearbeiten und Archivieren.
+String _reusableMealSummary(ReusableMeal meal) =>
+    '${meal.components.length} Bestandteile · Portion ${_fmtGrams(meal.standardPortion)}×';
+
+/// Aktives gespeichertes Gericht unter „Gerichte und Vorlagen“. Antippen
+/// öffnet die Bearbeitung, langes Drücken das Kontext-Sheet mit Übernehmen,
+/// Bearbeiten und Archivieren.
 class _ReusableMealRow extends StatelessWidget {
   const _ReusableMealRow({
     required this.meal,
@@ -4298,26 +4304,20 @@ class _ReusableMealRow extends StatelessWidget {
 
   final ReusableMeal meal;
   final VoidCallback onAdd;
-  final VoidCallback? onEdit;
-  final VoidCallback? onArchive;
-
-  bool get _active => meal.status == 'Active';
+  final VoidCallback onEdit;
+  final VoidCallback onArchive;
 
   @override
-  Widget build(BuildContext context) {
-    final tap = onEdit ?? (_active ? onAdd : null);
-    return _ContextRow(
-      onTap: tap,
-      onLongPress: _active ? () => _showActions(context) : null,
-      child: GainerListRow(
-        key: ValueKey('reusable-meal-${meal.name}'),
-        title: meal.name,
-        subtitle:
-            '${meal.components.length} Bestandteile · Portion ${_fmtGrams(meal.standardPortion)}×',
-        showChevron: onEdit != null,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ContextRow(
+    onTap: onEdit,
+    onLongPress: () => _showActions(context),
+    child: GainerListRow(
+      key: ValueKey('reusable-meal-${meal.name}'),
+      title: meal.name,
+      subtitle: _reusableMealSummary(meal),
+      showChevron: true,
+    ),
+  );
 
   Future<void> _showActions(BuildContext context) async {
     final action = await showGainerActionSheet<_ReusableMealAction>(
@@ -4325,38 +4325,35 @@ class _ReusableMealRow extends StatelessWidget {
       title: meal.name,
       groups: [
         [
-          if (_active)
-            const GainerSheetAction(
-              label: _applyLabel,
-              icon: CupertinoIcons.plus_square,
-              value: _ReusableMealAction.add,
-            ),
-          if (onEdit != null)
-            const GainerSheetAction(
-              label: 'Bearbeiten',
-              icon: CupertinoIcons.pencil,
-              value: _ReusableMealAction.edit,
-            ),
+          GainerSheetAction(
+            label: _applyLabel,
+            icon: CupertinoIcons.plus_square,
+            value: _ReusableMealAction.add,
+          ),
+          GainerSheetAction(
+            label: 'Bearbeiten',
+            icon: CupertinoIcons.pencil,
+            value: _ReusableMealAction.edit,
+          ),
         ],
         [
-          if (onArchive != null)
-            const GainerSheetAction(
-              label: 'Archivieren',
-              icon: CupertinoIcons.archivebox,
-              value: _ReusableMealAction.archive,
-              destructive: true,
-            ),
+          GainerSheetAction(
+            label: 'Archivieren',
+            icon: CupertinoIcons.archivebox,
+            value: _ReusableMealAction.archive,
+            destructive: true,
+          ),
         ],
-      ].where((group) => group.isNotEmpty).toList(),
+      ],
     );
     if (!context.mounted) return;
     switch (action) {
       case _ReusableMealAction.add:
         onAdd();
       case _ReusableMealAction.edit:
-        onEdit?.call();
+        onEdit();
       case _ReusableMealAction.archive:
-        onArchive?.call();
+        onArchive();
       case null:
     }
   }
