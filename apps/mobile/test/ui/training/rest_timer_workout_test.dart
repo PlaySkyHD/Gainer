@@ -262,7 +262,7 @@ void main() {
   );
 
   testWidgets(
-    'abgelaufener Timer bleibt bei 00:00, bis der Satz vollständig ist',
+    'abgelaufener Timer zeigt „Pause vorbei“, bis der Satz vollständig ist',
     (tester) async {
       final id = await seedActive(blocks: [_emptyBench()]);
       await pumpWorkout(tester, id);
@@ -270,23 +270,71 @@ void main() {
       await advanceRestTimer(tester, fixture.clock, 61);
       await settle(tester);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
-      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text(restTimerExpiredText), findsOneWidget);
 
       await tester.tap(_field(0));
       await settle(tester);
       await tester.enterText(_field(0), '80');
       await settle(tester);
-      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text(restTimerExpiredText), findsOneWidget);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
 
       await tester.tap(_field(1));
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
-      expect(find.text('00:00'), findsNothing);
+      expect(find.text(restTimerExpiredText), findsNothing);
       expect(active.restTimer!.phase, RestTimerPhase.ready);
     },
   );
+
+  testWidgets('Mini-Leiste zeigt und sagt „Pause vorbei“ nach Ablauf', (
+    tester,
+  ) async {
+    await seedActive(blocks: [_emptyBench()]);
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: Column(
+          children: [
+            const Spacer(),
+            CompactTrainingBar(
+              activeWorkout: active,
+              repository: harness.repository,
+              clock: () => DateTime.utc(2026, 10, 17, 8, 20),
+            ),
+          ],
+        ),
+      ),
+    );
+    await settle(tester);
+    await startTimer(60);
+    await settle(tester);
+    expect(
+      find.descendant(of: _compactBar(), matching: find.text('01:00')),
+      findsOneWidget,
+    );
+    tester.takeAnnouncements();
+
+    await advanceRestTimer(tester, fixture.clock, 61);
+    await settle(tester);
+    expect(active.restTimer!.phase, RestTimerPhase.expired);
+    expect(
+      find.descendant(of: _compactBar(), matching: find.text('00:00')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: _compactBar(),
+        matching: find.text(restTimerExpiredText),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains(restTimerExpiredText),
+    );
+  });
 
   testWidgets(
     'minimieren mit laufendem Timer: Controller lebt, Leiste zeigt dieselbe Restzeit',

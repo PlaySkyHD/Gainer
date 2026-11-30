@@ -101,7 +101,12 @@ Future<_Opened> _open(
   return _Opened(harness, active, workout.workoutId);
 }
 
-Finder get _hint => labelled('Aufwärmhinweis');
+/// Der Hinweis ist ein Button „Aufwärmhinweis: …“ mit dem Text als Label.
+Finder get _hint => find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics &&
+      (widget.properties.label?.startsWith('Aufwärmhinweis:') ?? false),
+);
 
 void main() {
   testWidgets('Standardstufen zeigen 40 kg und 65 kg zum Vorwert 80 kg', (

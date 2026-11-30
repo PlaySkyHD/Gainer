@@ -85,6 +85,13 @@ class TrainingPlansViewModel extends ChangeNotifier {
 
   /// Archiviert einen Plan. Liefert eine Fehlermeldung oder null bei Erfolg.
   Future<String?> archive(String planId) async {
+    // Sofort aus der Liste nehmen: Wischen zum Archivieren erwartet, dass die
+    // Zeile im selben Frame verschwindet.
+    plans = [
+      for (final plan in plans)
+        if (plan.planId != planId) plan,
+    ];
+    _notify();
     try {
       await repository.archivePlan(planId);
     } catch (error) {

@@ -179,9 +179,18 @@ class GainerSheetHeader extends StatelessWidget {
 /// genug gewischt schließt es, sonst federt es zurück. Scrollbare Inhalte
 /// behalten ihre eigene Scrollgeste.
 class GainerSwipeToDismiss extends StatefulWidget {
-  const GainerSwipeToDismiss({required this.child, super.key});
+  const GainerSwipeToDismiss({
+    required this.child,
+    this.respectPopScope = false,
+    super.key,
+  });
 
   final Widget child;
+
+  /// true: Hält ein `PopScope` im Sheet das Schließen auf (etwa
+  /// `GainerSheetDiscardGuard` bei ungespeicherten Eingaben), fragt Wischen
+  /// wie Zurück nach und das Sheet federt zurück.
+  final bool respectPopScope;
 
   @override
   State<GainerSwipeToDismiss> createState() => _GainerSwipeToDismissState();
@@ -211,10 +220,22 @@ class _GainerSwipeToDismissState extends State<GainerSwipeToDismiss>
     final velocity = details.primaryVelocity ?? 0;
     if (!_dismissed &&
         (velocity > _dismissVelocity || _offset > height * _dismissFraction)) {
+      if (widget.respectPopScope &&
+          ModalRoute.of(context)?.popDisposition ==
+              RoutePopDisposition.doNotPop) {
+        // Löst die Rückfrage des PopScope aus, statt das Sheet zu schließen.
+        Navigator.of(context).maybePop();
+        _springBack();
+        return;
+      }
       _dismissed = true;
       Navigator.of(context).pop();
       return;
     }
+    _springBack();
+  }
+
+  void _springBack() {
     // Bei reduzierter Bewegung springt das Sheet ohne Federweg zurück.
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       setState(() => _offset = 0);

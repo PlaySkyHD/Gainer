@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/muscle_roles.dart';
 import '../../../domain/models/training/muscles.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 
 const _primaryLabel = 'Primär';
@@ -154,50 +155,51 @@ class _MuscleChip extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 150);
-    return Semantics(
-      button: true,
+    return GainerPressable(
+      key: ValueKey('muscle-option-${muscle.name}'),
       selected: role != MuscleRole.none,
-      label: roleLabel == null ? muscle.label : '${muscle.label}, $roleLabel',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        key: ValueKey('muscle-option-${muscle.name}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
+      semanticLabel: roleLabel == null
+          ? muscle.label
+          : '${muscle.label}, $roleLabel',
+      effect: GainerPressEffect.scale,
+      minSize: 0,
+      onTap: () {
+        GainerHaptics.selection();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Curves.easeOut,
+        // 10 + Zeile + 10 + Rand ergibt etwa 44 pt Tippfläche.
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.s,
+          vertical: 10,
+        ),
+        decoration: BoxDecoration(
+          color: background,
+          border: Border.all(color: border, width: 1.5),
+          borderRadius: GainerRadii.pill,
+        ),
+        // Schrift wechselt mit dem Hintergrund, sonst ist sie mitten im
+        // Übergang kurz unsichtbar.
+        child: AnimatedDefaultTextStyle(
           duration: duration,
           curve: Curves.easeOut,
-          // 10 + Zeile + 10 + Rand ergibt etwa 44 pt Tippfläche.
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.s,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: background,
-            border: Border.all(color: border, width: 1.5),
-            borderRadius: GainerRadii.pill,
-          ),
-          // Schrift wechselt mit dem Hintergrund, sonst ist sie mitten im
-          // Übergang kurz unsichtbar.
-          child: AnimatedDefaultTextStyle(
-            duration: duration,
-            curve: Curves.easeOut,
-            style: GainerTypography.body.copyWith(color: foreground),
-            child: Text.rich(
-              TextSpan(
-                text: muscle.label,
-                children: [
-                  if (roleLabel != null)
-                    TextSpan(
-                      text: ' · $roleLabel',
-                      // Erbt die animierte Farbe, nur Größe und Gewicht ändern.
-                      style: TextStyle(
-                        fontSize: GainerTypography.caption.fontSize,
-                        fontWeight: FontWeight.w600,
-                      ),
+          style: GainerTypography.body.copyWith(color: foreground),
+          child: Text.rich(
+            TextSpan(
+              text: muscle.label,
+              children: [
+                if (roleLabel != null)
+                  TextSpan(
+                    text: ' · $roleLabel',
+                    // Erbt die animierte Farbe, nur Größe und Gewicht ändern.
+                    style: TextStyle(
+                      fontSize: GainerTypography.caption.fontSize,
+                      fontWeight: FontWeight.w600,
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

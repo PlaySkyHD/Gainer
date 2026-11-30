@@ -7,6 +7,9 @@ import '../progress/today_overview.dart' show formatGermanNumber;
 String formatStatisticsVolume(double kg, WeightUnit unit) =>
     '${formatGermanNumber(unit.fromKg(kg))} ${unit.label}';
 
+/// Ganzzahl mit Tausenderpunkt, z. B. „1.234“.
+String formatCount(int value) => formatGermanNumber(value.toDouble());
+
 const _shortMonths = [
   'Jan.',
   'Feb.',

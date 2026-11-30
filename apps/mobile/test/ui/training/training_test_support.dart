@@ -117,6 +117,13 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Lässt eine kurze Bestätigung (`showGainerConfirmation`) ablaufen, damit am
+/// Testende kein Timer offen bleibt.
+Future<void> finishConfirmation(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
+}
+
 /// Hülle für Widget-Tests mit Gainer-Farbrollen in der gewünschten Helligkeit.
 Widget trainingTestApp({
   required Widget home,

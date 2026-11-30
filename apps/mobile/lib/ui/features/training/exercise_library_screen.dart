@@ -156,7 +156,16 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     }
     final error = _viewModel.errorMessage;
     if (error != null) {
-      return [_message(colors, error)];
+      return [
+        GainerCard(
+          child: GainerLoadError(
+            message: error,
+            retryKey: const ValueKey('exercise-library-retry'),
+            isLoading: _viewModel.isLoading,
+            onRetry: _viewModel.load,
+          ),
+        ),
+      ];
     }
     if (exercises.isEmpty) {
       return [
