@@ -54,6 +54,7 @@ class GainerPressable extends StatefulWidget {
     this.semanticLabel,
     this.semanticHint,
     this.selected,
+    this.tooltip,
     this.longPressLabel = 'Optionen',
     this.minSize = GainerPressFeedback.minTouchTarget,
     this.effect = GainerPressEffect.highlight,
@@ -73,6 +74,9 @@ class GainerPressable extends StatefulWidget {
 
   /// Auswahlzustand für Tabs und Auswahllisten; null heißt keine Auswahl.
   final bool? selected;
+
+  /// VoiceOver-Tooltip, etwa der Name eines Tabs.
+  final String? tooltip;
 
   /// Name der VoiceOver-Aktion für [onLongPress].
   final String longPressLabel;
@@ -154,6 +158,7 @@ class _GainerPressableState extends State<GainerPressable>
         button: true,
         enabled: false,
         selected: widget.selected,
+        tooltip: widget.tooltip,
         label: label,
         hint: widget.semanticHint,
         excludeSemantics: true,
@@ -214,6 +219,7 @@ class _GainerPressableState extends State<GainerPressable>
     return Semantics(
       button: true,
       selected: widget.selected,
+      tooltip: widget.tooltip,
       label: widget.semanticLabel,
       hint: widget.semanticHint,
       excludeSemantics: widget.semanticLabel != null,

@@ -121,24 +121,22 @@ class GainerActionSheet<T> extends StatelessWidget {
                   const SizedBox(height: GainerSpacing.s),
                   GainerCard(
                     padding: EdgeInsets.zero,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(GainerRadii.card),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < group.length; i++) ...[
-                            if (i > 0)
-                              Container(
-                                height: 0.5,
-                                margin: const EdgeInsets.only(
-                                  left: GainerSpacing.m,
-                                ),
-                                color: colors.separator,
+                    clip: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < group.length; i++) ...[
+                          if (i > 0)
+                            Container(
+                              height: 0.5,
+                              margin: const EdgeInsets.only(
+                                left: GainerSpacing.m,
                               ),
-                            _GroupRow<T>(action: group[i]),
-                          ],
+                              color: colors.separator,
+                            ),
+                          _GroupRow<T>(action: group[i]),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
