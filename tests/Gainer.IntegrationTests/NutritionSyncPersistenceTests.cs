@@ -565,7 +565,7 @@ public sealed class NutritionSyncPersistenceTests
                 ?? throw new AssertFailedException()).Versions.Single().Derivation!.Value;
             Assert.IsNotNull(await queries.GetEffectiveNutritionTargetAsync(new DateOnly(2026, 9, 2), TestContext.CancellationToken));
         }
-        StringAssert.Contains(pulled.GetRawText(), "0.0000001");
+        Assert.Contains("0.0000001", pulled.GetRawText());
 
         // The same content in a longer spelling replaces nothing, so the stored text cannot grow past the limit.
         JsonElement padded = DerivationWithSmallNumber("0.0000001" + new string('0', 500), 8175);
@@ -589,7 +589,7 @@ public sealed class NutritionSyncPersistenceTests
         await using AppDbContext after = PostgreSqlTestFixture.CreateContext(connectionString, user);
         NutritionTargetScheduleSnapshot schedule = await new SmartNutritionQueries(after)
             .GetNutritionTargetScheduleAsync(TestContext.CancellationToken) ?? throw new AssertFailedException();
-        Assert.AreEqual(3, schedule.Versions.Count);
+        Assert.HasCount(3, schedule.Versions);
         Assert.AreEqual(new DateOnly(2026, 9, 30), schedule.Versions[0].EffectiveUntil);
         Assert.IsTrue(JsonElement.DeepEquals(sent, schedule.Versions[0].Derivation!.Value));
 

@@ -81,10 +81,10 @@ public sealed class NutritionTargetScheduleMutationHandler(
         IEnumerable<NutritionTargetVersionDraft> incoming)
     {
         Dictionary<Guid, string?> storedById = stored.ToDictionary(item => item.Id, item => item.Derivation);
-        foreach (NutritionTargetVersionDraft item in incoming)
+        foreach (NutritionTargetVersionDraft item in incoming.Where(
+                     item => !DerivationMatches(storedById.GetValueOrDefault(item.TargetVersionId), item.Derivation)))
         {
-            if (!DerivationMatches(storedById.GetValueOrDefault(item.TargetVersionId), item.Derivation))
-                item.EnsureDerivationFits();
+            item.EnsureDerivationFits();
         }
     }
 
