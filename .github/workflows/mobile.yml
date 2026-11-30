@@ -202,6 +202,17 @@ jobs:
             ~/.pub-cache/hosted/pub.dev
             ~/.pub-cache/hosted-hashes/pub.dev
           key: ${{ runner.os }}-${{ runner.arch }}-dart-pub-${{ hashFiles('apps/mobile/tool/toolchain.json', 'apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
+      # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
+      # failed main runs with "618 jwt:expired". Its build hook checks a present file against the
+      # SHA-256 pinned in the package and only downloads on a mismatch, so a cache is safe.
+      - name: Restore SQLite binaries
+        id: sqlite-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Toolchain and Flutter doctor
         timeout-minutes: 8
@@ -315,6 +326,14 @@ jobs:
             ~/.pub-cache/hosted/pub.dev
             ~/.pub-cache/hosted-hashes/pub.dev
           key: ${{ runner.os }}-${{ runner.arch }}-dart-pub-${{ hashFiles('apps/mobile/tool/toolchain.json', 'apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
+      - name: Save SQLite binaries
+        if: ${{ success() && steps.sqlite-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Upload native XCTest diagnostics
         if: ${{ always() && matrix.suite == 'XCTest' }}
@@ -501,6 +520,17 @@ jobs:
             ~/.pub-cache/hosted/pub.dev
             ~/.pub-cache/hosted-hashes/pub.dev
           key: ${{ runner.os }}-${{ runner.arch }}-dart-pub-${{ hashFiles('apps/mobile/tool/toolchain.json', 'apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
+      # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
+      # failed main runs with "618 jwt:expired". Its build hook checks a present file against the
+      # SHA-256 pinned in the package and only downloads on a mismatch, so a cache is safe.
+      - name: Restore SQLite binaries
+        id: sqlite-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-device-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Verify pinned Flutter package and generated bindings
         shell: pwsh
@@ -881,3 +911,12 @@ jobs:
             rmdir "$HOME/.appstoreconnect/private_keys" 2>/dev/null || true
           fi
           true
+
+      - name: Save SQLite binaries
+        if: ${{ success() && steps.sqlite-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-device-${{ hashFiles('apps/mobile/pubspec.lock') }}
