@@ -33,7 +33,9 @@ class _CoachScreenState extends State<CoachScreen> {
   /// läge sonst außer Sicht. VoiceOver sagt an, dass sie da ist.
   Future<void> _ask(CoachViewModel model) async {
     await model.ask(_question.text);
-    if (!mounted || model.response == null) return;
+    if (!mounted || model.errorMessage != null || model.response == null) {
+      return;
+    }
     unawaited(
       showGainerConfirmation(context, 'Antwort vom Coach da', showHud: false),
     );
