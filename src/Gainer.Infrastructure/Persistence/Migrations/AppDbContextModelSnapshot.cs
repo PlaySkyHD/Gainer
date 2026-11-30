@@ -3848,6 +3848,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("ConnectorCanWrite")
+                        .HasColumnType("boolean");
+
                     b.Property<byte[]>("ConnectorClientHash")
                         .HasColumnType("bytea");
 

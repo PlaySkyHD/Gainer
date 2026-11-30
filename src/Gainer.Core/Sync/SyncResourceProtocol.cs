@@ -35,8 +35,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolFive = 5;
 
+    /// <summary>
+    /// The app merges foreign changes (a connected assistant writing through the server) into its waiting changes.
+    /// No resource type needs it; connector writes need an active writer on this version.
+    /// </summary>
+    public const int ProtocolSix = 6;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolFive;
+    public const int CurrentVersion = ProtocolSix;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {

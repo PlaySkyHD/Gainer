@@ -462,16 +462,21 @@ Eine verbundene App MUST ihr Refresh-Token nur über den OAuth-Token-Endpunkt un
 
 ### Requirement: Verbundene Apps verwalten
 
-`GET /api/v1/auth/connectors` SHALL die aktiven verbundenen Apps des Kontos mit Name, Erstellung und letzter Nutzung liefern, `DELETE /api/v1/auth/connectors/{id}` SHALL eine davon sofort widerrufen. Beide MUST nur mit einem App-Token funktionieren und MUST NOT Sessions anderer Konten oder Geräte-Sessions betreffen.
+`GET /api/v1/auth/connectors` SHALL die aktiven verbundenen Apps des Kontos mit Name, Erstellung, letzter Nutzung und Schreibrecht (`canWrite`) liefern, `DELETE /api/v1/auth/connectors/{id}` SHALL eine davon sofort widerrufen. Beide MUST nur mit einem App-Token funktionieren und MUST NOT Sessions anderer Konten oder Geräte-Sessions betreffen.
 
 #### Scenario: Widerruf
 - **GIVEN** ChatGPT ist als App verbunden
 - **WHEN** der Nutzer sie in Gainer widerruft
 - **THEN** antwortet der MCP-Endpunkt auf das bisherige Token mit 401
 
+#### Scenario: Schreibrecht sichtbar
+- **GIVEN** Claude ist mit Schreibrecht verbunden, ChatGPT nur lesend
+- **WHEN** die App `GET /api/v1/auth/connectors` aufruft
+- **THEN** trägt Claude `canWrite: true` und ChatGPT `canWrite: false`
+
 ### Requirement: Verbundene Apps in der App
 
-Die App SHALL im Profil neben den Passkeys den Screen „Verbundene Apps“ anbieten: je App Name, Verbindungsdatum und letzte Nutzung, Trennen nach Bestätigung und danach eine neu geladene Liste. Auch mit verbundenen Apps SHALL er die kopierbare MCP-Adresse und eine Anleitung mit Schritten für ChatGPT und Claude anbieten. Während eine Trennung läuft, MUST NOT eine weitere angeboten werden.
+Die App SHALL im Profil neben den Passkeys den Screen „Verbundene Apps“ anbieten: je App Name, Verbindungsdatum, letzte Nutzung und bei Schreibrecht der Hinweis „darf eintragen“, Trennen nach Bestätigung und danach eine neu geladene Liste. Auch mit verbundenen Apps SHALL er die kopierbare MCP-Adresse und eine Anleitung mit Schritten für ChatGPT und Claude anbieten. Während eine Trennung läuft, MUST NOT eine weitere angeboten werden.
 
 #### Scenario: ChatGPT trennen
 - **GIVEN** ChatGPT ist als App verbunden
@@ -491,9 +496,14 @@ Die App SHALL im Profil neben den Passkeys den Screen „Verbundene Apps“ anbi
 #### Scenario: Anleitung öffnen
 - **GIVEN** der Nutzer ist in „Verbundene Apps“
 - **WHEN** er „KI-Assistent verbinden“ antippt
-- **THEN** sieht er die MCP-Adresse, die er per Tippen kopiert, nummerierte Schritte für ChatGPT und für Claude und die Hinweise, dass der Zugriff nur lesend ist, ein Passkey nötig ist und sich die Verbindung jederzeit trennen lässt
+- **THEN** sieht er die MCP-Adresse, die er per Tippen kopiert, nummerierte Schritte für ChatGPT und für Claude und die Hinweise, dass der Assistent lesen darf, Eintragen nur nach eigener Freigabe auf der Passkey-Seite möglich ist, ein Passkey nötig ist und sich die Verbindung jederzeit trennen lässt
 
 #### Scenario: Offline
 - **GIVEN** das Gerät hat keine Verbindung zum Server
 - **WHEN** der Nutzer „Verbundene Apps“ öffnet
 - **THEN** sieht er den Hinweis, dass verbundene Apps nur mit Verbindung verwaltet werden, und „Erneut versuchen“, aber weder MCP-Adresse noch Anleitung, weil sich ohne Verbindung kein Assistent freigeben lässt
+
+#### Scenario: Assistent darf eintragen
+- **GIVEN** Claude ist mit Schreibrecht verbunden
+- **WHEN** der Nutzer „Verbundene Apps“ öffnet
+- **THEN** zeigt Claudes Zeile „darf eintragen“

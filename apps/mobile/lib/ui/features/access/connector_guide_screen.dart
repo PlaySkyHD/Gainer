@@ -73,11 +73,16 @@ class ConnectorGuideScreen extends StatelessWidget {
           header: 'Gut zu wissen',
           children: [
             GainerListRow(
-              title: 'Nur lesen',
-              subtitle:
-                  'Der Assistent sieht nur deine eigenen Daten und kann '
-                  'nichts ändern.',
+              title: 'Lesen',
+              subtitle: 'Der Assistent sieht nur deine eigenen Daten.',
               leadingIcon: CupertinoIcons.eye,
+            ),
+            GainerListRow(
+              title: 'Eintragen nur mit Freigabe',
+              subtitle:
+                  'Anlegen, ändern und löschen kann er nur, wenn du es beim '
+                  'Verbinden auf der Passkey-Seite erlaubst.',
+              leadingIcon: CupertinoIcons.square_pencil,
             ),
             GainerListRow(
               title: 'Passkey nötig',

@@ -207,6 +207,10 @@ public sealed class SyncMutationProcessor(
     /// response leaves the writing device one version behind its own change; with this version it
     /// can rebase instead of staying in conflict. The change feed holds the latest version of every
     /// resource; the user filter keeps foreign resources out.
+    /// Like a Git push that is not a fast-forward, the version stays unnamed when any version above the
+    /// base came from elsewhere (the server, such as a connected assistant, or another device): the
+    /// device would otherwise resend its state on top and overwrite that change. It then pulls and
+    /// merges instead.
     /// </summary>
     private async Task<SyncMutationConflictException> StaleBaseVersionAsync(
         ProcessSyncMutationCommand command,
@@ -225,7 +229,13 @@ public sealed class SyncMutationProcessor(
                 .OrderByDescending(item => item.ResourceVersion)
                 .Select(item => new { item.ResourceVersion, item.IsTombstone })
                 .FirstOrDefaultAsync(cancellationToken);
-            return latest is null
+            if (latest is null)
+            {
+                return Stale();
+            }
+
+            return latest.ResourceVersion > resource.BaseVersion &&
+                !await NewerVersionsAreOwnAsync(resource, command.Content.ClientId, cancellationToken)
                 ? Stale()
                 : new SyncMutationConflictException(latest.ResourceVersion, latest.IsTombstone);
         }
@@ -234,6 +244,33 @@ public sealed class SyncMutationProcessor(
             // An aborted transaction cannot answer; the conflict then stays without a version, as before.
             return Stale();
         }
+    }
+
+    /// <summary>
+    /// True when every version of the resource above the base came from a mutation this client sent. A batch without
+    /// an origin mutation is a server-side change and never counts as own.
+    /// </summary>
+    private async Task<bool> NewerVersionsAreOwnAsync(
+        CanonicalResourceVersion resource,
+        Guid clientId,
+        CancellationToken cancellationToken)
+    {
+        List<Guid?> origins = await context.ChangeItems.AsNoTracking()
+            .Where(item => item.ResourceType == resource.ResourceType
+                && item.ResourceId == resource.ResourceId
+                && item.ResourceVersion > resource.BaseVersion)
+            .Join(context.ChangeBatches, item => item.BatchId, batch => batch.Id, (_, batch) => batch.MutationId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (origins.Count == 0 || origins.Any(origin => origin is null))
+        {
+            return false;
+        }
+
+        List<Guid> mutationIds = origins.Select(origin => origin!.Value).ToList();
+        int own = await context.ProcessedMutations.AsNoTracking()
+            .CountAsync(item => mutationIds.Contains(item.MutationId) && item.ClientId == clientId, cancellationToken);
+        return own == mutationIds.Count;
     }
 
     private static SyncMutationConflictException Stale() =>

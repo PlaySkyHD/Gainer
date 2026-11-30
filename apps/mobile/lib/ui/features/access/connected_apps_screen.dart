@@ -215,7 +215,8 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
       title: connector.name,
       subtitle:
           'Verbunden am ${formatGermanDate(connector.createdAt)} · '
-          'zuletzt genutzt ${formatGermanDate(connector.lastUsedAt)}',
+          'zuletzt genutzt ${formatGermanDate(connector.lastUsedAt)}'
+          '${connector.canWrite ? ' · darf eintragen' : ''}',
       leadingIcon: CupertinoIcons.sparkles,
       onTap: _busy ? null : () => _showActions(connector),
     );

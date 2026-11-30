@@ -18,7 +18,8 @@ public sealed class AccessTokenIssuer(
     public async Task<string> IssueAsync(
         AppUser user,
         Guid deviceSessionId,
-        DeviceSessionKind kind = DeviceSessionKind.App)
+        DeviceSessionKind kind = DeviceSessionKind.App,
+        bool canWrite = false)
     {
         ClaimsPrincipal principal = await signInManager.CreateUserPrincipalAsync(user);
         var identity = (ClaimsIdentity)principal.Identity!;
@@ -26,6 +27,10 @@ public sealed class AccessTokenIssuer(
         if (kind == DeviceSessionKind.Connector)
         {
             identity.AddClaim(new Claim(ConnectorAuthorization.ScopeClaimType, ConnectorAuthorization.ScopeClaimValue));
+            if (canWrite)
+            {
+                identity.AddClaim(new Claim(ConnectorAuthorization.WriteClaimType, ConnectorAuthorization.WriteClaimValue));
+            }
         }
 
         BearerTokenOptions options = bearerOptions.Get(GainerIdentityOptions.AuthenticationScheme);

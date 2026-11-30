@@ -990,6 +990,7 @@ class ApiConnectorSession {
     required this.name,
     required this.createdAt,
     required this.lastUsedAt,
+    this.canWrite = false,
   });
 
   final String id;
@@ -997,12 +998,17 @@ class ApiConnectorSession {
   final DateTime createdAt;
   final DateTime lastUsedAt;
 
+  /// Der Nutzer hat beim Verbinden erlaubt, Einträge anzulegen, zu ändern und
+  /// zu löschen. Ältere Server senden das Feld nicht: dann nur lesend.
+  final bool canWrite;
+
   factory ApiConnectorSession.fromJson(Map<String, dynamic> json) =>
       ApiConnectorSession(
         id: _requiredString(json, 'id'),
         name: _requiredString(json, 'name'),
         createdAt: DateTime.parse(_requiredString(json, 'createdAt')).toUtc(),
         lastUsedAt: DateTime.parse(_requiredString(json, 'lastUsedAt')).toUtc(),
+        canWrite: json['canWrite'] == true,
       );
 }
 

@@ -1,0 +1,215 @@
+using System.Data;
+using Gainer.Core.BodyTracking;
+using Gainer.Core.Connectors;
+using Gainer.Core.Mutations;
+using Gainer.Core.Nutrition;
+using Gainer.Core.Security;
+using Gainer.Core.Sync;
+using Microsoft.EntityFrameworkCore;
+
+namespace Gainer.Infrastructure.Persistence;
+
+/// <summary>
+/// Server-side writes of a connected assistant. Same path as <see cref="ExerciseMuscleCorrector" />: the user's sync
+/// state is locked first (the lock order of a sync push), a running handover and an active writer below sync protocol 6
+/// are refused, the handlers run with a change collector, and the changes land in one change-feed batch without an
+/// origin mutation. Devices pull that batch as a foreign change and merge it into their waiting changes.
+/// </summary>
+public sealed class ConnectorWriter(
+    AppDbContext context,
+    IUserContext userContext,
+    TimeProvider timeProvider) : IConnectorWriter
+{
+    /// <summary>Lowest protocol of an active writer that merges foreign changes (Contracts: <c>ForeignMergeVersion</c>).</summary>
+    private const int ForeignMergeProtocol = SyncResourceProtocol.ProtocolSix;
+
+    /// <summary>Attempts of one write; each further attempt follows a parallel push that took the revision first.</summary>
+    private const int MaximumAttempts = 3;
+
+    public async Task<T> WriteAsync<T>(
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        Guid userId = userContext.UserId
+            ?? throw new UnauthorizedAccessException("An authenticated user is required.");
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await RunAsync(userId, write, cancellationToken);
+            }
+            catch (Exception exception) when (context.IsConcurrentChangeFeedWrite(exception))
+            {
+                context.ChangeTracker.Clear();
+                if (attempt >= MaximumAttempts)
+                {
+                    throw new ConnectorWriteException(
+                        ConnectorWriteException.ConcurrentChange,
+                        "Gainer was saving another change at the same moment. Try again.");
+                }
+            }
+        }
+    }
+
+    private async Task<T> RunAsync<T>(
+        Guid userId,
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+        UserSyncState state = await SyncChangeFeedWriter.LockStateAsync(context, userId, cancellationToken)
+            ?? throw new ConnectorWriteException(
+                ConnectorWriteException.NoDevice,
+                "The user has not signed in to the Gainer app yet; open the app once before logging data.");
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        try
+        {
+            await SyncChangeFeedWriter.EnsureNoHandoverInProgressAsync(context, userId, now, cancellationToken);
+        }
+        catch (SyncMutationConflictException)
+        {
+            throw new ConnectorWriteException(
+                ConnectorWriteException.HandoverInProgress,
+                "The user is moving Gainer to another phone right now. Try again once the device change is finished.");
+        }
+
+        await EnsureWriterMergesAsync(state, cancellationToken);
+        var collector = new ChangeCollector();
+        T result = await write(new Session(context, userContext, timeProvider, collector), cancellationToken);
+        if (collector.Changes.Count > 0)
+        {
+            SyncChangeFeedWriter.Append(context, state, mutationId: null, SyncMutationExecutor.Result(collector).Changes, now);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    /// <summary>An app below protocol 6 cannot merge a foreign change into its waiting changes; it must update first.</summary>
+    private async Task EnsureWriterMergesAsync(UserSyncState state, CancellationToken cancellationToken)
+    {
+        if (state.ActiveClientId is not { } activeClientId)
+        {
+            return;
+        }
+
+        int? protocol = await context.SyncClients.AsNoTracking()
+            .Where(item => item.Id == activeClientId)
+            .Select(item => (int?)item.ProtocolVersion)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (protocol is < ForeignMergeProtocol)
+        {
+            throw new ConnectorWriteException(
+                ConnectorWriteException.AppUpdateRequired,
+                "The Gainer app on the user's writing phone is too old to receive changes from an assistant. " +
+                "Ask the user to update the app and open it once, then try again.");
+        }
+    }
+
+    /// <summary>Handlers with the shared collector; metadata ids identify nothing outside this server-side write.</summary>
+    private sealed class Session(
+        AppDbContext context,
+        IUserContext userContext,
+        TimeProvider timeProvider,
+        ChangeCollector collector) : IConnectorWriteSession
+    {
+        private static MutationMetadata Metadata() => MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1);
+
+        public Task<NutritionDaySnapshot> SaveNutritionDayAsync(
+            Guid nutritionDayId,
+            DateOnly localDate,
+            long baseVersion,
+            IReadOnlyList<NutritionEntryInput> entries,
+            NutritionDayKind? dayKind,
+            CancellationToken cancellationToken) =>
+            new NutritionDayMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveNutritionDayMutation.Create(Metadata(), nutritionDayId, localDate, baseVersion, entries, dayKind),
+                cancellationToken);
+
+        public Task<NutritionDayTemplateSnapshot> SaveNutritionDayTemplateAsync(
+            Guid templateId,
+            long baseVersion,
+            string name,
+            NutritionDayKind? dayKind,
+            IReadOnlyList<NutritionEntryInput> entries,
+            CancellationToken cancellationToken) =>
+            new NutritionDayTemplateMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveNutritionDayTemplateMutation.Create(Metadata(), templateId, baseVersion, name, dayKind, entries),
+                cancellationToken);
+
+        public async Task DeleteNutritionDayTemplateAsync(
+            Guid templateId,
+            long baseVersion,
+            CancellationToken cancellationToken) =>
+            _ = await new NutritionDayTemplateMutationHandler(context, userContext, timeProvider, collector).DeleteAsync(
+                DeleteNutritionDayTemplateMutation.Create(Metadata(), templateId, baseVersion),
+                cancellationToken);
+
+        public Task<ReusableMealSnapshot> SaveReusableMealAsync(
+            Guid reusableMealId,
+            long baseVersion,
+            ReusableMealDraft meal,
+            CancellationToken cancellationToken) =>
+            new ReusableMealMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveReusableMealMutation.Create(Metadata(), reusableMealId, baseVersion, meal),
+                cancellationToken);
+
+        public Task<ReusableMealSnapshot> ArchiveReusableMealAsync(
+            Guid reusableMealId,
+            long baseVersion,
+            CancellationToken cancellationToken) =>
+            new ReusableMealMutationHandler(context, userContext, timeProvider, collector).ArchiveAsync(
+                ArchiveReusableMealMutation.Create(Metadata(), reusableMealId, baseVersion),
+                cancellationToken);
+
+        public Task<NutritionTargetScheduleSnapshot> SaveNutritionTargetScheduleAsync(
+            Guid scheduleId,
+            long baseVersion,
+            NutritionTargetScheduleDraft schedule,
+            CancellationToken cancellationToken) =>
+            new NutritionTargetScheduleMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveNutritionTargetScheduleMutation.Create(Metadata(), scheduleId, baseVersion, schedule),
+                cancellationToken);
+
+        public Task<WaterIntakeDaySnapshot> SetWaterIntakeAsync(
+            Guid waterIntakeDayId,
+            DateOnly localDate,
+            long baseVersion,
+            int amountMl,
+            CancellationToken cancellationToken) =>
+            new WaterIntakeMutationHandler(context, userContext, timeProvider, collector).SetAsync(
+                SetWaterIntakeMutation.Create(Metadata(), waterIntakeDayId, localDate, baseVersion, amountMl),
+                cancellationToken);
+
+        public Task<DailyCheckInSnapshot> CreateCheckInAsync(
+            Guid checkInId,
+            DateOnly localDate,
+            DailyCheckInValues values,
+            CancellationToken cancellationToken) =>
+            new DailyCheckInMutationHandler(context, userContext, timeProvider, collector).CreateAsync(
+                CreateDailyCheckInMutation.Create(Metadata(), checkInId, localDate, values),
+                cancellationToken);
+
+        public Task<DailyCheckInSnapshot> CorrectCheckInAsync(
+            Guid checkInId,
+            long baseVersion,
+            DailyCheckInValues values,
+            CancellationToken cancellationToken) =>
+            new DailyCheckInMutationHandler(context, userContext, timeProvider, collector).CorrectAsync(
+                CorrectDailyCheckInMutation.Create(Metadata(), checkInId, baseVersion, values),
+                cancellationToken);
+
+        public Task<BodyGoalSnapshot> ActivateBodyGoalAsync(
+            Guid goalId,
+            BodyGoalPlan plan,
+            ActiveBodyGoalExpectation? expectedActiveGoal,
+            CancellationToken cancellationToken) =>
+            new BodyGoalMutationHandler(context, userContext, timeProvider, collector).ActivateAsync(
+                ActivateBodyGoalMutation.Create(Metadata(), goalId, plan, expectedActiveGoal),
+                cancellationToken);
+    }
+}

@@ -1,6 +1,6 @@
 ---
 name: fitness-data-principles
-description: How to answer from the user's Gainer data (strength training, cardio, nutrition, body weight, recovery). Covers which Gainer tool answers which question, how to read Gainer's figures without misreading them, and how to phrase observations and advice. Use it whenever you analyse, summarise, compare or advise on the user's training, nutrition, body weight or recovery with the Gainer tools.
+description: How to answer from the user's Gainer data (strength training, cardio, nutrition, body weight, recovery) and how to log data for the user. Covers which Gainer tool answers which question, how to read Gainer's figures without misreading them, how to phrase observations and advice, and when and with which confirmation to write. Use it whenever you analyse, summarise, compare or advise on the user's training, nutrition, body weight or recovery with the Gainer tools, or log or change data in Gainer.
 ---
 
 # Answering from Gainer data
@@ -37,10 +37,35 @@ Before you give advice, call `list_coach_notes`. It holds the user's preferences
 
 - Separate what the data shows from what you suggest, and say which is which.
 - For training changes, start from Gainer's recommendation in `get_training_analysis` or `get_exercise_context` and its reason. If you suggest something else, say that it is your own view and why.
-- Do not set new calorie or macro targets yourself. Explain how intake, target and weight trend relate, and leave changing the targets to the user in the app.
+- Do not set new calorie or macro targets yourself. Explain how intake, target and weight trend relate, and leave the numbers to the user; `set_nutrition_targets` only saves targets the user chose.
 - Respect injuries and limits from the coach notes. For pain, injury, illness or medication, refer the user to a doctor or physiotherapist.
 - If the data shows very low intake, rapid weight loss or hardly any recovery, point it out neutrally and suggest professional advice instead of optimising further.
-- When the user wants to log, edit or plan something, tell them where to do it in the Gainer app.
+- When the user wants to log or change nutrition, water, a check-in, the body goal or Strava settings, use the write tools below if they are available. For training plans, workouts, exercises and cardio, and when the write tools are missing, tell them where to do it in the Gainer app.
+
+## Log and change data
+
+The write tools exist only if the user allowed writing when connecting Gainer. Without them, the connection only reads.
+
+| The user wants to | Tool | Confirmation |
+|---|---|---|
+| log food they ate | `log_food` with a barcode from `search_foods`, a saved meal, an entry from `list_recent_foods`, or stated values | none |
+| log a whole planned day | `apply_day_template` | none |
+| correct or remove a logged food | `update_nutrition_entry`, `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
+| mark a day as training or rest day | `set_day_kind` | when replacing the user's choice |
+| keep a day or meal for later | `save_day_template`, `save_saved_meal` | when changing an existing one |
+| remove a template or meal | `delete_day_template`, `archive_saved_meal` | yes |
+| change their calorie and macro target | `set_nutrition_targets` | yes |
+| log water | `log_water` with `addMl` (or `totalMl` to set the day) | when setting a stored total |
+| log weight, sleep or steps | `save_check_in` | when correcting a stored check-in |
+| start a new weight goal | `set_body_goal` | when an active goal exists |
+| turn the Strava export on or off | `update_strava_settings` | yes |
+
+- Write only what the user asked for. Before a write, say in one sentence what you will log, for example "Ich trage 200 g Skyr zum Frühstück heute ein."
+- Prefer real products and the user's own saved meals or recent foods over estimated values. Use stated values (name with kcal per 100 g) only when the user gives them or no product fits, and say that the values are estimates.
+- A tool that changes or deletes existing data first returns `ConfirmationRequired` with a summary and a `confirmationToken`. Show the summary in your own words, wait for the user's clear yes, then call the same tool with the same arguments and the token. Never pass a token the user has not agreed to. If the result says the data changed, read it again and ask again.
+- Report what the tool result says, with the German summary it returns. Status `Done` means saved; anything else means nothing changed.
+- Do not set calorie or macro targets on your own initiative; change them only to numbers the user chose.
+- The phone receives the change with its next sync. If a tool says the app must be updated or a device change is running, tell the user and do not retry.
 
 ## Present the answer
 

@@ -37,7 +37,11 @@ ApiConnectorSession _claude() => ApiConnectorSession(
   name: 'Claude',
   createdAt: DateTime.utc(2026, 11, 1, 12),
   lastUsedAt: DateTime.utc(2026, 11, 2, 12),
+  canWrite: true,
 );
+
+const _claudeSubtitle =
+    'Verbunden am 01.11.2026 · zuletzt genutzt 02.11.2026 · darf eintragen';
 
 void main() {
   testWidgets('lists connected apps with German dates', (tester) async {
@@ -54,6 +58,21 @@ void main() {
     );
     expect(find.text('Kein Assistent verbunden'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('marks apps that may enter data', (tester) async {
+    final server = _ConnectorServer()
+      ..connectors.addAll([_chatGpt(), _claude()]);
+    final controller = await _signedIn(tester, server);
+
+    await _pumpScreen(tester, controller);
+
+    expect(find.text(_claudeSubtitle), findsOneWidget);
+    expect(
+      find.text('Verbunden am 20.11.2026 · zuletzt genutzt 26.11.2026'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('darf eintragen'), findsOneWidget);
   });
 
   testWidgets('empty state explains the setup and copies the MCP address', (
@@ -133,7 +152,10 @@ void main() {
     for (final text in [
       'Claude',
       'Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.',
-      'Nur lesen',
+      'Lesen',
+      'Eintragen nur mit Freigabe',
+      'Anlegen, ändern und löschen kann er nur, wenn du es beim Verbinden '
+          'auf der Passkey-Seite erlaubst.',
       'Jederzeit trennen',
     ]) {
       await tester.scrollUntilVisible(
@@ -405,7 +427,7 @@ void main() {
       final controller = await _signedIn(tester, server);
 
       await _pumpScreen(tester, controller, textScale: scale, width: 375);
-      for (final name in ['ChatGPT', 'Claude']) {
+      for (final name in ['ChatGPT', 'Claude', _claudeSubtitle]) {
         await tester.scrollUntilVisible(
           find.text(name),
           100,
@@ -436,6 +458,7 @@ void main() {
         'Bestätige und tippe auf „Verbinden“.',
         'Claude',
         'Tippe beim neuen Konnektor auf „Verbinden“.',
+        'Eintragen nur mit Freigabe',
         'Passkey nötig',
         'Jederzeit trennen',
       ]) {

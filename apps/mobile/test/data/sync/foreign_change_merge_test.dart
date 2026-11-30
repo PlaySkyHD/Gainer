@@ -1,0 +1,490 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/water_intake_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
+import 'package:gainer_mobile/data/services/api/api_client.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+
+const _accountId = 'b1234567-1234-4234-8234-123456789abc';
+const _clientId = 'e1234567-1234-4234-8234-123456789abc';
+const _day = '2026-11-30';
+
+String _id(int value) =>
+    '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
+
+final _dayId = _id(0xa00);
+final _oatsId = _id(0xa01);
+final _skyrId = _id(0xa02);
+final _bananaId = _id(0xb01);
+
+/// Eintrag im Serverstand.
+Map<String, Object?> _serverEntry(
+  String id,
+  String name, {
+  int position = 0,
+  num amount = 100,
+  num kcal = 100,
+}) => {
+  'entryId': id,
+  'meal': 'Breakfast',
+  'position': position,
+  'productName': name,
+  'brand': null,
+  'amountGrams': amount,
+  'totals': {'kilocalories': kcal * amount / 100},
+  'per100Grams': {'kilocalories': kcal},
+  'source': null,
+  'portion': null,
+};
+
+Map<String, Object?> _serverDay(
+  List<Map<String, Object?>> entries,
+  int version,
+) => {
+  'nutritionDayId': _dayId,
+  'localDate': _day,
+  'entries': entries,
+  'totals': {'kilocalories': 0},
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': '2026-11-30T0$version:00:00Z',
+  'version': version,
+};
+
+/// Der Assistent schreibt am Server; das Telefon hat offline geändert. Der
+/// Server lehnt den Push mit `stale_base_version` ohne Version ab, weil die
+/// neuere Version fremd ist; der Pull führt beide Stände zusammen und der
+/// Lauf sendet sie in einer zweiten Runde (Spec `offline-sync`, „Fremde
+/// Änderungen zusammenführen“).
+void main() {
+  late HttpServer server;
+  late LocalDatabase database;
+  late LocalSyncStore store;
+  late ApiClient api;
+  late SyncRepository sync;
+  late NutritionRepository nutrition;
+  late WaterIntakeRepository water;
+
+  /// Jeder PUT, auch abgelehnte.
+  late List<Map<String, dynamic>> pushes;
+  late List<Map<String, dynamic>> feed;
+
+  /// So viele Pushes lehnt der Server noch mit `stale_base_version` ab.
+  late int staleRejections;
+
+  /// So viele Pushes speichert der Server, die Antwort geht aber verloren
+  /// (503, die App versucht es später erneut).
+  late int lostResponses;
+
+  /// Läuft, während der Server einen Push bearbeitet.
+  Future<void> Function()? duringPush;
+
+  /// Serverstand nach einem angenommenen Push (eigener Batch).
+  late Map<String, Object?> Function(Map<String, dynamic> payload, int version)
+  acceptedSnapshot;
+  late String acceptedResourceType;
+  var counter = 0x400;
+
+  void addBatch({
+    required String resourceType,
+    required String resourceId,
+    required int version,
+    required Map<String, Object?> snapshot,
+    String? origin,
+  }) {
+    final revision = feed.length + 1;
+    feed.add({
+      'batchId': _id(0x900 + revision),
+      'revision': revision,
+      'originMutationId': origin,
+      'changes': [
+        {
+          'resourceType': resourceType,
+          'resourceId': resourceId,
+          'version': version,
+          'isTombstone': false,
+          'snapshot': snapshot,
+        },
+      ],
+    });
+  }
+
+  Future<void> handleMutation(HttpRequest request) async {
+    final mutationId = request.uri.pathSegments.last;
+    final body = jsonDecode(
+      await utf8.decoder.bind(request).join(),
+    ) as Map<String, dynamic>;
+    pushes.add(body);
+    await duringPush?.call();
+    if (staleRejections > 0) {
+      staleRejections--;
+      // Fremde neuere Version: Der Server nennt sie nicht.
+      request.response.statusCode = 409;
+      request.response.write(
+        jsonEncode({
+          'code': 'stale_base_version',
+          'message': 'The resource changed.',
+        }),
+      );
+      return;
+    }
+    final payload = body['payload'] as Map<String, dynamic>;
+    final resource = (body['resources'] as List).single as Map;
+    final version = (resource['baseVersion'] as int) + 1;
+    addBatch(
+      resourceType: acceptedResourceType,
+      resourceId: resource['resourceId'] as String,
+      version: version,
+      snapshot: acceptedSnapshot(payload, version),
+      origin: mutationId,
+    );
+    if (lostResponses > 0) {
+      lostResponses--;
+      request.response.statusCode = 503;
+      request.response.write(
+        jsonEncode({
+          'code': 'temporary_unavailable',
+          'message': 'Retry later.',
+        }),
+      );
+      return;
+    }
+    request.response.write(
+      jsonEncode({
+        'mutationId': mutationId,
+        'replayed': false,
+        'revision': feed.length,
+        'resources': [],
+      }),
+    );
+  }
+
+  void handleChanges(HttpRequest request) {
+    final after = int.parse(request.uri.queryParameters['after']!);
+    final batches = [
+      for (final batch in feed)
+        if ((batch['revision'] as int) > after) batch,
+    ];
+    request.response.write(
+      jsonEncode({
+        'protocolVersion': int.parse(
+          request.uri.queryParameters['protocolVersion']!,
+        ),
+        'nextCursor': batches.isEmpty ? after : batches.last['revision'],
+        'hasMore': false,
+        'batches': batches,
+      }),
+    );
+  }
+
+  setUp(() async {
+    counter = 0x400;
+    pushes = [];
+    feed = [];
+    staleRejections = 0;
+    lostResponses = 0;
+    duringPush = null;
+    acceptedResourceType = 'NutritionDay';
+    acceptedSnapshot = (payload, version) => _serverDay([
+      for (final entry in payload['entries'] as List)
+        _serverEntry(
+          (entry as Map)['entryId'] as String,
+          entry['productName'] as String,
+          position: entry['position'] as int,
+          amount: entry['amountGrams'] as num,
+          kcal: entry['kilocaloriesPer100Grams'] as num,
+        ),
+    ], version);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final path = request.uri.path;
+      request.response.headers.contentType = ContentType.json;
+      if (path == '/api/v1/auth/session') {
+        request.response.write(
+          jsonEncode({
+            'userId': _accountId,
+            'email': 'fixture@example.test',
+            'isAccountOperator': false,
+          }),
+        );
+      } else if (path.startsWith('/api/v1/sync/clients/')) {
+        await utf8.decoder.bind(request).join();
+        request.response.write(
+          jsonEncode({
+            'clientId': _clientId,
+            'displayName': 'Gainer iPhone',
+            'protocolVersion': nativeSyncProtocolVersion,
+            'isActiveWriter': true,
+            'registeredAtUtc': '2026-11-30T08:00:00Z',
+            'lastSeenAtUtc': '2026-11-30T08:00:00Z',
+          }),
+        );
+      } else if (path.startsWith('/api/v1/sync/mutations/')) {
+        await handleMutation(request);
+      } else if (path == '/api/v1/sync/changes') {
+        handleChanges(request);
+      } else {
+        request.response.statusCode = 404;
+      }
+      await request.response.close();
+    });
+    database = LocalDatabase(NativeDatabase.memory());
+    store = LocalSyncStore(database: database, accountId: _accountId);
+    await database
+        .into(database.installationMetadata)
+        .insertOnConflictUpdate(
+          InstallationMetadataCompanion.insert(
+            key: 'installation-id',
+            value: _clientId,
+          ),
+        );
+    api = ApiClient(
+      configuration: ApiConfiguration(
+        apiOrigin: Uri.parse('http://127.0.0.1:${server.port}'),
+        allowInsecureLoopbackForDevelopment: true,
+      ),
+    );
+    sync = SyncRepository(
+      store: store,
+      api: api,
+      installationIdentity: InstallationIdentityStore(database),
+      displayName: 'Gainer iPhone',
+    );
+    String ids() => _id(counter++);
+    DateTime clock() => DateTime.utc(2026, 11, 30, 9);
+    nutrition = NutritionRepository(store: store, ids: ids, clock: clock);
+    water = WaterIntakeRepository(store: store, ids: ids, clock: clock);
+  });
+
+  tearDown(() async {
+    api.close();
+    await server.close(force: true);
+    await database.close();
+  });
+
+  /// Der Tag liegt auf dem Server in Version 3 und ist gezogen.
+  Future<void> seedDay(List<Map<String, Object?>> entries) async {
+    addBatch(
+      resourceType: 'NutritionDay',
+      resourceId: _dayId,
+      version: 3,
+      snapshot: _serverDay(entries, 3),
+    );
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
+    expect(
+      (await store.readAggregate('nutrition-day', _dayId))?.serverVersion,
+      3,
+    );
+  }
+
+  NutritionEntry localEntry(
+    String id,
+    String name, {
+    int position = 0,
+    num amount = 100,
+  }) => NutritionEntry.fromJson({
+    ..._serverEntry(id, name, position: position, amount: amount),
+  });
+
+  List<String> names(Object? entries) => [
+    for (final entry in entries! as List) (entry as Map)['productName'],
+  ];
+
+  test(
+    'Assistent und Telefon am selben Tag: beide Einträge, kein Konflikt',
+    () async {
+      await seedDay([_serverEntry(_oatsId, 'Haferflocken')]);
+      // Offline: Banane auf Basis 3.
+      await nutrition.saveEntry(_day, localEntry(_bananaId, 'Banane'));
+      final offline = (await store.readOutbox()).single;
+      expect(offline.baseVersion, 3);
+      // Der Assistent hängt Skyr an (Version 4, ohne Ursprungsmutation).
+      addBatch(
+        resourceType: 'NutritionDay',
+        resourceId: _dayId,
+        version: 4,
+        snapshot: _serverDay([
+          _serverEntry(_oatsId, 'Haferflocken'),
+          _serverEntry(_skyrId, 'Skyr', position: 1, kcal: 60),
+        ], 4),
+      );
+      staleRejections = 1;
+
+      final report = await sync.synchronize(
+        now: DateTime.utc(2026, 11, 30, 10),
+      );
+
+      expect(pushes, hasLength(2));
+      expect((pushes.first['payload'] as Map)['baseVersion'], 3);
+      final second = pushes.last['payload'] as Map;
+      expect(second['baseVersion'], 4);
+      expect(
+        names(second['entries']),
+        unorderedEquals(['Haferflocken', 'Skyr', 'Banane']),
+      );
+      final positions = [
+        for (final entry in second['entries'] as List)
+          (entry as Map)['position'],
+      ];
+      expect(positions.toSet(), hasLength(3));
+      expect(report.pushed, 1);
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      final local = await store.readAggregate('nutrition-day', _dayId);
+      expect(local!.serverVersion, 5);
+      expect(
+        names((local.workingCopy! as Map)['entries']),
+        unorderedEquals(['Haferflocken', 'Skyr', 'Banane']),
+      );
+      final day = (await nutrition.read(_day)).day;
+      expect(day.entries.map((entry) => entry.productName).toSet(), {
+        'Haferflocken',
+        'Skyr',
+        'Banane',
+      });
+    },
+  );
+
+  test('derselbe Eintrag verschieden geändert bleibt ein Konflikt', () async {
+    await seedDay([_serverEntry(_skyrId, 'Skyr', amount: 200)]);
+    await nutrition.saveEntry(_day, localEntry(_skyrId, 'Skyr', amount: 150));
+    addBatch(
+      resourceType: 'NutritionDay',
+      resourceId: _dayId,
+      version: 4,
+      snapshot: _serverDay([_serverEntry(_skyrId, 'Skyr', amount: 250)], 4),
+    );
+    staleRejections = 1;
+
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+    expect(pushes, hasLength(1));
+    final conflict = (await sync.readConflicts()).single;
+    expect(conflict.code, 'stale_base_version');
+    final waiting = (await store.readOutbox()).single;
+    expect(waiting.status, LocalMutationStatus.conflict);
+    expect(waiting.baseVersion, 3);
+    // Nichts geht still verloren: lokal 150 g, auf dem Server 250 g.
+    final local = await store.readAggregate('nutrition-day', _dayId);
+    Object? amount(Object? day) =>
+        (((day! as Map)['entries'] as List).single as Map)['amountGrams'];
+    expect(amount(local!.workingCopy), 150);
+    expect(amount(local.serverSnapshot), 250);
+    expect(local.serverVersion, 4);
+  });
+
+  test('Wasser von beiden Seiten: 1.000 + 250 lokal + 500 fremd', () async {
+    final waterId = waterIntakeDayId(_accountId, _day);
+    Map<String, Object?> waterDay(int amountMl, int version) => {
+      'waterIntakeDayId': waterId,
+      'localDate': _day,
+      'amountMl': amountMl,
+      'createdAtUtc': '2026-11-30T06:00:00Z',
+      'updatedAtUtc': '2026-11-30T0$version:00:00Z',
+      'version': version,
+    };
+    acceptedResourceType = 'WaterIntakeDay';
+    acceptedSnapshot = (payload, version) =>
+        waterDay(payload['amountMl'] as int, version);
+    addBatch(
+      resourceType: 'WaterIntakeDay',
+      resourceId: waterId,
+      version: 1,
+      snapshot: waterDay(1000, 1),
+    );
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
+    expect(await water.read(_day), 1000);
+
+    await water.add(_day, 250);
+    addBatch(
+      resourceType: 'WaterIntakeDay',
+      resourceId: waterId,
+      version: 2,
+      snapshot: waterDay(1500, 2),
+    );
+    staleRejections = 1;
+
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+    expect(pushes, hasLength(2));
+    expect(pushes.last['payload'], {
+      'waterIntakeDayId': waterId,
+      'localDate': _day,
+      'baseVersion': 2,
+      'amountMl': 1750,
+    });
+    expect(await sync.readConflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    expect(await water.read(_day), 1750);
+  });
+
+  test('ein eigener Batch bestätigt die Änderung wie bisher', () async {
+    await seedDay([_serverEntry(_oatsId, 'Haferflocken')]);
+    await nutrition.saveEntry(_day, localEntry(_bananaId, 'Banane'));
+    final offline = (await store.readOutbox()).single;
+
+    final report = await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+    expect(report.pushed, 1);
+    expect(pushes, hasLength(1));
+    // Der eigene Batch (Ursprung in der Outbox) wird nicht zusammengeführt:
+    // Die gesendete Mutation ist die ursprüngliche, kein Ersatz.
+    expect(feed.last['originMutationId'], offline.mutationId);
+    expect((pushes.single['payload'] as Map)['baseVersion'], 3);
+    expect(await sync.readConflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    final local = await store.readAggregate('nutrition-day', _dayId);
+    expect(local!.serverVersion, 4);
+    expect(names((local.workingCopy! as Map)['entries']), [
+      'Haferflocken',
+      'Banane',
+    ]);
+  });
+
+  test('ein eigener Batch mit noch wartendem Eintrag wird nicht '
+      'zusammengeführt', () async {
+    await seedDay([_serverEntry(_oatsId, 'Haferflocken')]);
+    await nutrition.saveEntry(_day, localEntry(_bananaId, 'Banane'));
+    final offline = (await store.readOutbox()).single;
+    // Der Server speichert Banane (Version 4, eigener Batch), die Antwort
+    // geht verloren; währenddessen kommt lokal Apfel dazu (Basis 3).
+    lostResponses = 1;
+    duringPush = () async {
+      duringPush = null;
+      await nutrition.saveEntry(
+        _day,
+        localEntry(_id(0xb02), 'Apfel', position: 2),
+      );
+    };
+
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+    // Kein zweiter Push: Der eigene Stand ist bestätigt, der spätere
+    // Eintrag wartet unverändert auf Version 4 (bisheriges Verhalten).
+    expect(pushes, hasLength(1));
+    expect(feed.last['originMutationId'], offline.mutationId);
+    final waiting = (await store.readOutbox()).single;
+    expect(waiting.mutationId, isNot(offline.mutationId));
+    expect(waiting.status, LocalMutationStatus.pending);
+    expect(waiting.baseVersion, 4);
+    expect(names((waiting.body! as Map)['entries']), [
+      'Haferflocken',
+      'Banane',
+      'Apfel',
+    ]);
+    expect(await sync.readConflicts(), isEmpty);
+    final local = await store.readAggregate('nutrition-day', _dayId);
+    expect(local!.serverVersion, 4);
+    expect(names((local.workingCopy! as Map)['entries']), [
+      'Haferflocken',
+      'Banane',
+      'Apfel',
+    ]);
+  });
+}

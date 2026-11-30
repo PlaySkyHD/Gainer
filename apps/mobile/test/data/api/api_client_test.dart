@@ -614,6 +614,13 @@ void main() {
               'createdAt': '2026-11-27T10:00:00+00:00',
               'lastUsedAt': '2026-11-27T12:30:00+01:00',
             },
+            {
+              'id': '1b6a1c4e-2f3d-4a5b-8c7d-9e0f1a2b3c4d',
+              'name': 'Claude',
+              'createdAt': '2026-11-28T10:00:00+00:00',
+              'lastUsedAt': '2026-11-28T10:00:00+00:00',
+              'canWrite': true,
+            },
           ]);
         }
         if (request.method == 'DELETE') {
@@ -637,10 +644,14 @@ void main() {
         await api.deleteConnector(id);
         invalidList = true;
 
-        expect(listed.single.id, id);
-        expect(listed.single.name, 'ChatGPT');
-        expect(listed.single.createdAt, DateTime.utc(2026, 11, 27, 10));
-        expect(listed.single.lastUsedAt, DateTime.utc(2026, 11, 27, 11, 30));
+        expect(listed, hasLength(2));
+        expect(listed.first.id, id);
+        expect(listed.first.name, 'ChatGPT');
+        expect(listed.first.createdAt, DateTime.utc(2026, 11, 27, 10));
+        expect(listed.first.lastUsedAt, DateTime.utc(2026, 11, 27, 11, 30));
+        // Ohne Feld (ältere Server) nur lesend.
+        expect(listed.first.canWrite, isFalse);
+        expect(listed.last.canWrite, isTrue);
         await expectLater(api.listConnectors(), throwsFormatException);
         expect(() => api.deleteConnector('../x'), throwsArgumentError);
         expect(requests, [

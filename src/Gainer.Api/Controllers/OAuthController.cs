@@ -86,7 +86,8 @@ public sealed class OAuthController(
         [FromQuery(Name = "code_challenge")] string? codeChallenge,
         [FromQuery(Name = "code_challenge_method")] string? codeChallengeMethod,
         [FromQuery(Name = "state")] string? state,
-        [FromQuery(Name = "resource")] string? resource)
+        [FromQuery(Name = "resource")] string? resource,
+        [FromQuery(Name = "scope")] string? scope)
     {
         // Without a known client and one of its redirect URIs nothing may be sent anywhere.
         ConnectorClient? client = clients.Find(clientId);
@@ -112,7 +113,12 @@ public sealed class OAuthController(
             return RedirectWithError(redirectUri, "invalid_target", state);
         }
 
-        var request = new ConnectorAuthorizationRequest(clientId!, client.Name, redirectUri, state, codeChallenge!);
+        // Writing is offered only when the assistant asks for it; the owner still has to tick it.
+        bool writeRequested = scope is not null && scope
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Contains(ConnectorAuthorization.WriteScope, StringComparer.Ordinal);
+        var request = new ConnectorAuthorizationRequest(
+            clientId!, client.Name, redirectUri, state, codeChallenge!, writeRequested);
         string protectedRequest = requests.Protect(request);
         string denyUrl = QueryHelpers.AddQueryString(
             $"/{ConnectorEndpoints.OAuthRoute}/authorize/deny",
@@ -164,7 +170,8 @@ public sealed class OAuthController(
             authorization.ClientId,
             authorization.ClientName,
             authorization.RedirectUri,
-            authorization.CodeChallenge));
+            authorization.CodeChallenge,
+            authorization.WriteRequested && request.AllowWrite));
         return Ok(new ConsentApprovalResponse(RedirectUrl(authorization.RedirectUri, authorization.State, ("code", code))));
     }
 
@@ -233,8 +240,9 @@ public sealed class OAuthController(
             user.Id,
             grant.ClientName,
             grant.ClientId,
+            grant.CanWrite,
             cancellationToken);
-        return Ok(OAuthTokens(await deviceSignIn.TokensAsync(user, session)));
+        return Ok(OAuthTokens(await deviceSignIn.TokensAsync(user, session), session));
     }
 
     private async Task<IActionResult> RefreshAsync(string clientId, string? refreshToken, CancellationToken cancellationToken)
@@ -249,15 +257,15 @@ public sealed class OAuthController(
         }
 
         AppUser? user = await userManager.FindByIdAsync(session.UserId.ToString());
-        return user is null ? InvalidGrant() : Ok(OAuthTokens(await deviceSignIn.TokensAsync(user, session)));
+        return user is null ? InvalidGrant() : Ok(OAuthTokens(await deviceSignIn.TokensAsync(user, session), session));
     }
 
-    private static OAuthTokenResponse OAuthTokens(TokenResponse tokens) => new(
+    private static OAuthTokenResponse OAuthTokens(TokenResponse tokens, IssuedDeviceSession session) => new(
         tokens.AccessToken,
         "Bearer",
         tokens.ExpiresIn,
         tokens.RefreshToken,
-        ConnectorAuthorization.OAuthScope);
+        ConnectorAuthorization.GrantedScopes(session.CanWrite));
 
     private BadRequestObjectResult InvalidGrant() =>
         BadRequest(new OAuthError("invalid_grant", "The grant is invalid, expired, or already used."));
@@ -314,8 +322,11 @@ public sealed record OAuthError(
     [property: JsonPropertyName("error")] string Error,
     [property: JsonPropertyName("error_description")] string Description);
 
-/// <summary>Passkey assertion for a pending authorization request.</summary>
-public sealed record ConsentApprovalRequest(string Request, string State, string CredentialJson);
+/// <summary>
+/// Passkey assertion for a pending authorization request; <paramref name="AllowWrite"/> is the owner's tick to let the
+/// assistant write, honoured only when the assistant asked for it.
+/// </summary>
+public sealed record ConsentApprovalRequest(string Request, string State, string CredentialJson, bool AllowWrite = false);
 
 /// <summary>Where the consent page sends the browser next.</summary>
 public sealed record ConsentApprovalResponse(string RedirectUri);
