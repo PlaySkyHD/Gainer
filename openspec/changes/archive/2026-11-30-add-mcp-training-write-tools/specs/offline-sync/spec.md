@@ -19,6 +19,16 @@ Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmu
 - **WHEN** das Telefon synchronisiert
 - **THEN** erscheint der Plan in der Konfliktliste, statt die Umbenennung still zu verwerfen
 
+#### Scenario: Plan auf beiden Seiten archiviert
+- **GIVEN** das Telefon hat den Plan „Push“ offline archiviert und der Assistent ihn ebenfalls
+- **WHEN** das Telefon synchronisiert
+- **THEN** ist der Plan archiviert, es bleibt kein Konflikt und die App sendet nichts mehr
+
+#### Scenario: Gleiche Slots, neuer Startslot
+- **GIVEN** das Telefon hat offline ein Training übersprungen, und der Assistent hat den Rhythmus mit denselben Slots, aber einem anderen Startslot neu gespeichert
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint der Rhythmus in der Konfliktliste
+
 #### Scenario: Rhythmus ersetzt, Training verlegt
 - **GIVEN** das Telefon hat den Rhythmus offline durch einen neuen Zyklus ersetzt, und der Assistent hat danach ein Training des alten Rhythmus verlegt
 - **WHEN** das Telefon synchronisiert

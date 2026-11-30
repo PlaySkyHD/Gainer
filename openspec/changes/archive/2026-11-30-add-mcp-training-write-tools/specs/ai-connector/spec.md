@@ -26,7 +26,7 @@ Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registrier
 
 ### Requirement: Keine Doppeleinträge durch Wiederholung
 
-Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe, `log_workout`, `shift_training_schedule`) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis mit dem Status `AlreadyDone` liefern, ohne erneut zu schreiben. Mit `again` MUST es trotzdem schreiben.
+Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe, `log_workout`, `shift_training_schedule`, `save_training_plan` beim Anlegen) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis mit dem Status `AlreadyDone` liefern, ohne erneut zu schreiben. Mit `again` MUST es trotzdem schreiben.
 
 #### Scenario: Wiederholter Aufruf
 - **GIVEN** die verbundene App hat gerade `log_water` mit 250 ml für heute aufgerufen
@@ -38,6 +38,11 @@ Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit
 - **GIVEN** die verbundene App hat gerade das Training von gestern 18:00 Uhr mit `log_workout` eingetragen
 - **WHEN** sie denselben Aufruf wiederholt
 - **THEN** gibt es das Training nur einmal und das Ergebnis trägt `AlreadyDone`
+
+#### Scenario: Plan doppelt angelegt
+- **GIVEN** die verbundene App hat gerade den Plan „Push“ mit `save_training_plan` angelegt
+- **WHEN** sie denselben Aufruf wiederholt
+- **THEN** gibt es „Push“ nur einmal und das Ergebnis trägt `AlreadyDone` mit derselben Plan-ID
 
 ## ADDED Requirements
 

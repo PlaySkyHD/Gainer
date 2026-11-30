@@ -119,11 +119,13 @@ Map<String, Object?> _schedule({
   List<String?> slots = const ['plan-1', null],
   List<Map<String, Object?>> shifts = const [],
   List<Map<String, Object?>> exceptions = const [],
+  String anchorDate = '2026-11-30',
+  String validFrom = '2026-11-30',
 }) => {
   'scheduleId': 'schedule-1',
   'mode': 'cycle',
-  'anchorDate': '2026-11-30',
-  'validFrom': '2026-11-30',
+  'anchorDate': anchorDate,
+  'validFrom': validFrom,
   'slots': [
     for (final slot in slots) {'planId': slot},
   ],
@@ -221,6 +223,24 @@ void main() {
       );
     });
 
+    test('eigene Änderung bleibt zu senden', () {
+      final theirs = _plan([_planEntry('a')], sortOrder: 3);
+      final merged = _mergePlans(
+        _plan([_planEntry('a')]),
+        _plan([_planEntry('a')], name: 'Push A', server: false),
+        theirs,
+      );
+
+      expect(
+        matchesForeignState(
+          merged: merged,
+          theirs: theirs,
+          aggregateType: 'training-plan',
+        ),
+        isFalse,
+      );
+    });
+
     test('fremde Sortierung übernimmt der eigene Stand', () {
       final base = _plan([_planEntry('a')]);
       final merged = _mergePlans(
@@ -259,6 +279,26 @@ void main() {
 
       expect(merged!['isArchived'], isTrue);
       expect(merged['notes'], 'Neu');
+    });
+
+    test('beide Seiten archiviert: kein Konflikt, nichts zu senden', () {
+      final base = _plan([_planEntry('a')]);
+      final theirs = _plan([_planEntry('a')], archived: true, sortOrder: 2);
+      final merged = _mergePlans(
+        base,
+        _plan([_planEntry('a')], archived: true, server: false),
+        theirs,
+      );
+
+      expect(merged!['isArchived'], isTrue);
+      expect(
+        matchesForeignState(
+          merged: merged,
+          theirs: theirs,
+          aggregateType: 'training-plan',
+        ),
+        isTrue,
+      );
     });
 
     test('mehr als 50 Einträge sind ein Konflikt', () {
@@ -394,6 +434,37 @@ void main() {
       );
     });
 
+    test('fremd gleiche Slots mit neuem Startslot gegen eigene Ausnahme: '
+        'Konflikt', () {
+      // save_training_schedule mit denselben Slots und startSlot 1 ab heute:
+      // neuer Anker, Verschiebungen und Ausnahmen leer.
+      expect(
+        threeWayMerge(
+          base: _schedule(),
+          ours: _schedule(exceptions: [skip]),
+          theirs: _schedule(anchorDate: '2026-11-29'),
+          aggregateType: 'training-schedule',
+        ),
+        isNull,
+      );
+    });
+
+    test('eigener neuer Start gegen fremde Verschiebung: Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: _schedule(),
+          ours: _schedule(anchorDate: '2026-12-01', validFrom: '2026-12-01'),
+          theirs: _schedule(
+            shifts: [
+              {'fromDate': '2026-12-02', 'days': 1},
+            ],
+          ),
+          aggregateType: 'training-schedule',
+        ),
+        isNull,
+      );
+    });
+
     test('Ausnahmen auf beiden Seiten verschieden geändert: Konflikt', () {
       expect(
         threeWayMerge(
@@ -417,6 +488,18 @@ void main() {
       );
 
       expect(merged!['name'], 'Kabelzug eng');
+      expect(merged['primaryMuscles'], ['chest']);
+    });
+
+    test('beide Seiten archiviert: kein Konflikt', () {
+      final merged = threeWayMerge(
+        base: _exercise(),
+        ours: _exercise(archived: true),
+        theirs: _exercise(archived: true, primary: ['chest']),
+        aggregateType: 'custom-exercise',
+      );
+
+      expect(merged!['isArchived'], isTrue);
       expect(merged['primaryMuscles'], ['chest']);
     });
 

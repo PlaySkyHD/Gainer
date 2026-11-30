@@ -32,7 +32,8 @@ public sealed class GainerScheduleWriteTools(
         Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Creates or replaces the training rhythm, as the app's schedule editor does. Cycle: the slots " +
         "repeat in order (1 to 28 days); Weekly: seven slots, Monday first. A slot is a plan (planId or planName of " +
-        "an active plan) or a rest day (both empty); at least one slot needs an active plan. Nothing is planned " +
+        "an active plan; an archived one only where the current rhythm already has it) or a rest day (both empty); at " +
+        "least one slot needs an active plan. Nothing is planned " +
         "before startDate; in a cycle startSlot is the slot on startDate. A new rhythm drops all shifts and moved or " +
         "skipped workouts of the old one; the same rhythm again changes nothing." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> SaveTrainingSchedule(
@@ -54,9 +55,9 @@ public sealed class GainerScheduleWriteTools(
         }
 
         IReadOnlyList<TrainingPlanDetail> all = await plans.ListAsync(includeArchived: true, cancellationToken);
-        Guid?[] planIds = SlotPlans(parsed, slots, startSlot, all);
         StoredTrainingSchedule? stored = await schedules.GetStoredAsync(cancellationToken);
         TrainingScheduleSnapshot? live = stored is { IsDeleted: false } ? stored.Schedule : null;
+        Guid?[] planIds = SlotPlans(parsed, slots, startSlot, all, live);
         if (live is not null && SameRhythm(live, parsed, planIds, start, startSlot, today))
         {
             return new WriteResult<TrainingScheduleWriteResult>(WriteStatus.Unchanged, "Der Rhythmus war schon so festgelegt.");
@@ -362,7 +363,8 @@ public sealed class GainerScheduleWriteTools(
         TrainingScheduleMode mode,
         IReadOnlyList<ScheduleSlotInput> slots,
         int startSlot,
-        IReadOnlyList<TrainingPlanDetail> plans)
+        IReadOnlyList<TrainingPlanDetail> plans,
+        TrainingScheduleSnapshot? live)
     {
         if (mode == TrainingScheduleMode.Weekly && slots.Count != TrainingScheduleValidation.WeeklySlots)
         {
@@ -379,13 +381,23 @@ public sealed class GainerScheduleWriteTools(
             throw new McpException("startSlot must be the index of one of the slots.");
         }
 
-        Guid?[] planIds = slots.Select((slot, index) => slot is null || (slot.PlanId is null && string.IsNullOrWhiteSpace(slot.PlanName))
-            ? null
-            : (Guid?)TrainingWrites.Plan(plans, slot.PlanId, slot.PlanName, $"slots[{index}]").Plan.PlanId).ToArray();
+        // An archived plan is a rest day; it may only stay where the rhythm already has it, as in the app's editor.
+        HashSet<Guid> kept = (live?.Slots ?? []).Select(slot => slot.PlanId).OfType<Guid>().ToHashSet();
+        Guid?[] planIds = slots.Select((slot, index) => SlotPlan(slot, $"slots[{index}]", plans, kept)).ToArray();
         HashSet<Guid> active = plans.Where(plan => !plan.Plan.IsArchived).Select(plan => plan.Plan.PlanId).ToHashSet();
         return planIds.Any(id => id is { } value && active.Contains(value))
             ? planIds
             : throw new McpException("At least one slot needs an active plan.");
+    }
+
+    /// <summary>The plan of a slot; null for a rest day. Archived plans only where the stored rhythm has them.</summary>
+    private static Guid? SlotPlan(ScheduleSlotInput? slot, string field, IReadOnlyList<TrainingPlanDetail> plans, HashSet<Guid> kept)
+    {
+        if (slot is null || (slot.PlanId is null && string.IsNullOrWhiteSpace(slot.PlanName))) return null;
+        TrainingPlanSnapshot plan = TrainingWrites.Plan(plans, slot.PlanId, slot.PlanName, field).Plan;
+        return !plan.IsArchived || kept.Contains(plan.PlanId)
+            ? plan.PlanId
+            : throw new McpException($"{field}: The plan is archived; choose an active plan or a rest day.");
     }
 
     /// <summary>Same mode and slots, already valid on the start day and in a cycle the same slot on it: nothing to save.</summary>

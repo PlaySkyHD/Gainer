@@ -31,7 +31,8 @@ public sealed partial class ConnectorFlowTests
 
         // A new plan: exercises by name and ID, a superset label for both.
         Guid push;
-        using (JsonDocument saved = await WriteAsync(mcp, "save_training_plan", new()
+        Guid[] pushEntries;
+        Dictionary<string, object?> create = new()
         {
             ["name"] = "Push",
             ["entries"] = Json(new object[]
@@ -39,16 +40,40 @@ public sealed partial class ConnectorFlowTests
                 new { exerciseName = "drücken eigen", warmupSets = 1, workingSets = 3, superset = "A" },
                 new { exerciseId = baseExercise, superset = "A" },
             }),
-        }))
+        };
+        using (JsonDocument saved = await WriteAsync(mcp, "save_training_plan", create))
         {
             JsonElement plan = saved.RootElement.GetProperty("result");
             push = plan.GetProperty("planId").GetGuid();
             JsonElement[] entries = [.. plan.GetProperty("entries").EnumerateArray()];
             Assert.HasCount(2, entries);
+            pushEntries = [.. entries.Select(entry => entry.GetProperty("entryId").GetGuid())];
             Assert.AreEqual(own.PressExerciseId, entries[0].GetProperty("exerciseId").GetGuid());
             Assert.AreEqual(3, entries[1].GetProperty("workingSets").GetInt32());
             Assert.AreEqual(entries[0].GetProperty("supersetId").GetGuid(), entries[1].GetProperty("supersetId").GetGuid());
-            Assert.Contains("Drücken Eigen (1 Aufwärmsatz, 3 Sätze)", saved.RootElement.GetProperty("summary").GetString()!);
+            Assert.Contains("Drücken Eigen (1 Aufwärmsatz, 3 Sätze, Superset A)", saved.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        // A retried call does not create the plan twice.
+        using (JsonDocument repeated = await JsonAsync(mcp, "save_training_plan", create))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+            Assert.AreEqual(push, repeated.RootElement.GetProperty("result").GetProperty("planId").GetGuid());
+        }
+
+        Assert.AreEqual(1, await CountPlansAsync(owner, "Push"));
+
+        // Splitting the superset changes only the grouping; the question still shows the new grouping.
+        using (JsonDocument regrouped = await JsonAsync(mcp, "save_training_plan", new()
+        {
+            ["planId"] = push,
+            ["entries"] = Json(new object[] { new { entryId = pushEntries[0] }, new { entryId = pushEntries[1], superset = "B" } }),
+        }))
+        {
+            Assert.AreEqual("ConfirmationRequired", regrouped.RootElement.GetProperty("status").GetString());
+            string question = regrouped.RootElement.GetProperty("summary").GetString()!;
+            Assert.Contains("Drücken Eigen (1 Aufwärmsatz, 3 Sätze, Superset A)", question);
+            Assert.Contains("Superset B)", question);
         }
 
         // Exercises, plans and plan entries of the other user are not found, and their names stay hidden.
@@ -389,7 +414,18 @@ public sealed partial class ConnectorFlowTests
             ["entries"] = Json(new[] { new { exerciseName = "Eigen" } }),
         });
         await AssertRefusedAsync(mcp, "reorder_training_plans", "every active plan", new() { ["planIds"] = Json(Array.Empty<Guid>()) });
-        (await WriteAsync(mcp, "save_training_plan", new() { ["name"] = "Plan Eigen" })).Dispose();
+        Guid second;
+        using (JsonDocument created = await WriteAsync(mcp, "save_training_plan", new() { ["name"] = "Plan Eigen" }))
+        {
+            second = created.RootElement.GetProperty("result").GetProperty("planId").GetGuid();
+        }
+
+        // An archived plan is no slot of a new rhythm.
+        await AssertRefusedAsync(mcp, "save_training_schedule", "archived", new()
+        {
+            ["mode"] = "Cycle",
+            ["slots"] = Json(new[] { new { planId = second }, new { planId = own.ArchivedPlanId } }),
+        });
 
         // Rhythm: mode, slot counts, rest days only, ambiguous plan names, actions without a rhythm.
         await AssertRefusedAsync(mcp, "reschedule_workout", "no training rhythm", new() { ["action"] = "Skip", ["date"] = today });
@@ -413,6 +449,14 @@ public sealed partial class ConnectorFlowTests
         await AssertRefusedAsync(mcp, "shift_training_schedule", "before the rhythm starts", new() { ["fromDate"] = Iso(Today.AddDays(-1)), ["days"] = 1 });
         (await WriteAsync(mcp, "shift_training_schedule", new() { ["fromDate"] = today, ["days"] = 31 })).Dispose();
         await AssertRefusedAsync(mcp, "shift_training_schedule", "at most 31 days", new() { ["fromDate"] = today, ["days"] = 1 });
+
+        // A plan archived after it was put into the rhythm may stay in its slot.
+        await ConfirmAndWriteAsync(mcp, "archive_training_plan", new() { ["planId"] = own.PlanId });
+        await ConfirmAndWriteAsync(mcp, "save_training_schedule", new()
+        {
+            ["mode"] = "Cycle",
+            ["slots"] = Json(new[] { new { planId = own.PlanId }, new { planId = second } }),
+        });
 
         // Workouts: times, sets and exercises the rules reject.
         Dictionary<string, object?> workout = new()
@@ -452,8 +496,8 @@ public sealed partial class ConnectorFlowTests
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
         Assert.AreEqual(0, await context.Workouts.CountAsync(TestContext.CancellationToken));
-        // The seeded plan and the one the assistant created, both unchanged since.
-        Assert.AreEqual(2, await context.TrainingPlans.CountAsync(plan => plan.Name == "Plan Eigen" && plan.Version == 1,
+        // The plan the assistant created is unchanged since; the seeded one was only archived.
+        Assert.AreEqual(1, await context.TrainingPlans.CountAsync(plan => plan.Id == second && plan.Version == 1,
             TestContext.CancellationToken));
         Assert.IsTrue(await context.Exercises.Where(item => item.OwnerUserId == owner)
             .AllAsync(item => item.Version == 1, TestContext.CancellationToken));
@@ -522,6 +566,12 @@ public sealed partial class ConnectorFlowTests
                 ])),
             TestContext.CancellationToken);
         return workoutId;
+    }
+
+    private async Task<int> CountPlansAsync(Guid userId, string name)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        return await context.TrainingPlans.CountAsync(plan => plan.Name == name, TestContext.CancellationToken);
     }
 
     private async Task<Guid[]> SetIdsAsync(Guid userId, Guid workoutExerciseId)

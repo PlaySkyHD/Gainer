@@ -65,6 +65,26 @@ Map<String, Object?>? threeWayMerge({
   }
 }
 
+/// True, wenn [merged] fachlich dem fremden Stand [theirs] entspricht:
+/// gleiche Felder und Listen nach der Normalisierung, ohne Metadaten, Summen
+/// und Positionen. Dann bleibt nach dem Merge nichts zu senden. Wirft nie.
+bool matchesForeignState({
+  required Object? merged,
+  required Object? theirs,
+  required String aggregateType,
+}) {
+  final spec = _specs[aggregateType];
+  if (spec == null || merged is! Map || theirs is! Map) return false;
+  try {
+    return _same(
+      _prepare(spec, _clone(merged) as Map<String, dynamic>),
+      _prepare(spec, _clone(theirs) as Map<String, dynamic>),
+    );
+  } on Object {
+    return false;
+  }
+}
+
 /// True, wenn [threeWayMerge] Stände dieses Aggregattyps zusammenführen kann.
 /// Nur Typen, deren JSON-Form geprüft ist; Körperziele (Body mit erwartetem
 /// aktivem Ziel) und Cardio (schreibt der Server nicht) fehlen. Trainingstypen
@@ -226,36 +246,48 @@ Map<String, Object?> _normalizedExercise(Map<String, dynamic> json) {
   return exercise.toJson();
 }
 
-/// Ein neuer Rhythmus (Modus oder Slots) verwirft Verschiebungen und
-/// Ausnahmen. Hat nur eine Seite den Rhythmus ersetzt und die andere
-/// verschoben oder ein Training verlegt, passte das Zusammengeführte zu
-/// keinem der beiden Stände: ein Konflikt. Gültig-ab und Anker zählen nicht,
-/// weil das Verdichten alter Stände sie verschiebt.
+/// Ein neuer Rhythmus verwirft Verschiebungen und Ausnahmen: Modus oder Slots
+/// ändern sich, oder Anker oder Gültig-ab ändern sich und Verschiebungen und
+/// Ausnahmen sind danach leer (gleiche Slots mit anderem Startslot). Hat nur
+/// eine Seite den Rhythmus ersetzt und die andere verschoben oder ein
+/// Training verlegt, passte das Zusammengeführte zu keinem der beiden
+/// Stände: ein Konflikt. Das Verdichten alter Stände verschiebt Anker und
+/// Gültig-ab auch, behält aber die jüngeren Verschiebungen und Ausnahmen.
 bool _keepsRhythmAndDayChangesApart(
   Map<String, dynamic> base,
   Map<String, dynamic> ours,
   Map<String, dynamic> theirs,
 ) {
-  bool rhythm(Map<String, dynamic> side) =>
-      !_same(side['mode'], base['mode']) ||
-      !_same(side['slots'], base['slots']);
+  bool changed(Map<String, dynamic> side, String key) =>
+      !_same(side[key], base[key]);
   bool days(Map<String, dynamic> side) =>
-      !_same(side['shifts'], base['shifts']) ||
-      !_same(side['exceptions'], base['exceptions']);
+      changed(side, 'shifts') || changed(side, 'exceptions');
+  bool cleared(Map<String, dynamic> side) =>
+      _isEmptyList(side['shifts']) && _isEmptyList(side['exceptions']);
+  bool rhythm(Map<String, dynamic> side) =>
+      changed(side, 'mode') ||
+      changed(side, 'slots') ||
+      ((changed(side, 'anchorDate') || changed(side, 'validFrom')) &&
+          cleared(side));
   final oursRhythm = rhythm(ours);
   // Beide oder keine Seite mit neuem Rhythmus: Die Felder entscheiden.
   if (oursRhythm == rhythm(theirs)) return true;
   return oursRhythm ? !days(theirs) : !days(ours);
 }
 
+bool _isEmptyList(Object? value) => value is List && value.isEmpty;
+
 /// Archivieren sendet nur ID und Basis: Lokale Änderungen an einem auf dem
 /// Server archivierten Plan oder einer archivierten Übung gingen sonst still
-/// verloren.
+/// verloren. Hat die eigene Seite ebenfalls archiviert, ist nichts verloren.
 bool _keepsLocalChangesOnArchive(
   Map<String, dynamic> base,
   Map<String, dynamic> ours,
   Map<String, dynamic> theirs,
-) => base['isArchived'] == true || theirs['isArchived'] != true;
+) =>
+    base['isArchived'] == true ||
+    theirs['isArchived'] != true ||
+    ours['isArchived'] == true;
 
 Map<String, Object?> _normalizedWaterDay(Map<String, dynamic> json) {
   final localDate = json['localDate'];

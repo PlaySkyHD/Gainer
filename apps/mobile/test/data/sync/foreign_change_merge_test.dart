@@ -68,8 +68,9 @@ const _bench = '00000000-0000-4000-8000-0000000000e1';
 Map<String, Object?> _serverPlan(
   String name,
   List<(String, int)> entries,
-  int version,
-) => {
+  int version, {
+  bool archived = false,
+}) => {
   'planId': _planId,
   'name': name,
   'notes': null,
@@ -86,7 +87,7 @@ Map<String, Object?> _serverPlan(
       },
   ],
   'sortOrder': 0,
-  'isArchived': false,
+  'isArchived': archived,
   'createdAtUtc': '2026-11-30T06:00:00Z',
   'updatedAtUtc': '2026-11-30T0$version:00:00Z',
   'version': version,
@@ -603,6 +604,38 @@ void main() {
         (await store.readAggregate('training-plan', _planId))!.serverVersion,
         5,
       );
+    },
+  );
+
+  test(
+    'Plan auf beiden Seiten archiviert: nichts zu senden, kein Konflikt',
+    () async {
+      final a = _id(0xc11);
+      addBatch(
+        resourceType: 'TrainingPlan',
+        resourceId: _planId,
+        version: 3,
+        snapshot: _serverPlan('Push', [(a, 3)], 3),
+      );
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
+      await training.archivePlan(_planId);
+      addBatch(
+        resourceType: 'TrainingPlan',
+        resourceId: _planId,
+        version: 4,
+        snapshot: _serverPlan('Push', [(a, 3)], 4, archived: true),
+      );
+      staleRejections = 1;
+
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+      // Nur der abgelehnte erste Versuch; der Pull erkennt den gleichen Stand.
+      expect(pushes, hasLength(1));
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      final local = await store.readAggregate('training-plan', _planId);
+      expect(local!.serverVersion, 4);
+      expect((local.workingCopy! as Map)['isArchived'], isTrue);
     },
   );
 }
