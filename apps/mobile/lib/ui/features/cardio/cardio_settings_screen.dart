@@ -78,8 +78,6 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     super.dispose();
   }
 
-  /// Leer löscht den Wert, ein Wert im Bereich wird gespeichert, sonst
-  /// erscheint ein Fehler und nichts wird geändert.
   /// Speichert eine Einstellung sofort. Scheitert das, meldet eine kurze
   /// Fehlerbestätigung es, statt den Schalter still zurückspringen zu lassen.
   Future<void> _update(
@@ -97,6 +95,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     }
   }
 
+  /// Leer löscht den Wert, ein Wert im Bereich wird gespeichert, sonst
+  /// erscheint ein Fehler und nichts wird geändert.
   void _numberChanged(
     String key,
     String text,

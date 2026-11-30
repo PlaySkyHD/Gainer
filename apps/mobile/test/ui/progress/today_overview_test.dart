@@ -240,13 +240,13 @@ void main() {
           addTearDown(model.dispose);
           addTearDown(api.close);
           await _pumpScreen(
-        tester,
-        model,
-        brightness: brightness,
-        // Wie im Kalender: beide Karten führen weiter.
-        onWeight: () {},
-        onTraining: () {},
-      );
+            tester,
+            model,
+            brightness: brightness,
+            // Wie im Kalender: beide Karten führen weiter.
+            onWeight: () {},
+            onTraining: () {},
+          );
 
           final finder = find.text(label).last;
           expect(find.text(label), findsWidgets);
