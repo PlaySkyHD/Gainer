@@ -16,10 +16,15 @@ namespace Gainer.Api.Composition;
 /// <summary>Registers the MCP endpoint and the OAuth pieces for connected assistants.</summary>
 public static class GainerConnectorExtensions
 {
-    /// <summary>Tool results with enum names instead of numbers, so assistants read them without a key.</summary>
+    /// <summary>
+    /// Tool results with enum names instead of numbers, so assistants read them without a key. Empty values are sent as
+    /// <c>null</c> instead of being left out: the output schema lists every property as required, and clients that
+    /// validate structured results (claude.ai) reject a result with a missing property.
+    /// </summary>
     private static readonly JsonSerializerOptions ToolJson = new(McpJsonUtilities.DefaultOptions)
     {
         Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     };
 
     /// <summary>Rate limit of the MCP endpoint, per account.</summary>
