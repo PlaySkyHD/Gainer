@@ -154,14 +154,17 @@ public sealed class GainerMcpTools(
     /// <summary>Exercises of the catalog and the user's own ones.</summary>
     [McpServerTool(Name = "search_exercises", Title = "Übungen suchen", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Searches the user's exercise catalog by name and returns IDs for get_exercise_progress, " +
+    [Description("Searches the user's exercise catalog by German or English name (catalog exercises carry an " +
+        "EnglishName, e.g. \"Barbell Back Squat\" for \"Kniebeugen (Langhantel)\") and returns IDs for get_exercise_progress, " +
         "with type, primary and secondary muscles and the body regions derived from the primary muscles " +
         "(chest, back, shoulders, arms, legs, core; an exercise is in every region of its primary muscles, an " +
         "empty list means no muscle assignment). Filters: a body region (or \"none\" for exercises without " +
         "primary muscles), a muscle, archived exercises and only the user's own custom exercises without any " +
-        "muscles. The result lists all regions once with label and muscles.")]
+        "muscles. The user's own exercises come first, then catalog exercises, each by name; narrow the query or filter " +
+        "when the base catalog fills the limit. The result lists all regions once with label and muscles.")]
     public async Task<ExerciseListResult> SearchExercises(
-        [Description("Part of the exercise name, e.g. \"Kniebeuge\"; empty lists all.")] string? query = null,
+        [Description("Words of the German or English exercise name, e.g. \"Kniebeuge\" or \"squats barbell\"; " +
+            "every word must appear, a trailing plural s is optional; empty lists all.")] string? query = null,
         [Description("Number of exercises to return, 1 to 50.")] int limit = 20,
         [Description("Only exercises with a primary muscle in this body region: chest, back, shoulders, arms, " +
             "legs or core; \"none\" lists exercises without primary muscles.")] string? region = null,
@@ -191,7 +194,7 @@ public sealed class GainerMcpTools(
                 .Select(item => new ExerciseResult(
                     item.Id, item.Name, item.ExerciseType.ToString(), item.IsCustom,
                     MuscleRegions.OfPrimary(item.PrimaryMuscles),
-                    item.PrimaryMuscles, item.SecondaryMuscles))
+                    item.PrimaryMuscles, item.SecondaryMuscles, item.EnglishName))
                 .ToList(),
             MuscleRegions.All.Select(item => new MuscleRegionResult(item.Key, item.Label, item.Muscles)).ToList());
     }
@@ -330,7 +333,8 @@ public sealed record ExerciseResult(
     bool IsCustom,
     IReadOnlyList<string> Regions,
     IReadOnlyList<string> PrimaryMuscles,
-    IReadOnlyList<string> SecondaryMuscles);
+    IReadOnlyList<string> SecondaryMuscles,
+    string? EnglishName = null);
 
 public sealed record ExerciseProgressResult(
     Guid ExerciseId,

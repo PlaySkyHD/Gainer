@@ -457,15 +457,14 @@ public sealed class PostgreSqlMigrationTests
                 UpdatedAtUtc = DateTime.UtcNow,
                 Version = 1,
             });
-            previous.Exercises.Add(new Exercise
-            {
-                Id = exerciseId,
-                OwnerUserId = userId,
-                Name = "Eigene Übung",
-                CreatedAtUtc = DateTime.UtcNow,
-                UpdatedAtUtc = DateTime.UtcNow,
-                Version = 1,
-            });
+            // Plain SQL: the current model has columns (EnglishName) that this older schema does not have yet.
+            DateTime createdAt = DateTime.UtcNow;
+            await previous.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO training.exercises ("Id", "OwnerUserId", "Name", "ExerciseType", "IsArchived", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES ({exerciseId}, {userId}, {"Eigene Übung"}, {"strength"}, {false}, {createdAt}, {createdAt}, {1L})
+                """,
+                TestContext.CancellationToken);
             string exerciseSnapshot = $$"""{"exerciseId":"{{exerciseId}}","values":{"name":"Eigene Übung","categoryIds":["{{categoryId}}"],"primaryMuscles":[]},"version":1}""";
             (Guid MutationId, long Revision, string ResourceType, Guid ResourceId, string Snapshot)[] seeded =
             [

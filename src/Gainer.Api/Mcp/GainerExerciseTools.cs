@@ -28,7 +28,8 @@ public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeP
         "exercises, secondary muscles count half as on the muscle map; SharePercent rounded to two decimals, null " +
         "without sets). Pass exerciseId or name. A name (at most 160 characters) is compared after trimming, ignoring " +
         "case: an exact name among active exercises wins, then an exact name among archived ones if unique, then a " +
-        "part of the name among active exercises; several matches give an error that lists them with their IDs. " +
+        "part of the name among active exercises; when an own exercise shares its exact name with a catalog exercise, " +
+        "the own one wins; other multiple matches give an error that lists them with their IDs, own exercises first. " +
         "Values in results are PascalCase; inputs accept any case.")]
     public async Task<ExerciseContextResult> GetExerciseContext(
         [Description("ID of the exercise from search_exercises.")] Guid? exerciseId = null,
@@ -82,7 +83,8 @@ public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeP
         "candidate needs at least one primary muscle of the exercise as its own primary muscle; the exercise itself " +
         "and archived exercises are excluded. Score = 4 per shared primary muscle + 2 per muscle that is primary in " +
         "one and secondary in the other + 1 per shared secondary muscle. Order: score descending, then fewer " +
-        "OtherPrimaryMuscles (primary muscles of the candidate the exercise does not train at all), then name " +
+        "OtherPrimaryMuscles (primary muscles of the candidate the exercise does not train at all), then the user's own " +
+        "exercises before catalog exercises, then name " +
         "(ordinal), then ID. SameEquipment compares the equipment ignoring case and is null when either is unknown; " +
         "it is noted, not scored. Values in results are PascalCase.")]
     public async Task<ExerciseAlternativesResult> GetExerciseAlternatives(

@@ -63,6 +63,31 @@ public sealed class ExerciseNameResolverTests
     }
 
     [TestMethod]
+    public void OwnExerciseWinsOverABaseExerciseWithTheSameName()
+    {
+        CatalogExerciseInput catalogEntry = Exercise("Seitheben sitzend (Kurzhantel)");
+        CatalogExerciseInput own = Exercise("Seitheben sitzend (Kurzhantel)", custom: true);
+
+        ExerciseLookup lookup = ExerciseNameResolver.Resolve(
+            ExerciseCatalogIndex.Of([catalogEntry, own]), new ExerciseSelector(null, "seitheben sitzend (kurzhantel)"));
+
+        Assert.AreEqual(own, lookup.Exercise);
+    }
+
+    [TestMethod]
+    public void AmbiguousCandidatesListOwnExercisesFirst()
+    {
+        CatalogExerciseInput[] catalogEntries = Enumerable.Range(1, 12).Select(index => Exercise($"A Latzug {index}")).ToArray();
+        CatalogExerciseInput own = Exercise("Z Latzug", custom: true);
+
+        ExerciseLookup lookup = ExerciseNameResolver.Resolve(
+            ExerciseCatalogIndex.Of([.. catalogEntries, own]), new ExerciseSelector(null, "Latzug"));
+
+        Assert.IsTrue(lookup.IsAmbiguous);
+        Assert.AreEqual(own, lookup.Candidates[0]);
+    }
+
+    [TestMethod]
     public void UnknownIdsAndNamesAndBlankNamesFindNothing()
     {
         ExerciseCatalogIndex catalog = ExerciseCatalogIndex.Of([Exercise("Latzug")]);

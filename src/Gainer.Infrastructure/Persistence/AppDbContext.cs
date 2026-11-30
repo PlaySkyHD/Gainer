@@ -370,6 +370,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             });
             exercise.HasKey(item => item.Id);
             exercise.Property(item => item.Name).HasMaxLength(160).IsRequired();
+            exercise.Property(item => item.EnglishName).HasMaxLength(160);
             exercise.Property(item => item.Description).HasMaxLength(2_000);
             exercise.Property(item => item.TargetMuscle).HasMaxLength(100);
             exercise.Property(item => item.MuscleGroup).HasMaxLength(100);
@@ -402,6 +403,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             {
                 Id = item.Id,
                 Name = item.Name,
+                EnglishName = item.EnglishName,
                 Description = item.Description,
                 TargetMuscle = item.TargetMuscle,
                 MuscleGroup = item.MuscleGroup,

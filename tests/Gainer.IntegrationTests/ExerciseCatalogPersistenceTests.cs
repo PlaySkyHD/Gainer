@@ -70,6 +70,35 @@ public sealed class ExerciseCatalogPersistenceTests
     }
 
     [TestMethod]
+    public async Task SearchFindsBaseExercisesByEnglishNameAndEveryWord()
+    {
+        string connectionString = await CreateDatabaseAsync();
+        Guid firstUser = Guid.NewGuid();
+        Guid secondUser = Guid.NewGuid();
+        await SeedUserAsync(connectionString, firstUser);
+        await SeedUserAsync(connectionString, secondUser);
+        await AddCustomAsync(connectionString, firstUser, "Meine Barbell Squats", "Beine", "Langhantel");
+        await AddCustomAsync(connectionString, secondUser, "Secret Squats", "Beine", "Langhantel");
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        var queries = new ExerciseCatalogQueries(context, new TestUserContext(firstUser));
+
+        // Plural "squats" finds "Barbell Back Squat"; both words must match, German or English.
+        ExerciseCatalogPage squats = await queries.SearchAsync(
+            new ExerciseCatalogFilter(Search: "barbell squats", Limit: 100), TestContext.CancellationToken);
+        ExerciseCatalogItem backSquat = squats.Items.Single(item => item.Name == "Kniebeugen (Langhantel)");
+        Assert.AreEqual("Barbell Back Squat", backSquat.EnglishName);
+        Assert.Contains(item => item.Name == "Meine Barbell Squats" && item.IsCustom, squats.Items);
+        Assert.DoesNotContain(item => item.Name.StartsWith("Secret", StringComparison.Ordinal), squats.Items);
+        Assert.DoesNotContain(item => item.Name == "Goblet Squat (Kurzhantel)", squats.Items);
+
+        ExerciseCatalogPage mixed = await queries.SearchAsync(
+            new ExerciseCatalogFilter(Search: "Kniebeugen barbell", Limit: 100), TestContext.CancellationToken);
+        Assert.Contains(item => item.Name == "Kniebeugen (Langhantel)", mixed.Items);
+        Assert.IsTrue(mixed.Items.All(item => !item.IsCustom));
+    }
+
+    [TestMethod]
     public async Task BaseExerciseCannotBeChangedOrDeletedThroughPersistence()
     {
         string connectionString = await CreateDatabaseAsync();

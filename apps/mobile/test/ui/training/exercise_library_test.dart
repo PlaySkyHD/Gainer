@@ -254,6 +254,14 @@ void main() {
     expect(find.text('Beine'), findsNothing);
     expect(find.text('Kniebeuge'), findsOneWidget);
     expect(find.text('Bulgarische Kniebeuge'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(CupertinoSearchTextField),
+      'barbell back squats',
+    );
+    await settle(tester);
+    expect(find.text('Kniebeuge'), findsOneWidget);
+    expect(find.text('Bulgarische Kniebeuge'), findsNothing);
   });
 
   testWidgets('Regionsfilter wählt eine Region über das Sheet', (tester) async {
