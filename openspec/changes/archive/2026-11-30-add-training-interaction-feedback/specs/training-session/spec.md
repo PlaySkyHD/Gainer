@@ -2,7 +2,7 @@
 
 ### Requirement: Sätze hinzufügen, kopieren, entfernen und umordnen
 
-Der Nutzer SHALL Sätze hinzufügen, einen Satz duplizieren, Sätze entfernen und Sätze innerhalb eines Blocks umordnen können. Ein neuer Satz übernimmt den Typ des vorherigen Satzes. Ein Duplikat erhält eine neue ID und die Werte des Originals direkt dahinter. Ein Satz mit Gewicht, Wiederholungen, RIR oder Notiz MUST erst nach einer Rückfrage mit roter Aktion „Entfernen“ entfernt werden; ein leerer Satz wird sofort entfernt. Jedes Entfernen SHALL mit Lösch-Haptik und der Ansage „Satz N entfernt“ bestätigt werden.
+Der Nutzer SHALL Sätze hinzufügen, einen Satz duplizieren, Sätze entfernen und Sätze innerhalb eines Blocks umordnen können. Ein neuer Satz übernimmt den Typ des vorherigen Satzes. Ein Duplikat erhält eine neue ID und die Werte des Originals direkt dahinter. Ein Satz mit Werten oder Notiz MUST erst nach einer Rückfrage mit roter Aktion „Entfernen“ entfernt werden, ein leerer sofort; jedes Entfernen SHALL Lösch-Haptik und die Ansage „Satz N entfernt“ auslösen.
 
 #### Scenario: Satz duplizieren
 - **GIVEN** ein Satz 50 kg × 10
