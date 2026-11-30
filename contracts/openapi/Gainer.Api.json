@@ -4490,6 +4490,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "englishName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

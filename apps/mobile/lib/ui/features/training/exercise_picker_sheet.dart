@@ -141,11 +141,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   }
 
   List<CatalogExercise> _visibleExercises(_PickerData data) {
-    final query = _fold(_query.trim());
+    final query = _query.trim();
     if (query.isNotEmpty) {
       return [
         for (final exercise in data.exercises)
-          if (_fold(exercise.name).contains(query)) exercise,
+          if (matchesCatalogSearch(exercise, query)) exercise,
       ];
     }
     final region = _region;
@@ -604,14 +604,6 @@ class _QuickCreateSheetState extends State<_QuickCreateSheet> {
 
 int _byName(CatalogExercise a, CatalogExercise b) =>
     a.name.toLowerCase().compareTo(b.name.toLowerCase());
-
-/// Suchnormalisierung: Groß-/Kleinschreibung und Umlaut-Schreibweise sind gleich.
-String _fold(String value) => value
-    .toLowerCase()
-    .replaceAll('ä', 'ae')
-    .replaceAll('ö', 'oe')
-    .replaceAll('ü', 'ue')
-    .replaceAll('ß', 'ss');
 
 String _kindLabel(ExerciseKind kind) => switch (kind) {
   ExerciseKind.strength => 'Kraft',
