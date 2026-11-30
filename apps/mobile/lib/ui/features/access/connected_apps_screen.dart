@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../../data/models/api/api_models.dart';
 import '../../../data/services/api/api_client.dart';
@@ -7,6 +6,7 @@ import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import 'connector_guide_screen.dart';
 
 /// Pfad des MCP-Endpunkts, den externe Assistenten wie ChatGPT aufrufen.
 const connectorMcpPath = '/api/v1/mcp';
@@ -26,7 +26,6 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _busy = false;
-  bool _copied = false;
   String? _error;
 
   bool get _online => widget.controller.account?.online ?? false;
@@ -119,11 +118,6 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _copyUrl(String url) async {
-    await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) setState(() => _copied = true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -141,8 +135,47 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
               style: GainerTypography.body.copyWith(color: colors.destructive),
             ),
           ),
+        // Erst nach erfolgreichem Laden: offline oder bei Ladefehler ließe
+        // sich ein neuer Assistent ohnehin nicht freigeben.
+        if ((_mcpUrl, _loading || _loadFailed) case (final url?, false)) ...[
+          const SizedBox(height: GainerSpacing.l),
+          _addSection(url),
+        ],
       ],
     );
+  }
+
+  /// Bleibt auch mit verbundenen Apps sichtbar, damit sich ein weiterer
+  /// Assistent hinzufügen lässt.
+  Widget _addSection(String url) {
+    return GainerGroupedSection(
+      header: 'Assistent hinzufügen',
+      children: [
+        ConnectorUrlRow(
+          url: url,
+          rowKey: const ValueKey('connected-apps-mcp-url'),
+        ),
+        GainerListRow(
+          key: const ValueKey('connector-guide'),
+          title: 'KI-Assistent verbinden',
+          subtitle: 'Anleitung für ChatGPT und Claude',
+          leadingIcon: CupertinoIcons.book,
+          showChevron: true,
+          onTap: () => _openGuide(url),
+        ),
+      ],
+    );
+  }
+
+  /// Lädt nach der Rückkehr neu, damit ein gerade verbundener Assistent
+  /// sofort in der Liste steht.
+  Future<void> _openGuide(String url) async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => ConnectorGuideScreen(mcpUrl: url),
+      ),
+    );
+    if (mounted) await _refresh();
   }
 
   Widget _section() {
@@ -203,25 +236,13 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
   }
 
   Widget _emptySection() {
-    final url = _mcpUrl;
-    return GainerGroupedSection(
+    return const GainerGroupedSection(
       children: [
-        const GainerListRow(
+        GainerListRow(
           title: 'Kein Assistent verbunden',
-          subtitle: 'Füge in ChatGPT eine App mit dieser Adresse hinzu und bestätige sie mit deinem Passkey.',
+          subtitle: 'Verbinde ChatGPT oder Claude über die Anleitung.',
           leadingIcon: CupertinoIcons.sparkles,
         ),
-        if (url != null)
-          Semantics(
-            hint: 'Adresse kopieren',
-            child: GainerListRow(
-              key: const ValueKey('connector-mcp-url'),
-              title: url,
-              subtitle: _copied ? 'Kopiert' : 'Tippen zum Kopieren',
-              leadingIcon: CupertinoIcons.doc_on_doc,
-              onTap: () => _copyUrl(url),
-            ),
-          ),
       ],
     );
   }

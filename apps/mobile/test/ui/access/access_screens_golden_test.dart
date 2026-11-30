@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
 import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
+import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 
 final _configuration = MobileAppConfiguration(
   api: Uri.parse('https://api.example.test'),
@@ -55,6 +56,33 @@ void main() {
           find.byType(AccountOperatorScreen),
           matchesGoldenFile(
             'goldens/account_operator_screen_${brightness.name}.png',
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      },
+      tags: ['golden'],
+    );
+
+    testWidgets(
+      'connector guide screen matches golden in ${brightness.name} mode',
+      (tester) async {
+        _useCompactView(tester);
+
+        await tester.pumpWidget(
+          CupertinoApp(
+            debugShowCheckedModeBanner: false,
+            theme: GainerTheme.forBrightness(brightness),
+            home: const ConnectorGuideScreen(
+              mcpUrl: 'https://api.example.test/api/v1/mcp',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await expectLater(
+          find.byType(ConnectorGuideScreen),
+          matchesGoldenFile(
+            'goldens/connector_guide_screen_${brightness.name}.png',
           ),
         );
         expect(tester.takeException(), isNull);

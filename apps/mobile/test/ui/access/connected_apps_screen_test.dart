@@ -13,10 +13,13 @@ import 'package:gainer_mobile/data/services/platform/pigeon_native_features_plat
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
+import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 
 const _userId = '10000000-0000-4000-8000-000000000001';
 const _chatGptId = '20000000-0000-4000-8000-000000000001';
 const _claudeId = '20000000-0000-4000-8000-000000000002';
+
+const _mcpUrl = 'https://api.example.test/api/v1/mcp';
 
 final _configuration = MobileAppConfiguration(
   api: Uri.parse('https://api.example.test'),
@@ -78,14 +81,155 @@ void main() {
     await _pumpScreen(tester, controller);
 
     expect(find.text('Kein Assistent verbunden'), findsOneWidget);
-    expect(find.textContaining('ChatGPT'), findsOneWidget);
+    expect(find.textContaining('ChatGPT oder Claude'), findsOneWidget);
     expect(find.text('https://api.example.test/api/v1/mcp'), findsOneWidget);
+    expect(find.text('KI-Assistent verbinden'), findsOneWidget);
 
     await tester.tap(find.text('https://api.example.test/api/v1/mcp'));
     await tester.pumpAndSettle();
 
     expect(copied, 'https://api.example.test/api/v1/mcp');
     expect(find.text('Kopiert'), findsOneWidget);
+  });
+
+  testWidgets('address and guide stay visible with a connected app', (
+    tester,
+  ) async {
+    final server = _ConnectorServer()..connectors.add(_chatGpt());
+    final controller = await _signedIn(tester, server);
+
+    await _pumpScreen(tester, controller);
+
+    expect(find.text('ChatGPT'), findsOneWidget);
+    expect(find.text('Assistent hinzufügen'), findsOneWidget);
+    expect(find.text(_mcpUrl), findsOneWidget);
+    expect(find.text('KI-Assistent verbinden'), findsOneWidget);
+  });
+
+  testWidgets('guide shows the steps and copies the MCP address', (
+    tester,
+  ) async {
+    final server = _ConnectorServer()..connectors.add(_chatGpt());
+    final controller = await _signedIn(tester, server);
+    final copied = _captureClipboard(tester);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('KI-Assistent verbinden'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anleitung'), findsWidgets);
+    expect(find.text(_mcpUrl), findsOneWidget);
+    expect(find.text('ChatGPT'), findsOneWidget);
+
+    await tester.tap(find.text(_mcpUrl));
+    await tester.pumpAndSettle();
+    expect(copied(), _mcpUrl);
+    expect(find.text('Kopiert'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Kopiert'), findsNothing);
+    expect(find.text('Tippen zum Kopieren'), findsOneWidget);
+
+    final scrollable = _guideScrollable();
+    for (final text in [
+      'Claude',
+      'Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.',
+      'Nur lesen',
+      'Jederzeit trennen',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(text),
+        100,
+        scrollable: scrollable,
+      );
+      expect(find.text(text), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('guide reads each step as one element', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = await _signedIn(
+      tester,
+      _ConnectorServer()..connectors.add(_chatGpt()),
+    );
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('KI-Assistent verbinden'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsLabel(
+        'Schritt 1: Öffne die Einstellungen und dort „Apps & Connectors“.',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a failed copy reports it instead of "Kopiert"', (tester) async {
+    final controller = await _signedIn(
+      tester,
+      _ConnectorServer()..connectors.add(_chatGpt()),
+    );
+    // Antwortet wie eine Plattform, die nur das Kopieren ablehnt.
+    const codec = JSONMethodCodec();
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      SystemChannels.platform.name,
+      (message) async {
+        final call = codec.decodeMethodCall(message);
+        return call.method == 'Clipboard.setData'
+            ? codec.encodeErrorEnvelope(code: 'clipboard')
+            : codec.encodeSuccessEnvelope(null);
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        SystemChannels.platform.name,
+        null,
+      ),
+    );
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text(_mcpUrl));
+    await tester.pump();
+
+    expect(find.text('Kopiert'), findsNothing);
+    expect(find.text('Kopieren fehlgeschlagen'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Tippen zum Kopieren'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('returning from the guide reloads the list', (tester) async {
+    final server = _ConnectorServer()..connectors.add(_chatGpt());
+    final controller = await _signedIn(tester, server);
+
+    await _pumpScreen(tester, controller);
+    expect(server.listCalls, 1);
+    await tester.tap(find.text('KI-Assistent verbinden'));
+    await tester.pumpAndSettle();
+    server.connectors.add(_claude());
+    Navigator.of(tester.element(find.byType(ConnectorGuideScreen))).pop();
+    await tester.pumpAndSettle();
+
+    expect(server.listCalls, 2);
+    expect(find.text('Claude'), findsOneWidget);
+  });
+
+  testWidgets('add section waits until the list has loaded', (tester) async {
+    final server = _ConnectorServer()
+      ..connectors.add(_chatGpt())
+      ..holdList = true;
+    final controller = await _signedIn(tester, server);
+
+    await _pumpScreen(tester, controller, settle: false);
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(find.text(_mcpUrl), findsNothing);
+
+    server.releaseList();
+    await tester.pumpAndSettle();
+    expect(find.text('Assistent hinzufügen'), findsOneWidget);
   });
 
   testWidgets('tap and "Trennen" disconnects and reloads the list', (
@@ -221,6 +365,8 @@ void main() {
     );
     expect(find.text('ChatGPT'), findsNothing);
     expect(find.text('Kein Assistent verbunden'), findsNothing);
+    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(find.text(_mcpUrl), findsNothing);
 
     server.failList = false;
     await tester.tap(find.text('Erneut versuchen'));
@@ -228,6 +374,7 @@ void main() {
 
     expect(find.text('ChatGPT'), findsOneWidget);
     expect(find.text('Erneut versuchen'), findsNothing);
+    expect(find.text('Assistent hinzufügen'), findsOneWidget);
   });
 
   testWidgets('offline shows the error state without calling the server', (
@@ -246,6 +393,8 @@ void main() {
     );
     expect(find.text('Erneut versuchen'), findsOneWidget);
     expect(find.text('ChatGPT'), findsNothing);
+    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(find.text('KI-Assistent verbinden'), findsNothing);
     expect(server.listCalls, 0);
   });
 
@@ -263,6 +412,39 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text(name), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('guide has no overflow at text scale $scale', (tester) async {
+      final controller = await _signedIn(
+        tester,
+        _ConnectorServer()..connectors.add(_chatGpt()),
+      );
+
+      await _pumpScreen(tester, controller, textScale: scale, width: 375);
+      await tester.scrollUntilVisible(
+        find.text('KI-Assistent verbinden'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('KI-Assistent verbinden'));
+      await tester.pumpAndSettle();
+      final scrollable = _guideScrollable();
+      for (final text in [
+        _mcpUrl,
+        'Bestätige und tippe auf „Verbinden“.',
+        'Claude',
+        'Tippe beim neuen Konnektor auf „Verbinden“.',
+        'Passkey nötig',
+        'Jederzeit trennen',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(text),
+          100,
+          scrollable: scrollable,
+        );
+        expect(find.text(text), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
@@ -285,11 +467,40 @@ void main() {
   }
 }
 
+Finder _guideScrollable() => find
+    .descendant(
+      of: find.byType(ConnectorGuideScreen),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+/// Merkt sich, was in die Zwischenablage kopiert wird.
+String? Function() _captureClipboard(WidgetTester tester) {
+  String? copied;
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return () => copied;
+}
+
 Future<void> _pumpScreen(
   WidgetTester tester,
   MobileAuthController controller, {
   double textScale = 1,
   double width = 800,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
@@ -306,7 +517,7 @@ Future<void> _pumpScreen(
       home: ConnectedAppsScreen(controller: controller),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 MobileAuthController _controller(
@@ -361,6 +572,8 @@ class _ConnectorServer {
   bool failList = false;
   bool offline = false;
   bool holdDelete = false;
+  bool holdList = false;
+  final _listHold = Completer<void>();
   ApiException? deleteError;
   final _hold = Completer<void>();
 
@@ -368,6 +581,11 @@ class _ConnectorServer {
   Future<void> waitIfHeld() => holdDelete ? _hold.future : Future.value();
 
   void release() => _hold.complete();
+
+  /// Hält das Laden der Liste an, bis der Test es mit [releaseList] freigibt.
+  Future<void> waitIfListHeld() => holdList ? _listHold.future : Future.value();
+
+  void releaseList() => _listHold.complete();
 }
 
 class _ConnectorApi extends ApiClient {
@@ -417,6 +635,7 @@ class _ConnectorApi extends ApiClient {
   @override
   Future<List<ApiConnectorSession>> listConnectors() async {
     server.listCalls++;
+    await server.waitIfListHeld();
     if (server.failList) {
       throw const ApiException(
         statusCode: null,
