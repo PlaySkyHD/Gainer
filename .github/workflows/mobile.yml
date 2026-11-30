@@ -7,12 +7,14 @@ on:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
       - .github/workflows/mobile.yml
+      - .github/actions/setup-flutter-linux/**
   pull_request:
     branches: [main]
     paths:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
       - .github/workflows/mobile.yml
+      - .github/actions/setup-flutter-linux/**
   workflow_dispatch:
     inputs:
       build_signed_ipa:
@@ -52,36 +54,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install verified Flutter stable SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(python3 -c 'import json; print(json.load(open("apps/mobile/tool/toolchain.json"))["flutter"]["version"])')"
-          if [[ "$version" != '3.47.7' ]]; then
-            echo "::error::apps/mobile/tool/toolchain.json pins Flutter $version; update the archive and SHA-256 in this workflow."
-            exit 1
-          fi
-          archive="$RUNNER_TEMP/flutter_linux_${version}-stable.tar.xz"
-          expected_sha256='af7455f540df951184c7953fbe3cf884766e7541dacf8571f9f582db03dd6230'
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${version}-stable.tar.xz" \
-            --output "$archive"
-          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/flutter-sdk"
-          tar -xf "$archive" -C "$RUNNER_TEMP/flutter-sdk"
-          echo "$RUNNER_TEMP/flutter-sdk/flutter/bin" >> "$GITHUB_PATH"
-
-      - name: Cache Dart packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev
-            ~/.pub-cache/hosted-hashes/pub.dev
-          key: ${{ runner.os }}-dart-pub-${{ hashFiles('apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
-
-      - name: Resolve dependencies
-        run: flutter pub get --enforce-lockfile
-        working-directory: apps/mobile
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
 
       # The runner defaults to UTC, where no clock change happens.
       - name: Run tests including goldens
@@ -90,8 +64,53 @@ jobs:
         env:
           TZ: Europe/Berlin
 
+  # Format, Pigeon bindings and analysis do not depend on the host, so they run on Linux next to
+  # the macOS job instead of before its iOS build. Runs for every actor, Dependabot and forks included.
+  flutter-checks:
+    name: Flutter format, bindings and analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
+
+      - name: Flutter checks
+        shell: pwsh
+        run: ./scripts/Verify-Mobile.ps1 -Phase FlutterChecks
+
+  # The test suite without goldens in UTC, split across shards. The macOS job ran it in UTC before;
+  # the golden run (sonar-app.yml, linux-tests above) uses Europe/Berlin, so both zones stay covered.
+  flutter-tests:
+    name: Flutter tests in UTC (shard ${{ matrix.shard }} of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
+
+      - name: Run tests without goldens
+        working-directory: apps/mobile
+        env:
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          # The script fails when the shards do not cover every test file exactly once.
+          python3 tool/test_shard.py --total 3 --index $(( ${{ matrix.shard }} - 1 )) > "$RUNNER_TEMP/shard-files.txt"
+          mapfile -t files < "$RUNNER_TEMP/shard-files.txt"
+          flutter test --exclude-tags golden "${files[@]}"
+
   ios-simulator:
-    name: Stable Flutter checks and iOS Simulator build
+    name: iOS Simulator build, XCTest and screenshots
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -185,12 +204,11 @@ jobs:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase Toolchain
 
-      - name: Flutter checks
-        timeout-minutes: 15
-        shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
-        run: ./scripts/Verify-Mobile.ps1 -Phase FlutterChecks
+      # Format, analysis and Flutter tests run in the Linux jobs flutter-checks and flutter-tests.
+      - name: Resolve Dart packages
+        timeout-minutes: 5
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
 
       - name: iOS Simulator app build
         timeout-minutes: 12
@@ -300,7 +318,7 @@ jobs:
   signed-ipa:
     name: Manually requested signed IPA / TestFlight upload
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
-    needs: ios-simulator
+    needs: [ios-simulator, flutter-checks, flutter-tests]
     runs-on: macos-15
     timeout-minutes: 60
     environment: ios-beta
