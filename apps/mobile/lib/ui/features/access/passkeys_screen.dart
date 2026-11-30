@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
@@ -63,7 +65,12 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
     try {
       final created = await _addConfirmingPassword();
       if (!mounted) return;
-      if (created != null) setState(() => _passkeys = [..._passkeys, created]);
+      if (created == null) return;
+      setState(() => _passkeys = [..._passkeys, created]);
+      unawaited(showGainerConfirmation(context, 'Passkey hinzugefügt'));
+    } on _PasswordMissing {
+      if (!mounted) return;
+      setState(() => _error = 'Ohne Passwort lässt sich kein Passkey anlegen.');
     } on _PasswordRejected {
       if (!mounted) return;
       setState(() => _error = 'Das Passwort war falsch.');
@@ -89,6 +96,8 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
     }
     final password = await _askPassword();
     if (password == null) return null;
+    // „Weiter“ mit leerem Feld ist kein stiller Abbruch, sondern ein Hinweis.
+    if (password.isEmpty) throw _PasswordMissing();
     try {
       return await widget.controller.addPasskey(password: password);
     } on ApiException catch (error) {
@@ -97,13 +106,14 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
     }
   }
 
+  /// Null bei „Abbrechen“, leer bei „Weiter“ ohne Eingabe.
   Future<String?> _askPassword() async {
     // Der Dialog besitzt das Textfeld und liefert den Text beim Schließen.
     final password = await showCupertinoDialog<String>(
       context: context,
       builder: (_) => const _PasswordDialog(),
     );
-    return password == null || password.isEmpty ? null : password;
+    return password;
   }
 
   Future<void> _remove(ApiPasskey passkey) async {
@@ -117,6 +127,14 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
     });
     try {
       await widget.controller.removePasskey(passkey.id);
+      if (!mounted) return;
+      unawaited(
+        showGainerConfirmation(
+          context,
+          'Passkey entfernt',
+          kind: GainerConfirmationKind.deleted,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -146,13 +164,10 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
           children: _rows(colors),
         ),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            key: const ValueKey('passkeys-error'),
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
       ],
     );
@@ -172,7 +187,8 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
         GainerListRow(
           title: 'Passkey hinzufügen',
           leadingIcon: CupertinoIcons.lock_shield,
-          onTap: _online && !_busy ? _add : null,
+          enabled: _online && !_busy,
+          onTap: _add,
         ),
       ];
     }
@@ -199,6 +215,8 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
 }
 
 final class _PasswordRejected implements Exception {}
+
+final class _PasswordMissing implements Exception {}
 
 /// Hält den Controller des Passwortfelds im State, damit er erst mit dem Dialog
 /// entsorgt wird. Die Ausblend-Animation zeigt das Feld noch nach dem `pop`.

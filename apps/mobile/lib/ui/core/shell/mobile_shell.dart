@@ -425,19 +425,20 @@ class _MoreScreen extends StatelessWidget {
               : 'Auf allen Geräten abmelden geht nur mit Verbindung.',
           children: [
             GainerListRow(
+              key: const ValueKey('account-logout'),
               title: 'Abmelden',
               leadingIcon: CupertinoIcons.square_arrow_right,
-              onTap: controller.logout,
+              isDestructive: true,
+              onTap: () => confirmLogout(context, controller.logout),
             ),
             GainerListRow(
+              key: const ValueKey('account-logout-everywhere'),
               title: 'Auf allen Geräten abmelden',
               leadingIcon: CupertinoIcons.device_phone_portrait,
-              onTap: account.online
-                  ? () => confirmLogoutEverywhere(
-                      context,
-                      controller.logoutEverywhere,
-                    )
-                  : null,
+              isDestructive: true,
+              enabled: account.online,
+              onTap: () =>
+                  confirmLogoutEverywhere(context, controller.logoutEverywhere),
             ),
           ],
         ),

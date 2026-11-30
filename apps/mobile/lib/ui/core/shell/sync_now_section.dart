@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
@@ -33,6 +35,10 @@ String syncFailureMessage(Object error) {
   }
   return 'Synchronisierung nicht möglich. Lokale Änderungen bleiben erhalten.';
 }
+
+/// Ob ein Sync-Lauf ohne Hindernis durchlief; sonst gibt es Warn-Haptik.
+bool syncRunSucceeded(SyncRunState state) =>
+    state == SyncRunState.synced || state == SyncRunState.idle;
 
 /// Erklärt das Ergebnis eines Sync-Laufs auf Deutsch. Gemeinsam für den
 /// Abschnitt unter Mehr und das Banner in den Tabs.
@@ -131,18 +137,30 @@ class _SyncNowSectionState extends State<SyncNowSection> {
       if (!mounted) {
         return;
       }
+      final message = syncRunMessage(
+        result.state,
+        takeOverWriting: takeOverWriting,
+      );
       setState(() {
         _inactive = result.state == SyncRunState.inactiveClient;
-        _status = syncRunMessage(
-          result.state,
-          takeOverWriting: takeOverWriting,
-        );
+        _status = message;
       });
+      _report(message, failed: !syncRunSucceeded(result.state));
     } catch (error) {
-      if (mounted) setState(() => _status = syncFailureMessage(error));
+      if (!mounted) return;
+      final message = syncFailureMessage(error);
+      setState(() => _status = message);
+      _report(message, failed: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Das Ergebnis steht in der Fußnote; Haptik und VoiceOver-Ansage machen
+  /// es auch spürbar, wenn die Fußnote außer Sicht liegt.
+  void _report(String message, {required bool failed}) {
+    unawaited(failed ? GainerHaptics.warning() : GainerHaptics.success());
+    unawaited(gainerAnnounce(context, message, assertive: failed));
   }
 
   Future<void> _confirmTakeOver() async {
@@ -164,7 +182,11 @@ class _SyncNowSectionState extends State<SyncNowSection> {
 
   Widget _section(String? statusLine) {
     final enabled = widget.online && !_busy;
-    final footer = [?_status, ?statusLine].join('\n');
+    final footer = [
+      if (!widget.online) 'Synchronisieren geht nur mit Verbindung.',
+      ?_status,
+      ?statusLine,
+    ].join('\n');
     return GainerGroupedSection(
       header: 'Synchronisierung',
       footer: footer.isEmpty ? null : footer,
@@ -173,14 +195,16 @@ class _SyncNowSectionState extends State<SyncNowSection> {
           title: 'Jetzt synchronisieren',
           leadingIcon: CupertinoIcons.arrow_clockwise,
           trailing: _busy ? const CupertinoActivityIndicator() : null,
-          onTap: enabled ? _sync : null,
+          enabled: enabled,
+          onTap: _sync,
         ),
         if (_inactive)
           GainerListRow(
             key: const ValueKey('sync-take-over'),
             title: 'Dieses iPhone als Schreibgerät verwenden',
             leadingIcon: CupertinoIcons.device_phone_portrait,
-            onTap: enabled ? _confirmTakeOver : null,
+            enabled: enabled,
+            onTap: _confirmTakeOver,
           ),
       ],
     );

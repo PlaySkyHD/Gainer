@@ -39,15 +39,24 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     if (!await confirmTakeOverWriting(context) || !mounted) return;
     setState(() => _busy = true);
     String? problem;
+    var becameWriter = false;
     try {
       final report = await widget.synchronize(takeOverWriting: true);
       problem = takeOverProblemMessage(report.state);
+      becameWriter =
+          problem == null && report.state != SyncRunState.upgradeRequired;
     } catch (error) {
       problem = syncFailureMessage(error);
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (problem != null) {
+    if (becameWriter) {
+      // Der Hinweis verschwindet; die Bestätigung sagt, warum.
+      await showGainerConfirmation(
+        context,
+        'Dieses iPhone ist jetzt dein Schreibgerät.',
+      );
+    } else if (problem != null) {
       await showGainerStackedDialog<bool>(
         context: context,
         title: 'Übernehmen nicht möglich',
@@ -240,45 +249,65 @@ class _BannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final icon = Icon(
+      CupertinoIcons.exclamationmark_triangle,
+      color: colors.warning,
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Dieses iPhone lädt nichts hoch',
+          style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
+        ),
+        const SizedBox(height: GainerSpacing.xxs),
+        Text(
+          'Ein anderes Gerät schreibt.',
+          style: GainerTypography.label.copyWith(color: colors.secondaryText),
+        ),
+      ],
+    );
+    final button = GainerPillButton(
+      key: const ValueKey('sync-banner-take-over'),
+      label: 'Übernehmen',
+      variant: GainerPillVariant.tonal,
+      isLoading: busy,
+      onPressed: onTakeOver,
+    );
+    // Wie beim Konflikthinweis: Bei großer Schrift steht der Knopf unter dem
+    // Text, damit die Textspalte nicht zu einem schmalen Streifen wird.
     return Semantics(
       container: true,
       child: GainerCard(
         padding: const EdgeInsets.all(GainerSpacing.s),
-        child: Row(
-          children: [
-            Icon(
-              CupertinoIcons.exclamationmark_triangle,
-              color: colors.warning,
-            ),
-            const SizedBox(width: GainerSpacing.s),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Dieses iPhone lädt nichts hoch',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth < _ConflictCard._sideBySideWidth * scale
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        icon,
+                        const SizedBox(width: GainerSpacing.s),
+                        Expanded(child: text),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: GainerSpacing.xxs),
-                  Text(
-                    'Ein anderes Gerät schreibt.',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: GainerSpacing.s),
-            GainerPillButton(
-              label: 'Übernehmen',
-              variant: GainerPillVariant.tonal,
-              isLoading: busy,
-              onPressed: onTakeOver,
-            ),
-          ],
+                    const SizedBox(height: GainerSpacing.s),
+                    button,
+                  ],
+                )
+              : Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: GainerSpacing.s),
+                    Expanded(child: text),
+                    const SizedBox(width: GainerSpacing.s),
+                    button,
+                  ],
+                ),
         ),
       ),
     );

@@ -891,7 +891,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Alle auswählen'), findsNothing);
 
-    await tester.tap(find.text('Auswählen'));
+    await tester.tap(find.byKey(const ValueKey('sync-select-start')));
     await tester.pumpAndSettle();
     expect(find.text('0 von 3 ausgewählt'), findsOneWidget);
     await tester.tap(find.text('Alle auswählen'));
@@ -911,6 +911,13 @@ void main() {
     await tester.tap(find.text('Übung · Rudern'));
     await tester.pumpAndSettle();
     expect(find.text('2 von 3 ausgewählt'), findsOneWidget);
+    // VoiceOver hört den Zustand, nicht nur ein Symbol.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('sync-conflict-c-workout')),
+      ),
+      containsSemantics(isSelected: true, isButton: true),
+    );
     await tester.tap(find.byKey(const ValueKey('sync-force-selected')));
     await tester.pumpAndSettle();
     expect(
@@ -922,7 +929,7 @@ void main() {
 
     expect(sync.forcedConflictIds, ['c-exercise', 'c-workout']);
     expect(sync.synchronizeCalls, 1);
-    expect(find.text('Auswählen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync-select-start')), findsOneWidget);
   });
 
   testWidgets('selection accepts the server state only where a copy exists', (
@@ -944,7 +951,7 @@ void main() {
     await tester.pumpWidget(_app(sync));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Auswählen'));
+    await tester.tap(find.byKey(const ValueKey('sync-select-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Alle auswählen'));
     await tester.pumpAndSettle();
@@ -955,7 +962,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sync.acceptedConflictIds, ['c-a']);
-    expect(find.text('Auswählen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync-select-start')), findsOneWidget);
     expect(find.text('Training · B'), findsOneWidget);
     expect(find.text('Training · A'), findsNothing);
   });

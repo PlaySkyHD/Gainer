@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
@@ -101,15 +103,25 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           if (item.id != connector.id) item,
       ];
     });
+    var removed = true;
     try {
       await widget.controller.removeConnector(connector.id);
     } on ApiException catch (error) {
       // 404: schon getrennt, etwa auf einem anderen Gerät.
-      if (error.statusCode != 404 && mounted) {
-        setState(() => _error = 'Die Verbindung konnte nicht getrennt werden.');
-      }
+      if (error.statusCode != 404) removed = false;
     } catch (_) {
-      if (mounted) {
+      removed = false;
+    }
+    if (mounted) {
+      if (removed) {
+        unawaited(
+          showGainerConfirmation(
+            context,
+            '${connector.name} getrennt',
+            kind: GainerConfirmationKind.deleted,
+          ),
+        );
+      } else {
         setState(() => _error = 'Die Verbindung konnte nicht getrennt werden.');
       }
     }
@@ -120,20 +132,16 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return GainerScaffold(
       title: 'Verbundene Apps',
       onRefresh: _online ? _refresh : null,
       children: [
         _section(),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            key: const ValueKey('connected-apps-error'),
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
         // Erst nach erfolgreichem Laden: offline oder bei Ladefehler ließe
         // sich ein neuer Assistent ohnehin nicht freigeben.
@@ -198,7 +206,9 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           GainerListRow(
             title: 'Erneut versuchen',
             leadingIcon: CupertinoIcons.arrow_clockwise,
-            onTap: _busy ? null : _load,
+            // Offline hilft „Erneut versuchen“ nicht; die Fußnote nennt den Grund.
+            enabled: _online && !_busy,
+            onTap: _load,
           ),
         ],
       );

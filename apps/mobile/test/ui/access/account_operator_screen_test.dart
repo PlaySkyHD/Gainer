@@ -69,13 +69,35 @@ void main() {
     expect(switches.first.onChanged, isNull);
     expect(switches.last.onChanged, isNotNull);
 
+    // Deaktivieren sperrt jemanden aus: erst nach roter Rückfrage.
     await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    expect(find.text('member@example.test deaktivieren?'), findsOneWidget);
+    expect(directory.statusChanges, isEmpty);
+    await tester.tap(find.text('Deaktivieren'));
     await tester.pumpAndSettle();
 
     expect(directory.statusChanges, [(_memberId, false)]);
     expect(find.text('Deaktiviert'), findsOneWidget);
     expect(find.text('Aktiv'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling the deactivation keeps the account active', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.statusChanges, isEmpty);
+    expect(find.text('Aktiv'), findsNWidgets(2));
   });
 
   testWidgets('failed status change keeps the account state and shows error', (
@@ -87,6 +109,8 @@ void main() {
 
     await _pumpScreen(tester, controller);
     await tester.tap(find.byType(CupertinoSwitch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deaktivieren'));
     await tester.pumpAndSettle();
 
     expect(
@@ -123,6 +147,10 @@ void main() {
       findsOneWidget,
     );
     expect(directory.listCalls, 2);
+    // Das Erstellen selbst bestätigt sich spürbar und hörbar.
+    expect(clipboard.haptics, ['HapticFeedbackType.lightImpact']);
+    expect(tester.takeAnnouncements().single.message, 'Einladung erstellt');
+    clipboard.haptics.clear();
 
     await tester.tap(find.text('Einladungslink kopieren'));
     await tester.pump();
@@ -157,6 +185,8 @@ void main() {
       find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
     );
     expect(pending.onPressed, isNull);
+    // Der Knopf zeigt, dass gearbeitet wird.
+    expect(find.bySemanticsLabel('Einladung erstellen, lädt'), findsOneWidget);
     expect(find.text(_inviteLink), findsNothing);
 
     gate.complete();

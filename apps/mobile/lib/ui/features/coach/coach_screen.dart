@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
@@ -16,10 +18,34 @@ class CoachScreen extends StatefulWidget {
 
 class _CoachScreenState extends State<CoachScreen> {
   final _question = TextEditingController();
+
+  /// Ziel zum Scrollen, sobald eine Antwort da ist.
+  final _answerKey = GlobalKey();
+
   @override
   void dispose() {
     _question.dispose();
     super.dispose();
+  }
+
+  /// Fragt, und zeigt die Antwort danach: Sie erscheint unter dem Knopf und
+  /// läge sonst außer Sicht. VoiceOver sagt an, dass sie da ist.
+  Future<void> _ask(CoachViewModel model) async {
+    await model.ask(_question.text);
+    if (!mounted || model.response == null) return;
+    unawaited(GainerHaptics.success());
+    unawaited(gainerAnnounce(context, 'Antwort vom Coach da'));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _answerKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
@@ -73,46 +99,41 @@ class _CoachScreenState extends State<CoachScreen> {
                   decoration: const BoxDecoration(),
                 ),
                 if (model.errorMessage case final error?)
-                  Padding(
+                  GainerErrorText(
+                    error,
+                    key: const ValueKey('coach-error'),
                     padding: const EdgeInsets.fromLTRB(
                       GainerSpacing.m,
                       0,
                       GainerSpacing.m,
                       GainerSpacing.m,
                     ),
-                    child: Text(
-                      error,
-                      style: GainerTypography.body.copyWith(
-                        color: colors.destructive,
-                      ),
-                    ),
                   ),
               ],
             ),
             const SizedBox(height: GainerSpacing.m),
-            SizedBox(
-              width: double.infinity,
-              child: CupertinoButton(
-                color: colors.accent,
-                disabledColor: colors.elevatedSurface,
-                borderRadius: GainerRadii.pill,
-                onPressed: model.isLoading
+            // Ohne Frage gibt es nichts zu senden.
+            ListenableBuilder(
+              listenable: _question,
+              builder: (context, _) => GainerPillButton(
+                key: const ValueKey('coach-ask'),
+                label: 'Frage senden',
+                expand: true,
+                isLoading: model.isLoading,
+                onPressed: _question.text.trim().isEmpty
                     ? null
-                    : () => model.ask(_question.text),
-                child: model.isLoading
-                    ? CupertinoActivityIndicator(color: colors.primaryText)
-                    : Text(
-                        'Frage senden',
-                        style: GainerTypography.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.onAccent,
-                        ),
-                      ),
+                    : () => _ask(model),
               ),
             ),
             if (model.response case final answer?) ...[
               const SizedBox(height: GainerSpacing.l),
-              ..._answerSections(context, answer),
+              KeyedSubtree(
+                key: _answerKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _answerSections(context, answer),
+                ),
+              ),
             ],
           ],
         );

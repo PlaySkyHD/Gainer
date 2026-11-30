@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
@@ -79,6 +81,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         _issuedInvitation = link;
         _invitationExpiresAt = invitation.expiresAt;
       });
+      unawaited(showGainerConfirmation(context, 'Einladung erstellt'));
       await _load();
     } catch (_) {
       if (mounted) {
@@ -91,6 +94,16 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
 
   Future<void> _setStatus(ApiAccountSummary account, bool active) async {
     if (_busy) return;
+    // Deaktivieren sperrt eine andere Person aus: erst nach Rückfrage.
+    if (!active) {
+      final confirmed = await confirmGainerDelete(
+        context,
+        title: '${account.email} deaktivieren?',
+        message: 'Das Konto kann sich danach nicht mehr anmelden und nicht mehr synchronisieren. Du kannst es jederzeit wieder aktivieren.',
+        deleteLabel: 'Deaktivieren',
+      );
+      if (!confirmed || !mounted || _busy) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -201,6 +214,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         GainerPillButton(
           label: 'Einladung erstellen',
           expand: true,
+          isLoading: _busy,
           onPressed: _busy ? null : _createInvitation,
         ),
         if (_error case final message?)
@@ -224,7 +238,8 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
             GainerListRow(
               title: 'Liste aktualisieren',
               leadingIcon: CupertinoIcons.arrow_clockwise,
-              onTap: _loading || _busy ? null : _load,
+              enabled: !_loading && !_busy,
+              onTap: _load,
             ),
           ],
         ),

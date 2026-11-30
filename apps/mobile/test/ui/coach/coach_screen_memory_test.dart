@@ -50,6 +50,7 @@ void main() {
       find.byType(CupertinoTextField),
       'Ich laufe im Mai einen Halbmarathon.',
     );
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
     return (repository, model);
@@ -438,6 +439,7 @@ void main() {
     addTearDown(api.close);
     await pumpCoachApp(tester, CoachScreen(viewModel: model));
     await tester.enterText(find.byType(CupertinoTextField), 'Frage');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 

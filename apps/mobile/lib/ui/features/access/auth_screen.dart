@@ -16,6 +16,9 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   final _invitation = TextEditingController();
   bool _busy = false;
+
+  /// Welcher Knopf gerade lädt; den Spinner zeigt nur der gedrückte.
+  bool _passkeyPending = false;
   bool _acceptingInvitation = false;
   String? _localError;
 
@@ -60,9 +63,15 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _localError = null;
       _busy = true;
+      _passkeyPending = true;
     });
     await widget.controller.loginWithPasskey();
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _passkeyPending = false;
+      });
+    }
   }
 
   @override
@@ -110,7 +119,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 18),
                 GainerGroupedSection(
-                  footer: 'Melde dich mit deinem bestehenden Konto an.',
+                  footer: _acceptingInvitation
+                      ? 'Gib deinen Einladungscode oder -link ein und lege ein Passwort fest.'
+                      : 'Melde dich mit deinem bestehenden Konto an.',
                   children: [
                     if (_acceptingInvitation)
                       _AuthField(
@@ -144,15 +155,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 if ((_localError ?? widget.controller.errorMessage)
                     case final message?)
-                  Padding(
+                  GainerErrorText(
+                    message,
+                    key: const ValueKey('auth-error'),
                     padding: const EdgeInsets.only(top: 14),
-                    child: Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.body.copyWith(
-                        color: colors.destructive,
-                      ),
-                    ),
                   ),
                 if (widget.controller.statusMessage case final message?)
                   Padding(
@@ -171,7 +177,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ? 'Einladung bestätigen'
                       : 'Anmelden',
                   expand: true,
-                  isLoading: _busy,
+                  isLoading: _busy && !_passkeyPending,
                   onPressed: _busy ? null : _login,
                 ),
                 if (!_acceptingInvitation) ...[
@@ -181,6 +187,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     icon: CupertinoIcons.lock_shield,
                     variant: GainerPillVariant.tonal,
                     expand: true,
+                    isLoading: _passkeyPending,
                     onPressed: _busy ? null : _loginWithPasskey,
                   ),
                 ],
