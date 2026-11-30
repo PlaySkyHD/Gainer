@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 using Gainer.Core.Mutations;
@@ -158,7 +159,15 @@ public sealed class NutritionTargetScheduleMutationHandler(
         RestDayMatches(stored, candidate.RestDay) &&
         stored.Origin == candidate.Origin &&
         string.Equals(stored.AlgorithmVersion, candidate.AlgorithmVersion, StringComparison.Ordinal) &&
-        string.Equals(stored.Reason, candidate.Reason, StringComparison.Ordinal);
+        string.Equals(stored.Reason, candidate.Reason, StringComparison.Ordinal) &&
+        stored.BodyGoalId == candidate.BodyGoalId &&
+        DerivationMatches(stored.Derivation, candidate.Derivation);
+
+    /// <summary>jsonb re-sorts keys and reformats the text, so derivations compare by content.</summary>
+    private static bool DerivationMatches(string? stored, JsonElement? candidate) =>
+        stored is null || candidate is null
+            ? stored is null && candidate is null
+            : JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(stored), candidate.Value);
 
     private static bool RestDayMatches(NutritionTargetVersion stored, NutritionRestDayTargetDraft? rest) =>
         rest is null
@@ -204,6 +213,8 @@ public sealed class NutritionTargetScheduleMutationHandler(
         target.Origin = input.Origin;
         target.AlgorithmVersion = input.AlgorithmVersion;
         target.Reason = input.Reason;
+        target.BodyGoalId = input.BodyGoalId;
+        target.Derivation = input.Derivation?.GetRawText();
     }
 
     private Guid CurrentUserId() =>
@@ -232,6 +243,8 @@ public sealed class NutritionTargetScheduleMutationHandler(
             Origin = input.Origin,
             AlgorithmVersion = input.AlgorithmVersion,
             Reason = input.Reason,
+            BodyGoalId = input.BodyGoalId,
+            Derivation = input.Derivation?.GetRawText(),
         };
         ApplyRestDay(version, input.RestDay);
         return version;

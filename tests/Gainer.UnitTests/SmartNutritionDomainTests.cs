@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Gainer.Core.Nutrition;
 
 namespace Gainer.UnitTests;
@@ -172,15 +174,95 @@ public sealed class SmartNutritionDomainTests
     }
 
     [TestMethod]
-    public void TargetVersionsRejectAutomatedOriginsAndMetadata()
+    public void CalculatedTargetsKeepTheirMetadata()
     {
-        NutritionValidationException automated = Assert.Throws<NutritionValidationException>(() =>
-            NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 260m, 80m), new NutritionTargetOptions((NutritionTargetOrigin)2, "policy-v1", "Automated suggestion")));
+        Guid goalId = Guid.NewGuid();
+        NutritionTargetVersionDraft calculated = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, " kcal-calc-v1 ", " Defizit für Ziel Diät ", BodyGoalId: goalId, Derivation: Derivation()));
 
-        Assert.IsTrue(automated.Errors.ContainsKey("Origin"));
-        Assert.IsTrue(automated.Errors.ContainsKey("AlgorithmVersion"));
-        Assert.IsTrue(automated.Errors.ContainsKey("Reason"));
+        Assert.AreEqual(NutritionTargetOrigin.Calculated, calculated.Origin);
+        Assert.AreEqual("kcal-calc-v1", calculated.AlgorithmVersion);
+        Assert.AreEqual("Defizit für Ziel Diät", calculated.Reason);
+        Assert.AreEqual(goalId, calculated.BodyGoalId);
+        Assert.IsTrue(JsonElement.DeepEquals(Derivation(), calculated.Derivation!.Value));
+
+        NutritionTargetVersionDraft withoutGoal = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, "kcal-calc-v1", "Erhaltung", Derivation: Derivation()));
+        Assert.IsNull(withoutGoal.BodyGoalId);
     }
+
+    [TestMethod]
+    public void CalculatedTargetsRequireAlgorithmVersionReasonAndDerivation()
+    {
+        NutritionValidationException missing = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(NutritionTargetOrigin.Calculated, " ", null, BodyGoalId: Guid.Empty)));
+        CollectionAssert.AreEquivalent(
+            new[] { "AlgorithmVersion", "Reason", "BodyGoalId", "Derivation" },
+            missing.Errors.Keys.ToArray());
+
+        NutritionValidationException tooLong = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(
+                NutritionTargetOrigin.Calculated, new string('v', 81), new string('r', 501), Derivation: Derivation())));
+        CollectionAssert.AreEquivalent(new[] { "AlgorithmVersion", "Reason" }, tooLong.Errors.Keys.ToArray());
+
+        NutritionTargetVersionDraft longest = CreateTarget(new NutritionTargetOptions(
+            NutritionTargetOrigin.Calculated, new string('v', 80), new string('r', 500), Derivation: Derivation()));
+        Assert.AreEqual(500, longest.Reason!.Length);
+    }
+
+    [TestMethod]
+    public void ManualTargetsRejectCalculationMetadata()
+    {
+        NutritionValidationException manual = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions(
+                NutritionTargetOrigin.Manual, "kcal-calc-v1", "Begründung", BodyGoalId: Guid.NewGuid(), Derivation: Derivation())));
+        CollectionAssert.AreEquivalent(
+            new[] { "AlgorithmVersion", "Reason", "BodyGoalId", "Derivation" },
+            manual.Errors.Keys.ToArray());
+
+        NutritionValidationException unknown = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(new NutritionTargetOptions((NutritionTargetOrigin)99)));
+        Assert.IsTrue(unknown.Errors.ContainsKey("Origin"));
+
+        NutritionTargetVersionDraft plain = CreateTarget(new NutritionTargetOptions());
+        Assert.IsNull(plain.BodyGoalId);
+        Assert.IsNull(plain.Derivation);
+    }
+
+    [TestMethod]
+    public void DerivationMustBeAnObjectOfAtMostEightKilobytesAsCompactJson()
+    {
+        foreach (string json in new[] { "[1,2]", "\"Text\"", "2587" })
+        {
+            NutritionValidationException notObject = Assert.Throws<NutritionValidationException>(() =>
+                CreateTarget(Calculated(JsonSerializer.Deserialize<JsonElement>(json))));
+            Assert.IsTrue(notObject.Errors.ContainsKey("Derivation"), json);
+        }
+
+        // {"x":"…"} has 8 bytes around the text; whitespace in the raw text does not count.
+        Assert.IsNotNull(CreateTarget(Calculated(Text(new string('a', 8184), indented: true))).Derivation);
+        Assert.Throws<NutritionValidationException>(() => CreateTarget(Calculated(Text(new string('a', 8185), indented: false))));
+
+        // Umlauts count with their two UTF-8 bytes, not as escaped ä.
+        Assert.IsNotNull(CreateTarget(Calculated(Text(new string('ä', 4092), indented: false))).Derivation);
+        NutritionValidationException tooLarge = Assert.Throws<NutritionValidationException>(() =>
+            CreateTarget(Calculated(Text(new string('ä', 4093), indented: false))));
+        Assert.IsTrue(tooLarge.Errors.ContainsKey("Derivation"));
+    }
+
+    private static NutritionTargetVersionDraft CreateTarget(NutritionTargetOptions options) =>
+        NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 260m, 80m), options);
+
+    private static NutritionTargetOptions Calculated(JsonElement derivation) =>
+        new(NutritionTargetOrigin.Calculated, "kcal-calc-v1", "Erhaltung", Derivation: derivation);
+
+    private static JsonElement Derivation() => JsonSerializer.Deserialize<JsonElement>(
+        """{"algorithmVersion":"kcal-calc-v1","inputs":{},"results":{"tdeeKcal":2587}}""");
+
+    private static JsonElement Text(string value, bool indented) =>
+        JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(
+            new { x = value },
+            new JsonSerializerOptions { WriteIndented = indented, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
 
     [TestMethod]
     public void TargetScheduleRejectsDuplicateEffectiveDatesAndOutOfRangeValues()

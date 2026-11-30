@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Training;
@@ -122,7 +123,8 @@ public sealed class GainerNutritionTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("All versions of the nutrition target schedule, oldest first: kcal, protein, carbohydrates and fat " +
         "in grams (and percent when entered so), fiber, salt, the separate rest-day target and the dates each version " +
-        "applies. Which of the two targets applies on a day is in get_nutrition_days (AppliedTarget).")]
+        "applies. Which of the two targets applies on a day is in get_nutrition_days (AppliedTarget). Origin " +
+        "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it.")]
     public async Task<NutritionTargetsResult> GetNutritionTargets(CancellationToken cancellationToken = default) =>
         new(((await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [])
             .OrderBy(version => version.EffectiveFrom)
@@ -213,7 +215,14 @@ public sealed class GainerNutritionTools(
         target.SaltGrams,
         target.RestDay is { } rest
             ? new RestDayTargetResult(rest.Kilocalories, rest.ProteinGrams, rest.CarbohydrateGrams, rest.FatGrams)
-            : null);
+            : null)
+    {
+        Origin = target.Origin,
+        AlgorithmVersion = target.AlgorithmVersion,
+        Reason = target.Reason,
+        BodyGoalId = target.BodyGoalId,
+        Derivation = target.Derivation,
+    };
 }
 
 public sealed record NutritionDaysResult(IReadOnlyList<NutritionDayResult> Days);
@@ -278,7 +287,23 @@ public sealed record NutritionTargetResult(
     decimal FatGrams,
     decimal? FiberGrams,
     decimal? SaltGrams,
-    RestDayTargetResult? RestDay);
+    RestDayTargetResult? RestDay)
+{
+    /// <summary>Manual, or Calculated when the user saved the target from the calorie calculator.</summary>
+    public NutritionTargetOrigin Origin { get; init; } = NutritionTargetOrigin.Manual;
+
+    /// <summary>Calculator version of a calculated target.</summary>
+    public string? AlgorithmVersion { get; init; }
+
+    /// <summary>Short explanation of a calculated target, as the app shows it.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>Body goal a calculated target was derived for.</summary>
+    public Guid? BodyGoalId { get; init; }
+
+    /// <summary>Inputs and intermediate results of the calculation as a JSON object.</summary>
+    public JsonElement? Derivation { get; init; }
+}
 
 public sealed record RestDayTargetResult(
     decimal Kilocalories,

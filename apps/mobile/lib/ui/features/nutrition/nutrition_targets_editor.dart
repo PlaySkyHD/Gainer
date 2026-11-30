@@ -211,6 +211,17 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
               GainerSpacing.l,
             ),
             children: [
+              if (widget.current?.isCalculated ?? false)
+                Padding(
+                  key: const ValueKey('nutrition-targets-calculated-hint'),
+                  padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+                  child: Text(
+                    'Berechnetes Ziel. Änderungen machen es zu einem eigenen Ziel.',
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ),
               if (_saveError case final message?)
                 GainerErrorText(
                   message,

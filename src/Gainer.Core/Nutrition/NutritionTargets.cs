@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.Mutations;
 
@@ -6,6 +9,9 @@ namespace Gainer.Core.Nutrition;
 public enum NutritionTargetOrigin
 {
     Manual = 1,
+
+    /// <summary>Saved from the calorie calculator by an explicit user action; never set by the server itself.</summary>
+    Calculated = 2,
 }
 
 public enum NutritionGoalCategory
@@ -67,6 +73,12 @@ public sealed class NutritionTargetVersion : UserOwnedEntity
     public NutritionTargetOrigin Origin { get; set; }
     public string? AlgorithmVersion { get; set; }
     public string? Reason { get; set; }
+
+    /// <summary>Body goal a calculated target was derived for. No foreign key: the history outlives the goal.</summary>
+    public Guid? BodyGoalId { get; set; }
+
+    /// <summary>Derivation of a calculated target as a JSON object (jsonb); the server treats its content as opaque.</summary>
+    public string? Derivation { get; set; }
 }
 
 /// <summary>Identity, name, category and effective period of a nutrition target phase.</summary>
@@ -93,7 +105,9 @@ public sealed record NutritionTargetOptions(
     string? AlgorithmVersion = null,
     string? Reason = null,
     decimal? SaltGrams = null,
-    decimal? FiberGrams = null);
+    decimal? FiberGrams = null,
+    Guid? BodyGoalId = null,
+    JsonElement? Derivation = null);
 
 public sealed record NutritionTargetVersionDraft(
     Guid TargetVersionId,
@@ -123,6 +137,14 @@ public sealed record NutritionTargetVersionDraft(
 
     /// <summary>The fiber minimum that applies, falling back to the default when none is set.</summary>
     public decimal EffectiveFiberGrams => FiberGrams ?? NutritionLimits.DefaultDailyFiberTargetGrams;
+
+    /// <summary>Body goal a calculated target was derived for; always null for manual targets.</summary>
+    public Guid? BodyGoalId { get; init; }
+
+    /// <summary>Derivation of a calculated target as an opaque JSON object; always null for manual targets.</summary>
+    public JsonElement? Derivation { get; init; }
+
+    private static readonly JsonWriterOptions CompactJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static NutritionTargetVersionDraft Create(
         Guid targetVersionId,
@@ -203,10 +225,12 @@ public sealed record NutritionTargetVersionDraft(
         ValidateTarget(fatGrams, NutritionLimits.MaxDailyMacroGrams, nameof(FatGrams), errors);
         if (options.SaltGrams is not null) ValidateTarget(options.SaltGrams.Value, NutritionLimits.MaxDailySaltTargetGrams, nameof(SaltGrams), errors);
         if (options.FiberGrams is not null) ValidateTarget(options.FiberGrams.Value, NutritionLimits.MaxDailyFiberTargetGrams, nameof(FiberGrams), errors);
-        if (options.Origin != NutritionTargetOrigin.Manual) errors[nameof(Origin)] = "Only manually entered nutrition targets are supported.";
-        string? normalizedAlgorithmVersion = string.IsNullOrWhiteSpace(options.AlgorithmVersion) ? null : options.AlgorithmVersion.Trim();
-        string? normalizedReason = string.IsNullOrWhiteSpace(options.Reason) ? null : options.Reason.Trim();
-        ValidateAutomationMetadata(normalizedAlgorithmVersion, normalizedReason, errors);
+        NutritionTargetOptions metadata = options with
+        {
+            AlgorithmVersion = string.IsNullOrWhiteSpace(options.AlgorithmVersion) ? null : options.AlgorithmVersion.Trim(),
+            Reason = string.IsNullOrWhiteSpace(options.Reason) ? null : options.Reason.Trim(),
+        };
+        ValidateAutomationMetadata(metadata, errors);
         ValidateMacroDistribution(inputMode, macros, errors);
         if (errors.Count > 0) throw new NutritionValidationException(errors);
 
@@ -214,19 +238,65 @@ public sealed record NutritionTargetVersionDraft(
         return new NutritionTargetVersionDraft(
             targetVersionId, normalizedName, category, effectiveFrom, effectiveUntil, kilocalories, inputMode,
             proteinGrams, carbohydrateGrams, fatGrams, macros.ProteinPercent, macros.CarbohydratePercent, macros.FatPercent,
-            options.Origin, normalizedAlgorithmVersion, normalizedReason, macroEnergy,
+            metadata.Origin, metadata.AlgorithmVersion, metadata.Reason, macroEnergy,
             NutritionCalculator.HasMacroEnergyMismatch(kilocalories, proteinGrams, carbohydrateGrams, fatGrams),
-            options.SaltGrams,
+            metadata.SaltGrams,
             restDay,
-            options.FiberGrams);
+            metadata.FiberGrams)
+        {
+            BodyGoalId = metadata.BodyGoalId,
+            Derivation = metadata.Derivation?.Clone(),
+        };
     }
 
-    private static void ValidateAutomationMetadata(string? algorithmVersion, string? reason, Dictionary<string, string> errors)
+    /// <summary>
+    /// Manual targets carry no calculation metadata. Calculated targets need the algorithm version, a reason and
+    /// the derivation as a JSON object; the body goal is optional.
+    /// </summary>
+    private static void ValidateAutomationMetadata(NutritionTargetOptions metadata, Dictionary<string, string> errors)
     {
-        if (algorithmVersion?.Length > 80) errors[nameof(AlgorithmVersion)] = "AlgorithmVersion is too long.";
-        if (reason?.Length > 500) errors[nameof(Reason)] = "Reason is too long.";
-        if (algorithmVersion is not null) errors[nameof(AlgorithmVersion)] = "Manual targets cannot have an algorithm version.";
-        if (reason is not null) errors[nameof(Reason)] = "Manual targets cannot have an automated reason.";
+        if (metadata.Origin == NutritionTargetOrigin.Manual)
+            ValidateManualMetadata(metadata, errors);
+        else if (metadata.Origin == NutritionTargetOrigin.Calculated)
+            ValidateCalculatedMetadata(metadata, errors);
+        else
+            errors[nameof(Origin)] = "Origin is invalid.";
+    }
+
+    private static void ValidateManualMetadata(NutritionTargetOptions metadata, Dictionary<string, string> errors)
+    {
+        if (metadata.AlgorithmVersion is not null) errors[nameof(AlgorithmVersion)] = "Manual targets cannot have an algorithm version.";
+        if (metadata.Reason is not null) errors[nameof(Reason)] = "Manual targets cannot have a calculation reason.";
+        if (metadata.BodyGoalId is not null) errors[nameof(BodyGoalId)] = "Manual targets cannot reference a body goal.";
+        if (metadata.Derivation is not null) errors[nameof(Derivation)] = "Manual targets cannot have a derivation.";
+    }
+
+    private static void ValidateCalculatedMetadata(NutritionTargetOptions metadata, Dictionary<string, string> errors)
+    {
+        if (metadata.AlgorithmVersion is null or { Length: > NutritionLimits.MaxTargetAlgorithmVersionLength })
+            errors[nameof(AlgorithmVersion)] =
+                $"Calculated targets require an algorithm version of 1 to {NutritionLimits.MaxTargetAlgorithmVersionLength} characters.";
+        if (metadata.Reason is null or { Length: > NutritionLimits.MaxTargetReasonLength })
+            errors[nameof(Reason)] = $"Calculated targets require a reason of 1 to {NutritionLimits.MaxTargetReasonLength} characters.";
+        if (metadata.BodyGoalId == Guid.Empty) errors[nameof(BodyGoalId)] = "BodyGoalId cannot be empty.";
+        if (metadata.Derivation is not { ValueKind: JsonValueKind.Object } derivation)
+            errors[nameof(Derivation)] = "Calculated targets require the derivation as a JSON object.";
+        else if (CompactByteCount(derivation) > NutritionLimits.MaxTargetDerivationBytes)
+            errors[nameof(Derivation)] = $"The derivation cannot exceed {NutritionLimits.MaxTargetDerivationBytes} bytes.";
+    }
+
+    /// <summary>
+    /// Size of the element as compact UTF-8 JSON without escaped non-ASCII letters, as the app measures it.
+    /// Independent of whitespace, so a stored derivation that jsonb reformats still passes on every read.
+    /// </summary>
+    private static long CompactByteCount(JsonElement element)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer, CompactJson))
+        {
+            element.WriteTo(writer);
+        }
+        return buffer.WrittenCount;
     }
 
     internal static void ValidateMacroDistribution(

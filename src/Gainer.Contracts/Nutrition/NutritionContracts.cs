@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Gainer.Contracts.Nutrition;
 
 public sealed record NutritionTotalsResponse(
@@ -103,7 +105,14 @@ public sealed record NutritionTargetVersionResponse(
     decimal? EffectiveSaltGrams = null,
     NutritionRestDayTargetResponse? RestDay = null,
     decimal? FiberGrams = null,
-    decimal? EffectiveFiberGrams = null);
+    decimal? EffectiveFiberGrams = null)
+{
+    /// <summary>Body goal a calculated target was derived for; null for manual targets.</summary>
+    public Guid? BodyGoalId { get; init; }
+
+    /// <summary>Derivation of a calculated target as a JSON object; null for manual targets.</summary>
+    public JsonElement? Derivation { get; init; }
+}
 
 public sealed record NutritionRestDayTargetResponse(
     string InputMode,

@@ -889,7 +889,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint("CK_nutrition_target_versions_macros", "\"ProteinGrams\" > 0 AND \"ProteinGrams\" <= 2000 AND \"CarbohydrateGrams\" > 0 AND \"CarbohydrateGrams\" <= 2000 AND \"FatGrams\" > 0 AND \"FatGrams\" <= 2000");
                 table.HasCheckConstraint("CK_nutrition_target_versions_salt", "\"SaltGrams\" IS NULL OR (\"SaltGrams\" > 0 AND \"SaltGrams\" <= 100)");
                 table.HasCheckConstraint("CK_nutrition_target_versions_fiber", "\"FiberGrams\" IS NULL OR (\"FiberGrams\" > 0 AND \"FiberGrams\" <= 100)");
-                table.HasCheckConstraint("CK_nutrition_target_versions_origin", "\"Origin\" = 'Manual'");
+                table.HasCheckConstraint("CK_nutrition_target_versions_origin", "\"Origin\" IN ('Manual', 'Calculated')");
+                table.HasCheckConstraint("CK_nutrition_target_versions_manual_metadata", "\"Origin\" <> 'Manual' OR (\"AlgorithmVersion\" IS NULL AND \"Reason\" IS NULL AND \"BodyGoalId\" IS NULL AND \"Derivation\" IS NULL)");
+                table.HasCheckConstraint("CK_nutrition_target_versions_calculated_metadata", "\"Origin\" <> 'Calculated' OR (\"AlgorithmVersion\" IS NOT NULL AND \"Reason\" IS NOT NULL AND \"Derivation\" IS NOT NULL AND jsonb_typeof(\"Derivation\") = 'object')");
                 table.HasCheckConstraint("CK_nutrition_target_versions_name", NameNotBlankCheck);
                 table.HasCheckConstraint("CK_nutrition_target_versions_category", "\"Category\" IN ('Custom', 'Cut', 'Maintenance', 'Bulk')");
                 table.HasCheckConstraint("CK_nutrition_target_versions_dates", "\"EffectiveUntil\" IS NULL OR \"EffectiveUntil\" >= \"EffectiveFrom\"");
@@ -918,8 +920,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             version.Property(item => item.RestCarbohydratePercent).HasPrecision(5, 2);
             version.Property(item => item.RestFatPercent).HasPrecision(5, 2);
             version.Property(item => item.Origin).HasConversion<string>().HasMaxLength(24);
-            version.Property(item => item.AlgorithmVersion).HasMaxLength(80);
-            version.Property(item => item.Reason).HasMaxLength(500);
+            version.Property(item => item.AlgorithmVersion).HasMaxLength(NutritionLimits.MaxTargetAlgorithmVersionLength);
+            version.Property(item => item.Reason).HasMaxLength(NutritionLimits.MaxTargetReasonLength);
+            // Deliberately no foreign key: target phases and body goals are separate aggregates, and the history stays
+            // when a goal ends.
+            version.Property(item => item.BodyGoalId);
+            version.Property(item => item.Derivation).HasColumnType("jsonb");
             version.HasIndex(item => new { item.UserId, item.NutritionTargetScheduleId, item.EffectiveFrom }).IsUnique();
             version.HasOne(item => item.NutritionTargetSchedule)
                 .WithMany(schedule => schedule.Versions)

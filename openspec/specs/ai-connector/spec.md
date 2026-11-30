@@ -137,6 +137,13 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **WHEN** die verbundene App `get_nutrition_days` für diese Tage aufruft
 - **THEN** nennt jeder Tag die automatische Tagesart und das geltende Ziel: das Trainingstag-Ziel am Trainingstag und am festgelegten Tag, das Ruhetag-Ziel am Ruhetag laut Rhythmus
 
+#### Scenario: Berechnetes Ernährungsziel
+- **GIVEN** Nutzer A und Nutzer B haben je ein aus dem Bedarfsrechner übernommenes Ziel
+- **WHEN** die verbundene App von Nutzer A `get_nutrition_targets` aufruft
+- **THEN** enthält jede Version Herkunft (`Manual` oder `Calculated`), Rechner-Version, Begründung, Körperziel-ID und die Herleitung als JSON-Objekt
+- **AND** Ziel und Herleitung von Nutzer B fehlen
+- **AND** `set_nutrition_targets` speichert weiterhin nur manuelle Ziele
+
 ### Requirement: OAuth-Discovery
 
 Die API SHALL Protected-Resource-Metadaten unter `/.well-known/oauth-protected-resource` und `/.well-known/oauth-protected-resource/api/v1/mcp` sowie Authorization-Server-Metadaten unter `/.well-known/oauth-authorization-server` ausliefern. Die Metadaten MUST `code` als Antworttyp, `authorization_code` und `refresh_token` als Grant, `S256` als einzige PKCE-Methode, `none` als Client-Authentifizierung und die Scopes `gainer:read` und `gainer:write` nennen.

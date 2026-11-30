@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 
@@ -140,6 +142,130 @@ void main() {
       );
     },
   );
+
+  group('target origin', () {
+    const derivation = <String, Object?>{
+      'algorithmVersion': 'kcal-calc-v1',
+      'inputs': <String, Object?>{},
+      'results': {'tdeeKcal': 2587},
+    };
+    NutritionTargetVersion phase({
+      String origin = NutritionTargetVersion.calculatedOrigin,
+      String? algorithmVersion = 'kcal-calc-v1',
+      String? reason = 'Erhaltung',
+      String? bodyGoalId = 'goal-1',
+      Map<String, Object?>? derivation = derivation,
+    }) => NutritionTargetVersion(
+      targetVersionId: 'phase',
+      name: 'Berechnet',
+      category: NutritionTargetCategory.cut,
+      effectiveFrom: '2026-10-01',
+      effectiveUntil: null,
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: 2000,
+      proteinGrams: 150,
+      carbohydrateGrams: 200,
+      fatGrams: 60,
+      proteinPercent: null,
+      carbohydratePercent: null,
+      fatPercent: null,
+      origin: origin,
+      algorithmVersion: algorithmVersion,
+      reason: reason,
+      bodyGoalId: bodyGoalId,
+      derivation: derivation,
+    );
+    Map<String, String> errorsOf(NutritionTargetVersion version) {
+      try {
+        NutritionTargetSchedule(versions: [version]);
+        return const {};
+      } on NutritionValidationException catch (error) {
+        return error.fields;
+      }
+    }
+
+    test('calculated phases survive local and server JSON', () {
+      final restored = NutritionTargetVersion.fromJson(
+        jsonDecode(jsonEncode(phase().toJson())) as Map<String, dynamic>,
+      );
+      expect(restored.isCalculated, isTrue);
+      expect(restored.algorithmVersion, 'kcal-calc-v1');
+      expect(restored.reason, 'Erhaltung');
+      expect(restored.bodyGoalId, 'goal-1');
+      expect(restored.derivation, derivation);
+      expect(errorsOf(restored), isEmpty);
+      expect(errorsOf(phase(bodyGoalId: null)), isEmpty);
+
+      final server = NutritionTargetVersion.fromJson({
+        ...phase().toJson(),
+        'origin': 'calculated',
+      });
+      expect(server.origin, NutritionTargetVersion.calculatedOrigin);
+    });
+
+    test('manual phases leave out the calculation fields', () {
+      final manual = phase(
+        origin: NutritionTargetVersion.manualOrigin,
+        algorithmVersion: null,
+        reason: null,
+        bodyGoalId: null,
+        derivation: null,
+      );
+      expect(manual.isCalculated, isFalse);
+      expect(manual.toJson().containsKey('bodyGoalId'), isFalse);
+      expect(manual.toJson().containsKey('derivation'), isFalse);
+      expect(errorsOf(manual), isEmpty);
+    });
+
+    test('mirror the server rules per origin', () {
+      expect(
+        errorsOf(phase(origin: NutritionTargetVersion.manualOrigin)).keys,
+        unorderedEquals([
+          'versions.0.algorithmVersion',
+          'versions.0.reason',
+          'versions.0.bodyGoalId',
+          'versions.0.derivation',
+        ]),
+      );
+      expect(
+        errorsOf(phase(algorithmVersion: ' ', reason: null, derivation: null))
+            .keys,
+        unorderedEquals([
+          'versions.0.algorithmVersion',
+          'versions.0.reason',
+          'versions.0.derivation',
+        ]),
+      );
+      expect(
+        errorsOf(phase(algorithmVersion: 'v' * 81, reason: 'r' * 501)).keys,
+        unorderedEquals(['versions.0.algorithmVersion', 'versions.0.reason']),
+      );
+      expect(errorsOf(phase(origin: 'Automated')).keys, ['versions.0.origin']);
+    });
+
+    test('derivation may have 8 KB as compact UTF-8 JSON', () {
+      // {"x":"…"} has 8 bytes around the text; umlauts count two bytes.
+      expect(errorsOf(phase(derivation: {'x': 'ä' * 4092})), isEmpty);
+      expect(errorsOf(phase(derivation: {'x': 'ä' * 4093})).keys, [
+        'versions.0.derivation',
+      ]);
+    });
+
+    test('copies keep the calculation unless they become manual', () {
+      final ended = phase().copyWith(effectiveUntil: '2026-10-31');
+      expect(ended.isCalculated, isTrue);
+      expect(ended.bodyGoalId, 'goal-1');
+      expect(ended.derivation, derivation);
+
+      final edited = phase().copyWith(asManual: true);
+      expect(edited.origin, NutritionTargetVersion.manualOrigin);
+      expect(edited.algorithmVersion, isNull);
+      expect(edited.reason, isNull);
+      expect(edited.bodyGoalId, isNull);
+      expect(edited.derivation, isNull);
+      expect(errorsOf(edited), isEmpty);
+    });
+  });
 
   test('target phases fall back to 30 g fiber and reject invalid goals', () {
     NutritionTargetVersion phase(double? fiber) => NutritionTargetVersion(
