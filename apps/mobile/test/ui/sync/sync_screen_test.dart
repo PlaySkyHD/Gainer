@@ -20,6 +20,7 @@ void main() {
     tester,
   ) async {
     String? clipboardText;
+    final haptics = <Object?>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -28,6 +29,7 @@ void main() {
         return null;
       }
       if (call.method == 'Clipboard.getData') return {'text': clipboardText};
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
       return null;
     });
     addTearDown(
@@ -71,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Übergabedaten kopieren'));
     tester.takeAnnouncements();
-    final feedback = HapticRecorder(tester);
+    haptics.clear();
     await tester.tap(find.text('Übergabedaten kopieren'));
     await tester.pumpAndSettle();
     expect(
@@ -84,7 +86,7 @@ void main() {
     expect(find.text('Kopiert'), findsOneWidget);
     // Nur einmal Rückmeldung: die Statusmeldung danach bleibt still.
     expect(tester.takeAnnouncements().map((a) => a.message), ['Kopiert']);
-    expect(feedback.haptics, hasLength(1));
+    expect(haptics, hasLength(1));
     await tester.pump(gainerConfirmationDuration);
     await tester.pumpAndSettle();
     expect(find.text('Kopiert'), findsNothing);
