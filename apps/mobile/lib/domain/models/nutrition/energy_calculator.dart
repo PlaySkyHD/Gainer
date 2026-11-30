@@ -452,6 +452,20 @@ abstract final class EnergyCalculator {
   static const _formulaSource = 'formula';
   static const _adultAge = 18;
 
+  // Alle Grenzen gelten einschließlich, nur das Gewicht muss über 0 liegen.
+  static const _minHeightCm = 100.0;
+  static const _maxHeightCm = 250.0;
+
+  /// Derselbe Wert wie `BodyTrackingLimits.MaxWeightKg` auf dem Server. Die
+  /// App hat sonst keine Obergrenze für das Körpergewicht.
+  static const _maxBodyWeightKg = 1000.0;
+  static const _minBodyFatPercent = 2.0;
+  static const _maxBodyFatPercent = 70.0;
+  static const _maxSessions = 16;
+  static const _maxPerWeek = 21.0;
+  static const _minSessionMinutes = 5;
+  static const _maxSessionMinutes = 180;
+
   /// Wirft [EnergyCalculationException] bei fehlenden oder ungültigen Werten,
   /// unter 18 Jahren oder wenn die Makros das Ziel übersteigen.
   static EnergyDerivation calculate(EnergyCalculatorInput input) {
@@ -496,7 +510,9 @@ abstract final class EnergyCalculator {
 
   static String _german(num value) => formatGermanNumber(value, maxDecimals: 3);
 
-  /// Prüft die Eingabe (fehlend, ungültig, Alter) und lässt Ungenutztes weg.
+  /// Prüft die Eingabe (fehlend, ungültig, Alter) und lässt Ungenutztes weg,
+  /// auch Einheiten ohne Häufigkeit. Werte außerhalb der Grenzen werden
+  /// abgelehnt, nicht gekürzt.
   static EnergyDerivationInputs _normalize(EnergyCalculatorInput input) {
     _require(EnergyCalculationErrors.missingInput, _missingFields(input));
     _require(EnergyCalculationErrors.invalidInput, _invalidFields(input));
@@ -523,7 +539,10 @@ abstract final class EnergyCalculator {
         mode: activity.mode!,
         dailyActivityLevel: detailed ? activity.dailyActivityLevel : null,
         palLevel: detailed ? null : activity.palLevel,
-        sessions: List.unmodifiable(detailed ? activity.sessions : const []),
+        sessions: List.unmodifiable([
+          if (detailed)
+            ...activity.sessions.where((session) => session.perWeek > 0),
+        ]),
       ),
       target: EnergyTarget(
         goal: target.goal!,
@@ -565,28 +584,50 @@ abstract final class EnergyCalculator {
   static List<String> _invalidFields(EnergyCalculatorInput input) {
     final EnergyCalculatorInput(:person, :activity, :target) = input;
     final bodyFat = person.bodyFatPercent;
+    // Jeder Vergleich ist für NaN falsch; verneint zählen so nur endliche
+    // Zahlen als gültig.
     return _matching({
-      'heightCm': !_isPositive(person.heightCm!, 1000),
-      'weightKg': !_isPositive(person.weightKg!, 1000),
-      // Verneint verglichen, damit NaN als ungültig zählt.
-      'bodyFatPercent': bodyFat != null && !(bodyFat > 0 && bodyFat < 100),
+      'birthDate': _isLaterDay(person.birthDate!, person.onDate!),
+      'heightCm': !_isWithin(person.heightCm!, _minHeightCm, _maxHeightCm),
+      'weightKg':
+          !(person.weightKg! > 0 && person.weightKg! <= _maxBodyWeightKg),
+      'bodyFatPercent':
+          bodyFat != null &&
+          !_isWithin(bodyFat, _minBodyFatPercent, _maxBodyFatPercent),
       'sessions':
-          activity.mode == EnergyMode.detailed &&
-          !activity.sessions.every(_isValid),
-      'proteinGPerKg':
-          !(target.proteinGPerKg >= 1.6 && target.proteinGPerKg <= 2.2),
+          activity.mode == EnergyMode.detailed && !_areValid(activity.sessions),
+      'proteinGPerKg': !_isWithin(target.proteinGPerKg, 1.6, 2.2),
     });
   }
 
-  static bool _isPositive(double value, double max) =>
-      value > 0 && value <= max;
+  /// Vergleicht nur die Kalendertage, nicht die Uhrzeit.
+  static bool _isLaterDay(DateTime day, DateTime other) => DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).isAfter(DateTime.utc(other.year, other.month, other.day));
+
+  static bool _isWithin(num value, num min, num max) =>
+      value >= min && value <= max;
+
+  /// Einheiten ohne Häufigkeit zählen für die Höchstzahl und müssen auch
+  /// gültig sein.
+  static bool _areValid(List<EnergySession> sessions) =>
+      sessions.length <= _maxSessions && sessions.every(_isValid);
 
   static bool _isValid(EnergySession session) =>
       EnergyActivityKinds.met.containsKey(session.kind) &&
-      session.perWeek >= 0 &&
-      session.perWeek <= 100 &&
-      session.minutes >= 0 &&
-      session.minutes <= 1440;
+      _isWithin(session.perWeek, 0, _maxPerWeek) &&
+      _hasAtMostTwoDecimals(session.perWeek) &&
+      _isWithin(session.minutes, _minSessionMinutes, _maxSessionMinutes);
+
+  /// Lässt den Binärfehler zweier Nachkommastellen zu (1,15 · 100 ist nicht
+  /// genau 115). Die Toleranz ist relativ, so zählt nur eine echte 0 als 0.
+  static bool _hasAtMostTwoDecimals(double value) {
+    final hundredths = value * 100;
+    final whole = hundredths.roundToDouble();
+    return (hundredths - whole).abs() <= 1e-12 * whole;
+  }
 
   /// Die zutreffenden Namen in der Reihenfolge der Prüfungen.
   static List<String> _matching(Map<String, bool> checks) => [

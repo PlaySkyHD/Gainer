@@ -25,7 +25,7 @@ Backend und App MUST den Bedarfsrechner `kcal-calc-v1` als reine Funktion ohne D
 
 ### Requirement: Eingaben des Bedarfsrechners
 
-Die Eingabe MUST `sex` (`male`, `female`), `birthDate`, Stichtag `onDate`, `heightCm` und `weightKg` (über 0 bis 1000), `mode` (`quick`, `detailed`) und `goal` (`lose`, `maintain`, `gain`) enthalten, außer beim Halten `rate` (`slow`, `moderate`, `fast`). `quick` verlangt `palLevel`, `detailed` `dailyActivityLevel`. Optional sind `bodyFatPercent` (zwischen 0 und 100) und `proteinGPerKg` (1,6 bis 2,2; Standard 2,0).
+Die Eingabe MUST `sex` (`male`, `female`), `birthDate`, Stichtag `onDate`, `heightCm`, `weightKg`, `mode` (`quick`, `detailed`) und `goal` (`lose`, `maintain`, `gain`) enthalten, außer beim Halten `rate` (`slow`, `moderate`, `fast`). `quick` verlangt `palLevel`, `detailed` `dailyActivityLevel`. Optional sind `bodyFatPercent` und `proteinGPerKg` (Standard 2,0). Beim Halten MUST `rate` vollständig ignoriert werden, im Genau-Modus `palLevel`.
 
 #### Scenario: Pflichtwerte fehlen
 
@@ -33,15 +33,43 @@ Die Eingabe MUST `sex` (`male`, `female`), `birthDate`, Stichtag `onDate`, `heig
 - **WHEN** der Bedarf berechnet wird
 - **THEN** gibt es den Fehler `missingInput` mit `weightKg`, `palLevel` und `rate` und kein Ergebnis
 
+### Requirement: Grenzen der Eingaben des Bedarfsrechners
+
+Zahlen MUST endlich sein: `heightCm` 100 bis 250, `weightKg` über 0 bis 1.000 (Obergrenze der Körpererfassung), `bodyFatPercent` 2 bis 70, `proteinGPerKg` 1,6 bis 2,2. `onDate` ist ein gültiger lokaler Kalendertag, `birthDate` DARF NICHT danach liegen. Unzulässige Werte MUST mit `invalidInput` und Feldnamen abgelehnt statt gekürzt werden; ein Ergebnis DARF weder NaN noch unendliche Werte enthalten.
+
+#### Scenario: Größe unter der Grenze
+
+- **GIVEN** eine Größe von 99 cm bei sonst gültigen Angaben
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es den Fehler `invalidInput` mit `heightCm` und kein Ergebnis
+
+#### Scenario: Geburtsdatum nach dem Stichtag
+
+- **GIVEN** ein Geburtsdatum einen Tag nach dem Stichtag
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es den Fehler `invalidInput` mit `birthDate`
+
 ### Requirement: Einheiten des Bedarfsrechners
 
-Im Genau-Modus MUST jede Einheit aus `sessions` ein bekanntes `kind` (siehe MET-Werte), `perWeek` (0 bis 100, auch Kommazahlen), `minutes` (0 bis 1440) und `intensity` (`light`, `moderate`, `high`) haben; die Liste darf leer sein. Der Rechner führt seine Arten selbst, unabhängig von den erfassbaren Cardio-Arten. Der Schnell-Modus ignoriert die Liste.
+Im Genau-Modus MUST `sessions` höchstens 16 Einträge haben, je mit bekanntem `kind` (siehe MET-Werte), `perWeek` 0 bis 21 mit höchstens zwei Nachkommastellen, `minutes` 5 bis 180 und `intensity` (`light`, `moderate`, `high`), sonst `invalidInput` mit `sessions`. Eine Art DARF mehrfach vorkommen. Gültige Einträge mit `perWeek` 0 MUST in Rechnung und `inputs` fehlen. Der Schnell-Modus ignoriert die Liste ungeprüft. Die Arten gelten unabhängig von den erfassbaren Cardio-Arten.
 
 #### Scenario: Unbekannte Art
 
 - **GIVEN** der Genau-Modus mit einer Einheit der Art `Yoga`
 - **WHEN** der Bedarf berechnet wird
 - **THEN** gibt es den Fehler `invalidInput` mit `sessions`
+
+#### Scenario: Zu viele Einträge
+
+- **GIVEN** der Genau-Modus mit 17 Einträgen, davon 16 mit `perWeek` 0
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es den Fehler `invalidInput` mit `sessions`
+
+#### Scenario: Drei Nachkommastellen
+
+- **GIVEN** eine Einheit mit `perWeek` 1,234
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es den Fehler `invalidInput` mit `sessions`, ohne den Wert zu runden
 
 ### Requirement: Fehler des Bedarfsrechners
 
@@ -75,7 +103,7 @@ Der Gesamtumsatz MUST im Schnell-Modus Grundumsatz × PAL sein (`sedentary` 1,20
 
 ### Requirement: Netto-Energie des Sports
 
-Der Netto-Sport einer Einheit MUST `Stunden · max(0, MET·kg − Grundumsatz/24)` sein, der Sport je Tag `Σ(perWeek · Netto-Sport) / 7` und die typische Einheit der nach `perWeek` gewichtete Durchschnitt (0 ohne Einheiten).
+Der Netto-Sport einer Einheit MUST `Stunden · max(0, MET·kg − Grundumsatz/24)` sein, der Sport je Tag `Σ(perWeek · Netto-Sport) / 7` und die typische Einheit der nach `perWeek` gewichtete Durchschnitt. Ist die Summe von `perWeek` 0, sind beide exakt 0.
 
 #### Scenario: Gemischtes Training
 
@@ -110,9 +138,19 @@ Die Anpassung MUST `round(Gesamtumsatz · Rate / 100)` sein: Abnehmen −10, −
 
 #### Scenario: Genau-Modus ohne Einheiten
 
-- **GIVEN** der Genau-Modus ohne Einheiten
+- **GIVEN** der Genau-Modus ohne Einheiten oder nur mit Einheiten mit `perWeek` 0
 - **WHEN** der Bedarf berechnet wird
-- **THEN** sind Ruhetag- und Trainingstag-Ziel gleich
+- **THEN** sind Sport je Tag und typische Einheit 0 und Ruhetag- und Trainingstag-Ziel gleich
+
+### Requirement: Tagesarten als Näherung
+
+Mehr als eine Einheit je Tag MUST zulässig sein. Ruhetag und Trainingstag sind dabei nur eine Näherung: Die tatsächliche Wochenbilanz hängt von der Verteilung der Einheiten ab und DARF NICHT als exakt zugesichert werden.
+
+#### Scenario: Mehr als sieben Einheiten je Woche
+
+- **GIVEN** der Genau-Modus mit zusammen mehr als 7 Einheiten je Woche
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es wie sonst ein Ruhetag- und ein Trainingstag-Ziel
 
 ### Requirement: Makroziele des Bedarfsrechners
 
@@ -126,13 +164,19 @@ Protein `round(proteinGPerKg · kg)` und Fett `round(max(0,8·kg, 0,25 · niedri
 
 ### Requirement: Warnungen des Bedarfsrechners
 
-Warnungen DÜRFEN kein Ergebnis verhindern. Der Rechner MUST `fastRate` bei schneller Rate (nicht beim Halten) melden, `cutAboveOnePercentPerWeek` beim Abnehmen mit `|Anpassung|·7/7700 > 0,01·kg` und `gainAboveHalfPercentPerWeek` beim Zunehmen mit `Anpassung·7/5500 > 0,005·kg`.
+Warnungen DÜRFEN kein Ergebnis verhindern. Der Rechner MUST `fastRate` bei schneller Rate melden, `cutAboveOnePercentPerWeek` nur beim Abnehmen mit `|Anpassung|·7/7700 > 0,01·kg` und `gainAboveHalfPercentPerWeek` nur beim Zunehmen mit `Anpassung·7/5500 > 0,005·kg`. Beim Halten MUST er keine dieser Warnungen melden.
 
 #### Scenario: Schneller Aufbau
 
 - **GIVEN** ein Mann, 30 Jahre, 80 kg, 180 cm, Schnell-Modus `moderate`, Zunehmen `fast`
 - **WHEN** der Bedarf berechnet wird
 - **THEN** ist die Anpassung +414 kcal mit den Warnungen `fastRate` und `gainAboveHalfPercentPerWeek`
+
+#### Scenario: Halten mit angegebener Rate
+
+- **GIVEN** das Ziel Halten mit der Rate `fast`
+- **WHEN** der Bedarf berechnet wird
+- **THEN** gibt es keine Warnung und `inputs.rate` ist leer
 
 ### Requirement: Herleitung des Bedarfsrechners
 

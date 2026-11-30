@@ -12,6 +12,8 @@ public sealed class EnergyCalculatorTests
     private const string FileName = "energy-calculator.json";
 
     private static readonly string[] BirthDateField = ["birthDate"];
+    private static readonly string[] SessionsField = ["sessions"];
+    private static readonly string[] NumberFields = ["heightCm", "weightKg", "bodyFatPercent", "sessions", "proteinGPerKg"];
 
     public static IEnumerable<object[]> Names => CaseNames(FileName);
 
@@ -129,26 +131,47 @@ public sealed class EnergyCalculatorTests
     [TestMethod]
     [DataRow(double.NaN)]
     [DataRow(double.PositiveInfinity)]
-    public void NonFiniteWeightIsInvalid(double weight)
+    [DataRow(double.NegativeInfinity)]
+    public void NonFiniteNumbersAreInvalid(double value)
     {
-        EnergyCalculationException exception = Assert.ThrowsExactly<EnergyCalculationException>(
-            () => EnergyCalculator.Calculate(ValidInput() with { WeightKg = weight }));
+        EnergyCalculatorInput input = DetailedInput(Strength(value)) with
+        {
+            HeightCm = value,
+            WeightKg = value,
+            BodyFatPercent = value,
+            ProteinGPerKg = value,
+        };
+
+        EnergyCalculationException exception =
+            Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input));
 
         Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+        Assert.AreSequenceEqual(NumberFields, exception.Fields.ToArray());
     }
 
     [TestMethod]
-    [DataRow(-1.0, 60)]
-    [DataRow(101.0, 60)]
-    [DataRow(1.0, -1)]
-    [DataRow(1.0, 1441)]
-    public void SessionOutsideTheLimitsIsInvalid(double perWeek, int minutes)
+    [DataRow(1e-12, EnergyIntensity.High)]
+    [DataRow(1.0, (EnergyIntensity)42)]
+    public void AlmostZeroFrequencyAndUndefinedIntensityAreInvalid(double perWeek, EnergyIntensity intensity)
     {
-        EnergyCalculatorInput input = DetailedInput(new EnergySession(EnergyActivityKinds.Strength, perWeek, minutes, EnergyIntensity.High));
+        EnergyCalculatorInput input = DetailedInput(Strength(perWeek) with { Intensity = intensity });
 
-        Assert.AreEqual(
-            EnergyCalculationErrors.InvalidInput,
-            Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input)).Code);
+        EnergyCalculationException exception =
+            Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input));
+
+        Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+        Assert.AreSequenceEqual(SessionsField, exception.Fields.ToArray());
+    }
+
+    [TestMethod]
+    public void EveryFrequencyWithTwoDecimalsIsValid()
+    {
+        for (int hundredths = 0; hundredths <= 2100; hundredths++)
+        {
+            EnergyDerivation derivation = EnergyCalculator.Calculate(DetailedInput(Strength(hundredths / 100.0)));
+
+            Assert.HasCount(hundredths == 0 ? 0 : 1, derivation.Inputs.Sessions);
+        }
     }
 
     [TestMethod]
@@ -187,6 +210,9 @@ public sealed class EnergyCalculatorTests
         PalLevel = EnergyPalLevel.Moderate,
         Goal = EnergyGoal.Maintain,
     };
+
+    private static EnergySession Strength(double perWeek) =>
+        new(EnergyActivityKinds.Strength, perWeek, 60, EnergyIntensity.High);
 
     private static EnergyCalculatorInput DetailedInput(EnergySession session) => ValidInput() with
     {

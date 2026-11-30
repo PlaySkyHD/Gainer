@@ -91,32 +91,71 @@ void main() {
     );
   });
 
-  test('ein nicht endliches Gewicht ist ungültig', () {
-    for (final weight in [double.nan, double.infinity]) {
-      expect(
-        () => EnergyCalculator.calculate(
-          _validInput(person: _person(weightKg: weight)),
+  test('nicht endliche Zahlen sind ungültig', () {
+    for (final value in [
+      double.nan,
+      double.infinity,
+      double.negativeInfinity,
+    ]) {
+      final input = EnergyCalculatorInput(
+        person: _person(heightCm: value, weightKg: value, bodyFat: value),
+        activity: _detailedInput(perWeek: value, minutes: 60).activity,
+        target: EnergyTargetInput(
+          goal: EnergyGoal.maintain,
+          proteinGPerKg: value,
         ),
-        _throwsCode(EnergyCalculationErrors.invalidInput),
+      );
+
+      expect(
+        () => EnergyCalculator.calculate(input),
+        _throwsInvalid([
+          'heightCm',
+          'weightKg',
+          'bodyFatPercent',
+          'sessions',
+          'proteinGPerKg',
+        ]),
+        reason: '$value',
       );
     }
   });
 
-  test('Einheiten außerhalb der Grenzen sind ungültig', () {
-    for (final (perWeek, minutes) in [
-      (-1.0, 60),
-      (101.0, 60),
-      (1.0, -1),
-      (1.0, 1441),
-    ]) {
+  test('eine Häufigkeit knapp über 0 zählt nicht als 0', () {
+    expect(
+      () => EnergyCalculator.calculate(
+        _detailedInput(perWeek: 1e-12, minutes: 60),
+      ),
+      _throwsInvalid(['sessions']),
+    );
+  });
+
+  test('jede Häufigkeit mit zwei Nachkommastellen ist gültig', () {
+    for (var hundredths = 0; hundredths <= 2100; hundredths++) {
+      final derivation = EnergyCalculator.calculate(
+        _detailedInput(perWeek: hundredths / 100, minutes: 60),
+      );
+
       expect(
-        () => EnergyCalculator.calculate(
-          _detailedInput(perWeek: perWeek, minutes: minutes),
-        ),
-        _throwsCode(EnergyCalculationErrors.invalidInput),
-        reason: '$perWeek x $minutes min',
+        derivation.inputs.activity.sessions,
+        hasLength(hundredths == 0 ? 0 : 1),
+        reason: '$hundredths',
       );
     }
+  });
+
+  test('beim Geburtsdatum zählt nur der Kalendertag', () {
+    final born = _validInput(
+      person: _person(
+        birthDate: DateTime(2026, 11, 30, 10),
+        onDate: DateTime(2026, 11, 30),
+      ),
+    );
+
+    // Nicht „in der Zukunft“, erst das Alter schlägt fehl.
+    expect(
+      () => EnergyCalculator.calculate(born),
+      _throwsCode(EnergyCalculationErrors.ageBelow18),
+    );
   });
 
   test('Einheiten ohne Häufigkeit zählen nicht', () {
@@ -194,6 +233,12 @@ Matcher _throwsCode(String code) => throwsA(
   isA<EnergyCalculationException>().having((e) => e.code, 'code', code),
 );
 
+Matcher _throwsInvalid(List<String> fields) => throwsA(
+  isA<EnergyCalculationException>()
+      .having((e) => e.code, 'code', EnergyCalculationErrors.invalidInput)
+      .having((e) => e.fields, 'fields', fields),
+);
+
 EnergyCalculatorInput _input(Map<String, Object?> testCase) {
   final json = testCase['input']! as Map<String, Object?>;
   T? named<T extends Enum>(List<T> values, String key) =>
@@ -243,13 +288,16 @@ EnergyPersonInput _person({
   bool hasBirthDate = true,
   DateTime? birthDate,
   DateTime? onDate,
+  double heightCm = 180,
   double weightKg = 80,
+  double? bodyFat,
 }) => EnergyPersonInput(
   sex: EnergySex.male,
   birthDate: hasBirthDate ? birthDate ?? DateTime(1996, 1, 15) : null,
   onDate: onDate ?? DateTime(2026, 11, 30),
-  heightCm: 180,
+  heightCm: heightCm,
   weightKg: weightKg,
+  bodyFatPercent: bodyFat,
 );
 
 /// Gültige Eingabe im Schnell-Modus.
