@@ -13,7 +13,8 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
     [McpServerTool(Name = "list_training_plans", Title = "Trainingspläne", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The user's training plans in their order: name, notes, archived flag and the entries in order " +
-        "(exercise ID and name, warm-up sets, working sets, superset ID shared by entries trained together, notes).")]
+        "(exercise ID and name, warm-up sets, working sets, superset ID shared by entries trained together, notes, " +
+        "and the entry ID that save_training_plan keeps).")]
     public async Task<TrainingPlansResult> ListTrainingPlans(
         [Description("Include archived plans.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
@@ -75,7 +76,7 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
             data.BodyweightMissing);
     }
 
-    private static TrainingPlanResult Plan(TrainingPlanDetail detail) => new(
+    internal static TrainingPlanResult Plan(TrainingPlanDetail detail) => new(
         detail.Plan.PlanId,
         detail.Plan.Name,
         detail.Plan.Notes,
@@ -87,7 +88,8 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
                 entry.WarmupSets,
                 entry.WorkingSets,
                 entry.SupersetId,
-                entry.Notes))
+                entry.Notes,
+                entry.EntryId))
             .ToList());
 }
 
@@ -106,7 +108,8 @@ public sealed record TrainingPlanEntryResult(
     int WarmupSets,
     int WorkingSets,
     Guid? SupersetId,
-    string? Notes);
+    string? Notes,
+    Guid? EntryId = null);
 
 public sealed record WorkoutSummaryToolResult(
     Guid WorkoutId,

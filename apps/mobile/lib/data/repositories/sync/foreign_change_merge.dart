@@ -19,7 +19,9 @@ const _staleBaseVersion = 'stale_base_version';
 /// zusammengeführten Stand und der gezogenen [version] als Basis alle
 /// Outbox-Zeilen und `stale_base_version`-Konflikte der Ressource („ein
 /// wartender Stand je Ressource“), und die zurückgegebene Hülle trägt den
-/// neuen Serverstand. Läuft in der Transaktion des Pulls.
+/// neuen Serverstand. Entspricht der zusammengeführte Stand schon dem fremden
+/// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
+/// und die Ressource ist synchron. Läuft in der Transaktion des Pulls.
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -84,6 +86,27 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   if (merged == null) return null;
 
   final replaced = [for (final row in rows) row.mutationId];
+  if (matchesForeignState(
+    merged: merged,
+    theirs: snapshot,
+    aggregateType: aggregateType,
+  )) {
+    // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
+    // Serverstand enthält schon alles, es bleibt nichts zu senden.
+    await _dropWaiting(
+      database,
+      accountId,
+      aggregateType,
+      aggregateId,
+      replaced,
+    );
+    return serverEnvelope(
+      aggregateId: local.aggregateId,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+
   final replacementId = newUuidV4();
   await (database.delete(database.localOutbox)..where(
         (t) => t.accountId.equals(accountId) & t.mutationId.isIn(replaced),
@@ -132,6 +155,33 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
     optimisticVersion: local.optimisticVersion + 1,
     syncState: LocalSyncState.pending,
   );
+}
+
+/// Verwirft die wartenden Einträge und Konflikte einer Ressource, deren Stand
+/// der Server schon hat; spätere Einträge warten nicht mehr auf sie.
+Future<void> _dropWaiting(
+  LocalDatabase database,
+  String accountId,
+  String aggregateType,
+  String aggregateId,
+  List<String> replaced,
+) async {
+  await (database.delete(database.localOutbox)..where(
+        (t) => t.accountId.equals(accountId) & t.mutationId.isIn(replaced),
+      ))
+      .go();
+  await (database.delete(database.localConflicts)..where(
+        (t) =>
+            t.aggregateType.equals(aggregateType) &
+            t.aggregateId.equals(aggregateId),
+      ))
+      .go();
+  await (database.update(database.localOutbox)..where(
+        (t) =>
+            t.accountId.equals(accountId) &
+            t.dependsOnMutationId.isIn(replaced),
+      ))
+      .write(const LocalOutboxCompanion(dependsOnMutationId: Value(null)));
 }
 
 /// Wartet als einfache Änderung oder als vom Server wegen veralteter Basis

@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 6];
+    private static readonly int[] ExpectedProtocolWindow = [2, 7];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -124,12 +124,14 @@ public sealed class SyncContractTests
             new[]
             {
                 SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion,
-                SyncProtocol.CategoriesRemovedVersion, SyncProtocol.ForeignMergeVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.CategoriesRemovedVersion, SyncProtocol.ForeignMergeVersion,
+                SyncProtocol.TrainingMergeVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
                 SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree,
-                SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.ProtocolSix, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.ProtocolSix,
+                SyncResourceProtocol.ProtocolSeven, SyncResourceProtocol.CurrentVersion,
             });
     }
 

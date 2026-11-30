@@ -1,3 +1,5 @@
+using Gainer.Core.Insights;
+
 namespace Gainer.Core.Training;
 
 /// <summary>
@@ -83,5 +85,13 @@ public interface IExerciseCatalogQueries
 {
     Task<ExerciseCatalogPage> SearchAsync(
         ExerciseCatalogFilter filter,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Resolves each selector by ID or name against the user's catalog (base and own exercises, archived included) with
+    /// <see cref="ExerciseNameResolver"/>; one lookup per selector, in order.
+    /// </summary>
+    Task<IReadOnlyList<ExerciseLookup>> LookupAsync(
+        IReadOnlyList<ExerciseSelector> selectors,
         CancellationToken cancellationToken = default);
 }

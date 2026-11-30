@@ -1,12 +1,14 @@
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Sync;
+using Gainer.Core.Training;
 
 namespace Gainer.Core.Connectors;
 
 /// <summary>
 /// Writes of a connected assistant. The server becomes a second writer next to the active writing device: every write
 /// runs through the same handlers as a sync push and lands in the change feed without an origin mutation, so the device
-/// pulls it as a foreign change and merges it into its waiting changes (sync protocol 6).
+/// pulls it as a foreign change and merges it into its waiting changes (sync protocol 6, training types from 7).
 /// </summary>
 public interface IConnectorWriter
 {
@@ -17,6 +19,17 @@ public interface IConnectorWriter
     /// </summary>
     /// <exception cref="ConnectorWriteException">The account cannot take a server-side write now.</exception>
     Task<T> WriteAsync<T>(
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Like <see cref="WriteAsync{T}(Func{IConnectorWriteSession, CancellationToken, Task{T}}, CancellationToken)"/>,
+    /// but refuses an active writer below <paramref name="minimumProtocol"/>: an app merges foreign changes of training
+    /// plans, the training schedule, workouts and own exercises only from <see cref="SyncResourceProtocol.ProtocolSeven"/>.
+    /// </summary>
+    /// <exception cref="ConnectorWriteException">The account cannot take a server-side write now.</exception>
+    Task<T> WriteAsync<T>(
+        int minimumProtocol,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken = default);
 }
@@ -83,6 +96,62 @@ public interface IConnectorWriteSession
         BodyGoalPlan plan,
         ActiveBodyGoalExpectation? expectedActiveGoal,
         CancellationToken cancellationToken);
+
+    Task<TrainingPlanSnapshot> CreateTrainingPlanAsync(TrainingPlanValues plan, CancellationToken cancellationToken);
+
+    Task<TrainingPlanSnapshot> UpdateTrainingPlanAsync(
+        long baseVersion,
+        TrainingPlanValues plan,
+        CancellationToken cancellationToken);
+
+    Task<TrainingPlanSnapshot> ArchiveTrainingPlanAsync(Guid planId, long baseVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TrainingPlanSnapshot>> ReorderTrainingPlansAsync(
+        IReadOnlyList<TrainingPlanVersion> plans,
+        CancellationToken cancellationToken);
+
+    Task<TrainingScheduleSnapshot> SaveTrainingScheduleAsync(
+        long baseVersion,
+        TrainingScheduleValues schedule,
+        CancellationToken cancellationToken);
+
+    Task DeleteTrainingScheduleAsync(Guid scheduleId, long baseVersion, CancellationToken cancellationToken);
+
+    /// <summary>Logs a finished workout; an active one (without end) is refused, the phone records those.</summary>
+    Task<WorkoutSnapshot> CreateWorkoutAsync(WorkoutValues workout, CancellationToken cancellationToken);
+
+    /// <summary>Changes a finished workout; the stored and the new state must both be finished.</summary>
+    Task<WorkoutSnapshot> SaveWorkoutAsync(long baseVersion, WorkoutValues workout, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a finished workout; an active one is refused.</summary>
+    Task DeleteWorkoutAsync(Guid workoutId, long baseVersion, CancellationToken cancellationToken);
+
+    Task<CustomExerciseSnapshot> CreateCustomExerciseAsync(
+        Guid exerciseId,
+        CustomExerciseValues values,
+        CancellationToken cancellationToken);
+
+    Task<CustomExerciseSnapshot> UpdateCustomExerciseAsync(
+        Guid exerciseId,
+        long baseVersion,
+        CustomExerciseValues values,
+        CancellationToken cancellationToken);
+
+    Task<CustomExerciseSnapshot> ArchiveCustomExerciseAsync(
+        Guid exerciseId,
+        long baseVersion,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Repoints workouts and plan entries from an own exercise to the target and archives the source; refused while an
+    /// active workout uses the source.
+    /// </summary>
+    Task<MergeExercisesResult> MergeExercisesAsync(
+        Guid sourceExerciseId,
+        long sourceBaseVersion,
+        Guid targetExerciseId,
+        long? targetBaseVersion,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Why a connector write could not run; <see cref="Code"/> is stable, the message is for the assistant.</summary>
@@ -94,11 +163,14 @@ public sealed class ConnectorWriteException(string code, string message) : Excep
     /// <summary>A device handover froze the account's revision.</summary>
     public const string HandoverInProgress = "handover_in_progress";
 
-    /// <summary>The active writer runs an app below sync protocol 6, which cannot merge foreign changes.</summary>
+    /// <summary>The active writer runs an app below the sync protocol that merges the written types.</summary>
     public const string AppUpdateRequired = "app_update_required";
 
     /// <summary>A sync push changed the account at the same time; the write can be retried.</summary>
     public const string ConcurrentChange = "concurrent_change";
+
+    /// <summary>The write would touch a workout the phone is recording right now.</summary>
+    public const string ActiveWorkout = "active_workout";
 
     public string Code { get; } = code;
 }

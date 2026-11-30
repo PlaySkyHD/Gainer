@@ -1,0 +1,382 @@
+using System.ComponentModel;
+using System.Globalization;
+using Gainer.Core.Connectors;
+using Gainer.Core.Insights;
+using Gainer.Core.Security;
+using Gainer.Core.Training;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace Gainer.Api.Mcp;
+
+/// <summary>
+/// Logs, corrects and deletes finished strength workouts for connected assistants with write permission. A workout the
+/// phone is recording (without end) is never touched.
+/// </summary>
+[McpServerToolType]
+public sealed class GainerWorkoutWriteTools(
+    IConnectorWriter writer,
+    IWorkoutHistoryQueries workouts,
+    ITrainingPlanQueries plans,
+    IExerciseCatalogQueries catalog,
+    ConnectorConfirmations confirmations,
+    ConnectorWriteDeduplicator deduplicator,
+    IUserContext userContext,
+    TimeProvider timeProvider)
+{
+    private const string DefaultTitle = "Training";
+    private const string ExerciseSource = "exercise";
+    private const int MaximumMinutes = 600;
+    private const string Recording = "The phone is recording this workout right now; it can be changed once the user " +
+        "has finished it in the Gainer app.";
+
+    private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
+
+    [McpServerTool(Name = "log_workout", Title = "Training eintragen", ReadOnly = false, Destructive = false,
+        Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Adds a finished strength workout of a past local day (today back to 30 days ago) with its " +
+        "exercises and sets, as if it had been recorded in the app; running workouts are recorded on the phone only. " +
+        "Each exercise by ID or name (resolved like get_exercise_context) with its sets in order: type Normal, Warmup or " +
+        "Dropset, weight in kg, repetitions, optional reps in reserve. The workout must be over: startTime plus " +
+        "durationMinutes may not lie in the future. With a plan (planId or planName) the workout counts for that plan " +
+        "in the training rhythm and takes the plan's name and previous-value setting. A repeated identical call within " +
+        "2 minutes returns the first result marked AlreadyDone; pass again=true only when the user really did the same " +
+        "workout twice." + TrainingWrites.WriteHint)]
+    public async Task<WriteResult<WorkoutResult>> LogWorkout(
+        RequestContext<CallToolRequestParams> request,
+        [Description("Local start time (HH:mm, Europe/Berlin).")] string startTime,
+        [Description("The exercises in order (1 to 50), each with its sets.")] IReadOnlyList<WorkoutExerciseInput> exercises,
+        [Description("Local day (YYYY-MM-DD), default today; at most 30 days ago.")] DateOnly? date = null,
+        [Description("Duration in minutes, 1 to 600; default 60.")] int durationMinutes = 60,
+        [Description("Title; default the plan's name or \"Training\".")] string? title = null,
+        [Description("Notes for the workout.")] string? notes = null,
+        [Description("ID of the plan the workout followed.")] Guid? planId = null,
+        [Description("Name of an active plan instead of planId.")] string? planName = null,
+        [Description("True to log the same again although an identical call was saved less than 2 minutes ago.")] bool again = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(exercises);
+        DateOnly day = McpWrites.Day(timeProvider, date);
+        if (durationMinutes is < 1 or > MaximumMinutes)
+        {
+            throw new McpException("durationMinutes must be between 1 and 600.");
+        }
+
+        DateTime started = StartUtc(day, startTime);
+        DateTime ended = started.AddMinutes(durationMinutes);
+        if (ended > timeProvider.GetUtcNow().UtcDateTime)
+        {
+            throw new McpException("The workout must be over: startTime plus durationMinutes lies in the future.");
+        }
+
+        TrainingPlanDetail? plan = planId is null && string.IsNullOrWhiteSpace(planName)
+            ? null
+            : TrainingWrites.Plan(await plans.ListAsync(includeArchived: true, cancellationToken), planId, planName, "plan");
+        if (exercises.Any(exercise => exercise?.WorkoutExerciseId is not null))
+        {
+            throw new McpException("log_workout adds a new workout; WorkoutExerciseId belongs to update_workout.");
+        }
+
+        IReadOnlyList<WorkoutExerciseValues> blocks = await ExercisesAsync(exercises, null, cancellationToken);
+        var values = new WorkoutValues(
+            Guid.NewGuid(),
+            string.IsNullOrWhiteSpace(title) ? plan?.Plan.Name ?? DefaultTitle : title.Trim(),
+            TrainingWrites.Text(notes, null),
+            started,
+            ended,
+            plan?.Plan.PreviousValueSource ?? ExerciseSource,
+            plan?.Plan.PlanId,
+            null,
+            blocks);
+        string arguments = string.Join('|', values.Title, values.Notes, values.StartedAtUtc.ToString("O", CultureInfo.InvariantCulture),
+            durationMinutes, values.SourcePlanId, Describe(values.Exercises, null));
+        return await deduplicator.RunOnceAsync(request.User, "log_workout", arguments, again, () =>
+            TrainingWrites.RunAsync(writer, async (session, token) =>
+            {
+                WorkoutSnapshot saved = await session.CreateWorkoutAsync(values, token);
+                return new WriteResult<WorkoutResult>(WriteStatus.Done,
+                    $"Training „{saved.Title}“ am {McpWrites.Date(day)} um {startTime.Trim()} eingetragen: {Blocks(saved.Exercises)}.",
+                    Result: GainerMcpTools.Workout(saved));
+            }, cancellationToken), cancellationToken);
+    }
+
+    [McpServerTool(Name = "update_workout", Title = "Training korrigieren", ReadOnly = false, Destructive = true,
+        Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Corrects a finished workout (workoutId from list_workouts): title, notes or its exercises and sets. " +
+        "Passing exercises replaces the list in the given order; keep an exercise by its WorkoutExerciseId from " +
+        "get_workout, then omitted fields keep their values, and passed sets replace its sets. A workout the phone is " +
+        "recording cannot be changed." + TrainingWrites.ConfirmHint)]
+    public async Task<WriteResult<WorkoutResult>> UpdateWorkout(
+        RequestContext<CallToolRequestParams> request,
+        [Description("ID of the workout.")] Guid workoutId,
+        [Description("New title.")] string? title = null,
+        [Description("New notes; an empty string clears them.")] string? notes = null,
+        [Description("The exercises in order (1 to 50); replaces all exercises.")] IReadOnlyList<WorkoutExerciseInput>? exercises = null,
+        [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        WorkoutSnapshot current = await FinishedAsync(workoutId, cancellationToken);
+        IReadOnlyList<WorkoutExerciseValues> blocks = exercises is null
+            ? current.Exercises
+            : await ExercisesAsync(exercises, current, cancellationToken);
+        var values = new WorkoutValues(
+            current.WorkoutId,
+            string.IsNullOrWhiteSpace(title) ? current.Title : title.Trim(),
+            TrainingWrites.Text(notes, current.Notes),
+            current.StartedAtUtc,
+            current.EndedAtUtc,
+            current.PreviousValueSource,
+            current.SourcePlanId,
+            current.SourceWorkoutId,
+            blocks);
+        string after = string.Join('|', values.Title, values.Notes, Describe(values.Exercises, current));
+        if (after == string.Join('|', current.Title, current.Notes, Describe(current.Exercises, current)))
+        {
+            return new WriteResult<WorkoutResult>(WriteStatus.Unchanged, "Das Training hatte schon diese Werte.",
+                Result: GainerMcpTools.Workout(current));
+        }
+
+        string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} ändern: {Changes(current, values)}?";
+        if (confirmations.Check<WorkoutResult>(request, UserId(), $"{workoutId}|{current.Version}|{after}", question,
+            confirmationToken) is { } pending)
+        {
+            return pending;
+        }
+
+        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        {
+            await CurrentAsync(workoutId, current.Version, token);
+            WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
+            return new WriteResult<WorkoutResult>(WriteStatus.Done,
+                $"Training „{saved.Title}“ vom {McpWrites.Date(LocalDay(saved))} korrigiert.",
+                Result: GainerMcpTools.Workout(saved));
+        }, cancellationToken);
+    }
+
+    [McpServerTool(Name = "delete_workout", Title = "Training löschen", ReadOnly = false, Destructive = true,
+        Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Deletes a finished workout (workoutId from list_workouts), as in the app's diary. A workout the phone " +
+        "is recording cannot be deleted here." + TrainingWrites.ConfirmHint)]
+    public async Task<WriteResult<WorkoutResult>> DeleteWorkout(
+        RequestContext<CallToolRequestParams> request,
+        [Description("ID of the workout.")] Guid workoutId,
+        [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        WorkoutSnapshot current = await FinishedAsync(workoutId, cancellationToken);
+        int sets = current.Exercises.Sum(exercise => exercise.Sets.Count);
+        string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} " +
+            $"({current.Exercises.Count} Übungen, {sets} Sätze) löschen?";
+        if (confirmations.Check<WorkoutResult>(request, UserId(), $"{workoutId}|{current.Version}", question,
+            confirmationToken) is { } pending)
+        {
+            return pending;
+        }
+
+        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        {
+            await CurrentAsync(workoutId, current.Version, token);
+            await session.DeleteWorkoutAsync(workoutId, current.Version, token);
+            return new WriteResult<WorkoutResult>(WriteStatus.Done,
+                $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} gelöscht.");
+        }, cancellationToken);
+    }
+
+    /// <summary>A finished workout of the user; unknown, foreign and recording ones are tool errors.</summary>
+    private async Task<WorkoutSnapshot> FinishedAsync(Guid workoutId, CancellationToken cancellationToken)
+    {
+        WorkoutSnapshot workout = await workouts.GetAsync(workoutId, cancellationToken)
+            ?? throw new McpException("No workout with this ID.");
+        return workout.EndedAtUtc is null ? throw new McpException(Recording) : workout;
+    }
+
+    /// <summary>The workout inside the write; a version other than the confirmed one needs a new confirmation.</summary>
+    private async Task CurrentAsync(Guid workoutId, long confirmedVersion, CancellationToken cancellationToken)
+    {
+        WorkoutSnapshot? current = await workouts.GetAsync(workoutId, cancellationToken);
+        if (current is null || current.Version != confirmedVersion || current.EndedAtUtc is null)
+        {
+            throw new McpException(TrainingWrites.ChangedSinceConfirmation);
+        }
+    }
+
+    /// <summary>
+    /// The exercises after the call. Kept exercises keep their ID, exercise and sets unless the call changes them; their
+    /// set IDs stay by position, so the phone sees a change only where values changed.
+    /// </summary>
+    private async Task<IReadOnlyList<WorkoutExerciseValues>> ExercisesAsync(
+        IReadOnlyList<WorkoutExerciseInput> inputs,
+        WorkoutSnapshot? current,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, WorkoutExerciseValues> kept = (current?.Exercises ?? []).ToDictionary(item => item.WorkoutExerciseId);
+        (List<ExerciseSelector> selectors, Dictionary<int, int> selectorIndex) = Selectors(inputs, kept);
+        IReadOnlyList<CatalogExerciseInput> resolved =
+            await TrainingWrites.ExercisesAsync(catalog, selectors, "exercises", cancellationToken);
+        var supersets = new SupersetLabels((current?.Exercises ?? []).Select(item => item.SupersetId));
+        var blocks = new List<WorkoutExerciseValues>(inputs.Count);
+        for (int index = 0; index < inputs.Count; index++)
+        {
+            WorkoutExerciseInput input = inputs[index];
+            WorkoutExerciseValues? previous = input.WorkoutExerciseId is { } id ? kept[id] : null;
+            CatalogExerciseInput? exercise = selectorIndex.TryGetValue(index, out int position) ? resolved[position] : null;
+            blocks.Add(new WorkoutExerciseValues(
+                previous?.WorkoutExerciseId ?? Guid.NewGuid(),
+                exercise?.ExerciseId ?? previous!.SourceExerciseId,
+                exercise?.Name ?? previous!.ExerciseNameSnapshot,
+                exercise is null ? previous!.ExerciseTypeSnapshot : ExerciseTypes.ToStorageValue(exercise.ExerciseType),
+                TrainingWrites.Text(input.Notes, previous?.Notes),
+                input.Superset is null ? previous?.SupersetId : supersets.Map(input.Superset),
+                input.Sets is null ? previous!.Sets : Sets(input.Sets, previous?.Sets ?? [], $"exercises[{index}]")));
+        }
+
+        return blocks;
+    }
+
+    /// <summary>Checks the exercise arguments and collects the exercises to look up: new ones and changed ones.</summary>
+    private static (List<ExerciseSelector> Selectors, Dictionary<int, int> Index) Selectors(
+        IReadOnlyList<WorkoutExerciseInput> inputs,
+        Dictionary<Guid, WorkoutExerciseValues> kept)
+    {
+        if (inputs.Count is < 1 or > WorkoutValidation.MaximumExercises)
+        {
+            throw new McpException($"A workout has 1 to {WorkoutValidation.MaximumExercises} exercises.");
+        }
+
+        var seen = new HashSet<Guid>();
+        var selectors = new List<ExerciseSelector>();
+        var index = new Dictionary<int, int>();
+        for (int position = 0; position < inputs.Count; position++)
+        {
+            WorkoutExerciseInput input = inputs[position] ?? throw new McpException($"exercises[{position}] is missing.");
+            if (input.WorkoutExerciseId is { } id && (!kept.ContainsKey(id) || !seen.Add(id)))
+            {
+                throw new McpException(
+                    $"exercises[{position}]: The workout has no exercise with this ID, or it appears twice; get_workout shows them.");
+            }
+
+            if (input.WorkoutExerciseId is null && input.Sets is null)
+            {
+                throw new McpException($"exercises[{position}]: A new exercise needs its sets.");
+            }
+
+            if (input.WorkoutExerciseId is null || input.ExerciseId is not null || input.ExerciseName is not null)
+            {
+                index[position] = selectors.Count;
+                selectors.Add(TrainingWrites.Selector(input.ExerciseId, input.ExerciseName, $"exercises[{position}]"));
+            }
+        }
+
+        return (selectors, index);
+    }
+
+    private static List<WorkoutSetValues> Sets(IReadOnlyList<WorkoutSetInput> sets, IReadOnlyList<WorkoutSetValues> previous, string field)
+    {
+        if (sets.Count is < 1 or > WorkoutValidation.MaximumSetsPerExercise)
+        {
+            throw new McpException($"{field}: An exercise has 1 to {WorkoutValidation.MaximumSetsPerExercise} sets.");
+        }
+
+        var result = new List<WorkoutSetValues>(sets.Count);
+        for (int index = 0; index < sets.Count; index++)
+        {
+            WorkoutSetInput set = sets[index] ?? throw new McpException($"{field}.sets[{index}] is missing.");
+            if (!WorkoutSetTypes.TryParse(set.Type ?? nameof(WorkoutSetType.Normal), out WorkoutSetType type))
+            {
+                throw new McpException($"{field}.sets[{index}]: type must be Normal, Warmup or Dropset.");
+            }
+
+            result.Add(new WorkoutSetValues(
+                index < previous.Count ? previous[index].SetId : Guid.NewGuid(),
+                WorkoutSetTypes.ToStorageValue(type),
+                set.WeightKg,
+                set.Repetitions,
+                set.Rir,
+                string.IsNullOrWhiteSpace(set.Notes) ? null : set.Notes.Trim()));
+        }
+
+        return result;
+    }
+
+    /// <summary>The start in UTC of a local Berlin time; a time skipped by the clock change is an error.</summary>
+    private static DateTime StartUtc(DateOnly day, string startTime)
+    {
+        if (!TimeOnly.TryParseExact(startTime?.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                out TimeOnly time))
+        {
+            throw new McpException("startTime must be a local time like 18:30.");
+        }
+
+        DateTime local = day.ToDateTime(time, DateTimeKind.Unspecified);
+        TimeZoneInfo zone = McpDates.TimeZone;
+        if (zone.IsInvalidTime(local))
+        {
+            throw new McpException("This time does not exist on that day because the clocks moved forward.");
+        }
+
+        // When the clocks go back, the earlier of both times is meant.
+        TimeSpan offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    /// Everything of the exercises that is saved, with generated IDs as tokens: the binding of a confirmation, the
+    /// unchanged check and the key against double logging.
+    /// </summary>
+    private static string Describe(IReadOnlyList<WorkoutExerciseValues> exercises, WorkoutSnapshot? stored)
+    {
+        var ids = new StableIds((stored?.Exercises ?? []).SelectMany(exercise =>
+            exercise.Sets.Select(set => set.SetId).Append(exercise.WorkoutExerciseId).Append(exercise.SupersetId ?? Guid.Empty)));
+        return string.Join(';', exercises.Select(exercise => string.Join(',',
+            ids.Of(exercise.WorkoutExerciseId), exercise.SourceExerciseId, exercise.ExerciseNameSnapshot,
+            exercise.ExerciseTypeSnapshot, exercise.Notes?.Trim(), ids.Of(exercise.SupersetId),
+            string.Join('/', exercise.Sets.Select(set => string.Join(' ', ids.Of(set.SetId),
+                WorkoutSetTypes.ToStorageValue(WorkoutSetTypes.ParseOrNormal(set.SetType)), TrainingWrites.Invariant(set.WeightKg),
+                set.Repetitions, TrainingWrites.Invariant(set.Rir), set.Notes?.Trim()))))));
+    }
+
+    /// <summary>What a correction changes, in German, for the confirmation question.</summary>
+    private static string Changes(WorkoutSnapshot current, WorkoutValues values)
+    {
+        var changes = new List<string>();
+        if (values.Title != current.Title) changes.Add($"Titel „{values.Title}“");
+        if (values.Notes != current.Notes) changes.Add(values.Notes is null ? "Notizen entfernen" : "Notizen ändern");
+        Dictionary<Guid, WorkoutExerciseValues> before = current.Exercises.ToDictionary(item => item.WorkoutExerciseId);
+        foreach (WorkoutExerciseValues exercise in values.Exercises)
+        {
+            if (!before.TryGetValue(exercise.WorkoutExerciseId, out WorkoutExerciseValues? old) ||
+                Describe([exercise], current) != Describe([old], current))
+            {
+                changes.Add($"{exercise.ExerciseNameSnapshot}: {SetsText(exercise.Sets)}");
+            }
+        }
+
+        HashSet<Guid> remaining = values.Exercises.Select(item => item.WorkoutExerciseId).ToHashSet();
+        changes.AddRange(current.Exercises.Where(item => !remaining.Contains(item.WorkoutExerciseId))
+            .Select(item => $"{item.ExerciseNameSnapshot} entfernen"));
+        if (changes.Count == 0) changes.Add("Reihenfolge der Übungen");
+        return string.Join("; ", changes);
+    }
+
+    private static string Blocks(IReadOnlyList<WorkoutExerciseValues> exercises) =>
+        string.Join(", ", exercises.Select(exercise => $"{exercise.ExerciseNameSnapshot} ({SetsText(exercise.Sets)})"));
+
+    /// <summary>Sets as the app writes them, e.g. „Aufwärmen 40 kg × 10, 80 kg × 8“.</summary>
+    private static string SetsText(IReadOnlyList<WorkoutSetValues> sets) => string.Join(", ", sets.Select(set =>
+    {
+        string weight = set.WeightKg is { } kg ? $"{McpWrites.Number(kg)} kg " : string.Empty;
+        string repetitions = set.Repetitions is { } count ? $"× {count}" : "ohne Wiederholungen";
+        string type = WorkoutSetTypes.ParseOrNormal(set.SetType) switch
+        {
+            WorkoutSetType.Warmup => "Aufwärmen ",
+            WorkoutSetType.Dropset => "Dropsatz ",
+            _ => string.Empty,
+        };
+        return $"{type}{weight}{repetitions}";
+    }));
+
+    private static DateOnly LocalDay(WorkoutSnapshot workout) => LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+
+    private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
+}
