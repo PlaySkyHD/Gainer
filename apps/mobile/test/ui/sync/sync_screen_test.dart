@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
@@ -12,11 +13,14 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
+import '../../support/platform_feedback.dart';
+
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
     tester,
   ) async {
     String? clipboardText;
+    final haptics = <Object?>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -25,6 +29,7 @@ void main() {
         return null;
       }
       if (call.method == 'Clipboard.getData') return {'text': clipboardText};
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
       return null;
     });
     addTearDown(
@@ -67,6 +72,8 @@ void main() {
     await tester.tap(find.text('Schließen'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Übergabedaten kopieren'));
+    tester.takeAnnouncements();
+    haptics.clear();
     await tester.tap(find.text('Übergabedaten kopieren'));
     await tester.pumpAndSettle();
     expect(
@@ -77,10 +84,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(clipboardText, contains('gainer-sync-handover'));
     expect(find.text('Kopiert'), findsOneWidget);
-    expect(
-      tester.takeAnnouncements().map((a) => a.message),
-      contains('Kopiert'),
-    );
+    // Nur einmal Rückmeldung: die Statusmeldung danach bleibt still.
+    expect(tester.takeAnnouncements().map((a) => a.message), ['Kopiert']);
+    expect(haptics, hasLength(1));
     await tester.pump(gainerConfirmationDuration);
     await tester.pumpAndSettle();
     expect(find.text('Kopiert'), findsNothing);
@@ -827,6 +833,119 @@ void main() {
     },
   );
 
+  testWidgets('a new error far below is scrolled into view and announced', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final feedback = HapticRecorder(tester);
+    final sync = _SyncActions();
+    await tester.pumpWidget(_app(sync));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
+    tester.testTextInput.hide();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+
+    final message = find.textContaining('Übergabepaket ungültig');
+    expect(message, findsOneWidget);
+    final top = tester.getTopLeft(message).dy;
+    expect(top, inInclusiveRange(0, 844));
+    final announcement = tester.takeAnnouncements().single;
+    expect(announcement.message, startsWith('Übergabepaket ungültig'));
+    expect(announcement.assertiveness, Assertiveness.assertive);
+    expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
+  });
+
+  testWidgets('the same error after a second try is reported again', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final feedback = HapticRecorder(tester);
+    await tester.pumpWidget(_app(_SyncActions()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
+    tester.testTextInput.hide();
+    await tester.pump();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Übergabedaten einfügen'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.takeAnnouncements(), hasLength(2));
+    expect(feedback.haptics, [
+      'HapticFeedbackType.errorNotification',
+      'HapticFeedbackType.errorNotification',
+    ]);
+  });
+
+  testWidgets('valid handover data keeps the details and confirm in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final expiry = DateTime.now().toUtc().add(const Duration(hours: 1));
+    await tester.pumpWidget(_app(_SyncActions()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(CupertinoTextField).at(0),
+      '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
+    );
+    tester.testTextInput.hide();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final before = page.position.pixels;
+    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.pumpAndSettle();
+
+    // Kein Sprung nach oben zur Statusmeldung; sie wird nur angesagt.
+    expect(page.position.pixels, before);
+    expect(
+      tester.takeAnnouncements().single.message,
+      startsWith('Übergabedaten sind gültig'),
+    );
+  });
+
+  testWidgets('a failed first load is silent, a failed refresh is not', (
+    tester,
+  ) async {
+    final feedback = HapticRecorder(tester);
+    final sync = _SyncActions()..failReads = 1;
+    await tester.pumpWidget(_app(sync));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Sync-Status kann gerade nicht geladen werden.'),
+      findsOneWidget,
+    );
+    expect(feedback.haptics, isEmpty);
+    expect(tester.takeAnnouncements(), hasLength(1));
+
+    sync.failReads = 1;
+    await tester.tap(find.text('Status aktualisieren'));
+    await tester.pumpAndSettle();
+
+    expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
+    expect(tester.takeAnnouncements(), hasLength(1));
+  });
+
   testWidgets('forcing one conflict asks first, then forces and syncs', (
     tester,
   ) async {
@@ -891,7 +1010,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Alle auswählen'), findsNothing);
 
-    await tester.tap(find.text('Auswählen'));
+    await tester.tap(find.byKey(const ValueKey('sync-select-start')));
     await tester.pumpAndSettle();
     expect(find.text('0 von 3 ausgewählt'), findsOneWidget);
     await tester.tap(find.text('Alle auswählen'));
@@ -911,6 +1030,13 @@ void main() {
     await tester.tap(find.text('Übung · Rudern'));
     await tester.pumpAndSettle();
     expect(find.text('2 von 3 ausgewählt'), findsOneWidget);
+    // VoiceOver hört den Zustand, nicht nur ein Symbol.
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('sync-conflict-c-workout')),
+      ),
+      isSemantics(isSelected: true, isButton: true),
+    );
     await tester.tap(find.byKey(const ValueKey('sync-force-selected')));
     await tester.pumpAndSettle();
     expect(
@@ -922,7 +1048,7 @@ void main() {
 
     expect(sync.forcedConflictIds, ['c-exercise', 'c-workout']);
     expect(sync.synchronizeCalls, 1);
-    expect(find.text('Auswählen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync-select-start')), findsOneWidget);
   });
 
   testWidgets('selection accepts the server state only where a copy exists', (
@@ -944,7 +1070,7 @@ void main() {
     await tester.pumpWidget(_app(sync));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Auswählen'));
+    await tester.tap(find.byKey(const ValueKey('sync-select-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Alle auswählen'));
     await tester.pumpAndSettle();
@@ -955,7 +1081,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sync.acceptedConflictIds, ['c-a']);
-    expect(find.text('Auswählen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync-select-start')), findsOneWidget);
     expect(find.text('Training · B'), findsOneWidget);
     expect(find.text('Training · A'), findsNothing);
   });
@@ -1026,9 +1152,16 @@ class _SyncActions implements MobileSyncActions {
   bool recoveryBecomesWriter = false;
   final retriedConflictIds = <String>[];
 
+  /// So viele folgende Lesezugriffe schlagen fehl.
+  int failReads = 0;
+
   @override
   Future<PendingHandoverRecord?> readPendingHandover() async {
     pendingReads++;
+    if (failReads > 0) {
+      failReads--;
+      throw StateError('read failed');
+    }
     return pending;
   }
 

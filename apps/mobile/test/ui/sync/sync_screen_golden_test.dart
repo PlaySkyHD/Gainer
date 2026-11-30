@@ -45,7 +45,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           if (selecting) {
-            await tester.tap(find.text('Auswählen'));
+            await tester.tap(find.byKey(const ValueKey('sync-select-start')));
             await tester.pumpAndSettle();
             await tester.tap(find.text('Training · Push · 17.10.2026'));
             await tester.pumpAndSettle();
