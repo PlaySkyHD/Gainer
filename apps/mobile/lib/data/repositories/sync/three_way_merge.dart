@@ -317,24 +317,28 @@ List<Object?> _mergeKeyed(
     );
     if (!identical(value, _absent)) kept[id] = value;
   }
-  // Reihenfolge des eigenen Stands; neue fremde Elemente hinter ihren
-  // Vorgänger im fremden Stand, sonst ans Ende.
+  final order = _mergedOrder(oursById.keys, theirsById.keys.toList(), kept);
+  return [for (final id in order) kept[id]];
+}
+
+/// Reihenfolge des eigenen Stands; neue fremde Elemente stehen hinter ihrem
+/// Vorgänger im fremden Stand, sonst am Ende.
+List<String> _mergedOrder(
+  Iterable<String> oursIds,
+  List<String> theirsIds,
+  Map<String, Object?> kept,
+) {
   final order = <String>[
-    for (final id in oursById.keys)
+    for (final id in oursIds)
       if (kept.containsKey(id)) id,
   ];
-  final theirsIds = theirsById.keys.toList();
   for (var index = 0; index < theirsIds.length; index++) {
     final id = theirsIds[index];
     if (!kept.containsKey(id) || order.contains(id)) continue;
     final predecessor = index == 0 ? -1 : order.indexOf(theirsIds[index - 1]);
-    if (predecessor == -1) {
-      order.add(id);
-    } else {
-      order.insert(predecessor + 1, id);
-    }
+    order.insert(predecessor == -1 ? order.length : predecessor + 1, id);
   }
-  return [for (final id in order) kept[id]];
+  return order;
 }
 
 /// Elemente nach ID in Listenreihenfolge. Fehlt eine ID oder ist sie doppelt,

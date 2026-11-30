@@ -29,6 +29,9 @@ public sealed partial class ConnectorFlowTests
     ];
 
     private static readonly string[] AppendingTools = ["log_food", "apply_day_template"];
+    private static readonly decimal[] ScaledMealGrams = [75m, 300m];
+    private static readonly string[] PhoneAndAssistantEntries = ["Banane", "Skyr"];
+    private static readonly string[] MergedEntries = ["Apfel", "Banane", "Skyr"];
 
     private static readonly JsonSerializerOptions SyncJson = new(JsonSerializerDefaults.Web);
 
@@ -103,7 +106,7 @@ public sealed partial class ConnectorFlowTests
                     || entry.GetProperty("product").GetString() == "Milch")
                 .Select(entry => entry.GetProperty("grams").GetDecimal())
                 .ToArray();
-            Assert.AreSequenceEqual(new[] { 75m, 300m }, grams);
+            Assert.AreSequenceEqual(ScaledMealGrams, grams);
         }
 
         CallToolResult foreign = await CallAsync(mcp, "log_food", new()
@@ -160,11 +163,11 @@ public sealed partial class ConnectorFlowTests
         }
 
         NutritionDaySnapshot today = await DayAsync(owner, Today);
-        Assert.AreEqual(1, today.Entries.Count(entry => entry.ProductName == "Linsensuppe"));
+        _ = Assert.ContainsSingle(entry => entry.ProductName == "Linsensuppe", today.Entries);
         Assert.AreEqual(FoodSources.AssistantProvider, today.Entries.Single(entry => entry.ProductName == "Linsensuppe").Source?.Provider);
 
         // Every write reached the change feed as a server-side batch; the other user has none.
-        Assert.IsTrue(await ServerBatchesAsync(owner) >= 3);
+        Assert.IsGreaterThanOrEqualTo(3, await ServerBatchesAsync(owner));
         Assert.AreEqual(0, await ServerBatchesAsync(other));
         Assert.IsNull(await DayOrNullAsync(other, Today));
 
@@ -210,7 +213,7 @@ public sealed partial class ConnectorFlowTests
         }
 
         (await WriteAsync(mcp, "apply_day_template", new() { ["templateId"] = templateId, ["date"] = Iso(Today.AddDays(1)) })).Dispose();
-        Assert.AreEqual(today.Entries.Count - 1, (await DayAsync(owner, Today.AddDays(1))).Entries.Count);
+        Assert.HasCount(today.Entries.Count - 1, (await DayAsync(owner, Today.AddDays(1))).Entries);
         await ConfirmAndWriteAsync(mcp, "save_day_template", new() { ["templateId"] = templateId, ["name"] = "Mein Ruhetag", ["dayKind"] = "Rest" });
         await ConfirmAndWriteAsync(mcp, "delete_day_template", new() { ["templateId"] = templateId });
         Assert.AreEqual(0, await CountAsync<NutritionDayTemplate>(owner));
@@ -415,14 +418,16 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual("stale_base_version", foreign.Code);
         Assert.IsNull(foreign.ServerVersion);
         NutritionDaySnapshot stored = await DayAsync(owner, Today);
-        CollectionAssert.AreEquivalent(new[] { "Banane", "Skyr" }, stored.Entries.Select(entry => entry.ProductName).ToArray());
+        Assert.AreSequenceEqual(
+            PhoneAndAssistantEntries,
+            stored.Entries.Select(entry => entry.ProductName).Order(StringComparer.Ordinal).ToArray());
 
         // After pulling and merging, the phone sends its entries and the assistant's on version 2.
         NutritionEntrySnapshot skyr = stored.Entries.Single(entry => entry.ProductName == "Skyr");
         await ProcessAsync(owner, DayCommand(dayId, 2, phone, 4, banana, apple, (skyr.EntryId, "Skyr", 200m)));
-        CollectionAssert.AreEquivalent(
-            new[] { "Banane", "Apfel", "Skyr" },
-            (await DayAsync(owner, Today)).Entries.Select(entry => entry.ProductName).ToArray());
+        Assert.AreSequenceEqual(
+            MergedEntries,
+            (await DayAsync(owner, Today)).Entries.Select(entry => entry.ProductName).Order(StringComparer.Ordinal).ToArray());
     }
 
     [TestMethod]
