@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme.dart';
+import 'gainer_haptics.dart';
 import 'gainer_stacked_dialog.dart';
 
 /// Fragt mit einem gestapelten Dialog nach, ob gelöscht werden soll.
@@ -23,6 +27,8 @@ Future<bool> confirmGainerDelete(
 }
 
 /// Listenzeile, die sich nach links wischen und nach Bestätigung löschen lässt.
+/// VoiceOver erreicht dasselbe über die Aktion [label] („Löschen“), weil
+/// Wischen mit VoiceOver nicht geht. Bestätigtes Löschen gibt Lösch-Haptik.
 class GainerSwipeToDelete extends StatelessWidget {
   const GainerSwipeToDelete({
     required this.dismissKey,
@@ -39,15 +45,27 @@ class GainerSwipeToDelete extends StatelessWidget {
   final Future<bool> Function() confirm;
   final VoidCallback onDeleted;
   final Widget child;
+
+  /// Text hinter der Zeile und Name der VoiceOver-Aktion, etwa „Entfernen“.
   final String label;
+
+  Future<bool> _confirm() async {
+    final confirmed = await confirm();
+    if (confirmed) unawaited(GainerHaptics.delete());
+    return confirmed;
+  }
+
+  Future<void> _deleteViaSemantics() async {
+    if (await _confirm()) onDeleted();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Dismissible(
+    final dismissible = Dismissible(
       key: dismissKey,
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => confirm(),
+      confirmDismiss: (_) => _confirm(),
       onDismissed: (_) => onDeleted(),
       background: Container(
         alignment: Alignment.centerRight,
@@ -62,6 +80,13 @@ class GainerSwipeToDelete extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+    return Semantics(
+      container: true,
+      customSemanticsActions: {
+        CustomSemanticsAction(label: label): _deleteViaSemantics,
+      },
+      child: dismissible,
     );
   }
 }

@@ -212,18 +212,10 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
             ),
             children: [
               if (_saveError case final message?)
-                Padding(
+                GainerErrorText(
+                  message,
+                  key: const ValueKey('nutrition-targets-save-error'),
                   padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      message,
-                      key: const ValueKey('nutrition-targets-save-error'),
-                      style: GainerTypography.body.copyWith(
-                        color: colors.destructive,
-                      ),
-                    ),
-                  ),
                 ),
               ..._targetGroup(
                 title: _restEnabled ? 'Trainingstag' : 'Ziel pro Tag',
@@ -266,9 +258,7 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
               ],
               const SizedBox(height: GainerSpacing.l),
               GainerGroupedSection(
-                footer: _fiberValid
-                    ? 'Mindestens pro Tag, für Trainings- und Ruhetage. Die DGE empfiehlt mindestens 30 g.'
-                    : 'Das Ballaststoffziel muss zwischen 0 und 100 g liegen.',
+                footer: 'Mindestens pro Tag, für Trainings- und Ruhetage. Die DGE empfiehlt mindestens 30 g.',
                 children: [
                   GainerTextFieldRow(
                     label: 'Ballaststoffe mindestens',
@@ -277,14 +267,14 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                     keyboardType: _decimalKeyboard,
                     fieldKey: const ValueKey('nutrition-target-fiber'),
                     onChanged: (_) => setState(() {}),
+                    // Rot am Feld statt im grauen Footer.
+                    errorText: _fiberValid ? null : 'Das Ballaststoffziel muss zwischen 0 und 100 g liegen.',
                   ),
                 ],
               ),
               const SizedBox(height: GainerSpacing.l),
               GainerGroupedSection(
-                footer: _saltValid
-                    ? 'Obergrenze pro Tag, für Trainings- und Ruhetage. Die DGE empfiehlt höchstens 6 g.'
-                    : 'Die Salzgrenze muss zwischen 0 und 100 g liegen.',
+                footer: 'Obergrenze pro Tag, für Trainings- und Ruhetage. Die DGE empfiehlt höchstens 6 g.',
                 children: [
                   GainerTextFieldRow(
                     label: 'Salz höchstens',
@@ -293,6 +283,9 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                     keyboardType: _decimalKeyboard,
                     fieldKey: const ValueKey('nutrition-target-salt'),
                     onChanged: (_) => setState(() {}),
+                    errorText: _saltValid
+                        ? null
+                        : 'Die Salzgrenze muss zwischen 0 und 100 g liegen.',
                   ),
                 ],
               ),

@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -435,7 +436,10 @@ void main() {
     () async {
       health.samples = [sample('health-pending-query')];
       health.readBarrier = Completer<void>();
-      final model = HealthReviewViewModel(coordinator());
+      final model = HealthReviewViewModel(
+        coordinator(),
+        trainingPreferences: TrainingPreferences(store: store),
+      );
       var disposed = false;
       var notificationsAfterDispose = 0;
       model.addListener(() {

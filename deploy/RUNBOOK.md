@@ -107,18 +107,9 @@ Provision the initial operator once with the API image's `--provision-account-op
 
 The operator can correct the primary and secondary muscles of their own custom exercises without database access. Never use a raw SQL `UPDATE`: it bypasses the sync change feed, so devices never receive the change and can overwrite it. The API image's `--apply-exercise-muscles` command updates each exercise through the regular custom-exercise update, raises its version and writes one change-feed batch.
 
-Scope (documented exception in `.agents/instructions/security.instructions.md`): only the operator's own account (Identity role `AccountOperator`), only the muscle assignment of its own exercises, only through the manual workflow. Any other account is rejected.
+Scope (documented exception in `.agents/instructions/security.instructions.md`): only the operator's own account (Identity role `AccountOperator`), only the muscle assignment of its own exercises. Any other account is rejected.
 
-1. Store the payload as the repository secret `EXERCISE_MUSCLE_FIX` (single-line JSON, at most 64 KiB and 100 changes):
-   `{"email":"<operator email>","changes":[{"name":"Latzug","primary":["lats"],"secondary":["biceps","forearms"]}]}`.
-   Names match the account's own, non-archived exercises exactly after trimming, ignoring case. Both lists are required and replace the stored ones; use `[]` for none. Keys are those of `MuscleKeys` (at most 3 primary, 6 secondary, no repetition). Unknown fields are rejected.
-2. Run the workflow "Admin correct exercise muscles" on `main` without `apply`. The dry run takes the full apply path (update check, sync-state lock, handover check, change-feed batch) and rolls back. The log lists every change by its 1-based position in `changes` as `matched` (old -> new keys), `unchanged`, `unmatched`, `ambiguous`, `invalid` or `rejected` (the regular update refused it, for example because of an archived category). The workflow logs are public: the output contains neither the email nor exercise names, and the workflow also masks both.
-3. Run it again with `apply`. Invalid, ambiguous, rejected or unmatched entries fail the run and nothing is written; otherwise all changes commit in one transaction. Let all devices sync first; a pending local edit of the same exercise becomes a conflict.
-4. Delete the secret afterwards.
-
-A failed run prints one `Not applied:` line with a hint and exits with 1: a pending device handover, an account without sync state (no device registered), a concurrent change (run again) or a database rejection. The workflow refuses to start while a deployment is queued or running and uses its own concurrency group.
-
-The workflow runs `docker compose --project-name gainer --env-file /etc/gainer/deployment.env --file /srv/gainer/current/deploy/compose.yaml exec -T -e Logging__LogLevel__Default=Warning api dotnet Gainer.Api.dll --apply-exercise-muscles` over SSH and sends the payload on standard input. The command also reads a non-blank `GAINER_EXERCISE_MUSCLE_FIX`.
+The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command still exists in the API image and reads its payload from standard input or `GAINER_EXERCISE_MUSCLE_FIX`. Run it only manually on the server, never while a deployment is queued or running, and only after all devices have synced: a pending local edit of the same exercise becomes a conflict. Delete any leftover repository secret `EXERCISE_MUSCLE_FIX` (it holds an email address and exercise names). An automated path needs a decision and its own documentation here.
 
 ## Backup and isolated restore
 

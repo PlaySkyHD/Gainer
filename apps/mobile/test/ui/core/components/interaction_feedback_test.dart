@@ -1,0 +1,838 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+
+import 'component_harness.dart';
+
+/// Zeichnet Zwischenablage und Haptik auf; `failCopy` lässt das Kopieren
+/// scheitern wie auf einer Plattform, die die Zwischenablage verweigert.
+class _Platform {
+  _Platform(WidgetTester tester, {this.failCopy = false}) {
+    const codec = JSONMethodCodec();
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      SystemChannels.platform.name,
+      (message) async {
+        final call = codec.decodeMethodCall(message);
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments as String);
+        }
+        if (call.method == 'Clipboard.setData') {
+          if (failCopy) return codec.encodeErrorEnvelope(code: 'clipboard');
+          clipboard = (call.arguments as Map)['text'] as String?;
+        }
+        return codec.encodeSuccessEnvelope(null);
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        SystemChannels.platform.name,
+        null,
+      ),
+    );
+  }
+
+  final bool failCopy;
+  final haptics = <String>[];
+  String? clipboard;
+}
+
+Widget _reducedMotion(Widget child) => Builder(
+  builder: (context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: true),
+    child: child,
+  ),
+);
+
+/// Deckkraft der Hervorhebung unter der ersten tippbaren Fläche.
+double _highlightAlpha(WidgetTester tester) {
+  final box = tester.widget<DecoratedBox>(
+    find
+        .descendant(
+          of: find.byType(GainerPressable),
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+  );
+  final color = (box.decoration as BoxDecoration).color;
+  return color?.a ?? 0;
+}
+
+double _opacityIn(WidgetTester tester, Finder of) {
+  final opacities = tester.widgetList<Opacity>(
+    find.descendant(of: of, matching: find.byType(Opacity)),
+  );
+  return opacities.isEmpty ? 1 : opacities.first.opacity;
+}
+
+void main() {
+  group('Druck-Feedback', () {
+    testWidgets('Listenzeile hebt sich beim Aufsetzen hervor, nicht erst beim '
+        'Loslassen, und blendet danach aus', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(title: 'Wasserziel', onTap: () => taps++),
+        ),
+      );
+      expect(_highlightAlpha(tester), 0);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Wasserziel')),
+      );
+      await tester.pump(kPressTimeout);
+      expect(_highlightAlpha(tester), 1);
+      expect(taps, 0);
+
+      await gesture.up();
+      await tester.pump();
+      expect(taps, 1);
+      await tester.pump(GainerPressFeedback.release ~/ 2);
+      expect(_highlightAlpha(tester), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(_highlightAlpha(tester), 0);
+    });
+
+    testWidgets('Wegziehen nimmt die Hervorhebung ohne Aktion zurück', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(title: 'Wasserziel', onTap: () => taps++),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Wasserziel')),
+      );
+      await tester.pump(kPressTimeout);
+      expect(_highlightAlpha(tester), 1);
+      await gesture.moveBy(const Offset(0, 80));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(taps, 0);
+      expect(_highlightAlpha(tester), 0);
+    });
+
+    testWidgets('Pillen-Button wird beim Aufsetzen blasser', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPillButton(label: 'Speichern', onPressed: () {}),
+          ),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Speichern')),
+      );
+      await tester.pump(kPressTimeout);
+      await tester.pump(const Duration(milliseconds: 150));
+      final fade = tester.widget<FadeTransition>(
+        find
+            .descendant(
+              of: find.byType(CupertinoButton),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(
+        fade.opacity.value,
+        closeTo(GainerPressFeedback.pressedOpacity, .01),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Kachel gibt nach, bei reduzierter Bewegung nur Abblenden', (
+      tester,
+    ) async {
+      Future<void> pressTile({required bool reduced}) async {
+        final tile = GainerPressable(
+          effect: GainerPressEffect.scale,
+          onTap: () {},
+          child: const SizedBox(width: 120, height: 80, child: Text('Kachel')),
+        );
+        await tester.pumpWidget(
+          componentHarness(
+            child: Center(child: reduced ? _reducedMotion(tile) : tile),
+          ),
+        );
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Kachel')),
+        );
+        await tester.pump(kPressTimeout);
+        await tester.pumpAndSettle();
+        if (reduced) {
+          expect(
+            find.descendant(
+              of: find.byType(GainerPressable),
+              matching: find.byType(Transform),
+            ),
+            findsNothing,
+          );
+          expect(
+            _opacityIn(tester, find.byType(GainerPressable)),
+            GainerPressFeedback.pressedOpacity,
+          );
+        } else {
+          final transform = tester.widget<Transform>(
+            find.descendant(
+              of: find.byType(GainerPressable),
+              matching: find.byType(Transform),
+            ),
+          );
+          expect(
+            transform.transform.entry(0, 0),
+            closeTo(GainerPressFeedback.pressedScale, .001),
+          );
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await pressTile(reduced: false);
+      await pressTile(reduced: true);
+    });
+
+    testWidgets('Tab wird beim Aufsetzen blasser', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GainerFloatingTabBar(
+              items: const [
+                GainerTabItem(label: 'Training', icon: CupertinoIcons.flame),
+                GainerTabItem(label: 'Ernährung', icon: CupertinoIcons.cart),
+              ],
+              currentIndex: 0,
+              onTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('Ernährung')),
+        isSemantics(label: 'Ernährung', tooltip: 'Ernährung', isButton: true),
+      );
+      semantics.dispose();
+      final tab = find.ancestor(
+        of: find.text('Ernährung'),
+        matching: find.byType(GainerPressable),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(tab));
+      await tester.pump(kPressTimeout);
+      expect(_opacityIn(tester, tab), GainerPressFeedback.pressedOpacity);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_opacityIn(tester, tab), 1);
+    });
+
+    testWidgets('Zeile im Aktions-Sheet hebt sich beim Aufsetzen hervor', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerActionSheet<String>(
+            title: 'Eintrag',
+            groups: [
+              [
+                GainerSheetAction(
+                  label: 'Verschieben',
+                  icon: CupertinoIcons.arrow_up_arrow_down,
+                  value: 'move',
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Verschieben')),
+      );
+      await tester.pump(kPressTimeout);
+      expect(_highlightAlpha(tester), 1);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('GainerPressable', () {
+    testWidgets('ist ein benannter Button mit Optionen-Aktion und 44 pt', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final platform = _Platform(tester);
+      var taps = 0;
+      var longPresses = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPressable(
+              semanticLabel: 'Satz 1',
+              onTap: () => taps++,
+              onLongPress: () => longPresses++,
+              child: const Text('1'),
+            ),
+          ),
+        ),
+      );
+
+      final size = tester.getSize(find.byType(GainerPressable));
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
+
+      final node = tester.getSemantics(find.byType(GainerPressable));
+      expect(
+        node,
+        matchesSemantics(
+          label: 'Satz 1',
+          isButton: true,
+          hasTapAction: true,
+          customActions: const [CustomSemanticsAction(label: 'Optionen')],
+        ),
+      );
+
+      final id = CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: 'Optionen'),
+      );
+      node.owner!.performAction(node.id, SemanticsAction.customAction, id);
+      await tester.pump();
+      expect(longPresses, 1);
+      expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
+
+      await tester.longPress(find.byType(GainerPressable));
+      await tester.pumpAndSettle();
+      expect(longPresses, 2);
+      expect(taps, 0);
+      semantics.dispose();
+    });
+  });
+
+  group('GainerListRow', () {
+    testWidgets('deaktiviert: blass, nicht tippbar, für VoiceOver gedimmt', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Jetzt synchronisieren',
+            leadingIcon: CupertinoIcons.arrow_2_circlepath,
+            enabled: false,
+            onTap: () => taps++,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Jetzt synchronisieren'));
+      await tester.pump();
+      expect(taps, 0);
+      expect(find.byType(GainerPressable), findsNothing);
+      final title = tester.widget<Text>(find.text('Jetzt synchronisieren'));
+      expect(title.style?.color, GainerColors.light.placeholderText);
+      expect(
+        tester.getSemantics(find.byType(GainerListRow)),
+        matchesSemantics(
+          label: 'Jetzt synchronisieren',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('destruktiv: Titel und Icon rot', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Abmelden',
+            leadingIcon: CupertinoIcons.square_arrow_right,
+            isDestructive: true,
+            onTap: () {},
+          ),
+        ),
+      );
+      expect(
+        tester.widget<Text>(find.text('Abmelden')).style?.color,
+        GainerColors.light.destructive,
+      );
+      expect(
+        tester
+            .widget<Icon>(find.byIcon(CupertinoIcons.square_arrow_right))
+            .color,
+        GainerColors.light.destructive,
+      );
+    });
+
+    testWidgets('Auswahlzeile zeigt Haken und meldet „ausgewählt“', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: Column(
+            children: [
+              GainerListRow(title: 'Kilogramm', selected: true, onTap: () {}),
+              GainerListRow(title: 'Pfund', selected: false, onTap: () {}),
+            ],
+          ),
+        ),
+      );
+      expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Kilogramm')),
+        matchesSemantics(
+          label: 'Kilogramm',
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Pfund')),
+        matchesSemantics(
+          label: 'Pfund',
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('Zeile mit eigener Aktion und Bedienelement bleibt getrennt', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Montag',
+            onTap: () {},
+            trailing: CupertinoButton(
+              onPressed: () {},
+              child: const Icon(
+                CupertinoIcons.bars,
+                semanticLabel: 'Verschieben',
+              ),
+            ),
+          ),
+        ),
+      );
+      final row = tester.getSemantics(find.text('Montag'));
+      final handle = tester.getSemantics(find.bySemanticsLabel('Verschieben'));
+      expect(row.id, isNot(handle.id));
+      expect(row.label, 'Montag');
+      expect(handle.label, 'Verschieben');
+      semantics.dispose();
+    });
+
+    testWidgets('deaktivierte Infozeile ohne Aktion ist kein Button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerListRow(title: 'Letzter Sync', enabled: false),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(GainerListRow)),
+        matchesSemantics(
+          label: 'Letzter Sync',
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('Karte schneidet nur mit tippbaren Zeilen zu', (tester) async {
+      Finder clipIn(String title) =>
+          find.ancestor(of: find.text(title), matching: find.byType(ClipRRect));
+      await tester.pumpWidget(
+        componentHarness(
+          child: Column(
+            children: [
+              const GainerGroupedSection(
+                children: [GainerListRow(title: 'Info')],
+              ),
+              GainerGroupedSection(
+                children: [GainerListRow(title: 'Öffnen', onTap: () {})],
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(clipIn('Info'), findsNothing);
+      expect(clipIn('Öffnen'), findsOneWidget);
+    });
+
+    testWidgets('Zeile mit Switch ist ein VoiceOver-Element', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Erinnerungen',
+            trailing: CupertinoSwitch(value: true, onChanged: (_) {}),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(CupertinoSwitch)),
+        isSemantics(label: 'Erinnerungen', isToggled: true),
+      );
+      semantics.dispose();
+    });
+  });
+
+  group('GainerSwipeToDelete', () {
+    testWidgets('VoiceOver löscht über die Aktion „Entfernen“', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final platform = _Platform(tester);
+      final deleted = <String>[];
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerSwipeToDelete(
+            dismissKey: const ValueKey('passkey'),
+            label: 'Entfernen',
+            confirm: () async => true,
+            onDeleted: () => deleted.add('passkey'),
+            child: const SizedBox(height: 60, child: Text('iPhone')),
+          ),
+        ),
+      );
+      const action = CustomSemanticsAction(label: 'Entfernen');
+      final node = tester.getSemantics(find.text('iPhone'));
+      expect(node, isSemantics(label: 'iPhone', customActions: [action]));
+      node.owner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(action),
+      );
+      await tester.pumpAndSettle();
+      expect(deleted, ['passkey']);
+      expect(platform.haptics, ['HapticFeedbackType.mediumImpact']);
+      semantics.dispose();
+    });
+  });
+
+  group('Bestätigung', () {
+    testWidgets('zeigt eine Pille, gibt Haptik, sagt an und verschwindet', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => showGainerConfirmation(context, 'Gespeichert'),
+              child: const Text('Speichern'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Speichern'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Gespeichert'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
+      expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
+      final announcements = tester.takeAnnouncements();
+      expect(announcements.single.message, 'Gespeichert');
+      expect(announcements.single.assertiveness, Assertiveness.polite);
+
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Gespeichert'), findsNothing);
+    });
+
+    testWidgets('Fehler und Löschen haben eigene Haptik und Symbole', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      late BuildContext context;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      showGainerConfirmation(
+        context,
+        'Gelöscht',
+        kind: GainerConfirmationKind.deleted,
+      );
+      await tester.pump();
+      expect(find.byIcon(CupertinoIcons.trash_fill), findsOneWidget);
+
+      // Eine neue Bestätigung ersetzt die sichtbare.
+      showGainerConfirmation(
+        context,
+        'Speichern fehlgeschlagen',
+        kind: GainerConfirmationKind.error,
+      );
+      await tester.pump();
+      expect(find.text('Gelöscht'), findsNothing);
+      expect(find.text('Speichern fehlgeschlagen'), findsOneWidget);
+      expect(platform.haptics, [
+        'HapticFeedbackType.mediumImpact',
+        'HapticFeedbackType.errorNotification',
+      ]);
+      expect(
+        tester.takeAnnouncements().last.assertiveness,
+        Assertiveness.assertive,
+      );
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('bei reduzierter Bewegung nur Einblenden', (tester) async {
+      _Platform(tester);
+      late BuildContext context;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+      showGainerConfirmation(context, 'Hinzugefügt');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Hinzugefügt'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Hinzugefügt'),
+          matching: find.byType(Transform),
+        ),
+        findsNothing,
+      );
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('Kopieren', () {
+    testWidgets('copyWithFeedback kopiert und bestätigt mit „Kopiert“', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      bool? result;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () async =>
+                  result = await copyWithFeedback(context, 'abc'),
+              child: const Text('Kopieren'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Kopieren'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(result, isTrue);
+      expect(platform.clipboard, 'abc');
+      expect(find.text('Kopiert'), findsOneWidget);
+      expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
+      expect(tester.takeAnnouncements().single.message, 'Kopiert');
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Kopiert'), findsNothing);
+    });
+
+    testWidgets('copyWithFeedback meldet einen Fehler', (tester) async {
+      final platform = _Platform(tester, failCopy: true);
+      bool? result;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () async =>
+                  result = await copyWithFeedback(context, 'abc'),
+              child: const Text('Kopieren'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Kopieren'));
+      await tester.pump();
+      expect(result, isFalse);
+      expect(find.text('Kopiert'), findsNothing);
+      expect(find.text('Kopieren fehlgeschlagen'), findsOneWidget);
+      expect(platform.haptics, ['HapticFeedbackType.errorNotification']);
+      final announcement = tester.takeAnnouncements().single;
+      expect(announcement.message, 'Kopieren fehlgeschlagen');
+      expect(announcement.assertiveness, Assertiveness.assertive);
+      await tester.pump(gainerConfirmationDuration);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+      'Kopierzeile zeigt „Kopiert“ im Untertitel und springt zurück',
+      (tester) async {
+        final platform = _Platform(tester);
+        await tester.pumpWidget(
+          componentHarness(
+            child: const GainerCopyRow(
+              title: 'https://example.test/mcp',
+              text: 'https://example.test/mcp',
+              subtitle: GainerCopyText.idle,
+            ),
+          ),
+        );
+        await tester.tap(find.text('https://example.test/mcp'));
+        await tester.pump();
+        expect(platform.clipboard, 'https://example.test/mcp');
+        expect(find.text('Kopiert'), findsOneWidget);
+        expect(find.text(GainerCopyText.idle), findsNothing);
+        expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
+        expect(tester.takeAnnouncements().single.message, 'Kopiert');
+
+        await tester.pump(gainerCopyStatusDuration);
+        expect(find.text('Kopiert'), findsNothing);
+        expect(find.text(GainerCopyText.idle), findsOneWidget);
+        expect(find.byIcon(CupertinoIcons.doc_on_doc), findsOneWidget);
+      },
+    );
+
+    testWidgets('Kopierzeile ohne Untertitel zeigt den Status rechts', (
+      tester,
+    ) async {
+      _Platform(tester, failCopy: true);
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerCopyRow(
+            title: 'Einladungslink kopieren',
+            text: 'https://example.test/join',
+          ),
+        ),
+      );
+      final before = tester.getSize(find.byType(GainerListRow));
+      await tester.tap(find.text('Einladungslink kopieren'));
+      await tester.pump();
+      expect(find.text('Kopieren fehlgeschlagen'), findsOneWidget);
+      expect(
+        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(GainerListRow)), before);
+      await tester.pump(gainerCopyStatusDuration);
+      expect(find.text('Kopieren fehlgeschlagen'), findsNothing);
+    });
+  });
+
+  group('GainerErrorText', () {
+    testWidgets('sagt den Fehler genau einmal an und gibt Fehler-Haptik', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final platform = _Platform(tester);
+      await tester.pumpWidget(
+        componentHarness(child: const GainerErrorText('Ungültige E-Mail')),
+      );
+      await tester.pump();
+      expect(platform.haptics, ['HapticFeedbackType.errorNotification']);
+      final announcement = tester.takeAnnouncements().single;
+      expect(announcement.message, 'Ungültige E-Mail');
+      expect(announcement.assertiveness, Assertiveness.assertive);
+      expect(
+        tester.getSemantics(find.byType(GainerErrorText)),
+        // Nur die Ansage, keine Live-Region, sonst liest VoiceOver doppelt.
+        matchesSemantics(label: 'Ungültige E-Mail'),
+      );
+
+      // Gleicher Text: keine zweite Meldung; neuer Text: neue Meldung.
+      await tester.pumpWidget(
+        componentHarness(child: const GainerErrorText('Ungültige E-Mail')),
+      );
+      await tester.pump();
+      expect(tester.takeAnnouncements(), isEmpty);
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerErrorText(
+            'Server nicht erreichbar',
+            haptic: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        tester.takeAnnouncements().single.message,
+        'Server nicht erreichbar',
+      );
+      expect(platform.haptics, hasLength(1));
+      semantics.dispose();
+    });
+
+    testWidgets('derselbe Fehler meldet sich mit neuem occurrence erneut', (
+      tester,
+    ) async {
+      final platform = _Platform(tester);
+      Future<void> show(int occurrence) async {
+        await tester.pumpWidget(
+          componentHarness(
+            child: GainerErrorText('Offline', occurrence: occurrence),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await show(1);
+      await show(1);
+      expect(tester.takeAnnouncements(), hasLength(1));
+      await show(2);
+      expect(tester.takeAnnouncements().single.message, 'Offline');
+      expect(platform.haptics, hasLength(2));
+    });
+  });
+
+  group('Reduzierte Bewegung im Sheet', () {
+    testWidgets('kurzes Ziehen springt ohne Federweg zurück', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: _reducedMotion(
+            GainerSwipeToDismiss(
+              child: Container(
+                height: 300,
+                color: GainerColors.light.surface,
+                child: const Text('Inhalt'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final start = tester.getTopLeft(find.text('Inhalt'));
+      await tester.timedDrag(
+        find.text('Inhalt'),
+        const Offset(0, 30),
+        const Duration(milliseconds: 400),
+      );
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('Inhalt')), start);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+  });
+}

@@ -1,12 +1,12 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import '../cardio/cardio_format.dart' show formatCardioNumber;
 import 'exercise_links_widgets.dart';
 import 'training_analysis_view_model.dart';
 import 'training_format.dart';
@@ -47,7 +47,7 @@ const _fatigueLabel = 'Ermüdung';
 String formatAnalysisChange(double? value, {String suffix = ''}) =>
     value == null
     ? '–'
-    : formatSigned(value, suffix: suffix, format: formatCardioNumber);
+    : formatSigned(value, suffix: suffix, format: formatGermanNumber);
 
 /// Änderung mit Vorzeichen und einer Nachkommastelle: „+17,9 %“, „−3,6 %“.
 String formatAnalysisPercent(double? value) =>
@@ -372,7 +372,7 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
             ),
             GainerListRow(
               title: 'Arbeitssätze je Woche',
-              value: formatCardioNumber(exercise.workingSetsPerWeek),
+              value: formatGermanNumber(exercise.workingSetsPerWeek),
             ),
           ],
         ),

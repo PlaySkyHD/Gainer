@@ -1,0 +1,36 @@
+# Sicherheitsrichtlinie
+
+Gainer verarbeitet Trainings-, Ernährungs- und Körperdaten. Sicherheitslücken nehmen wir deshalb ernst.
+
+## Unterstützte Versionen
+
+Unterstützt wird nur der aktuelle Stand von `main` und die daraus ausgelieferte App (TestFlight) samt Backend. Ältere Builds erhalten keine Korrekturen.
+
+## Lücke melden
+
+**Bitte keine öffentlichen Issues, Pull Requests oder Diskussionen für Sicherheitslücken.**
+
+Melde Lücken vertraulich über [GitHub Private Vulnerability Reporting](https://github.com/PlaySkyHD/Gainer/security/advisories/new) („Security“ → „Report a vulnerability“).
+
+Hilfreich sind:
+
+- betroffene Komponente (iOS-App, Backend-API, Sync, Deployment)
+- Beschreibung und mögliche Auswirkung, zum Beispiel Zugriff auf Daten anderer Nutzer
+- Schritte zum Nachstellen oder ein Proof of Concept
+- Version, Commit oder Build-Nummer
+
+Nutze für Tests nur eigene Konten und eigene Daten. Greife nicht auf Daten anderer Nutzer zu, verändere oder lösche sie nicht und beeinträchtige den Betrieb nicht (keine Last- oder DoS-Tests).
+
+## Ablauf
+
+- Eingangsbestätigung innerhalb von 7 Tagen
+- erste Einschätzung innerhalb von 14 Tagen
+- Korrektur je nach Schwere so schnell wie möglich; danach veröffentlichen wir auf Wunsch ein Security Advisory mit Nennung der meldenden Person
+
+## Besonders relevant
+
+- Nutzerisolation: Jeder Nutzer darf nur seine eigenen Daten sehen und ändern
+- Authentifizierung, Einladungen und Sitzungen
+- Sync-API (Mutationen, Konflikte, Idempotenz)
+- Weitergabe von Daten an Drittdienste (Open Food Facts, OpenAI, Apple Health)
+- Secrets in Code, Logs oder Build-Artefakten

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
@@ -23,6 +25,23 @@ class _FlakyRepository extends TrainingLogRepository {
   Future<List<Workout>> readDiary() async {
     if (failing) throw StateError('offline');
     return super.readDiary();
+  }
+}
+
+/// Hält das Anlegen einer Übung an, damit der Test währenddessen Zurück
+/// drücken kann.
+class _SlowCreate extends TrainingLogRepository {
+  _SlowCreate(CatalogHarness harness)
+    : super(store: harness.store, catalog: harness.repository.catalog);
+
+  final gate = Completer<void>();
+  int createCalls = 0;
+
+  @override
+  Future<CatalogExercise> createCustomExercise(CatalogExercise draft) async {
+    createCalls++;
+    await gate.future;
+    return super.createCustomExercise(draft);
   }
 }
 
@@ -64,6 +83,69 @@ Future<void> _save(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Zurück während des Speicherns legt die Übung nicht doppelt an', (
+    tester,
+  ) async {
+    final harness = await _harness(tester);
+    final slow = _SlowCreate(harness);
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      catalogHost(buildRoute: (_) => ExerciseEditorScreen(repository: slow)),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-under-test')));
+    await settle(tester);
+    await _enter(tester, const ValueKey('exercise-name'), 'Landmine Press');
+
+    await tester.tap(find.byKey(const ValueKey('exercise-save')));
+    await tester.pump();
+    expect(slow.createCalls, 1);
+
+    // Zurück während des Speicherns: keine Rückfrage, deren „Speichern“ ein
+    // zweites Anlegen starten würde.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Ungespeicherte Änderungen'), findsNothing);
+
+    slow.gate.complete();
+    await settle(tester);
+    expect(slow.createCalls, 1);
+    expect(find.byType(ExerciseEditorScreen), findsNothing);
+    final own = await tester.runAsync(
+      () async => [
+        for (final exercise in await harness.repository.readExercises())
+          if (!exercise.isBase) exercise.name,
+      ],
+    );
+    expect(own, ['Landmine Press']);
+  });
+
+  testWidgets('ViewModel ignoriert ein zweites Speichern während des ersten', (
+    tester,
+  ) async {
+    final harness = await _harness(tester);
+    final slow = _SlowCreate(harness);
+    final model = ExerciseEditorViewModel(repository: slow, exercise: null);
+    addTearDown(model.dispose);
+    await tester.runAsync(model.load);
+    const input = ExerciseEditorInput(
+      name: 'Landmine Press',
+      kind: ExerciseKind.strength,
+      notes: '',
+      bodyweightPercent: '',
+      weightFactor: '',
+      primaryMuscles: [],
+      secondaryMuscles: [],
+    );
+
+    final first = model.save(input);
+    final second = await model.save(input);
+    expect(second, isFalse);
+    slow.gate.complete();
+    expect(await tester.runAsync(() => first), isTrue);
+    expect(slow.createCalls, 1);
+  });
+
   testWidgets('eigene Übung lässt sich offline anlegen und ist sofort lesbar', (
     tester,
   ) async {

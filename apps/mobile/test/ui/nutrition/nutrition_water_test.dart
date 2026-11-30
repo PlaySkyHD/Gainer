@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/nutrition/water_intake_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
@@ -166,6 +167,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nutrition-water-reset')));
     await tester.pumpAndSettle();
+    // Zurücksetzen ist destruktiv und fragt erst nach; Abbrechen ändert nichts.
+    expect(find.text('Wasser zurücksetzen?'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(await harness.repository.water.read(_day), 600);
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-reset')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zurücksetzen'));
+    await tester.pumpAndSettle();
     expect(_valueText(tester), '0 / 2.500 ml');
     expect(await harness.repository.water.read(_day), 0);
 
@@ -261,8 +271,10 @@ void main() {
 
     expect(find.byType(WaterAmountSheet), findsOneWidget);
     final error = tester
-        .widget<Text>(find.byKey(const ValueKey('nutrition-water-save-error')))
-        .data;
+        .widget<GainerErrorText>(
+          find.byKey(const ValueKey('nutrition-water-save-error')),
+        )
+        .message;
     expect(error, contains('Speicher nicht verfügbar'));
     expect(await harness.repository.water.read(_day), 600);
 

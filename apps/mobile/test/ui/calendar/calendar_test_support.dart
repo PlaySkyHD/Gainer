@@ -14,6 +14,7 @@ import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_view_model.dart';
@@ -369,6 +370,7 @@ Future<void> tapDay(WidgetTester tester, LocalDay day) async {
 }
 
 String dayLabel(WidgetTester tester, LocalDay day) => tester
-    .widget<Semantics>(find.byKey(ValueKey('calendar-day-${day.toIso()}')))
-    .properties
-    .label!;
+    .widget<GainerPressable>(
+      find.byKey(ValueKey('calendar-day-${day.toIso()}')),
+    )
+    .semanticLabel!;

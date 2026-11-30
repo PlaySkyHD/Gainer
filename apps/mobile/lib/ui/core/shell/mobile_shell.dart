@@ -419,27 +419,10 @@ class _MoreScreen extends StatelessWidget {
           status: account.syncStatus,
         ),
         const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          footer: account.online
-              ? null
-              : 'Auf allen Geräten abmelden geht nur mit Verbindung.',
-          children: [
-            GainerListRow(
-              title: 'Abmelden',
-              leadingIcon: CupertinoIcons.square_arrow_right,
-              onTap: controller.logout,
-            ),
-            GainerListRow(
-              title: 'Auf allen Geräten abmelden',
-              leadingIcon: CupertinoIcons.device_phone_portrait,
-              onTap: account.online
-                  ? () => confirmLogoutEverywhere(
-                      context,
-                      controller.logoutEverywhere,
-                    )
-                  : null,
-            ),
-          ],
+        LogoutSection(
+          online: account.online,
+          logout: controller.logout,
+          logoutEverywhere: controller.logoutEverywhere,
         ),
       ],
     );

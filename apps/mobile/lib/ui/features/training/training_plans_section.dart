@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_plan_model.dart';
@@ -142,6 +143,32 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   }
 
   Future<void> _archive(TrainingPlanModel plan) async {
+    if (!await _confirmArchive(plan) || !mounted) return;
+    await _archiveConfirmed(plan, viaSwipe: false);
+  }
+
+  /// Archiviert nach erfolgter Rückfrage. Beim Wischen gibt die Zeile die
+  /// Haptik schon selbst, dann bleibt es bei der Ansage.
+  Future<void> _archiveConfirmed(
+    TrainingPlanModel plan, {
+    required bool viaSwipe,
+  }) async {
+    final error = await _viewModel.archive(plan.planId);
+    if (!mounted) return;
+    if (error != null) return _showError(error);
+    final message = '„${plan.name}“ archiviert';
+    if (viaSwipe) {
+      await gainerAnnounce(context, message);
+    } else {
+      await showGainerConfirmation(
+        context,
+        message,
+        kind: GainerConfirmationKind.deleted,
+      );
+    }
+  }
+
+  Future<bool> _confirmArchive(TrainingPlanModel plan) async {
     final confirmed = await showGainerStackedDialog<bool>(
       context: context,
       title: 'Plan archivieren?',
@@ -156,9 +183,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
         GainerDialogAction(label: 'Abbrechen', value: false),
       ],
     );
-    if (confirmed != true || !mounted) return;
-    final error = await _viewModel.archive(plan.planId);
-    if (error != null) await _showError(error);
+    return confirmed == true;
   }
 
   Future<void> _duplicate(TrainingPlanModel plan) async {
@@ -250,13 +275,14 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (_viewModel.isLoading && _viewModel.plans.isEmpty) {
       return const [Center(child: CupertinoActivityIndicator())];
     }
-    if (_viewModel.errorMessage != null) {
+    if (_viewModel.errorMessage case final message?) {
       return [
         GainerCard(
-          child: Text(
-            _viewModel.errorMessage!,
-            textAlign: TextAlign.center,
-            style: GainerTypography.body.copyWith(color: colors.secondaryText),
+          child: GainerLoadError(
+            message: message,
+            retryKey: const ValueKey('training-plans-retry'),
+            isLoading: _viewModel.isLoading,
+            onRetry: _viewModel.load,
           ),
         ),
       ];
@@ -345,15 +371,19 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       header: 'Pläne',
       children: [
         for (final plan in plans)
-          GestureDetector(
+          GainerSwipeToDelete(
             key: ValueKey('training-plan-${plan.planId}'),
-            behavior: HitTestBehavior.opaque,
-            onLongPress: () => _showPlanActions(plan),
+            dismissKey: ValueKey('training-plan-swipe-${plan.planId}'),
+            label: 'Archivieren',
+            confirm: () => _confirmArchive(plan),
+            onDeleted: () => _archiveConfirmed(plan, viaSwipe: true),
             child: GainerListRow(
               title: plan.name,
               subtitle: _subtitle(plan),
               showChevron: true,
               onTap: () => _openEditor(plan.planId),
+              onLongPress: () => _showPlanActions(plan),
+              longPressLabel: 'Aktionen',
             ),
           ),
       ],
@@ -392,18 +422,33 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                         child: Icon(
                           CupertinoIcons.archivebox,
                           color: colors.destructive,
-                          semanticLabel: 'Archivieren',
+                          semanticLabel: '${plan.name} archivieren',
                         ),
                       ),
-                      ReorderableDragStartListener(
-                        index: index,
-                        child: SizedBox(
-                          width: GainerRadii.iconButtonDiameter,
-                          height: GainerRadii.iconButtonDiameter,
-                          child: Icon(
-                            CupertinoIcons.line_horizontal_3,
-                            color: colors.secondaryText,
-                            semanticLabel: 'Verschieben',
+                      Semantics(
+                        label: '${plan.name} verschieben',
+                        customSemanticsActions: {
+                          if (index > 0)
+                            const CustomSemanticsAction(
+                              label: 'Nach oben',
+                            ): () =>
+                                _reorder(plans, index, index - 1),
+                          if (index < plans.length - 1)
+                            const CustomSemanticsAction(
+                              label: 'Nach unten',
+                            ): () =>
+                                _reorder(plans, index, index + 1),
+                        },
+                        excludeSemantics: true,
+                        child: ReorderableDragStartListener(
+                          index: index,
+                          child: SizedBox(
+                            width: GainerRadii.iconButtonDiameter,
+                            height: GainerRadii.iconButtonDiameter,
+                            child: Icon(
+                              CupertinoIcons.line_horizontal_3,
+                              color: colors.secondaryText,
+                            ),
                           ),
                         ),
                       ),

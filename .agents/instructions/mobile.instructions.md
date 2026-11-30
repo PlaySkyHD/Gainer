@@ -22,6 +22,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - Bei Textgröße 2 und knapp unter der Stapel-Schwelle darf nichts überlaufen; ab der Schwelle Beschriftung über die Eingabe stapeln. Wie Überlauf-Tests scrollen und welche Textgrößen sie prüfen, steht in `docs/agent-lessons-learned.md` im Abschnitt „Tests und visuelle Kontrolle“.
 - Von außen geöffnete Vollbilder über `pushSingleInstance`.
 - Nichts anbieten, was im aktuellen Zustand nicht funktionieren kann.
+- Jede Aktion gibt sichtbares Feedback: Tippbares reagiert beim Aufsetzen (`GainerListRow`, `GainerPressable`, `CupertinoButton`), Ergebnisse bestätigt `showGainerConfirmation`, Fehler zeigt `GainerErrorText`. Kopieren läuft nur über `copyWithFeedback` bzw. `GainerCopyRow`, Haptik nur über `GainerHaptics`.
 - Die Animations-Skills (`animate`, `review-animations`, `emil-design-eng` …) zeigen CSS und Framer Motion. In Flutter: `Curves.easeOut` statt `ease-out`, implizite Animationen (`AnimatedContainer`, `AnimatedOpacity`) statt CSS-Transitions, `SpringSimulation` für Federn, `MediaQuery.disableAnimationsOf(context)` statt `prefers-reduced-motion`.
 
 ## MCP-Connector

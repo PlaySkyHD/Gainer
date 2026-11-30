@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/strava_api_models.dart';
@@ -44,11 +46,7 @@ class _StravaScreenState extends State<StravaScreen> {
       if (mounted) setState(() => _status = status);
     } on Object {
       if (mounted) {
-        setState(
-          () => _error =
-              'Der Strava-Stand konnte nicht geladen werden. Prüfe deine '
-              'Verbindung.',
-        );
+        setState(() => _error = _loadError);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -66,7 +64,9 @@ class _StravaScreenState extends State<StravaScreen> {
       switch (result) {
         case StravaConnectResult.connected:
           final status = await widget.service.status();
-          if (mounted) setState(() => _status = status);
+          if (!mounted) return;
+          setState(() => _status = status);
+          unawaited(showGainerConfirmation(context, 'Mit Strava verbunden'));
         case StravaConnectResult.denied:
           setState(
             () => _error = 'Gainer braucht das Recht, Aktivitäten hochzuladen.',
@@ -82,6 +82,9 @@ class _StravaScreenState extends State<StravaScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  static const _loadError =
+      'Der Strava-Stand konnte nicht geladen werden. Prüfe deine Verbindung.';
 
   static const _connectFailed =
       'Die Verbindung mit Strava hat nicht geklappt. Versuche es erneut.';
@@ -139,7 +142,15 @@ class _StravaScreenState extends State<StravaScreen> {
     try {
       await widget.service.disconnect();
       final status = await widget.service.status();
-      if (mounted) setState(() => _status = status);
+      if (!mounted) return;
+      setState(() => _status = status);
+      unawaited(
+        showGainerConfirmation(
+          context,
+          'Strava getrennt',
+          kind: GainerConfirmationKind.deleted,
+        ),
+      );
     } on Object {
       if (mounted) {
         setState(() => _error = 'Strava konnte nicht getrennt werden.');
@@ -157,14 +168,11 @@ class _StravaScreenState extends State<StravaScreen> {
       children: [
         ..._sections(colors),
         if (_error case final message?)
-          Padding(
+          GainerErrorText(
+            message,
+            key: const ValueKey('strava-error'),
+            haptic: message != _loadError,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
-            child: Text(
-              message,
-              key: const ValueKey('strava-error'),
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(color: colors.destructive),
-            ),
           ),
       ],
     );
@@ -191,6 +199,7 @@ class _StravaScreenState extends State<StravaScreen> {
             GainerListRow(
               title: _connectLabel,
               leadingIcon: CupertinoIcons.link,
+              enabled: false,
             ),
           ],
         ),
@@ -219,7 +228,8 @@ class _StravaScreenState extends State<StravaScreen> {
         leadingIcon: widget.online
             ? CupertinoIcons.arrow_clockwise
             : CupertinoIcons.link,
-        onTap: widget.online ? _load : null,
+        enabled: widget.online,
+        onTap: _load,
       ),
     ],
   );
@@ -279,7 +289,9 @@ class _StravaScreenState extends State<StravaScreen> {
             key: const ValueKey('strava-disconnect'),
             title: 'Verbindung trennen',
             leadingIcon: CupertinoIcons.xmark_circle,
-            onTap: _busy ? null : _disconnect,
+            isDestructive: true,
+            enabled: !_busy,
+            onTap: _disconnect,
           ),
         ],
       ),
@@ -295,7 +307,8 @@ class _StravaScreenState extends State<StravaScreen> {
       trailing: _busy
           ? CupertinoActivityIndicator(color: colors.secondaryText)
           : null,
-      onTap: _busy ? null : _connect,
+      enabled: !_busy,
+      onTap: _connect,
     );
   }
 }

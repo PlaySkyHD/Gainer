@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 
 /// Eine Satzzeile: Satzlabel, Felder für Gewicht und Wiederholungen (optional
@@ -58,6 +59,7 @@ class SetRow extends StatelessWidget {
     required this.onNotesTap,
     required this.onMenuTap,
     this.previous,
+    this.recorded = false,
     this.onEditingChanged,
     super.key,
   });
@@ -78,9 +80,15 @@ class SetRow extends StatelessWidget {
   final ValueChanged<double?> onWeightChanged;
   final ValueChanged<int?> onRepetitionsChanged;
   final ValueChanged<double?> onRirChanged;
-  final VoidCallback onLabelTap;
+
+  /// Übernimmt den Vorwert. null, wenn es nichts zu übernehmen gibt: Dann ist
+  /// das Satzlabel nicht tippbar.
+  final VoidCallback? onLabelTap;
   final VoidCallback onNotesTap;
   final VoidCallback onMenuTap;
+
+  /// Satz hat alle Pflichtwerte; das Label zeigt dann einen gefüllten Kreis.
+  final bool recorded;
 
   /// Meldet, ob gerade ein Zahlenfeld dieser Zeile den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
@@ -93,13 +101,19 @@ class SetRow extends StatelessWidget {
         ? null
         : formatWeight(previous!.weightKg!, unit);
     final repetitionsPlaceholder = previous?.repetitions?.toString();
+    final fieldTop = _fieldTop(context);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 18),
-          child: _LabelCircle(label: label, colors: colors, onTap: onLabelTap),
+          padding: EdgeInsets.only(top: fieldTop),
+          child: _LabelCircle(
+            label: label,
+            colors: colors,
+            recorded: recorded,
+            onTap: onLabelTap,
+          ),
         ),
         const SizedBox(width: GainerSpacing.xs),
         if (kind != ExerciseKind.bodyweightOnly) ...[
@@ -157,14 +171,16 @@ class SetRow extends StatelessWidget {
           flex: 2,
           child: _NotesCell(notes: set.notes, onTap: onNotesTap),
         ),
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(36),
-          onPressed: onMenuTap,
+        Padding(
+          padding: EdgeInsets.only(top: fieldTop),
           child: Semantics(
+            button: true,
             label: 'Satzmenü',
-            child: Padding(
-              padding: const EdgeInsets.only(top: 18),
+            excludeSemantics: true,
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+              onPressed: onMenuTap,
               child: Icon(
                 CupertinoIcons.ellipsis,
                 size: 20,
@@ -179,6 +195,12 @@ class SetRow extends StatelessWidget {
 
   void _focusChanged(bool focused) => onEditingChanged?.call(focused);
 }
+
+/// Abstand von der Zeilenoberkante bis zum Eingabefeld: kleine Beschriftung
+/// plus Abstand. Wächst mit der Schriftgröße, damit Label und Menü auf Höhe
+/// der Felder bleiben.
+double _fieldTop(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) + GainerSpacing.xxs;
 
 String _weightLabel(ExerciseKind kind, WeightUnit unit) {
   final base = unit == WeightUnit.kg ? 'Kg' : 'Lbs';
@@ -231,44 +253,65 @@ _Parsed<double> _parseRir(String text) {
   }
 }
 
-/// Satzlabel im Kreis. Ein Tipp übernimmt den Vorwert in leere Felder.
+/// Satzlabel im Kreis. Ein Tipp übernimmt den Vorwert in leere Felder; ohne
+/// Vorwert ist das Label nur Anzeige. Ein erfasster Satz zeigt den Kreis in
+/// Akzentfarbe.
 class _LabelCircle extends StatelessWidget {
   const _LabelCircle({
     required this.label,
     required this.colors,
+    required this.recorded,
     required this.onTap,
   });
 
   final String label;
   final GainerColors colors;
-  final VoidCallback onTap;
+  final bool recorded;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Satz $label, Vorwert übernehmen',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+    final diameter = MediaQuery.textScalerOf(context)
+        .scale(28)
+        .clamp(28.0, _fieldHeight);
+    final circle = SizedBox.square(
+      dimension: _fieldHeight,
+      child: Center(
         child: Container(
-          width: 28,
-          height: 28,
+          width: diameter,
+          height: diameter,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: colors.elevatedSurface,
+            color: recorded ? colors.accent : colors.elevatedSurface,
             shape: BoxShape.circle,
           ),
-          child: Text(
-            label,
-            style: GainerTypography.label.copyWith(
-              color: colors.primaryText,
-              fontWeight: FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: GainerTypography.label.copyWith(
+                color: recorded ? colors.onAccent : colors.primaryText,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
       ),
+    );
+    final state = recorded ? ', erfasst' : '';
+    final tap = onTap;
+    if (tap == null) {
+      return Semantics(
+        label: 'Satz $label$state',
+        excludeSemantics: true,
+        child: circle,
+      );
+    }
+    return GainerPressable(
+      onTap: tap,
+      semanticLabel: 'Satz $label$state, Vorwert übernehmen',
+      effect: GainerPressEffect.dim,
+      child: circle,
     );
   }
 }
@@ -385,8 +428,8 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
         Semantics(
           label: widget.label,
           value: showsPlaceholder ? 'Vorwert $placeholder' : null,
-          child: SizedBox(
-            height: _fieldHeight,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _fieldHeight),
             child: CupertinoTextField(
               controller: _controller,
               focusNode: _focus,
@@ -446,39 +489,34 @@ class _NotesCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final text = notes ?? '';
-    return Semantics(
-      button: true,
-      label: 'Notizen',
-      value: text.isEmpty ? null : text,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Notizen',
-              style: GainerTypography.caption.copyWith(
+    return GainerPressable(
+      onTap: onTap,
+      semanticLabel: text.isEmpty ? 'Notizen' : 'Notizen: $text',
+      effect: GainerPressEffect.dim,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Notizen',
+            style: GainerTypography.caption.copyWith(
+              color: colors.secondaryText,
+            ),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: _fieldHeight),
+            alignment: Alignment.centerLeft,
+            child: Text(
+              text.isEmpty ? ' ' : text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GainerTypography.label.copyWith(
                 color: colors.secondaryText,
               ),
             ),
-            const SizedBox(height: GainerSpacing.xxs),
-            Container(
-              width: double.infinity,
-              height: _fieldHeight,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                text.isEmpty ? ' ' : text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

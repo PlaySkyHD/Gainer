@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_screen.dart';
@@ -76,7 +78,10 @@ void main() {
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),
       );
-      final viewModel = HealthReviewViewModel(coordinator);
+      final viewModel = HealthReviewViewModel(
+        coordinator,
+        trainingPreferences: TrainingPreferences(store: store),
+      );
       await tester.pumpWidget(
         CupertinoApp(
           debugShowCheckedModeBanner: false,
@@ -113,7 +118,10 @@ void main() {
       currentSessionIdentity: () =>
           const HealthSessionIdentity(accountId: accountId, generation: 1),
     );
-    final viewModel = HealthReviewViewModel(coordinator);
+    final viewModel = HealthReviewViewModel(
+      coordinator,
+      trainingPreferences: TrainingPreferences(store: store),
+    );
     await tester.pumpWidget(
       CupertinoApp(
         theme: const CupertinoThemeData(brightness: Brightness.dark),
@@ -144,6 +152,58 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Health-Werte erscheinen in der gespeicherten Kontoeinheit', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: accountId);
+    // Gespeichert ist lbs, die frische Instanz kennt das noch nicht.
+    await tester.runAsync(
+      () => TrainingPreferences(store: store)
+          .write(const TrainingPreferenceValues(weightUnit: WeightUnit.lbs)),
+    );
+    final preferences = TrainingPreferences(store: store);
+    expect(preferences.weightUnit.value, WeightUnit.kg);
+    final health = _HealthFake()
+      ..samples = [
+        BodyMassSample(
+          uuid: 'health-probe-lbs',
+          measuredAtUtc: _fixedNow.subtract(const Duration(hours: 1)).toUtc(),
+          weightKilograms: 71.5,
+          sourceName: 'Test Apple Watch',
+        ),
+      ];
+    final viewModel = HealthReviewViewModel(
+      HealthReviewCoordinator(
+        store: store,
+        bodyRepository: BodyRepository(store: store, clock: () => _fixedNow),
+        platform: health,
+        accountId: accountId,
+        currentSessionIdentity: () =>
+            const HealthSessionIdentity(accountId: accountId, generation: 1),
+        clock: () => _fixedNow,
+      ),
+      trainingPreferences: preferences,
+    );
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: HealthReviewScreen(viewModel: viewModel, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Health-Proben laden'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('157,6 lbs'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('157,6 lbs'), findsOneWidget);
+    expect(find.textContaining(' kg'), findsNothing);
   });
 
   testWidgets(
@@ -184,7 +244,10 @@ void main() {
             const HealthSessionIdentity(accountId: accountId, generation: 3),
         clock: () => _fixedNow,
       );
-      final viewModel = HealthReviewViewModel(coordinator);
+      final viewModel = HealthReviewViewModel(
+        coordinator,
+        trainingPreferences: TrainingPreferences(store: store),
+      );
       await tester.pumpWidget(
         CupertinoApp(
           home: HealthReviewScreen(
@@ -243,7 +306,10 @@ void main() {
             const HealthSessionIdentity(accountId: accountId, generation: 1),
         clock: () => _fixedNow,
       );
-      final viewModel = HealthReviewViewModel(coordinator);
+      final viewModel = HealthReviewViewModel(
+        coordinator,
+        trainingPreferences: TrainingPreferences(store: store),
+      );
       await tester.pumpWidget(
         CupertinoApp(
           home: HealthReviewScreen(
@@ -296,7 +362,10 @@ void main() {
             const HealthSessionIdentity(accountId: accountId, generation: 1),
         clock: () => now,
       );
-      final viewModel = HealthReviewViewModel(coordinator);
+      final viewModel = HealthReviewViewModel(
+        coordinator,
+        trainingPreferences: TrainingPreferences(store: store),
+      );
       await tester.pumpWidget(
         CupertinoApp(
           home: HealthReviewScreen(viewModel: viewModel, clock: () => now),
