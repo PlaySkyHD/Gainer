@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     private const string PositionNonNegativeCheck = "\"Position\" >= 0";
     private const string NameNotBlankCheck = "length(trim(\"Name\")) > 0";
     private const string ByteaColumnType = "bytea";
+    private const string JsonbColumnType = "jsonb";
     private static readonly JsonSerializerOptions PhaseJsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>Hash-only metadata for pending account invitations.</summary>
@@ -282,7 +283,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             mutation.Property(item => item.UserId).ValueGeneratedNever();
             mutation.Property(item => item.MutationId).ValueGeneratedNever();
             mutation.Property(item => item.ContentHash).HasColumnType(ByteaColumnType);
-            mutation.Property(item => item.ResultJson).HasColumnType("jsonb").IsRequired();
+            mutation.Property(item => item.ResultJson).HasColumnType(JsonbColumnType).IsRequired();
             mutation.HasIndex(item => new { item.UserId, item.ClientId, item.ClientSequence }).IsUnique();
             mutation.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
             mutation.HasOne<SyncClient>().WithMany()
@@ -321,7 +322,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             item.HasKey(value => value.Id);
             item.Property(value => value.UserId).ValueGeneratedNever();
             item.Property(value => value.ResourceType).HasMaxLength(64).IsRequired();
-            item.Property(value => value.SnapshotJson).HasColumnType("jsonb");
+            item.Property(value => value.SnapshotJson).HasColumnType(JsonbColumnType);
             item.HasIndex(value => new { value.BatchId, value.Position }).IsUnique();
             item.HasIndex(value => new { value.UserId, value.ResourceType, value.ResourceId });
             item.HasOne<ChangeBatch>().WithMany()
@@ -556,7 +557,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.Property(item => item.Notes).HasMaxLength(2_000);
             session.Property(item => item.TemplateName).HasMaxLength(100);
             session.Property(item => item.Phases)
-                .HasColumnType("jsonb")
+                .HasColumnType(JsonbColumnType)
                 .HasConversion(
                     phases => SerializePhases(phases),
                     json => DeserializePhases(json),
@@ -927,7 +928,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             // Deliberately no foreign key: target phases and body goals are separate aggregates, and the history stays
             // when a goal ends.
             version.Property(item => item.BodyGoalId);
-            version.Property(item => item.Derivation).HasColumnType("jsonb");
+            version.Property(item => item.Derivation).HasColumnType(JsonbColumnType);
             version.HasIndex(item => new { item.UserId, item.NutritionTargetScheduleId, item.EffectiveFrom }).IsUnique();
             version.HasOne(item => item.NutritionTargetSchedule)
                 .WithMany(schedule => schedule.Versions)

@@ -641,14 +641,11 @@ public sealed class SyncMutationExecutor(
         string? Reason,
         decimal? SaltGrams = null,
         NutritionRestDayPayload? RestDay = null,
-        decimal? FiberGrams = null)
-    {
-        /// <summary>Only for calculated targets; older apps omit it.</summary>
-        public Guid? BodyGoalId { get; init; }
-
-        /// <summary>Only for calculated targets; any JSON value, the domain accepts only an object.</summary>
-        public JsonElement? Derivation { get; init; }
-    }
+        decimal? FiberGrams = null,
+        // Only for calculated targets; older apps omit them. Derivation may be any JSON value, the domain accepts only
+        // an object.
+        Guid? BodyGoalId = null,
+        JsonElement? Derivation = null);
     private sealed record NutritionRestDayPayload(
         string? InputMode,
         decimal Kilocalories,

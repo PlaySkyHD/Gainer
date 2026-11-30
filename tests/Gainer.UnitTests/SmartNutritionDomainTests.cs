@@ -9,6 +9,14 @@ public sealed class SmartNutritionDomainTests
 {
     private static readonly string[] ExpectedPortionErrorFields = ["Name", "StandardPortion"];
 
+    // Sorted ordinally, because the tests compare the sorted error keys.
+    private static readonly string[] CalculationMetadataFields = ["AlgorithmVersion", "BodyGoalId", "Derivation", "Reason"];
+    private static readonly string[] CalculationTextFields = ["AlgorithmVersion", "Reason"];
+    private static readonly JsonSerializerOptions CompactRelaxedJson =
+        new() { WriteIndented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions IndentedRelaxedJson =
+        new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     [TestMethod]
     public void ReusableMealDraftNormalizesAndOrdersComponents()
     {
@@ -196,14 +204,12 @@ public sealed class SmartNutritionDomainTests
     {
         NutritionValidationException missing = Assert.Throws<NutritionValidationException>(() =>
             CreateTarget(new NutritionTargetOptions(NutritionTargetOrigin.Calculated, " ", null, BodyGoalId: Guid.Empty)));
-        CollectionAssert.AreEquivalent(
-            new[] { "AlgorithmVersion", "Reason", "BodyGoalId", "Derivation" },
-            missing.Errors.Keys.ToArray());
+        Assert.AreSequenceEqual(CalculationMetadataFields, SortedKeys(missing));
 
         NutritionValidationException tooLong = Assert.Throws<NutritionValidationException>(() =>
             CreateTarget(new NutritionTargetOptions(
                 NutritionTargetOrigin.Calculated, new string('v', 81), new string('r', 501), Derivation: Derivation())));
-        CollectionAssert.AreEquivalent(new[] { "AlgorithmVersion", "Reason" }, tooLong.Errors.Keys.ToArray());
+        Assert.AreSequenceEqual(CalculationTextFields, SortedKeys(tooLong));
 
         NutritionTargetVersionDraft longest = CreateTarget(new NutritionTargetOptions(
             NutritionTargetOrigin.Calculated, new string('v', 80), new string('r', 500), Derivation: Derivation()));
@@ -216,9 +222,7 @@ public sealed class SmartNutritionDomainTests
         NutritionValidationException manual = Assert.Throws<NutritionValidationException>(() =>
             CreateTarget(new NutritionTargetOptions(
                 NutritionTargetOrigin.Manual, "kcal-calc-v1", "Begründung", BodyGoalId: Guid.NewGuid(), Derivation: Derivation())));
-        CollectionAssert.AreEquivalent(
-            new[] { "AlgorithmVersion", "Reason", "BodyGoalId", "Derivation" },
-            manual.Errors.Keys.ToArray());
+        Assert.AreSequenceEqual(CalculationMetadataFields, SortedKeys(manual));
 
         NutritionValidationException unknown = Assert.Throws<NutritionValidationException>(() =>
             CreateTarget(new NutritionTargetOptions((NutritionTargetOrigin)99)));
@@ -333,7 +337,10 @@ public sealed class SmartNutritionDomainTests
     private static JsonElement Text(string value, bool indented) =>
         JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(
             new { x = value },
-            new JsonSerializerOptions { WriteIndented = indented, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            indented ? IndentedRelaxedJson : CompactRelaxedJson));
+
+    private static string[] SortedKeys(NutritionValidationException exception) =>
+        [.. exception.Errors.Keys.Order(StringComparer.Ordinal)];
 
     [TestMethod]
     public void TargetScheduleRejectsDuplicateEffectiveDatesAndOutOfRangeValues()
