@@ -173,7 +173,7 @@ void main() {
       });
       await _pumpPickerHost(tester, harness, brightness: brightness);
 
-      await tester.tap(find.text('Supersatz'));
+      await tester.tap(find.text('Superset'));
       await settle(tester);
       await tester.enterText(find.byType(CupertinoSearchTextField), 'kniebeu');
       await settle(tester);

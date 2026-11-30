@@ -84,147 +84,160 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final setsError = _setsError;
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.all(GainerSpacing.xs),
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.m,
-          GainerSpacing.s,
-          GainerSpacing.m,
-          GainerSpacing.m,
-        ),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const SizedBox(width: GainerRadii.iconButtonDiameter),
-                  Expanded(
-                    child: Text(
-                      widget.exerciseName,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
+    return GainerSheetDiscardGuard(
+      listenable: _notesController,
+      // Der Guard baut bei Notiz-Eingaben allein neu auf; die Notiz deshalb
+      // hier lesen, nicht beim Aufbau des Sheets einfangen.
+      isDirty: () =>
+          _warmupSets != widget.entry.warmupSets ||
+          _workingSets != widget.entry.workingSets ||
+          _notesController.text.trim() != (widget.entry.notes ?? '').trim(),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.all(GainerSpacing.xs),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.s,
+            GainerSpacing.m,
+            GainerSpacing.m,
+          ),
+          decoration: BoxDecoration(
+            color: colors.elevatedSurface,
+            borderRadius: BorderRadius.circular(GainerRadii.card),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(width: GainerRadii.iconButtonDiameter),
+                    Expanded(
+                      child: Text(
+                        widget.exerciseName,
+                        textAlign: TextAlign.center,
+                        style: GainerTypography.cardTitle.copyWith(
+                          color: colors.primaryText,
+                        ),
                       ),
                     ),
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Icon(
-                      CupertinoIcons.xmark,
-                      color: colors.secondaryText,
-                      semanticLabel: 'Schließen',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: GainerSpacing.s),
-              GainerCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GainerSpacing.m,
-                  vertical: GainerSpacing.xs,
-                ),
-                child: Column(
-                  children: [
-                    _Stepper(
-                      label: 'Aufwärmsätze',
-                      hint: '0–$_maxWarmupSets',
-                      value: _warmupSets,
-                      max: _maxWarmupSets,
-                      onChanged: (value) => setState(() => _warmupSets = value),
-                    ),
-                    _Stepper(
-                      label: 'Arbeitssätze',
-                      hint: '0–$_maxWorkingSets',
-                      value: _workingSets,
-                      max: _maxWorkingSets,
-                      onChanged: (value) =>
-                          setState(() => _workingSets = value),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size.square(
+                        GainerRadii.iconButtonDiameter,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Icon(
+                        CupertinoIcons.xmark,
+                        color: colors.secondaryText,
+                        semanticLabel: 'Schließen',
+                      ),
                     ),
                   ],
                 ),
-              ),
-              if (setsError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: Text(
-                    setsError,
-                    style: GainerTypography.caption.copyWith(
-                      color: colors.destructive,
+                const SizedBox(height: GainerSpacing.s),
+                GainerCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GainerSpacing.m,
+                    vertical: GainerSpacing.xs,
+                  ),
+                  child: Column(
+                    children: [
+                      _Stepper(
+                        label: 'Aufwärmsätze',
+                        hint: '0–$_maxWarmupSets',
+                        value: _warmupSets,
+                        max: _maxWarmupSets,
+                        onChanged: (value) =>
+                            setState(() => _warmupSets = value),
+                      ),
+                      _Stepper(
+                        label: 'Arbeitssätze',
+                        hint: '0–$_maxWorkingSets',
+                        value: _workingSets,
+                        max: _maxWorkingSets,
+                        onChanged: (value) =>
+                            setState(() => _workingSets = value),
+                      ),
+                    ],
+                  ),
+                ),
+                if (setsError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: GainerSpacing.xs),
+                    child: Text(
+                      setsError,
+                      style: GainerTypography.caption.copyWith(
+                        color: colors.destructive,
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: GainerSpacing.xs),
+                    child: Text(
+                      'Aufwärm- und Arbeitssätze zusammen: 1–$_maxSetsPerEntry.',
+                      style: GainerTypography.caption.copyWith(
+                        color: colors.secondaryText,
+                      ),
                     ),
                   ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: Text(
-                    'Aufwärm- und Arbeitssätze zusammen: 1–$_maxSetsPerEntry.',
-                    style: GainerTypography.caption.copyWith(
-                      color: colors.secondaryText,
-                    ),
+                const SizedBox(height: GainerSpacing.m),
+                CupertinoTextField(
+                  controller: _notesController,
+                  placeholder: 'Notiz zur Übung',
+                  placeholderStyle: GainerTypography.body.copyWith(
+                    color: colors.placeholderText,
+                  ),
+                  style: GainerTypography.body.copyWith(
+                    color: colors.primaryText,
+                  ),
+                  minLines: 2,
+                  maxLines: 4,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(GainerRadii.field),
                   ),
                 ),
-              const SizedBox(height: GainerSpacing.m),
-              CupertinoTextField(
-                controller: _notesController,
-                placeholder: 'Notiz zur Übung',
-                placeholderStyle: GainerTypography.body.copyWith(
-                  color: colors.placeholderText,
-                ),
-                style: GainerTypography.body.copyWith(
-                  color: colors.primaryText,
-                ),
-                minLines: 2,
-                maxLines: 4,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(GainerRadii.field),
-                ),
-              ),
-              const SizedBox(height: GainerSpacing.m),
-              GainerPillButton(
-                label: 'Fertig',
-                expand: true,
-                onPressed: setsError != null
-                    ? null
-                    : () =>
-                          Navigator.of(context)
-                              .pop(PlanEntryEdit(entry: _edited())),
-              ),
-              if (widget.entry.supersetId != null) ...[
-                const SizedBox(height: GainerSpacing.xs),
+                const SizedBox(height: GainerSpacing.m),
                 GainerPillButton(
-                  label: 'Superset lösen',
-                  variant: GainerPillVariant.tonal,
+                  label: 'Fertig',
                   expand: true,
                   onPressed: setsError != null
                       ? null
-                      : () => Navigator.of(context).pop(
-                          PlanEntryEdit(entry: _edited(), unlinkSuperset: true),
-                        ),
+                      : () =>
+                            Navigator.of(context)
+                                .pop(PlanEntryEdit(entry: _edited())),
+                ),
+                if (widget.entry.supersetId != null) ...[
+                  const SizedBox(height: GainerSpacing.xs),
+                  GainerPillButton(
+                    label: 'Superset lösen',
+                    variant: GainerPillVariant.tonal,
+                    expand: true,
+                    onPressed: setsError != null
+                        ? null
+                        : () => Navigator.of(context).pop(
+                            PlanEntryEdit(
+                              entry: _edited(),
+                              unlinkSuperset: true,
+                            ),
+                          ),
+                  ),
+                ],
+                const SizedBox(height: GainerSpacing.xs),
+                GainerPillButton(
+                  label: 'Entfernen',
+                  variant: GainerPillVariant.destructive,
+                  expand: true,
+                  onPressed: () =>
+                      Navigator.of(context).pop(const PlanEntryEdit.removed()),
                 ),
               ],
-              const SizedBox(height: GainerSpacing.xs),
-              GainerPillButton(
-                label: 'Entfernen',
-                variant: GainerPillVariant.destructive,
-                expand: true,
-                onPressed: () =>
-                    Navigator.of(context).pop(const PlanEntryEdit.removed()),
-              ),
-            ],
+            ),
           ),
         ),
       ),

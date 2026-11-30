@@ -40,9 +40,7 @@ void main() {
     expect(api.questions, isEmpty);
   });
 
-  testWidgets('blank question is rejected locally without a request', (
-    tester,
-  ) async {
+  testWidgets('blank question cannot be sent', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -58,15 +56,24 @@ void main() {
         home: CoachScreen(viewModel: model),
       ),
     );
-    await tester.enterText(find.byType(CupertinoTextField), '   ');
-    await tester.tap(find.text('Frage senden'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('Gib eine Frage mit höchstens 1000 Zeichen ein.'),
-      findsOneWidget,
+    CupertinoButton button() => tester.widget<CupertinoButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('coach-ask')),
+        matching: find.byType(CupertinoButton),
+      ),
     );
+    expect(button().onPressed, isNull);
+
+    await tester.enterText(find.byType(CupertinoTextField), '   ');
+    await tester.pump();
+    expect(button().onPressed, isNull);
+    await tester.tap(find.text('Frage senden'), warnIfMissed: false);
+    await tester.pumpAndSettle();
     expect(api.questions, isEmpty);
+
+    await tester.enterText(find.byType(CupertinoTextField), 'Wie läuft es?');
+    await tester.pump();
+    expect(button().onPressed, isNotNull);
   });
 
   testWidgets('trimmed question renders the full structured answer', (
@@ -91,6 +98,7 @@ void main() {
       find.byType(CupertinoTextField),
       '  Wie regelmäßig war mein Training zuletzt?  ',
     );
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 
@@ -137,6 +145,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(CupertinoTextField), 'Wie läuft es?');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 
@@ -170,12 +179,19 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(CupertinoTextField), 'Wie geht es?');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pump();
 
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
-    expect(find.text('Frage senden'), findsNothing);
-    final button = tester.widget<CupertinoButton>(find.byType(CupertinoButton));
+    // Der Knopf sagt VoiceOver, dass er lädt.
+    expect(find.bySemanticsLabel('Frage senden, lädt'), findsOneWidget);
+    final button = tester.widget<CupertinoButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('coach-ask')),
+        matching: find.byType(CupertinoButton),
+      ),
+    );
     expect(button.onPressed, isNull);
 
     gate.complete(_answer());
@@ -214,6 +230,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(CupertinoTextField), 'Erster Versuch');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 
@@ -226,6 +243,7 @@ void main() {
     expect(find.text('Dein Training ist konstant.'), findsNothing);
 
     await tester.enterText(find.byType(CupertinoTextField), 'Zweiter Versuch');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 
@@ -257,6 +275,7 @@ void main() {
       ),
     );
     await tester.enterText(find.byType(CupertinoTextField), 'Wie läuft es?');
+    await tester.pump();
     await tester.tap(find.text('Frage senden'));
     await tester.pumpAndSettle();
 

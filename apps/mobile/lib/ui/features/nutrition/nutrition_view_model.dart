@@ -72,6 +72,15 @@ class NutritionViewModel extends ChangeNotifier {
   String? errorMessage;
   NutritionErrorOperation? errorOperation;
   String? statusMessage;
+
+  /// Zählt gesetzte Statusmeldungen. Der Screen bestätigt jede neue einmal,
+  /// auch dieselbe Meldung zweimal hintereinander, und ein neu erzeugter
+  /// Screen merkt sich den Stand, statt eine alte Meldung erneut zu zeigen.
+  int statusId = 0;
+
+  /// Art von [statusMessage]: Erfolge und Löschungen bestätigt der Screen
+  /// kurz, Hinweise stehen beim Werkzeug.
+  NutritionStatusKind statusKind = NutritionStatusKind.info;
   bool _disposed = false;
   int _dayLoadGeneration = 0;
   String? _failedDate;
@@ -114,7 +123,7 @@ class NutritionViewModel extends ChangeNotifier {
     _dayLoading = true;
     errorMessage = null;
     errorOperation = null;
-    statusMessage = null;
+    _status(null);
     _notify();
     final waterRevision = _waterRevision;
     try {
@@ -213,14 +222,14 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    statusMessage = '„$productName“ hinzugefügt.';
+    _status('„$productName“ hinzugefügt.', NutritionStatusKind.success);
   }, saving: true);
 
   Future<bool> removeEntry(String entryId) => _run(
     () async {
       await repository.removeEntry(localDate, entryId);
       await _refresh();
-      statusMessage = 'Eintrag entfernt.';
+      _status('Eintrag entfernt.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -232,8 +241,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.saveEntry(localDate, updated);
       await _refresh();
-      statusMessage =
-          'Eintrag aktualisiert; Quelle und Nährwertsnapshot bleiben erhalten.';
+      _status('Eintrag gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -261,7 +269,7 @@ class NutritionViewModel extends ChangeNotifier {
       portionScale: portionScale,
     );
     await _refresh();
-    statusMessage = 'Gericht als unabhängige Mahlzeit übernommen.';
+    _status('Gericht übernommen.', NutritionStatusKind.success);
   }, saving: true);
 
   Future<bool> saveReusableMeal({
@@ -272,7 +280,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.saveReusableMeal(meal, id: id);
       await _refresh();
-      statusMessage = 'Gespeichertes Gericht lokal aktualisiert.';
+      _status('Gericht gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: operation,
@@ -282,7 +290,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.archiveReusableMeal(id);
       await _refresh();
-      statusMessage = 'Gericht archiviert. Bereits gespeicherte Tages-Snapshots bleiben unverändert.';
+      _status('Gericht archiviert.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -303,7 +311,7 @@ class NutritionViewModel extends ChangeNotifier {
         fiberGrams: fiberGrams,
       );
       await _refresh();
-      statusMessage = 'Ziele gespeichert. Sie gelten ab heute.';
+      _status('Ziele gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -333,9 +341,12 @@ class NutritionViewModel extends ChangeNotifier {
         dayKind: dayKind,
       );
       await _refresh();
-      statusMessage = overwriteId == null
-          ? 'Tag als Vorlage gespeichert.'
-          : 'Vorlage überschrieben.';
+      _status(
+        overwriteId == null
+            ? 'Tag als Vorlage gesichert.'
+            : 'Vorlage überschrieben.',
+        NutritionStatusKind.success,
+      );
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -349,7 +360,7 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.applyTemplate(templateId, localDate, mode: mode);
       await _refresh();
-      statusMessage = 'Vorlage übernommen.';
+      _status('Vorlage übernommen.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
@@ -369,7 +380,7 @@ class NutritionViewModel extends ChangeNotifier {
         entries: entries,
       );
       await _refresh();
-      statusMessage = 'Vorlage gespeichert.';
+      _status('Vorlage gesichert.', NutritionStatusKind.success);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
@@ -379,13 +390,16 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       await repository.deleteTemplate(templateId);
       await _refresh();
-      statusMessage = 'Vorlage gelöscht. Befüllte Tage bleiben unverändert.';
+      _status('Vorlage gelöscht.', NutritionStatusKind.removal);
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
   );
 
-  /// Gibt es eine Produktsuche online (Open Food Facts)?
+  /// Gibt es die Online-Dienste (Produktsuche, Barcode, KI-Schätzung,
+  /// Etikett)? Sie fehlen, wenn die App ohne Verbindung geöffnet wurde
+  /// (`AccountScope.online`); einen laufend geprüften Netzstatus gibt es
+  /// nicht.
   bool get canSearchOnline => repository.canSearchOnline;
 
   /// Sucht beim Tippen im lokalen Katalog. Ältere Online-Treffer passen nicht
@@ -414,35 +428,49 @@ class NutritionViewModel extends ChangeNotifier {
       isOnlineOperation = true;
       searchResults = await repository.searchFoods(query);
       onlineSearchQuery = query.trim();
-      statusMessage = searchResults.isEmpty
-          ? 'Keine Produkte bei Open Food Facts gefunden.'
-          : '${searchResults.length} Produkte von Open Food Facts gefunden.';
+      _status(
+        searchResults.isEmpty
+            ? 'Keine Produkte bei Open Food Facts gefunden.'
+            : '${searchResults.length} Produkte von Open Food Facts gefunden.',
+      );
     },
     saving: false,
     operation: NutritionErrorOperation.search,
   );
 
-  Future<void> lookupBarcode() => _run(
-    () async {
-      isOnlineOperation = true;
-      final barcode = await repository.scanBarcode();
-      if (barcode == null) return;
-      barcodeFood = await repository.lookupBarcode(barcode);
-      statusMessage = barcodeFood == null
-          ? 'Kein Produkt zu diesem Barcode gefunden.'
-          : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.';
-    },
-    saving: false,
-    operation: NutritionErrorOperation.barcode,
-  );
+  /// Liefert true, wenn ein gescannter Barcode ohne Fehler nachgeschlagen
+  /// wurde; [barcodeFood] ist dann der Treffer oder null. Abgebrochener Scan,
+  /// Fehler und abgewiesener zweiter Tipp liefern false.
+  Future<bool> lookupBarcode() async {
+    var scanned = false;
+    final succeeded = await _run(
+      () async {
+        isOnlineOperation = true;
+        final barcode = await repository.scanBarcode();
+        if (barcode == null) return;
+        scanned = true;
+        barcodeFood = await repository.lookupBarcode(barcode);
+        _status(
+          barcodeFood == null
+              ? 'Kein Produkt zu diesem Barcode gefunden.'
+              : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.',
+        );
+      },
+      saving: false,
+      operation: NutritionErrorOperation.barcode,
+    );
+    return succeeded && scanned;
+  }
 
   Future<void> estimateMeal(String description) => _run(
     () async {
       isOnlineOperation = true;
       mealEstimateDraft = await repository.estimateMeal(description);
-      statusMessage = mealEstimateDraft!.components.isEmpty
-          ? 'Keine Bestandteile erkannt.'
-          : 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
+      _status(
+        mealEstimateDraft!.components.isEmpty
+            ? 'Keine Bestandteile erkannt.'
+            : 'Schätzung prüfen. Es wurde noch nichts gespeichert.',
+      );
     },
     saving: false,
     operation: NutritionErrorOperation.estimate,
@@ -459,14 +487,14 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
-      statusMessage = 'Aufnahme abgebrochen.';
+      _status('Aufnahme abgebrochen.');
       return;
     }
     mealEstimateDraft = await repository.estimateCapturedMeal(
       review: image,
       uploadConsentConfirmed: uploadConsentConfirmed,
     );
-    statusMessage = 'Schätzung prüfen. Es wurde noch nichts gespeichert.';
+    _status('Schätzung prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.estimate);
 
   /// [pieceCount] gesetzt: Menge wurde in Stück eingegeben ([amountGrams] ist
@@ -502,7 +530,7 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    statusMessage = '„${food.name}“ hinzugefügt.';
+    _status('„${food.name}“ hinzugefügt.', NutritionStatusKind.success);
   }, saving: true);
 
   /// Übernimmt [item] aus dem Schätzvorschlag. Das Objekt statt eines Index
@@ -542,7 +570,7 @@ class NutritionViewModel extends ChangeNotifier {
         if (identical(mealEstimateDraft, open)) {
           mealEstimateDraft = _withoutComponent(open, item, draft);
         }
-        statusMessage = 'Geprüfte Schätzung als Eintrag gespeichert.';
+        _status('Bestandteil hinzugefügt.', NutritionStatusKind.success);
         _notify();
       },
       saving: true,
@@ -636,7 +664,7 @@ class NutritionViewModel extends ChangeNotifier {
 
   void discardEstimate() {
     mealEstimateDraft = null;
-    statusMessage = 'Schätzung verworfen; es wurde nichts gespeichert.';
+    _status('Schätzung verworfen.', NutritionStatusKind.removal);
     _notify();
   }
 
@@ -651,15 +679,14 @@ class NutritionViewModel extends ChangeNotifier {
       useCamera: useCamera,
     );
     if (image == null) {
-      statusMessage = 'Aufnahme abgebrochen.';
+      _status('Aufnahme abgebrochen.');
       return;
     }
     labelDraft = await repository.scanCapturedLabel(
       review: image,
       uploadConsentConfirmed: uploadConsentConfirmed,
     );
-    statusMessage =
-        'Nährwertvorschlag prüfen. Es wurde noch nichts gespeichert.';
+    _status('Nährwertvorschlag prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.label);
 
   Future<void> confirmLabelDraft({
@@ -701,7 +728,7 @@ class NutritionViewModel extends ChangeNotifier {
       );
       await _refresh();
       labelDraft = null;
-      statusMessage = 'Eintrag lokal gespeichert und für den Sync vorgemerkt.';
+      _status('Eintrag hinzugefügt.', NutritionStatusKind.success);
     }, saving: true);
   }
 
@@ -742,16 +769,24 @@ class NutritionViewModel extends ChangeNotifier {
       );
       await _refresh();
       labelDraft = null;
-      statusMessage =
-          'Gericht lokal gespeichert. Es wurde kein Ernährungstag geändert.';
+      _status('Gericht gesichert.', NutritionStatusKind.success);
     }, saving: true);
     return id;
   }
 
   void discardLabelDraft() {
     labelDraft = null;
-    statusMessage = 'Vorschlag verworfen; es wurde nichts gespeichert.';
+    _status('Vorschlag verworfen.', NutritionStatusKind.removal);
     _notify();
+  }
+
+  void _status(
+    String? message, [
+    NutritionStatusKind kind = NutritionStatusKind.info,
+  ]) {
+    statusMessage = message;
+    statusKind = kind;
+    if (message != null) statusId++;
   }
 
   static const rejectedMessage =
@@ -802,7 +837,7 @@ class NutritionViewModel extends ChangeNotifier {
     }
     errorMessage = null;
     errorOperation = null;
-    statusMessage = null;
+    _status(null);
     _notify();
     var succeeded = false;
     try {
@@ -931,6 +966,18 @@ class NutritionViewModel extends ChangeNotifier {
 
 /// Quellen der Lebensmittelsuche.
 enum FoodSourceFilter { all, bls, openFoodFacts }
+
+/// Art einer Statusmeldung.
+enum NutritionStatusKind {
+  /// Eine Aktion hat gegriffen; der Screen bestätigt sie kurz.
+  success,
+
+  /// Etwas wurde entfernt, archiviert oder verworfen.
+  removal,
+
+  /// Hinweis zum laufenden Werkzeug, etwa „Keine Treffer“.
+  info,
+}
 
 enum NutritionErrorOperation {
   day,

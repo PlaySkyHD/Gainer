@@ -246,7 +246,7 @@ void main() {
 
     await tester.tap(find.text('Übung hinzufügen'));
     await settle(tester);
-    await tester.tap(find.text('Supersatz'));
+    await tester.tap(find.text('Superset'));
     await settle(tester);
     await searchPicker(tester, 'curl');
     await tester.tap(pickerRow('Bizeps Curl'));

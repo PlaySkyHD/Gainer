@@ -12,6 +12,7 @@ import '../../../data/repositories/sync/sync_repository.dart';
 import '../../../data/services/local/pending_handover_secret_store.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
+import '../../core/scroll_into_view.dart';
 import '../../core/theme.dart';
 import 'sync_view_model.dart';
 
@@ -59,6 +60,21 @@ class _SyncScreenState extends State<SyncScreen> {
   DateTime? _watchedExpiry;
   DateTime? _reachedExpiry;
 
+  /// Status und Fehler stehen oben. Ein neuer Fehler scrollt dorthin, wenn
+  /// die Meldung außer Sicht ist; Statusmeldungen scrollen nicht, damit
+  /// Details und Knöpfe einer Aktion weiter unten im Bild bleiben.
+  final _messagesKey = GlobalKey();
+  int _shownMessageCount = 0;
+
+  /// Das erste, automatische Laden beim Öffnen gibt keine Haptik.
+  bool _initialLoad = true;
+
+  /// Gesetzt, wenn eine Aktion schon selbst Rückmeldung gegeben hat.
+  bool _quietMessage = false;
+
+  /// Nur der Gerätewechsel selbst zeigt den Spinner im Bestätigen-Knopf.
+  bool _completing = false;
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +86,35 @@ class _SyncScreenState extends State<SyncScreen> {
       isScopeActive: widget.isScopeActive,
     )..load();
     _model.addListener(_scheduleExpiryRebuild);
+    _model.addListener(_reportNewMessage);
+  }
+
+  /// Macht eine neue Status- oder Fehlermeldung spürbar und für VoiceOver
+  /// hörbar; ein Fehler außer Sicht wird ins Bild gescrollt. Fehler beim
+  /// ersten Laden bleiben ohne Haptik, weil sie nicht aus einer eigenen
+  /// Aktion stammen. Neu ist jede Meldung mit neuem Zähler, auch derselbe
+  /// Text nach einem erneuten Versuch.
+  void _reportNewMessage() {
+    final fromInitialLoad = _initialLoad;
+    if (!_model.isLoading) _initialLoad = false;
+    final count = _model.messageCount;
+    if (count == _shownMessageCount) return;
+    _shownMessageCount = count;
+    final error = _model.errorMessage;
+    final message = error ?? _model.statusMessage;
+    if (message == null || _quietMessage || !mounted) return;
+    final isError = error != null;
+    if (!fromInitialLoad) {
+      unawaited(isError ? GainerHaptics.error() : GainerHaptics.confirm());
+    }
+    unawaited(gainerAnnounce(context, message, assertive: isError));
+    if (isError) {
+      scrollIntoViewAfterFrame(
+        this,
+        _messagesKey,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    }
   }
 
   /// The expiry is otherwise only evaluated while building, so a handover
@@ -101,6 +146,7 @@ class _SyncScreenState extends State<SyncScreen> {
   void dispose() {
     _expiryTimer?.cancel();
     _model.removeListener(_scheduleExpiryRebuild);
+    _model.removeListener(_reportNewMessage);
     _model.dispose();
     _handoverId.dispose();
     _oneTimeCode.dispose();
@@ -116,11 +162,20 @@ class _SyncScreenState extends State<SyncScreen> {
     animation: _model,
     builder: (context, _) => GainerScaffold(
       title: 'Sync & Gerät',
+      trailing: [?_selectionToolbarButton()],
       children: [
-        if (_model.errorMessage case final message?)
-          _Message(message: message, isError: true),
-        if (_model.statusMessage case final message?)
-          _Message(message: message, isError: false),
+        KeyedSubtree(
+          key: _messagesKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_model.errorMessage case final message?)
+                _Message(message: message, isError: true),
+              if (_model.statusMessage case final message?)
+                _Message(message: message, isError: false),
+            ],
+          ),
+        ),
         GainerGroupedSection(
           header: 'Verbindung',
           footer: widget.isOnline
@@ -130,7 +185,11 @@ class _SyncScreenState extends State<SyncScreen> {
             GainerListRow(
               title: 'Status aktualisieren',
               leadingIcon: CupertinoIcons.arrow_clockwise,
-              onTap: _model.isBusy || _model.isLoading ? null : _model.load,
+              trailing: _model.isLoading
+                  ? const CupertinoActivityIndicator()
+                  : null,
+              enabled: !_model.isBusy && !_model.isLoading,
+              onTap: _model.load,
             ),
           ],
         ),
@@ -169,13 +228,12 @@ class _SyncScreenState extends State<SyncScreen> {
               },
               leadingIcon: CupertinoIcons.arrow_2_squarepath,
               showChevron: widget.isWriter != false,
-              onTap:
-                  widget.isWriter == false ||
-                      !_model.isOnline ||
-                      _model.isBusy ||
-                      _model.isLoading
-                  ? null
-                  : _confirmAndBegin,
+              enabled:
+                  widget.isWriter != false &&
+                  _model.isOnline &&
+                  !_model.isBusy &&
+                  !_model.isLoading,
+              onTap: _confirmAndBegin,
             ),
           ],
         ),
@@ -214,26 +272,33 @@ class _SyncScreenState extends State<SyncScreen> {
     ];
   }
 
+  /// „Auswählen“ und „Auswahl beenden“ stehen wie im Trainings-Tab in der
+  /// Toolbar; ohne Konflikte gibt es nichts auszuwählen.
+  Widget? _selectionToolbarButton() {
+    if (_model.isLoading || _model.conflicts.isEmpty) return null;
+    if (_model.isSelecting) {
+      return GainerToolbarButton(
+        key: const ValueKey('sync-select-done'),
+        icon: CupertinoIcons.xmark,
+        semanticLabel: 'Auswahl beenden',
+        onPressed: _model.stopSelecting,
+      );
+    }
+    return GainerToolbarButton(
+      key: const ValueKey('sync-select-start'),
+      icon: CupertinoIcons.checkmark_circle,
+      semanticLabel: 'Auswählen',
+      onPressed: _model.isBusy ? null : _model.startSelecting,
+    );
+  }
+
   List<Widget> _conflictRows() => [
-    if (_model.isSelecting) ...[
+    if (_model.isSelecting)
       GainerListRow(
         key: const ValueKey('sync-select-all'),
         title: _model.allSelected ? 'Auswahl aufheben' : 'Alle auswählen',
         leadingIcon: CupertinoIcons.checkmark_circle,
         onTap: _model.toggleSelectAll,
-      ),
-      GainerListRow(
-        key: const ValueKey('sync-select-done'),
-        title: 'Auswahl beenden',
-        leadingIcon: CupertinoIcons.xmark_circle,
-        onTap: _model.stopSelecting,
-      ),
-    ] else
-      GainerListRow(
-        key: const ValueKey('sync-select-start'),
-        title: 'Auswählen',
-        leadingIcon: CupertinoIcons.checkmark_circle,
-        onTap: _model.isBusy ? null : _model.startSelecting,
       ),
     for (final conflict in _model.conflicts) _conflictRow(conflict),
   ];
@@ -278,7 +343,8 @@ class _SyncScreenState extends State<SyncScreen> {
             title: 'Übergabe fortsetzen',
             leadingIcon: CupertinoIcons.arrow_right_circle,
             showChevron: true,
-            onTap: !_model.isOnline || _model.isBusy ? null : _begin,
+            enabled: _model.isOnline && !_model.isBusy,
+            onTap: _begin,
           ),
         ],
       ),
@@ -291,8 +357,9 @@ class _SyncScreenState extends State<SyncScreen> {
           GainerListRow(
             title: 'Übergabe abbrechen',
             leadingIcon: CupertinoIcons.xmark_circle,
-            showChevron: true,
-            onTap: !_model.isOnline || _model.isBusy ? null : _confirmAndCancel,
+            isDestructive: true,
+            enabled: _model.isOnline && !_model.isBusy,
+            onTap: _confirmAndCancel,
           ),
         ],
       ),
@@ -320,18 +387,16 @@ class _SyncScreenState extends State<SyncScreen> {
             title: 'Übernahme fortsetzen',
             leadingIcon: CupertinoIcons.arrow_right_circle,
             showChevron: true,
-            onTap: !_model.isOnline || _model.isBusy
-                ? null
-                : _resumeTargetHandover,
+            enabled: _model.isOnline && !_model.isBusy,
+            onTap: _resumeTargetHandover,
           ),
           if (expired)
             GainerListRow(
               title: 'Nach Serverprüfung lokal freigeben',
               leadingIcon: CupertinoIcons.checkmark_seal,
               showChevron: true,
-              onTap: !_model.isOnline || _model.isBusy
-                  ? null
-                  : _recoverExpiredTargetHandover,
+              enabled: _model.isOnline && !_model.isBusy,
+              onTap: _recoverExpiredTargetHandover,
             ),
         ],
       ),
@@ -351,8 +416,8 @@ class _SyncScreenState extends State<SyncScreen> {
         GainerListRow(
           title: 'Übergabedaten einfügen',
           leadingIcon: CupertinoIcons.doc_on_clipboard,
-          showChevron: true,
-          onTap: _model.isBusy ? null : _pasteAndParseTransferBundle,
+          enabled: !_model.isBusy,
+          onTap: _pasteAndParseTransferBundle,
         ),
         GainerListRow(
           title: _showAdvancedHandoverFields
@@ -392,6 +457,7 @@ class _SyncScreenState extends State<SyncScreen> {
         key: const ValueKey('sync-confirm-handover'),
         label: 'Gerätewechsel bestätigen',
         expand: true,
+        isLoading: _completing,
         onPressed: !_model.isOnline || _model.isBusy || !_hasHandoverData
             ? null
             : _confirmAndComplete,
@@ -436,8 +502,8 @@ class _SyncScreenState extends State<SyncScreen> {
           GainerListRow(
             title: 'Übergabedaten kopieren',
             leadingIcon: CupertinoIcons.doc_on_doc,
-            showChevron: true,
-            onTap: _model.isBusy || expired ? null : _confirmAndCopyBundle,
+            enabled: !_model.isBusy && !expired,
+            onTap: _confirmAndCopyBundle,
           ),
         ],
       ),
@@ -487,28 +553,21 @@ class _SyncScreenState extends State<SyncScreen> {
   Widget _conflictRow(LocalConflictRecord conflict) {
     final info = _model.resourceInfos[conflict.conflictId];
     final selected = _model.selectedConflictIds.contains(conflict.conflictId);
-    final IconData leadingIcon;
-    final VoidCallback? onTap;
-    if (_model.isSelecting) {
-      leadingIcon = selected
-          ? CupertinoIcons.checkmark_circle_fill
-          : CupertinoIcons.circle;
-      onTap = () => _model.toggleSelection(conflict.conflictId);
-    } else {
-      leadingIcon = CupertinoIcons.exclamationmark_triangle;
-      final enabled = !_model.isBusy && widget.isOnline;
-      onTap = enabled
-          ? () => _showConflictActions(conflict, info?.title)
-          : null;
-    }
+    final selecting = _model.isSelecting;
+    // Im Auswahlmodus ist die Zeile eine Auswahlzeile: Haken rechts und für
+    // VoiceOver „ausgewählt“.
     return GainerListRow(
       key: ValueKey('sync-conflict-${conflict.conflictId}'),
       title: _conflictTitle(conflict, info?.title),
       subtitle:
           '${_conflictReason(conflict)} · ${_formatDate(conflict.createdAtUtc)}',
-      leadingIcon: leadingIcon,
-      showChevron: !_model.isSelecting,
-      onTap: onTap,
+      leadingIcon: CupertinoIcons.exclamationmark_triangle,
+      showChevron: !selecting,
+      selected: selecting ? selected : null,
+      enabled: selecting || (!_model.isBusy && widget.isOnline),
+      onTap: selecting
+          ? () => _model.toggleSelection(conflict.conflictId)
+          : () => _showConflictActions(conflict, info?.title),
     );
   }
 
@@ -617,7 +676,7 @@ class _SyncScreenState extends State<SyncScreen> {
     if (!await _confirm(
           title: 'Übergabe abbrechen?',
           message: 'Das bisherige Gerät erhält nach Bestätigung wieder Schreibzugriff. Der Einmalcode wird ungültig.',
-          confirmLabel: 'Abbrechen',
+          confirmLabel: 'Übergabe abbrechen',
           destructive: true,
         ) ||
         !mounted) {
@@ -645,13 +704,19 @@ class _SyncScreenState extends State<SyncScreen> {
       _model.reportInputError('Ablaufzeit bitte im ISO-8601-Format eingeben.');
       return;
     }
-    final result = await _model.completeHandover(
-      handoverId: _handoverId.text,
-      oneTimeCode: _oneTimeCode.text,
-      sourceClientId: _sourceClientId.text,
-      frozenRevision: _revision.text,
-      expiresAtUtc: expiry,
-    );
+    setState(() => _completing = true);
+    final CompleteSyncHandoverResponse? result;
+    try {
+      result = await _model.completeHandover(
+        handoverId: _handoverId.text,
+        oneTimeCode: _oneTimeCode.text,
+        sourceClientId: _sourceClientId.text,
+        frozenRevision: _revision.text,
+        expiresAtUtc: expiry,
+      );
+    } finally {
+      if (mounted) setState(() => _completing = false);
+    }
     // Der Einmalcode ist verbraucht: Nichts davon darf stehen bleiben.
     _afterCompletion(result);
   }
@@ -735,9 +800,12 @@ class _SyncScreenState extends State<SyncScreen> {
     if (bundle == null) return;
     final copied = await copyWithFeedback(context, bundle);
     if (!copied || !mounted) return;
+    // copyWithFeedback hat Haptik und Ansage schon gegeben.
+    _quietMessage = true;
     _model.reportStatus(
       'Übergabedaten kopiert. Füge sie nur in deinem neuen Gerät ein.',
     );
+    _quietMessage = false;
   }
 
   Future<void> _confirmForce(List<String> ids) async {

@@ -160,6 +160,8 @@ class ExerciseEditorViewModel extends ChangeNotifier {
   /// Speichert die Übung. Liefert true bei Erfolg; sonst stehen Fehler in
   /// [fieldErrors] oder [errorMessage].
   Future<bool> save(ExerciseEditorInput input) async {
+    // Ein zweites Speichern während des ersten legte eine neue Übung doppelt an.
+    if (isSaving) return false;
     if (!canSave) {
       _setErrors(
         const {},

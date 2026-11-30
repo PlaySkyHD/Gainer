@@ -7,6 +7,9 @@ import '../../../domain/models/training/workout_model.dart';
 String formatStatisticsVolume(double kg, WeightUnit unit) =>
     '${formatGermanNumber(unit.fromKg(kg), maxDecimals: 0)} ${unit.label}';
 
+/// Ganzzahl mit Tausenderpunkt, z. B. „1.234“.
+String formatCount(int value) => formatGermanNumber(value.toDouble());
+
 const _shortMonths = [
   'Jan.',
   'Feb.',

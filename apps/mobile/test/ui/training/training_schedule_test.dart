@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_schedule_repository.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
@@ -141,6 +142,27 @@ void main() {
 
       expect(find.text('Heute erledigt: Push'), findsOneWidget);
       expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
+    });
+
+    testWidgets('Heute-Karte ist kein Button, Tagesaktionen als Aktion', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId, null]);
+      });
+      await pumpSection(tester);
+
+      final card = find.byKey(const ValueKey('training-today-card'));
+      expect(
+        tester.getSemantics(card),
+        isSemantics(
+          isButton: false,
+          customActions: [const CustomSemanticsAction(label: 'Tagesaktionen')],
+        ),
+      );
+      semantics.dispose();
     });
 
     testWidgets('Überspringen per langem Drücken und wieder aufheben', (

@@ -185,6 +185,19 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
     }
   }
 
+  /// Zurücksetzen verwirft die ganze Tagesmenge; deshalb fragt es nach.
+  Future<void> _confirmReset() async {
+    final confirmed = await confirmGainerDelete(
+      context,
+      title: 'Wasser zurücksetzen?',
+      message:
+          'Die ${formatWaterMl(widget.currentMl)} ml dieses Tages werden auf 0 ml gesetzt.',
+      deleteLabel: 'Zurücksetzen',
+    );
+    if (!confirmed || !mounted) return;
+    await _save(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -215,18 +228,10 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_saveError case final message?)
-                  Padding(
+                  GainerErrorText(
+                    message,
+                    key: const ValueKey('nutrition-water-save-error'),
                     padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        message,
-                        key: const ValueKey('nutrition-water-save-error'),
-                        style: GainerTypography.body.copyWith(
-                          color: colors.destructive,
-                        ),
-                      ),
-                    ),
                   ),
                 GainerGroupedSection(
                   footer:
@@ -256,7 +261,7 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
                   expand: true,
                   onPressed: widget.currentMl == 0 || _saving
                       ? null
-                      : () => _save(0),
+                      : _confirmReset,
                 ),
                 if (widget.currentMl == 0)
                   Padding(

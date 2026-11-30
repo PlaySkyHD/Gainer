@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
@@ -63,6 +64,88 @@ void main() {
     await tester.tap(find.text('Einladung annehmen'));
     await tester.pumpAndSettle();
     expect(find.text('Mit Passkey anmelden'), findsNothing);
+  });
+
+  testWidgets('only the pressed passkey button shows the loading state', (
+    tester,
+  ) async {
+    final passkeys = _CancellingPasskeys()..gate = Completer<void>();
+    final controller = MobileAuthController(
+      configuration: MobileAppConfiguration(
+        api: Uri.parse('https://api.example.test'),
+      ),
+      apiFactory: _PasskeyOptionsApi.new,
+      passkeys: passkeys,
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      CupertinoApp(home: AuthScreen(controller: controller)),
+    );
+    await tester.tap(find.text('Mit Passkey anmelden'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Mit Passkey anmelden, lädt'), findsOneWidget);
+    expect(find.bySemanticsLabel('Anmelden, lädt'), findsNothing);
+
+    passkeys.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mit Passkey anmelden, lädt'), findsNothing);
+  });
+
+  testWidgets('footer matches the mode', (tester) async {
+    final controller = MobileAuthController(
+      configuration: MobileAppConfiguration(
+        api: Uri.parse('https://api.example.test'),
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      CupertinoApp(home: AuthScreen(controller: controller)),
+    );
+    expect(
+      find.text('Melde dich mit deinem bestehenden Konto an.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Einladung annehmen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Melde dich mit deinem bestehenden Konto an.'),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        'Gib deinen Einladungscode oder -link ein und lege ein Passwort fest.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a local error is announced right away', (tester) async {
+    final controller = MobileAuthController(
+      configuration: MobileAppConfiguration(
+        api: Uri.parse('https://api.example.test'),
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      CupertinoApp(home: AuthScreen(controller: controller)),
+    );
+    await tester.tap(find.text('Einladung annehmen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einladung bestätigen'));
+    await tester.pumpAndSettle();
+
+    final announcement = tester.takeAnnouncements().single;
+    expect(
+      announcement.message,
+      'Gib einen gültigen Einladungscode oder Einladungslink ein.',
+    );
+    expect(announcement.assertiveness, Assertiveness.assertive);
   });
 
   testWidgets('invitation link extracts and submits only its token', (
@@ -285,6 +368,9 @@ class _PasskeyOptionsApi extends ApiClient {
 class _CancellingPasskeys implements PasskeyPlatform {
   final relyingParties = <String>[];
 
+  /// Hält das System-Sheet offen, bis der Test es freigibt.
+  Completer<void>? gate;
+
   @override
   Future<PlatformPasskeyRegistration?> createPasskey({
     required String relyingPartyId,
@@ -299,6 +385,7 @@ class _CancellingPasskeys implements PasskeyPlatform {
     required Uint8List challenge,
   }) async {
     relyingParties.add(relyingPartyId);
+    await gate?.future;
     return null;
   }
 }

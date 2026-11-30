@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/strava/strava_screen.dart';
 
 import '../cardio/cardio_test_support.dart';
@@ -154,6 +155,11 @@ void main() {
     final service = FakeStravaService(stravaStatus());
     await open(tester, service);
 
+    // Trennen ist rot wie andere destruktive Aktionen.
+    expect(
+      tester.widget<Text>(find.text('Verbindung trennen')).style?.color,
+      GainerColors.light.destructive,
+    );
     await tester.tap(find.byKey(const ValueKey('strava-disconnect')));
     await tester.pumpAndSettle();
     expect(find.text('Strava trennen?'), findsOneWidget);
@@ -162,6 +168,7 @@ void main() {
 
     expect(service.disconnects, 1);
     expect(find.text('Mit Strava verbinden'), findsOneWidget);
+    expect(tester.takeAnnouncements().single.message, 'Strava getrennt');
   });
 
   testWidgets('ohne Server-Konfiguration ist Verbinden nicht möglich', (
@@ -172,7 +179,12 @@ void main() {
     );
     await open(tester, service);
 
-    await tester.tap(find.text('Mit Strava verbinden'));
+    // Sichtbar und für VoiceOver deaktiviert, nicht nur wirkungslos.
+    expect(
+      tester.getSemantics(find.text('Mit Strava verbinden')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+    await tester.tap(find.text('Mit Strava verbinden'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(service.connects, 0);
     expect(find.textContaining('noch nicht eingerichtet'), findsOneWidget);
@@ -182,7 +194,11 @@ void main() {
     final service = FakeStravaService(stravaStatus(connected: false));
     await open(tester, service, online: false);
 
-    await tester.tap(find.text('Mit Strava verbinden'));
+    expect(
+      tester.getSemantics(find.text('Mit Strava verbinden')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+    await tester.tap(find.text('Mit Strava verbinden'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(service.connects, 0);
     expect(
