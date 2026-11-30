@@ -164,7 +164,7 @@ public sealed class SyncMutationProcessor(
             // Identifiers of the violated rule only: the message and detail texts can quote stored or sent values.
             log.LogWarning(
                 "Sync mutation {Operation} rejected by the database: SqlState {SqlState}, constraint {Constraint}, table {Schema}.{Table}, column {Column}.",
-                command.Content.Operation,
+                ForLog(command.Content.Operation),
                 postgres.SqlState,
                 postgres.ConstraintName,
                 postgres.SchemaName,
@@ -180,11 +180,18 @@ public sealed class SyncMutationProcessor(
             // The path names the field only; the serializer message could quote payload values.
             log.LogWarning(
                 "Sync mutation {Operation} has an invalid payload at {JsonPath}.",
-                command.Content.Operation,
-                json.Path);
+                ForLog(command.Content.Operation),
+                ForLog(json.Path));
             throw;
         }
     }
+
+    /// <summary>
+    /// Client-sent values can contain line breaks that would forge extra log entries; they are replaced before
+    /// logging.
+    /// </summary>
+    private static string? ForLog(string? value) =>
+        value?.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal);
 
     private byte[] HashOrInvalid(CanonicalMutationContent content)
     {
