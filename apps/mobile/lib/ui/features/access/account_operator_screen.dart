@@ -21,6 +21,18 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+
+  /// Zählt Fehler, damit dieselbe Meldung nach erneutem Versuch wieder
+  /// angesagt wird.
+  int _errorCount = 0;
+
+  static const _loadError =
+      'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.';
+
+  void _fail(String message) => setState(() {
+    _error = message;
+    _errorCount++;
+  });
   Uri? _issuedInvitation;
   DateTime? _invitationExpiresAt;
 
@@ -47,9 +59,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       setState(() => _accounts = accounts);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error = 'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.',
-      );
+      _fail(_loadError);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -59,7 +69,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     if (_busy) return;
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = 'Gib die E-Mail-Adresse des neuen Kontos ein.');
+      _fail('Gib die E-Mail-Adresse des neuen Kontos ein.');
       return;
     }
     setState(() {
@@ -82,7 +92,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       await _load();
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Die Einladung konnte nicht erstellt werden.');
+        _fail('Die Einladung konnte nicht erstellt werden.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -103,9 +113,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       await _load();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Der Kontostatus konnte nicht geändert werden.',
-        );
+        _fail('Der Kontostatus konnte nicht geändert werden.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -206,6 +214,9 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         if (_error case final message?)
           GainerErrorText(
             message,
+            // Ladefehler beim Öffnen sind keine Folge einer eigenen Aktion.
+            haptic: message != _loadError,
+            occurrence: _errorCount,
             padding: const EdgeInsets.only(top: GainerSpacing.s),
           ),
         if (_issuedInvitation case final link?) ...[
