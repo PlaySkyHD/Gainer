@@ -216,19 +216,21 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      - name: iOS Simulator app build
-        timeout-minutes: 12
-        shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
-        run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
-
+      # Boot before the build: a newly created simulator keeps CoreSimulator busy for about three
+      # minutes after its first boot. That time now overlaps the build instead of the tests.
       - name: Boot iOS 17+ Simulator
         timeout-minutes: 5
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
+
+      - name: iOS Simulator app build
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
+        run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
 
       - name: Run complete native XCTest suite
         if: ${{ matrix.suite == 'XCTest' }}
