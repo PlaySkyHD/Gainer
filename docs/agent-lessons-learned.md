@@ -52,6 +52,7 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
   - Schlägt `docker ps` ohne `sg` fehl, ist das kein Grund für einen Workaround. Kein lokales Postgres, kein `apt install`, kein Dienst auf dem Host.
   - Geht es auch mit `sg docker` nicht, beim Nutzer nachfragen.
 - **EF-Migrationen nach `dotnet ef migrations add` mit `dotnet format` nachziehen.** Generierte Dateien haben BOM und Block-Namespace, die CI prüft `--verify-no-changes`. Startprojekt ist `src/Gainer.Infrastructure` (dort liegt die Design-Time-Factory).
+- **Git-Hooks** liegen in `.githooks/` (Formatierung bei Commit und Push, etwa 2 s). Ein Hook-Fehler nennt den Befehl zum Beheben; nie mit `--no-verify` umgehen. Einrichtung je Clone: `git config core.hooksPath .githooks`.
 - **`git pull --ff-only`** auf `main` verwenden. Nie `git restore`, `git stash` oder `git reset --hard`.
 - **History von `main` nur mit Backup und Vorher-nachher-Vergleich umschreiben.**
   - Vorher `git clone --mirror` als Backup, umgeschrieben wird in einem separaten Clone. Kein `--prune-empty`, das entfernt absichtlich leere Commits (z. B. „ci: trigger checks …“).

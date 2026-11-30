@@ -197,6 +197,8 @@ public sealed class ApiCompositionRootTests
         await using var app = await CreateApplicationAsync(logProvider, builder =>
         {
             // The exporter pipeline of production: OpenTelemetry logging and tracing with their scope settings.
+            // Some agent shells set OTEL_SDK_DISABLED=true; this test needs the SDK in every environment.
+            builder.Configuration["OTEL_SDK_DISABLED"] = "false";
             builder.AddGainerServiceDefaults();
             builder.Logging.AddOpenTelemetry(logging => logging.AddProcessor(new CapturingLogProcessor(exported)));
         });

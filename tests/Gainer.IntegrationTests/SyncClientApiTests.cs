@@ -18,31 +18,12 @@ using Microsoft.Extensions.Logging;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class SyncClientApiTests
 {
     private const string TestOrigin = "https://sync.gainer.test";
     private const string Email = "sync-client@example.test";
     private const string Password = "Sync-client-password-42!";
-    private static PostgreSqlTestFixture? fixture;
     private string? keyRingPath;
-
-    private static PostgreSqlTestFixture Fixture =>
-        fixture ?? throw new InvalidOperationException("The PostgreSQL fixture has not started.");
-
-    [ClassInitialize]
-    public static async Task StartPostgreSqlAsync(TestContext context)
-    {
-        _ = context;
-        fixture = new PostgreSqlTestFixture();
-        await fixture.StartAsync();
-    }
-
-    [ClassCleanup]
-    public static async Task StopPostgreSqlAsync()
-    {
-        if (fixture is not null) await fixture.DisposeAsync();
-    }
 
     [TestCleanup]
     public void DeleteKeyRing()
@@ -230,11 +211,7 @@ public sealed class SyncClientApiTests
 
     private async Task<WebApplication> CreateApplicationAsync()
     {
-        string connectionString = await Fixture.CreateIsolatedDatabaseAsync();
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
-        {
-            await context.Database.MigrateAsync(TestContext.CancellationToken);
-        }
+        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         keyRingPath = Path.Combine(Path.GetTempPath(), $"gainer-sync-api-{Guid.NewGuid():N}");
         var builder = WebApplication.CreateBuilder();

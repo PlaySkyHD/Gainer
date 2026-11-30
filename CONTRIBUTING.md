@@ -23,6 +23,16 @@ Für die vollständige lokale Prüfung:
 pwsh ./scripts/verify.ps1
 ```
 
+### Git-Hooks
+
+Einmal je Clone (gilt für alle Worktrees):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`pre-commit` prüft die Formatierung der gestagten Dateien, `pre-push` die aller Dateien, die der Branch gegenüber `origin/main` ändert: `dart format` für die App, `dotnet format whitespace` für C#, mit denselben Regeln wie die CI (etwa 2 s). Analyse, Stilregeln und Tests prüft die CI.
+
 ## Commits
 
 Implementierungscommits verwenden Conventional Commits:
