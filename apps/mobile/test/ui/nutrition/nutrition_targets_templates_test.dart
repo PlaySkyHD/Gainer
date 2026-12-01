@@ -586,6 +586,66 @@ void main() {
     });
   });
 
+  group('German number input', () {
+    testWidgets('targets editor shows 2.600 and saves 2.400 as 2400 kcal', (
+      tester,
+    ) async {
+      final harness = await _pump(tester, withTargets: true);
+      await _openMenu(tester, 'Ziele');
+      final kcal = find.byKey(
+        const ValueKey('nutrition-targets-training-kcal'),
+      );
+      expect(tester.widget<CupertinoTextField>(kcal).controller!.text, '2.600');
+
+      await tester.enterText(kcal, '2.400');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('nutrition-targets-save')));
+      await tester.pumpAndSettle();
+      final current = harness.viewModel.snapshot!.targetSchedule!.targetOn(
+        '2026-10-12',
+      )!;
+      expect(current.kilocalories, 2400);
+    });
+  });
+
+  group('amount step', () {
+    testWidgets('names the meal chosen from the diary', (tester) async {
+      final harness = await _pump(tester);
+      // Ein Eintrag macht das Lebensmittel zu „Zuletzt verwendet“.
+      await harness.viewModel.addFood(
+        const NutritionFood(
+          name: 'Haferflocken',
+          brand: null,
+          per100Grams: NutritionTotals(kilocalories: 370),
+          source: NutritionSource(provider: 'Open Food Facts', basisGrams: 100),
+        ),
+        amountGrams: 50,
+      );
+      await tester.pumpAndSettle();
+      final add = find.byKey(const ValueKey('meal-add-lunch'));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GainerSheetFrame),
+          matching: find.text('Haferflocken'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Zum Mittagessen hinzufügen'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+      await tester.pumpAndSettle();
+      final entries = harness.viewModel.snapshot!.day.entries;
+      expect(
+        entries.where((entry) => entry.meal == NutritionMeal.lunch),
+        hasLength(1),
+      );
+    });
+  });
+
   group('day kind', () {
     testWidgets('chip shows the rest day target and can be overridden', (
       tester,
@@ -593,10 +653,7 @@ void main() {
       final harness = await _pump(tester, withTargets: true, rest: _rest);
       expect(find.text('Ruhetag'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.200'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.200')),
         findsOneWidget,
       );
 
@@ -607,10 +664,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Trainingstag · manuell'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.600'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.600')),
         findsOneWidget,
       );
       expect(
@@ -640,10 +694,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.600'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.600')),
         findsOneWidget,
       );
     });
@@ -658,8 +709,80 @@ void main() {
       await tester.tap(find.text('Tag als Vorlage speichern'));
       await tester.pumpAndSettle();
       // Die Aktion ist deaktiviert; das Menü bleibt offen.
-      expect(find.text('Als Vorlage speichern'), findsNothing);
+      expect(find.text('Vorlage speichern'), findsNothing);
       expect(find.text('Tag als Vorlage speichern'), findsOneWidget);
+    });
+
+    testWidgets('planning offers saving the shown day as a direct action', (
+      tester,
+    ) async {
+      final harness = await _pump(tester);
+      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      final row = find.byKey(const ValueKey('day-template-save'));
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Heute als Vorlage speichern'),
+        ),
+        findsOneWidget,
+      );
+      // Ohne Einträge deaktiviert, mit Grund statt Anleitung zum Menü.
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Der Tag hat noch keine Einträge.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Im Menü'), findsNothing);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Vorlage speichern'), findsNothing);
+
+      // Ein anderer Tag mit Eintrag: die Zeile nennt das Datum.
+      await tester.runAsync(
+        () => harness.viewModel.repository.saveEntry(
+          '2026-10-13',
+          NutritionEntry(
+            entryId: '00000000-0000-4000-8000-000000000950',
+            meal: NutritionMeal.breakfast,
+            position: 0,
+            productName: 'Skyr',
+            brand: null,
+            amountGrams: 100,
+            per100Grams: const NutritionTotals(kilocalories: 60),
+            source: null,
+          ),
+        ),
+      );
+      await harness.viewModel.selectDate('2026-10-13');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Di. 13.10. als Vorlage speichern'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('template-name')),
+        'Ruhetag',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('template-save')));
+      await tester.pumpAndSettle();
+      expect(harness.viewModel.snapshot!.templates.single.name, 'Ruhetag');
+      expect(
+        find.byKey(
+          ValueKey(
+            'day-template-row-'
+            '${harness.viewModel.snapshot!.templates.single.templateId}',
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('save, then apply to another day with append and replace', (
@@ -905,3 +1028,14 @@ void main() {
     });
   });
 }
+
+/// Zahl und Beschriftung „kcal Ziel“ der Tageskarte.
+Finder _goalFigure() => find
+    .ancestor(
+      of: find.descendant(
+        of: find.byKey(const ValueKey('nutrition-target-card')),
+        matching: find.text('kcal Ziel'),
+      ),
+      matching: find.byType(Column),
+    )
+    .first;

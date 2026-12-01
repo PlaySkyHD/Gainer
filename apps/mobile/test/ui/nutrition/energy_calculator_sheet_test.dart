@@ -452,9 +452,9 @@ void main() {
       );
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2730');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.730');
 
       await _adopt(tester);
 
@@ -505,7 +505,7 @@ void main() {
       await _show(tester, find.byKey(const ValueKey('energy-adopt')));
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
     });
 
@@ -959,7 +959,7 @@ void main() {
       expect(find.byKey(const ValueKey('energy-review-error')), findsNothing);
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        isNot(anyOf('3300', '3138')),
+        isNot(anyOf('3300', '3.300', '3138', '3.138')),
       );
       harness.nutrition.failSaving = false;
       await _adopt(tester);
@@ -990,7 +990,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
     });
 
@@ -1049,9 +1049,9 @@ void main() {
       // Berechnet 3.138 und 2.730 kcal, bisher 2.788: Korrektur −150.
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2580');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.580');
       expect(await _textOf(tester, 'energy-review-rest-fatG'), '72');
       await _expectRow(
         tester,
@@ -1079,7 +1079,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
       expect(find.byKey(const ValueKey('energy-limit')), findsNothing);
     });
@@ -1096,9 +1096,9 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2730');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.730');
       expect(await _textOf(tester, 'energy-review-rest-fatG'), '76');
       expect(find.byKey(const ValueKey('energy-limit-full')), findsNothing);
       await _adopt(tester);
@@ -1139,7 +1139,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
     });
 

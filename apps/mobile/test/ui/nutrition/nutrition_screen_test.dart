@@ -1307,9 +1307,15 @@ void main() {
     expect(find.text('Tagesziele festlegen'), findsOneWidget);
     expect(find.textContaining('trotzdem angezeigt'), findsNothing);
     expect(find.text('Protein'), findsOneWidget);
-    // Protein, Kohlenhydrate, Fett, Ballaststoffe und Salz ohne Angabe; ein
-    // leerer Balken sähe wie 0 aus.
-    expect(find.text('nicht erfasst'), findsNWidgets(5));
+    // Protein, Kohlenhydrate und Fett ohne Angabe, Ballaststoffe und Salz in
+    // der Nebenzeile; ein leerer Balken sähe wie 0 aus.
+    expect(find.text('nicht erfasst'), findsNWidgets(3));
+    expect(
+      find.text('Ballaststoffe nicht erfasst · Salz nicht erfasst'),
+      findsOneWidget,
+    );
+    // Ohne Ziel gibt es keinen Ring.
+    expect(find.byKey(const ValueKey('nutrition-kcal-ring')), findsNothing);
     expect(find.text('kcal gegessen'), findsOneWidget);
   });
 
@@ -1952,6 +1958,7 @@ void _usePhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetViewInsets);
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
@@ -1962,7 +1969,9 @@ void _usePhoneViewport(WidgetTester tester) {
 Future<void> _rebuildWhileClosing(WidgetTester tester) async {
   for (var step = 0; step < 5; step++) {
     await tester.pump(const Duration(milliseconds: 40));
-    tester.view.physicalSize = Size(390, 844.0 - step * 10);
+    // Die Tastatur fährt ein: Der Inset ändert sich bei jedem Schritt und
+    // baut die schließende Route neu auf.
+    tester.view.viewInsets = FakeViewPadding(bottom: 300.0 - step * 60);
     if (step == 1) {
       // Ein spätes Tastatur-Ereignis (z. B. Autokorrektur) schreibt noch in
       // das ausblendende Feld.
