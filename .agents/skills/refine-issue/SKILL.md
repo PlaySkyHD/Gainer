@@ -3,6 +3,8 @@ name: refine-issue
 description: Prüfe ein Issue auf umsetzbare Akzeptanzkriterien, belegte Ursache, Scope und Abhängigkeiten. Nutze vor Delivery oder für Backlog-Refinement.
 metadata:
   layer: "2"
+  direct_skills: ["apple-design", "audit-animations", "create-issue", "link-issue-relations", "read-issue", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Refine Issue

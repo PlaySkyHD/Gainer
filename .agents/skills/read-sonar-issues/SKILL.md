@@ -3,6 +3,8 @@ name: read-sonar-issues
 description: Lies Sonar-Quality-Gate, offene Issues und Security-Hotspots eines PRs vollständig und ordne sie der aktuellen Analyse zu.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: [".agents/skills/read-sonar-issues/scripts/read_sonar.py"]
 ---
 
 # Read Sonar Issues

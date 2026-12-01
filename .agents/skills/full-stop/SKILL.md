@@ -3,6 +3,8 @@ name: full-stop
 description: Trigger this if the user says 'full stop', even as a closing "Full stop." that reads like emphasis.
 metadata:
   layer: "4"
+  direct_skills: ["full-send"]
+  direct_scripts: ["scripts/pr_wait.py"]
 ---
 
 **Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.

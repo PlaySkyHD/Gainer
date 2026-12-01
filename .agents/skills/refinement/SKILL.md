@@ -3,6 +3,8 @@ name: refinement
 description: Entwickle eine rohe Idee oder ein bestehendes Issue durch fachliche Klärung und Prüfung des aktuellen Systems zu einem vollständig refineden Arbeitsauftrag. Für interaktives Backlog-Refinement und Agentic-Bereitschaftsprüfung.
 metadata:
   layer: "3"
+  direct_skills: ["create-idea", "graphify", "link-issue-relations", "openspec-explore", "read-issue", "refine-issue", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Refinement

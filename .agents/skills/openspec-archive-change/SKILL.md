@@ -6,6 +6,8 @@ license: MIT
 compatibility: Requires openspec CLI.
 metadata:
   layer: "2"
+  direct_skills: ["openspec-sync-specs"]
+  direct_scripts: []
   author: openspec
   version: "1.0"
   generatedBy: "1.14.2"

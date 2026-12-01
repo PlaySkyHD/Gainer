@@ -3,6 +3,8 @@ name: claim-issue
 description: Prüfe die Zuständigkeit eines GitHub-Issues und übernimm ein freies Issue für Delivery durch Selbstzuweisung. Stoppe bei fremder oder konkurrierender Arbeit.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Claim Issue

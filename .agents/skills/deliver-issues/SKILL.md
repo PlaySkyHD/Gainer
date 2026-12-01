@@ -3,6 +3,8 @@ name: deliver-issues
 description: Liefere eine begrenzte Menge GitHub-Issues durch wiederholtes deliver-issue. Auch für agent-retro-Backlogs; neue Retro-Issues bleiben außerhalb der laufenden Auswahl.
 metadata:
   layer: "5"
+  direct_skills: ["deliver-issue", "read-issue", "refine-issue", "retro"]
+  direct_scripts: []
 ---
 
 # Deliver Issues

@@ -1,6 +1,28 @@
 # Skill-Architektur
 
-Quelle für Skills ist `.agents/skills`; `.claude/skills` enthält nur relative Symlinks. Ordner bleiben flach, damit beide Agents sie entdecken. Die Schicht ist `metadata.layer`; der Aufrufgraph steht in [layers.json](layers.json).
+Quelle für Skills ist `.agents/skills`; `.claude/skills` enthält nur relative Symlinks. Ordner bleiben flach, damit beide Agents sie entdecken. Schicht und direkte Aufrufe stehen im Frontmatter jedes Skills; [layers.json](layers.json) ist die daraus generierte Sicht.
+
+## Direkte Aufrufmetadaten
+
+```yaml
+metadata:
+  layer: "4"
+  direct_skills: ["read-issue", "refine-issue"]
+  direct_scripts: []
+```
+
+`direct_skills` nennt ausschließlich mögliche direkte Skill-Aufrufe, einschließlich bedingter Wege und Fallbacks. `direct_scripts` nennt ausschließlich direkt angeordnete Repository-Skripte als Repository-relative Einstiegspfade ohne Argumente, etwa `scripts/pr_wait.py`. Ruft A den Skill B auf und B ein Skript, gehört das Skript nur zu B. Von einem Skript importierte Hilfsmodule, reine Dokumentverweise, externe CLI-Tools und unverbindliche Empfehlungen sind keine direkten Kanten. Beide Listen sind immer vorhanden, auch leer. Die Einträge sind JSON-kompatible YAML-Flow-Listen (doppelt zitierte Strings, keine Kommentare innerhalb der Liste); die Standardbibliothek liest dieses begrenzte Format ohne zusätzliche Dependency. Mehrzeilige Flow-Listen sind ebenfalls möglich.
+
+Metadaten sind die Quelle. Nach Änderungen `python3 scripts/check_skill_layers.py --write-registry` ausführen; normale Validierung und Export schreiben keine Dateien. Die CLI arbeitet ausschließlich im Repository ihrer eigenen Skriptdatei, unabhängig vom aktuellen Arbeitsverzeichnis; kein frei übergebenes Zielverzeichnis. Unbekannte oder schichtwidrige Skill-Ziele, doppelte Einträge, fehlende/ausbrechende Skriptpfade und Drift in layers.json sind Fehler. Deklarationen beschreiben mögliche Aufrufe, keine bereits erfolgten Laufzeitaufrufe und keine automatische Vollständigkeitsgarantie für Fließtext.
+
+Deterministische Exporte aus denselben validierten Metadaten:
+
+```bash
+python3 scripts/check_skill_layers.py --format json > /tmp/skill-graph.json
+python3 scripts/check_skill_layers.py --format mermaid > /tmp/skill-graph.mmd
+```
+
+JSON enthält typisierte Skill-/Skriptknoten mit stabilen IDs (`skill:<name>` und `script:<pfad>`) und direkte Kanten; Mermaid gruppiert Skills nach Schichten und Skripte separat. Die Ausgabe ist sortiert und ohne Zeitstempel. Transitive Kanten werden nicht ergänzt. Die normale CI-Prüfung validiert dieselbe Quelle und den generierten Manifeststand.
 
 ## Abhängigkeitsregel
 
@@ -46,4 +68,4 @@ Skill-Aufruf allein erteilt keine pauschalen Rechte für andere Projekte, Live-D
 
 ## Pflege und Prüfung
 
-Neue/angepasste Skills samt Aufrufen in layers.json registrieren, Schicht im Frontmatter pflegen und Claude-Symlink anlegen. Prüfen mit `python3 scripts/check_skill_layers.py`; Verhaltensprüfungen der Helfer mit `python3 -m unittest discover -s tests/skills -p 'test_*.py'`. Die CI führt beides aus. Die statische Prüfung erkennt deklarierte Kanten und lokale SKILL.md-Links, kann jedoch frei formulierte oder dynamisch erfundene Aufrufe nicht technisch zur Laufzeit verhindern.
+Neue/angepasste Skills mit layer, direct_skills und direct_scripts im Frontmatter pflegen, Claude-Symlink anlegen und layers.json über `python3 scripts/check_skill_layers.py --write-registry` regenerieren. Prüfen mit `python3 scripts/check_skill_layers.py`; Verhaltensprüfungen der Helfer mit `python3 -m unittest discover -s tests/skills -p 'test_*.py'`. Die CI führt beides aus. Die statische Prüfung erkennt deklarierte Kanten und lokale SKILL.md-Links, kann jedoch frei formulierte oder dynamisch erfundene Aufrufe nicht technisch zur Laufzeit verhindern.

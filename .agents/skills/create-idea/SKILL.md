@@ -3,6 +3,8 @@ name: create-idea
 description: Erstelle eine frühe Produkt- oder Verbesserungsidee als GitHub-Issue mit Nutzen, Annahmen, offenen Fragen und ausdrücklicher Empfehlung zum anschließenden Refinement.
 metadata:
   layer: "2"
+  direct_skills: ["create-issue", "search-issue", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Create Idea

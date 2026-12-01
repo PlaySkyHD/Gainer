@@ -226,13 +226,16 @@ class WorktreeTests(unittest.TestCase):
 class LayerTests(unittest.TestCase):
     def test_invalid_metadata_and_missing_sources_fail_closed(self):
         self.skill("a", 1)
-        self.registry(a={"layer": True, "calls": []}, absent={"layer": 2, "calls": []})
+        self.registry(a={"layer": 1, "calls": []}, absent={"layer": 2, "calls": []})
+        path = self.home / "a/SKILL.md"
+        original = path.read_text()
+        path.write_text(original.replace('layer: "1"', 'layer: true'))
         errors = layers.validate(self.root)
         self.assertTrue(any("layer must be an integer" in e for e in errors))
         self.assertTrue(any("has no SKILL.md" in e for e in errors))
-        self.registry(a={"layer": 1, "calls": "not-a-list"})
-        self.assertTrue(any("calls must be a list" in e for e in layers.validate(self.root)))
-        self.registry(a={"layer": 1, "calls": ["missing", "missing"]})
+        path.write_text(original.replace('direct_skills: []', 'direct_skills: "not-a-list"'))
+        self.assertTrue(any("list of nonempty strings" in e for e in layers.validate(self.root)))
+        path.write_text(original.replace('direct_skills: []', 'direct_skills: ["missing", "missing"]'))
         self.assertTrue(any("duplicate calls" in e for e in layers.validate(self.root)))
 
     def test_missing_frontmatter_broken_links_and_identity_mismatch_are_reported(self):
@@ -241,9 +244,9 @@ class LayerTests(unittest.TestCase):
         skill = self.home / "a/SKILL.md"
         skill.write_text("no frontmatter")
         self.assertTrue(any("missing YAML" in e for e in layers.validate(self.root)))
-        skill.write_text('---\nname: wrong\nmetadata:\n  layer: "2"\n---\n[broken](../missing/SKILL.md)\n')
+        skill.write_text('---\nname: wrong\nmetadata:\n  layer: "2"\n  direct_skills: []\n  direct_scripts: []\n---\n[broken](../missing/SKILL.md)\n')
         errors = layers.validate(self.root)
-        for expected in ["name disagree", "metadata.layer", "broken skill link"]:
+        for expected in ["name disagree", "differs from skill metadata", "broken skill link"]:
             self.assertTrue(any(expected in e for e in errors), errors)
 
     def setUp(self):
@@ -258,11 +261,16 @@ class LayerTests(unittest.TestCase):
         directory = self.home / name
         directory.mkdir()
         (directory / "SKILL.md").write_text(
-            f'---\nname: {name}\nmetadata:\n  layer: "{layer}"\n---\n{body}\n')
+            f'---\nname: {name}\nmetadata:\n  layer: "{layer}"\n  direct_skills: []\n  direct_scripts: []\n---\n{body}\n')
         (self.root / ".claude/skills" / name).symlink_to("../../.agents/skills/" + name)
 
     def registry(self, **skills):
-        (self.home / "layers.json").write_text(json.dumps({"skills": skills}))
+        for name, spec in skills.items():
+            spec.setdefault("scripts", [])
+            path = self.home / name / "SKILL.md"
+            if path.exists():
+                path.write_text(path.read_text().replace('direct_skills: []', 'direct_skills: ' + json.dumps(spec["calls"])))
+        (self.home / "layers.json").write_text(json.dumps({"version": 2, "skills": skills}))
 
     def test_skipping_layers_is_allowed(self):
         self.skill("entry", 5, "[base](../base/SKILL.md)")
@@ -298,6 +306,99 @@ class LayerTests(unittest.TestCase):
         errors = layers.validate(self.root)
         for expected in ["undeclared", "unknown", "alias"]:
             self.assertTrue(any(expected in e for e in errors), errors)
+
+    def test_graph_exports_only_direct_edges_and_is_order_independent(self):
+        self.skill("entry", 5)
+        self.skill("base", 1)
+        self.skill("other", 1)
+        runner = self.root / "scripts/run.py"
+        runner.parent.mkdir()
+        runner.write_text("import helper\n")
+        (runner.parent / "helper.py").write_text("# imported, not invoked by a skill\n")
+        self.registry(entry={"layer": 5, "calls": ["base", "other"]}, other={"layer": 1, "calls": []},
+                      base={"layer": 1, "calls": [], "scripts": ["scripts/run.py"]})
+        path = self.home / "base/SKILL.md"
+        path.write_text(path.read_text().replace('direct_scripts: []', 'direct_scripts: ["scripts/run.py"]'))
+        registry, errors = layers.load_registry(self.root)
+        self.assertEqual([], errors)
+        graph = layers.call_graph(registry)
+        self.assertEqual(4, len(graph["nodes"]))
+        self.assertEqual([("skill:base", "script:scripts/run.py"), ("skill:entry", "skill:base"),
+                          ("skill:entry", "skill:other")],
+                         [(e["source"], e["target"]) for e in graph["edges"]])
+        permuted = dict(registry, skills=dict(reversed(list(registry["skills"].items()))))
+        permuted["skills"]["entry"] = dict(registry["skills"]["entry"], calls=["other", "base"])
+        self.assertEqual(json.dumps(graph), json.dumps(layers.call_graph(permuted)))
+        self.assertEqual(layers.mermaid(graph), layers.mermaid(layers.call_graph(permuted)))
+        self.assertIn('subgraph scripts["Skripte"]', layers.mermaid(graph))
+        self.assertNotIn("helper.py", layers.mermaid(graph))
+
+    def test_missing_duplicate_or_malformed_call_lists_are_rejected(self):
+        self.skill("a", 1)
+        path = self.home / "a/SKILL.md"
+        original = path.read_text()
+        for value in ["{}", "null", "[true]", '[""]', "['not-json']", '["x", "x"]']:
+            with self.subTest(value=value):
+                path.write_text(original.replace('direct_scripts: []', 'direct_scripts: ' + value))
+                self.assertTrue(layers.load_registry(self.root)[1])
+        for replacement in ["", '  direct_scripts: []\n  direct_scripts: []']:
+            path.write_text(original.replace('  direct_scripts: []', replacement))
+            self.assertTrue(layers.load_registry(self.root)[1])
+        path.write_text(original.replace('direct_scripts: []', 'direct_scripts: [\n    "scripts/run.py"\n  ]'))
+        self.assertEqual(["scripts/run.py"], layers.read_metadata("a", path.read_text())["scripts"])
+
+    def test_script_paths_cannot_escape_repository_or_hide_missing_files(self):
+        outside = self.root.parent / (self.root.name + "-outside.py")
+        outside.write_text("# outside\n")
+        self.addCleanup(outside.unlink)
+        (self.root / "escape.py").symlink_to(outside)
+        for script in ["../outside.py", str(outside), "escape.py", "missing.py", "./escape.py", "scripts/*.py", "x.py --arg"]:
+            with self.subTest(script=script):
+                self.assertTrue(layers.validate_scripts("a", [script], self.root))
+
+    def test_cli_detects_drift_regenerates_and_exports_without_mutating_sources(self):
+        self.skill("a", 1)
+        self.registry(a={"layer": 1, "calls": []})
+        script = self.copy_cli()
+        registry_path = self.home / "layers.json"
+        registry_path.write_text('{"version": 1, "skills": {}}')
+        def run(*args):
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+        result = run("--format", "json")
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("--write-registry", result.stderr)
+        self.assertEqual('{"version": 1, "skills": {}}', registry_path.read_text())
+        self.assertEqual(0, run("--write-registry").returncode)
+        before = registry_path.read_bytes()
+        result = run("--format", "json")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("skill:a", json.loads(result.stdout)["nodes"][0]["id"])
+        self.assertEqual(result.stdout, run("--format", "json").stdout)
+        self.assertEqual(0, run("--format", "mermaid").returncode)
+        self.assertEqual(before, registry_path.read_bytes())
+        path = self.home / "a/SKILL.md"
+        path.write_text(path.read_text().replace('direct_scripts: []', 'direct_scripts: ["missing.py"]'))
+        self.assertEqual(1, run("--write-registry").returncode)
+        self.assertEqual(before, registry_path.read_bytes())
+
+    def copy_cli(self):
+        script = self.root / "scripts/check_skill_layers.py"
+        script.parent.mkdir(exist_ok=True)
+        script.write_bytes((ROOT / "scripts/check_skill_layers.py").read_bytes())
+        return script
+
+    def test_cli_cannot_redirect_registry_writes_to_another_repository(self):
+        script = self.copy_cli()
+        with tempfile.TemporaryDirectory() as foreign:
+            outside_registry = Path(foreign) / ".agents/skills/layers.json"
+            outside_registry.parent.mkdir(parents=True)
+            outside_registry.write_text("keep this registry")
+            result = subprocess.run([sys.executable, str(script), "--root", foreign, "--write-registry"],
+                                    capture_output=True, text=True)
+            self.assertEqual(2, result.returncode, result.stderr)
+            self.assertIn("unrecognized arguments", result.stderr)
+            self.assertEqual("keep this registry", outside_registry.read_text())
 
 
 if __name__ == "__main__":

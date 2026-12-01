@@ -3,6 +3,8 @@ name: implement-animation-plan
 description: Setze einen ausgewählten Animationsplan mit OpenSpec, passenden Prüfungen und abschließendem Motion- und Code-Review um. Für Umsetzung nach einem Animationsaudit.
 metadata:
   layer: "3"
+  direct_skills: ["animate", "gainer-review", "openspec-apply-change", "openspec-archive-change", "openspec-propose", "openspec-verify-change", "prepare-worktree", "review-animations", "set-issue-status", "tdd"]
+  direct_scripts: []
 ---
 
 # Implement Animation Plan

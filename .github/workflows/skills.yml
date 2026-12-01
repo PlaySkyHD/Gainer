@@ -3,26 +3,8 @@ name: Skill architecture
 on:
   push:
     branches: [main]
-    paths:
-      - .agents/skills/**
-      - .claude/skills/**
-      - scripts/check_skill_layers.py
-      - scripts/pr_wait.py
-      - scripts/github_api.py
-      - tests/skills/**
-      - .github/workflows/skills.yml
-      - .github/workflows/issue-linkage.yml
   pull_request:
     branches: [main]
-    paths:
-      - .agents/skills/**
-      - .claude/skills/**
-      - scripts/check_skill_layers.py
-      - scripts/pr_wait.py
-      - scripts/github_api.py
-      - tests/skills/**
-      - .github/workflows/skills.yml
-      - .github/workflows/issue-linkage.yml
 
 permissions:
   contents: read

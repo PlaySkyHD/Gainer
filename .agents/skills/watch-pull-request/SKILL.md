@@ -3,6 +3,8 @@ name: watch-pull-request
 description: Beobachte einen Pull Request bis zum nächsten relevanten Ereignis und liefere einen Wiederaufnahmepunkt. Nutze den T3-Watcher, wenn verfügbar.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: ["scripts/pr_wait.py"]
 ---
 
 # Watch Pull Request

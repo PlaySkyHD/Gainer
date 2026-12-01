@@ -3,6 +3,8 @@ name: prepare-worktree
 description: Erstelle einen isolierten Issue-Worktree mit neuer Branch vom frisch geholten origin/main. Erhalte vorhandene Branches und lokale Änderungen.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: [".agents/skills/prepare-worktree/scripts/prepare_worktree.py"]
 ---
 
 # Prepare Worktree
