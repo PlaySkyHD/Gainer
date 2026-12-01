@@ -31,6 +31,9 @@ import 'calendar_day_view.dart';
 import 'calendar_month_grid.dart';
 import 'calendar_view_model.dart';
 
+/// Nach so langer Zeit im Hintergrund zeigt die Übersicht wieder heute.
+const _returnToTodayAfter = Duration(minutes: 30);
+
 /// Tab „Kalender“: Monatsraster mit Markierungen und darunter die
 /// Tagesansicht des gewählten Tages. Rechnet nur mit lokalen Daten.
 class CalendarScreen extends StatefulWidget {
@@ -52,6 +55,7 @@ class CalendarScreen extends StatefulWidget {
     this.refresh,
     this.personalData,
     this.onOpenPersonalData,
+    this.clock,
     super.key,
   });
 
@@ -101,6 +105,10 @@ class CalendarScreen extends StatefulWidget {
   final PersonalData? personalData;
   final VoidCallback? onOpenPersonalData;
 
+  /// Uhr für die Dauer im Hintergrund; Tests setzen sie. Standard:
+  /// [DateTime.now].
+  final DateTime Function()? clock;
+
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
@@ -126,12 +134,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Ob [_showRequestedDayAfterFrame] schon auf das nächste Bild wartet.
   bool _requestedDayScheduled = false;
 
+  /// Seit wann die App im Hintergrund ist; null, solange sie sichtbar ist.
+  DateTime? _hiddenAt;
+
+  /// Nach der Rückkehr auf heute gewechselt, aber der Tab war verdeckt: Beim
+  /// nächsten Anzeigen springt die Liste nach oben.
+  bool _scrollToTopOnShow = false;
+
+  DateTime _now() => (widget.clock ?? DateTime.now)();
+
   @override
   void initState() {
     super.initState();
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
-    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -213,6 +230,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _onVisibility() {
     final visible = _visible;
+    if (visible && _scrollToTopOnShow) {
+      _scrollToTopOnShow = false;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted && _visible) _jumpToTop();
+        })
+        ..ensureVisualUpdate();
+    }
     if (visible) _showRequestedDayAfterFrame();
     if (visible && !_wasVisible) _reloadAll();
     _wasVisible = visible;
@@ -223,7 +248,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (_visible) _reloadAll();
   }
 
+  void _onHide() => _hiddenAt = _now();
+
   void _onResume() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    // Face ID, Mitteilungen und Systemdialoge machen die App nur inaktiv,
+    // nie verborgen; sie setzen den Tag daher nie zurück.
+    if (hiddenAt != null &&
+        _now().difference(hiddenAt) >= _returnToTodayAfter) {
+      _returnToToday();
+    }
     // Nach der Rückkehr in die App kann ein neuer Tag begonnen haben.
     if (_visible) {
       _reloadAll();
@@ -231,6 +266,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
       _viewModel.checkToday();
     }
     _scheduleMidnight();
+  }
+
+  /// Nach längerer Pause zählt wieder heute: Ein gestern angesehener Tag
+  /// soll morgens nicht „Starten“ und die heutigen Werte verdecken. Liegt
+  /// ein Vollbild oder Sheet über der Übersicht, bleibt alles, wie es ist.
+  void _returnToToday() {
+    final model = _viewModel;
+    if (model.selected == model.today && model.isCurrentMonth) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    if (Navigator.of(context, rootNavigator: true).canPop()) return;
+    unawaited(model.goToToday());
+    if (_visible) {
+      _jumpToTop();
+    } else {
+      // Verdeckt laufen keine Ticker; erst beim Anzeigen springen.
+      _scrollToTopOnShow = true;
+    }
+  }
+
+  void _jumpToTop() {
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
   }
 
   /// Weckt kurz nach Mitternacht, damit „heute“ mitwandert, auch wenn die App
