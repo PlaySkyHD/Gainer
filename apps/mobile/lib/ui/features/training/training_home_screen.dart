@@ -210,7 +210,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
           switch (_segment) {
             TrainingSegment.diary => TrainingDiarySection(
               viewModel: _viewModel,
-              editing: _editing,
+              // Ohne Einträge gibt es nichts zu bearbeiten; ein neuer Eintrag
+              // erscheint dann nicht im Bearbeitungsmodus.
+              editing: _editing && _viewModel.items.isNotEmpty,
               onOpen: _open,
               onStart: _startWorkout,
               onOpenCardio: _openCardio,

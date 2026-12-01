@@ -165,6 +165,8 @@ final trainingScenarios = <ScreenshotScenario>[
     'Startzeit des Trainings ändern',
     (d) async {
       await _startPlanWorkout(d);
+      // Bei großer Schrift stehen Startzeit und Notizen am Ende der Liste.
+      await d.scrollToText('Startzeit');
       await d.tapText('Startzeit');
       await d.tapKey('workout-time-clock');
     },

@@ -114,6 +114,8 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
       key: const ValueKey('rest-timer-new-shortcut'),
       mainAxisSize: MainAxisSize.min,
       children: [
+        // Ohne Kapsel im Kopf bleibt der Titel auch bei großer Schrift
+        // ganz lesbar; „Hinzufügen“ steht breit unter der Auswahl.
         GainerSheetHeader(
           title: 'Neuer Timer',
           leading: GainerToolbarButton(
@@ -121,22 +123,20 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
             semanticLabel: 'Zurück',
             onPressed: () => setState(() => _draft = null),
           ),
-          trailing: GainerPillButton(
-            label: 'Hinzufügen',
-            onPressed: () => _addShortcut(draft),
-          ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            0,
-            GainerSpacing.m,
-            0,
-            GainerSpacing.s,
-          ),
+          padding: const EdgeInsets.only(top: GainerSpacing.m),
           child: RestTimerDurationPicker(
             value: draft,
             onChanged: (value) => setState(() => _draft = value),
           ),
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        GainerPillButton(
+          key: const ValueKey('rest-timer-add-shortcut'),
+          label: 'Hinzufügen',
+          expand: true,
+          onPressed: () => _addShortcut(draft),
         ),
       ],
     );
