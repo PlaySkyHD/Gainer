@@ -305,7 +305,7 @@ class _DurationPickerSheetState extends State<_DurationPickerSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GainerSheetHeader(
-          title: 'Timer hinzufügen',
+          title: 'Neuer Timer',
           trailing: GainerPillButton(
             label: 'Hinzufügen',
             onPressed: () => Navigator.of(context).pop(_value),

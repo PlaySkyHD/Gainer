@@ -483,7 +483,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       _buildStartCard(canStart),
       const SizedBox(height: GainerSpacing.m),
       _buildDetailsCard(),
-      const SizedBox(height: GainerSpacing.m),
+      const SizedBox(height: GainerSpacing.l),
+      _buildSourceSection(),
+      const SizedBox(height: GainerSpacing.l),
       ..._buildEntries(),
       const SizedBox(height: GainerSpacing.s),
       GainerPillButton(
@@ -567,6 +569,30 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     );
   }
 
+  /// Woher Gewicht und Wiederholungen beim Start kommen, als Auswahlzeilen
+  /// mit Haken: Die Beschriftungen bleiben auch bei großer Schrift lesbar.
+  Widget _buildSourceSection() {
+    final fromPlan = _source == PreviousValueSource.plan;
+    return GainerGroupedSection(
+      header: 'Gewichte übernehmen aus',
+      footer: 'Gilt für Gewicht und Wiederholungen beim Start.',
+      children: [
+        GainerListRow(
+          key: const ValueKey('plan-source-exercise'),
+          title: 'Letztem Training der Übung',
+          selected: !fromPlan,
+          onTap: () => _changed(() => _source = PreviousValueSource.exercise),
+        ),
+        GainerListRow(
+          key: const ValueKey('plan-source-plan'),
+          title: 'Letztem Training mit diesem Plan',
+          selected: fromPlan,
+          onTap: () => _changed(() => _source = PreviousValueSource.plan),
+        ),
+      ],
+    );
+  }
+
   Widget _buildDetailsCard() {
     final colors = GainerDesign.colorsOf(context);
     return GainerCard(
@@ -590,27 +616,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
             onChanged: (_) => _changed(() {}),
           ),
           if (_errors['name'] != null) _fieldError(_errors['name']!),
-          const SizedBox(height: GainerSpacing.m),
-          _fieldLabel('Gewichte übernehmen aus'),
-          GainerSegmentedControl<PreviousValueSource>(
-            options: const {
-              PreviousValueSource.exercise: 'Letztem Training',
-              PreviousValueSource.plan: 'Diesem Plan',
-            },
-            value: _source == PreviousValueSource.plan
-                ? PreviousValueSource.plan
-                : PreviousValueSource.exercise,
-            onChanged: (source) => _changed(() => _source = source),
-          ),
-          const SizedBox(height: GainerSpacing.xs),
-          Text(
-            _source == PreviousValueSource.plan
-                ? 'Gewicht und Wiederholungen vom letzten Training mit diesem Plan.'
-                : 'Gewicht und Wiederholungen jeder Übung von ihrem letzten Training.',
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
           const SizedBox(height: GainerSpacing.m),
           _fieldLabel('Notizen'),
           CupertinoTextField(

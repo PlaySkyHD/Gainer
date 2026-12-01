@@ -51,20 +51,30 @@ class WorkoutMetadataCard extends StatelessWidget {
     final startLocal = workout.startedAtUtc.toLocal();
     final now = viewModel.repository.nowUtc().toLocal();
     final notes = _preview(workout.notes);
+    // Bei großer Schrift steht die Zeit unter der Beschriftung, sonst brechen
+    // beide mitten im Wort um.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    GainerListRow timeRow(String title, String value, VoidCallback onTap) =>
+        GainerListRow(
+          title: title,
+          value: stacked ? null : value,
+          subtitle: stacked ? value : null,
+          onTap: onTap,
+        );
     return GainerGroupedSection(
       children: [
-        GainerListRow(
-          title: 'Startzeit',
-          value: formatWorkoutStart(startLocal, now: now),
-          onTap: () => _editStart(context),
+        timeRow(
+          'Startzeit',
+          formatWorkoutStart(startLocal, now: now),
+          () => _editStart(context),
         ),
         // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
         // Endzeit gibt es erst nach dem Beenden.
         if (endedAt != null)
-          GainerListRow(
-            title: 'Endzeit',
-            value: formatWorkoutEnd(endedAt.toLocal(), startLocal: startLocal),
-            onTap: () => _editEnd(context),
+          timeRow(
+            'Endzeit',
+            formatWorkoutEnd(endedAt.toLocal(), startLocal: startLocal),
+            () => _editEnd(context),
           ),
         GainerListRow(
           title: 'Notizen',
@@ -224,35 +234,40 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
                 GainerSpacing.m,
                 GainerSpacing.l,
               ),
-              child: GainerGroupedSection(
-                children: [
-                  GainerDateRow(
-                    key: const ValueKey('workout-time-date'),
-                    title: 'Datum',
-                    value: _value,
-                    format: (value) => formatGermanRelativeDate(value),
-                    onChanged: (picked) => _changed(
-                      DateTime(
-                        picked.year,
-                        picked.month,
-                        picked.day,
-                        _value.hour,
-                        _value.minute,
+              // Die Ziffernfelder des Zeitwählers passen bis etwa 1,5-fache
+              // Schrift in die Breite; darüber würden sie abgeschnitten.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: GainerGroupedSection(
+                  children: [
+                    GainerDateRow(
+                      key: const ValueKey('workout-time-date'),
+                      title: 'Datum',
+                      value: _value,
+                      format: (value) => formatGermanRelativeDate(value),
+                      onChanged: (picked) => _changed(
+                        DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          _value.hour,
+                          _value.minute,
+                        ),
                       ),
                     ),
-                  ),
-                  GainerDateRow(
-                    key: const ValueKey('workout-time-clock'),
-                    title: 'Uhrzeit',
-                    value: _value,
-                    mode: GainerDateMode.time,
-                    minuteStep: 1,
-                    format: (value) =>
-                        '${value.hour.toString().padLeft(2, '0')}:'
-                        '${value.minute.toString().padLeft(2, '0')}',
-                    onChanged: _changed,
-                  ),
-                ],
+                    GainerDateRow(
+                      key: const ValueKey('workout-time-clock'),
+                      title: 'Uhrzeit',
+                      value: _value,
+                      mode: GainerDateMode.time,
+                      minuteStep: 1,
+                      format: (value) =>
+                          '${value.hour.toString().padLeft(2, '0')}:'
+                          '${value.minute.toString().padLeft(2, '0')}',
+                      onChanged: _changed,
+                    ),
+                  ],
+                ),
               ),
             ),
             if (_error case final error?)

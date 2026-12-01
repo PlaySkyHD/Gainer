@@ -342,7 +342,7 @@ void main() {
 
         await tester.tap(find.byIcon(CupertinoIcons.plus).last);
         await tester.pumpAndSettle();
-        expect(find.text('Timer hinzufügen'), findsOneWidget);
+        expect(find.text('Neuer Timer'), findsOneWidget);
         await tester.tap(find.text('Hinzufügen'));
         await tester.pumpAndSettle();
 

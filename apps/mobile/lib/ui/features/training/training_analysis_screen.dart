@@ -101,7 +101,7 @@ class _TrainingAnalysisScreenState extends State<TrainingAnalysisScreen> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) => GainerScaffold(
-        title: 'Trainingsanalyse',
+        title: 'Analyse',
         onRefresh: _viewModel.load,
         children: _children(context),
       ),
@@ -166,16 +166,30 @@ class _OverallSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fatigued = overall.exercisesWithFatigue;
+    // Bei großer Schrift steht der Wert vor der Erklärung unter dem Titel,
+    // sonst bricht der Titel mitten im Wort um.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    GainerListRow row({
+      required Key key,
+      required String title,
+      required String subtitle,
+      required String value,
+    }) => GainerListRow(
+      key: key,
+      title: title,
+      subtitle: stacked ? '$value · $subtitle' : subtitle,
+      value: stacked ? null : value,
+    );
     return GainerGroupedSection(
       header: 'Gesamt',
       children: [
-        GainerListRow(
+        row(
           key: const ValueKey('analysis-weekly-volume'),
           title: 'Volumen je Woche',
           subtitle: 'Volle Wochen, Anfang gegen Ende des Zeitraums',
           value: formatAnalysisPercent(overall.weeklyVolumeChangePercent),
         ),
-        GainerListRow(
+        row(
           key: const ValueKey('analysis-fatigue'),
           title: _fatigueLabel,
           subtitle: _fatiguedExercises(fatigued),

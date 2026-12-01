@@ -365,17 +365,21 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   /// Zeile „Rhythmus“ mit der gewählten Art; ohne Rhythmus „Einrichten“.
   Widget _buildScheduleRow() {
     final schedule = _viewModel.projection?.schedule;
+    final value = switch (schedule?.mode) {
+      null => 'Einrichten',
+      TrainingScheduleMode.cycle => 'Zyklus',
+      TrainingScheduleMode.weekly => 'Feste Tage',
+    };
+    // Bei großer Schrift steht die Art unter dem Titel statt daneben.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return GainerGroupedSection(
       children: [
         GainerListRow(
           key: const ValueKey('training-plans-schedule'),
           title: 'Rhythmus',
           leadingIcon: CupertinoIcons.calendar,
-          value: switch (schedule?.mode) {
-            null => 'Einrichten',
-            TrainingScheduleMode.cycle => 'Zyklus',
-            TrainingScheduleMode.weekly => 'Feste Tage',
-          },
+          value: stacked ? null : value,
+          subtitle: stacked ? value : null,
           showChevron: true,
           onTap: _openSchedule,
         ),

@@ -152,6 +152,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   void _close() => Navigator.of(context).pop();
 
+  /// Ab dieser Schriftgröße zieht der Titel aus dem Kopf in den Inhalt.
+  bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
   /// Fragt bei fehlenden Pflichtwerten nach, beendet dann und zeigt die
   /// Zusammenfassung. „Training fortsetzen“ öffnet das Training wieder.
   Future<void> _finish() async {
@@ -418,7 +421,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               onPressed: _close,
             )
           : _AccentCloseButton(onPressed: _close),
-      title: workout?.title ?? '',
+      // Bei großer Schrift steht der Titel über dem Inhalt; im Kopf bliebe
+      // neben „Beenden“ nur ein gekürzter Rest.
+      title: _largeText ? null : workout?.title ?? '',
       subtitle: switch (workout) {
         null => null,
         final workout when workout.isActive => WorkoutElapsedText(
@@ -530,6 +535,21 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   ),
                 )
               : const SizedBox.shrink(),
+        ),
+      if (_largeText)
+        Padding(
+          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          child: GainerPressable(
+            onTap: () => _editTitle(workout),
+            semanticLabel: 'Titel bearbeiten: ${workout.title}',
+            effect: GainerPressEffect.dim,
+            child: Text(
+              workout.title,
+              style: GainerTypography.title.copyWith(
+                color: GainerDesign.colorsOf(context).primaryText,
+              ),
+            ),
+          ),
         ),
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
       const SizedBox(height: GainerSpacing.m),
@@ -645,7 +665,9 @@ class _Header extends StatelessWidget {
   });
 
   final Widget leading;
-  final String title;
+
+  /// null: Der Kopf zeigt nur den Untertitel, in Titelgröße.
+  final String? title;
   final Widget? subtitle;
   final VoidCallback? onTitleTap;
   final Widget trailing;
@@ -654,22 +676,28 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final sub = subtitle;
+    final text = title;
     final titleBlock = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: GainerTypography.title.copyWith(color: colors.primaryText),
-        ),
+        if (text != null)
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: GainerTypography.title.copyWith(color: colors.primaryText),
+          ),
         if (sub != null)
           DefaultTextStyle(
-            style: GainerTypography.label.copyWith(
-              color: colors.secondaryText,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style:
+                (text == null ? GainerTypography.title : GainerTypography.label)
+                    .copyWith(
+                      color: text == null
+                          ? colors.primaryText
+                          : colors.secondaryText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -677,7 +705,7 @@ class _Header extends StatelessWidget {
           ),
       ],
     );
-    final tap = onTitleTap;
+    final tap = text == null ? null : onTitleTap;
     // Wie eine Navigationsleiste: Bei sehr großer Schrift passen „Beenden“
     // und die Werkzeuge sonst nicht mehr in eine Zeile.
     return MediaQuery.withClampedTextScaling(

@@ -51,6 +51,10 @@ class _WorkoutMenuSheet extends StatelessWidget {
           color: destructive ? colors.destructive : colors.secondaryText,
         );
         final personalData = viewModel.personalData;
+        // Bei großer Schrift steht ein Wert unter seinem Titel, sonst bricht
+        // der Titel mitten im Wort um.
+        final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+        final warmup = viewModel.warmupSettings.enabled ? 'An' : 'Aus';
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             GainerSpacing.m,
@@ -94,8 +98,8 @@ class _WorkoutMenuSheet extends StatelessWidget {
               GainerGroupedSection(
                 header: 'Anzeige',
                 footer:
-                    'Der Sperrbildschirm zeigt Training, Übung und Satz, '
-                    'nie Gewichte.',
+                    'Die Live-Aktivität auf dem Sperrbildschirm zeigt '
+                    'Training, Übung und Satz, nie Gewichte.',
                 children: [
                   GainerListRow(
                     key: const ValueKey('workout-menu-rir'),
@@ -108,13 +112,14 @@ class _WorkoutMenuSheet extends StatelessWidget {
                   ),
                   GainerListRow(
                     title: 'Aufwärmhinweis',
-                    value: viewModel.warmupSettings.enabled ? 'An' : 'Aus',
+                    value: stacked ? null : warmup,
+                    subtitle: stacked ? warmup : null,
                     showChevron: true,
                     onTap: () => choose(WorkoutMenuAction.warmupHint),
                   ),
                   GainerListRow(
                     key: const ValueKey('workout-menu-lock-screen'),
-                    title: 'Details auf Sperrbildschirm',
+                    title: 'Details in Live-Aktivität',
                     trailing: CupertinoSwitch(
                       value: viewModel.liveActivityDetails,
                       activeTrackColor: colors.accent,
@@ -124,8 +129,10 @@ class _WorkoutMenuSheet extends StatelessWidget {
                   if (personalData != null)
                     GainerListRow(
                       title: 'Gewichtseinheit',
-                      subtitle: 'Unter „Persönliche Daten“ ändern',
-                      value: viewModel.weightUnit.label,
+                      subtitle: stacked
+                          ? '${viewModel.weightUnit.label} · Unter „Persönliche Daten“ ändern'
+                          : 'Unter „Persönliche Daten“ ändern',
+                      value: stacked ? null : viewModel.weightUnit.label,
                       showChevron: true,
                       onTap: () => choose(WorkoutMenuAction.weightUnit),
                     ),
