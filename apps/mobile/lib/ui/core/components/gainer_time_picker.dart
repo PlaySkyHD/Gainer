@@ -1,0 +1,477 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+
+import '../theme.dart';
+import 'gainer_haptics.dart';
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
+/// Uhrzeit im 24-Stunden-Format ohne Räder: große Anzeige, darunter ein
+/// Raster für Stunden und danach für Minuten. Minus und Plus verschieben um
+/// [minuteStep] Minuten.
+class GainerTimeOfDayPicker extends StatefulWidget {
+  const GainerTimeOfDayPicker({
+    required this.minuteOfDay,
+    required this.onChanged,
+    this.minuteStep = 1,
+    super.key,
+  });
+
+  /// Minuten seit Mitternacht, 0 bis 1439.
+  final int minuteOfDay;
+  final ValueChanged<int> onChanged;
+  final int minuteStep;
+
+  @override
+  State<GainerTimeOfDayPicker> createState() => _GainerTimeOfDayPickerState();
+}
+
+class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
+  var _editingHour = true;
+
+  int get _hour => widget.minuteOfDay ~/ 60;
+  int get _minute => widget.minuteOfDay % 60;
+
+  void _set(int hour, int minute) {
+    GainerHaptics.selection();
+    widget.onChanged((hour % 24) * 60 + minute % 60);
+  }
+
+  void _shift(int minutes) {
+    final next = (widget.minuteOfDay + minutes) % 1440;
+    widget.onChanged(next < 0 ? next + 1440 : next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.6,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GainerStepperButton(
+                icon: CupertinoIcons.minus,
+                semanticLabel: '${widget.minuteStep} Minuten früher',
+                onStep: () => _shift(-widget.minuteStep),
+              ),
+              const SizedBox(width: GainerSpacing.s),
+              _segment(
+                colors,
+                key: const ValueKey('gainer-time-hour'),
+                text: _two(_hour),
+                label: 'Stunde ${_two(_hour)}',
+                active: _editingHour,
+                onTap: () => setState(() => _editingHour = true),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GainerSpacing.xxs,
+                ),
+                child: Text(
+                  ':',
+                  style: _displayStyle.copyWith(color: colors.secondaryText),
+                ),
+              ),
+              _segment(
+                colors,
+                key: const ValueKey('gainer-time-minute'),
+                text: _two(_minute),
+                label: 'Minute ${_two(_minute)}',
+                active: !_editingHour,
+                onTap: () => setState(() => _editingHour = false),
+              ),
+              const SizedBox(width: GainerSpacing.s),
+              GainerStepperButton(
+                icon: CupertinoIcons.plus,
+                semanticLabel: '${widget.minuteStep} Minuten später',
+                onStep: () => _shift(widget.minuteStep),
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.m),
+          Text(
+            _editingHour ? 'Stunde' : 'Minute',
+            textAlign: TextAlign.center,
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          if (_editingHour)
+            _grid(
+              colors,
+              count: 24,
+              columns: 6,
+              label: (i) => _two(i),
+              selected: (i) => i == _hour,
+              keyPrefix: 'gainer-time-hour',
+              onTap: (i) {
+                _set(i, _minute);
+                setState(() => _editingHour = false);
+              },
+            )
+          else
+            _grid(
+              colors,
+              count: 12,
+              columns: 6,
+              label: (i) => _two(i * 5),
+              selected: (i) => i * 5 == _minute,
+              keyPrefix: 'gainer-time-minute',
+              onTap: (i) => _set(_hour, i * 5),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static const _displayStyle = TextStyle(
+    inherit: false,
+    fontFamily: 'CupertinoSystemDisplay',
+    fontSize: 44,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  Widget _segment(
+    GainerColors colors, {
+    required Key key,
+    required String text,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          GainerHaptics.selection();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.s,
+            vertical: GainerSpacing.xxs,
+          ),
+          decoration: BoxDecoration(
+            color: active
+                ? colors.accent.withValues(alpha: 0.16)
+                : colors.elevatedSurface,
+            borderRadius: BorderRadius.circular(GainerRadii.field),
+          ),
+          child: Text(
+            text,
+            style: _displayStyle.copyWith(
+              color: active ? colors.accent : colors.primaryText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _grid(
+    GainerColors colors, {
+    required int count,
+    required int columns,
+    required String Function(int index) label,
+    required bool Function(int index) selected,
+    required String keyPrefix,
+    required ValueChanged<int> onTap,
+  }) {
+    final rows = (count / columns).ceil();
+    return Column(
+      children: [
+        for (var row = 0; row < rows; row++)
+          Row(
+            children: [
+              for (var column = 0; column < columns; column++)
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final index = row * columns + column;
+                      if (index >= count) return const SizedBox.shrink();
+                      return GainerChoiceChip(
+                        key: ValueKey('$keyPrefix-${label(index)}'),
+                        label: label(index),
+                        selected: selected(index),
+                        onTap: () => onTap(index),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Dauer in Minuten und Sekunden mit Minus/Plus und Vorschlägen, etwa für
+/// Pausen oder Intervall-Phasen.
+class GainerDurationPicker extends StatelessWidget {
+  const GainerDurationPicker({
+    required this.value,
+    required this.onChanged,
+    this.step = const Duration(seconds: 15),
+    this.minimum = Duration.zero,
+    this.maximum = const Duration(minutes: 59, seconds: 59),
+    this.presets = const [],
+    super.key,
+  });
+
+  final Duration value;
+  final ValueChanged<Duration> onChanged;
+  final Duration step;
+  final Duration minimum;
+  final Duration maximum;
+  final List<Duration> presets;
+
+  static String format(Duration value) =>
+      '${value.inMinutes}:${_two(value.inSeconds % 60)}';
+
+  void _shift(int direction) {
+    final next = value + step * direction;
+    final clamped = next < minimum
+        ? minimum
+        : next > maximum
+        ? maximum
+        : next;
+    if (clamped != value) onChanged(clamped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final stepLabel = step.inSeconds % 60 == 0
+        ? '${step.inMinutes} Minute${step.inMinutes == 1 ? '' : 'n'}'
+        : '${step.inSeconds} Sekunden';
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.6,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GainerStepperButton(
+                icon: CupertinoIcons.minus,
+                semanticLabel: '$stepLabel weniger',
+                onStep: value > minimum ? () => _shift(-1) : null,
+              ),
+              Expanded(
+                child: Semantics(
+                  label: 'Dauer ${format(value)} Minuten',
+                  excludeSemantics: true,
+                  child: Column(
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          format(value),
+                          key: const ValueKey('gainer-duration-value'),
+                          style: GainerTypography.largeTitle.copyWith(
+                            fontFamily: 'CupertinoSystemDisplay',
+                            fontSize: 52,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: colors.primaryText,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Minuten',
+                        style: GainerTypography.label.copyWith(
+                          color: colors.secondaryText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              GainerStepperButton(
+                icon: CupertinoIcons.plus,
+                semanticLabel: '$stepLabel mehr',
+                onStep: value < maximum ? () => _shift(1) : null,
+              ),
+            ],
+          ),
+          if (presets.isNotEmpty) ...[
+            const SizedBox(height: GainerSpacing.m),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: GainerSpacing.xs,
+              runSpacing: GainerSpacing.xs,
+              children: [
+                for (final preset in presets)
+                  GainerChoiceChip(
+                    key: ValueKey('gainer-duration-preset-${preset.inSeconds}'),
+                    label: format(preset),
+                    selected: preset == value,
+                    expand: false,
+                    onTap: () {
+                      GainerHaptics.selection();
+                      onChanged(preset);
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Runder Minus/Plus-Knopf; gedrückt halten wiederholt den Schritt.
+class GainerStepperButton extends StatefulWidget {
+  const GainerStepperButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onStep,
+    super.key,
+  });
+
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback? onStep;
+
+  @override
+  State<GainerStepperButton> createState() => _GainerStepperButtonState();
+}
+
+class _GainerStepperButtonState extends State<GainerStepperButton> {
+  Timer? _repeat;
+  var _pressed = false;
+
+  void _stop() {
+    _repeat?.cancel();
+    _repeat = null;
+    if (mounted && _pressed) setState(() => _pressed = false);
+  }
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final enabled = widget.onStep != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.semanticLabel,
+      excludeSemantics: true,
+      onTap: widget.onStep,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: enabled
+            ? (_) {
+                _stop();
+                GainerHaptics.selection();
+                widget.onStep?.call();
+              }
+            : null,
+        onTapCancel: _stop,
+        onLongPressStart: enabled
+            ? (_) {
+                _repeat = Timer.periodic(
+                  const Duration(milliseconds: 110),
+                  (_) => widget.onStep?.call(),
+                );
+              }
+            : null,
+        onLongPressEnd: (_) => _stop(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: _pressed ? colors.highlight : colors.elevatedSurface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            widget.icon,
+            size: 22,
+            color: enabled ? colors.accent : colors.placeholderText,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Auswahl-Chip: getönt im Ruhezustand, gefüllt mit Akzent bei Auswahl.
+class GainerChoiceChip extends StatelessWidget {
+  const GainerChoiceChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.expand = true,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  /// Im Raster füllt der Chip seine Zelle; in einer Reihe passt er sich an.
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final enabled = onTap != null;
+    return Padding(
+      padding: expand ? const EdgeInsets.all(3) : EdgeInsets.zero,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        child: CupertinoButton(
+          padding: EdgeInsets.symmetric(
+            horizontal: expand ? 0 : GainerSpacing.m,
+          ),
+          minimumSize: const Size(44, 44),
+          color: selected ? colors.accent : colors.elevatedSurface,
+          disabledColor: colors.elevatedSurface,
+          borderRadius: BorderRadius.circular(GainerRadii.field),
+          onPressed: onTap,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: GainerTypography.body.copyWith(
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: !enabled
+                    ? colors.placeholderText
+                    : selected
+                    ? colors.onAccent
+                    : colors.primaryText,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

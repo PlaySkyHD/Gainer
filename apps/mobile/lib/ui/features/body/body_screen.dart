@@ -803,7 +803,7 @@ class _BodyScreenState extends State<BodyScreen> {
   ) => GainerDateRow(
     key: key,
     title: title,
-    mode: CupertinoDatePickerMode.time,
+    mode: GainerDateMode.time,
     value: _timeOfDay(minutes ?? fallback),
     format: (_) =>
         minutes == null ? 'Nicht gesetzt' : formatMinuteOfDay(minutes),

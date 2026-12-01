@@ -1,60 +1,229 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_calendar.dart';
+import 'gainer_haptics.dart';
 import 'gainer_list_row.dart';
 import 'gainer_pill_button.dart';
 import 'gainer_sheet.dart';
+import 'gainer_time_picker.dart';
 
-/// Öffnet eine Datumsauswahl im Sheet. Liefert den gewählten Wert oder `null`
-/// bei Abbruch.
+/// Art der Auswahl: nur Tag, nur Uhrzeit oder beides.
+enum GainerDateMode { date, time, dateAndTime }
+
+/// Schnellwahl über dem Kalender, etwa „Heute“ oder „In 8 Wochen“.
+typedef GainerDateShortcut = ({String label, DateTime value});
+
+/// Standard-Schnellwahl: heute und gestern, soweit erlaubt.
+List<GainerDateShortcut> gainerDefaultShortcuts({
+  DateTime? minimum,
+  DateTime? maximum,
+  DateTime? today,
+}) {
+  final now = today ?? DateTime.now();
+  final day = DateTime(now.year, now.month, now.day);
+  bool allowed(DateTime value) =>
+      (minimum == null ||
+          !value.isBefore(
+            DateTime(minimum.year, minimum.month, minimum.day),
+          )) &&
+      (maximum == null ||
+          !value.isAfter(DateTime(maximum.year, maximum.month, maximum.day)));
+  final yesterday = day.subtract(const Duration(days: 1));
+  return [
+    if (allowed(day)) (label: 'Heute', value: day),
+    if (allowed(yesterday)) (label: 'Gestern', value: yesterday),
+  ];
+}
+
+DateTime _withTime(DateTime day, DateTime time) =>
+    DateTime(day.year, day.month, day.day, time.hour, time.minute);
+
+int _minuteOfDay(DateTime value) => value.hour * 60 + value.minute;
+
+DateTime _atMinute(DateTime day, int minuteOfDay) =>
+    DateTime(day.year, day.month, day.day, minuteOfDay ~/ 60, minuteOfDay % 60);
+
+/// Öffnet eine Auswahl im Sheet, für Stellen ohne Formular (etwa ein Tag im
+/// Ernährungstagebuch). In Formularen klappt [GainerDateRow] die Auswahl
+/// direkt auf. Ein Tag übernimmt sofort; Uhrzeiten bestätigt „Fertig“.
+/// Liefert den Wert oder `null` bei Abbruch.
 Future<DateTime?> showGainerDatePicker({
   required BuildContext context,
   required String title,
   required DateTime initial,
-  CupertinoDatePickerMode mode = CupertinoDatePickerMode.date,
+  GainerDateMode mode = GainerDateMode.date,
   DateTime? minimum,
   DateTime? maximum,
+  List<GainerDateShortcut>? shortcuts,
 }) {
-  var value = initial;
   return showGainerSheet<DateTime>(
     context: context,
-    builder: (sheetContext) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GainerSheetHeader(
-          title: title,
-          trailing: GainerPillButton(
-            label: 'Fertig',
-            onPressed: () => Navigator.of(sheetContext).pop(value),
-          ),
-        ),
-        SizedBox(
-          height: 216,
-          child: CupertinoDatePicker(
-            mode: mode,
-            initialDateTime: initial,
-            minimumDate: minimum,
-            maximumDate: maximum,
-            use24hFormat: true,
-            onDateTimeChanged: (picked) => value = picked,
-          ),
-        ),
-        const SizedBox(height: GainerSpacing.m),
-      ],
+    builder: (sheetContext) => _DatePickerSheet(
+      title: title,
+      initial: initial,
+      mode: mode,
+      minimum: minimum,
+      maximum: maximum,
+      shortcuts:
+          shortcuts ??
+          gainerDefaultShortcuts(minimum: minimum, maximum: maximum),
     ),
   );
 }
 
-/// Zeile mit Datum rechts; Antippen öffnet die Datumsauswahl.
-class GainerDateRow extends StatelessWidget {
+class _DatePickerSheet extends StatefulWidget {
+  const _DatePickerSheet({
+    required this.title,
+    required this.initial,
+    required this.mode,
+    required this.minimum,
+    required this.maximum,
+    required this.shortcuts,
+  });
+
+  final String title;
+  final DateTime initial;
+  final GainerDateMode mode;
+  final DateTime? minimum;
+  final DateTime? maximum;
+  final List<GainerDateShortcut> shortcuts;
+
+  @override
+  State<_DatePickerSheet> createState() => _DatePickerSheetState();
+}
+
+class _DatePickerSheetState extends State<_DatePickerSheet> {
+  late DateTime _value = widget.initial;
+
+  void _pickDay(DateTime day) {
+    if (widget.mode == GainerDateMode.date) {
+      Navigator.of(context).pop(_withTime(day, widget.initial));
+      return;
+    }
+    setState(() => _value = _withTime(day, _value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final needsConfirm = widget.mode != GainerDateMode.date;
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GainerSheetHeader(
+            title: widget.title,
+            trailing: needsConfirm
+                ? GainerPillButton(
+                    label: 'Fertig',
+                    compact: true,
+                    onPressed: () => Navigator.of(context).pop(_value),
+                  )
+                : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.s,
+              GainerSpacing.m,
+              GainerSpacing.l,
+            ),
+            child: switch (widget.mode) {
+              GainerDateMode.time => GainerTimeOfDayPicker(
+                minuteOfDay: _minuteOfDay(_value),
+                onChanged: (minutes) =>
+                    setState(() => _value = _atMinute(_value, minutes)),
+              ),
+              _ => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.shortcuts.isNotEmpty) ...[
+                    GainerDateShortcuts(
+                      shortcuts: widget.shortcuts,
+                      selected: _value,
+                      onSelected: _pickDay,
+                    ),
+                    const SizedBox(height: GainerSpacing.s),
+                  ],
+                  GainerCalendar(
+                    value: _value,
+                    minimum: widget.minimum,
+                    maximum: widget.maximum,
+                    onChanged: _pickDay,
+                  ),
+                  if (widget.mode == GainerDateMode.dateAndTime) ...[
+                    const SizedBox(height: GainerSpacing.m),
+                    GainerTimeOfDayPicker(
+                      minuteOfDay: _minuteOfDay(_value),
+                      onChanged: (minutes) =>
+                          setState(() => _value = _atMinute(_value, minutes)),
+                    ),
+                  ],
+                ],
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reihe von Schnellwahl-Chips über einem Kalender.
+class GainerDateShortcuts extends StatelessWidget {
+  const GainerDateShortcuts({
+    required this.shortcuts,
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final List<GainerDateShortcut> shortcuts;
+  final DateTime? selected;
+  final ValueChanged<DateTime> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = selected;
+    return Wrap(
+      spacing: GainerSpacing.xs,
+      runSpacing: GainerSpacing.xs,
+      children: [
+        for (final shortcut in shortcuts)
+          GainerChoiceChip(
+            key: ValueKey('gainer-date-shortcut-${shortcut.label}'),
+            label: shortcut.label,
+            expand: false,
+            selected:
+                current != null &&
+                current.year == shortcut.value.year &&
+                current.month == shortcut.value.month &&
+                current.day == shortcut.value.day,
+            onTap: () {
+              GainerHaptics.selection();
+              onSelected(shortcut.value);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// Zeile mit Datum oder Uhrzeit rechts. Antippen klappt Kalender bzw.
+/// Uhrzeit direkt darunter auf, ohne zweites Sheet. Ein gewählter Tag klappt
+/// wieder zu; Uhrzeiten gelten sofort, erneutes Antippen schließt.
+class GainerDateRow extends StatefulWidget {
   const GainerDateRow({
     required this.title,
     required this.value,
     required this.format,
     required this.onChanged,
-    this.mode = CupertinoDatePickerMode.date,
+    this.mode = GainerDateMode.date,
     this.minimum,
     this.maximum,
+    this.shortcuts,
+    this.minuteStep = 5,
     super.key,
   });
 
@@ -62,28 +231,110 @@ class GainerDateRow extends StatelessWidget {
   final DateTime value;
   final String Function(DateTime value) format;
   final ValueChanged<DateTime>? onChanged;
-  final CupertinoDatePickerMode mode;
+  final GainerDateMode mode;
   final DateTime? minimum;
   final DateTime? maximum;
 
-  Future<void> _pick(BuildContext context) async {
-    final picked = await showGainerDatePicker(
-      context: context,
-      title: title,
-      initial: value,
-      mode: mode,
-      minimum: minimum,
-      maximum: maximum,
-    );
-    if (picked != null) onChanged?.call(picked);
+  /// Schnellwahl über dem Kalender; Standard: heute und gestern.
+  final List<GainerDateShortcut>? shortcuts;
+
+  /// Schrittweite von Minus/Plus bei Uhrzeiten.
+  final int minuteStep;
+
+  @override
+  State<GainerDateRow> createState() => _GainerDateRowState();
+}
+
+class _GainerDateRowState extends State<GainerDateRow> {
+  var _open = false;
+
+  void _toggle() {
+    GainerHaptics.selection();
+    setState(() => _open = !_open);
+  }
+
+  void _pickDay(DateTime day) {
+    widget.onChanged?.call(_withTime(day, widget.value));
+    if (widget.mode == GainerDateMode.date) setState(() => _open = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GainerListRow(
-      title: title,
-      value: format(value),
-      onTap: onChanged == null ? null : () => _pick(context),
+    final colors = GainerDesign.colorsOf(context);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final enabled = widget.onChanged != null;
+    final open = _open && enabled;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          expanded: enabled ? open : null,
+          child: GainerListRow(
+            title: widget.title,
+            value: widget.format(widget.value),
+            valueColor: open ? colors.accent : null,
+            onTap: enabled ? _toggle : null,
+          ),
+        ),
+        AnimatedSize(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GainerSpacing.s,
+                    0,
+                    GainerSpacing.s,
+                    GainerSpacing.m,
+                  ),
+                  child: _picker(),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+
+  Widget _picker() {
+    final shortcuts =
+        widget.shortcuts ??
+        gainerDefaultShortcuts(
+          minimum: widget.minimum,
+          maximum: widget.maximum,
+        );
+    final time = GainerTimeOfDayPicker(
+      minuteOfDay: _minuteOfDay(widget.value),
+      minuteStep: widget.minuteStep,
+      onChanged: (minutes) =>
+          widget.onChanged?.call(_atMinute(widget.value, minutes)),
+    );
+    if (widget.mode == GainerDateMode.time) return time;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (shortcuts.isNotEmpty) ...[
+          GainerDateShortcuts(
+            shortcuts: shortcuts,
+            selected: widget.value,
+            onSelected: _pickDay,
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+        ],
+        GainerCalendar(
+          value: widget.value,
+          minimum: widget.minimum,
+          maximum: widget.maximum,
+          onChanged: _pickDay,
+        ),
+        if (widget.mode == GainerDateMode.dateAndTime) ...[
+          const SizedBox(height: GainerSpacing.m),
+          time,
+        ],
+      ],
     );
   }
 }

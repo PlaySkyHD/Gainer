@@ -18,6 +18,13 @@ class GainerDesign extends StatelessWidget {
     );
   }
 
+  /// Gibt [child] die Rollen der nächsthöheren Ebene, etwa im Sheet:
+  /// dunkel sind Fläche und Zeilen dort heller als auf der Seite.
+  static Widget elevated({
+    required BuildContext context,
+    required Widget child,
+  }) => _GainerDesignScope(colors: colorsOf(context).elevated, child: child);
+
   @override
   Widget build(BuildContext context) {
     final brightness = MediaQuery.platformBrightnessOf(context);

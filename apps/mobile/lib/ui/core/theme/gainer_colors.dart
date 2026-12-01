@@ -49,34 +49,60 @@ final class GainerColors {
     separator: Color(0xFF38383A),
     highlight: Color(0xFF3A3A3C),
     primaryText: Color(0xFFFFFFFF),
-    secondaryText: Color(0xFFA1A1A6),
-    placeholderText: Color(0xFF5E5E63),
-    accent: Color(0xFF54D9E6),
-    onAccent: Color(0xFF00363B),
+    secondaryText: Color(0xFFAEAEB2),
+    placeholderText: Color(0xFF636366),
+    accent: Color(0xFF45CFDD),
+    onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFA400),
     destructive: Color(0xFFFF453A),
-    carbohydrate: Color(0xFF008300),
-    protein: Color(0xFF3987E5),
-    fat: Color(0xFFD55181),
+    carbohydrate: Color(0xFF3DBE5A),
+    protein: Color(0xFF4C9BFF),
+    fat: Color(0xFFFF6FA3),
+  );
+
+  /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
+  /// heller als die Fläche, wie bei iOS.
+  static const darkElevated = GainerColors(
+    background: Color(0xFF1C1C1E),
+    surface: Color(0xFF2C2C2E),
+    elevatedSurface: Color(0xFF3A3A3C),
+    separator: Color(0xFF444448),
+    highlight: Color(0xFF48484A),
+    primaryText: Color(0xFFFFFFFF),
+    secondaryText: Color(0xFFAEAEB2),
+    placeholderText: Color(0xFF6E6E73),
+    accent: Color(0xFF45CFDD),
+    onAccent: Color(0xFF002A2E),
+    warning: Color(0xFFFFA400),
+    destructive: Color(0xFFFF453A),
+    carbohydrate: Color(0xFF3DBE5A),
+    protein: Color(0xFF4C9BFF),
+    fat: Color(0xFFFF6FA3),
   );
 
   static const light = GainerColors(
     background: Color(0xFFF2F2F7),
     surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFE9EFF0),
-    separator: Color(0xFFD8DEDF),
+    elevatedSurface: Color(0xFFEBEBF0),
+    separator: Color(0xFFD8D8DD),
     highlight: Color(0xFFD1D1D6),
-    primaryText: Color(0xFF191C1D),
-    secondaryText: Color(0xFF5F6869),
-    placeholderText: Color(0xFFB4BCBD),
-    accent: Color(0xFF00828D),
+    primaryText: Color(0xFF1C1C1E),
+    secondaryText: Color(0xFF636366),
+    placeholderText: Color(0xFFAEAEB2),
+    accent: Color(0xFF00808B),
     onAccent: Color(0xFFFFFFFF),
     warning: Color(0xFFE9651F),
     destructive: Color(0xFFDD2C00),
-    carbohydrate: Color(0xFF008300),
+    carbohydrate: Color(0xFF1E8E3E),
     protein: Color(0xFF2A78D6),
-    fat: Color(0xFFD55181),
+    fat: Color(0xFFD23F7A),
   );
+
+  /// Helle Sheets nutzen dieselben Rollen wie Seiten.
+  static const lightElevated = light;
+
+  /// Rollen für eine Ebene über der Seite (Sheets, Dialoge).
+  GainerColors get elevated => identical(this, dark) ? darkElevated : this;
 
   static GainerColors forBrightness(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;

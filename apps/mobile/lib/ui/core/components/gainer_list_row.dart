@@ -19,6 +19,7 @@ class GainerListRow extends StatelessWidget {
     this.leadingIcon,
     this.leadingIconBackground,
     this.value,
+    this.valueColor,
     this.trailing,
     this.showChevron = false,
     this.onTap,
@@ -40,6 +41,10 @@ class GainerListRow extends StatelessWidget {
   /// Hintergrund eines gerundeten Icon-Containers; ohne Wert steht das Icon frei in Akzentfarbe.
   final Color? leadingIconBackground;
   final String? value;
+
+  /// Farbe des Werts; Standard ist Sekundärtext. Akzent zeigt etwa ein
+  /// aufgeklapptes Datum an.
+  final Color? valueColor;
   final Widget? trailing;
   final bool showChevron;
   final VoidCallback? onTap;
@@ -143,7 +148,7 @@ class GainerListRow extends StatelessWidget {
               text,
               textAlign: TextAlign.end,
               style: GainerTypography.value.copyWith(
-                color: colors.secondaryText,
+                color: valueColor ?? colors.secondaryText,
               ),
             ),
           ),

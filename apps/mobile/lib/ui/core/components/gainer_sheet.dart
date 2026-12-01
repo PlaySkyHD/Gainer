@@ -24,7 +24,10 @@ Future<T?> showGainerSheet<T>({
   );
 }
 
-/// Gerundete Sheet-Fläche mit Griff oben.
+/// Gerundete Sheet-Fläche mit Griff oben. Sie liegt eine Ebene über der
+/// Seite: Inhalte darin erhalten die erhöhten Farbrollen. Ohne
+/// [heightFactor] wächst sie mit dem Inhalt, höchstens bis unter die
+/// Statusleiste.
 class GainerSheetFrame extends StatelessWidget {
   const GainerSheetFrame({required this.child, this.heightFactor, super.key});
 
@@ -33,30 +36,43 @@ class GainerSheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final factor = heightFactor;
     return GainerKeyboardInset(
       child: SafeArea(
         top: false,
-        child: Container(
-          height: factor == null ? null : gainerSheetHeight(context, factor),
-          margin: const EdgeInsets.all(GainerSpacing.xs),
-          decoration: BoxDecoration(
-            color: colors.elevatedSurface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: GainerSpacing.xs),
-                child: GainerSheetGrabber(),
-              ),
-              if (factor == null)
-                Flexible(child: child)
-              else
-                Expanded(child: child),
-            ],
+        child: GainerDesign.elevated(
+          context: context,
+          child: Builder(
+            builder: (context) {
+              final colors = GainerDesign.colorsOf(context);
+              return Container(
+                height: factor == null
+                    ? null
+                    : gainerSheetHeight(context, factor),
+                constraints: BoxConstraints(
+                  maxHeight: gainerSheetMaxHeight(context),
+                ),
+                margin: const EdgeInsets.all(GainerSpacing.xs),
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius: BorderRadius.circular(GainerRadii.sheet),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: GainerSpacing.xs),
+                      child: GainerSheetGrabber(),
+                    ),
+                    if (factor == null)
+                      Flexible(child: child)
+                    else
+                      Expanded(child: child),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -64,12 +80,29 @@ class GainerSheetFrame extends StatelessWidget {
   }
 }
 
+/// Höchste Sheet-Höhe: unter der Statusleiste bleibt ein Rand, damit Griff
+/// und Schließen-Knopf nie unter Uhrzeit und Akku liegen.
+double gainerSheetMaxHeight(BuildContext context) {
+  final media = MediaQuery.of(context);
+  final available =
+      media.size.height -
+      media.padding.top -
+      media.padding.bottom -
+      media.viewInsets.bottom -
+      2 * GainerSpacing.xs -
+      GainerSpacing.s;
+  return math.max(240, available);
+}
+
 /// Höhe eines Sheets mit fester Höhe; bei offener Tastatur schrumpft es, damit
 /// es vollständig über der Tastatur bleibt.
 double gainerSheetHeight(BuildContext context, double factor) {
   final screen = MediaQuery.sizeOf(context).height;
   final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-  return math.max(240, screen * factor - keyboard);
+  return math.min(
+    gainerSheetMaxHeight(context),
+    math.max(240, screen * factor - keyboard),
+  );
 }
 
 /// Schiebt ein Sheet über die eingeblendete Tastatur, damit Eingabefelder
@@ -111,8 +144,9 @@ class GainerSheetGrabber extends StatelessWidget {
   }
 }
 
-/// Kopfzeile eines Sheets: links standardmäßig X, Titel mittig, rechts eine
-/// optionale Aktion wie „Speichern“.
+/// Kopfzeile eines Sheets wie eine iOS-Navigationsleiste: links ein runder
+/// Schließen-Knopf, der Titel immer mittig und einzeilig, rechts eine
+/// kompakte Aktion wie „Sichern“.
 class GainerSheetHeader extends StatelessWidget {
   const GainerSheetHeader({
     required this.title,
@@ -126,8 +160,8 @@ class GainerSheetHeader extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
 
-  /// Für runde Icon-Buttons: Die Aktion bekommt nur ihre 44 pt, der Titel
-  /// den restlichen Platz. Sonst teilen sich Titel und Aktion die Breite.
+  /// Ohne Wirkung; bleibt für bestehende Aufrufer. Aktionen sind immer
+  /// kompakt und der Titel bleibt mittig.
   final bool compactTrailing;
 
   @override
@@ -136,43 +170,53 @@ class GainerSheetHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.xs,
+        GainerSpacing.xxs,
         GainerSpacing.xs,
-        GainerSpacing.xs,
-        0,
+        GainerSpacing.xxs,
       ),
-      child: Row(
-        children: [
-          leading ??
+      child: SizedBox(
+        height: 52,
+        child: NavigationToolbar(
+          leading:
+              leading ??
               GainerToolbarButton(
                 icon: CupertinoIcons.xmark,
                 semanticLabel: 'Schließen',
                 onPressed: () => Navigator.of(context).pop(),
               ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.primaryText,
-                ),
+          middle: Semantics(
+            header: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GainerTypography.cardTitle.copyWith(
+                color: colors.primaryText,
               ),
             ),
           ),
-          if (trailing case final action? when compactTrailing)
-            action
-          else if (trailing case final action?)
-            // Bei großer Schrift darf die Aktion umbrechen statt überzulaufen.
-            Flexible(child: action)
-          else
-            const SizedBox.square(dimension: GainerRadii.iconButtonDiameter),
-        ],
+          trailing: trailing == null
+              ? null
+              : GainerHeaderActionScope(child: trailing!),
+          middleSpacing: GainerSpacing.xs,
+        ),
       ),
     );
   }
+}
+
+/// Markiert Aktionen in einer Kopfzeile; `GainerPillButton` wird darin zur
+/// kompakten Kapsel wie ein hervorgehobener Knopf der Navigationsleiste.
+class GainerHeaderActionScope extends InheritedWidget {
+  const GainerHeaderActionScope({required super.child, super.key});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GainerHeaderActionScope>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(GainerHeaderActionScope oldWidget) => false;
 }
 
 /// Lässt ein Sheet dem Finger nach unten folgen. Weit genug oder schnell

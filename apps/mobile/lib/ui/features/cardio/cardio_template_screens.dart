@@ -715,17 +715,25 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                   ),
                   const SizedBox(height: GainerSpacing.l),
                   GainerGroupedSection(
-                    header: 'Dauer in Minuten und Sekunden',
+                    header: 'Dauer',
                     children: [
-                      SizedBox(
-                        height: 150,
-                        child: CupertinoTimerPicker(
-                          key: const ValueKey('cardio-phase-duration'),
-                          mode: CupertinoTimerPickerMode.ms,
-                          initialTimerDuration: Duration(
-                            seconds: _seconds.clamp(0, 3599),
-                          ),
-                          onTimerDurationChanged: (value) =>
+                      Padding(
+                        key: const ValueKey('cardio-phase-duration'),
+                        padding: const EdgeInsets.all(GainerSpacing.m),
+                        child: GainerDurationPicker(
+                          value: Duration(seconds: _seconds.clamp(0, 3599)),
+                          step: const Duration(seconds: 30),
+                          minimum: Duration.zero,
+                          maximum: const Duration(minutes: 59, seconds: 59),
+                          presets: const [
+                            Duration(minutes: 1),
+                            Duration(minutes: 2),
+                            Duration(minutes: 3),
+                            Duration(minutes: 4),
+                            Duration(minutes: 5),
+                            Duration(minutes: 10),
+                          ],
+                          onChanged: (value) =>
                               setState(() => _seconds = value.inSeconds),
                         ),
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'training_format.dart';
 import 'workout_text_sheet.dart';
@@ -240,76 +241,74 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
   }
 
   Widget _sheet(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(GainerRadii.card),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(GainerSpacing.m),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: GainerSheetGrabber()),
-              const SizedBox(height: GainerSpacing.xs),
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.title.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 72),
-                ],
+    return GainerSheetFrame(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerSheetHeader(
+              title: widget.title,
+              leading: GainerToolbarButton(
+                icon: CupertinoIcons.xmark,
+                semanticLabel: 'Abbrechen',
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
-              SizedBox(
-                height: 216,
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.dateAndTime,
-                  initialDateTime: _initial,
-                  use24hFormat: true,
-                  minuteInterval: 1,
-                  onDateTimeChanged: _changed,
-                ),
-              ),
-              if (_error case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-                  child: Text(
-                    error,
-                    textAlign: TextAlign.center,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
-                ),
-              GainerPillButton(
+              trailing: GainerPillButton(
                 label: 'Fertig',
-                expand: true,
                 onPressed: _error == null ? _save : null,
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.xs,
+                GainerSpacing.m,
+                GainerSpacing.l,
+              ),
+              child: GainerGroupedSection(
+                children: [
+                  GainerDateRow(
+                    key: const ValueKey('workout-time-date'),
+                    title: 'Datum',
+                    value: _value,
+                    format: (value) => formatGermanRelativeDate(value),
+                    onChanged: (picked) => _changed(
+                      DateTime(
+                        picked.year,
+                        picked.month,
+                        picked.day,
+                        _value.hour,
+                        _value.minute,
+                      ),
+                    ),
+                  ),
+                  GainerDateRow(
+                    key: const ValueKey('workout-time-clock'),
+                    title: 'Uhrzeit',
+                    value: _value,
+                    mode: GainerDateMode.time,
+                    minuteStep: 1,
+                    format: (value) =>
+                        '${value.hour.toString().padLeft(2, '0')}:'
+                        '${value.minute.toString().padLeft(2, '0')}',
+                    onChanged: _changed,
+                  ),
+                ],
+              ),
+            ),
+            if (_error case final error?)
+              GainerErrorText(
+                error,
+                haptic: false,
+                padding: const EdgeInsets.fromLTRB(
+                  GainerSpacing.l,
+                  0,
+                  GainerSpacing.l,
+                  GainerSpacing.m,
+                ),
+              ),
+          ],
         ),
       ),
     );

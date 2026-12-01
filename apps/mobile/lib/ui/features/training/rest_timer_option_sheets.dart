@@ -5,8 +5,10 @@ import '../../../domain/models/timer/rest_timer_sound.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/components/gainer_grouped_section.dart';
 import '../../core/components/gainer_list_row.dart';
+import '../../core/components/gainer_pill_button.dart';
 import '../../core/components/gainer_sheet.dart';
 import '../../core/components/gainer_swipe_to_delete.dart';
+import '../../core/components/gainer_time_picker.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
@@ -298,55 +300,41 @@ class _DurationPickerSheetState extends State<_DurationPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return SizedBox(
-      height: 320,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Flexible(
-                child: CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: GainerSpacing.s,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Abbrechen', maxLines: 1),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  'Timer hinzufügen',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GainerTypography.cardTitle.copyWith(
-                    color: colors.primaryText,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: GainerSpacing.s,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(_value),
-                  child: const Text('Hinzufügen', maxLines: 1),
-                ),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerSheetHeader(
+          title: 'Timer hinzufügen',
+          trailing: GainerPillButton(
+            label: 'Hinzufügen',
+            onPressed: () => Navigator.of(context).pop(_value),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.m,
+            GainerSpacing.m,
+            GainerSpacing.l,
+          ),
+          child: GainerDurationPicker(
+            value: _value,
+            step: const Duration(seconds: 5),
+            minimum: const Duration(seconds: 5),
+            maximum: const Duration(minutes: 30),
+            presets: const [
+              Duration(seconds: 30),
+              Duration(minutes: 1),
+              Duration(seconds: 90),
+              Duration(minutes: 2),
+              Duration(minutes: 3),
+              Duration(minutes: 5),
             ],
+            onChanged: (value) => setState(() => _value = value),
           ),
-          Expanded(
-            child: CupertinoTimerPicker(
-              mode: CupertinoTimerPickerMode.ms,
-              initialTimerDuration: _value,
-              minuteInterval: 1,
-              secondInterval: 5,
-              onTimerDurationChanged: (value) => _value = value,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

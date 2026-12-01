@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_sheet.dart';
 
 enum GainerPillVariant { filled, tonal, destructive }
 
@@ -47,6 +48,15 @@ class GainerPillButton extends StatelessWidget {
     final contentColor = enabled || isLoading
         ? foreground
         : colors.placeholderText;
+    if (GainerHeaderActionScope.of(context)) {
+      return _headerAction(
+        colors,
+        enabled: enabled,
+        background: background,
+        foreground: foreground,
+        contentColor: contentColor,
+      );
+    }
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -96,5 +106,51 @@ class GainerPillButton extends StatelessWidget {
     );
     if (!expand) return button;
     return SizedBox(width: double.infinity, child: button);
+  }
+
+  /// In einer Kopfzeile: 34 pt hohe Kapsel mit 15-pt-Text in einer
+  /// 44-pt-Trefferfläche, rechts bündig wie „Fertig“ in iOS.
+  Widget _headerAction(
+    GainerColors colors, {
+    required bool enabled,
+    required Color background,
+    required Color foreground,
+    required Color contentColor,
+  }) {
+    final fill = enabled || isLoading ? background : colors.elevatedSurface;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: isLoading ? '$label, lädt' : label,
+      excludeSemantics: true,
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(44, 44),
+        onPressed: enabled ? onPressed : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: GainerRadii.pill,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: isLoading
+                ? CupertinoActivityIndicator(color: foreground, radius: 8)
+                : Text(
+                    label,
+                    maxLines: 1,
+                    style: GainerTypography.body.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: contentColor,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
   }
 }

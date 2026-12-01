@@ -1,14 +1,18 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_glyphs.dart';
 import 'gainer_pressable.dart';
 
 /// Ein Eintrag der schwebenden Tableiste.
 final class GainerTabItem {
-  const GainerTabItem({required this.label, required this.icon});
+  const GainerTabItem({required this.label, required this.icon, this.glyph});
 
   final String label;
   final IconData icon;
+
+  /// Ersetzt [icon] durch ein gezeichnetes Symbol.
+  final GainerGlyph? glyph;
 }
 
 /// Schwebende, stark gerundete Tableiste mit dauerhaft beschrifteten Icons.
@@ -88,7 +92,10 @@ class _TabItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(item.icon, size: 22, color: foreground),
+            if (item.glyph case final glyph?)
+              GainerGlyphIcon(glyph, size: 23, color: foreground)
+            else
+              Icon(item.icon, size: 22, color: foreground),
             const SizedBox(height: 2),
             Text(
               item.label,

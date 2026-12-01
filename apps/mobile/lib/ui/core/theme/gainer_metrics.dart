@@ -1,7 +1,11 @@
 import 'package:flutter/cupertino.dart';
 
 abstract final class GainerRadii {
-  static const double card = 20;
+  /// Karten und gruppierte Abschnitte, auch mit nur einer Zeile.
+  static const double card = 16;
+
+  /// Sheets: groß wie die Displayecken.
+  static const double sheet = 32;
   static const double field = 14;
   static const double iconButtonDiameter = 44;
 
