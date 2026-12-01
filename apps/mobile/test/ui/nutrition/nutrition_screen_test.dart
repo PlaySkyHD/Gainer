@@ -328,9 +328,15 @@ void main() {
 
       if (multiple) {
         // Das Sheet bleibt offen, ohne Schließen sind die Felder schon leer.
+        // „Fertig“ steht auf der Liste; hier hat das Formular seine eigene
+        // Hauptaktion.
+        expect(
+          find.byKey(const ValueKey('nutrition-entry-save')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('nutrition-entry-done')),
-          findsOneWidget,
+          findsNothing,
         );
       } else {
         await openManual();
@@ -366,7 +372,8 @@ void main() {
     expect(find.byKey(const ValueKey('nutrition-add-food')), findsOneWidget);
     expect(find.text('Gerichte und Vorlagen verwalten'), findsNothing);
     expect(find.text('Noch nichts eingetragen'), findsNothing);
-    expect(find.text('Hinzufügen'), findsNWidgets(4));
+    // „+ Hinzufügen“ je Mahlzeit; das „+“ steht im Text.
+    expect(find.textContaining('Hinzufügen'), findsNWidgets(4));
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(find.byKey(const ValueKey('meal-add-breakfast')), findsOneWidget);
 
@@ -1063,14 +1070,14 @@ void main() {
       await tester.tap(plus);
       await tester.pump();
     }
+    // Die Menge ist das Ergebnis, kein Feld mehr.
+    expect(find.byKey(const ValueKey('nutrition-entry-amount')), findsNothing);
     expect(
-      tester
-          .widget<CupertinoTextField>(
-            find.byKey(const ValueKey('nutrition-entry-amount')),
-          )
-          .controller!
-          .text,
-      '200',
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-piece-result')),
+        matching: find.text('= 200 g'),
+      ),
+      findsOneWidget,
     );
     tester.testTextInput.hide();
     await tester.pumpAndSettle();

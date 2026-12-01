@@ -101,6 +101,16 @@ extension on _NutritionEntryMode {
     _NutritionEntryMode.amount => 'Menge',
   };
 
+  /// Die Seite hat eine eigene gefüllte Hauptaktion (Hinzufügen, Scannen,
+  /// Schätzen); Listen und die Startseite haben keine.
+  bool get hasOwnAction => switch (this) {
+    _NutritionEntryMode.choices ||
+    _NutritionEntryMode.recent ||
+    _NutritionEntryMode.meals ||
+    _NutritionEntryMode.search => false,
+    _ => true,
+  };
+
   /// Braucht den Gainer-Dienst (Open Food Facts, KI); ohne Online-Anbindung
   /// ist der Weg gesperrt.
   bool get needsOnline => switch (this) {
@@ -994,6 +1004,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
     required ValueChanged<bool>? onMultiple,
     required ValueChanged<bool> onUnitChanged,
   }) {
+    // „+“ in „Zuletzt verwendet“ trägt nur in Tagesmahlzeiten ohne
+    // Mengenschritt ein; Bestandteile eines Gerichts gehen über die Menge.
+    final ValueChanged<_FoodChoice>? onQuickAdd = target is DayMealTarget
+        ? (food) => unawaited(_quickAdd(food))
+        : null;
     return ListView(
       // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
       key: ValueKey('nutrition-entry-page-${mode.name}'),
@@ -1012,6 +1027,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               target,
               onSelectMode: onSelectMode,
               onPick: onPick,
+              onQuickAdd: onQuickAdd,
               onMultiple: onMultiple,
             )
           : _entryChildren(
@@ -1022,6 +1038,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               (draft) => Navigator.of(sheetContext).pop(draft),
               onSelectMode: onSelectMode,
               onPick: onPick,
+              onQuickAdd: onQuickAdd,
               onUnitChanged: onUnitChanged,
             ),
     );
@@ -1104,12 +1121,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
       title: atChoices
           ? (target is MealDraftTarget ? 'Bestandteil hinzufügen' : _addLabel)
           : mode.title,
-      // Die Hauptaktion steht auf der Seite; „Fertig“ ist nur sekundär.
-      trailing: multiple
+      // „Fertig“ schließt das Hinzufügen mehrerer ab, gefüllt wie andere
+      // Abschlüsse im Kopf. Seiten mit eigener Hauptaktion (Menge, Formular,
+      // Scan) behalten ihre einzige gefüllte Kapsel; „Zurück“ führt zur
+      // Liste mit „Fertig“.
+      trailing: multiple && !mode.hasOwnAction
           ? GainerPillButton(
               key: const ValueKey('nutrition-entry-done'),
               label: 'Fertig',
-              variant: GainerPillVariant.tonal,
               onPressed: () => Navigator.of(sheetContext).pop(),
             )
           : null,
@@ -1159,15 +1178,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ),
   );
 
-  /// Startseite: Suche zuerst, darunter Schnellaktionen, zuletzt verwendete
-  /// Lebensmittel und ruhige Zeilen für Gerichte und Salz. Mehrteilige
-  /// Schätzung, Etikett und gespeicherte Gerichte gibt es nur für
+  /// Startseite: Suche zuerst (mit Barcode im Feld), darunter Schnellaktionen,
+  /// gleich danach die zuletzt verwendeten Lebensmittel, dann ruhige Zeilen
+  /// für Gerichte und Salz und zuletzt der Schalter „Mehrere hinzufügen“.
+  /// Mehrteilige Schätzung, Etikett und gespeicherte Gerichte gibt es nur für
   /// Tagesmahlzeiten.
   List<Widget> _composerChildren(
     NutritionViewModel vm,
     FoodAddTarget target, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
     required ValueChanged<_FoodChoice> onPick,
+    required ValueChanged<_FoodChoice>? onQuickAdd,
     required ValueChanged<bool>? onMultiple,
   }) {
     final online = vm.canSearchOnline;
@@ -1187,10 +1208,23 @@ class _NutritionScreenState extends State<NutritionScreen> {
       for (final item in quick)
         if (item.mode.needsOnline && !online) item.label,
     ];
+    // Kachel und Knopf im Suchfeld öffnen gleich die Kamera.
+    final scanBarcode = !online || vm.isOnlineOperation
+        ? null
+        : () => _startBarcodeScan(vm, onSelectMode, onPick);
     return [
+      // Scheitert „+“ in „Zuletzt verwendet“, steht der Grund hier.
+      if (vm.errorMessage case final message?
+          when vm.errorOperation == NutritionErrorOperation.entry)
+        GainerErrorText(
+          message,
+          padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+        ),
       _FoodSearchField(
         key: const ValueKey('nutrition-mode-search'),
         onTap: () => onSelectMode(_NutritionEntryMode.search),
+        barcode: true,
+        onBarcode: scanBarcode,
       ),
       const SizedBox(height: GainerSpacing.s),
       _QuickActions(
@@ -1201,14 +1235,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
               icon: item.mode.icon,
               label: item.label,
               // Ohne Online-Anbindung würde der Weg erst nach Scan oder Foto
-              // scheitern; der Grund steht unter den Kacheln. Die Kachel
-              // „Barcode“ öffnet gleich die Kamera.
+              // scheitern; der Grund steht unter den Kacheln.
               onTap: !online && item.mode.needsOnline
                   ? null
                   : item.mode == _NutritionEntryMode.barcode
-                  ? (vm.isOnlineOperation
-                        ? null
-                        : () => _startBarcodeScan(vm, onSelectMode, onPick))
+                  ? scanBarcode
                   : () => onSelectMode(item.mode),
             ),
         ],
@@ -1229,24 +1260,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
             ),
           ),
         ),
-      if (onMultiple != null) ...[
-        const SizedBox(height: GainerSpacing.m),
-        GainerGroupedSection(
-          children: [
-            GainerListRow(
-              key: const ValueKey('nutrition-add-several'),
-              leadingIcon: CupertinoIcons.square_stack,
-              title: _addSeveralLabel,
-              subtitle: _addingMultiple ? _addSeveralHint : null,
-              trailing: CupertinoSwitch(
-                value: _addingMultiple,
-                onChanged: onMultiple,
-              ),
-              onTap: () => onMultiple(!_addingMultiple),
-            ),
-          ],
-        ),
-      ],
+      // „Zuletzt verwendet“ direkt nach Suche und Wegen: das häufigste Ziel
+      // („wie immer“) steht auch bei großer Schrift im ersten Ausschnitt.
       if (recent.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.l),
         _SectionTitle(
@@ -1261,6 +1276,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           recent.take(_composerRecentLimit).toList(),
           meal,
           onPick,
+          onQuickAdd: onQuickAdd,
         ),
       ],
       const SizedBox(height: GainerSpacing.l),
@@ -1284,6 +1300,27 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ),
         ],
       ),
+      // Ein Modus für ganze Einkäufe oder Mahlzeiten; seltener als ein
+      // einzelner Eintrag, deshalb am Ende. Eingeschaltet zeigt der Kopf
+      // „Fertig“.
+      if (onMultiple != null) ...[
+        const SizedBox(height: GainerSpacing.m),
+        GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('nutrition-add-several'),
+              leadingIcon: CupertinoIcons.square_stack,
+              title: _addSeveralLabel,
+              subtitle: _addingMultiple ? _addSeveralHint : null,
+              trailing: CupertinoSwitch(
+                value: _addingMultiple,
+                onChanged: onMultiple,
+              ),
+              onTap: () => onMultiple(!_addingMultiple),
+            ),
+          ],
+        ),
+      ],
     ];
   }
 
@@ -1295,6 +1332,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ValueChanged<FoodComponentDraft> onDraft, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
     required ValueChanged<_FoodChoice> onPick,
+    required ValueChanged<_FoodChoice>? onQuickAdd,
     required ValueChanged<bool> onUnitChanged,
   }) => [
     if (vm.errorMessage != null &&
@@ -1318,6 +1356,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onDraft,
       onSelectMode: onSelectMode,
       onPick: onPick,
+      onQuickAdd: onQuickAdd,
       onUnitChanged: onUnitChanged,
     ),
     if ((vm.isSaving || vm.isOnlineOperation) &&
@@ -1336,6 +1375,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ValueChanged<FoodComponentDraft> onDraft, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
     required ValueChanged<_FoodChoice> onPick,
+    required ValueChanged<_FoodChoice>? onQuickAdd,
     required ValueChanged<bool> onUnitChanged,
   }) {
     return switch (mode) {
@@ -1371,9 +1411,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
               : () => _addManual(target, onDraft),
         ),
       ],
-      _NutritionEntryMode.recent => _recentTools(vm, target, onPick),
+      _NutritionEntryMode.recent => _recentTools(
+        vm,
+        target,
+        onPick,
+        onQuickAdd,
+      ),
       _NutritionEntryMode.meals => _mealTools(vm),
-      _NutritionEntryMode.search => _searchTools(vm, target, onPick),
+      _NutritionEntryMode.search => _searchTools(
+        vm,
+        target,
+        onPick,
+        onQuickAdd,
+      ),
       _NutritionEntryMode.barcode => _barcodeTools(vm, onPick, onSelectMode),
       _NutritionEntryMode.amount => _amountTools(
         vm,
@@ -1459,29 +1509,57 @@ class _NutritionScreenState extends State<NutritionScreen> {
   );
 
   /// Zeilen von „Zuletzt verwendet“: Der Untertitel nennt die gewohnte Menge
-  /// in [meal] mit ihren Kalorien; ein Tipp öffnet den Mengenschritt mit
-  /// genau dieser Menge.
+  /// in [meal] mit ihren Kalorien. Ein Tipp auf die Zeile öffnet den
+  /// Mengenschritt mit genau dieser Menge (für eine andere Menge); „+“
+  /// ([onQuickAdd], nur in Tagesmahlzeiten) trägt sie ohne Zwischenschritt
+  /// ein.
   Widget _recentResults(
     List<RecentFood> foods,
     NutritionMeal? meal,
+    ValueChanged<_FoodChoice> onSelect, {
+    ValueChanged<_FoodChoice>? onQuickAdd,
+  }) {
+    final canSave = widget.viewModel.canSave;
+    return GainerGroupedSection(
+      children: [
+        for (final food in foods)
+          _recentRow(
+            _FoodChoice.recent(food, meal),
+            meal,
+            onSelect,
+            onQuickAdd,
+            canSave: canSave,
+          ),
+      ],
+    );
+  }
+
+  GainerListRow _recentRow(
+    _FoodChoice choice,
+    NutritionMeal? meal,
     ValueChanged<_FoodChoice> onSelect,
-  ) => GainerGroupedSection(
-    children: [
-      for (final food in foods)
-        Builder(
-          builder: (context) {
-            final choice = _FoodChoice.recent(food, meal);
-            return GainerListRow(
-              key: ValueKey('nutrition-recent-${food.name}'),
-              title: food.name,
-              subtitle: choice.presetSubtitle,
-              showChevron: true,
-              onTap: widget.viewModel.canSave ? () => onSelect(choice) : null,
-            );
-          },
-        ),
-    ],
-  );
+    ValueChanged<_FoodChoice>? onQuickAdd, {
+    required bool canSave,
+  }) {
+    final quickMeal = onQuickAdd == null ? null : meal;
+    return GainerListRow(
+      key: ValueKey('nutrition-recent-${choice.name}'),
+      title: choice.name,
+      subtitle: choice.presetSubtitle,
+      // Mit „+“ kein Pfeil daneben; die Zeile führt weiter zur Menge.
+      showChevron: quickMeal == null,
+      trailing: quickMeal == null
+          ? null
+          : _QuickAddButton(
+              key: ValueKey('nutrition-recent-add-${choice.name}'),
+              semanticLabel:
+                  '${choice.name}, ${choice.presetAmountSpoken}, '
+                  '${_toMealPhrase(quickMeal)} hinzufügen',
+              onPressed: canSave ? () => onQuickAdd!(choice) : null,
+            ),
+      onTap: canSave ? () => onSelect(choice) : null,
+    );
+  }
 
   /// Mahlzeit, deren gewohnte Mengen gelten; null für Gerichte und Vorlagen.
   NutritionMeal? _recentMeal(NutritionViewModel vm, FoodAddTarget target) =>
@@ -1491,6 +1569,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     NutritionViewModel vm,
     FoodAddTarget target,
     ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_FoodChoice>? onQuickAdd,
   ) {
     final meal = _recentMeal(vm, target);
     final foods = _recentForMeal(
@@ -1501,7 +1580,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       if (foods.isEmpty)
         _hint('Noch keine zuletzt verwendeten Lebensmittel.')
       else
-        _recentResults(foods, meal, onSelect),
+        _recentResults(foods, meal, onSelect, onQuickAdd: onQuickAdd),
     ];
   }
 
@@ -1567,6 +1646,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     NutritionViewModel vm,
     FoodAddTarget target,
     ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_FoodChoice>? onQuickAdd,
   ) {
     final query = _search.text.trim();
     final meal = _recentMeal(vm, target);
@@ -1587,7 +1667,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       else if (recent.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.l),
         const _SectionTitle(title: 'Zuletzt verwendet'),
-        _recentResults(recent, meal, onSelect),
+        _recentResults(recent, meal, onSelect, onQuickAdd: onQuickAdd),
       ],
     ];
   }
@@ -1843,7 +1923,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GainerGroupedSection(
-              footer: 'Zählt zum Salz des Tages, nicht zu den Kalorien.',
               children: [
                 for (final preset in _saltPresets)
                   GainerListRow(
@@ -2027,8 +2106,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
     const SizedBox(height: GainerSpacing.l),
     GainerSectionHeader(title: 'Vorschlag prüfen · ${estimate.provider}'),
     const SizedBox(height: GainerSpacing.xs),
+    // Das „+“ am Zeilenende zeigt, dass ein Tipp den Bestandteil einträgt.
     GainerGroupedSection(
-      footer: 'Tippe auf einen Bestandteil, um ihn einzutragen.',
       children: [
         for (var index = 0; index < estimate.components.length; index++)
           GainerListRow(
@@ -2136,21 +2215,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
         : grams!;
     switch (target) {
       case DayMealTarget():
-        final saved = switch (food.food) {
-          final found? => await widget.viewModel.addFood(
-            found,
-            amountGrams: amount,
-            pieceCount: pieces,
-          ),
-          null => await widget.viewModel.addManualEntry(
-            productName: food.name,
-            brand: food.brand,
-            amountGrams: amount,
-            per100Grams: food.per100Grams,
-            pieceGrams: pieceGrams,
-            pieceCount: pieces,
-          ),
-        };
+        final saved = await _addToDay(
+          food,
+          amountGrams: amount,
+          pieces: pieces,
+        );
         final multiple = _addingMultiple;
         _closeAfterSave(saved);
         if (saved && multiple) _afterMultipleSave?.call();
@@ -2168,6 +2237,51 @@ class _NutritionScreenState extends State<NutritionScreen> {
           onDraft,
         );
     }
+  }
+
+  /// Trägt [food] in die gewählte Mahlzeit ein; ein manuell erfasstes
+  /// bleibt ohne Quelle. [successMessage] ersetzt die Standardbestätigung.
+  Future<bool> _addToDay(
+    _FoodChoice food, {
+    required double amountGrams,
+    required double? pieces,
+    String? successMessage,
+  }) => switch (food.food) {
+    final found? => widget.viewModel.addFood(
+      found,
+      amountGrams: amountGrams,
+      pieceCount: pieces,
+      successMessage: successMessage,
+    ),
+    null => widget.viewModel.addManualEntry(
+      productName: food.name,
+      brand: food.brand,
+      amountGrams: amountGrams,
+      per100Grams: food.per100Grams,
+      pieceGrams: food.pieceGrams,
+      pieceCount: pieces,
+      successMessage: successMessage,
+    ),
+  };
+
+  /// „+“ in „Zuletzt verwendet“: genau die Menge aus der Zeile in die
+  /// gewählte Mahlzeit, ohne Mengenschritt. Die Bestätigung nennt Eintrag,
+  /// Menge und Mahlzeit und gibt Haptik; ohne „Mehrere hinzufügen“ schließt
+  /// das Sheet, sonst bleibt es auf der Liste.
+  Future<void> _quickAdd(_FoodChoice food) async {
+    final grams = food.presetGrams;
+    if (grams == null) return;
+    final meal = widget.viewModel.selectedMeal;
+    final saved = await _addToDay(
+      food,
+      amountGrams: grams,
+      pieces: food.presetPieces,
+      successMessage:
+          '${food.name} · ${food.presetAmount} '
+          '${_toMealPhrase(meal)} hinzugefügt.',
+    );
+    if (!mounted) return;
+    _closeAfterSave(saved);
   }
 
   /// Gibt einen gültigen Draft an den Aufrufer zurück. Bei ungültigen Werten
@@ -3765,17 +3879,12 @@ List<Widget> _foodFormGroups(
           fieldKey: brandKey,
           onChanged: onChanged,
         ),
-        GainerTextFieldRow(
-          label: 'Menge',
-          unit: 'g',
-          controller: amount,
-          keyboardType: _decimalKeyboard,
+        _AmountFieldRow(
+          amount: amount,
+          pieceGrams: pieceGrams,
+          pieceCount: pieceCount,
           fieldKey: amountKey,
-          onChanged: (value) {
-            // Wer Gramm tippt, gibt die Menge nicht mehr in Stück an.
-            pieceCount.clear();
-            onChanged?.call(value);
-          },
+          onChanged: onChanged,
         ),
       ],
     ),
@@ -4061,12 +4170,21 @@ class _AddRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final color = onPressed == null ? colors.placeholderText : colors.accent;
-    // Bei großer Schrift Symbol über der Beschriftung stapeln, die dann
-    // umbrechen darf, statt die Zeile zu sprengen.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final icon = Icon(CupertinoIcons.add, size: 18, color: color);
-    final text = Text(
-      label,
+    // Das „+“ steht im Text: Es wächst mit der Schrift und bleibt bei großer
+    // Schrift vor dem ersten Wort, statt allein in einer eigenen Zeile.
+    final text = Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: GainerSpacing.xxs),
+              child: Icon(CupertinoIcons.add, size: 18, color: color),
+            ),
+          ),
+          TextSpan(text: label),
+        ],
+      ),
       style: GainerTypography.label.copyWith(
         color: color,
         fontWeight: FontWeight.w600,
@@ -4084,29 +4202,14 @@ class _AddRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
-            child: stacked
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: GainerSpacing.xs,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        icon,
-                        const SizedBox(height: GainerSpacing.xxs),
-                        text,
-                      ],
-                    ),
-                  )
-                : Row(
-                    children: [
-                      icon,
-                      const SizedBox(width: GainerSpacing.xxs),
-                      Flexible(child: text),
-                    ],
-                  ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.m,
+              vertical: GainerSpacing.xs,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: text,
+            ),
           ),
         ),
       ),
@@ -5154,13 +5257,19 @@ String _labelValue(
   return field.status == 'Implausible' ? 'unplausibel' : _notRecognizedLabel;
 }
 
-/// „Zum Frühstück hinzufügen“ usw. für den Mengenschritt.
-String _addToMealLabel(NutritionMeal meal) => switch (meal) {
-  NutritionMeal.breakfast => 'Zum Frühstück hinzufügen',
-  NutritionMeal.lunch => 'Zum Mittagessen hinzufügen',
-  NutritionMeal.dinner => 'Zum Abendessen hinzufügen',
-  NutritionMeal.snacks => 'Zu den Snacks hinzufügen',
+/// „zum Frühstück“, „zu den Snacks“ usw.: Ziel eines Eintrags.
+String _toMealPhrase(NutritionMeal meal) => switch (meal) {
+  NutritionMeal.breakfast => 'zum Frühstück',
+  NutritionMeal.lunch => 'zum Mittagessen',
+  NutritionMeal.dinner => 'zum Abendessen',
+  NutritionMeal.snacks => 'zu den Snacks',
 };
+
+/// „Zum Frühstück hinzufügen“ usw. für den Mengenschritt.
+String _addToMealLabel(NutritionMeal meal) {
+  final phrase = _toMealPhrase(meal);
+  return '${phrase[0].toUpperCase()}${phrase.substring(1)} hinzufügen';
+}
 
 String _mealShortName(NutritionMeal meal) => switch (meal) {
   NutritionMeal.breakfast => 'Frühstück',

@@ -274,7 +274,8 @@ class NutritionViewModel extends ChangeNotifier {
     operation: NutritionErrorOperation.diary,
   );
 
-  /// Liefert true, wenn der Eintrag gespeichert wurde.
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
+  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
   Future<bool> addManualEntry({
     required String productName,
     String? brand,
@@ -282,6 +283,7 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionTotals per100Grams,
     double? pieceGrams,
     double? pieceCount,
+    String? successMessage,
   }) => _run(() async {
     final current = snapshot ?? await repository.read(localDate);
     final position =
@@ -308,7 +310,10 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    _status('„$productName“ hinzugefügt.', NutritionStatusKind.success);
+    _status(
+      successMessage ?? '„$productName“ hinzugefügt.',
+      NutritionStatusKind.success,
+    );
   }, saving: true);
 
   Future<bool> removeEntry(String entryId) => _run(
@@ -626,11 +631,13 @@ class NutritionViewModel extends ChangeNotifier {
 
   /// [pieceCount] gesetzt: Menge wurde in Stück eingegeben ([amountGrams] ist
   /// dann Stückzahl × Stückgewicht des Lebensmittels).
-  /// Liefert true, wenn der Eintrag gespeichert wurde.
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
+  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
   Future<bool> addFood(
     NutritionFood food, {
     required double amountGrams,
     double? pieceCount,
+    String? successMessage,
   }) => _run(() async {
     final current = snapshot ?? await repository.read(localDate);
     final position =
@@ -657,7 +664,10 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    _status('„${food.name}“ hinzugefügt.', NutritionStatusKind.success);
+    _status(
+      successMessage ?? '„${food.name}“ hinzugefügt.',
+      NutritionStatusKind.success,
+    );
   }, saving: true);
 
   /// Übernimmt [item] aus dem Schätzvorschlag. Das Objekt statt eines Index

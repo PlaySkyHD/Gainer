@@ -42,11 +42,12 @@ final nutritionScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'nutrition-add-multiple',
-    'Hinzufügen mit „Mehrere hinzufügen“ an',
+    'Hinzufügen mit „Mehrere hinzufügen“ an (langes Drücken auf „+“): '
+        '„Fertig“ gefüllt im Kopf, Zuletzt-Einträge mit „+“',
     (d) async {
       await d.tab('Essen');
-      await d.tapKey('nutrition-add-food');
-      await d.tapKey('nutrition-add-several');
+      await d.longPressKey('nutrition-add-food');
+      await d.tapText('Mehrere hinzufügen');
     },
   ),
   ScreenshotScenario('nutrition-amount', 'Menge nach Wahl aus der Suche', (
@@ -230,7 +231,8 @@ final nutritionScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'nutrition-u-add-snacks',
-    'Hinzufügen für Snacks: Snacks zuerst, mit gewohnter Menge und kcal',
+    'Hinzufügen für Snacks: Snacks zuerst, mit gewohnter Menge und kcal; '
+        '„+“ rechts trägt genau diese Menge mit einem Tipp ein',
     (d) async {
       await d.tab('Essen');
       await d.scrollToKey('meal-add-snacks');
@@ -255,6 +257,39 @@ final nutritionScenarios = <ScreenshotScenario>[
       await d.scrollToKey('meal-add-breakfast');
       await d.tapKey('meal-add-breakfast');
       await d.tapKey('nutrition-recent-Haferflocken mit Joghurt');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-r3-quick-added',
+    'Nach „+“ bei Skyr natur in „Zuletzt verwendet“: Sheet geschlossen, '
+        'Eintrag in den Snacks, Bestätigung nennt Menge und Mahlzeit',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-snacks');
+      await d.tapKey('meal-add-snacks');
+      await d.tapKey('nutrition-recent-add-Skyr natur');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-r3-multiple-added',
+    '„Mehrere hinzufügen“ für Snacks nach „+“ bei Banane: Sheet bleibt offen, '
+        'Bestätigung, „Fertig“ im Kopf',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-snacks');
+      await d.longPressKey('meal-add-snacks');
+      await d.tapText('Mehrere hinzufügen');
+      await d.tapKey('nutrition-recent-add-Banane');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-r3-add-lower',
+    'Hinzufügen bis unten: Gerichte, Salz, dann der Schalter '
+        '„Mehrere hinzufügen“',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.scrollToKey('nutrition-add-several');
     },
   ),
 ];
