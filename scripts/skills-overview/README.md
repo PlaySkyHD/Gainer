@@ -13,4 +13,4 @@ Veröffentlichte Fassung: https://claude.ai/artifact/U2wQY6YXDU6VyEWgceLCe4. Zum
 
 Für einen neuen Skill in `build.py` einen Eintrag in `GROUP` und `PURPOSE` ergänzen. Fehlt er, bleibt „Wofür“ leer und der Skill steht unter „Weitere“.
 
-Die Seite lädt zur Laufzeit marked 12.0.2 (MIT) und DOMPurify 3.1.6 (Apache-2.0 oder MPL-2.0) von cdnjs sowie Schriften von Google Fonts. Nichts davon wird gebündelt oder mit der App ausgeliefert, deshalb stehen sie nicht in `THIRD_PARTY_NOTICES.md`.
+Die Seite lädt zur Laufzeit marked 12.0.2 (MIT) und DOMPurify 3.1.6 (Apache-2.0 oder MPL-2.0) von cdnjs sowie Schriften von Google Fonts. Die Skripte tragen SRI-Hashes (`integrity`); bei einem Versionswechsel den Hash neu setzen, etwa aus `https://api.cdnjs.com/libraries/<name>/<version>?fields=sri`. Nichts davon wird gebündelt oder mit der App ausgeliefert, deshalb stehen sie nicht in `THIRD_PARTY_NOTICES.md`.
