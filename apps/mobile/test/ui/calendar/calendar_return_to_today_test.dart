@@ -51,6 +51,7 @@ void main() {
     WidgetTester tester, {
     Listenable? visibility,
     bool Function()? isVisible,
+    Widget Function(Widget calendar)? wrap,
   }) async {
     usePhoneSize(tester);
     // Niedrig, damit auch ein leerer Tag scrollt.
@@ -63,6 +64,7 @@ void main() {
       clock: () => now,
       visibility: visibility,
       isVisible: isVisible,
+      wrap: wrap,
     );
     await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
     await settle(tester);
@@ -104,7 +106,11 @@ void main() {
   });
 
   testWidgets('ein offenes Sheet behält den Tag', (tester) async {
-    await pumpOnYesterday(tester);
+    // Wie in der App im Tab: Sheets liegen im Root-Navigator darüber.
+    await pumpOnYesterday(
+      tester,
+      wrap: (calendar) => CupertinoTabView(builder: (_) => calendar),
+    );
     await tester.tap(find.byKey(const ValueKey('calendar-schedule')));
     await settle(tester);
 
