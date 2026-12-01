@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Gainer · Skill-Schichten</title>
+<style>
+:root{color-scheme:light dark;--fg:var(--foreground,#172033);--soft:var(--muted-foreground,#667085);--line:var(--border,#dce1e8);--surface:var(--card,#fff);--wash:var(--secondary,#f5f7fa);--blue:var(--info,#2765d9);--orange:var(--warning,#b85b16);--radius:12px;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--fg:var(--foreground,#e4e9f2);--soft:var(--muted-foreground,#9ba8ba);--line:var(--border,#354053);--surface:var(--card,#192231);--wash:var(--secondary,#202c3d);--blue:var(--info,#8eb4ff);--orange:var(--warning,#ffc18a)}}
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,var(--fg));background:transparent;font-size:14px;line-height:1.5}button,input{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}h1{font-size:23px;margin:0 0 6px;letter-spacing:-.6px}p{margin:0}.intro{color:var(--soft);max-width:70ch}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 10px}.toolbar input[type="search"]{flex:1;min-width:170px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:inherit;background:var(--surface)}.toolbar button{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.toolbar label{font-size:12px;display:flex;gap:7px;align-items:center}.stats{font:12px ui-monospace,monospace;color:var(--soft);margin:10px 0}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--soft)}.legend span:before{content:"";display:inline-block;width:20px;height:2px;vertical-align:middle;margin-right:6px;background:var(--blue)}.legend span:nth-child(2):before{background:var(--orange)}.hint{color:var(--soft);font-size:12px;margin:8px 0 14px}.viewport{overflow-x:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:14px 0}.canvas{position:relative;min-width:620px;padding:20px 2px 6px}.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.wire{fill:none;stroke:var(--soft);stroke-width:1;opacity:.09;transition:opacity .12s}.wire.out{stroke:var(--blue);stroke-width:1.8;opacity:.9}.wire.in{stroke:var(--orange);stroke-width:1.8;opacity:.85}.wire.off{opacity:0}.level{position:relative;display:grid;grid-template-columns:58px 1fr;gap:10px;padding:12px 0 28px}.level+.level{border-top:1px dashed var(--line)}.layer-label{color:var(--soft);font-size:10px;padding-top:8px;line-height:1.4}.layer-label strong{display:block;color:var(--layer);font-size:20px;letter-spacing:-1px}.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;align-items:stretch}.node{position:relative;text-align:left;overflow-wrap:anywhere;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--layer);border-radius:8px;background:var(--surface);font-size:11px;font-weight:600;line-height:1.45;transition:opacity .12s,border-color .12s;z-index:1}.node .badge{display:inline-block;font-size:9px;margin-left:5px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--soft);font-weight:500;white-space:nowrap}.node.dim{opacity:.62}.node.related{border-color:var(--blue)}.node.caller{border-color:var(--orange)}.node.chosen{box-shadow:0 0 0 2px var(--blue);border-color:var(--blue)}.details{padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--wash);margin:14px 0}.details h2{margin:0 0 4px;font-size:16px;overflow-wrap:anywhere}.subtle{font-size:12px;color:var(--soft)}.columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.columns h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--soft);margin:0 0 5px}.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{font-size:11px;padding:4px 7px;border:1px solid var(--line);border-radius:5px;background:var(--surface);overflow-wrap:anywhere;text-align:left}.scripts-list{grid-column:1/-1}.script-row{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px}.script-row code{overflow-wrap:anywhere;font-size:11px}details.script-box{padding:16px;border:1px solid var(--line);border-radius:var(--radius);margin:16px 0}summary{cursor:pointer;font-weight:600}.script-box p{margin:7px 0 12px}.tip{position:fixed;z-index:10;pointer-events:none;width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);box-shadow:0 8px 30px #0002;font-size:11px;overflow-wrap:anywhere}.tip strong{display:block;margin-bottom:4px}.tip code{display:block;margin-top:4px;color:var(--soft);font-size:10px}footer{margin:14px 0;color:var(--soft);font-size:11px}noscript{display:block;padding:16px;border:1px solid var(--line)}@media(max-width:440px){.columns{grid-template-columns:1fr}.legend{gap:10px}h1{font-size:21px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Skill-Schichten</h1>
+<p class="intro">Direkte Aufrufe von oben nach unten. Einen Skill berühren, fokussieren oder anklicken, um seine Verbindungen und Skripte zu sehen.</p>
+<div class="toolbar">
+ <input id="search" type="search" aria-label="Skill oder Skript suchen" placeholder="Skill oder Skript suchen …">
+ <button id="reset" type="button">Auswahl lösen</button>
+ <label><input id="all-edges" type="checkbox" checked> Alle Kanten</label>
+</div>
+<div class="stats" id="stats"></div>
+<div class="legend"><span>ruft auf →</span><span>wird aufgerufen von →</span></div>
+<p class="hint">Klick fixiert die Auswahl · Escape löst sie · Skript-Badge = direkte Skriptaufrufe · auf schmalen Displays lässt sich der Graph seitlich verschieben.</p>
+<div class="viewport" aria-label="Graph mit Layern von L5 bis L1">
+ <div class="canvas" id="canvas"><svg class="wires" id="wires" aria-hidden="true"></svg><div id="levels"></div></div>
+</div>
+<section class="details" id="details" aria-label="Ausgewählter Skill"></section>
+<details class="script-box"><summary id="script-summary">Skripte · ohne Layer</summary><p class="subtle">Direkte Skript-Einstiegspunkte und ihre aufrufenden Skills. Importierte Hilfsmodule sind keine zusätzlichen Knoten.</p><div id="scripts"></div></details>
+<footer>Quelle: SKILL.md → validierte direkte Metadaten. Deterministischer Snapshot, keine Laufzeitmessung. Regeneration: <code>python3 scripts/check_skill_layers.py --write-registry</code>. Keine transitiven Kanten.</footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<noscript>Für den interaktiven Graphen JavaScript aktivieren. Die versionierten Metadaten stehen in .agents/skills/layers.json.</noscript>
+<script id="graph-data" type="application/json">__SKILL_GRAPH_DATA__</script>
+<script>
+'use strict';
+const graph=JSON.parse(document.getElementById('graph-data').textContent);
+const skills=graph.nodes.filter(n=>n.kind==='skill'), scripts=graph.nodes.filter(n=>n.kind==='script');
+const edges=graph.edges.filter(e=>e.kind==='skill'), scriptEdges=graph.edges.filter(e=>e.kind==='script');
+const byId=new Map(graph.nodes.map(n=>[n.id,n])), buttons=new Map();
+const canvas=document.getElementById('canvas'), svg=document.getElementById('wires');
+const tip=document.getElementById('tip'), search=document.getElementById('search');
+const layerNames={5:'Einstiege',4:'Delivery',3:'Abschluss',2:'Verfahren',1:'Fähigkeiten'};
+const colors={5:'#9a6bd6',4:'#5489dc',3:'#339c92',2:'#c28b40',1:'#8190a8'};
+let pinned=byId.has('skill:deliver-issue')?'skill:deliver-issue':null, hovered=null;
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
+function calls(id,kind='skill'){return graph.edges.filter(e=>e.source===id&&e.kind===kind).map(e=>byId.get(e.target))}
+function callers(id){return graph.edges.filter(e=>e.target===id).map(e=>byId.get(e.source))}
+document.getElementById('stats').textContent=`${skills.length} Skills · 5 Layer · ${edges.length} Skill-Kanten · ${scripts.length} Skripte · ${scriptEdges.length} Skript-Kanten`;
+for(let layer=5;layer>=1;layer--){
+ const section=el('section','level');section.style.setProperty('--layer',colors[layer]);section.setAttribute('aria-label',`Layer ${layer}`);
+ const label=el('div','layer-label');label.append(el('strong','',`L${layer}`),document.createTextNode(layerNames[layer]));
+ const nodes=el('div','nodes');
+ for(const skill of skills.filter(s=>s.layer===layer)){
+  const b=el('button','node',skill.name);b.type='button';b.dataset.id=skill.id;
+  const ownScripts=calls(skill.id,'script');
+  if(ownScripts.length){const badge=el('span','badge',`${ownScripts.length} Skript${ownScripts.length>1?'e':''}`);b.append(badge)}
+  b.setAttribute('aria-label',`${skill.name}, Layer ${layer}, ${calls(skill.id).length} direkte Skills, ${ownScripts.length} Skripte`);
+  b.addEventListener('pointerenter',event=>showHover(skill.id,event));
+  b.addEventListener('pointermove',placeTip);
+  b.addEventListener('pointerleave',()=>{hovered=null;tip.hidden=true;refresh()});
+  b.addEventListener('focus',()=>showHover(skill.id,null));
+  b.addEventListener('blur',()=>{hovered=null;tip.hidden=true;refresh()});
+  b.addEventListener('click',()=>select(skill.id));nodes.append(b);buttons.set(skill.id,b);
+ }
+ section.append(label,nodes);document.getElementById('levels').append(section);
+}
+function chip(node){const b=el('button','chip',node.name);b.type='button';b.addEventListener('click',()=>{select(node.id);buttons.get(node.id)?.focus()});return b}
+function group(title,nodes){const box=el('div');box.append(el('h3','',title));const list=el('div','chips');if(!nodes.length)list.append(el('span','subtle','Keine'));else nodes.forEach(n=>list.append(chip(n)));box.append(list);return box}
+function renderDetails(id){
+ const panel=document.getElementById('details');panel.replaceChildren();
+ if(!id){panel.append(el('h2','','Alle Skills'),el('p','subtle','Skill auswählen, um direkte Aufrufe und Skript-Einstiegspunkte zu lesen.'));return}
+ const node=byId.get(id);panel.append(el('h2','',node.name),el('p','subtle',`L${node.layer} · ${calls(id).length} direkte Skill-Aufrufe · ${callers(id).length} direkte Aufrufer`));
+ const columns=el('div','columns');columns.append(group('Ruft auf',calls(id)),group('Wird aufgerufen von',callers(id)));
+ const box=el('div','scripts-list');box.append(el('h3','','Direkte Skripte · ohne Layer'));
+ const own=calls(id,'script');if(!own.length)box.append(el('p','subtle','Keine direkten Skriptaufrufe.'));else own.forEach(s=>box.append(el('code','chip',s.path)));
+ columns.append(box);panel.append(columns);
+}
+for(const script of scripts){const row=el('div','script-row');row.append(el('code','',script.path));const list=el('div','chips');callers(script.id).forEach(n=>list.append(chip(n)));row.append(list);document.getElementById('scripts').append(row)}
+document.getElementById('script-summary').textContent=`${scripts.length} Skripte · ohne Layer`;
+function select(id){pinned=id;search.value='';tip.hidden=true;renderDetails(id);refresh()}
+function showHover(id,event){
+ hovered=id;tip.replaceChildren(el('strong','',byId.get(id).name),document.createTextNode(`${calls(id).length} Skill-Aufrufe · ${callers(id).length} Aufrufer`));
+ const own=calls(id,'script');if(own.length){tip.append(el('div','','Direkte Skripte:'));own.forEach(s=>tip.append(el('code','',s.path)))}else tip.append(el('div','subtle','Keine direkten Skripte.'));
+ tip.hidden=false;placeTip(event);refresh();
+}
+function placeTip(event){const r=buttons.get(hovered)?.getBoundingClientRect();if(!r)return;const x=event?.clientX??r.left, y=event?.clientY??r.bottom;tip.style.left=Math.max(8,Math.min(x+14,window.innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,Math.min(y+16,window.innerHeight-tip.offsetHeight-8))+'px'}
+function refresh(){
+ const query=search.value.trim().toLowerCase();
+ const selected=query?null:hovered||pinned, outgoing=new Set(selected?calls(selected).map(n=>n.id):[]), incoming=new Set(selected?callers(selected).map(n=>n.id):[]);
+ for(const [id,b] of buttons){const match=!query||byId.get(id).name.includes(query)||calls(id,'script').some(s=>s.path.toLowerCase().includes(query));b.classList.toggle('dim',!match||(!query&&Boolean(selected)&&id!==selected&&!outgoing.has(id)&&!incoming.has(id)));b.classList.toggle('chosen',id===selected);b.classList.toggle('related',outgoing.has(id));b.classList.toggle('caller',incoming.has(id));b.setAttribute('aria-pressed',String(id===pinned))}
+ for(const path of svg.querySelectorAll('.wire')){const out=path.dataset.source===selected, inc=path.dataset.target===selected;path.classList.toggle('out',out);path.classList.toggle('in',inc);path.classList.toggle('off',!document.getElementById('all-edges').checked&&!out&&!inc);path.setAttribute('marker-end',`url(#${out?'out':inc?'in':'base'})`)}
+}
+function draw(){
+ svg.replaceChildren();const ns='http://www.w3.org/2000/svg', defs=document.createElementNS(ns,'defs');
+ for(const [id,color] of [['base','var(--soft)'],['out','var(--blue)'],['in','var(--orange)']]){const marker=document.createElementNS(ns,'marker');for(const[k,v]of Object.entries({id,viewBox:'0 0 10 10',refX:'9',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto-start-reverse'}))marker.setAttribute(k,v);const p=document.createElementNS(ns,'path');p.setAttribute('d','M 0 0 L 10 5 L 0 10 z');p.setAttribute('fill',color);marker.append(p);defs.append(marker)}svg.append(defs);
+ const root=canvas.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${root.width} ${root.height}`);
+ for(const edge of edges){const a=buttons.get(edge.source).getBoundingClientRect(),b=buttons.get(edge.target).getBoundingClientRect();const x1=a.left+a.width/2-root.left,y1=a.bottom-root.top,x2=b.left+b.width/2-root.left,y2=b.top-root.top;const bend=Math.max(22,(y2-y1)*.45);const path=document.createElementNS(ns,'path');path.classList.add('wire');path.dataset.source=edge.source;path.dataset.target=edge.target;path.setAttribute('d',`M${x1},${y1} C${x1},${y1+bend} ${x2},${y2-bend} ${x2},${y2}`);svg.append(path)}refresh();
+}
+search.addEventListener('input',refresh);document.getElementById('all-edges').addEventListener('change',refresh);
+function reset(){pinned=null;hovered=null;tip.hidden=true;search.value='';renderDetails(null);refresh()}
+document.getElementById('reset').addEventListener('click',reset);document.addEventListener('keydown',e=>{if(e.key==='Escape')reset()});
+new ResizeObserver(draw).observe(canvas);renderDetails(pinned);draw();
+console.info(`Skill graph ready: ${skills.length} skill nodes, ${scripts.length} script nodes, ${edges.length} skill edges.`);
+</script>
+</body>
+</html>
