@@ -35,6 +35,36 @@ public sealed class InsightsController(IInsightQueries queries, TimeProvider tim
         return Ok(ToResponse(await queries.DashboardAsync(end, days, zone, cancellationToken)));
     }
 
+    /// <summary>
+    /// Observed total energy expenditure of the 28 local days up to <paramref name="through"/> (default yesterday in
+    /// <paramref name="timeZone"/>) and of the window 7 days earlier. A day after today is rejected.
+    /// </summary>
+    [HttpGet("energy-expenditure")]
+    [ProducesResponseType<EnergyExpenditureResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EnergyExpenditureResponse>> EnergyExpenditure(
+        [FromQuery] DateOnly? through = null,
+        [FromQuery] string timeZone = TrainingStatistics.DefaultTimeZoneId,
+        CancellationToken cancellationToken = default)
+    {
+        if (ResolveTimeZone(timeZone, out TimeZoneInfo zone) is { } error) return error;
+        DateOnly today = timeProvider.Today(zone);
+        if (through > today) return Validation("through", "Through must not be after today.");
+        if (through is { } requested && today.DayNumber - requested.DayNumber > MaximumThroughDistanceDays)
+        {
+            return Validation("through", "Through must be within 100 years of today.");
+        }
+
+        EnergyExpenditureResult result = await queries.EnergyExpenditureAsync(
+            through ?? today.AddDays(-1), today, zone, cancellationToken);
+        EnergyExpenditureFigures current = result.Current.ToFigures();
+        return Ok(new EnergyExpenditureResponse(
+            current.AlgorithmVersion, current.WindowFrom, current.WindowThrough, current.CompleteDays, current.WeighIns,
+            current.AvgIntakeKcal, current.TrendKgPerWeek, current.EnergyDensityKcalPerKg, current.ObservedTdeeKcal,
+            current.FormulaTdeeKcal, current.ObservedWeight, current.BlendedTdeeKcal, current.Reasons,
+            Window(result.PreviousWeek.ToFigures())));
+    }
+
     [HttpGet("exercises/{exerciseId:guid}/progress")]
     [ProducesResponseType<ExerciseProgressResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -116,6 +146,11 @@ public sealed class InsightsController(IInsightQueries queries, TimeProvider tim
             TrainingStatistics.RoundForOutput(result.Training.VolumeKgRepetitions),
             Best(result.Training.BestSet), result.Training.BodyweightMissing),
         result.WorkoutsLast7Days);
+
+    private static EnergyExpenditureWindowResponse Window(EnergyExpenditureFigures value) => new(
+        value.AlgorithmVersion, value.WindowFrom, value.WindowThrough, value.CompleteDays, value.WeighIns,
+        value.AvgIntakeKcal, value.TrendKgPerWeek, value.EnergyDensityKcalPerKg, value.ObservedTdeeKcal,
+        value.FormulaTdeeKcal, value.ObservedWeight, value.BlendedTdeeKcal, value.Reasons);
 
     private static WeightInsightsResponse Weight(WeightInsights value) => new(
             value.AverageAlgorithmVersion, value.TrendAlgorithmVersion, value.Unit,

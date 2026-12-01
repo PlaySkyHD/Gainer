@@ -22,6 +22,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How are my weight, body fat, lean body mass, sleep and recovery? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_body_goals` for the goal |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type |
 | What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
+| How much do I really burn? | `get_energy_expenditure` (observed from intake and weight trend, 28 days) | `get_nutrition_averages` for the intake, `list_check_ins` for the weights |
 | Calculate my calorie target; what would a new calculation give? (only when asked) | `preview_nutrition_targets` (saves nothing) | `get_nutrition_targets` to compare with the current target |
 | What do you know about me? | `get_user_memory` | |
 
