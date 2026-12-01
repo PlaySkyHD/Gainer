@@ -48,6 +48,28 @@ final checkinScenarios = <ScreenshotScenario>[
       await d.tapKey('body-save-checkin');
     },
   ),
+  ScreenshotScenario(
+    'checkin-placeholder',
+    'Sheet Check-in, leeres Gewicht mit Vorwert „zuletzt 82,5“',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.enterText(find.byKey(const ValueKey('body-checkin-weight')), '');
+    },
+  ),
+  ScreenshotScenario(
+    'checkin-outlier',
+    'Sheet Check-in: Tippfehler 824 statt 82,4 vor dem Sichern abgefangen',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.enterText(
+        find.byKey(const ValueKey('body-checkin-weight')),
+        '824',
+      );
+      await d.tapKey('body-save-checkin');
+    },
+  ),
   ScreenshotScenario('checkin-date-picker', 'Datumsauswahl im Check-in', (
     d,
   ) async {
@@ -87,6 +109,16 @@ final checkinScenarios = <ScreenshotScenario>[
     // Ein Tipp klappt den Kalender mit Schnellwahl auf.
     await d.tapKey('body-target-date');
   }),
+  ScreenshotScenario(
+    'goal-start-today',
+    'Körperziel nach Wechsel der Art: „Ab heute starten“',
+    (d) async {
+      await d.tab('Check-in');
+      await d.scrollToKey('body-open-goal');
+      await d.tapKey('body-open-goal');
+      await d.tapText('Halten');
+    },
+  ),
   ScreenshotScenario('energy-calculator', 'Kalorienziel berechnen, oben', (
     d,
   ) async {

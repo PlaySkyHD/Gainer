@@ -138,6 +138,9 @@ class MobileShell extends StatelessWidget {
                 viewModel: account.bodyViewModel,
                 cardio: _cardioOf(account),
                 overview: account.progressViewModel,
+                visibility: model,
+                isVisible: () => model.selectedIndex == area.index,
+                syncStatus: account.syncStatus,
               ),
               MobileArea.calendar => CalendarScreen(
                 training: account.training,

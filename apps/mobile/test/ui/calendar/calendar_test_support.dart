@@ -329,6 +329,7 @@ Future<void> pumpCalendar(
   NutritionRepository? nutrition,
   LocalDay? Function()? takeRequestedDay,
   Widget Function(Widget calendar)? wrap,
+  DateTime Function()? clock,
 }) async {
   final active = ActiveWorkoutController(harness.repository);
   addTearDown(active.dispose);
@@ -347,6 +348,7 @@ Future<void> pumpCalendar(
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,
     refresh: refresh,
+    clock: clock,
   );
   await tester.pumpWidget(
     trainingTestApp(

@@ -425,6 +425,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ein Gewicht von früher lädt zum heutigen Check-in ein', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi((_) async => _insights());
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    // Antippbare Karte (Übersicht): Einladung unter dem Alter.
+    await _pumpScreen(tester, model, onWeight: () {});
+    expect(find.text('vor 4 Tagen'), findsOneWidget);
+    expect(find.text('Check-in eintragen'), findsOneWidget);
+
+    // Ohne Ziel (Check-in-Tab) keine Einladung.
+    await _pumpScreen(tester, model);
+    expect(find.text('Check-in eintragen'), findsNothing);
+  });
+
   testWidgets('cards call their tap callbacks', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi((_) async => _insights());

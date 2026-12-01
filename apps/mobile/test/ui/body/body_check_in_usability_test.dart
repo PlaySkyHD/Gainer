@@ -1,0 +1,745 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
+import 'package:gainer_mobile/data/services/api/api_client.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/body/body_screen.dart';
+import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
+
+import '../../support/fake_health_platform.dart';
+import '../feedback_test_support.dart';
+
+const _account = '00000000-0000-4000-8000-000000000003';
+
+/// Feste Uhr (morgens, fern von Mitternacht und Zeitumstellung).
+final _now = DateTime(2026, 10, 14, 7, 30);
+
+String _day(int back) {
+  final date = DateTime(_now.year, _now.month, _now.day - back);
+  return '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+}
+
+class _Setup {
+  _Setup(this.model, this.repository);
+
+  final BodyViewModel model;
+  final BodyRepository repository;
+}
+
+/// Check-in-Tab mit festen Daten; [health] hängt Apple Health an.
+Future<_Setup> _pump(
+  WidgetTester tester, {
+  Map<int, double> checkIns = const {},
+  FakeHealthPlatform? health,
+  BodyGoalKind? goal,
+}) async {
+  tester.view.physicalSize = const Size(390, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final database = LocalDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  var id = 900;
+  final repository = BodyRepository(
+    store: LocalSyncStore(database: database, accountId: _account),
+    clock: () => _now,
+    ids: () => '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
+  );
+  for (final MapEntry(key: back, value: kg) in checkIns.entries) {
+    await repository.saveCheckIn(
+      DailyCheckInInput(localDate: _day(back), weightKg: kg),
+    );
+  }
+  if (goal != null) {
+    await repository.activateGoal(
+      kind: goal,
+      startWeightKg: 84,
+      targetWeightKg: 78,
+      startDate: '2026-09-01',
+      targetDate: '2026-10-12',
+    );
+  }
+  final model = BodyViewModel(
+    repository,
+    health: switch (health) {
+      final platform? => CheckInHealthCoordinator(
+        platform: platform,
+        accountId: _account,
+        clock: () => _now,
+        onError: (_) {},
+      ),
+      null => null,
+    },
+  );
+  addTearDown(model.dispose);
+  await tester.pumpWidget(
+    CupertinoApp(
+      theme: GainerTheme.forBrightness(Brightness.light),
+      home: BodyScreen(viewModel: model, clock: () => _now),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return _Setup(model, repository);
+}
+
+Finder get _weightField => find.byKey(const ValueKey('body-checkin-weight'));
+
+bool _weightFocused(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(of: _weightField, matching: find.byType(EditableText)),
+    )
+    .focusNode
+    .hasFocus;
+
+Future<void> _openNew(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Gewichtsfeld beim Öffnen', () {
+    testWidgets('neuer Check-in ohne Health-Gewicht: Feld hat den Fokus', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _openNew(tester);
+
+      expect(_weightFocused(tester), isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
+
+    testWidgets('neuer Check-in aus der Übersicht (Kalender) fokussiert auch', (
+      tester,
+    ) async {
+      final setup = await _pump(tester);
+      setup.model.requestCheckIn(_day(0));
+      await tester.pumpAndSettle();
+
+      expect(_weightFocused(tester), isTrue);
+    });
+
+    testWidgets('mit Gewicht aus Apple Health bleibt die Tastatur zu', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        health: FakeHealthPlatform()
+          ..bodyMass = [
+            BodyMassSample(
+              uuid: 'w1',
+              measuredAtUtc: DateTime(2026, 10, 14, 7).toUtc(),
+              weightKilograms: 81.4,
+              sourceName: 'Waage',
+            ),
+          ],
+      );
+      await _openNew(tester);
+
+      expect(find.text('81,4'), findsOneWidget);
+      expect(_weightFocused(tester), isFalse);
+    });
+
+    testWidgets('ohne Health-Gewicht fokussiert das Feld nach der Antwort', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      await _pump(
+        tester,
+        health: FakeHealthPlatform()..bodyCompositionGate = gate.future,
+      );
+      await _openNew(tester);
+      // Health antwortet noch nicht: kein Fokus.
+      expect(_weightFocused(tester), isFalse);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_weightFocused(tester), isTrue);
+    });
+
+    testWidgets('ein Tipp ins Sheet vor der Health-Antwort bricht ab', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      await _pump(
+        tester,
+        health: FakeHealthPlatform()..bodyCompositionGate = gate.future,
+      );
+      await _openNew(tester);
+      await tester.tap(find.byKey(const ValueKey('body-checkin-steps')));
+      await tester.pump();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_weightFocused(tester), isFalse);
+    });
+
+    testWidgets('Datumswechsel im Sheet fokussiert nicht', (tester) async {
+      final gate = Completer<void>();
+      await _pump(
+        tester,
+        health: FakeHealthPlatform()..bodyCompositionGate = gate.future,
+      );
+      await _openNew(tester);
+      await tester.tap(find.byKey(const ValueKey('body-checkin-date')));
+      await tester.pumpAndSettle();
+      // Im aufgeklappten Kalender gestern wählen.
+      await tester.tap(find.text('13').last);
+      await tester.pumpAndSettle();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_weightFocused(tester), isFalse);
+    });
+
+    testWidgets('Verlaufszeile und „Check-in bearbeiten“ fokussieren nicht', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {0: 82.4, 2: 82.9});
+      await tester.tap(find.byKey(ValueKey('body-history-${_day(2)}')));
+      await tester.pumpAndSettle();
+      expect(_weightFocused(tester), isFalse);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('body-today-edit')));
+      await tester.pumpAndSettle();
+      expect(_weightFocused(tester), isFalse);
+    });
+
+    testWidgets('mit VoiceOver springt der Fokus nicht von selbst', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _pump(tester);
+      await _openNew(tester);
+
+      expect(_weightFocused(tester), isFalse);
+    });
+  });
+
+  group('Vorwert und Ausreißer', () {
+    const warning =
+        'Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut '
+        '„Sichern“ tippen.';
+
+    String? placeholder(WidgetTester tester) =>
+        tester.widget<CupertinoTextField>(_weightField).placeholder;
+
+    Future<void> enterWeightAndSave(WidgetTester tester, String text) async {
+      await tester.enterText(_weightField, text);
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<double?> savedToday(_Setup setup) async {
+      final snapshot = await setup.repository.read();
+      return snapshot.checkIns
+          .where((item) => item.value.localDate == _day(0))
+          .firstOrNull
+          ?.value
+          .weightKg;
+    }
+
+    /// Schließt das Sheet samt Bestätigung ab.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('das letzte Gewicht steht als Platzhalter im leeren Feld', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5, 3: 83.1});
+      await _openNew(tester);
+
+      expect(placeholder(tester), 'zuletzt 82,5');
+      expect(
+        tester.widget<CupertinoTextField>(_weightField).controller!.text,
+        '',
+      );
+    });
+
+    testWidgets('ohne Vorwert der letzten 30 Tage bleibt „Eintragen“', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {31: 82.5});
+      await _openNew(tester);
+
+      expect(placeholder(tester), 'Eintragen');
+    });
+
+    testWidgets('ein Ausreißer wird nicht gesichert, das Sheet bleibt offen', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(find.text('Check-in gesichert'), findsNothing);
+      expect(haptics, contains(hapticWarning));
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('ein zweites „Sichern“ übernimmt den Wert', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsNothing);
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 824);
+      await settle(tester);
+    });
+
+    testWidgets('ein schneller Doppeltipp bestätigt nicht', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('eine Änderung im Feld hebt den Hinweis auf', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 700));
+
+      await tester.enterText(_weightField, '825');
+      await tester.pump();
+      expect(find.text(warning), findsNothing);
+      // Der neue Wert ist wieder ein Ausreißer: erneut nur ein Hinweis.
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text(warning), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+
+      await enterWeightAndSave(tester, '82,4');
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 82.4);
+      await settle(tester);
+    });
+
+    testWidgets('ohne Vorwert gibt es keine Prüfung', (tester) async {
+      final setup = await _pump(tester, checkIns: {31: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 824);
+      await settle(tester);
+    });
+
+    testWidgets('ein unveränderter gespeicherter Wert warnt nicht erneut', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {0: 95, 1: 82.5});
+      await tester.tap(find.byKey(const ValueKey('body-today-edit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Deutlich anders'), findsNothing);
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      await settle(tester);
+    });
+  });
+
+  group('Körperziel mit Vorwerten', () {
+    final startToday = find.byKey(const ValueKey('body-goal-start-today'));
+
+    String startWeight(WidgetTester tester) => tester
+        .widget<CupertinoTextField>(
+          find.byKey(const ValueKey('body-start-weight')),
+        )
+        .controller!
+        .text;
+
+    Future<void> openGoal(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseKind(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-goal-kind')),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ohne Ziel übernimmt das Startgewicht den jüngsten Check-in', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {2: 82.4, 9: 83.6});
+      await openGoal(tester);
+
+      expect(startWeight(tester), '82,4');
+      expect(startToday, findsNothing);
+    });
+
+    testWidgets('ein Check-in ab 7 Tagen füllt das Startgewicht nicht', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {7: 82.4});
+      await openGoal(tester);
+
+      expect(startWeight(tester), '');
+    });
+
+    testWidgets(
+      '„Ab heute starten“ erscheint erst nach einem Wechsel der Art',
+      (tester) async {
+        await _pump(tester, checkIns: {1: 78.2}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+        expect(startWeight(tester), '84,0');
+        expect(startToday, findsNothing);
+
+        await chooseKind(tester, 'Halten');
+        expect(startToday, findsOneWidget);
+        expect(
+          find.descendant(of: startToday, matching: find.text('78,2 kg')),
+          findsOneWidget,
+        );
+        // Zurück zur bisherigen Art: keine Zeile mehr.
+        await chooseKind(tester, 'Abnehmen');
+        expect(startToday, findsNothing);
+      },
+    );
+
+    testWidgets('der Tipp setzt Start auf heute und entfernt ein zu frühes '
+        'Zieldatum', (tester) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 78.2},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      expect(
+        find.byKey(const ValueKey('body-target-date-remove')),
+        findsOneWidget,
+      );
+      await chooseKind(tester, 'Halten');
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+
+      expect(startWeight(tester), '78,2');
+      expect(startToday, findsNothing);
+      expect(
+        find.byKey(const ValueKey('body-target-date-remove')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('body-target-weight')),
+        '78',
+      );
+      await tester.tap(find.byKey(const ValueKey('body-save-goal')));
+      await tester.pumpAndSettle();
+      final goal = (await tester.runAsync(setup.repository.read))!
+          .activeGoal!
+          .value;
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startDate, _day(0));
+      expect(goal.startWeightKg, 78.2);
+      expect(goal.targetDate, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('ohne frischen Check-in gibt es die Zeile nicht', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {8: 78.2}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+
+      expect(startToday, findsNothing);
+    });
+  });
+
+  group('Heute-Einstieg aus Widget und Kurzbefehl', () {
+    final saveCheckIn = find.byKey(const ValueKey('body-save-checkin'));
+
+    testWidgets('Kaltstart: die Anfrage wartet auf das erste Laden', (
+      tester,
+    ) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final gate = Completer<void>();
+      final model = BodyViewModel(
+        _GatedBodyRepository(
+          store: LocalSyncStore(database: database, accountId: _account),
+          clock: () => _now,
+          gate: gate.future,
+        ),
+      )..requestTodayCheckIn();
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _now),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(saveCheckIn, findsNothing);
+      expect(model.todayCheckInRequested, isTrue);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsOneWidget);
+      expect(_weightFocused(tester), isTrue);
+      expect(model.todayCheckInRequested, isFalse);
+    });
+
+    testWidgets('ein Ladefehler verwirft die Anfrage', (tester) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = _GatedBodyRepository(
+        store: LocalSyncStore(database: database, accountId: _account),
+        clock: () => _now,
+      )..failing = true;
+      final model = BodyViewModel(repository)..requestTodayCheckIn();
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _now),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(model.errorMessage, isNotNull);
+      expect(model.todayCheckInRequested, isFalse);
+
+      // Ein späteres Laden öffnet kein Sheet mehr.
+      repository.failing = false;
+      await tester.runAsync(model.load);
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+
+    testWidgets('mit heutigem Check-in bleibt es beim Tab', (tester) async {
+      final setup = await _pump(tester, checkIns: {0: 82.4});
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(saveCheckIn, findsNothing);
+      expect(setup.model.todayCheckInRequested, isFalse);
+    });
+
+    testWidgets('ohne heutigen Check-in öffnet das Formular von heute', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(saveCheckIn, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-checkin-date')),
+          matching: find.text('Heute'),
+        ),
+        findsOneWidget,
+      );
+      // Öffnen speichert nichts.
+      expect(
+        (await tester.runAsync(setup.repository.read))!.checkIns,
+        hasLength(1),
+      );
+    });
+
+    testWidgets('ein offener Ziel-Editor bekommt kein Sheet darüber', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-goal')), findsOneWidget);
+      expect(saveCheckIn, findsNothing);
+      expect(setup.model.todayCheckInRequested, isFalse);
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+
+    testWidgets('ein offener Check-in-Editor verwirft die Anfrage', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await tester.tap(find.byKey(ValueKey('body-history-${_day(1)}')));
+      await tester.pumpAndSettle();
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsOneWidget);
+      expect(setup.model.todayCheckInRequested, isFalse);
+
+      // Nach dem Schließen taucht kein Sheet nachträglich auf.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      setup.model.requestCheckIn(_day(5));
+      setup.model.takeCheckInRequest();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+  });
+
+  group('Gewichtsverlauf nach dem Sync', () {
+    late ValueNotifier<SyncStatus> sync;
+    late ValueNotifier<bool> visible;
+    late _CountingProgress overview;
+
+    Future<void> pumpTab(WidgetTester tester) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final model = BodyViewModel(
+        BodyRepository(
+          store: LocalSyncStore(database: database, accountId: _account),
+          clock: () => _now,
+        ),
+      );
+      addTearDown(model.dispose);
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: Uri.parse('http://127.0.0.1:5099'),
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      addTearDown(api.close);
+      overview = _CountingProgress(InsightsRepository(api));
+      addTearDown(overview.dispose);
+      sync = ValueNotifier(const SyncStatus());
+      addTearDown(sync.dispose);
+      visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(
+            viewModel: model,
+            overview: overview,
+            clock: () => _now,
+            visibility: visible,
+            isVisible: () => visible.value,
+            syncStatus: sync,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Erstes Laden beim Öffnen des Tabs.
+      expect(overview.loads, 1);
+    }
+
+    testWidgets('nur ein neuer Sync mit dem Server lädt den Verlauf', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+
+      // Ein lokal gesicherter Check-in ändert nur die wartenden Änderungen.
+      sync.value = const SyncStatus(pendingCount: 1);
+      await tester.pump();
+      expect(overview.loads, 1);
+
+      sync.value = SyncStatus(lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6));
+      await tester.pump();
+      expect(overview.loads, 2);
+
+      // Derselbe Stand noch einmal: nichts.
+      sync.value = SyncStatus(
+        lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6),
+        pendingCount: 0,
+        conflictCount: 1,
+      );
+      await tester.pump();
+      expect(overview.loads, 2);
+    });
+
+    testWidgets('verdeckt lädt der Tab erst beim nächsten Anzeigen', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      visible.value = false;
+      sync.value = SyncStatus(lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6));
+      await tester.pump();
+      expect(overview.loads, 1);
+
+      visible.value = true;
+      await tester.pump();
+      expect(overview.loads, 2);
+
+      // Erneutes Anzeigen ohne neuen Sync lädt nicht.
+      visible.value = false;
+      visible.value = true;
+      await tester.pump();
+      expect(overview.loads, 2);
+    });
+  });
+}
+
+/// Zählt Ladeaufrufe des Dashboards, ohne den Server zu fragen.
+class _CountingProgress extends ProgressViewModel {
+  _CountingProgress(super.repository);
+
+  int loads = 0;
+
+  @override
+  Future<void> load() async => loads++;
+}
+
+/// Liest erst, wenn [gate] erfüllt ist; ein fehlgeschlagenes Tor wirft.
+class _GatedBodyRepository extends BodyRepository {
+  _GatedBodyRepository({required super.store, super.clock, this.gate});
+
+  final Future<void>? gate;
+
+  /// Lesen scheitert, solange gesetzt.
+  bool failing = false;
+
+  @override
+  Future<BodyTrackingSnapshot> read() async {
+    await gate;
+    if (failing) throw StateError('offline');
+    return super.read();
+  }
+}
