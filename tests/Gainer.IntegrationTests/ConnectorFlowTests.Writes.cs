@@ -28,7 +28,7 @@ public sealed partial class ConnectorFlowTests
         "log_water", "save_check_in", "set_body_goal", "set_profile", "update_strava_settings",
         "save_training_plan", "archive_training_plan", "reorder_training_plans", "save_training_schedule",
         "reschedule_workout", "shift_training_schedule", "delete_training_schedule", "log_workout", "update_workout",
-        "delete_workout", "save_exercise", "archive_exercise", "merge_exercises",
+        "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "apply_calculated_nutrition_targets",
     ];
 
     private static readonly string[] AppendingTools =
@@ -244,16 +244,16 @@ public sealed partial class ConnectorFlowTests
         CallToolResult archivedMeal = await CallAsync(mcp, "log_food", new() { ["meal"] = "Dinner", ["savedMealId"] = savedMeal });
         Assert.IsTrue(archivedMeal.IsError);
 
-        // Targets from tomorrow: the current target ends today.
+        // A target planned for the day after tomorrow.
         await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", new()
         {
             ["kcal"] = 2300m,
             ["protein"] = 160m,
             ["carbs"] = 250m,
             ["fat"] = 72m,
-            ["effectiveFrom"] = Iso(Today.AddDays(1)),
+            ["effectiveFrom"] = Iso(Today.AddDays(2)),
         });
-        // A target from today names the planned target from tomorrow that it replaces.
+        // A target from today names the planned target that it replaces; one from tomorrow could no longer be removed.
         using (JsonDocument replacing = await JsonAsync(mcp, "set_nutrition_targets", new()
         {
             ["kcal"] = 2100m,
@@ -263,7 +263,7 @@ public sealed partial class ConnectorFlowTests
         }))
         {
             Assert.AreEqual("ConfirmationRequired", replacing.RootElement.GetProperty("status").GetString());
-            Assert.Contains($"entfallen die geplanten Ziele „Ziel“ ab {Today.AddDays(1):dd.MM.yyyy}",
+            Assert.Contains($"entfallen die geplanten Ziele „Ziel“ ab {Today.AddDays(2):dd.MM.yyyy}",
                 replacing.RootElement.GetProperty("summary").GetString()!);
         }
 
@@ -271,7 +271,7 @@ public sealed partial class ConnectorFlowTests
         {
             JsonElement latest = targets.RootElement.GetProperty("versions").EnumerateArray().Last();
             Assert.AreEqual(2300m, latest.GetProperty("kilocalories").GetDecimal());
-            Assert.AreEqual(Iso(Today.AddDays(1)), latest.GetProperty("effectiveFrom").GetString());
+            Assert.AreEqual(Iso(Today.AddDays(2)), latest.GetProperty("effectiveFrom").GetString());
         }
 
         // The other user's data stays untouched.
