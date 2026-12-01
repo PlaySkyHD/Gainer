@@ -12,6 +12,8 @@ Ein Datensatz enthält Lauf-ID, fachlichen Skill, Abschluss-ID, Ergebnis/Blocker
 
 Technische Hilfsschritte wie read-issue, create-issue als Transport, Worktree-Setup, PR-Erstellung/-Lesen, Sonar-Lesen, Watch und Merge erhalten innerhalb eines fachlichen Auftrags keine eigene Retro. Ihre Umwege fließen in dessen Retro ein. Ein eigenständig beauftragter fachlicher Review oder eine eigenständig beauftragte Issue-Erstellung dagegen schon.
 
+complete-parent-issue bewertet den gesamten fachlichen Parent-Scope und liefert je geprüftem Parent einen eigenen Abschlussdatensatz; der technische Done-Write erhält keinen weiteren Datensatz. Unter pr-delivery werden diese Abschlüsse an deliver-issue beziehungsweise den Batch weitergereicht, bei direktem Aufruf übernimmt run-with-retro. Der zuständige L5-/Top-Level-Aufrufer führt je stabiler Abschluss-ID einmal die Retro aus; wiederholte Prüfungen desselben Abschlusses erzeugen keine weitere. Kind-Delivery und Parent-Ergebnis einschließlich einer blockierten Parent-Retro getrennt ausweisen.
+
 Retro ruft keine weitere Retro auf. Durch Retro neu erzeugte Issues starten weder Refinement noch Delivery. Nachweise, die bereits in einer vorherigen Retro behandelt wurden, nicht erneut melden. Bereits ausgeführte Retros unterer fachlicher Schritte nicht am übergeordneten Abschluss wiederholen; dessen Retro betrachtet nur zusätzliche eigene Evidenz.
 
 Der Nutzerauftrag für einen fachlichen Skill umfasst dessen anschließende Retro und das Erfassen belegter neuer Verbesserungs-Issues im zugeordneten Repository. Nutzerbeschränkungen, etwa read-only, keine externen Writes oder keine Retro, haben Vorrang. Dann nur im autorisierten Umfang auswerten und die Einschränkung berichten.
