@@ -261,6 +261,7 @@ EnergyDerivationRecord _create(Map<String, Object?> testCase) {
   return EnergyDerivationRecord.create(
     derivation: EnergyCalculator.calculate(
       energyInputFromFixture(object('energyInput')),
+      observed: energyObservedFromFixture(testCase['observed']),
     ),
     bodyGoal: EnergyBodyGoalSnapshot(
       id: goal['id']! as String,

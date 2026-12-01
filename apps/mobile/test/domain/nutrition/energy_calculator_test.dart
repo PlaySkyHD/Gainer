@@ -191,7 +191,10 @@ void _verify(Map<String, Object?> testCase) {
   final error = testCase['expectedError'] as Map<String, Object?>?;
   if (error != null) {
     expect(
-      () => EnergyCalculator.calculate(_input(testCase)),
+      () => EnergyCalculator.calculate(
+        _input(testCase),
+        observed: energyObservedFromFixture(testCase['observed']),
+      ),
       throwsA(
         isA<EnergyCalculationException>()
             .having((e) => e.code, 'code', error['code'])
@@ -201,7 +204,10 @@ void _verify(Map<String, Object?> testCase) {
     return;
   }
 
-  final derivation = EnergyCalculator.calculate(_input(testCase));
+  final derivation = EnergyCalculator.calculate(
+    _input(testCase),
+    observed: energyObservedFromFixture(testCase['observed']),
+  );
   final actual =
       jsonDecode(jsonEncode(derivation.toJson())) as Map<String, Object?>;
   expect(actual, equals(testCase['expected']));
