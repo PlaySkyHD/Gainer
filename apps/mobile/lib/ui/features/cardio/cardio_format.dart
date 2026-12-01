@@ -96,10 +96,17 @@ Color cardioZoneColor(
   HeartRateZoneState state,
 ) {
   final brightness = MediaQuery.platformBrightnessOf(context);
+  final highContrast = MediaQuery.highContrastOf(context);
   return switch (state) {
-    HeartRateZoneState.inZone => GainerStatusColors.success(brightness),
+    HeartRateZoneState.inZone => GainerStatusColors.success(
+      brightness,
+      highContrast: highContrast,
+    ),
     HeartRateZoneState.above => colors.destructive,
-    HeartRateZoneState.below => GainerStatusColors.info(brightness),
+    HeartRateZoneState.below => GainerStatusColors.info(
+      brightness,
+      highContrast: highContrast,
+    ),
     _ => colors.secondaryText,
   };
 }
