@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
@@ -88,6 +88,32 @@ String _label(WidgetTester tester) => tester
     .getSemanticsData()
     .label;
 
+/// Kein Text der Karte ist auf eine Zeile gekürzt oder abgeschnitten. Der
+/// Tagesart-Chip kürzt bewusst selbst und läuft mit der breiten Testschrift
+/// früher voll als mit der App-Schrift; er zählt hier nicht.
+void _expectNoTruncatedText(WidgetTester tester) {
+  final card = find.byType(CalendarNutritionOverview);
+  final chipTexts = find
+      .descendant(
+        of: find.byKey(const ValueKey('nutrition-day-kind-chip')),
+        matching: find.byType(RichText),
+      )
+      .evaluate()
+      .toSet();
+  for (final element
+      in find
+          .descendant(of: card, matching: find.byType(RichText))
+          .evaluate()
+          .where((element) => !chipTexts.contains(element))) {
+    final paragraph = element.renderObject! as RenderParagraph;
+    expect(
+      paragraph.didExceedMaxLines,
+      isFalse,
+      reason: 'abgeschnitten: ${paragraph.text.toPlainText()}',
+    );
+  }
+}
+
 String _centre(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const ValueKey('calendar-nutrition-centre')))
     .data!;
@@ -107,9 +133,8 @@ void main() {
     expect(find.text('0 / 180 g'), findsOneWidget);
     expect(find.text('0 / 80 g'), findsOneWidget);
     // Ballaststoffe und Salz stehen als ruhige Nebenzeile ohne Balken.
-    expect(find.text('Salz 0 / 6 g'), findsOneWidget);
-    expect(find.text('Ballaststoffe 0 / 30 g'), findsOneWidget);
-    expect(find.byType(GainerProgressBar), findsNWidgets(3));
+    expect(find.text('Ballaststoffe 0 / 30 g · Salz 0 / 6 g'), findsOneWidget);
+    expect(find.byType(GainerNutritionSummary), findsOneWidget);
     expect(
       _label(tester),
       'Ernährung: 0 kcal gegessen, 2.724 kcal übrig, Ziel 2.724 kcal, '
@@ -130,8 +155,10 @@ void main() {
     expect(find.text('120 / 332 g'), findsOneWidget);
     expect(find.text('82 / 180 g'), findsOneWidget);
     expect(find.text('42 / 80 g'), findsOneWidget);
-    expect(find.text('Salz 3,4 / 6 g'), findsOneWidget);
-    expect(find.text('Ballaststoffe 18 / 30 g'), findsOneWidget);
+    expect(
+      find.text('Ballaststoffe 18 / 30 g · Salz 3,4 / 6 g'),
+      findsOneWidget,
+    );
     expect(find.text('Verbrannt'), findsNothing);
     expect(
       _label(tester),
@@ -141,7 +168,7 @@ void main() {
     );
   });
 
-  testWidgets('over target shows the excess as „Über“ in warning colour', (
+  testWidgets('over target shows the excess as „zu viel“ in warning colour', (
     tester,
   ) async {
     await _pumpCard(
@@ -156,13 +183,13 @@ void main() {
     );
 
     expect(_centre(tester), '276');
-    final over = tester.widget<Text>(find.text('kcal über'));
+    final over = tester.widget<Text>(find.text('kcal zu viel'));
     expect(over.style!.color, GainerColors.light.warning);
     expect(find.text('kcal übrig'), findsNothing);
-    expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal über'));
+    expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal zu viel'));
   });
 
-  testWidgets('without a target only „Gegessen“ and the plain macros show', (
+  testWidgets('without a target there is no ring, only eaten and macros', (
     tester,
   ) async {
     await _pumpCard(
@@ -174,38 +201,42 @@ void main() {
       ),
     );
 
-    expect(_centre(tester), '1.240');
+    // Kein leerer grauer Ring, nur die gegessene Menge als Zahl.
+    expect(find.byKey(const ValueKey('calendar-nutrition-ring')), findsNothing);
+    expect(find.text('1.240'), findsOneWidget);
     expect(find.text('kcal gegessen'), findsOneWidget);
     expect(find.text('kcal übrig'), findsNothing);
     expect(find.text('kcal Ziel'), findsNothing);
-    expect(
-      find.byKey(const ValueKey('calendar-nutrition-eaten')),
-      findsNothing,
-    );
     expect(find.text('120 g'), findsOneWidget);
     expect(find.text('82 g'), findsOneWidget);
-    // Fett ohne Angabe; Ballaststoffe und Salz sagen es in Worten statt
-    // mit einer leeren Zahl.
-    expect(find.text('– g'), findsOneWidget);
-    expect(find.text('Ballaststoffe ohne Angabe'), findsOneWidget);
-    expect(find.text('Salz ohne Angabe'), findsOneWidget);
-    expect(find.byType(GainerProgressBar), findsNothing);
+    // Fehlende Werte heißen „nicht erfasst“, auch in der Nebenzeile.
+    expect(find.text('nicht erfasst'), findsOneWidget);
+    expect(
+      find.text('Ballaststoffe nicht erfasst · Salz nicht erfasst'),
+      findsOneWidget,
+    );
     expect(
       _label(tester),
       'Ernährung: 1.240 kcal gegessen, Protein 82 g, Kohlenhydrate 120 g, '
-      'Fett ohne Angabe, Ballaststoffe ohne Angabe, Salz ohne Angabe',
+      'Fett nicht erfasst, Ballaststoffe nicht erfasst, Salz nicht erfasst',
     );
   });
 
-  // Ring und Makros stapeln ab `> 1.4`: 1,3 und 1,4 liegen darunter bzw. genau
-  // an der Schwelle, 1,5 darüber.
-  for (final scale in [1.3, 1.4, 1.5]) {
+  // Die Tagesart rückt ab `> 1.2` oder unter 360 pt unter den Titel; die
+  // Makros stapeln, sobald sie nicht in drei Spalten passen. 1,1 und 1,2
+  // liegen unter bzw. an der Schwelle, 1,3 und 1,5 darüber.
+  for (final (width, scale) in [
+    for (final width in [320.0, 390.0])
+      for (final scale in [1.1, 1.2, 1.3, 1.5]) (width, scale),
+  ]) {
     for (final (name, nutrition) in [
       ('with a rest day chip', _restDay),
       ('under target', _underTarget),
     ]) {
-      testWidgets('card $name at 320 pt and text scale $scale', (tester) async {
-        tester.view.physicalSize = const Size(320, 568);
+      testWidgets('card $name at $width pt and text scale $scale', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(width, 568);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -213,9 +244,7 @@ void main() {
 
         for (final key in [
           'calendar-nutrition-ring',
-          'calendar-nutrition-eaten',
-          'calendar-nutrition-target',
-          'calendar-nutrition-protein',
+          'calendar-nutrition-summary',
         ]) {
           final finder = find.byKey(ValueKey(key));
           await tester.scrollUntilVisible(
@@ -232,32 +261,28 @@ void main() {
           expect(finder, findsOneWidget);
         }
         expect(tester.takeException(), isNull);
+        _expectNoTruncatedText(tester);
       });
     }
   }
 
-  testWidgets('text size 2 stacks the figures and macros without overflow', (
+  testWidgets('text size 2 stacks the macros without cutting text', (
     tester,
   ) async {
     usePhoneSize(tester);
     await _pumpCard(tester, _underTarget, textScale: 2);
 
     expect(tester.takeException(), isNull);
-    final ring = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-ring')),
-    );
-    final eaten = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-eaten')),
-    );
+    _expectNoTruncatedText(tester);
     final protein = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-protein')),
+      find.byKey(const ValueKey('calendar-nutrition-macro-0')),
     );
     final carbs = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-carbs')),
+      find.byKey(const ValueKey('calendar-nutrition-macro-1')),
     );
-    expect(eaten.top, greaterThanOrEqualTo(ring.bottom));
     // Protein zuerst, darunter Kohlenhydrate.
     expect(carbs.top, greaterThanOrEqualTo(protein.bottom));
+    expect(find.text('Kohlenhydrate'), findsOneWidget);
   });
 
   testWidgets('the day kind chip is its own reachable semantics node', (
@@ -403,17 +428,11 @@ void main() {
       await scrollIntoView(tester, chip);
       expect(find.text('Trainingstag · manuell'), findsOneWidget);
       expect(
-        tester
-            .widget<Text>(
-              find
-                  .descendant(
-                    of: find.byKey(const ValueKey('calendar-nutrition-target')),
-                    matching: find.byType(Text),
-                  )
-                  .first,
-            )
-            .data,
-        '2.600',
+        find.descendant(
+          of: find.byKey(const ValueKey('calendar-nutrition-summary')),
+          matching: find.text('2.600'),
+        ),
+        findsOneWidget,
       );
 
       await tester.tap(chip);
@@ -423,17 +442,11 @@ void main() {
       await scrollIntoView(tester, chip);
       expect(find.text('Ruhetag'), findsOneWidget);
       expect(
-        tester
-            .widget<Text>(
-              find
-                  .descendant(
-                    of: find.byKey(const ValueKey('calendar-nutrition-target')),
-                    matching: find.byType(Text),
-                  )
-                  .first,
-            )
-            .data,
-        '2.200',
+        find.descendant(
+          of: find.byKey(const ValueKey('calendar-nutrition-summary')),
+          matching: find.text('2.200'),
+        ),
+        findsOneWidget,
       );
     });
 
