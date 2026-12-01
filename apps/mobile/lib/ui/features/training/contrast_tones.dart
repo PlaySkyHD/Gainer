@@ -79,8 +79,14 @@ Color roleTint(GainerColors colors, Color role) =>
 /// Marker „nichts erfasst“): Sekundärtext so weit zur Fläche hin gemischt,
 /// dass er auf Seite und Karte die Grafik-Schwelle hält.
 Color quietGraphic(GainerColors colors, {required bool highContrast}) =>
-    toneAtContrast(
-      [colors.surface, colors.secondaryText],
-      graphicContrast(highContrast: highContrast),
-      against: [colors.background, colors.surface],
+    _quietGraphics.putIfAbsent(
+      (colors, highContrast),
+      () => toneAtContrast(
+        [colors.surface, colors.secondaryText],
+        graphicContrast(highContrast: highContrast),
+        against: [colors.background, colors.surface],
+      ),
     );
+
+/// Je Palette einmal gerechnet; Listen bauen den Kreis für jede Zeile.
+final _quietGraphics = <(GainerColors, bool), Color>{};

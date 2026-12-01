@@ -428,9 +428,7 @@ class _MarkerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     final center = bounds.center;
-    final fill = Paint()
-      ..color = color
-      ..isAntiAlias = true;
+    final fill = Paint()..color = color;
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
