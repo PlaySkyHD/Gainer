@@ -133,6 +133,9 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
   /// Einheit, in der der Text des Gewichtsfelds steht; null vor dem Laden.
   WeightUnit? _weightUnit;
 
+  /// Das Körperfett aus dem Check-in steht schon im Feld.
+  bool _bodyFatFilled = false;
+
   @override
   void initState() {
     super.initState();
@@ -154,7 +157,10 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
   /// Hält das Gewichtsfeld und die nicht geänderten Felder der Übernahme auf
   /// dem Stand der Rechnung.
   void _sync() {
-    if (!_model.isLoading) _syncWeight();
+    if (!_model.isLoading) {
+      _syncWeight();
+      _syncBodyFat();
+    }
     _review.sync(_model);
   }
 
@@ -166,6 +172,14 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
     _weightUnit = unit;
     final text = _model.weightText;
     if (text != null) _weight.text = text;
+  }
+
+  /// Füllt das Körperfett einmal nach dem Laden aus dem Check-in; danach
+  /// bleibt der getippte Text.
+  void _syncBodyFat() {
+    if (_bodyFatFilled || !_model.bodyFatFromCheckIn) return;
+    _bodyFatFilled = true;
+    _bodyFat.text = _model.bodyFatText;
   }
 
   Future<void> _openProfile(BuildContext context) => openPersonalData(
@@ -391,10 +405,19 @@ class _ProfileSection extends StatelessWidget {
     const scope = 'Gewicht und Körperfett gelten nur für diese Rechnung.';
     final checkIn = model.checkIn;
     if (checkIn == null) return 'Noch kein Gewicht im Check-in. $scope';
-    if (!model.weightFromCheckIn) return scope;
+    final bodyFat = model.bodyFatFromCheckIn ? model.bodyFatCheckIn : null;
     // Das Datum endet schon mit einem Punkt: „vom 29.11.“.
-    return 'Gewicht aus dem Check-in vom ${_shortDate(checkIn.localDate)} '
-        '$scope';
+    if (model.weightFromCheckIn && bodyFat?.localDate == checkIn.localDate) {
+      return 'Gewicht und Körperfett aus dem Check-in vom '
+          '${_shortDate(checkIn.localDate)} $scope';
+    }
+    final sources = [
+      if (model.weightFromCheckIn)
+        'Gewicht aus dem Check-in vom ${_shortDate(checkIn.localDate)}',
+      if (bodyFat != null)
+        'Körperfett aus dem Check-in vom ${_shortDate(bodyFat.localDate)}',
+    ];
+    return sources.isEmpty ? scope : '${sources.join(' ')} $scope';
   }
 }
 

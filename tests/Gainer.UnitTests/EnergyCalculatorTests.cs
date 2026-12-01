@@ -34,6 +34,10 @@ public sealed class EnergyCalculatorTests
             Assert.AreSequenceEqual(
                 error.GetProperty("fields").EnumerateArray().Select(field => field.GetString()!).ToArray(),
                 exception.Fields.ToArray());
+            int? maxCustomRatePercent = error.TryGetProperty("maxCustomRatePercent", out JsonElement max)
+                ? max.GetInt32()
+                : null;
+            Assert.AreEqual(maxCustomRatePercent, exception.MaxCustomRatePercent);
             return;
         }
 
@@ -368,6 +372,7 @@ public sealed class EnergyCalculatorTests
             : [],
         Goal = OptionalEnum<EnergyGoal>(input, "goal"),
         Rate = OptionalEnum<EnergyRate>(input, "rate"),
+        CustomRatePercent = input.TryGetProperty("customRatePercent", out JsonElement custom) ? custom.GetInt32() : null,
         ProteinGPerKg = OptionalNumber(input, "proteinGPerKg") ?? new EnergyCalculatorInput().ProteinGPerKg,
     };
 

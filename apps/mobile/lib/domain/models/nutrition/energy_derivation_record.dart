@@ -8,8 +8,11 @@ import '../body/body_tracking.dart';
 import '../german_number_format.dart';
 import 'energy_calculator.dart';
 
-/// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur beim Gewicht.
-enum EnergyValueOrigin { checkIn, suggested, manual }
+/// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur bei Gewicht und
+/// Körperfett.
+/// [previousTarget]: aus der Herleitung des zuvor gültigen berechneten Ziels
+/// übernommen, weil es keinen Vorschlag gab; nur bei Alltags- und PAL-Stufe.
+enum EnergyValueOrigin { checkIn, suggested, manual, previousTarget }
 
 /// Das Körperziel, wie es beim Berechnen war.
 class EnergyBodyGoalSnapshot {
@@ -763,6 +766,7 @@ class EnergyDerivationRecord {
         target: EnergyTarget(
           goal: json.byName(EnergyGoal.values, 'goal'),
           rate: json.optionalByName(EnergyRate.values, 'rate'),
+          customRatePercent: json.optionalInteger('customRatePercent'),
           proteinGPerKg: json.number('proteinGPerKg'),
         ),
       );
@@ -889,17 +893,14 @@ class EnergyDerivationRecord {
     final usesBodyFat = inputs.person.bodyFatPercent != null;
     final usesDaily = inputs.activity.dailyActivityLevel != null;
     final usesPal = inputs.activity.palLevel != null;
-    bool fits(bool used, EnergyValueOrigin? origin) =>
-        !used || (origin != null && _isSuggestedOrManual(origin));
     _requireValid([
-      if (given.weightKg != EnergyValueOrigin.checkIn &&
-          given.weightKg != EnergyValueOrigin.manual)
-        'inputOrigins.weightKg',
-      if (!fits(usesBodyFat, given.bodyFatPercent))
+      if (!_weightOrigins.contains(given.weightKg)) 'inputOrigins.weightKg',
+      if (!_fits(usesBodyFat, given.bodyFatPercent, _bodyFatOrigins))
         'inputOrigins.bodyFatPercent',
-      if (!fits(usesDaily, given.dailyActivityLevel))
+      if (!_fits(usesDaily, given.dailyActivityLevel, _levelOrigins))
         'inputOrigins.dailyActivityLevel',
-      if (!fits(usesPal, given.palLevel)) 'inputOrigins.palLevel',
+      if (!_fits(usesPal, given.palLevel, _levelOrigins))
+        'inputOrigins.palLevel',
       if (given.sessions.length != inputs.activity.sessions.length ||
           !given.sessions.every(_isSuggestedOrManual))
         'inputOrigins.sessions',
@@ -912,6 +913,28 @@ class EnergyDerivationRecord {
       sessions: List.unmodifiable(given.sessions),
     );
   }
+
+  /// Erlaubte Herkunft je Wert; ein ungenutzter Wert braucht keine.
+  static const _weightOrigins = {
+    EnergyValueOrigin.checkIn,
+    EnergyValueOrigin.manual,
+  };
+  static const _bodyFatOrigins = {
+    EnergyValueOrigin.checkIn,
+    EnergyValueOrigin.suggested,
+    EnergyValueOrigin.manual,
+  };
+  static const _levelOrigins = {
+    EnergyValueOrigin.suggested,
+    EnergyValueOrigin.manual,
+    EnergyValueOrigin.previousTarget,
+  };
+
+  static bool _fits(
+    bool used,
+    EnergyValueOrigin? origin,
+    Set<EnergyValueOrigin> allowed,
+  ) => !used || allowed.contains(origin);
 
   static bool _isSuggestedOrManual(EnergyValueOrigin origin) =>
       origin == EnergyValueOrigin.suggested ||

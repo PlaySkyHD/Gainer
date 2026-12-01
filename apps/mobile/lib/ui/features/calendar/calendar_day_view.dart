@@ -173,6 +173,8 @@ class CalendarDayView extends StatelessWidget {
           viewModel: dashboard,
           today: today.toDateTime(),
           todayWeightKg: day.checkIn?.weightKg,
+          todayBodyFatPercent: day.checkIn?.bodyFatPercent,
+          todayLeanBodyMassKg: day.checkIn?.leanBodyMassKg,
           weightUnit: weightUnit,
           onTap: onOpenCheckIn,
         ),
@@ -315,8 +317,10 @@ class CalendarDayView extends StatelessWidget {
           value: calendarWeight(checkIn.weightKg, weightUnit),
           onTap: onOpenCheckIn,
         ),
-      for (final line in bodyCompositionLines(checkIn, weightUnit))
-        _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
+      // Wie das Gewicht: Heute stehen die Waagenwerte in der Gewichtskarte.
+      if (!weightShown)
+        for (final line in bodyCompositionLines(checkIn, weightUnit))
+          _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
       if (steps != null)
         _ValueRow(
           label: 'Schritte',

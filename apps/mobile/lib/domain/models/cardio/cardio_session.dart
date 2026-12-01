@@ -83,6 +83,17 @@ class CardioTargetZone {
   String toString() => '$lowBpm–$highBpm';
 }
 
+/// Herkunft einer Cardio-Einheit ([CardioSession.source]); null heißt „in
+/// Gainer aufgezeichnet“.
+abstract final class CardioSessionSource {
+  /// Aus Apple Health importiert. Solche Einheiten gehen nie zurück nach
+  /// Apple Health oder an Strava.
+  static const healthKit = 'healthKit';
+
+  /// Höchstlänge von [CardioSession.sourceName] laut Server.
+  static const maxNameLength = 100;
+}
+
 /// Beendete Cardio-Einheit. Pulsreihe und RR-Intervalle sind Rohdaten; alle
 /// Kennzahlen berechnet `CardioAnalysis` daraus.
 class CardioSession {
@@ -104,6 +115,8 @@ class CardioSession {
     this.recoveryEndBpm,
     this.templateName,
     List<CardioPhase> phases = const [],
+    this.source,
+    this.sourceName,
     required this.createdAtUtc,
     required this.updatedAtUtc,
     this.deletedAtUtc,
@@ -141,6 +154,8 @@ class CardioSession {
       for (final phase in (json['phases'] as List?) ?? const [])
         CardioPhase.fromJson(phase as Map<String, dynamic>),
     ],
+    source: json['source'] as String?,
+    sourceName: json['sourceName'] as String?,
     createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
     updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
     deletedAtUtc: json['deletedAtUtc'] == null
@@ -172,6 +187,14 @@ class CardioSession {
   /// Einheit.
   final String? templateName;
   final List<CardioPhase> phases;
+
+  /// Herkunft: null = in Gainer aufgezeichnet, [CardioSessionSource.healthKit]
+  /// = aus Apple Health importiert. Unbekannte Werte bleiben erhalten.
+  final String? source;
+
+  /// Name der Quelle in Apple Health (z. B. die Uhr oder App), höchstens
+  /// [CardioSessionSource.maxNameLength] Zeichen.
+  final String? sourceName;
   final DateTime createdAtUtc;
   final DateTime updatedAtUtc;
 
@@ -179,6 +202,10 @@ class CardioSession {
   final DateTime? deletedAtUtc;
 
   Duration get duration => endedAtUtc.difference(startedAtUtc);
+
+  /// Aus Apple Health importiert; geht nie zurück nach Apple Health oder an
+  /// Strava.
+  bool get isImportedFromHealth => source == CardioSessionSource.healthKit;
 
   /// Pulsabfall in der Erholung (negativ bei Abfall); null ohne Erholungswerte.
   int? get recoveryDropBpm => recoveryStartBpm == null || recoveryEndBpm == null
@@ -229,6 +256,8 @@ class CardioSession {
         : recoveryEndBpm(),
     templateName: templateName == null ? this.templateName : templateName(),
     phases: phases ?? this.phases,
+    source: source,
+    sourceName: sourceName,
     createdAtUtc: createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
     deletedAtUtc: deletedAtUtc == null ? this.deletedAtUtc : deletedAtUtc(),
@@ -253,6 +282,8 @@ class CardioSession {
     'recoveryEndBpm': ?recoveryEndBpm,
     'templateName': ?templateName,
     if (phases.isNotEmpty) 'phases': [for (final p in phases) p.toJson()],
+    'source': ?source,
+    'sourceName': ?sourceName,
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
     if (deletedAtUtc != null)

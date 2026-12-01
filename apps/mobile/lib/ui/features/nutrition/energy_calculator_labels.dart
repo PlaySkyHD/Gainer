@@ -105,6 +105,7 @@ abstract final class EnergyLabels {
     EnergyValueOrigin.checkIn => 'Aus dem Check-in',
     EnergyValueOrigin.suggested => 'Vorschlag',
     EnergyValueOrigin.manual => 'Eigene Angabe',
+    EnergyValueOrigin.previousTarget => 'Aus dem bisherigen Ziel',
   };
 
   static String warning(String code) => switch (code) {

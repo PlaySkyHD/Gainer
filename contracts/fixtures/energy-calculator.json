@@ -9,6 +9,8 @@
     "Schnell-Modus: das einzige Ziel steht in trainingDayKcal und trainingDayCarbsG; restTdeeKcal, sportKcalPerDay, sessionNetKcal, restDayKcal und restDayCarbsG sind null. Genau-Modus ohne Einheiten oder nur mit perWeek 0: Sport je Tag und typische Einheit 0, Ruhetag = Trainingstag.",
     "inputs enthält nur genutzte Werte: im Schnell-Modus dailyActivityLevel null und sessions leer, im Genau-Modus palLevel null, bei maintain rate null.",
     "ratePercent ist vorzeichenbehaftet (lose negativ). Die Raten-Warnungen rechnen mit der gerundeten adjustmentKcal.",
+    "Statt rate darf customRatePercent stehen (ganze Prozent des Gesamtumsatzes als Betrag, die Richtung kommt aus goal): lose 1 bis 40, gain 1 bis 15 (höchstens die Stufe fast); rate und customRatePercent zusammen sind ungültig (invalidInput customRatePercent), bei maintain wird customRatePercent ignoriert. In inputs steht customRatePercent nach rate und nur, wenn gesetzt; rate ist dann null. fastRate gilt auch ab customRatePercent 20 (lose) bzw. 15 (gain).",
+    "Grenze beim Abnehmen mit customRatePercent: |adjustmentKcal| · 7 / 7700 darf 1 % von weightKg nicht überschreiten, sonst rateAboveLimit (fields [customRatePercent]) mit maxCustomRatePercent, dem höchsten ganzen Prozentwert, der die Grenze mit derselben Rundung einhält (0, wenn keiner passt). Geprüft nach ageBelow18 und vor macrosExceedEnergy. Die festen Stufen behalten nur die Warnung cutAboveOnePercentPerWeek. Mit observed gilt die Grenze für die gemischte Anpassung und den gemischten Gesamtumsatz.",
     "reasonText ist deutsch formatiert (Tausenderpunkt, Komma, typografisches Minus) und höchstens 500 Zeichen lang.",
     "Mit observed (tdee-observed-v1: observedTdeeKcal über 0 bis 20000, observedWeight 0 bis 1, sonst invalidInput mit Feld observed) gilt effektiv = Formel · (1 − Gewicht) + beobachtet · Gewicht, ungerundet. Der Ruhetag-Umsatz verschiebt sich um effektiv − Formel, die Netto-Energie einer Einheit bleibt. adjustmentKcal = round(effektiv · ratePercent / 100); Tagesziele, Makros und Warnungen folgen dem effektiven Wert. results nennt tdeeSource blended und die effektiven Werte, formulaResults die reinen, observed das Fenster, den beobachteten Wert, das Gewicht sowie den ungerundeten Formel- und Mischwert. reasonText endet dann mit „· Verlauf … kcal (Anteil … %)“."
   ],
@@ -615,6 +617,165 @@
       "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
     },
     {
+      "name": "eigenes-tempo-diaet-25",
+      "description": "Diät mit eigenem Tempo −25 % im Genau-Modus ohne Sport: 0,69 % des Körpergewichts je Woche, unter der Grenze von 1 %; ab −20 % warnt fastRate wie bei „schnell“.",
+      "input": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 181,
+        "weightKg": 81.5,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [],
+        "goal": "lose",
+        "customRatePercent": 25
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 181, "weightKg": 81.5, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [], "goal": "lose", "rate": null, "customRatePercent": 25, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1841, "comparisons": {"harrisBenedictKcal": 1938, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2486, "sportKcalPerDay": 0, "sessionNetKcal": 0, "tdeeKcal": 2486, "formulaTdeeKcal": 2486, "tdeeSource": "formula", "ratePercent": -25, "adjustmentKcal": -621, "restDayKcal": 1865, "trainingDayKcal": 1865, "proteinG": 163, "fatG": 65, "restDayCarbsG": 157, "trainingDayCarbsG": 157},
+        "warnings": ["fastRate"],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.841 · Alltag ×1,35 + Sport 0 · −25 % (Diät, eigenes Tempo)"
+    },
+    {
+      "name": "eigenes-tempo-diaet-12-schnell-modus",
+      "description": "Diät mit eigenem Tempo −12 % im Schnell-Modus: keine Warnung.",
+      "input": {
+        "sex": "female",
+        "birthDate": "1990-06-01",
+        "onDate": "2026-11-30",
+        "heightCm": 168,
+        "weightKg": 64,
+        "mode": "quick",
+        "palLevel": "light",
+        "goal": "lose",
+        "customRatePercent": 12
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 36, "heightCm": 168, "weightKg": 64, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "light", "sessions": [], "goal": "lose", "rate": null, "customRatePercent": 12, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1349, "comparisons": {"harrisBenedictKcal": 1410, "katchMcArdleKcal": null}, "factor": 1.375, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 1855, "formulaTdeeKcal": 1855, "tdeeSource": "formula", "ratePercent": -12, "adjustmentKcal": -223, "restDayKcal": null, "trainingDayKcal": 1632, "proteinG": 128, "fatG": 51, "restDayCarbsG": null, "trainingDayCarbsG": 165},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.349 · PAL ×1,375 · −12 % (Diät, eigenes Tempo)"
+    },
+    {
+      "name": "eigenes-tempo-ueber-einem-prozent",
+      "description": "−40 % wären 0,90 kg = 1,11 % des Körpergewichts je Woche: rateAboveLimit; höchstens −36 % passen (895 kcal, 0,999 %).",
+      "input": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 181,
+        "weightKg": 81.5,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [],
+        "goal": "lose",
+        "customRatePercent": 40
+      },
+      "expectedError": {"code": "rateAboveLimit", "fields": ["customRatePercent"], "maxCustomRatePercent": 36}
+    },
+    {
+      "name": "eigenes-tempo-aufbau-12",
+      "description": "Aufbau mit eigenem Tempo +12 %: unter „schnell“ (+15 %), also ohne fastRate.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "gain",
+        "customRatePercent": 12
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "gain", "rate": null, "customRatePercent": 12, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": 12, "adjustmentKcal": 331, "restDayKcal": null, "trainingDayKcal": 3090, "proteinG": 160, "fatG": 86, "restDayCarbsG": null, "trainingDayCarbsG": 419},
+        "warnings": ["gainAboveHalfPercentPerWeek"],
+        "sources": ["Mifflin 1990", "Iraki 2019", "Helms 2023"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · +12 % (Aufbau, eigenes Tempo)"
+    },
+    {
+      "name": "eigenes-tempo-aufbau-ueber-15",
+      "description": "Beim Aufbau ist höchstens +15 % (Stufe „schnell“) erlaubt.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "gain",
+        "customRatePercent": 16
+      },
+      "expectedError": {"code": "invalidInput", "fields": ["customRatePercent"]}
+    },
+    {
+      "name": "eigenes-tempo-und-rate",
+      "description": "rate und customRatePercent zusammen sind ungültig.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "lose",
+        "rate": "slow",
+        "customRatePercent": 12
+      },
+      "expectedError": {"code": "invalidInput", "fields": ["customRatePercent"]}
+    },
+    {
+      "name": "eigenes-tempo-null-prozent",
+      "description": "Ein eigenes Tempo braucht mindestens 1 %.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "lose",
+        "customRatePercent": 0
+      },
+      "expectedError": {"code": "invalidInput", "fields": ["customRatePercent"]}
+    },
+    {
+      "name": "eigenes-tempo-beim-halten-ignoriert",
+      "description": "Beim Halten wird customRatePercent wie rate ignoriert und fehlt in inputs.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "maintain",
+        "customRatePercent": 25
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 2759, "proteinG": 160, "fatG": 77, "restDayCarbsG": null, "trainingDayCarbsG": 356},
+        "warnings": [],
+        "sources": ["Mifflin 1990"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · ±0 % (Halten)"
+    },
+    {
       "name": "gemischt-genau-aufbau",
       "description": "Fall 4 mit beobachtetem Gesamtumsatz 2566 und Gewicht 0,69: 2587,4 · 0,31 + 2566 · 0,69 = 2572,6, Verschiebung −14,8. Ruhetag-Umsatz 2470,9 − 14,8 = 2456,2; Anpassung round(2572,6 · 0,10) = 257; Ruhetag 2456 + 257 = 2713, Trainingstag round(2456,2 + 407,9) + 257 = 3121. Die Netto-Energie der Einheit bleibt.",
       "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
@@ -661,6 +822,13 @@
         "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 30, "observedTdeeKcal": 2300, "observedWeight": 1, "formulaTdeeKcal": 2759, "blendedTdeeKcal": 2300}
       },
       "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · −15 % (Diät, moderat) · Verlauf 2.300 kcal (Anteil 100 %)"
+    },
+    {
+      "name": "gemischt-eigenes-tempo-grenze",
+      "description": "Die Grenze von 1 % je Woche gilt für die gemischte Anpassung: Gesamtumsatz 2300 (Gewicht 1), −40 % wären 920 kcal > 880; höchstens −38 % passen (874 kcal). Mit der Formel (2759) wären es −31 %.",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "lose", "customRatePercent": 40},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 30, "observedTdeeKcal": 2300, "observedWeight": 1},
+      "expectedError": {"code": "rateAboveLimit", "fields": ["customRatePercent"], "maxCustomRatePercent": 38}
     },
     {
       "name": "gemischt-gewicht-null",

@@ -365,6 +365,31 @@ void main() {
     },
   );
 
+  test('sends reusable meal preparation notes only when set', () {
+    Map<String, dynamic> payload(String? notes) {
+      final body = {
+        'name': 'Hähnchen',
+        'description': null,
+        'preparationNotes': notes,
+        'standardPortion': 1,
+        'status': 'Active',
+        'components': <Object?>[],
+      };
+      return SyncPayloadCodec.serverPayload(
+            _mutation('reusable-meal', LocalMutationOperation.update, body),
+            body,
+            3,
+          )!
+          as Map<String, dynamic>;
+    }
+
+    expect(
+      payload('190 °C\n26 Min.'),
+      containsPair('preparationNotes', '190 °C\n26 Min.'),
+    );
+    expect(payload(null).containsKey('preparationNotes'), isFalse);
+  });
+
   test(
     'keeps reusable component and nutrition-target version snapshots editable',
     () {

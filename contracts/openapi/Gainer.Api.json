@@ -3538,6 +3538,105 @@
           }
         }
       },
+      "BodyCompositionInsightsResponse": {
+        "required": [
+          "bodyFatPercent",
+          "leanBodyMassKg",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "bodyFatPercent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BodyCompositionValueResponse"
+              }
+            ]
+          },
+          "leanBodyMassKg": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BodyCompositionValueResponse"
+              }
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyCompositionPointResponse"
+            }
+          }
+        }
+      },
+      "BodyCompositionPointResponse": {
+        "required": [
+          "date",
+          "bodyFatPercent",
+          "leanBodyMassKg"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "bodyFatPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "leanBodyMassKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BodyCompositionValueResponse": {
+        "required": [
+          "date",
+          "latest",
+          "changeInPeriod"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "latest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "changeInPeriod": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CancelSyncHandoverRequest": {
         "required": [
           "sourceClientId"
@@ -3730,6 +3829,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "bodyComposition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BodyCompositionInsightsResponse"
+              }
+            ]
           }
         }
       },
@@ -6254,6 +6363,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "preparationNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

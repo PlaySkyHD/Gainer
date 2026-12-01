@@ -198,7 +198,12 @@ void _verify(Map<String, Object?> testCase) {
       throwsA(
         isA<EnergyCalculationException>()
             .having((e) => e.code, 'code', error['code'])
-            .having((e) => e.fields, 'fields', error['fields']),
+            .having((e) => e.fields, 'fields', error['fields'])
+            .having(
+              (e) => e.maxCustomRatePercent,
+              'maxCustomRatePercent',
+              error['maxCustomRatePercent'],
+            ),
       ),
     );
     return;

@@ -11,22 +11,19 @@ for file in "$@"; do
   case "$file" in
     apps/mobile/*.dart) dart_files+=("$file") ;;
     *.cs) cs_files+=("$file") ;;
+    *) ;;
   esac
 done
 
 status=0
-if ((${#dart_files[@]})); then
-  if ! dart format --output=none --set-exit-if-changed "${dart_files[@]}" >/dev/null; then
-    echo "dart format: unformatted files. Fix with:" >&2
-    echo "  dart format ${dart_files[*]}" >&2
-    status=1
-  fi
+if ((${#dart_files[@]})) && ! dart format --output=none --set-exit-if-changed "${dart_files[@]}" >/dev/null; then
+  echo "dart format: unformatted files. Fix with:" >&2
+  echo "  dart format ${dart_files[*]}" >&2
+  status=1
 fi
-if ((${#cs_files[@]})); then
-  if ! dotnet format whitespace --folder --verify-no-changes --include "${cs_files[@]}"; then
-    echo "dotnet format: unformatted files. Fix with:" >&2
-    echo "  dotnet format whitespace --folder --include ${cs_files[*]}" >&2
-    status=1
-  fi
+if ((${#cs_files[@]})) && ! dotnet format whitespace --folder --verify-no-changes --include "${cs_files[@]}"; then
+  echo "dotnet format: unformatted files. Fix with:" >&2
+  echo "  dotnet format whitespace --folder --include ${cs_files[*]}" >&2
+  status=1
 fi
 exit "$status"

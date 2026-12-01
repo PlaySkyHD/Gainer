@@ -7,7 +7,7 @@ Nutzergebundene Gerichte aus mehreren Nährwertbestandteilen, die als unabhängi
 
 ### Requirement: Nutzergebundene Gerichte verwalten
 
-Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, positiver Standardportion und mindestens einer geordneten Komponente verwalten. Jede Komponente MUST Name, positive Menge, Kilokalorien und optionale nichtnegative Makros als Snapshot besitzen. Nutzer SHALL eigene Gerichte anlegen, bearbeiten und archivieren können. Archivierte Gerichte DÜRFEN nicht mehr angeboten werden, bleiben aber in bereits erzeugten Einträgen ohne Rückwirkung auflösbar.
+Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, optionaler mehrzeiliger Zubereitung (höchstens 4.000 Zeichen), positiver Standardportion und mindestens einer geordneten Komponente verwalten. Jede Komponente MUST Name, positive Menge, Kilokalorien und optionale Makros als Snapshot besitzen. Nutzer SHALL eigene Gerichte anlegen, bearbeiten und archivieren können. Archivierte Gerichte DÜRFEN nicht mehr angeboten werden, bleiben aber in erzeugten Einträgen auflösbar.
 
 #### Scenario: Gericht aus vorhandenen Lebensmitteln erstellen
 
@@ -26,6 +26,19 @@ Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, positiver 
 - **GIVEN** ein Gericht wurde bereits an früheren Ernährungstagen verwendet
 - **WHEN** der Nutzer es archiviert
 - **THEN** verschwindet es aus der normalen Auswahl und alle zuvor kopierten Ernährungseinträge bleiben unverändert erhalten
+
+#### Scenario: Zubereitung speichern und leeren
+
+- **GIVEN** ein Gericht „Hähnchen-Reis“ ohne Zubereitung
+- **WHEN** der Nutzer „190 °C Heißluft“, einen Zeilenumbruch und „26 Min.“ einträgt und speichert
+- **THEN** bleibt der Text mit Zeilenumbruch erhalten, auch auf einem zweiten Gerät nach dem Sync
+- **AND** nur Leerzeichen oder ein leeres Feld speichern keine Zubereitung
+
+#### Scenario: Zubereitung zu lang
+
+- **GIVEN** eine Zubereitung mit 4.001 Zeichen
+- **WHEN** der Nutzer speichert oder ein Sync sie sendet
+- **THEN** lehnen App und Server die Änderung mit Fehler am Feld Zubereitung ab
 
 ### Requirement: Gerichte unabhängig vom Ernährungstag pflegen
 
@@ -95,7 +108,7 @@ Das Sheet MUST Erfassung und Speicherziel trennen: Derselbe geprüfte Entwurf wi
 
 ### Requirement: Gericht als atomare Deep Copy hinzufügen
 
-Beim Hinzufügen eines Gerichts MUST der Nutzer Zieltag, eine der vier Mahlzeiten und einen positiven Portionsfaktor wählen können. Die Anwendung MUST jede Gerichtskomponente deterministisch skalieren und mit neuer stabiler ID als selbständigen Snapshot des Ernährungseintrags in die gewählte Mahlzeit kopieren. Es DARF keine Live-Referenz vom Ernährungstag zum Gericht entstehen; die gesamte Übernahme MUST lokal atomar mit der Outbox-Mutation des Ernährungstags gespeichert werden.
+Beim Hinzufügen eines Gerichts MUST der Nutzer Zieltag, Mahlzeit und positiven Portionsfaktor wählen können. Jede Komponente MUST skaliert und mit neuer ID als selbständiger Snapshot in die Mahlzeit kopiert werden, ohne Zubereitung und ohne Live-Referenz. Die Übernahme MUST lokal atomar mit der Outbox-Mutation des Tages gespeichert werden.
 
 #### Scenario: Gericht mit halber Portion hinzufügen
 
@@ -114,6 +127,12 @@ Beim Hinzufügen eines Gerichts MUST der Nutzer Zieltag, eine der vier Mahlzeite
 - **GIVEN** eine Gerichtübernahme wurde serverseitig bereits als Ernährungstag gespeichert und die Bestätigung ging verloren
 - **WHEN** dieselbe Mutation-ID erneut gesendet wird
 - **THEN** bestätigt der Server denselben Stand und erzeugt weder doppelte Komponenten noch eine doppelte Tagessumme
+
+#### Scenario: Zubereitung beim Eintragen
+
+- **GIVEN** ein Gericht mit Zubereitung
+- **WHEN** der Nutzer es zum Mittagessen hinzufügt
+- **THEN** zeigt das Sheet die Zubereitung unter der Portionswahl, und die Tagebucheinträge enthalten sie nicht
 
 ### Requirement: Vorlage und eingefügte Einträge bleiben unabhängig
 

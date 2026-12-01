@@ -79,7 +79,7 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         Guid ownMeal = await SeedMealAsync(owner, "Overnight Oats");
-        Guid foreignMeal = await SeedMealAsync(other, "Fremdgericht");
+        Guid foreignMeal = await SeedMealAsync(other, "Fremdgericht", "Fremde Zubereitung");
         await SeedOwnDataAsync(owner, "Skyr", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
         await SeedOwnDataAsync(other, "Fremdes Müsli", Gainer.Core.BodyTracking.BodyGoalKind.Bulk);
         using var authenticator = new SoftwarePasskeyAuthenticator();
@@ -240,7 +240,32 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(2, meal.RootElement.GetProperty("result").GetProperty("components").GetArrayLength());
         }
 
+        // Preparation notes: set with confirmation, kept without the parameter, never shown across users.
+        string notes = "190 °C Heißluft\n26 Min., nach der Hälfte wenden";
+        string question = await ConfirmationQuestionAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
+        Assert.Contains("Zubereitung", question);
+        await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
         await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["standardPortion"] = 2m });
+        using (JsonDocument listed = await JsonAsync(mcp, "list_saved_meals", new() { ["includeArchived"] = true }))
+        {
+            JsonElement[] meals = listed.RootElement.GetProperty("meals").EnumerateArray().ToArray();
+            JsonElement changed = meals.Single(item => item.GetProperty("id").GetGuid() == savedMeal);
+            Assert.AreEqual(notes, changed.GetProperty("preparationNotes").GetString());
+            Assert.AreEqual(2m, changed.GetProperty("standardPortion").GetDecimal());
+            Assert.IsNull(meals.Single(item => item.GetProperty("id").GetGuid() == ownMeal).GetProperty("preparationNotes").GetString());
+            Assert.DoesNotContain("Fremde Zubereitung", listed.RootElement.GetRawText());
+        }
+
+        await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = " " });
+        using (JsonDocument cleared = await JsonAsync(mcp, "list_saved_meals", new() { ["includeArchived"] = true }))
+        {
+            Assert.IsNull(cleared.RootElement.GetProperty("meals").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetGuid() == savedMeal).GetProperty("preparationNotes").GetString());
+        }
+
+        Dictionary<string, object?> tooLong = new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = new string('x', 4001) };
+        tooLong["confirmationToken"] = await ConfirmationTokenAsync(mcp, "save_saved_meal", tooLong);
+        Assert.IsTrue((await CallAsync(mcp, "save_saved_meal", tooLong)).IsError ?? false);
         await ConfirmAndWriteAsync(mcp, "archive_saved_meal", new() { ["savedMealId"] = savedMeal });
         CallToolResult archivedMeal = await CallAsync(mcp, "log_food", new() { ["meal"] = "Dinner", ["savedMealId"] = savedMeal });
         Assert.IsTrue(archivedMeal.IsError);
@@ -558,6 +583,13 @@ public sealed partial class ConnectorFlowTests
         return result;
     }
 
+    private async Task<string> ConfirmationQuestionAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    {
+        using JsonDocument pending = await JsonAsync(mcp, tool, arguments);
+        Assert.AreEqual("ConfirmationRequired", pending.RootElement.GetProperty("status").GetString());
+        return pending.RootElement.GetProperty("summary").GetString()!;
+    }
+
     private async Task<string> ConfirmationTokenAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
     {
         using JsonDocument pending = await JsonAsync(mcp, tool, arguments);
@@ -573,7 +605,7 @@ public sealed partial class ConnectorFlowTests
         (await WriteAsync(mcp, tool, new Dictionary<string, object?>(arguments) { ["confirmationToken"] = token })).Dispose();
     }
 
-    private async Task<Guid> SeedMealAsync(Guid userId, string name)
+    private async Task<Guid> SeedMealAsync(Guid userId, string name, string? preparationNotes = null)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         Guid mealId = Guid.NewGuid();
@@ -586,7 +618,7 @@ public sealed partial class ConnectorFlowTests
                 [
                     ReusableMealComponentDraft.Create(Guid.NewGuid(), 0, "Haferflocken", 50m, new NutritionPer100Grams(370m, 13m, 59m, 7m)),
                     ReusableMealComponentDraft.Create(Guid.NewGuid(), 1, "Milch", 200m, new NutritionPer100Grams(64m, 3.4m, 4.8m, 3.5m)),
-                ])),
+                ], preparationNotes)),
             TestContext.CancellationToken);
         return mealId;
     }

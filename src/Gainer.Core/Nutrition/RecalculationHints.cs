@@ -92,16 +92,16 @@ public static class RecalculationHints
         return WeightHint(context) ?? ActivityHint(context) ?? StepHint(context) ?? AgeHint(context);
     }
 
-    /// <summary>Kind and target parameters of a body goal; weights in hundredths.</summary>
+    /// <summary>
+    /// Kind and target parameters of a body goal; the weight in hundredths. Id, start weight and start date do not
+    /// count, so a goal created again with the same kind and target is no change.
+    /// </summary>
     public static string GoalKey(EnergyBodyGoalSnapshot goal)
     {
         ArgumentNullException.ThrowIfNull(goal);
         return string.Join('|',
-            goal.Id.ToString(),
             goal.Kind.ToString(),
-            Hundredths((double)goal.StartWeightKg).ToString(CultureInfo.InvariantCulture),
             Hundredths((double)goal.TargetWeightKg).ToString(CultureInfo.InvariantCulture),
-            goal.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             goal.TargetDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
     }
 
@@ -151,7 +151,7 @@ public static class RecalculationHints
     /// The input of a recalculation: current personal data and <paramref name="weightKg"/>, without body fat. The stored
     /// activity with current suggestions: a suggested daily level follows the current suggestion, a suggested session
     /// the current suggestion of its kind. Manual values stay and new kinds are not added. Without a readable
-    /// suggestion everything stays. Direction, rate and protein as stored.
+    /// suggestion everything stays. Direction, rate or own pace and protein as stored.
     /// </summary>
     public static EnergyCalculatorInput Input(
         EnergyDerivationRecord saved,
@@ -177,6 +177,7 @@ public static class RecalculationHints
             Sessions = detailed ? Sessions(saved, suggestion) : [],
             Goal = inputs.Goal,
             Rate = inputs.Rate,
+            CustomRatePercent = inputs.CustomRatePercent,
             ProteinGPerKg = inputs.ProteinGPerKg,
         };
     }

@@ -44,6 +44,20 @@ public static class CardioActivityTypes
     private sealed record CardioActivityKind(string DisplayName, bool ShowsPower, bool Stationary);
 }
 
+/// <summary>Where a cardio session came from; null means it was recorded in Gainer.</summary>
+public static class CardioSessionSources
+{
+    /// <summary>Imported from Apple Health (for example a watch workout); the watch already sends it to Strava.</summary>
+    public const string HealthKit = "healthKit";
+
+    public const int MaximumSourceLength = 32;
+    public const int MaximumSourceNameLength = 100;
+
+    public static IReadOnlyList<string> Known { get; } = [HealthKit];
+
+    public static bool IsKnown(string? value) => value is not null && Known.Contains(value, StringComparer.Ordinal);
+}
+
 /// <summary>One recorded cardio session with a heart rate time series.</summary>
 public sealed class CardioSession : UserOwnedEntity
 {
@@ -69,6 +83,12 @@ public sealed class CardioSession : UserOwnedEntity
 
     /// <summary>Planned phases of a guided session; stored as jsonb. Null when the session was free.</summary>
     public IReadOnlyList<CardioPhaseValues>? Phases { get; set; }
+
+    /// <summary>Null when recorded in Gainer; <see cref="CardioSessionSources.HealthKit"/> when imported from Apple Health.</summary>
+    public string? Source { get; set; }
+
+    /// <summary>Name of the app or device that recorded an imported session, e.g. "Apple Watch" or "Garmin Connect".</summary>
+    public string? SourceName { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }

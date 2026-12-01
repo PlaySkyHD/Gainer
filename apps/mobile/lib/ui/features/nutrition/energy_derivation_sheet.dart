@@ -303,15 +303,21 @@ class _InputsSection extends StatelessWidget {
               '${_weight(goal.startWeightKg)} → '
               '${_weight(goal.targetWeightKg)}',
         ),
-        if (rate != null)
+        if (rate != null || target.customRatePercent != null)
           GainerListRow(
             title: 'Tempo',
             subtitle: 'Ziel ${_trend(tempo)} aus der Anpassung',
-            value: EnergyLabels.rate(rate),
+            value: rate != null
+                ? EnergyLabels.rate(rate)
+                : _customRate(record.formula.results.total.ratePercent),
           ),
       ],
     );
   }
+
+  /// „Eigenes Tempo −25 %“ aus dem vorzeichenbehafteten Prozentwert.
+  String _customRate(int ratePercent) =>
+      'Eigenes Tempo ${ratePercent < 0 ? '−' : '+'}${ratePercent.abs()} %';
 
   /// Gewicht wie gespeichert, bis zu zwei Nachkommastellen.
   String _weight(double kilograms) =>

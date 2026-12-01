@@ -2303,6 +2303,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
             description: TextEditingController(
               text: existing?.description ?? '',
             ),
+            preparation: TextEditingController(
+              text: existing?.preparationNotes ?? '',
+            ),
             portion: TextEditingController(
               text: _grams(existing?.standardPortion ?? 1),
             ),
@@ -2310,6 +2313,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           release: (c) {
             c.name.dispose();
             c.description.dispose();
+            c.preparation.dispose();
             c.portion.dispose();
           },
           builder: (context, c) => StatefulBuilder(
@@ -2320,6 +2324,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 existing: existing,
                 name: c.name,
                 description: c.description,
+                preparation: c.preparation,
                 portion: c.portion,
                 components: components,
                 saveError: saveError,
@@ -2363,6 +2368,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     final existing = editor.existing;
     final name = editor.name;
     final description = editor.description;
+    final preparation = editor.preparation;
     final portion = editor.portion;
     final components = editor.components;
     final saveError = editor.saveError;
@@ -2382,6 +2388,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       dirty:
           name.text != (existing?.name ?? '') ||
           description.text != (existing?.description ?? '') ||
+          preparation.text != (existing?.preparationNotes ?? '') ||
           portion.text != _grams(existing?.standardPortion ?? 1) ||
           !_sameComponents(components, existing?.components ?? const []),
       onSave: _canSaveRecipe(name, portion, components) && !saving
@@ -2392,12 +2399,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 final value = _reusableMealFromDraft(
                   name: name,
                   description: description,
+                  preparation: preparation,
                   portion: portion,
                   components: components,
                 );
                 save(value);
               } catch (error) {
-                onInvalid(error.toString());
+                onInvalid(
+                  error is NutritionValidationException
+                      ? error.fields.values.join('\n')
+                      : error.toString(),
+                );
               }
             }
           : null,
@@ -2415,6 +2427,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
               label: 'Beschreibung',
               placeholder: 'Optional',
               controller: description,
+              onChanged: (_) => refresh(),
+            ),
+            GainerTextFieldRow(
+              label: 'Zubereitung',
+              placeholder: 'Optional, z. B. 190 °C Heißluft, 26 Min.',
+              controller: preparation,
+              fieldKey: const ValueKey('nutrition-recipe-preparation'),
+              maxLines: 8,
+              minLines: 3,
               onChanged: (_) => refresh(),
             ),
             GainerTextFieldRow(
@@ -2660,11 +2681,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
   ReusableMeal _reusableMealFromDraft({
     required TextEditingController name,
     required TextEditingController description,
+    required TextEditingController preparation,
     required TextEditingController portion,
     required List<ReusableMealComponent> components,
   }) => ReusableMeal(
     name: name.text,
     description: description.text.trim().isEmpty ? null : description.text,
+    preparationNotes: preparation.text,
     standardPortion: _parse(portion.text)!,
     components: [
       for (var index = 0; index < components.length; index++)
@@ -2762,23 +2785,35 @@ class _NutritionScreenState extends State<NutritionScreen> {
           padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
           child: GainerErrorText(message),
         ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.m,
-          GainerSpacing.m,
-          GainerSpacing.m,
-          0,
-        ),
-        child: GainerGroupedSection(
-          children: [
-            GainerTextFieldRow(
-              label: 'Portionen',
-              unit: '×',
-              controller: scale,
-              keyboardType: _decimalKeyboard,
-              onChanged: (_) => onChanged(),
-            ),
-          ],
+      // Lange Zubereitungen scrollen; Kopf und Button bleiben stehen.
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.m,
+            GainerSpacing.m,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GainerGroupedSection(
+                children: [
+                  GainerTextFieldRow(
+                    label: 'Portionen',
+                    unit: '×',
+                    controller: scale,
+                    keyboardType: _decimalKeyboard,
+                    onChanged: (_) => onChanged(),
+                  ),
+                ],
+              ),
+              if (meal.preparationNotes case final notes?) ...[
+                const SizedBox(height: GainerSpacing.m),
+                _preparationCard(notes),
+              ],
+            ],
+          ),
         ),
       ),
       const SizedBox(height: GainerSpacing.m),
@@ -2792,6 +2827,26 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
       ),
       const SizedBox(height: GainerSpacing.m),
+    ],
+  );
+
+  /// Karte mit der vollen Zubereitung eines Gerichts, zum Kopieren auswählbar.
+  Widget _preparationCard(String notes) => GainerGroupedSection(
+    header: 'Zubereitung',
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.m,
+          vertical: GainerSpacing.s,
+        ),
+        child: _SelectableNotes(
+          notes,
+          key: const ValueKey('nutrition-recipe-preparation-text'),
+          style: GainerTypography.body.copyWith(
+            color: GainerDesign.colorsOf(context).primaryText,
+          ),
+        ),
+      ),
     ],
   );
 
@@ -3579,6 +3634,7 @@ class _RecipeEditorState {
     required this.existing,
     required this.name,
     required this.description,
+    required this.preparation,
     required this.portion,
     required this.components,
     required this.saveError,
@@ -3590,6 +3646,7 @@ class _RecipeEditorState {
   final ReusableMeal? existing;
   final TextEditingController name;
   final TextEditingController description;
+  final TextEditingController preparation;
   final TextEditingController portion;
   final List<ReusableMealComponent> components;
   final String? saveError;
@@ -3768,6 +3825,7 @@ class _TemplateDraft {
 typedef _RecipeControllers = ({
   TextEditingController name,
   TextEditingController description,
+  TextEditingController preparation,
   TextEditingController portion,
 });
 
@@ -4558,6 +4616,34 @@ String _reusableMealSummary(ReusableMeal meal) =>
 /// Aktives gespeichertes Gericht unter „Gerichte und Vorlagen“. Antippen
 /// öffnet die Bearbeitung, langes Drücken das Kontext-Sheet mit Übernehmen,
 /// Bearbeiten und Archivieren.
+/// Auswählbarer Text ohne Material-Widgets (Kopieren über das iOS-Menü).
+class _SelectableNotes extends StatefulWidget {
+  const _SelectableNotes(this.text, {required this.style, super.key});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  State<_SelectableNotes> createState() => _SelectableNotesState();
+}
+
+class _SelectableNotesState extends State<_SelectableNotes> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SelectableRegion(
+    focusNode: _focus,
+    selectionControls: cupertinoTextSelectionHandleControls,
+    child: Text(widget.text, style: widget.style),
+  );
+}
+
 class _ReusableMealRow extends StatelessWidget {
   const _ReusableMealRow({
     required this.meal,
@@ -4579,6 +4665,18 @@ class _ReusableMealRow extends StatelessWidget {
       key: ValueKey('reusable-meal-${meal.name}'),
       title: meal.name,
       subtitle: _reusableMealSummary(meal),
+      trailing: meal.preparationNotes == null
+          ? null
+          : Semantics(
+              label: 'Mit Zubereitung',
+              child: ExcludeSemantics(
+                child: Icon(
+                  CupertinoIcons.doc_text,
+                  size: 18,
+                  color: GainerDesign.colorsOf(context).secondaryText,
+                ),
+              ),
+            ),
       showChevron: true,
     ),
   );

@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""Watch one pull request until it is ready to merge or needs action.
+
+  scripts/pr_wait.py <pr> [--once] [--since <UTC time>] [--timeout <minutes>]
+                     [--interval <seconds>] [--repo <owner/name>]
+
+Reads every check on the PR head (CI and Sonar), the Sonar quality gate with
+its open issues and hotspots for exactly that head, mergeability (conflicts,
+behind, draft), change requests, and comments from people and review bots.
+
+--once prints one report. Without it, the script polls until the PR is ready,
+merged, or needs action, and prints the report once at the end, so a
+background run wakes the agent once.
+
+Comments count when they are newer than --since. The default is the head
+commit's time with --once and the start time while waiting.
+
+Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
+readable, 3 still pending (with --once, or when --timeout ends the wait).
+"""
+import argparse
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_REPO = "PlaySkyHD/Gainer"
+SONAR_WORKFLOWS = {
+    "playskyhd_gainer_backend": ".github/workflows/sonar-backend.yml",
+    "playskyhd_gainer_app": ".github/workflows/sonar-app.yml",
+}
+SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+FAILED = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
+COMPLETED = "completed"
+CHANGES_REQUESTED = "CHANGES_REQUESTED"
+# Sonar's summary comment is covered by the Sonar API, Actions by the checks.
+QUIET_BOTS = ("sonarqubecloud", "github-actions")
+ACTIONS_APP = "github-actions"
+READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
+EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
+READ_ERROR = 2
+MAX_FAILED_POLLS = 5
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+TIME_PATTERN = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?")
+REPO_NAME = re.compile(r"[\w.-]+/[\w.-]+")
+EACH_AS_JSON = ".[] | tojson"
+PER_PAGE = "per_page=100"
+READ_FAILURES = (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError, KeyError)
+
+
+def load_sonar_reader():
+    sys.dont_write_bytecode = True  # keep the skill folder free of __pycache__
+    path = ROOT / ".agents/skills/read-sonar-issues/scripts/read_sonar.py"
+    spec = importlib.util.spec_from_file_location("read_sonar", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+sonar_reader = load_sonar_reader()
+
+
+@dataclass
+class SonarState:
+    analysis: dict | None = None
+    gate: dict | None = None
+    issues: list = field(default_factory=list)
+    hotspots: list = field(default_factory=list)
+    error: str | None = None
+
+
+@dataclass
+class Snapshot:
+    number: int
+    pr: dict
+    checks: list = field(default_factory=list)
+    suites: list = field(default_factory=list)
+    reviews: list = field(default_factory=list)
+    comments: list = field(default_factory=list)
+    viewer: str = ""
+    since: str = ""
+    sonar: dict = field(default_factory=dict)
+    behind: int | None = None
+    overlap: list = field(default_factory=list)
+
+    @property
+    def head(self):
+        return self.pr["head"]["sha"]
+
+    @property
+    def base(self):
+        return self.pr["base"]["ref"]
+
+
+@dataclass
+class Report:
+    blockers: list = field(default_factory=list)
+    pending: list = field(default_factory=list)
+    info: list = field(default_factory=list)
+
+
+def log(message):
+    print(f"pr_wait: {message}", file=sys.stderr, flush=True)
+
+
+def gh_api(path, jq=None, paginate=False):
+    args = ["gh", "api", path]
+    if paginate:
+        args.append("--paginate")
+    if jq:
+        args += ["--jq", jq]
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=60).stdout
+
+
+def gh_items(path, jq=EACH_AS_JSON):
+    """Every item of a paginated list. The jq filter emits one JSON value per line."""
+    return [json.loads(line) for line in gh_api(path, jq, paginate=True).splitlines() if line.strip()]
+
+
+def gh_text(path, jq):
+    return gh_api(path, jq).strip()
+
+
+def login_of(item):
+    return item["user"]["login"]
+
+
+def state_of(item):
+    return item["state"]
+
+
+def status_of(item):
+    return item.get("status")
+
+
+def url_of(item):
+    return item.get("html_url") or ""
+
+
+def is_merged(pr):
+    return bool(pr.get("merged"))
+
+
+def is_open(pr):
+    return not is_merged(pr) and state_of(pr) == "open"
+
+
+def read_sonar(key, number, head):
+    """The Sonar state of one project, read in full only when its latest analysis is the head."""
+    try:
+        listing = sonar_reader.request("project_pull_requests/list", {"project": key})
+        analysis = next((pr for pr in listing["pullRequests"] if pr["key"] == str(number)), None)
+        if (analysis or {}).get("commit", {}).get("sha") != head:
+            return SonarState(analysis=analysis)
+        scope = {"pullRequest": number}
+        gate = sonar_reader.request("qualitygates/project_status", dict(scope, projectKey=key))
+        issues = sonar_reader.pages("issues/search", dict(scope, componentKeys=key, resolved="false"), "issues")
+        hotspots = sonar_reader.pages("hotspots/search", dict(scope, projectKey=key, status="TO_REVIEW"), "hotspots")
+    except (OSError, ValueError, KeyError) as error:
+        return SonarState(error=str(error))
+    return SonarState(analysis, gate["projectStatus"], issues, hotspots)
+
+
+def expected_sonar(workflows, checks):
+    """Sonar projects that analyse this head: their workflow ran, or their check exists."""
+    names = {check["name"] for check in checks}
+    return sorted(key for key, path in SONAR_WORKFLOWS.items()
+                  if path in workflows or SONAR_CHECK.format(key=key) in names)
+
+
+def read_base_drift(repo, number, head, base):
+    """Commits on the base that the head lacks, and which of this PR's files they touch."""
+    try:
+        behind = int(gh_text(f"repos/{repo}/compare/{base}...{head}", ".behind_by"))
+        if not behind:
+            return 0, []
+        moved = set(gh_items(f"repos/{repo}/compare/{head}...{base}", ".files[]? | .filename | tojson"))
+        own = set(gh_items(f"repos/{repo}/pulls/{number}/files?{PER_PAGE}", ".[] | .filename | tojson"))
+    except READ_FAILURES as error:
+        log(f"could not compare with {base}: {error}")
+        return None, []
+    return behind, sorted(moved & own)
+
+
+def fetch_snapshot(repo, number, since=None):
+    snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0])
+    if not is_open(snapshot.pr):
+        return snapshot
+    head = snapshot.head
+    base = f"repos/{repo}"
+    snapshot.checks = gh_items(f"{base}/commits/{head}/check-runs?{PER_PAGE}", ".check_runs[] | tojson")
+    snapshot.suites = gh_items(f"{base}/commits/{head}/check-suites?{PER_PAGE}", ".check_suites[] | tojson")
+    snapshot.reviews = gh_items(f"{base}/pulls/{number}/reviews?{PER_PAGE}")
+    snapshot.comments = (gh_items(f"{base}/issues/{number}/comments?{PER_PAGE}")
+                         + gh_items(f"{base}/pulls/{number}/comments?{PER_PAGE}"))
+    snapshot.viewer = gh_text("user", ".login")
+    snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
+    workflows = set(gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", ".workflow_runs[] | .path | tojson"))
+    snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
+    snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
+    return snapshot
+
+
+def latest_checks(checks):
+    """The newest run of every check; a rerun replaces the run it repeats."""
+    latest = {}
+    for check in checks:
+        key = ((check.get("app") or {}).get("slug"), check["name"])
+        if key not in latest or check["id"] > latest[key]["id"]:
+            latest[key] = check
+    return sorted(latest.values(), key=lambda check: check["name"])
+
+
+def is_unfinished_suite(suite):
+    has_runs = suite.get("latest_check_runs_count") or (suite.get("app") or {}).get("slug") == ACTIONS_APP
+    return bool(has_runs) and status_of(suite) != COMPLETED
+
+
+def check_lines(snapshot, report):
+    checks = latest_checks(snapshot.checks)
+    if not checks:
+        report.pending.append("no checks reported on the head yet")
+    running = []
+    for check in checks:
+        conclusion = check.get("conclusion")
+        if status_of(check) != COMPLETED:
+            running.append(check["name"])
+        elif conclusion in FAILED:
+            title = (check.get("output") or {}).get("title") or conclusion
+            report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
+    if running:
+        report.pending.append("checks running: " + ", ".join(running))
+    starting = sum(map(is_unfinished_suite, snapshot.suites))
+    if starting and not running:
+        report.pending.append(f"{starting} check suite(s) not started or not finished")
+
+
+def location(finding):
+    path = finding.get("component", "").split(":", 1)[-1]
+    line = finding.get("line")
+    return f"{path}:{line}" if line else path
+
+
+def sonar_findings(key, state):
+    prefix = f"Sonar {key}:"
+    lines = [f"{prefix} gate condition {condition['metricKey']} is {condition.get('actualValue')}"
+             f" (threshold {condition.get('errorThreshold')})"
+             for condition in state.gate.get("conditions", []) if status_of(condition) == "ERROR"]
+    lines += [f"{prefix} {issue['rule']} {location(issue)} {issue['message']}" for issue in state.issues]
+    lines += [f"{prefix} hotspot to review {hotspot.get('ruleKey', '')} {location(hotspot)} {hotspot['message']}"
+              for hotspot in state.hotspots]
+    return lines
+
+
+def sonar_lines(snapshot, report):
+    for key, state in sorted(snapshot.sonar.items()):
+        if state.error:
+            report.pending.append(f"Sonar {key}: not readable ({state.error})")
+        elif state.gate is None:
+            analysed = ((state.analysis or {}).get("commit") or {}).get("sha", "none")[:7]
+            report.pending.append(f"Sonar {key}: no analysis of {snapshot.head[:7]} yet (latest: {analysed})")
+        else:
+            findings = sonar_findings(key, state)
+            report.blockers += findings
+            report.info.append(
+                f"Sonar {key}: https://sonarcloud.io/summary/new_code?id={key}&pullRequest={snapshot.number}"
+                if findings else f"Sonar {key}: gate {status_of(state.gate)}, no open issues or hotspots")
+
+
+def merge_lines(snapshot, report):
+    base = snapshot.base
+    state = snapshot.pr.get("mergeable_state") or "unknown"
+    messages = {
+        "dirty": f"merge conflict with {base}: merge origin/{base} into the branch, resolve it, push",
+        "behind": f"branch is behind {base}: merge origin/{base} into the branch and push",
+        "draft": "the PR is a draft",
+    }
+    if state == "unknown":
+        report.pending.append("GitHub is still computing mergeability")
+    elif state in messages:
+        report.blockers.append(messages[state])
+    elif state == "blocked" and not report.blockers and not report.pending:
+        report.blockers.append("GitHub blocks the merge: a required approval or rule is not met")
+    if snapshot.behind:
+        report.info.append(f"{snapshot.behind} commit(s) behind {base}")
+    if snapshot.overlap:
+        report.info.append(f"{base} changed files of this PR since it branched: " + ", ".join(snapshot.overlap))
+
+
+def snippet(body, limit=120):
+    text = " ".join(re.sub(r"<!--.*?-->", " ", body or "", flags=re.DOTALL).split())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def comment_line(comment):
+    where = ""
+    if comment.get("path"):
+        where = f" on {comment['path']}:{comment.get('line') or comment.get('original_line')}"
+    return f"comment from {login_of(comment)}{where}: {snippet(comment['body'])} {url_of(comment)}"
+
+
+def review_lines(snapshot, report):
+    own = {snapshot.viewer, login_of(snapshot.pr)}
+    verdicts = {}
+    for review in snapshot.reviews:
+        if login_of(review) not in own and state_of(review) in ("APPROVED", CHANGES_REQUESTED, "DISMISSED"):
+            verdicts[login_of(review)] = review
+    report.blockers += [f"changes requested by {login}: {snippet(review['body'])} {url_of(review)}"
+                        for login, review in sorted(verdicts.items()) if state_of(review) == CHANGES_REQUESTED]
+    report.blockers += [comment_line(comment) for comment in snapshot.comments
+                        if login_of(comment) not in own and not login_of(comment).startswith(QUIET_BOTS)
+                        and comment["created_at"] > snapshot.since]
+
+
+def evaluate(snapshot):
+    """Sort everything the snapshot shows into blockers, pending work and context."""
+    report = Report()
+    if is_merged(snapshot.pr):
+        return MERGED, report
+    if not is_open(snapshot.pr):
+        report.blockers.append("the PR was closed without merging")
+        return ACTION, report
+    check_lines(snapshot, report)
+    sonar_lines(snapshot, report)
+    review_lines(snapshot, report)
+    merge_lines(snapshot, report)
+    if report.blockers:
+        return ACTION, report
+    return (PENDING if report.pending else READY), report
+
+
+def render(snapshot, verdict, report):
+    lines = [f"#{snapshot.number} {verdict} (head {snapshot.head[:7]}, {url_of(snapshot.pr)})"]
+    for label, items in (("action", report.blockers), (PENDING, report.pending), ("info", report.info)):
+        lines += [f"{label}: {item}" for item in items]
+    return "\n".join(lines)
+
+
+def watch(args):
+    since = args.since or datetime.now(timezone.utc).strftime(TIME_FORMAT)
+    deadline = time.monotonic() + args.timeout * 60
+    failures = 0
+    last = None
+    while True:
+        try:
+            snapshot = fetch_snapshot(args.repo, args.pr, since)
+        except READ_FAILURES as error:
+            failures += 1
+            log(f"read failed ({failures}/{MAX_FAILED_POLLS}): {error}")
+            if failures >= MAX_FAILED_POLLS:
+                print(f"#{args.pr} not readable: {error}", flush=True)
+                return READ_ERROR
+            time.sleep(args.interval)
+            continue
+        failures = 0
+        verdict, report = evaluate(snapshot)
+        if verdict != PENDING or time.monotonic() >= deadline:
+            print(render(snapshot, verdict, report), flush=True)
+            return EXIT_CODES[verdict]
+        progress = "; ".join(report.pending)
+        if progress != last:
+            log(f"#{args.pr} waiting: {progress}")
+            last = progress
+        time.sleep(args.interval)
+
+
+def parse_target(raw, repo):
+    url = PR_URL.fullmatch(raw.strip())
+    if url:
+        return url.group(1), int(url.group(2))
+    number = raw.strip().lstrip("#")
+    if not number.isdigit() or int(number) < 1:
+        raise ValueError(f"{raw!r} is not a PR number or PR URL")
+    if not REPO_NAME.fullmatch(repo):
+        raise ValueError(f"{repo!r} is not owner/name")
+    return repo, int(number)
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("pr", help="PR number or URL")
+    parser.add_argument("--repo", default=DEFAULT_REPO, help=f"owner/name (default {DEFAULT_REPO})")
+    parser.add_argument("--once", action="store_true", help="print one report and exit")
+    parser.add_argument("--since", help="count comments newer than this UTC time, e.g. 2026-12-01T12:00:00Z")
+    parser.add_argument("--timeout", type=int, default=110, help="minutes to wait (default 110)")
+    parser.add_argument("--interval", type=int, default=60, help="seconds between polls (default 60, min 10)")
+    args = parser.parse_args(argv)
+    try:
+        args.repo, args.pr = parse_target(args.pr, args.repo)
+    except ValueError as error:
+        parser.error(str(error))
+    if args.since and not TIME_PATTERN.fullmatch(args.since):
+        parser.error("--since must look like 2026-12-01T12:00:00Z")
+    if args.timeout < 1 or args.interval < 10:
+        parser.error("--timeout must be at least 1 and --interval at least 10")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    if not args.once:
+        return watch(args)
+    try:
+        snapshot = fetch_snapshot(args.repo, args.pr, args.since)
+    except READ_FAILURES as error:
+        print(f"#{args.pr} not readable: {error}", flush=True)
+        return READ_ERROR
+    verdict, report = evaluate(snapshot)
+    print(render(snapshot, verdict, report), flush=True)
+    return EXIT_CODES[verdict]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

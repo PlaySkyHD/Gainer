@@ -244,6 +244,16 @@ public sealed class SyncMutationExecutor(
                             payload.BaseVersion, payload.AmountMl), cancellationToken);
                     return Result(collector, snapshot);
                 }
+            case "setDailyActivity":
+                {
+                    SetDailyActivityPayload payload = Deserialize<SetDailyActivityPayload>(content.Payload);
+                    ValidateExpectation(content, ResourceKind.DailyActivityDay, payload.DailyActivityDayId, payload.BaseVersion);
+                    DailyActivityDaySnapshot snapshot = await new DailyActivityMutationHandler(context, userContext, timeProvider, collector)
+                        .SetAsync(SetDailyActivityMutation.Create(
+                            Metadata(mutationId, content), payload.DailyActivityDayId, payload.LocalDate,
+                            payload.BaseVersion, payload.Steps, payload.ActiveEnergyKcal), cancellationToken);
+                    return Result(collector, snapshot);
+                }
             case "saveUserProfile":
                 {
                     UserProfileSyncPayload payload = Deserialize<UserProfileSyncPayload>(content.Payload);
@@ -256,7 +266,7 @@ public sealed class SyncMutationExecutor(
             case "saveCardioSession":
                 {
                     SaveCardioSessionPayload payload = Deserialize<SaveCardioSessionPayload>(content.Payload);
-                    CardioSessionValues session = payload.Session
+                    CardioSessionValues session = payload.WithTopLevelSource()
                         ?? throw new SyncMutationValidationException(InvalidPayloadCode, "The cardio session is missing.");
                     ValidateExpectation(content, ResourceKind.CardioSession, session.SessionId, payload.BaseVersion);
                     CardioSessionSnapshot snapshot = await new CardioSessionMutationHandler(context, userContext, timeProvider, collector)
@@ -293,7 +303,7 @@ public sealed class SyncMutationExecutor(
                             new NutritionItemDetails(
                                 item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))).ToArray();
                     ReusableMealDraft values = ReusableMealDraft.Create(
-                        payload.Name, payload.Description, payload.StandardPortion, components);
+                        payload.Name, payload.Description, payload.StandardPortion, components, payload.PreparationNotes);
                     ReusableMealSnapshot snapshot = await new ReusableMealMutationHandler(context, userContext, timeProvider, collector)
                         .SaveAsync(SaveReusableMealMutation.Create(
                             Metadata(mutationId, content), payload.ReusableMealId, payload.BaseVersion, values), cancellationToken);
@@ -569,7 +579,21 @@ public sealed class SyncMutationExecutor(
     private sealed record CreateWorkoutPayload(WorkoutValues? Workout);
     private sealed record SaveWorkoutPayload(long BaseVersion, WorkoutValues? Workout);
     private sealed record DeleteWorkoutPayload(Guid WorkoutId, long BaseVersion);
-    private sealed record SaveCardioSessionPayload(long BaseVersion, CardioSessionValues? Session);
+    /// <summary>
+    /// The source belongs inside <c>session</c>; a <c>source</c> and <c>sourceName</c> next to it are accepted too and
+    /// apply only when the session itself carries no source.
+    /// </summary>
+    private sealed record SaveCardioSessionPayload(
+        long BaseVersion,
+        CardioSessionValues? Session,
+        string? Source = null,
+        string? SourceName = null)
+    {
+        public CardioSessionValues? WithTopLevelSource() =>
+            Session is { Source: null } && Source is not null
+                ? Session with { Source = Source, SourceName = SourceName }
+                : Session;
+    }
     private sealed record DeleteCardioSessionPayload(Guid SessionId, long BaseVersion);
     private sealed record CreateTrainingPlanPayload(TrainingPlanValues? Plan);
     private sealed record UpdateTrainingPlanPayload(long BaseVersion, TrainingPlanValues? Plan);
@@ -605,13 +629,20 @@ public sealed class SyncMutationExecutor(
         string? DayKind = null);
     private sealed record DeleteNutritionDayTemplatePayload(Guid TemplateId, long BaseVersion);
     private sealed record SetWaterIntakePayload(Guid WaterIntakeDayId, DateOnly LocalDate, long BaseVersion, int AmountMl);
+    private sealed record SetDailyActivityPayload(
+        Guid DailyActivityDayId,
+        DateOnly LocalDate,
+        long BaseVersion,
+        int? Steps,
+        int? ActiveEnergyKcal);
     private sealed record SaveReusableMealPayload(
         Guid ReusableMealId,
         long BaseVersion,
         string Name,
         string? Description,
         decimal StandardPortion,
-        IReadOnlyList<ReusableMealComponentPayload> Components);
+        IReadOnlyList<ReusableMealComponentPayload> Components,
+        string? PreparationNotes = null);
     private sealed record ArchiveReusableMealPayload(Guid ReusableMealId, long BaseVersion);
     private sealed record ReusableMealComponentPayload(
         Guid ComponentId,

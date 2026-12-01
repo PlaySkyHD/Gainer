@@ -24,6 +24,10 @@ import UserNotifications
       binaryMessenger: engineBridge.applicationRegistrar.messenger(),
       api: GainerMobilePlatform()
     )
+    HealthActivityApiSetup.setUp(
+      binaryMessenger: engineBridge.applicationRegistrar.messenger(),
+      api: NativeHealthActivity()
+    )
     NativeRouteDispatcher.shared.attach(
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )

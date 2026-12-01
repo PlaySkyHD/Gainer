@@ -56,6 +56,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<WaterIntakeDay> WaterIntakeDays => Set<WaterIntakeDay>();
 
+    /// <summary>Daily activity totals (steps, active energy) from Apple Health, one row per local day.</summary>
+    public DbSet<DailyActivityDay> DailyActivityDays => Set<DailyActivityDay>();
+
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
     public DbSet<NutritionTargetSchedule> NutritionTargetSchedules => Set<NutritionTargetSchedule>();
@@ -617,6 +620,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "CK_cardio_sessions_sample_interval",
                     "\"SampleIntervalSeconds\" BETWEEN 1 AND 60");
                 table.HasCheckConstraint(
+                    "CK_cardio_sessions_source",
+                    $"\"Source\" IS NULL OR \"Source\" IN ({string.Join(", ", CardioSessionSources.Known.Select(source => $"'{source}'"))})");
+                table.HasCheckConstraint(
                     "CK_cardio_sessions_recovery",
                     "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
             });
@@ -632,6 +638,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.Property(item => item.EnergyKcal).HasPrecision(8, 2);
             session.Property(item => item.Notes).HasMaxLength(2_000);
             session.Property(item => item.TemplateName).HasMaxLength(100);
+            session.Property(item => item.Source).HasMaxLength(CardioSessionSources.MaximumSourceLength);
+            session.Property(item => item.SourceName).HasMaxLength(CardioSessionSources.MaximumSourceNameLength);
             session.Property(item => item.Phases)
                 .HasColumnType(JsonbColumnType)
                 .HasConversion(
@@ -854,6 +862,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             meal.HasAlternateKey(item => new { item.UserId, item.Id });
             meal.Property(item => item.Name).HasMaxLength(NutritionLimits.MaxReusableMealNameLength).IsRequired();
             meal.Property(item => item.Description).HasMaxLength(NutritionLimits.MaxReusableMealDescriptionLength);
+            meal.Property(item => item.PreparationNotes).HasMaxLength(NutritionLimits.MaxReusableMealPreparationNotesLength);
             meal.Property(item => item.StandardPortion).HasPrecision(8, 2);
             meal.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
             meal.Property(item => item.Version).IsConcurrencyToken();
@@ -948,6 +957,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_water_intake_days_amount",
                     $"\"AmountMl\" >= {WaterIntakeLimits.MinDailyMl} AND \"AmountMl\" <= {WaterIntakeLimits.MaxDailyMl}"));
+            day.HasKey(item => item.Id);
+            day.Property(item => item.Version).IsConcurrencyToken();
+            day.HasIndex(item => new { item.UserId, item.LocalDate }).IsUnique();
+            day.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DailyActivityDay>(day =>
+        {
+            day.ToTable("daily_activity_days", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_daily_activity_days_steps",
+                    $"\"Steps\" IS NULL OR (\"Steps\" >= 0 AND \"Steps\" <= {DailyActivityLimits.MaxSteps})");
+                table.HasCheckConstraint(
+                    "CK_daily_activity_days_active_energy",
+                    $"\"ActiveEnergyKcal\" IS NULL OR (\"ActiveEnergyKcal\" >= 0 AND \"ActiveEnergyKcal\" <= {DailyActivityLimits.MaxActiveEnergyKcal})");
+            });
             day.HasKey(item => item.Id);
             day.Property(item => item.Version).IsConcurrencyToken();
             day.HasIndex(item => new { item.UserId, item.LocalDate }).IsUnique();

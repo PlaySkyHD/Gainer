@@ -23,6 +23,7 @@ public sealed class GainerNutritionTools(
 {
     private const int MaximumNutritionDays = 31;
     private const int MaximumWaterDays = 366;
+    private const int MaximumScenarios = 6;
 
     /// <summary>About 100 years, as the app's endpoint allows.</summary>
     private const int MaximumThroughAgeDays = 36_525;
@@ -190,13 +191,19 @@ public sealed class GainerNutritionTools(
         "of the last 28 days up to yesterday; every argument overrides one of them. Derivation is exactly what " +
         "apply_calculated_nutrition_targets would store: formulaResults (pure calculation), results (the targets; " +
         "trainingDay fields are the main target, in the quick mode the only one), inputs and where they came from. " +
-        "ActivitySuggestion explains the suggested values. As in the app, the total expenditure is blended with the " +
-        "observed one of the 28 days up to yesterday (get_energy_expenditure) once there are enough complete days and " +
-        "weigh-ins: then results.tdeeSource is blended, formulaResults stay the pure formula and derivation.observed " +
-        "names value, window and weight. ObservedExpenditure says whether it was applied (Applied), with which weight, " +
-        "or why not (Reasons, e.g. notEnoughCompleteDays); it is omitted when the estimate could not be read. Missing " +
-        "data is a tool error that says what to add; the calculator is only for adults. An estimate, no measurement " +
-        "and no medical advice.")]
+        "ActivitySuggestion explains the suggested values; inputOrigins says where each value came from (checkIn, " +
+        "suggested, manual, or previousTarget: taken from the current calculated target because there was no " +
+        "suggestion). As in the app, the total expenditure is blended with the observed one of the 28 days up to " +
+        "yesterday (get_energy_expenditure) once there are enough complete days and weigh-ins: then " +
+        "results.tdeeSource is blended, formulaResults stay the pure formula and derivation.observed names value, " +
+        "window and weight. ObservedExpenditure says whether it was applied (Applied), with which weight, or why not " +
+        "(Reasons, e.g. notEnoughCompleteDays); it is omitted when the estimate could not be read. Pace gives the " +
+        "kcal adjustment, kg and % body weight per week (signed); goalProjection the weeks " +
+        "to the target weight of the body goal as a range (min if the real expenditure is 10 % above the estimate, " +
+        "max if 10 % below, null when the pace could then be zero): never promise a date. leanMass appears with " +
+        "bodyFatPercent or a stored body fat (bodyFatCheckInDate names its check-in). scenarios compares further paces with the same inputs, each with its own error if it is not " +
+        "possible. Every missing input is named in one tool error with how to add it; the calculator is only for " +
+        "adults. An estimate, no measurement and no medical advice.")]
     public async Task<CalculatedTargetsPreview> PreviewNutritionTargets(
         [Description(CalculationArguments.ModeHelp)] EnergyMode? mode = null,
         [Description(CalculationArguments.PalLevelHelp)] EnergyPalLevel? palLevel = null,
@@ -205,14 +212,30 @@ public sealed class GainerNutritionTools(
         [Description(CalculationArguments.RateHelp)] EnergyRate? rate = null,
         [Description(CalculationArguments.ProteinHelp)] double? proteinGPerKg = null,
         [Description(CalculationArguments.WeightHelp)] double? weightKg = null,
-        CancellationToken cancellationToken = default) =>
-        CalculatedTargetsPreview.From(await planner.PlanAsync(
-            new CalculationArguments(mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg),
-            cancellationToken));
+        [Description(CalculationArguments.RatePercentHelp)] int? ratePercent = null,
+        [Description(CalculationArguments.BodyFatHelp)] double? bodyFatPercent = null,
+        [Description("Further paces to compare with the same inputs, at most 6, each with rate or ratePercent, e.g. " +
+            "[{rate: fast}, {ratePercent: 25}]. The main result keeps rate/ratePercent above.")]
+        IReadOnlyList<RateScenarioArgument>? scenarios = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (scenarios is { Count: > MaximumScenarios })
+        {
+            throw new McpException($"At most {MaximumScenarios} scenarios per call.");
+        }
+
+        (CalculatedTargetPlan plan, IReadOnlyList<CalculatedScenarioPlan> compared) = await planner.PreviewAsync(
+            new CalculationArguments(
+                mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg, ratePercent, bodyFatPercent),
+            scenarios ?? [],
+            cancellationToken);
+        return CalculatedTargetsPreview.From(plan, scenarios is null ? null : compared);
+    }
 
     [McpServerTool(Name = "list_saved_meals", Title = "Gespeicherte Gerichte", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saved (reusable) meals with their ID, components, standard portion and nutrition per component.")]
+    [Description("Saved (reusable) meals with their ID, components, standard portion, nutrition per component and " +
+        "preparation notes (multi-line text such as oven temperature and time; null when empty).")]
     public async Task<SavedMealsResult> ListSavedMeals(
         [Description("Include archived meals.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
@@ -227,7 +250,8 @@ public sealed class GainerNutritionTools(
                     .OrderBy(component => component.Position)
                     .Select(component => new SavedMealComponentResult(
                         component.Name, component.Brand, component.AmountGrams, component.Totals))
-                    .ToList()))
+                    .ToList(),
+                meal.PreparationNotes))
             .ToList());
 
     [McpServerTool(Name = "get_water", Title = "Wasser", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -395,13 +419,41 @@ public sealed record CalculatedTargetsPreview(
     DateOnly? WeightCheckInDate,
     ObservedExpenditurePreview? ObservedExpenditure)
 {
-    internal static CalculatedTargetsPreview From(CalculatedTargetPlan plan) => new(
-        plan.Today,
-        plan.Adoption.Reason,
-        plan.Adoption.ToJson(),
-        ActivitySuggestionResult.From(plan.Suggestion, plan.Today),
-        plan.WeightCheckInDate,
-        plan.Observed is { } observed ? ObservedExpenditurePreview.From(observed) : null);
+    /// <summary>The planned weekly change; signed, negative to lose.</summary>
+    public required EnergyPace Pace { get; init; }
+
+    /// <summary>Weeks to the target weight as a range; null to maintain.</summary>
+    public EnergyGoalProjection? GoalProjection { get; init; }
+
+    /// <summary>Only with a body fat value.</summary>
+    public LeanMassResult? LeanMass { get; init; }
+
+    /// <summary>Only when scenarios were asked for.</summary>
+    public IReadOnlyList<RateScenarioResult>? Scenarios { get; init; }
+
+    /// <summary>The day of the check-in whose body fat was used by default; null without one or when given.</summary>
+    public DateOnly? BodyFatCheckInDate { get; init; }
+
+    internal static CalculatedTargetsPreview From(
+        CalculatedTargetPlan plan,
+        IReadOnlyList<CalculatedScenarioPlan>? scenarios = null) =>
+        new(
+            plan.Today,
+            plan.Adoption.Reason,
+            plan.Adoption.ToJson(),
+            ActivitySuggestionResult.From(plan.Suggestion, plan.Today),
+            plan.WeightCheckInDate,
+            plan.Observed is { } observed ? ObservedExpenditurePreview.From(observed) : null)
+        {
+            Pace = EnergyPaces.Pace(plan.Derivation),
+            GoalProjection = Projection(plan),
+            LeanMass = LeanMassResult.From(plan.Derivation),
+            Scenarios = scenarios?.Select(RateScenarioResult.From).ToList(),
+            BodyFatCheckInDate = plan.BodyFatCheckInDate,
+        };
+
+    internal static EnergyGoalProjection? Projection(CalculatedTargetPlan plan) =>
+        EnergyPaces.Project(plan.Derivation, (double)plan.Goal.TargetWeightKg);
 }
 
 /// <summary>
@@ -434,6 +486,50 @@ public sealed record ObservedExpenditurePreview(
             plan.Applied,
             refused ? [.. window.Reasons, EnergyExpenditureReasons.InvalidObservedEstimate] : window.Reasons);
     }
+}
+
+/// <summary>
+/// Lean mass from the given body fat and the protein target per kg of it; Katch-McArdle is the BMR estimate from lean
+/// mass, a comparison only.
+/// </summary>
+public sealed record LeanMassResult(
+    double BodyFatPercent,
+    double LeanMassKg,
+    double ProteinGPerKgLeanMass,
+    int? KatchMcArdleKcal)
+{
+    internal static LeanMassResult? From(EnergyDerivation derivation)
+    {
+        if (derivation.Inputs.BodyFatPercent is not { } bodyFat) return null;
+        double lean = derivation.Inputs.WeightKg * (1 - (bodyFat / 100));
+        return new LeanMassResult(
+            bodyFat,
+            Math.Round(lean, 1, MidpointRounding.AwayFromZero),
+            Math.Round(derivation.Results.ProteinG / lean, 2, MidpointRounding.AwayFromZero),
+            derivation.Results.Comparisons.KatchMcArdleKcal);
+    }
+}
+
+/// <summary>One compared pace: the targets it gives, or <see cref="Error"/> when it is not possible.</summary>
+public sealed record RateScenarioResult(
+    EnergyRate? Rate,
+    int? RatePercent,
+    EnergyAdoptedTargets? Targets,
+    EnergyPace? Pace,
+    EnergyGoalProjection? GoalProjection,
+    IReadOnlyList<string> Warnings,
+    string? Error)
+{
+    internal static RateScenarioResult From(CalculatedScenarioPlan scenario) => scenario.Plan is { } plan
+        ? new RateScenarioResult(
+            scenario.Rate,
+            scenario.RatePercent,
+            plan.Adoption.Targets,
+            EnergyPaces.Pace(plan.Derivation),
+            CalculatedTargetsPreview.Projection(plan),
+            plan.Derivation.Warnings,
+            null)
+        : new RateScenarioResult(scenario.Rate, scenario.RatePercent, null, null, null, [], scenario.Error);
 }
 
 /// <summary>
@@ -515,7 +611,8 @@ public sealed record SavedMealResult(
     string? Description,
     decimal StandardPortion,
     bool Archived,
-    IReadOnlyList<SavedMealComponentResult> Components);
+    IReadOnlyList<SavedMealComponentResult> Components,
+    string? PreparationNotes = null);
 
 public sealed record SavedMealComponentResult(string Name, string? Brand, decimal Grams, NutritionTotals Nutrition);
 

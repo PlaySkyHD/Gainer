@@ -18,6 +18,9 @@ public static class EnergyCalculator
     /// <summary>The largest observed total expenditure, the daily limit of a target phase.</summary>
     private const double MaxObservedKcal = 20000;
 
+    /// <summary>Planned loss at most 1 % of the body weight per week.</summary>
+    private const double MaxLossPerWeekFraction = 0.01;
+
     private static readonly NumberFormatInfo GermanNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
 
     /// <summary>Serializer options for <see cref="EnergyDerivation"/> as JSON.</summary>
@@ -44,7 +47,10 @@ public static class EnergyCalculator
 
         Computed formula = Compute(inputs, null);
         Computed? blended = observed is null ? null : Compute(inputs, observed);
-        EnergyDerivationResults results = (blended ?? formula).Results;
+        Computed effective = blended ?? formula;
+        // The limit applies to the adjustment the targets aim at, blended when the derivation is.
+        CheckLossLimit(inputs, effective.EffectiveTdee, effective.Results.AdjustmentKcal);
+        EnergyDerivationResults results = effective.Results;
         return new EnergyDerivation
         {
             AlgorithmVersion = AlgorithmVersion,
@@ -98,6 +104,7 @@ public static class EnergyCalculator
         string goal = inputs.Goal == EnergyGoal.Lose ? "Diät" : "Aufbau";
         string rate = inputs.Rate switch
         {
+            _ when inputs.CustomRatePercent is not null => "eigenes Tempo",
             EnergyRate.Slow => "langsam",
             EnergyRate.Moderate => "moderat",
             _ => "schnell",
@@ -206,8 +213,29 @@ public static class EnergyCalculator
         session.Minutes / 60.0
         * Math.Max(0, (EnergyActivityKinds.Met[session.Kind].For(session.Intensity) * weightKg) - (bmr / 24));
 
+    /// <summary>
+    /// An own pace to lose must not exceed 1 % of the body weight per week (the same calculation as the warning); the
+    /// fixed steps keep their warning.
+    /// </summary>
+    private static void CheckLossLimit(EnergyDerivationInputs inputs, double tdee, int adjustmentKcal)
+    {
+        if (inputs.Goal != EnergyGoal.Lose || inputs.CustomRatePercent is not { } percent) return;
+        if (!ExceedsLossLimit(adjustmentKcal, inputs.WeightKg)) return;
+        int allowed = percent - 1;
+        while (allowed > 0 && ExceedsLossLimit(Round(tdee * -allowed / 100), inputs.WeightKg)) allowed--;
+        throw new EnergyCalculationException(EnergyCalculationErrors.RateAboveLimit, ["customRatePercent"], allowed);
+    }
+
+    private static bool ExceedsLossLimit(int adjustmentKcal, double weightKg) =>
+        Math.Abs(adjustmentKcal) * 7.0 / 7700 > MaxLossPerWeekFraction * weightKg;
+
+    /// <summary>Percent of the total expenditure of the fast step; from here an own pace warns too.</summary>
+    private static int FastPercent(EnergyGoal goal) => goal == EnergyGoal.Lose ? 20 : 15;
+
     private static int RatePercent(EnergyDerivationInputs inputs) => (inputs.Goal, inputs.Rate) switch
     {
+        (EnergyGoal.Lose, _) when inputs.CustomRatePercent is { } custom => -custom,
+        (EnergyGoal.Gain, _) when inputs.CustomRatePercent is { } custom => custom,
         (EnergyGoal.Lose, EnergyRate.Slow) => -10,
         (EnergyGoal.Lose, EnergyRate.Moderate) => -15,
         (EnergyGoal.Lose, EnergyRate.Fast) => -20,
@@ -233,7 +261,8 @@ public static class EnergyCalculator
     private static List<string> Warnings(EnergyDerivationInputs inputs, int adjustmentKcal)
     {
         var warnings = new List<string>();
-        if (inputs.Rate == EnergyRate.Fast) warnings.Add(EnergyWarnings.FastRate);
+        bool customFast = inputs.CustomRatePercent is { } custom && custom >= FastPercent(inputs.Goal);
+        if (inputs.Rate == EnergyRate.Fast || customFast) warnings.Add(EnergyWarnings.FastRate);
         double weeklyKcal = Math.Abs(adjustmentKcal) * 7.0;
         if (inputs.Goal == EnergyGoal.Lose && weeklyKcal / 7700 > 0.01 * inputs.WeightKg)
         {

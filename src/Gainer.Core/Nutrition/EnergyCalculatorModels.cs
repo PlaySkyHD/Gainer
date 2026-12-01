@@ -54,6 +54,12 @@ public sealed record EnergyCalculatorInput
     public IReadOnlyList<EnergySession> Sessions { get; init; } = [];
     public EnergyGoal? Goal { get; init; }
     public EnergyRate? Rate { get; init; }
+
+    /// <summary>
+    /// Own pace instead of <see cref="Rate"/>: deficit or surplus in whole percent of the total expenditure, as an
+    /// amount; the direction comes from <see cref="Goal"/>.
+    /// </summary>
+    public int? CustomRatePercent { get; init; }
     public double ProteinGPerKg { get; init; } = 2.0;
 }
 
@@ -129,8 +135,15 @@ public sealed record EnergyDerivationInputs
     public required IReadOnlyList<EnergySession> Sessions { get; init; }
     public required EnergyGoal Goal { get; init; }
 
-    /// <summary>Null when the goal is to maintain.</summary>
+    /// <summary>Null when the goal is to maintain or with an own pace.</summary>
     public required EnergyRate? Rate { get; init; }
+
+    /// <summary>
+    /// Own pace in percent of the total expenditure (amount); otherwise null and left out of the JSON, so derivations
+    /// with <see cref="Rate"/> stay unchanged.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CustomRatePercent { get; init; }
     public required double ProteinGPerKg { get; init; }
 }
 
@@ -182,6 +195,12 @@ public static class EnergyCalculationErrors
     public const string InvalidInput = "invalidInput";
     public const string AgeBelow18 = "ageBelow18";
     public const string MacrosExceedEnergy = "macrosExceedEnergy";
+
+    /// <summary>
+    /// An own pace to lose would exceed 1 % of the body weight per week;
+    /// <see cref="EnergyCalculationException.MaxCustomRatePercent"/> names the highest allowed one.
+    /// </summary>
+    public const string RateAboveLimit = "rateAboveLimit";
 }
 
 /// <summary>Warnings never prevent a result.</summary>
@@ -193,11 +212,20 @@ public static class EnergyWarnings
 }
 
 /// <summary>No result; <see cref="Code"/> is one of <see cref="EnergyCalculationErrors"/>.</summary>
-public sealed class EnergyCalculationException(string code, IReadOnlyList<string>? fields = null)
+public sealed class EnergyCalculationException(
+    string code,
+    IReadOnlyList<string>? fields = null,
+    int? maxCustomRatePercent = null)
     : Exception($"The energy calculation failed: {code}.")
 {
     public string Code { get; } = code;
 
     /// <summary>Names of the missing or invalid inputs, otherwise empty.</summary>
     public IReadOnlyList<string> Fields { get; } = fields ?? [];
+
+    /// <summary>
+    /// Only with <see cref="EnergyCalculationErrors.RateAboveLimit"/>: the highest own pace within the limit, 0 when
+    /// none fits.
+    /// </summary>
+    public int? MaxCustomRatePercent { get; } = maxCustomRatePercent;
 }

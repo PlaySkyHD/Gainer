@@ -4,6 +4,7 @@ public static class NutritionLimits
 {
     public const int MaxReusableMealNameLength = 120;
     public const int MaxReusableMealDescriptionLength = 500;
+    public const int MaxReusableMealPreparationNotesLength = 4000;
     public const int MaxComponentNameLength = 200;
     public const int MaxReusableMealComponents = 50;
     public const int MaxTargetVersions = 100;

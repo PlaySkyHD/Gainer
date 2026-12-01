@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/strava/strava_service.dart';
@@ -149,6 +150,13 @@ class MobileShell extends StatelessWidget {
                 },
                 steps: switch (account.bodyViewModel.health) {
                   final health? => HealthStepsSync(
+                    health: health,
+                    body: account.bodyViewModel.repository,
+                  ),
+                  null => null,
+                },
+                bodyComposition: switch (account.bodyViewModel.health) {
+                  final health? => HealthBodyCompositionSync(
                     health: health,
                     body: account.bodyViewModel.repository,
                   ),
@@ -435,8 +443,10 @@ class _MoreScreen extends StatelessWidget {
       showChevron: true,
       onTap: () => Navigator.of(context).push(
         CupertinoPageRoute<void>(
-          builder: (_) =>
-              HealthReviewScreen(viewModel: account.healthViewModel),
+          builder: (_) => HealthReviewScreen(
+            viewModel: account.healthViewModel,
+            activityImport: account.healthImport,
+          ),
         ),
       ),
     ),

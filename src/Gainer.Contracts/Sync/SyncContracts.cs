@@ -9,14 +9,14 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
-    /// Protocol 9 adds cardio activity types beyond indoor cycling; cardio sessions need it. Protocol 8 adds the user
+    /// Protocol 10 adds daily activity totals from Apple Health (steps and active energy per day). Protocol 9 adds cardio activity types beyond indoor cycling; cardio sessions need it. Protocol 8 adds the user
     /// profile resource. Protocol 7 also merges foreign changes of training plans, schedules, workouts and own exercises; connected
     /// assistants write these only while the active writer speaks it. Protocol 6 merges foreign changes into waiting
     /// changes (three-way merge); connected assistants write only while the active writer speaks it. Protocol 5 removes exercise categories (no <c>ExerciseCategory</c> resource, no
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -38,6 +38,12 @@ public static class SyncProtocol
     /// sessions or register for an account with them.
     /// </summary>
     public const int CardioActivityTypesVersion = 9;
+
+    /// <summary>
+    /// Lowest protocol that knows the daily activity totals (steps and active energy per day from Apple Health); older
+    /// apps must update before they pull or write them or register for an account with them.
+    /// </summary>
+    public const int DailyActivityVersion = 10;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

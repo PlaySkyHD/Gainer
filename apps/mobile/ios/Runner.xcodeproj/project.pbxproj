@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		F10000000000000000000001 /* MobilePlatformApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* MobilePlatformApi.g.swift */; };
+		A7C1EA000000000000000001 /* HealthActivityApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C1EA000000000000000003 /* HealthActivityApi.g.swift */; };
+		A7C1EA000000000000000002 /* NativeHealthActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C1EA000000000000000004 /* NativeHealthActivity.swift */; };
 		F10000000000000000000002 /* GainerMobilePlatform.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005 /* GainerMobilePlatform.swift */; };
 		F10000000000000000000003 /* SecureSessionKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* SecureSessionKeychain.swift */; };
 		F10000000000000000000008 /* NativeCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* NativeCapture.swift */; };
@@ -97,6 +99,8 @@
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* MobilePlatformApi.g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilePlatformApi.g.swift; sourceTree = "<group>"; };
+		A7C1EA000000000000000003 /* HealthActivityApi.g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthActivityApi.g.swift; sourceTree = "<group>"; };
+		A7C1EA000000000000000004 /* NativeHealthActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeHealthActivity.swift; sourceTree = "<group>"; };
 		F10000000000000000000005 /* GainerMobilePlatform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerMobilePlatform.swift; sourceTree = "<group>"; };
 		F10000000000000000000006 /* SecureSessionKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureSessionKeychain.swift; sourceTree = "<group>"; };
 		F1000000000000000000000C /* NativeCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCapture.swift; sourceTree = "<group>"; };
@@ -208,6 +212,7 @@
 				F10000000000000000000024 /* GainerAppShortcuts.swift */,
 				F10000000000000000000029 /* Runner.entitlements */,
 				F10000000000000000000004 /* MobilePlatformApi.g.swift */,
+				A7C1EA000000000000000003 /* HealthActivityApi.g.swift */,
 				F10000000000000000000007 /* native */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -226,6 +231,7 @@
 				F1000000000000000000000E /* NativeTimerNotifications.swift */,
 				F10000000000000000000061 /* NativeTimerSounds.swift */,
 				F10000000000000000000020 /* NativeHealthKit.swift */,
+				A7C1EA000000000000000004 /* NativeHealthActivity.swift */,
 				F10000000000000000000021 /* NativeExtensionSnapshotStore.swift */,
 				F10000000000000000000022 /* NativeLiveActivities.swift */,
 				F10000000000000000000023 /* NativeRouteDispatcher.swift */,
@@ -437,6 +443,8 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				F10000000000000000000001 /* MobilePlatformApi.g.swift in Sources */,
+				A7C1EA000000000000000001 /* HealthActivityApi.g.swift in Sources */,
+				A7C1EA000000000000000002 /* NativeHealthActivity.swift in Sources */,
 				F10000000000000000000002 /* GainerMobilePlatform.swift in Sources */,
 				F10000000000000000000003 /* SecureSessionKeychain.swift in Sources */,
 				F10000000000000000000008 /* NativeCapture.swift in Sources */,

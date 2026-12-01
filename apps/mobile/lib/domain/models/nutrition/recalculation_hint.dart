@@ -281,13 +281,12 @@ abstract final class RecalculationHints {
     goalKey: hint.goalKey,
   );
 
-  /// Art und Zielparameter eines Körperziels; Gewichte auf Hundertstel.
+  /// Art und Zielparameter eines Körperziels; Gewicht auf Hundertstel. ID,
+  /// Startgewicht und Startdatum zählen nicht: Ein gleich neu angelegtes Ziel
+  /// ist keine Änderung.
   static String goalKey(EnergyBodyGoalSnapshot goal) => [
-    goal.id,
     goal.kind.name,
-    _hundredths(goal.startWeightKg),
     _hundredths(goal.targetWeightKg),
-    goal.startDate,
     goal.targetDate ?? '',
   ].join('|');
 
@@ -418,6 +417,7 @@ abstract final class RecalculationHints {
       target: EnergyTargetInput(
         goal: target.goal,
         rate: activity.rate,
+        customRatePercent: target.customRatePercent,
         proteinGPerKg: target.proteinGPerKg,
       ),
     );

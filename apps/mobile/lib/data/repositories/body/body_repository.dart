@@ -302,6 +302,48 @@ class BodyRepository {
     });
   }
 
+  /// Setzt Körperfett und fettfreie Masse eines vorhandenen Check-ins, z. B.
+  /// die letzte Waagenmessung des Tages aus Apple Health. `null` lässt den
+  /// gespeicherten Wert stehen; eine fettfreie Masse, die nicht unter dem
+  /// Gewicht des Check-ins liegt, wird übergangen. Liefert true, wenn sich
+  /// etwas geändert hat; ohne Check-in für den Tag oder bei gleichen Werten
+  /// bleibt alles unverändert.
+  Future<bool> updateBodyComposition({
+    required String localDate,
+    double? bodyFatPercent,
+    double? leanBodyMassKg,
+  }) async {
+    _requireBodyComposition(bodyFatPercent, leanBodyMassKg);
+    if (bodyFatPercent == null && leanBodyMassKg == null) return false;
+    return _serializedCheckIn(() async {
+      final existing = _findCheckInForDay(
+        await store.readAggregates(_dailyCheckInType),
+        localDate,
+      );
+      if (existing == null) return false;
+      final prior = DailyCheckIn.fromJson(_map(existing.workingCopy));
+      final fat = bodyFatPercent ?? prior.bodyFatPercent;
+      final lean = leanBodyMassKg != null && leanBodyMassKg < prior.weightKg
+          ? leanBodyMassKg
+          : prior.leanBodyMassKg;
+      if (fat == prior.bodyFatPercent && lean == prior.leanBodyMassKg) {
+        return false;
+      }
+      await _writeCheckIn(
+        existing: existing,
+        checkIn: _copyCheckIn(
+          prior,
+          restingHeartRateBpm: null,
+          restingHrvMs: null,
+          bodyFatPercent: fat,
+          leanBodyMassKg: lean,
+          updatedAtUtc: clock().toUtc().toIso8601String(),
+        ),
+      );
+      return true;
+    });
+  }
+
   /// Überträgt wartende Ruhewerte in Check-ins, die es inzwischen gibt (z. B.
   /// aus dem Health-Import). Wartende Werte ohne Check-in bleiben liegen.
   Future<void> flushPendingResting() => _serializedCheckIn(() async {
@@ -659,6 +701,20 @@ class BodyRepository {
   }
 }
 
+/// Körperfett 2–70 % und eine positive fettfreie Masse, wie im Formular; die
+/// Grenze „unter dem Gewicht“ prüft [BodyRepository.updateBodyComposition]
+/// am gespeicherten Check-in.
+void _requireBodyComposition(double? bodyFatPercent, double? leanBodyMassKg) {
+  if (bodyFatPercent != null &&
+      (!bodyFatPercent.isFinite || bodyFatPercent < 2 || bodyFatPercent > 70)) {
+    throw ArgumentError.value(bodyFatPercent, 'bodyFatPercent');
+  }
+  if (leanBodyMassKg != null &&
+      (!leanBodyMassKg.isFinite || leanBodyMassKg <= 0)) {
+    throw ArgumentError.value(leanBodyMassKg, 'leanBodyMassKg');
+  }
+}
+
 /// Erwartet beim Commit den gelesenen Stand der Zeile ([existing]) oder, für
 /// einen neuen Check-in, dass es die Zeile noch nicht gibt.
 LocalResourceExpectation _expectation(
@@ -703,6 +759,8 @@ DailyCheckIn _copyCheckIn(
   DailyCheckIn prior, {
   required int? restingHeartRateBpm,
   required int? restingHrvMs,
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
   required String updatedAtUtc,
 }) => DailyCheckIn(
   localDate: prior.localDate,
@@ -715,8 +773,8 @@ DailyCheckIn _copyCheckIn(
   sleepMinutes: prior.sleepMinutes,
   restingHeartRateBpm: restingHeartRateBpm ?? prior.restingHeartRateBpm,
   restingHrvMs: restingHrvMs ?? prior.restingHrvMs,
-  bodyFatPercent: prior.bodyFatPercent,
-  leanBodyMassKg: prior.leanBodyMassKg,
+  bodyFatPercent: bodyFatPercent ?? prior.bodyFatPercent,
+  leanBodyMassKg: leanBodyMassKg ?? prior.leanBodyMassKg,
   createdAtUtc: prior.createdAtUtc,
   updatedAtUtc: updatedAtUtc,
 );

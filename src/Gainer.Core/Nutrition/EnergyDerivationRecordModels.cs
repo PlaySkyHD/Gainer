@@ -5,9 +5,13 @@ using Gainer.Core.BodyTracking;
 
 namespace Gainer.Core.Nutrition;
 
-/// <summary>Where a value the user may override came from; <see cref="CheckIn"/> is only valid for the weight.</summary>
+/// <summary>
+/// Where a value the user may override came from; <see cref="CheckIn"/> is only valid for the weight and the body fat.
+/// <see cref="PreviousTarget"/>: taken from the derivation of the calculated target that applied before, because there
+/// was no suggestion; only for the daily activity and PAL level.
+/// </summary>
 [JsonConverter(typeof(EnergyEnumConverter<EnergyValueOrigin>))]
-public enum EnergyValueOrigin { CheckIn, Suggested, Manual }
+public enum EnergyValueOrigin { CheckIn, Suggested, Manual, PreviousTarget }
 
 /// <summary>The body goal as it was when the target was calculated.</summary>
 public sealed record EnergyBodyGoalSnapshot(

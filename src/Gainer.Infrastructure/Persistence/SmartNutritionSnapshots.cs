@@ -23,7 +23,8 @@ internal static class SmartNutritionSnapshots
             components,
             meal.CreatedAtUtc,
             meal.UpdatedAtUtc,
-            meal.Version);
+            meal.Version,
+            meal.PreparationNotes);
     }
 
     public static ReusableMealComponentDraft Component(ReusableMealComponent component)

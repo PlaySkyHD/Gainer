@@ -20,6 +20,8 @@ Die bestehenden Design- und OpenSpec-Skills behalten ihre fachliche Rolle. Querv
 
 Graphify ist als L2-Werkzeugworkflow zentral registriert. Animationsaufgaben sind in audit-animations (L1), improve-animations (L2, ausschließlich Audit-Koordination) und implement-animation-plan (L3, ausgewählte Umsetzung) getrennt. TDD (L2) verwendet vorhandenes Refinement statt einer zusätzlichen Pflichtbestätigung für jede Testgrenze und beachtet hybrid/agentic.
 
+PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) stellt einen knappen PR, babysit-pr (L2) begleitet ihn durch CI, Sonar und Konflikte, full-send (L3) liefert bis zum Merge, full-stop (L4) bis zur Merge-Bereitschaft. sol-loop und council (L1) holen Reviews anderer Anbieter; sie ergänzen code-review und ersetzen es nicht. Issue-Delivery bleibt bei deliver-issue und pr-delivery. Alle PR-Wege prüfen den aktuellen Head mit `python3 scripts/pr_wait.py <pr> --once`, bevor sie einen PR als bereit melden.
+
 ## Übergaben und Wiederaufnahme
 
 Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.

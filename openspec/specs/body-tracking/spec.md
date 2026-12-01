@@ -197,6 +197,25 @@ Gespeichertes, gemessenes oder eingegebenes Körperfett und fettfreie Masse SHAL
 - **WHEN** der Nutzer den Check-in speichert, auch mit nur berechneter fettfreier Masse
 - **THEN** schreibt die App weder das Körperfett noch den berechneten Wert nach Apple Health
 
+### Requirement: Automatischer Abgleich von Körperfett und fettfreier Masse
+
+Die App MUST Körperfett und fettfreie Masse aus Apple Health ohne Nutzeraktion in vorhandene Check-ins übernehmen: beim Laden von Kalender und Körper-Tab und bei der Rückkehr in die App für die letzten 90 Tage, nach dem Speichern eines Check-ins für dessen Tag. Je Tag gilt die jüngste Messung, auf zwei Stellen gerundet. Ein leeres Feld wird gefüllt; ein gespeicherter Wert SHALL nur ersetzt werden, wenn er selbst eine Health-Messung des Tages ist. Der Abgleich MUST NOT nach Berechtigungen fragen.
+
+#### Scenario: Messung bei geschlossener App
+- **GIVEN** ein Check-in von heute und die Waage schreibt 23,0 % Körperfett und 62,79 kg fettfreie Masse nach Apple Health, während Gainer geschlossen ist
+- **WHEN** der Nutzer Gainer öffnet
+- **THEN** zeigt der Check-in von heute beide Werte, ohne dass der Nutzer etwas tut
+
+#### Scenario: Neuere Messung, Eingabe bleibt
+- **GIVEN** ein Check-in mit eingegebenen 21 % Körperfett und fettfreier Masse 62,1 kg aus einer Messung um 7:02 Uhr
+- **WHEN** die Waage um 11:06 Uhr 23,0 % und 62,79 kg schreibt und der Abgleich läuft, auch mehrmals
+- **THEN** bleiben 21 % Körperfett, die fettfreie Masse wird 62,79 kg, und ein weiterer Abgleich ändert nichts
+
+#### Scenario: Messung ohne Check-in
+- **GIVEN** eine Messung von heute und noch kein Check-in
+- **WHEN** der Nutzer den Check-in speichert
+- **THEN** enthält der Check-in die Werte der Messung
+
 ### Requirement: Schlaf als Zu-Bett- und Aufstehzeit
 
 Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in Minuten gespeichert werden. Eine vorhandene Schlafanalyse der vorangehenden Nacht MUST die Zeiten vorausfüllen. Ohne fremde Schlafdaten MUST manuell erfasster Schlaf nach Apple Health geschrieben werden.
@@ -213,12 +232,17 @@ Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in
 
 ### Requirement: Schritte nur aus Apple Health
 
-Schritte SHALL als Tagessumme aus Apple Health angezeigt und mit dem Check-in gespeichert werden. Eine manuelle Eingabe MUST NOT angeboten werden.
+Schritte SHALL als Tagessumme aus Apple Health angezeigt und mit dem Check-in gespeichert werden. Zusätzlich MUST die App die Tagessummen aus Apple Health als Tagesaktivität speichern, auch an Tagen ohne Check-in. Eine manuelle Eingabe MUST NOT angeboten werden.
 
 #### Scenario: Keine Schrittdaten
 - **GIVEN** Apple Health liefert keine Schritte für den Tag
 - **WHEN** der Check-in angezeigt wird
 - **THEN** steht dort „Keine Daten aus Apple Health“ und Schritte bleiben leer
+
+#### Scenario: Schritte ohne Gewicht
+- **GIVEN** der Import ist freigegeben und Apple Health meldet für gestern 9.200 Schritte, es gibt keinen Check-in
+- **WHEN** die App geöffnet wird
+- **THEN** speichert sie für gestern 9.200 Schritte als Tagesaktivität und synchronisiert sie
 
 ### Requirement: Health-Fehler blockieren nicht
 
@@ -231,7 +255,7 @@ Fehlende Berechtigungen oder Fehler beim Lesen oder Schreiben von Apple Health M
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport und Workout-Export MUST jeweils eigene Anforderungen sein. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen. Ausnahmen: Schritte (siehe Szenario) sowie Vorbelegung und Schreiben von Körperfett und fettfreier Masse im Check-in.
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung im Check-in und nach Freigabe Tagesaktivität und Workouts.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert
@@ -243,6 +267,11 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewich
 - **WHEN** die Übersicht lädt
 - **THEN** speichert der Check-in 11.800 Schritte, die Änderung wird synchronisiert, und Gewicht und Schlaf bleiben unverändert
 
+#### Scenario: Körperzusammensetzung beim Laden übernehmen
+- **GIVEN** der Check-in von gestern hat kein Körperfett und Apple Health meldet für gestern 23,0 %
+- **WHEN** die Übersicht oder der Körper-Tab lädt
+- **THEN** speichert der Check-in 23,0 % Körperfett, die Änderung wird synchronisiert, und Gewicht, Schritte und Schlaf bleiben unverändert
+
 #### Scenario: Gewichtsimport fordert Gewicht-Lesezugriff gesondert an
 - **GIVEN** der Nutzer hat den Gewichtsimport für einen Zeitraum noch nicht gestartet
 - **WHEN** er den Import ausdrücklich startet
@@ -252,6 +281,12 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewich
 - **GIVEN** ein abgeschlossenes Gainer-Workout und der Dialog „Workout nach Apple Health exportieren?“ ist offen
 - **WHEN** der Nutzer „Abbrechen“ wählt
 - **THEN** fordert die App keinen Workout-Schreibzugriff an und das Workout bleibt unverändert
+
+#### Scenario: Import erst nach Freigabe
+- **GIVEN** der Nutzer hat den Import unter „Mehr → Apple Health“ noch nicht freigegeben
+- **WHEN** die App startet oder zurückkehrt
+- **THEN** fragt sie nicht nach Apple Health und liest nichts
+- **AND** nach „Zugriff erlauben und übernehmen“ fragt sie einmal nur nach Lesezugriff und übernimmt danach bei jedem Öffnen selbst
 
 ### Requirement: Gewichtsimport mit Prüfung und Duplikatschutz
 
@@ -466,3 +501,21 @@ Die App SHALL lokal gespeicherte Max-HF, Ruhepuls und eine gewählte Einheit lbs
 - **GIVEN** die Übernahme von Konto A wartet auf den Server
 - **WHEN** sich Konto B anmeldet
 - **THEN** bleibt der Auftrag bei Konto A, und Konto B übernimmt keine Werte von A
+
+### Requirement: Tagesaktivität aus Apple Health
+
+Nach der Freigabe MUST die App bei Start und Rückkehr die Tagessummen von Schritten und aktiver Energie der letzten 35 lokalen Tage bis jetzt lesen und je Tag als `DailyActivityDay` speichern, nur wenn sich ein Wert geändert hat. Ein Tag ohne Probe MUST null bleiben, nie 0, und ein fehlender Wert DARF einen gespeicherten nicht löschen.
+
+#### Scenario: Unveränderter Tag
+- **GIVEN** gestern ist mit 9.200 Schritten gespeichert
+- **WHEN** Apple Health beim nächsten Öffnen dieselben Werte meldet
+- **THEN** speichert die App nichts neu
+
+### Requirement: Tagesaktivität auf dem Server
+
+Der Server MUST je Nutzer und Datum einen Tag mit ganzen Schritten (0–200.000) und aktiver Energie (0–20.000 kcal) halten, Basisversionen prüfen und Nutzer isolieren. Aktive Energie MUST NOT in Kalorienziele oder Vorschläge einfließen; die Schritte zählen für den Aktivitätsvorschlag wie die eines Check-ins, je Tag der höhere Wert.
+
+#### Scenario: Tag ohne Check-in zählt für den Vorschlag
+- **GIVEN** 20 Tage Tagesaktivität mit Schritten und keine Check-ins im Fenster
+- **WHEN** der Aktivitätsvorschlag berechnet wird
+- **THEN** zählen 20 Schritttage und es gibt eine vorgeschlagene Alltagsstufe

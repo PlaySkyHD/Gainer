@@ -431,6 +431,7 @@ class ApiDashboardInsights {
     this.rawJson,
     this.activeGoal,
     this.latestWeight,
+    this.bodyComposition,
   });
 
   final int asOfRevision;
@@ -446,6 +447,10 @@ class ApiDashboardInsights {
   final ApiActiveGoalInsight? activeGoal;
   final ApiWeightPoint? latestWeight;
 
+  /// Körperfett und fettfreie Masse im Zeitraum; null ohne Messung (auch bei
+  /// Servern, die das Feld noch nicht kennen).
+  final ApiBodyCompositionInsights? bodyComposition;
+
   factory ApiDashboardInsights.fromJson(Map<String, dynamic> json) {
     final points = json['weightSeries'];
     if (points is! List ||
@@ -454,6 +459,7 @@ class ApiDashboardInsights {
     }
     final active = json['activeGoal'];
     final latest = json['latestWeight'];
+    final composition = json['bodyComposition'];
     return ApiDashboardInsights(
       asOfRevision: _requiredInt(json, 'asOfRevision'),
       rawJson: Map<String, dynamic>.unmodifiable(json),
@@ -478,10 +484,89 @@ class ApiDashboardInsights {
       ),
       training: ApiTrainingInsights.fromJson(_requiredObject(json, 'training')),
       workoutsLast7Days: _requiredInt(json, 'workoutsLast7Days'),
+      bodyComposition: composition == null
+          ? null
+          : ApiBodyCompositionInsights.fromJson(
+              _objectValue(composition, 'bodyComposition'),
+            ),
     );
   }
 
   Map<String, dynamic>? toCacheJson() => rawJson;
+}
+
+/// Körperzusammensetzung eines Zeitraums aus den Check-ins.
+class ApiBodyCompositionInsights {
+  const ApiBodyCompositionInsights({
+    required this.series,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+  });
+
+  final ApiBodyCompositionValue? bodyFatPercent;
+  final ApiBodyCompositionValue? leanBodyMassKg;
+
+  /// Nur Tage mit Messung, ältester zuerst.
+  final List<ApiBodyCompositionPoint> series;
+
+  factory ApiBodyCompositionInsights.fromJson(Map<String, dynamic> json) {
+    ApiBodyCompositionValue? value(String name) => json[name] == null
+        ? null
+        : ApiBodyCompositionValue.fromJson(_objectValue(json[name], name));
+    final points = json['series'];
+    if (points is! List ||
+        points.any((item) => item is! Map<String, dynamic>)) {
+      throw const FormatException('Invalid body composition series.');
+    }
+    return ApiBodyCompositionInsights(
+      bodyFatPercent: value('bodyFatPercent'),
+      leanBodyMassKg: value('leanBodyMassKg'),
+      series: points
+          .cast<Map<String, dynamic>>()
+          .map(ApiBodyCompositionPoint.fromJson)
+          .toList(growable: false),
+    );
+  }
+}
+
+/// Letzter Wert einer Messgröße im Zeitraum und seine Veränderung seit der
+/// ersten Messung im Zeitraum (null bei nur einer Messung).
+class ApiBodyCompositionValue {
+  const ApiBodyCompositionValue({
+    required this.date,
+    required this.latest,
+    this.changeInPeriod,
+  });
+
+  final String date;
+  final double latest;
+  final double? changeInPeriod;
+
+  factory ApiBodyCompositionValue.fromJson(Map<String, dynamic> json) =>
+      ApiBodyCompositionValue(
+        date: _requiredString(json, 'date'),
+        latest: _requiredDouble(json, 'latest'),
+        changeInPeriod: _nullableDouble(json, 'changeInPeriod'),
+      );
+}
+
+class ApiBodyCompositionPoint {
+  const ApiBodyCompositionPoint({
+    required this.date,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+  });
+
+  final String date;
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+
+  factory ApiBodyCompositionPoint.fromJson(Map<String, dynamic> json) =>
+      ApiBodyCompositionPoint(
+        date: _requiredString(json, 'date'),
+        bodyFatPercent: _nullableDouble(json, 'bodyFatPercent'),
+        leanBodyMassKg: _nullableDouble(json, 'leanBodyMassKg'),
+      );
 }
 
 class ApiExerciseProgress {

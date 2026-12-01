@@ -586,13 +586,17 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 
 ### Requirement: Vorschau berechneter Ziele über MCP
 
-`preview_nutrition_targets` MUST ohne zu speichern wie die App aus Profil, neuestem Check-in, aktivem Körperziel und Aktivitätsvorschlägen rechnen (Genau, moderat, 2,0 g/kg; Europe/Berlin), mit beobachtetem Gesamtumsatz bis gestern gemischt wie die App, und Herleitung, Begründung, Vorschlags-Herleitung und `observedExpenditure` liefern. Die Tool-Argumente überschreiben die Eingaben. Fehlende oder ungültige Angaben und Alter unter 18 ergeben einen Tool-Fehler, der den Weg nennt.
+`preview_nutrition_targets` MUST ohne zu speichern wie die App aus Profil, neuestem Check-in, aktivem Körperziel und Aktivitätsvorschlägen rechnen (Genau, moderat, 2,0 g/kg; Europe/Berlin) und Herleitung, Begründung, Vorschlags-Herleitung und `observedExpenditure` liefern. Jedes Argument überschreibt einen Wert; `apply_calculated_nutrition_targets` nimmt dieselben; ohne Vorschlag gilt die Stufe des aktuellen berechneten Ziels. Alle fehlenden Angaben MUST in einem Tool-Fehler mit Weg stehen.
 
 #### Scenario: Vorschau mit vollständigen Daten
 - **GIVEN** Nutzer A mit den Daten aus Fall 4 des Rechners und acht Krafttrainings von 75 Minuten in 28 Tagen, Nutzer B mit eigenen Daten
 - **WHEN** die verbundene App von Nutzer A die Vorschau mit Alltagsstufe `sedentary` aufruft
 - **THEN** nennt sie 2.730 und 3.138 kcal, das eigene Körperziel und „8 Krafttrainings in 4 Wochen, Ø 75 min“, ohne Daten von B
 - **AND** ohne genug Ernährungstage nennt `observedExpenditure` den Grund `notEnoughCompleteDays`
+
+### Requirement: Beobachteter Gesamtumsatz in der MCP-Vorschau
+
+`preview_nutrition_targets` und `apply_calculated_nutrition_targets` MUST den Gesamtumsatz mit dem beobachteten Wert der 28 Tage bis gestern mischen wie die App; `observedExpenditure` MUST nennen, ob und mit welchem Gewicht gemischt wurde oder warum nicht.
 
 #### Scenario: Gemischte Vorschau
 - **GIVEN** Nutzer A mit genug vollständigen Tagen und Wiegungen für einen beobachteten Wert
@@ -605,9 +609,14 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **THEN** ist die erste `suggested`, die zweite `manual`
 
 #### Scenario: Fehlende Angaben
-- **WHEN** Profilfelder, ein aktives Körperziel oder ein Gewicht fehlen
-- **THEN** nennt der Fehler die Profilfelder, das Körperziel oder den Check-in, beim Gewicht nicht das Profil
-- **AND** ohne Alltagsvorschlag wird `dailyActivityLevel` verlangt, im Schnell-Modus `palLevel`
+- **WHEN** Profilfelder, ein aktives Körperziel, ein Gewicht und ein Alltagsvorschlag fehlen
+- **THEN** nennt ein Fehler die Profilfelder, das Körperziel, den Check-in und `dailyActivityLevel`, jeweils mit dem Weg
+- **AND** im Schnell-Modus ohne vorheriges Ziel wird `palLevel` verlangt
+
+#### Scenario: Stufe aus dem aktuellen Ziel
+- **GIVEN** ein heute gültiges berechnetes Ziel mit Alltagsstufe `sedentary` und zu wenige Schritttage
+- **WHEN** die Vorschau ohne `dailyActivityLevel` aufgerufen wird
+- **THEN** rechnet sie mit `sedentary` und der Herkunft `previousTarget`
 
 ### Requirement: Berechnetes Ziel über MCP übernehmen
 
@@ -643,6 +652,15 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **WHEN** die App `get_nutrition_targets` aufruft
 - **THEN** fehlt `recalculationHint`
 
+### Requirement: Körperzusammensetzung im Überblick über MCP
+
+`get_overview` SHALL je Messgröße (Körperfett in Prozent, fettfreie Masse in kg) den letzten Wert des Zeitraums mit Datum, die Veränderung seit der ersten Messung im Zeitraum und die Reihe der Tage mit Messung liefern. Fehlt eine Messgröße, MUST ihr Wert `null` sein, nie 0; ohne Messung im Zeitraum ist der Block `null`.
+
+#### Scenario: Überblick mit Körperzusammensetzung
+- **GIVEN** Nutzer A hat im Zeitraum zwei Messungen mit 23,8 % und 23,0 % Körperfett, Nutzer B eigene Messungen
+- **WHEN** die verbundene App von Nutzer A `get_overview` aufruft
+- **THEN** enthält die Antwort 23,0 % als letzten Wert mit Datum, −0,8 als Veränderung und beide Tage in der Reihe, ohne Werte von B
+
 ### Requirement: Sportart in den Cardio-Tools
 
 `list_cardio_sessions` und `get_cardio_session` SHALL je Einheit den Wire-Namen der Sportart (`activityType`) und ihr deutsches Label (`activityLabel`) liefern, z. B. `Rowing` und „Rudergerät“. Cardio-Einheiten MUST weiterhin nur in der App geschrieben werden.
@@ -651,3 +669,62 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **GIVEN** Nutzer A hat gestern eine Laufeinheit gespeichert
 - **WHEN** die verbundene App `list_cardio_sessions` aufruft
 - **THEN** enthält die Einheit `activityType` „Running“ und `activityLabel` „Laufen“
+
+### Requirement: Tempo und Zieldauer in der Vorschau
+
+Die Vorschau MUST `pace` liefern (Prozent des Gesamtumsatzes, Anpassung in kcal, kg und % Körpergewicht je Woche, mit Vorzeichen) und, außer beim Halten, `goalProjection`: verbleibendes Gewicht zum Zielgewicht des Körperziels und Wochen als Spanne, Minimum bei 10 % höherem, Maximum bei 10 % niedrigerem echtem Umsatz. Über 104 Wochen oder ohne Defizit bleibt das Maximum offen. Ein Datum MUST NOT genannt werden.
+
+#### Scenario: Eigenes Tempo von 25 %
+- **GIVEN** Nutzer A mit 81,5 kg, Ziel 76 kg und 2.486 kcal Gesamtumsatz
+- **WHEN** die Vorschau mit `ratePercent` 25 aufgerufen wird
+- **THEN** nennt `pace` −621 kcal, −0,565 kg und −0,69 % Körpergewicht je Woche und `goalProjection` 7 bis 17 Wochen
+
+### Requirement: Szenarien in der Vorschau
+
+`scenarios` (höchstens 6, je `rate` oder `ratePercent`) MUST mit denselben Eingaben wie die Hauptrechnung gerechnet werden, jedes mit Zielen, `pace`, `goalProjection` und Warnungen. Ein Szenario, das nicht gerechnet werden kann, MUST seinen Fehler tragen, ohne den Aufruf scheitern zu lassen.
+
+#### Scenario: Vergleich mit einem Tempo über der Grenze
+- **WHEN** die Vorschau mit den Szenarien `fast` und `ratePercent` 40 aufgerufen wird
+- **THEN** hat `fast` Ziele und die Warnung `fastRate`, und das Szenario 40 trägt nur den Fehler mit dem höchsten passenden Wert
+
+### Requirement: Fettfreie Masse in der Vorschau
+
+Mit `bodyFatPercent` MUST die Vorschau `leanMass` liefern: Körperfett, fettfreie Masse, Eiweiß je kg fettfreier Masse und den Vergleichswert Katch-McArdle. Die Ziele folgen weiter Mifflin-St Jeor; die Herkunft des Körperfetts ist `manual`.
+
+#### Scenario: Körperfett von der Waage
+- **GIVEN** 81,5 kg und `bodyFatPercent` 23
+- **WHEN** die Vorschau berechnet wird
+- **THEN** nennt `leanMass` 62,8 kg fettfreie Masse, und `inputOrigins.bodyFatPercent` ist `manual`
+
+#### Scenario: Körperfett aus dem Check-in
+- **GIVEN** der neueste Check-in der letzten 90 Tage hat 22,5 % Körperfett
+- **WHEN** die Vorschau ohne `bodyFatPercent` aufgerufen wird
+- **THEN** rechnet sie mit 22,5 %, Herkunft `checkIn`, und `bodyFatCheckInDate` nennt den Tag
+
+### Requirement: Tagesaktivität in den Check-ins über MCP
+
+`list_check_ins` MUST je lokalem Tag eine Zeile liefern, wenn es einen Check-in oder Tagesaktivität aus Apple Health gibt: Gewicht (ohne Check-in null), Werte des Check-ins, Schritte (der höhere Wert beider Quellen) und aktive Energie. Tage ohne beides fehlen; null heißt keine Daten, nie 0. Aktive Energie MUST NOT in Kalorienziele einfließen.
+
+#### Scenario: Tag ohne Gewicht
+- **GIVEN** Nutzer A hat für gestern 9.200 Schritte und 480 kcal aktive Energie aus Apple Health, aber keinen Check-in; Nutzer B hat eigene Tage
+- **WHEN** die verbundene App von Nutzer A `list_check_ins` aufruft
+- **THEN** enthält die Antwort gestern mit `weightKg` null, 9.200 Schritten und 480 kcal, ohne Daten von B
+
+### Requirement: Herkunft in den Cardio-Tools
+
+`list_cardio_sessions` und `get_cardio_session` MUST `source` (`healthKit` für aus Apple Health importierte Einheiten, sonst leer) und `sourceName` liefern.
+
+#### Scenario: Importierte Einheit
+- **GIVEN** eine aus Apple Health importierte Crosstrainer-Einheit der Apple Watch
+- **WHEN** die App `list_cardio_sessions` aufruft
+- **THEN** hat sie `source` `healthKit` und den Namen der Quelle
+
+### Requirement: Zubereitung von Gerichten über MCP
+
+`list_saved_meals` MUST je Gericht `preparationNotes` liefern. `save_saved_meal` SHALL den optionalen Parameter `preparationNotes` (höchstens 4.000 Zeichen, leer löscht) setzen; ohne Angabe MUST der vorhandene Wert erhalten bleiben. Ändert sich der Wert, MUST die Rückfrage das nennen.
+
+#### Scenario: Zubereitung setzen und erhalten
+- **GIVEN** Nutzer A hat ein Gericht ohne Zubereitung, Nutzer B ein Gericht mit Zubereitung
+- **WHEN** die verbundene App von Nutzer A `save_saved_meal` mit `preparationNotes` „190 °C, 26 Min.“ aufruft und der Nutzer bestätigt
+- **THEN** liefert `list_saved_meals` den Text für A, und B bleibt unverändert
+- **AND** ein weiterer Aufruf nur mit neuem Namen lässt den Text unverändert

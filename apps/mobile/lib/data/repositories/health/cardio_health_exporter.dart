@@ -80,6 +80,13 @@ class CardioHealthExporter {
     if (session.deletedAtUtc != null) {
       throw StateError('Gelöschte Einheiten lassen sich nicht exportieren.');
     }
+    // Eine aus Apple Health importierte Einheit liegt dort schon; ein Export
+    // erzeugte eine Dublette (und beim nächsten Import eine Schleife).
+    if (session.isImportedFromHealth) {
+      throw StateError(
+        'Aus Apple Health importierte Einheiten gehen nicht zurück.',
+      );
+    }
     final syncVersion = _syncVersion(row.serverVersion, row.optimisticVersion);
     try {
       await platform.requestWriteAuthorization();
