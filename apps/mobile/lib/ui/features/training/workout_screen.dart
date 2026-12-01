@@ -20,7 +20,6 @@ import 'rest_timer_controller.dart';
 import 'rest_timer_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'set_row.dart';
-import 'training_format.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
 import 'workout_elapsed_text.dart';
@@ -444,9 +443,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           startedAtUtc: workout.startedAtUtc,
           now: widget.repository.nowUtc,
         ),
+        // Datumsregel: mit Wochentag das kurze Format („Do. 15.10.“).
         final workout => Text(
-          '${formatWeekdayShort(workout.startedAtUtc.toLocal())}. '
-          '${formatGermanMediumDate(workout.startedAtUtc.toLocal(), today: widget.repository.nowUtc().toLocal())}',
+          formatGermanShortDate(workout.startedAtUtc.toLocal()),
         ),
       },
       onTitleTap: workout == null ? null : () => _editTitle(workout),

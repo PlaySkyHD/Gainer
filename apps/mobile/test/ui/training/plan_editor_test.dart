@@ -344,6 +344,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 
@@ -377,6 +384,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 

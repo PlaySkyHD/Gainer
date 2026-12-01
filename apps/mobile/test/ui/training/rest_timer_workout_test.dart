@@ -110,6 +110,25 @@ void main() {
     return timer;
   }
 
+  testWidgets('Pausenleiste erscheint nur mit Pause, nicht im Bereitzustand', (
+    tester,
+  ) async {
+    final id = await seedActive(
+      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+    );
+    await pumpWorkout(tester, id);
+    expect(active.restTimer!.phase, RestTimerPhase.ready);
+    expect(find.byType(RestTimerBar), findsNothing);
+
+    await startTimer(90);
+    await settle(tester);
+    expect(find.byType(RestTimerBar), findsOneWidget);
+
+    await active.restTimer!.close();
+    await settle(tester);
+    expect(find.byType(RestTimerBar), findsNothing);
+  });
+
   testWidgets('Timeransicht öffnen und schließen behält Fokus und Eingabe', (
     tester,
   ) async {
