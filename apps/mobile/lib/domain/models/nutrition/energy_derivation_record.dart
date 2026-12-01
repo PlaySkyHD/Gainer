@@ -1,0 +1,515 @@
+/// Gespeicherte Herleitung einer berechneten Zielphase als reine Funktion:
+/// Rechner-Ergebnis, Körperziel, Herkunft der Eingaben und optional vom Nutzer
+/// geänderte Ziele. Der Server baut dasselbe (`EnergyDerivationRecords.cs`);
+/// beide prüft `contracts/fixtures/energy-derivation-record.json`.
+library;
+
+import '../body/body_tracking.dart';
+import '../german_number_format.dart';
+import 'energy_calculator.dart';
+
+/// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur beim Gewicht.
+enum EnergyValueOrigin { checkIn, suggested, manual }
+
+/// Das Körperziel, wie es beim Berechnen war.
+class EnergyBodyGoalSnapshot {
+  const EnergyBodyGoalSnapshot({
+    required this.id,
+    required this.kind,
+    required this.startWeightKg,
+    required this.targetWeightKg,
+    required this.startDate,
+    required this.targetDate,
+  });
+
+  final String id;
+  final BodyGoalKind kind;
+  final double startWeightKg, targetWeightKg;
+
+  /// Kalendertage als `yyyy-MM-dd`.
+  final String startDate;
+  final String? targetDate;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'kind': kind.name,
+    'startWeightKg': _number(startWeightKg),
+    'targetWeightKg': _number(targetWeightKg),
+    'startDate': startDate,
+    'targetDate': targetDate,
+  };
+}
+
+/// Herkunft der überschreibbaren Eingaben. [sessions] passt Eintrag für
+/// Eintrag zu den Einheiten der Herleitung; der Rechner lässt Einheiten ohne
+/// Häufigkeit weg, deren Herkunft gehört dann auch nicht dazu. Ein ungenutzter
+/// Wert hat keine Herkunft.
+class EnergyInputOrigins {
+  const EnergyInputOrigins({
+    required this.weightKg,
+    this.bodyFatPercent,
+    this.dailyActivityLevel,
+    this.palLevel,
+    this.sessions = const [],
+  });
+
+  final EnergyValueOrigin weightKg;
+  final EnergyValueOrigin? bodyFatPercent, dailyActivityLevel, palLevel;
+  final List<EnergyValueOrigin> sessions;
+
+  Map<String, Object?> toJson() => {
+    'weightKg': weightKg.name,
+    'bodyFatPercent': bodyFatPercent?.name,
+    'dailyActivityLevel': dailyActivityLevel?.name,
+    'palLevel': palLevel?.name,
+    'sessions': [for (final origin in sessions) origin.name],
+  };
+}
+
+/// Vom Nutzer geänderte Werte eines Tages; null heißt nicht geändert.
+class EnergyDayAdjustment {
+  const EnergyDayAdjustment({
+    this.kilocalories,
+    this.proteinG,
+    this.carbsG,
+    this.fatG,
+  });
+
+  final double? kilocalories, proteinG, carbsG, fatG;
+}
+
+/// Änderungen an den berechneten Zielen. [trainingDay] ist das Hauptziel, im
+/// Schnell-Modus das einzige; dort muss [restDay] null sein.
+class EnergyTargetAdjustment {
+  const EnergyTargetAdjustment({this.trainingDay, this.restDay});
+
+  final EnergyDayAdjustment? trainingDay, restDay;
+}
+
+/// kcal und Gramm eines Tages.
+class EnergyDayValues {
+  const EnergyDayValues({
+    required this.kilocalories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+  });
+
+  final double kilocalories, proteinG, carbsG, fatG;
+
+  Map<String, Object?> toJson() => {
+    'kcal': _number(kilocalories),
+    'proteinG': _number(proteinG),
+    'carbsG': _number(carbsG),
+    'fatG': _number(fatG),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is EnergyDayValues &&
+      other.kilocalories == kilocalories &&
+      other.proteinG == proteinG &&
+      other.carbsG == carbsG &&
+      other.fatG == fatG;
+
+  @override
+  int get hashCode => Object.hash(kilocalories, proteinG, carbsG, fatG);
+}
+
+/// Hauptziel und im Genau-Modus das Ruhetag-Ziel.
+class EnergyAdoptedTargets {
+  const EnergyAdoptedTargets({
+    required this.trainingDay,
+    required this.restDay,
+  });
+
+  final EnergyDayValues trainingDay;
+  final EnergyDayValues? restDay;
+
+  Map<String, Object?> toJson() => {
+    'trainingDay': trainingDay.toJson(),
+    'restDay': restDay?.toJson(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is EnergyAdoptedTargets &&
+      other.trainingDay == trainingDay &&
+      other.restDay == restDay;
+
+  @override
+  int get hashCode => Object.hash(trainingDay, restDay);
+}
+
+/// Was eine Zielphase übernimmt: die zu speichernde Herleitung ([toJson]),
+/// dieselben übernommenen Ziele als Werte und die Begründung.
+class EnergyDerivationRecord {
+  const EnergyDerivationRecord._({
+    required this.formula,
+    required this.bodyGoal,
+    required this.inputOrigins,
+    required this.calculatedTargets,
+    required this.targets,
+  });
+
+  /// Das unveränderte Ergebnis des Rechners.
+  final EnergyDerivation formula;
+  final EnergyBodyGoalSnapshot bodyGoal;
+  final EnergyInputOrigins inputOrigins;
+  final EnergyAdoptedTargets calculatedTargets;
+
+  /// Die übernommenen Ziele.
+  final EnergyAdoptedTargets targets;
+
+  static const _trainingDay = 'trainingDay';
+  static const _restDay = 'restDay';
+  static const _maxDailyKilocalories = 20000.0;
+  static const _maxDailyMacroGrams = 2000.0;
+
+  /// Das Rechner-Ziel zur Richtung eines Körperziels.
+  static EnergyGoal goalFor(BodyGoalKind kind) => switch (kind) {
+    BodyGoalKind.bulk => EnergyGoal.gain,
+    BodyGoalKind.cut => EnergyGoal.lose,
+    BodyGoalKind.maintain => EnergyGoal.maintain,
+  };
+
+  /// Wirft [EnergyCalculationException]: `invalidInput` bei einem Körperziel
+  /// anderer Richtung, falscher Herkunft oder Werten außerhalb der Grenzen
+  /// einer Zielphase, `macrosExceedEnergy`, wenn Protein und Fett keine
+  /// Kohlenhydrate übrig lassen.
+  static EnergyDerivationRecord create({
+    required EnergyDerivation derivation,
+    required EnergyBodyGoalSnapshot bodyGoal,
+    required EnergyInputOrigins origins,
+    EnergyTargetAdjustment? adjustment,
+  }) {
+    if (derivation.inputs.target.goal != goalFor(bodyGoal.kind)) {
+      _requireValid(['bodyGoal']);
+    }
+    final checkedOrigins = _origins(derivation.inputs, origins);
+    final calculated = _calculated(derivation.results.targets);
+    return EnergyDerivationRecord._(
+      formula: derivation,
+      bodyGoal: bodyGoal,
+      inputOrigins: checkedOrigins,
+      calculatedTargets: calculated,
+      targets: _adopt(
+        calculated,
+        adjustment,
+        _followingFat(
+          derivation.inputs.person.weightKg,
+          calculated,
+          adjustment,
+        ),
+      ),
+    );
+  }
+
+  bool get adjustedByUser => targets != calculatedTargets;
+
+  /// Zieltempo der berechneten Anpassung je Woche; mit Vorzeichen, 0 beim
+  /// Halten.
+  double get rateTargetKgPerWeek {
+    final adjustment = formula.results.total.adjustmentKcal;
+    return switch (formula.inputs.target.goal) {
+      EnergyGoal.gain => adjustment * 7 / 5500,
+      EnergyGoal.lose => adjustment * 7 / 7700,
+      EnergyGoal.maintain => 0,
+    };
+  }
+
+  /// Begründung der Zielphase; nennt eine Anpassung knapp.
+  String get reason {
+    final text = EnergyCalculator.reasonText(formula);
+    return adjustedByUser ? '$text${_adjustmentText()}' : text;
+  }
+
+  // Die Reihenfolge der Felder ist dieselbe wie auf dem Server.
+  Map<String, Object?> toJson() => {
+    'algorithmVersion': formula.algorithmVersion,
+    'inputs': formula.inputs.toJson(),
+    'formulaResults': formula.results.toJson(),
+    'results': _adoptedResults(),
+    'warnings': formula.warnings,
+    'sources': formula.sources,
+    'rateTargetKgPerWeek': _number(rateTargetKgPerWeek),
+    'inputOrigins': inputOrigins.toJson(),
+    'bodyGoal': bodyGoal.toJson(),
+    'adjustedByUser': adjustedByUser,
+    if (adjustedByUser)
+      'userAdjustment': {
+        'original': calculatedTargets.toJson(),
+        'final': targets.toJson(),
+      },
+  };
+
+  /// Die Felder der Rechner-Ergebnisse mit den übernommenen Werten; ersetzte
+  /// Felder behalten ihren Platz. `proteinG` und `fatG` gelten für das
+  /// Hauptziel, die Werte des Ruhetags stehen am Ende.
+  Map<String, Object?> _adoptedResults() {
+    final training = targets.trainingDay;
+    final rest = targets.restDay;
+    Object? optional(double? value) => value == null ? null : _number(value);
+    return {
+      ...formula.results.toJson(),
+      'restDayKcal': optional(rest?.kilocalories),
+      'trainingDayKcal': _number(training.kilocalories),
+      'proteinG': _number(training.proteinG),
+      'fatG': _number(training.fatG),
+      'restDayCarbsG': optional(rest?.carbsG),
+      'trainingDayCarbsG': _number(training.carbsG),
+      'restDayProteinG': optional(rest?.proteinG),
+      'restDayFatG': optional(rest?.fatG),
+    };
+  }
+
+  String _adjustmentText() {
+    final original = calculatedTargets;
+    final rest = original.restDay;
+    // Die übernommenen kcal sind schon geprüft, es zählt keine Änderung mehr.
+    final followingFatG = _followingFat(
+      formula.inputs.person.weightKg,
+      targets,
+      null,
+    );
+    bool changed(EnergyDayValues before, EnergyDayValues after) =>
+        _macrosChanged(before, after, followingFatG);
+    final parts = [
+      if (original.trainingDay.kilocalories !=
+              targets.trainingDay.kilocalories ||
+          rest?.kilocalories != targets.restDay?.kilocalories)
+        _kilocaloriesText(),
+      if (changed(original.trainingDay, targets.trainingDay) ||
+          (rest != null && changed(rest, targets.restDay!)))
+        'Makros',
+    ];
+    return ' · angepasst: ${parts.join(', ')}';
+  }
+
+  String _kilocaloriesText() {
+    String german(double value) => formatGermanNumber(value, maxDecimals: 3);
+    final training = german(targets.trainingDay.kilocalories);
+    final rest = targets.restDay;
+    return rest == null
+        ? 'Ziel $training kcal'
+        : 'Trainingstag $training, Ruhetag ${german(rest.kilocalories)} kcal';
+  }
+
+  /// Fett und Kohlenhydrate, die nur neuen kcal folgen, gelten nicht als
+  /// geändert.
+  static bool _macrosChanged(
+    EnergyDayValues original,
+    EnergyDayValues adopted,
+    double followingFatG,
+  ) =>
+      original.proteinG != adopted.proteinG ||
+      _changedOnItsOwn(original.fatG, adopted.fatG, followingFatG) ||
+      _changedOnItsOwn(
+        original.carbsG,
+        adopted.carbsG,
+        _remainingCarbs(adopted.kilocalories, adopted.proteinG, adopted.fatG),
+      );
+
+  static bool _changedOnItsOwn(
+    double original,
+    double adopted,
+    double following,
+  ) => adopted != original && adopted != following;
+
+  static double _remainingCarbs(
+    double kilocalories,
+    double proteinG,
+    double fatG,
+  ) => ((kilocalories - (4 * proteinG) - (9 * fatG)) / 4.0).floorToDouble();
+
+  /// Jeder genutzte Wert braucht eine Herkunft, jede Einheit eine eigene; die
+  /// Herkunft ungenutzter Werte entfällt. Nur das Gewicht kommt aus einem
+  /// Check-in.
+  static EnergyInputOrigins _origins(
+    EnergyDerivationInputs inputs,
+    EnergyInputOrigins given,
+  ) {
+    final usesBodyFat = inputs.person.bodyFatPercent != null;
+    final usesDaily = inputs.activity.dailyActivityLevel != null;
+    final usesPal = inputs.activity.palLevel != null;
+    bool fits(bool used, EnergyValueOrigin? origin) =>
+        !used || (origin != null && _isSuggestedOrManual(origin));
+    _requireValid([
+      if (given.weightKg != EnergyValueOrigin.checkIn &&
+          given.weightKg != EnergyValueOrigin.manual)
+        'inputOrigins.weightKg',
+      if (!fits(usesBodyFat, given.bodyFatPercent))
+        'inputOrigins.bodyFatPercent',
+      if (!fits(usesDaily, given.dailyActivityLevel))
+        'inputOrigins.dailyActivityLevel',
+      if (!fits(usesPal, given.palLevel)) 'inputOrigins.palLevel',
+      if (given.sessions.length != inputs.activity.sessions.length ||
+          !given.sessions.every(_isSuggestedOrManual))
+        'inputOrigins.sessions',
+    ]);
+    return EnergyInputOrigins(
+      weightKg: given.weightKg,
+      bodyFatPercent: usesBodyFat ? given.bodyFatPercent : null,
+      dailyActivityLevel: usesDaily ? given.dailyActivityLevel : null,
+      palLevel: usesPal ? given.palLevel : null,
+      sessions: List.unmodifiable(given.sessions),
+    );
+  }
+
+  static bool _isSuggestedOrManual(EnergyValueOrigin origin) =>
+      origin == EnergyValueOrigin.suggested ||
+      origin == EnergyValueOrigin.manual;
+
+  static EnergyAdoptedTargets _calculated(EnergyDayTargets results) {
+    EnergyDayValues day(int kilocalories, int carbsG) => EnergyDayValues(
+      kilocalories: kilocalories.toDouble(),
+      proteinG: results.proteinG.toDouble(),
+      carbsG: carbsG.toDouble(),
+      fatG: results.fatG.toDouble(),
+    );
+    final restKcal = results.restDayKcal;
+    return EnergyAdoptedTargets(
+      trainingDay: day(results.trainingDayKcal, results.trainingDayCarbsG),
+      restDay: restKcal == null ? null : day(restKcal, results.restDayCarbsG!),
+    );
+  }
+
+  /// Das Fett, das den übernommenen kcal folgt, an beiden Tagen gleich: wie im
+  /// Rechner aus dem Ruhetag-Ziel, im Schnell-Modus aus dem einzigen Ziel.
+  /// Unveränderte kcal ergeben das berechnete Fett. Liegt das Ziel außerhalb
+  /// der Grenzen, bleibt das berechnete Fett, so werden nur die kcal als
+  /// ungültig genannt.
+  static double _followingFat(
+    double weightKg,
+    EnergyAdoptedTargets original,
+    EnergyTargetAdjustment? adjustment,
+  ) {
+    final rest = original.restDay;
+    final lower = rest ?? original.trainingDay;
+    final kilocalories = _Day.adoptedKilocalories(
+      lower,
+      rest == null ? adjustment?.trainingDay : adjustment?.restDay,
+    );
+    return _isWithin(kilocalories, _maxDailyKilocalories)
+        ? EnergyCalculator.fatFor(weightKg, kilocalories).toDouble()
+        : lower.fatG;
+  }
+
+  /// Geänderte Werte bleiben erhalten. Nicht geändertes Protein bleibt wie
+  /// berechnet, nicht geändertes Fett folgt den übernommenen kcal, nicht
+  /// geänderte Kohlenhydrate tragen den Rest der kcal wie im Rechner.
+  static EnergyAdoptedTargets _adopt(
+    EnergyAdoptedTargets original,
+    EnergyTargetAdjustment? adjustment,
+    double followingFatG,
+  ) {
+    final rest = original.restDay;
+    if (adjustment?.restDay != null && rest == null) {
+      _requireValid([_restDay]);
+    }
+    final days = [
+      _Day.from(
+        _trainingDay,
+        original.trainingDay,
+        adjustment?.trainingDay,
+        followingFatG,
+      ),
+      if (rest != null)
+        _Day.from(_restDay, rest, adjustment?.restDay, followingFatG),
+    ];
+    _checkLimits(days);
+    return EnergyAdoptedTargets(
+      trainingDay: days.first.values,
+      restDay: days.length > 1 ? days.last.values : null,
+    );
+  }
+
+  /// Die Regeln einer Zielphase: jeder Wert über 0 und im Tageslimit.
+  static void _checkLimits(List<_Day> days) {
+    _requireValid([for (final day in days) ..._givenOutOfRange(day)]);
+    if (days.any((day) => day.values.carbsG <= 0)) {
+      throw const EnergyCalculationException(
+        EnergyCalculationErrors.macrosExceedEnergy,
+      );
+    }
+    _requireValid([
+      for (final day in days)
+        if (!_isWithin(day.values.carbsG, _maxDailyMacroGrams))
+          '${day.name}.carbsG',
+    ]);
+  }
+
+  static List<String> _givenOutOfRange(_Day day) {
+    final values = day.values;
+    return [
+      if (!_isWithin(values.kilocalories, _maxDailyKilocalories))
+        '${day.name}.kcal',
+      if (!_isWithin(values.proteinG, _maxDailyMacroGrams))
+        '${day.name}.proteinG',
+      if (day.carbsGiven && !_isWithin(values.carbsG, _maxDailyMacroGrams))
+        '${day.name}.carbsG',
+      if (!_isWithin(values.fatG, _maxDailyMacroGrams)) '${day.name}.fatG',
+    ];
+  }
+
+  // Für NaN falsch, so zählen nur endliche Zahlen.
+  static bool _isWithin(double value, double max) => value > 0 && value <= max;
+
+  static void _requireValid(List<String> invalidFields) {
+    if (invalidFields.isNotEmpty) {
+      throw EnergyCalculationException(
+        EnergyCalculationErrors.invalidInput,
+        invalidFields,
+      );
+    }
+  }
+}
+
+/// Ein Tag mit den Werten des Nutzers.
+class _Day {
+  const _Day(this.name, this.values, this.carbsGiven);
+
+  factory _Day.from(
+    String name,
+    EnergyDayValues original,
+    EnergyDayAdjustment? change,
+    double followingFatG,
+  ) {
+    final kilocalories = adoptedKilocalories(original, change);
+    final protein = _entered(change?.proteinG) ?? original.proteinG;
+    final fat = _entered(change?.fatG) ?? followingFatG;
+    final carbs = _entered(change?.carbsG);
+    return _Day(
+      name,
+      EnergyDayValues(
+        kilocalories: kilocalories,
+        proteinG: protein,
+        carbsG:
+            carbs ??
+            EnergyDerivationRecord._remainingCarbs(kilocalories, protein, fat),
+        fatG: fat,
+      ),
+      carbs != null,
+    );
+  }
+
+  final String name;
+  final EnergyDayValues values;
+  final bool carbsGiven;
+
+  static double adoptedKilocalories(
+    EnergyDayValues original,
+    EnergyDayAdjustment? change,
+  ) => _entered(change?.kilocalories) ?? original.kilocalories;
+
+  /// Zwei Nachkommastellen, wie eine Zielphase sie speichert. Nicht endliche
+  /// Werte bleiben und fallen durch die Grenzen.
+  static double? _entered(double? value) {
+    if (value == null || !value.isFinite) return value;
+    return (value * 100).roundToDouble() / 100;
+  }
+}
+
+/// Ganze Zahlen ohne „.0“, wie der Server sie schreibt.
+num _number(double value) =>
+    value == value.truncateToDouble() ? value.toInt() : value;

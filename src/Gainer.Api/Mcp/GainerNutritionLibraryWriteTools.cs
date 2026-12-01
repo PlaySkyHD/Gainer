@@ -3,6 +3,7 @@ using System.Globalization;
 using Gainer.Core.Connectors;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
+using Gainer.Core.Sync;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -17,6 +18,7 @@ public sealed class GainerNutritionLibraryWriteTools(
     ISmartNutritionQueries smartNutrition,
     INutritionDayTemplateQueries templates,
     FoodSources foods,
+    CalculatedTargetPlanner planner,
     ConnectorConfirmations confirmations,
     IUserContext userContext,
     TimeProvider timeProvider)
@@ -251,11 +253,13 @@ public sealed class GainerNutritionLibraryWriteTools(
             string.IsNullOrWhiteSpace(name) ? "Ziel" : name.Trim(),
             category);
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        NutritionTargetWrites.RequireReplaceable(
+            schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
         if (confirmations.Check<NutritionTargetsResult>(
             request,
             UserId(),
             string.Join('|', schedule?.Version, target),
-            TargetQuestion(target, schedule),
+            TargetQuestion(target, schedule, McpDates.Today(timeProvider)),
             confirmationToken) is { } pending)
         {
             return pending;
@@ -269,15 +273,77 @@ public sealed class GainerNutritionLibraryWriteTools(
                 throw new McpException("The targets changed since the confirmation; call again without the token.");
             }
 
-            NutritionTargetScheduleSnapshot saved = await session.SaveNutritionTargetScheduleAsync(
-                current?.NutritionTargetScheduleId ?? Guid.NewGuid(),
-                current?.Version ?? 0,
-                NutritionTargetScheduleDraft.Create(Versions(current, NewVersion(target), target.From)),
-                token);
-            return new WriteResult<NutritionTargetsResult>(WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(target.From)} gesetzt.",
-                Result: new NutritionTargetsResult(saved.Versions.OrderBy(item => item.EffectiveFrom)
-                    .Select(GainerNutritionTools.Target).ToList()));
+            NutritionTargetsResult saved = await SaveTargetAsync(session, current, NewVersion(target), token);
+            return new WriteResult<NutritionTargetsResult>(
+                WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(target.From)} gesetzt.", Result: saved);
         }, cancellationToken));
+    }
+
+    [McpServerTool(Name = "apply_calculated_nutrition_targets", Title = "Berechnetes Kalorienziel übernehmen",
+        ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Calculates the targets again like preview_nutrition_targets (same arguments) and saves them from " +
+        "today on as a calculated target phase with reason, body goal and derivation: the running target ends " +
+        "yesterday, a target of today and planned later ones are replaced; a planned target from tomorrow that has " +
+        "already begun for the server blocks it until that day. Only when the user explicitly asks to " +
+        "calculate or recalculate their calorie target: call preview_nutrition_targets first and show its result. " +
+        "Every call needs the user's confirmation: the first one changes nothing and returns a summary and a " +
+        "confirmationToken (unless the client asks the user itself); show the summary, and only after the user agrees " +
+        "call again with the same arguments and the token. Changed values need a new confirmation.")]
+    public async Task<WriteResult<NutritionTargetsResult>> ApplyCalculatedNutritionTargets(
+        RequestContext<CallToolRequestParams> request,
+        [Description(CalculationArguments.ModeHelp)] EnergyMode? mode = null,
+        [Description(CalculationArguments.PalLevelHelp)] EnergyPalLevel? palLevel = null,
+        [Description(CalculationArguments.DailyActivityLevelHelp)] EnergyDailyActivityLevel? dailyActivityLevel = null,
+        [Description(CalculationArguments.SessionsHelp)] IReadOnlyList<EnergySessionArgument>? sessions = null,
+        [Description(CalculationArguments.RateHelp)] EnergyRate? rate = null,
+        [Description(CalculationArguments.ProteinHelp)] double? proteinGPerKg = null,
+        [Description(CalculationArguments.WeightHelp)] double? weightKg = null,
+        [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new CalculationArguments(mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg);
+        CalculatedTargetPlan plan = await planner.PlanAsync(arguments, cancellationToken);
+        NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        NutritionTargetWrites.RequireReplaceable(
+            schedule, plan.Today, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.CalculatedAdvice);
+        string operation = NutritionTargetWrites.Operation(schedule, plan);
+        if (confirmations.Check<NutritionTargetsResult>(
+            request, UserId(), operation, NutritionTargetWrites.Question(schedule, plan), confirmationToken) is { } pending)
+        {
+            return pending;
+        }
+
+        // Older apps do not know the derivation of a calculated target and would drop it.
+        return await McpWrites.RunAsync(() => writer.WriteAsync(SyncResourceProtocol.ProtocolEight, async (session, token) =>
+        {
+            NutritionTargetScheduleSnapshot? current = await smartNutrition.GetNutritionTargetScheduleAsync(token);
+            CalculatedTargetPlan latest = await planner.PlanAsync(arguments, token);
+            if (NutritionTargetWrites.Operation(current, latest) != operation)
+            {
+                throw new McpException(TrainingWrites.ChangedSinceConfirmation);
+            }
+
+            NutritionTargetsResult saved = await SaveTargetAsync(
+                session, current, NutritionTargetWrites.CalculatedVersion(latest), token);
+            return new WriteResult<NutritionTargetsResult>(WriteStatus.Done,
+                $"Berechnetes Kalorienziel ab heute übernommen: {NutritionTargetWrites.TargetText(latest)}.",
+                Result: saved);
+        }, cancellationToken));
+    }
+
+    private static async Task<NutritionTargetsResult> SaveTargetAsync(
+        IConnectorWriteSession session,
+        NutritionTargetScheduleSnapshot? current,
+        NutritionTargetVersionDraft version,
+        CancellationToken cancellationToken)
+    {
+        NutritionTargetScheduleSnapshot saved = await session.SaveNutritionTargetScheduleAsync(
+            current?.NutritionTargetScheduleId ?? Guid.NewGuid(),
+            current?.Version ?? 0,
+            NutritionTargetScheduleDraft.Create(NutritionTargetPlacement.Place(current?.Versions ?? [], version)),
+            cancellationToken);
+        return new NutritionTargetsResult(
+            saved.Versions.OrderBy(item => item.EffectiveFrom).Select(GainerNutritionTools.Target).ToList());
     }
 
     /// <summary>The first day of a new target: today up to 7 days ahead, default today.</summary>
@@ -299,19 +365,13 @@ public sealed class GainerNutritionLibraryWriteTools(
             _ => throw new McpException("Give all four rest-day values or none."),
         };
 
-    private static string TargetQuestion(TargetRequest target, NutritionTargetScheduleSnapshot? schedule)
+    private static string TargetQuestion(TargetRequest target, NutritionTargetScheduleSnapshot? schedule, DateOnly today)
     {
         string restText = target.Rest is { } rest ? $"; Ruhetag {MacroText(rest)}" : string.Empty;
-        string[] replaced = (schedule?.Versions ?? [])
-            .Where(item => item.EffectiveFrom >= target.From)
-            .OrderBy(item => item.EffectiveFrom)
-            .Select(item => $"„{item.Name}“ ab {McpWrites.Date(item.EffectiveFrom)}")
-            .ToArray();
-        string replacedText = replaced.Length == 0
-            ? string.Empty
-            : $" Dabei entfallen die geplanten Ziele {string.Join(", ", replaced)}.";
-        return $"Ernährungsziel ab {McpWrites.Date(target.From)}: {MacroText(target.Macros)}{restText}. " +
-            $"Das bisherige Ziel endet am Vortag.{replacedText} Übernehmen?";
+        string replaced = NutritionTargetWrites.ReplacedText(
+            schedule, target.From, today, "Das bisherige Ziel endet am Vortag.");
+        return $"Ernährungsziel ab {McpWrites.Date(target.From)}: {MacroText(target.Macros)}{restText}." +
+            $"{replaced} Übernehmen?";
     }
 
     private static string MacroText(NutritionMacroTargets macros) =>
@@ -328,19 +388,6 @@ public sealed class GainerNutritionLibraryWriteTools(
             ? version with { RestDay = NutritionRestDayTargetDraft.Create(NutritionTargetInputMode.Grams, rest) }
             : version;
     }
-
-    /// <summary>Earlier versions stay and end the day before; versions from that day on are replaced.</summary>
-    private static List<NutritionTargetVersionDraft> Versions(
-        NutritionTargetScheduleSnapshot? current,
-        NutritionTargetVersionDraft version,
-        DateOnly from) =>
-        (current?.Versions ?? [])
-            .Where(item => item.EffectiveFrom < from)
-            .Select(item => item.EffectiveUntil is null || item.EffectiveUntil >= from
-                ? item with { EffectiveUntil = from.AddDays(-1) }
-                : item)
-            .Append(version)
-            .ToList();
 
     /// <summary>A requested target; its text form binds the confirmation.</summary>
     private sealed record TargetRequest(

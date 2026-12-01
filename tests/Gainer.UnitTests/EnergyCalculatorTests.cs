@@ -275,7 +275,8 @@ public sealed class EnergyCalculatorTests
         Sessions = [session],
     };
 
-    private static EnergyCalculatorInput ToInput(JsonElement input) => new()
+    /// <summary>A calculator input of a fixture, also used by <see cref="EnergyDerivationRecordTests"/>.</summary>
+    internal static EnergyCalculatorInput ToInput(JsonElement input) => new()
     {
         Sex = OptionalEnum<EnergySex>(input, "sex"),
         BirthDate = input.TryGetProperty("birthDate", out JsonElement birthDate) ? Date(birthDate) : null,
@@ -304,7 +305,7 @@ public sealed class EnergyCalculatorTests
     private static string FieldNames(JsonElement item) => string.Join(',', item.EnumerateObject().Select(property => property.Name));
 
     /// <summary><see cref="ContractFixture.AssertJsonMatches"/> ignores the order, so it is checked apart.</summary>
-    private static void AssertSameFieldOrder(string path, JsonElement expected, JsonNode? actual)
+    internal static void AssertSameFieldOrder(string path, JsonElement expected, JsonNode? actual)
     {
         if (expected.ValueKind == JsonValueKind.Array)
         {

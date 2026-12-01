@@ -20,6 +20,8 @@ public static class GainerMcpGuidance
           exercises, sets). Never claim a change that no tool result with status Done confirms.
         - Do not invent training plans or targets the user did not ask for; when proposing training changes, start from
           Gainer's recommendation in get_training_analysis.
+        - Calculate a calorie target only when the user explicitly asks for a calculation or recalculation: call
+          preview_nutrition_targets first, show the result, then apply_calculated_nutrition_targets if they want it.
         - A tool that changes or deletes existing data first returns a summary and a confirmationToken. Show the
           summary and call again with the token only after the user agrees; never confirm on the user's behalf.
         - Base every figure on a tool result and name its period. A day without an entry is missing, not zero.
