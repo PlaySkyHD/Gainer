@@ -2,7 +2,7 @@
 
 ### Requirement: Neue Ressourcen nur für Apps, die sie kennen
 
-Jeder Ressourcentyp SHALL ein Mindestprotokoll haben. Ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten. Ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, MUST er mit `upgrade_required` antworten. Das Nutzerprofil (`UserProfile`) MUST Protokoll 8 verlangen. Cardio-Einheiten (`CardioSession`) MUST Protokoll 9 verlangen, weil ältere Apps nur die Sportart `IndoorCycling` kennen.
+Jeder Ressourcentyp SHALL ein Mindestprotokoll haben. Ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten. Ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, MUST er mit `upgrade_required` antworten. Das Nutzerprofil (`UserProfile`) MUST Protokoll 8, Cardio-Einheiten (`CardioSession`) Protokoll 9 verlangen.
 
 #### Scenario: Alte App nach dem ersten Wasser
 

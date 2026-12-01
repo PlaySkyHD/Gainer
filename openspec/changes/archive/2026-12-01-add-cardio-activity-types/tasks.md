@@ -21,4 +21,4 @@
 
 ## 4. Spec
 
-- [ ] 4.1 `openspec validate add-cardio-activity-types --strict`, im selben PR archivieren, danach `openspec validate --specs --strict`.
+- [x] 4.1 `openspec validate add-cardio-activity-types --strict`, im selben PR archivieren, danach `openspec validate --specs --strict`.

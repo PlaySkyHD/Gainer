@@ -44,7 +44,7 @@ Distanz und Energie MUST für alle Sportarten optional sein. Eine Ø-Leistung MU
 
 ### Requirement: Cardio-Einheit starten und beenden
 
-Der Nutzer SHALL im Trainings-Tab eine Cardio-Einheit starten können, unabhängig von Trainingsplänen und einem aktiven Krafttraining. Das Start-Sheet MUST eine Zeile „Gerät“ mit allen Sportarten zeigen, vorbelegt mit der zuletzt genutzten Sportart (lokal gespeichert, Standard Rad-Ergometer). Vorlagen MUST geräteunabhängig bleiben. Es MUST höchstens eine laufende Cardio-Einheit geben. Beim Beenden MUST die Einheit mit Sportart, Start, Ende, Zielbereich, Pulsreihe und RR-Intervallen gespeichert werden.
+Der Nutzer SHALL im Trainings-Tab eine Cardio-Einheit starten können, unabhängig von Trainingsplänen und einem aktiven Krafttraining. Das Start-Sheet MUST eine Zeile „Gerät“ zeigen, vorbelegt mit der zuletzt genutzten Sportart (lokal, Standard Rad-Ergometer); Vorlagen bleiben geräteunabhängig. Es MUST höchstens eine laufende Einheit geben. Beim Beenden MUST sie mit Sportart, Start, Ende, Zielbereich, Pulsreihe und RR-Intervallen gespeichert werden.
 
 #### Scenario: Einheit nach dem Krafttraining
 - **GIVEN** ein aktives Krafttraining „Push“
@@ -111,7 +111,7 @@ Während einer laufenden Cardio-Einheit SHALL die App eine Live Activity mit Lab
 
 ### Requirement: Export nach Apple Health
 
-Der Nutzer SHALL eine beendete Cardio-Einheit nach Apple Health sichern können: als Workout ihrer Sportart (Rad-Ergometer als Radfahren, Laufen, Gehen, Rudergerät als Rudern, Crosstrainer, Ski-Ergometer als Skilanglauf, Stepper als Treppensteigen) mit Pulsproben und, falls vorhanden, Distanz und kcal. Indoor-Arten MUST als Indoor-Workout markiert sein, Laufen und Gehen nicht. Ein erneuter Export derselben Version MUST ohne Dublette mit „bereits vorhanden“ enden. Ohne Schreibrecht MUST die App den Grund zeigen.
+Der Nutzer SHALL eine beendete Cardio-Einheit nach Apple Health sichern können: als Workout ihrer Sportart (Rad-Ergometer als Radfahren, Ski-Ergometer als Skilanglauf, Stepper als Treppensteigen) mit Pulsproben und, falls vorhanden, Distanz und kcal. Indoor-Arten MUST als Indoor-Workout markiert sein. Ein erneuter Export derselben Version MUST ohne Dublette mit „bereits vorhanden“ enden. Ohne Schreibrecht MUST die App den Grund zeigen.
 
 #### Scenario: Erster Export
 - **GIVEN** eine beendete Rad-Ergometer-Einheit mit 360 Pulswerten
@@ -130,7 +130,7 @@ Der Nutzer SHALL eine beendete Cardio-Einheit nach Apple Health sichern können:
 
 ### Requirement: Aerobe Form
 
-Die App SHALL im Cardio-Bereich der Statistik einen Filter nach Sportart zeigen, sobald Einheiten mehr als einer Sportart vorliegen; Standard ist die zuletzt genutzte Sportart, sonst die der neuesten Einheit. Der Filter MUST für Wochen, Aerobe Form und Erholung gelten. Für Sportarten mit Leistung SHALL die App für Einheiten mit Ø-Leistung und Ø-Puls den Effizienzfaktor (Leistung ÷ Puls) als Verlauf zeigen und für die häufigste Leistungsstufe ab 3 Einheiten den ersten und letzten Ø-Puls vergleichen. Bei Sportarten ohne Leistung MUST die Karte „Aerobe Form“ fehlen.
+Die Cardio-Statistik SHALL ab zwei Sportarten einen Filter zeigen (Standard: zuletzt genutzte, sonst die der neuesten Einheit); er MUST für Wochen, Aerobe Form und Erholung gelten. Bei Sportarten mit Leistung SHALL sie für Einheiten mit Ø-Leistung und Ø-Puls den Effizienzfaktor (Leistung ÷ Puls) als Verlauf zeigen und für die häufigste Leistungsstufe ab 3 Einheiten den ersten und letzten Ø-Puls vergleichen; sonst MUST die Karte „Aerobe Form“ fehlen.
 
 #### Scenario: Gleiche Leistung, niedrigerer Puls
 - **GIVEN** vier Einheiten mit 148, 152, 150 und 151 W und Ø-Puls 138, 136, 133, 131
