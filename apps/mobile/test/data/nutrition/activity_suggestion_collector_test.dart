@@ -163,6 +163,33 @@ void main() {
     expect(suggestion.avgSteps, 7764);
   });
 
+  test(
+    'überspringt unlesbare Zeilen statt den Vorschlag abzubrechen',
+    () async {
+      for (var day = 1; day <= 14; day++) {
+        await saveCheckIn(day, 8000);
+      }
+      await saveWorkout(10, 60);
+      // Je eine Zeile ohne Datum, ohne Beginn und ohne Sportart.
+      await commit('daily-check-in', _id(nextId++), {'steps': 20000});
+      await commit('workout', _id(nextId++), {'title': 'Ohne Beginn'});
+      final noKind = cardio(12, 30).toJson()..remove('activityType');
+      await commit(
+        cardioSessionAggregateType,
+        noKind['sessionId']! as String,
+        noKind,
+      );
+
+      final suggestion = await repository.readActivitySuggestion(
+        onDate: LocalDay(2026, 11, 29),
+      );
+
+      expect(suggestion.stepDays, 14);
+      expect(suggestion.avgSteps, 8000);
+      expect(suggestion.sessions.single.kind, EnergyActivityKinds.strength);
+    },
+  );
+
   test('ohne lokale Daten gibt es keine Vorschläge', () async {
     final suggestion = await repository.readActivitySuggestion();
 

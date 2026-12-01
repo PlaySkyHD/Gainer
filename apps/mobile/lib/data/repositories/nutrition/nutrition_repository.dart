@@ -312,7 +312,7 @@ class NutritionRepository {
       await store.readAggregates(dailyCheckInAggregateType),
     );
     return ActivitySuggestions.suggest(
-      stepDays: [for (final row in checkIns) _stepDay(_map(row.workingCopy))],
+      stepDays: [for (final row in checkIns) ?_stepDay(row.workingCopy)],
       activities: [
         ...await _recordedActivities(
           _workoutType,
@@ -322,37 +322,47 @@ class NutritionRepository {
         // App-Version noch nicht kennt.
         ...await _recordedActivities(
           cardioSessionAggregateType,
-          (json) => json['activityType'] as String,
+          (json) => json['activityType'] as String?,
         ),
       ],
       onDate: onDate ?? LocalDay.of(clock().toLocal()),
     );
   }
 
-  static ActivityStepDay _stepDay(Map<String, dynamic> checkIn) =>
-      ActivityStepDay(
-        localDate: LocalDay.parse(checkIn['localDate'] as String),
-        steps: checkIn['steps'] as int?,
-      );
+  /// Ein Tag mit Schrittwert; Zeilen ohne lesbares Datum zählen nicht, damit
+  /// eine einzelne kaputte Zeile nicht den ganzen Vorschlag verhindert.
+  static ActivityStepDay? _stepDay(Object? workingCopy) {
+    if (workingCopy is! Map<String, dynamic>) return null;
+    final localDate = workingCopy['localDate'];
+    if (localDate is! String) return null;
+    return ActivityStepDay(
+      localDate: LocalDay.parse(localDate),
+      steps: workingCopy['steps'] as int?,
+    );
+  }
 
   /// Nicht gelöschte Einheiten eines Typs; sie gehören zum lokalen Tag, an dem
-  /// sie begonnen haben.
+  /// sie begonnen haben. Zeilen ohne lesbaren Beginn oder Art zählen nicht.
   Future<List<RecordedActivity>> _recordedActivities(
     String aggregateType,
-    String Function(Map<String, dynamic> json) kindOf,
+    String? Function(Map<String, dynamic> json) kindOf,
   ) async {
     final result = <RecordedActivity>[];
     for (final row in await store.readAggregates(aggregateType)) {
-      final json = _map(row.workingCopy);
-      if (json['deletedAtUtc'] != null) continue;
-      final started = DateTime.parse(json['startedAtUtc'] as String).toUtc();
-      final ended = json['endedAtUtc'] as String?;
+      final json = row.workingCopy;
+      if (json is! Map<String, dynamic> || json['deletedAtUtc'] != null) {
+        continue;
+      }
+      final started = DateTime.tryParse(json['startedAtUtc'] as String? ?? '');
+      final kind = kindOf(json);
+      if (started == null || kind == null) continue;
+      final ended = DateTime.tryParse(json['endedAtUtc'] as String? ?? '');
       result.add(
         RecordedActivity(
-          kind: kindOf(json),
-          startedAtUtc: started,
-          endedAtUtc: ended == null ? null : DateTime.parse(ended).toUtc(),
-          localDate: localDayOfUtc(started),
+          kind: kind,
+          startedAtUtc: started.toUtc(),
+          endedAtUtc: ended?.toUtc(),
+          localDate: localDayOfUtc(started.toUtc()),
         ),
       );
     }
