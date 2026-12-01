@@ -96,7 +96,7 @@ Widget _toolbarIcon({
       child: Icon(
         action.icon,
         size: 22,
-        color: enabled ? colors.primaryText : colors.placeholderText,
+        color: enabled ? colors.primaryText : colors.disabledText,
       ),
     ),
   );

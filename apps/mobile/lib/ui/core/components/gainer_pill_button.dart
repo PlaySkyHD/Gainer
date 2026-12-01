@@ -61,7 +61,7 @@ class GainerPillButton extends StatelessWidget {
         ? foreground
         : filled
         ? colors.secondaryText
-        : colors.placeholderText;
+        : colors.disabledText;
     final disabledFill = filled
         ? background.withValues(alpha: 0.3)
         : variant == GainerPillVariant.plain

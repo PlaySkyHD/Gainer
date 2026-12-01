@@ -133,7 +133,7 @@ class GainerListRow extends StatelessWidget {
 
   /// Rot für Destruktives, blass wenn deaktiviert.
   Color _tinted(GainerColors colors, Color normal) {
-    if (!enabled) return colors.placeholderText;
+    if (!enabled) return colors.disabledText;
     return isDestructive ? colors.destructive : normal;
   }
 
@@ -145,7 +145,7 @@ class GainerListRow extends StatelessWidget {
         icon: icon,
         background: leadingIconBackground,
         color: _tinted(colors, colors.accent),
-        onBackground: enabled ? colors.onAccent : colors.placeholderText,
+        onBackground: enabled ? colors.onAccent : colors.disabledText,
       ),
       const SizedBox(width: GainerSpacing.s),
     ];
@@ -206,7 +206,7 @@ class GainerListRow extends StatelessWidget {
           Icon(
             CupertinoIcons.checkmark_alt,
             size: GainerDesign.glyph(context, 20),
-            color: enabled ? colors.accent : colors.placeholderText,
+            color: enabled ? colors.accent : colors.disabledText,
           ),
         ),
       if (showChevron)

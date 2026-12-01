@@ -117,7 +117,7 @@ Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Knöpfen und Minus/P
 
 ### Requirement: Farbkontrast nach WCAG
 
-Alle Textrollen SHALL auf Seite, Karte und Feld bzw. Knopf in Hell und Dunkel mindestens 4,5:1 erreichen (WCAG 2.2 AA, wie die Human Interface Guidelines); Akzent, Warnung und Rot gelten als Text. Platzhalter mit Hinweisen wie „zuletzt 82,5“ erreichen mindestens 3:1, Balken und Symbole gegenüber ihrer Spur mindestens 3:1.
+Alle Textrollen SHALL auf Seite, Karte und Feld bzw. Knopf in Hell und Dunkel mindestens 4,5:1 erreichen (WCAG 2.2 AA, wie die Human Interface Guidelines); Akzent, Warnung, Rot, Statusfarben und Platzhalter mit Hinweisen wie „zuletzt 82,5“ gelten als Text. Balken und Symbole erreichen gegenüber ihrer Spur mindestens 3:1. Warnung und Rot MUST sich auch im Farbton unterscheiden. Nur Deaktiviertes darf blasser sein.
 
 #### Scenario: Akzenttext im Hellmodus
 - **GIVEN** Hellmodus
@@ -126,7 +126,7 @@ Alle Textrollen SHALL auf Seite, Karte und Feld bzw. Knopf in Hell und Dunkel mi
 
 ### Requirement: Kontrast erhöhen
 
-Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext mindestens 7:1, Platzhalter 4,5:1, Trennlinien 3:1 und Schrift auf gefüllten Knöpfen 7:1.
+Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien und Segment-Auswahl 3:1 und Schrift auf gefüllten Knöpfen 7:1.
 
 #### Scenario: Kontrast erhöhen
 - **GIVEN** „Kontrast erhöhen“ ist in den iOS-Einstellungen an

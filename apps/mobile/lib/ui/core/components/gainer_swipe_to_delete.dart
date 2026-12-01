@@ -70,11 +70,11 @@ class GainerSwipeToDelete extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: GainerSpacing.m),
-        color: colors.destructive,
+        color: colors.destructiveFill,
         child: Text(
           label,
           style: GainerTypography.body.copyWith(
-            color: CupertinoColors.white,
+            color: colors.onDestructiveFill,
             fontWeight: FontWeight.w600,
           ),
         ),

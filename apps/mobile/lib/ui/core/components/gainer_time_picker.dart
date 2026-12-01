@@ -479,7 +479,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
                       style: GainerTypography.body.copyWith(
                         fontWeight: FontWeight.w600,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        color: enabled ? colors.accent : colors.placeholderText,
+                        color: enabled ? colors.accent : colors.disabledText,
                         height: 1.1,
                       ),
                     ),
@@ -487,9 +487,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
                       Text(
                         unit,
                         style: GainerTypography.caption.copyWith(
-                          color: enabled
-                              ? colors.accent
-                              : colors.placeholderText,
+                          color: enabled ? colors.accent : colors.disabledText,
                           height: 1,
                         ),
                       ),
@@ -500,7 +498,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
             null => Icon(
               widget.icon,
               size: glyph,
-              color: enabled ? colors.accent : colors.placeholderText,
+              color: enabled ? colors.accent : colors.disabledText,
             ),
           },
         ),
@@ -555,7 +553,7 @@ class GainerChoiceChip extends StatelessWidget {
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 fontFeatures: const [FontFeature.tabularFigures()],
                 color: !enabled
-                    ? colors.placeholderText
+                    ? colors.disabledText
                     : selected
                     ? colors.onAccent
                     : colors.primaryText,

@@ -88,7 +88,7 @@ class _AccessoryButton extends StatelessWidget {
         child: Icon(
           icon,
           size: 22,
-          color: enabled ? colors.accent : colors.placeholderText,
+          color: enabled ? colors.accent : colors.disabledText,
         ),
       ),
     );

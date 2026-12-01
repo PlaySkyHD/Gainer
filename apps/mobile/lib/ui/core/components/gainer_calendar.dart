@@ -264,7 +264,7 @@ class _GainerCalendarState extends State<GainerCalendar> {
       child: Icon(
         icon,
         size: 20,
-        color: onPressed == null ? colors.placeholderText : colors.accent,
+        color: onPressed == null ? colors.disabledText : colors.accent,
       ),
     ),
   );
@@ -424,19 +424,20 @@ class _DayCellState extends State<_DayCell> {
     final colors = GainerDesign.colorsOf(context);
     final day = widget.day;
     final foreground = !widget.enabled
-        ? colors.placeholderText
+        ? colors.disabledText
         : widget.selected
         ? colors.onAccent
         : widget.today
         ? colors.accent
         : colors.primaryText;
+    // Heute trägt einen Ring statt einer Tönung: Akzentziffer auf getönter
+    // Fläche bliebe hell unter 4,5:1.
     final fill = widget.selected
         ? colors.accent
         : _pressed
         ? colors.highlight
-        : widget.today
-        ? colors.accent.withValues(alpha: 0.14)
         : null;
+    final ring = widget.today && !widget.selected;
     final label =
         '${_weekdayLong[day.weekday - 1]}, ${day.day}. '
         '${gainerMonthNames[day.month - 1]} ${day.year}'
@@ -464,7 +465,13 @@ class _DayCellState extends State<_DayCell> {
             width: 40,
             height: 40,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: fill,
+              shape: BoxShape.circle,
+              border: ring
+                  ? Border.all(color: colors.accent, width: 1.5)
+                  : null,
+            ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -525,7 +532,7 @@ class _ChoiceCell extends StatelessWidget {
               style: GainerTypography.body.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color: !enabled
-                    ? colors.placeholderText
+                    ? colors.disabledText
                     : selected
                     ? colors.onAccent
                     : colors.primaryText,

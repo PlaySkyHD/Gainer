@@ -333,7 +333,7 @@ void main() {
       expect(taps, 0);
       expect(find.byType(GainerPressable), findsNothing);
       final title = tester.widget<Text>(find.text('Jetzt synchronisieren'));
-      expect(title.style?.color, GainerColors.light.placeholderText);
+      expect(title.style?.color, GainerColors.light.disabledText);
       expect(
         tester.getSemantics(find.byType(GainerListRow)),
         matchesSemantics(

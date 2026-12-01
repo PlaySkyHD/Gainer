@@ -57,20 +57,49 @@ void main() {
               reason: '$role auf ${surface.key}',
             );
           }
-          // Platzhalter tragen Hinweise wie „zuletzt 82,5“: mindestens 3:1,
-          // mit „Kontrast erhöhen“ 4,5:1.
+          // Platzhalter tragen Hinweise wie „zuletzt 82,5“ und gelten als
+          // Text (WCAG 1.4.3); mit „Kontrast erhöhen“ mit Reserve.
           expect(
             contrast(c.placeholderText, surface.value),
-            greaterThanOrEqualTo(highContrast ? 4.5 : 3),
+            greaterThanOrEqualTo(highContrast ? 5.5 : 4.5),
           );
+          // Makrofarben stehen als Punkte und Balken auf allen Flächen.
+          for (final macro in [c.protein, c.carbohydrate, c.fat]) {
+            expect(contrast(macro, surface.value), greaterThanOrEqualTo(3));
+          }
         });
       }
 
-      test('Schrift auf Akzent-Flächen', () {
-        expect(contrast(c.onAccent, c.accent), greaterThanOrEqualTo(4.5));
+      test('Schrift auf gefüllten Flächen', () {
+        final filled = highContrast ? 7.0 : 4.5;
+        expect(contrast(c.onAccent, c.accent), greaterThanOrEqualTo(filled));
         expect(
           contrast(c.onAccentFill, c.accentFill),
-          greaterThanOrEqualTo(highContrast ? 7 : 4.5),
+          greaterThanOrEqualTo(filled),
+        );
+        // Wischen zum Löschen: weiße Schrift auf voller roter Fläche.
+        expect(
+          contrast(c.onDestructiveFill, c.destructiveFill),
+          greaterThanOrEqualTo(4.5),
+        );
+        // Anhalten-Knopf des Pausentimers: Symbol auf Warnfläche.
+        expect(contrast(c.onAccent, c.warning), greaterThanOrEqualTo(3));
+      });
+
+      test('Warnung und Rot sind auch farblich klar getrennt', () {
+        final warning = HSVColor.fromColor(c.warning).hue;
+        final red = HSVColor.fromColor(c.destructive).hue;
+        final distance = (warning - red).abs() % 360;
+        expect(
+          distance > 180 ? 360 - distance : distance,
+          greaterThanOrEqualTo(20),
+        );
+      });
+
+      test('Deaktiviertes ist blasser als Hinweise', () {
+        expect(
+          contrast(c.disabledText, c.surface),
+          lessThan(contrast(c.placeholderText, c.surface)),
         );
       });
 
@@ -98,9 +127,49 @@ void main() {
         test('Trennlinien sind mit „Kontrast erhöhen“ deutlich', () {
           expect(contrast(c.separator, c.surface), greaterThanOrEqualTo(3));
         });
+
+        test('Segment-Auswahl hebt sich mit „Kontrast erhöhen“ ab', () {
+          expect(
+            contrast(c.segmentThumb, c.segmentTrack),
+            greaterThanOrEqualTo(3),
+          );
+          expect(
+            contrast(c.primaryText, c.segmentThumb),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrast(c.primaryText, c.segmentTrack),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
       }
     });
   }
+
+  test('Statusfarben erreichen als Text 4,5:1, mit „Kontrast erhöhen“ 7:1', () {
+    for (final (brightness, palette, highContrast) in [
+      (Brightness.light, GainerColors.light, false),
+      (Brightness.light, GainerColors.lightHighContrast, true),
+      (Brightness.dark, GainerColors.dark, false),
+      (Brightness.dark, GainerColors.darkHighContrast, true),
+    ]) {
+      for (final color in [
+        GainerStatusColors.success(brightness, highContrast: highContrast),
+        GainerStatusColors.info(brightness, highContrast: highContrast),
+      ]) {
+        for (final surface in [
+          palette.background,
+          palette.surface,
+          palette.elevatedSurface,
+        ]) {
+          expect(
+            contrast(color, surface),
+            greaterThanOrEqualTo(highContrast ? 7 : 4.5),
+          );
+        }
+      }
+    }
+  });
 
   test('„Kontrast erhöhen“ wählt die kontrastreichen Rollen', () {
     expect(

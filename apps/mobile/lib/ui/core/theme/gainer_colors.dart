@@ -23,6 +23,9 @@ final class GainerColors {
     required this.segmentThumb,
     required this.accentFill,
     required this.onAccentFill,
+    required this.disabledText,
+    required this.destructiveFill,
+    required this.onDestructiveFill,
   });
 
   final Color background;
@@ -62,6 +65,16 @@ final class GainerColors {
   /// Schrift auf [accentFill] (Kontrast mindestens 4,5:1).
   final Color onAccentFill;
 
+  /// Deaktivierte Beschriftungen und Symbole: bewusst blass. WCAG nimmt
+  /// inaktive Bedienelemente vom Kontrast aus; Hinweise gehören in
+  /// [placeholderText], das 4,5:1 erreicht.
+  final Color disabledText;
+
+  /// Volle rote Fläche, etwa beim Wischen zum Löschen, mit
+  /// [onDestructiveFill] als Schrift (mindestens 4,5:1).
+  final Color destructiveFill;
+  final Color onDestructiveFill;
+
   static const dark = GainerColors(
     background: Color(0xFF000000),
     surface: Color(0xFF1C1C1E),
@@ -70,7 +83,7 @@ final class GainerColors {
     highlight: Color(0xFF3A3A3C),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFF757578),
+    placeholderText: Color(0xFF939395),
     accent: Color(0xFF45CFDD),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFA400),
@@ -82,6 +95,9 @@ final class GainerColors {
     segmentThumb: Color(0xFF636366),
     accentFill: Color(0xFF127F8A),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFF636366),
+    destructiveFill: Color(0xFFC4302B),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
@@ -94,7 +110,7 @@ final class GainerColors {
     highlight: Color(0xFF48484A),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFF838388),
+    placeholderText: Color(0xFFA3A3A6),
     accent: Color(0xFF45CFDD),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFA400),
@@ -106,6 +122,9 @@ final class GainerColors {
     segmentThumb: Color(0xFF636366),
     accentFill: Color(0xFF127F8A),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFF6E6E73),
+    destructiveFill: Color(0xFFC4302B),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   static const light = GainerColors(
@@ -116,11 +135,11 @@ final class GainerColors {
     highlight: Color(0xFFD1D1D6),
     primaryText: Color(0xFF1C1C1E),
     secondaryText: Color(0xFF636366),
-    placeholderText: Color(0xFF87878D),
+    placeholderText: Color(0xFF6A6A70),
     accent: Color(0xFF007680),
     onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFFB54800),
-    destructive: Color(0xFFCD2900),
+    warning: Color(0xFF995C00),
+    destructive: Color(0xFFCF1754),
     carbohydrate: Color(0xFF1E8E3E),
     protein: Color(0xFF2A78D6),
     fat: Color(0xFFD23F7A),
@@ -128,6 +147,9 @@ final class GainerColors {
     segmentThumb: Color(0xFFFFFFFF),
     accentFill: Color(0xFF007680),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFFAEAEB2),
+    destructiveFill: Color(0xFFCF1754),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   /// „Kontrast erhöhen“ (iOS-Bedienungshilfen): Fließtext mindestens 7:1,
@@ -140,18 +162,21 @@ final class GainerColors {
     highlight: Color(0xFFC7C7CC),
     primaryText: Color(0xFF1C1C1E),
     secondaryText: Color(0xFF4D4D50),
-    placeholderText: Color(0xFF6A6A70),
+    placeholderText: Color(0xFF5D5D62),
     accent: Color(0xFF00565E),
     onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFF84360D),
-    destructive: Color(0xFF981E00),
+    warning: Color(0xFF704300),
+    destructive: Color(0xFF9A113E),
     carbohydrate: Color(0xFF1E8E3E),
     protein: Color(0xFF2A78D6),
     fat: Color(0xFFD23F7A),
-    segmentTrack: Color(0xFFCBCBD5),
+    segmentTrack: Color(0xFF9393A8),
     segmentThumb: Color(0xFFFFFFFF),
     accentFill: Color(0xFF00565E),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFF8E8E93),
+    destructiveFill: Color(0xFF9A113E),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   static const darkHighContrast = GainerColors(
@@ -162,7 +187,7 @@ final class GainerColors {
     highlight: Color(0xFF3A3A3C),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFCBCBCD),
-    placeholderText: Color(0xFFA3A3A5),
+    placeholderText: Color(0xFFB5B5B8),
     accent: Color(0xFF72DBE5),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFB340),
@@ -170,10 +195,13 @@ final class GainerColors {
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF2C2C2E),
-    segmentThumb: Color(0xFF636366),
+    segmentTrack: Color(0xFF1C1C1E),
+    segmentThumb: Color(0xFF757579),
     accentFill: Color(0xFF0E626B),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFF8E8E93),
+    destructiveFill: Color(0xFFB3261E),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   static const darkElevatedHighContrast = GainerColors(
@@ -184,7 +212,7 @@ final class GainerColors {
     highlight: Color(0xFF48484A),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFCBCBCD),
-    placeholderText: Color(0xFFA3A3A7),
+    placeholderText: Color(0xFFB5B5B8),
     accent: Color(0xFF72DBE5),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFB340),
@@ -192,10 +220,13 @@ final class GainerColors {
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF3A3A3C),
-    segmentThumb: Color(0xFF636366),
+    segmentTrack: Color(0xFF2C2C2E),
+    segmentThumb: Color(0xFF757579),
     accentFill: Color(0xFF0E626B),
     onAccentFill: Color(0xFFFFFFFF),
+    disabledText: Color(0xFF8E8E93),
+    destructiveFill: Color(0xFFB3261E),
+    onDestructiveFill: Color(0xFFFFFFFF),
   );
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.
