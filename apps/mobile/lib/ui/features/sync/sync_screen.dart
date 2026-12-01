@@ -720,7 +720,7 @@ class _SyncScreenState extends State<SyncScreen> {
     if (!mounted || result == null) return;
     await _showNotice(
       'Dein Einmalcode',
-      'Der Code wird nur einmal angezeigt. Bewahre ihn sicher auf und gib ihn ausschließlich auf deinem neuen Gerät ein.\n\n${result.oneTimeCode}',
+      'Er wird nur jetzt angezeigt und steckt im Wechselcode. Tippe danach auf „Wechselcode kopieren“ und füge ihn nur auf deinem neuen Gerät ein.\n\n${result.oneTimeCode}',
     );
   }
 

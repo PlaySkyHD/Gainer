@@ -577,8 +577,8 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                 GainerGroupedSection(
                   header: 'Phasen',
                   footer:
-                      '$summary. Tippe auf eine Phase zum Ändern, halte sie '
-                      'gedrückt zum Verschieben, Duplizieren oder Löschen.',
+                      '$summary. Halte eine Phase gedrückt zum Verschieben '
+                      'oder Löschen.',
                   children: [
                     for (var i = 0; i < _phases.length; i++)
                       GainerPressable(
