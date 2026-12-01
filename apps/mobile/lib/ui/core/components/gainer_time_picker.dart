@@ -17,6 +17,7 @@ class GainerTimeOfDayPicker extends StatefulWidget {
     required this.onChanged,
     this.minuteStep = 1,
     this.suggestion = false,
+    this.onCompleted,
     super.key,
   });
 
@@ -28,6 +29,10 @@ class GainerTimeOfDayPicker extends StatefulWidget {
   /// true: [minuteOfDay] ist nur ein Vorschlag; die Anzeige ist blass und
   /// sagt „Vorschlag“, bis eine Stunde oder Minute gewählt ist.
   final bool suggestion;
+
+  /// Nach der Wahl einer Minute: Stunde und Minute stehen fest, etwa um die
+  /// Auswahl zuzuklappen.
+  final VoidCallback? onCompleted;
 
   @override
   State<GainerTimeOfDayPicker> createState() => _GainerTimeOfDayPickerState();
@@ -65,6 +70,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
               children: [
                 GainerStepperButton(
                   icon: CupertinoIcons.minus,
+                  text: '−${widget.minuteStep}',
                   semanticLabel: '${widget.minuteStep} Minuten früher',
                   onStep: () => _shift(-widget.minuteStep),
                 ),
@@ -97,6 +103,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
                 const SizedBox(width: GainerSpacing.s),
                 GainerStepperButton(
                   icon: CupertinoIcons.plus,
+                  text: '+${widget.minuteStep}',
                   semanticLabel: '${widget.minuteStep} Minuten später',
                   onStep: () => _shift(widget.minuteStep),
                 ),
@@ -107,7 +114,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
             Padding(
               padding: const EdgeInsets.only(top: GainerSpacing.xxs),
               child: Text(
-                'Vorschlag · tippe eine Stunde',
+                'Vorschlag – wähle eine Stunde',
                 textAlign: TextAlign.center,
                 style: GainerTypography.label.copyWith(
                   color: colors.secondaryText,
@@ -144,7 +151,10 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
               label: (i) => _two(i * 5),
               selected: (i) => i * 5 == _minute,
               keyPrefix: 'gainer-time-minute',
-              onTap: (i) => _set(_hour, i * 5),
+              onTap: (i) {
+                _set(_hour, i * 5);
+                widget.onCompleted?.call();
+              },
             ),
         ],
       ),
@@ -367,12 +377,16 @@ class GainerStepperButton extends StatefulWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onStep,
+    this.text,
     super.key,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onStep;
+
+  /// Statt des Symbols ein kurzer Text wie „−5“, der die Schrittweite zeigt.
+  final String? text;
 
   @override
   State<GainerStepperButton> createState() => _GainerStepperButtonState();
@@ -432,11 +446,25 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
             color: _pressed ? colors.highlight : colors.elevatedSurface,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            widget.icon,
-            size: 22,
-            color: enabled ? colors.accent : colors.placeholderText,
-          ),
+          alignment: Alignment.center,
+          child: switch (widget.text) {
+            final text? => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                text,
+                style: GainerTypography.body.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: enabled ? colors.accent : colors.placeholderText,
+                ),
+              ),
+            ),
+            null => Icon(
+              widget.icon,
+              size: 22,
+              color: enabled ? colors.accent : colors.placeholderText,
+            ),
+          },
         ),
       ),
     );

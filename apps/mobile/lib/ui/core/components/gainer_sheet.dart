@@ -168,10 +168,11 @@ class GainerSheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Padding(
+      // Knöpfe stehen auf demselben 16-pt-Rand wie der Inhalt darunter.
       padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.xs,
+        GainerSpacing.m,
         GainerSpacing.xxs,
-        GainerSpacing.xs,
+        GainerSpacing.m,
         GainerSpacing.xxs,
       ),
       // Wie eine Navigationsleiste wächst der Kopf nur begrenzt mit der

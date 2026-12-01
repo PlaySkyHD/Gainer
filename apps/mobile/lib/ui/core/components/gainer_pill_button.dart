@@ -38,16 +38,24 @@ class GainerPillButton extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null && !isLoading;
     final (background, foreground) = switch (variant) {
-      GainerPillVariant.filled => (colors.accent, colors.onAccent),
+      GainerPillVariant.filled => (colors.accentFill, colors.onAccent),
       GainerPillVariant.tonal => (colors.elevatedSurface, colors.accent),
       GainerPillVariant.destructive => (
         colors.elevatedSurface,
         colors.destructive,
       ),
     };
+    // Deaktiviert bleibt ein Hauptknopf als blasse Akzentfläche erkennbar,
+    // statt wie ein grauer, aktiver Knopf zu wirken.
+    final filled = variant == GainerPillVariant.filled;
     final contentColor = enabled || isLoading
         ? foreground
+        : filled
+        ? foreground.withValues(alpha: 0.75)
         : colors.placeholderText;
+    final disabledFill = filled
+        ? background.withValues(alpha: 0.35)
+        : colors.elevatedSurface;
     if (GainerHeaderActionScope.of(context)) {
       return _headerAction(
         colors,
@@ -55,6 +63,7 @@ class GainerPillButton extends StatelessWidget {
         background: background,
         foreground: foreground,
         contentColor: contentColor,
+        disabledFill: disabledFill,
       );
     }
     final content = Row(
@@ -86,10 +95,8 @@ class GainerPillButton extends StatelessWidget {
         padding: EdgeInsets.symmetric(
           horizontal: compact ? GainerSpacing.s : GainerSpacing.l,
         ),
-        color: enabled || isLoading ? background : colors.elevatedSurface,
-        disabledColor: enabled || isLoading
-            ? background
-            : colors.elevatedSurface,
+        color: enabled || isLoading ? background : disabledFill,
+        disabledColor: enabled || isLoading ? background : disabledFill,
         borderRadius: GainerRadii.pill,
         onPressed: enabled ? onPressed : null,
         child: Stack(
@@ -116,8 +123,9 @@ class GainerPillButton extends StatelessWidget {
     required Color background,
     required Color foreground,
     required Color contentColor,
+    required Color disabledFill,
   }) {
-    final fill = enabled || isLoading ? background : colors.elevatedSurface;
+    final fill = enabled || isLoading ? background : disabledFill;
     return Semantics(
       button: true,
       enabled: enabled,

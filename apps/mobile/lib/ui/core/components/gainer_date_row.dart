@@ -329,8 +329,11 @@ class _GainerDateRowState extends State<GainerDateRow> {
           expanded: enabled ? open : null,
           child: GainerListRow(
             title: widget.title,
+            // Offen ohne Wert zeigt die Zeile den Vorschlag als solchen.
             value: switch (widget.value) {
               final value? => widget.format(value),
+              null when open && widget.mode == GainerDateMode.time =>
+                'Vorschlag ${widget.format(_base)}',
               null => widget.placeholder,
             },
             valueColor: open ? colors.accent : null,
@@ -371,6 +374,10 @@ class _GainerDateRowState extends State<GainerDateRow> {
       minuteOfDay: _minuteOfDay(_base),
       minuteStep: widget.minuteStep,
       suggestion: widget.value == null,
+      onCompleted: () {
+        if (mounted && _open) setState(() => _open = false);
+        if (_current == this) _current = null;
+      },
       onChanged: (minutes) => widget.onChanged?.call(_atMinute(_base, minutes)),
     );
     if (widget.mode == GainerDateMode.time) return time;

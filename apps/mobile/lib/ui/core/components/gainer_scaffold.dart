@@ -12,6 +12,7 @@ class GainerScaffold extends StatefulWidget {
     this.leading,
     this.trailing = const [],
     this.onRefresh,
+    this.collapsedTitle = true,
     super.key,
   });
 
@@ -26,6 +27,10 @@ class GainerScaffold extends StatefulWidget {
 
   /// Aktiviert Ziehen zum Aktualisieren am Listenanfang.
   final Future<void> Function()? onRefresh;
+
+  /// false: Eingeklappt steht kein Titel neben einer breiten linken Aktion
+  /// (etwa der Tages-Pille), statt wie ein Brotkrumen daneben zu rutschen.
+  final bool collapsedTitle;
 
   @override
   State<GainerScaffold> createState() => _GainerScaffoldState();
@@ -82,6 +87,7 @@ class _GainerScaffoldState extends State<GainerScaffold> {
                 child: Text(title, maxLines: 1),
               ),
               automaticallyImplyLeading: false,
+              middle: widget.collapsedTitle ? null : const SizedBox.shrink(),
               leading: back == null
                   ? null
                   : GainerToolbarLeadingSlot(link: _toolbarLink, child: back),

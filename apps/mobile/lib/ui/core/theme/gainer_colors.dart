@@ -21,6 +21,7 @@ final class GainerColors {
     required this.fat,
     required this.segmentTrack,
     required this.segmentThumb,
+    required this.accentFill,
   });
 
   final Color background;
@@ -49,6 +50,10 @@ final class GainerColors {
   final Color segmentTrack;
   final Color segmentThumb;
 
+  /// Fläche gefüllter Hauptknöpfe; dunkel etwas ruhiger als [accent], damit
+  /// große Knöpfe nicht lauter sind als der Inhalt.
+  final Color accentFill;
+
   static const dark = GainerColors(
     background: Color(0xFF000000),
     surface: Color(0xFF1C1C1E),
@@ -67,6 +72,7 @@ final class GainerColors {
     fat: Color(0xFFFF6FA3),
     segmentTrack: Color(0xFF2C2C2E),
     segmentThumb: Color(0xFF636366),
+    accentFill: Color(0xFF2DB5C3),
   );
 
   /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
@@ -89,6 +95,7 @@ final class GainerColors {
     fat: Color(0xFFFF6FA3),
     segmentTrack: Color(0xFF3A3A3C),
     segmentThumb: Color(0xFF636366),
+    accentFill: Color(0xFF2DB5C3),
   );
 
   static const light = GainerColors(
@@ -109,6 +116,7 @@ final class GainerColors {
     fat: Color(0xFFD23F7A),
     segmentTrack: Color(0xFFE3E3E8),
     segmentThumb: Color(0xFFFFFFFF),
+    accentFill: Color(0xFF00808B),
   );
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.

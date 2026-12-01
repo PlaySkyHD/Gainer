@@ -31,8 +31,9 @@ class GainerFloatingTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // Wie die iOS-Tableiste wachsen die Beschriftungen nicht mit.
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.2,
+      maxScaleFactor: 1.0,
       child: Container(
         height: 64,
         padding: const EdgeInsets.all(GainerSpacing.xs - 2),
