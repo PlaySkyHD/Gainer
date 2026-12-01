@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
+import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -159,6 +160,99 @@ void main() {
       expect(state.missingRequired, isEmpty);
       expect(state.promptDue, isFalse);
       expect(state.migrated, isFalse);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('stoppt der Push und scheitert der Pull danach still, bleibt der '
+      'Profilstand unbestätigt (#424)', () async {
+    const unavailable = ApiException(
+      statusCode: 503,
+      code: 'unavailable',
+      message: 'unavailable',
+    );
+    // Schon der Login-Sync zieht nie vollständig.
+    final apiFactory = _FakeApiFactory()
+      ..pushError = const ApiException(
+        statusCode: 409,
+        code: 'inactive_client',
+        message: 'inactive',
+      )
+      ..pullError = unavailable;
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      // Eine lokale Profiländerung, die dieses Gerät senden will.
+      await scope.personalData.save(const UserProfile(heightCm: 180), {
+        UserProfileField.heightCm,
+      });
+
+      final report = await scope.synchronize(takeOverWriting: true);
+
+      expect(report.state, SyncRunState.inactiveClient);
+      expect(report.pullCompleted, isFalse);
+      final state = scope.personalData.state.value;
+      expect(state.serverKnown, isFalse);
+      expect(state.missingRequired, isEmpty);
+      expect(state.promptDue, isFalse);
+      expect(state.migrated, isFalse);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('nach „Sync & Gerät“ liest die App das Profil neu (#424)', () async {
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: {},
+      apiFactory: _FakeApiFactory(),
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      await scope.personalData.ready;
+      // Den Sync des Logins abwarten, damit nur refreshSyncStatus neu liest.
+      await scope.synchronize();
+      // Wie ein Pull, den „Sync & Gerät“ am Konto vorbei anwendet.
+      final database = scope.database;
+      await database
+          .into(database.localResources)
+          .insertOnConflictUpdate(
+            LocalResourcesCompanion.insert(
+              aggregateType: userProfileAggregateType,
+              aggregateId: userProfileId(_accountA),
+              envelopeJson: LocalAggregateEnvelope<Object?>(
+                aggregateId: userProfileId(_accountA),
+                serverSnapshot: const {'heightCm': 180.0},
+                workingCopy: const {'heightCm': 180.0},
+                serverVersion: 1,
+                optimisticVersion: 1,
+                syncState: LocalSyncState.clean,
+              ).encode(),
+              updatedAtEpochMs: 0,
+            ),
+          );
+      expect(scope.personalData.state.value.values.heightCm, isNull);
+
+      await scope.refreshSyncStatus();
+
+      final state = scope.personalData.state.value;
+      expect(state.values.heightCm, 180);
+      expect(state.serverKnown, isTrue);
+      expect(state.missingRequired, [
+        UserProfileField.birthDate,
+        UserProfileField.sex,
+      ]);
     } finally {
       await controller.logout();
       controller.dispose();
@@ -762,6 +856,9 @@ class _FakeApiFactory {
 
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
+
+  /// Thrown by `pushMutation` when set; without it no test pushes.
+  Object? pushError;
   final Map<String, ApiSession> sessions = {
     _accountA: const ApiSession(
       userId: _accountA,
@@ -863,6 +960,13 @@ class _FakeApiClient extends ApiClient {
     final error? => throw error,
     null => _emptyPull(after, protocolVersion),
   };
+
+  @override
+  Future<SyncMutationResponse> pushMutation({
+    required String mutationId,
+    required SyncMutationRequest mutation,
+    required String expectedAccountId,
+  }) async => throw factory.pushError ?? StateError('No push expected.');
 
   SyncPullResponse _emptyPull(int after, int? protocolVersion) =>
       SyncPullResponse(
