@@ -1,3 +1,4 @@
+import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
@@ -60,22 +61,16 @@ Future<void> seedRichScreenshotData({
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
 
-  // Gewicht: von 84,6 kg langsam auf den heutigen Wert 82,4 kg.
-  for (var daysAgo = 27; daysAgo >= 1; daysAgo--) {
+  // Gewicht: von 84,6 kg langsam auf den heutigen Wert 82,4 kg. Kalorien
+  // stehen heute im Ernährungstagebuch, nicht mehr im Check-in.
+  for (var daysAgo = 27; daysAgo >= 0; daysAgo--) {
     final day = today.subtract(Duration(days: daysAgo));
-    final wobble = (daysAgo % 3 == 0 ? 0.3 : (daysAgo % 4 == 0 ? -0.2 : 0));
     await body.saveCheckIn(
       DailyCheckInInput(
         localDate: _date(day),
-        weightKg: double.parse(
-          (82.4 + daysAgo * 0.08 + wobble).toStringAsFixed(1),
-        ),
-        caloriesKcal: 2050 + (daysAgo * 37 % 300).toDouble(),
-        proteinGrams: 140 + (daysAgo * 7 % 30).toDouble(),
-        carbohydrateGrams: 210 + (daysAgo * 11 % 40).toDouble(),
-        fatGrams: 60 + (daysAgo * 5 % 15).toDouble(),
-        steps: 6200 + daysAgo * 173 % 5000,
-        sleepMinutes: 400 + daysAgo * 13 % 80,
+        weightKg: _weightDaysAgo(daysAgo),
+        steps: daysAgo == 0 ? 8460 : 6200 + daysAgo * 173 % 5000,
+        sleepMinutes: daysAgo == 0 ? 438 : 400 + daysAgo * 13 % 80,
       ),
     );
   }
@@ -337,6 +332,23 @@ Future<void> seedRichScreenshotData({
 }
 
 const _bls = NutritionSource(provider: 'BLS 4.0', basisGrams: 100);
+
+double _weightDaysAgo(int daysAgo) {
+  final wobble = daysAgo % 3 == 0 ? 0.3 : (daysAgo % 4 == 0 ? -0.2 : 0.0);
+  return double.parse(
+    (82.4 + daysAgo * 0.08 + (daysAgo == 0 ? 0 : wobble)).toStringAsFixed(1),
+  );
+}
+
+/// Gewichtsverlauf des Dashboards passend zu den Check-ins: alle drei Tage
+/// ein Punkt bis heute.
+List<ApiWeightPoint> richScreenshotWeightSeries(DateTime today) => [
+  for (var daysAgo = 27; daysAgo >= 0; daysAgo -= 3)
+    ApiWeightPoint(
+      date: _date(today.subtract(Duration(days: daysAgo))),
+      weightKg: _weightDaysAgo(daysAgo),
+    ),
+];
 
 double _weightFor(String exerciseId) => switch (exerciseId) {
   _squat => 90,

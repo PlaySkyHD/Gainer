@@ -81,10 +81,13 @@ class _GainerScaffoldState extends State<GainerScaffold> {
               backgroundColor: colors.background,
               // Bei sehr großer Schrift passt sich der Titel der Breite an,
               // statt abgeschnitten zu werden.
-              largeTitle: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(title, maxLines: 1),
+              largeTitle: Padding(
+                padding: const EdgeInsetsDirectional.only(end: GainerSpacing.m),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(title, maxLines: 1),
+                ),
               ),
               automaticallyImplyLeading: false,
               middle: widget.collapsedTitle ? null : const SizedBox.shrink(),

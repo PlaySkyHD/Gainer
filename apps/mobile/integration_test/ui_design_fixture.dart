@@ -61,7 +61,7 @@ Future<UiDesignFixture> createUiDesignFixture({
 }) async {
   final database = LocalDatabase(NativeDatabase.memory());
   final store = LocalSyncStore(database: database, accountId: _accountId);
-  final api = _FixtureApi();
+  final api = _FixtureApi(rich: richData);
   final native = _FixtureNativeFeatures();
   final session = const ApiSession(
     userId: _accountId,
@@ -82,10 +82,12 @@ Future<UiDesignFixture> createUiDesignFixture({
     DailyCheckInInput(
       localDate: _date(DateTime.now()),
       weightKg: 82.4,
-      caloriesKcal: 2130,
-      proteinGrams: 148,
-      carbohydrateGrams: 220,
-      fatGrams: 66,
+      // Altwerte früherer Check-ins; mit richData kommen Kalorien aus dem
+      // Ernährungstagebuch.
+      caloriesKcal: richData ? null : 2130,
+      proteinGrams: richData ? null : 148,
+      carbohydrateGrams: richData ? null : 220,
+      fatGrams: richData ? null : 66,
       steps: 8460,
       sleepMinutes: 438,
     ),
@@ -340,16 +342,25 @@ class UiDesignFixture {
   }
 }
 
+DateTime _today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
 class _FixtureApi extends ApiClient {
-  _FixtureApi()
+  _FixtureApi({this.rich = false})
     : super(
         configuration: ApiConfiguration(
           apiOrigin: Uri.parse('https://api.gainer.example'),
         ),
       );
+
+  /// Mit richData endet der Gewichtsverlauf heute, passend zu den Check-ins
+  /// aus `seedRichScreenshotData`.
+  final bool rich;
 
   @override
   Future<ApiStravaStatus> getStravaStatus() async => const ApiStravaStatus(
@@ -367,14 +378,18 @@ class _FixtureApi extends ApiClient {
     DateTime? through,
   }) async => ApiDashboardInsights(
     asOfRevision: 1,
-    from: '2026-09-15',
-    through: '2026-10-14',
-    weightSeries: const [
-      ApiWeightPoint(date: '2026-10-01', weightKg: 83.4),
-      ApiWeightPoint(date: '2026-10-06', weightKg: 82.9),
-      ApiWeightPoint(date: '2026-10-10', weightKg: 82.7),
-      ApiWeightPoint(date: '2026-10-14', weightKg: 82.4),
-    ],
+    from: rich
+        ? _date(_today().subtract(const Duration(days: 29)))
+        : '2026-09-15',
+    through: rich ? _date(_today()) : '2026-10-14',
+    weightSeries: rich
+        ? richScreenshotWeightSeries(_today())
+        : const [
+            ApiWeightPoint(date: '2026-10-01', weightKg: 83.4),
+            ApiWeightPoint(date: '2026-10-06', weightKg: 82.9),
+            ApiWeightPoint(date: '2026-10-10', weightKg: 82.7),
+            ApiWeightPoint(date: '2026-10-14', weightKg: 82.4),
+          ],
     sevenDayWeight: const ApiWeightInsights(
       unit: 'kg',
       expectedDays: 7,
