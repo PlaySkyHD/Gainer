@@ -24,3 +24,13 @@ Branch `feat/coach-calculator-health`. Eine Zeile je Punkt des Auftrags; Befunde
 - Punkt 8: Strava ist nur Export (Gainer → Strava). HealthKit-Workouts werden nur geschrieben (Export), nie gelesen. Kein Observer-/Anchored-Query, keine Background Delivery.
 - Kein Code unterscheidet „schlanke“ Nutzer; die Spanne 0,5–0,7 % steht nur im Skill `nutrition-energy-macros`.
 - Parallele Körperzusammensetzung: PR #457 (`feat/issue-409-body-composition`, offen) und der Thread „Import Body Composition from HealthKit“ (Branch `feat/import-health-body-composition`, uncommittet). Beide nicht gemergt.
+
+## Neu gefunden
+
+- [x] Spec `body-tracking` verlangt Health-Berechtigungen nur nach Nutzeraktion: Automatische Läufe fragen nie, die Freigabe kommt aus „Mehr → Apple Health → Zugriff erlauben und übernehmen“.
+- [x] App-Ansicht der Herleitung kannte `previousTarget` und das eigene Tempo nicht (Analyzer-Fehler, fehlende Tempo-Zeile).
+- [ ] Offen: Der Rechner in der App bietet nur langsam/moderat/schnell; eine Neuberechnung eines Ziels mit eigenem Tempo in der App fällt auf „moderat“ zurück (neue UI außerhalb des Auftrags).
+- [ ] Offen: Kein HealthKit-Background-Delivery (Entitlement/Signing); Workouts kommen beim nächsten Öffnen der App.
+- [ ] Offen: Gelöschte importierte Workouts können nach einer Neuinstallation innerhalb von 35 Tagen erneut importiert werden (Sperre liegt auf dem Gerät).
+- [ ] Offen nach Merge von #457: Körperfett aus dem neuesten Check-in als Vorgabe im Rechner (Herkunft `checkIn`), Konflikte in `GainerBodyTools.cs` (`CheckInResult`), `Info.plist` (Health-Text), Migration auf gleichem Elternteil.
+- [ ] Offen: Vorschlag zur Nutzung der aktiven Energie im Rechner (Rückfrage beim Nutzer).
