@@ -465,6 +465,18 @@ class _FixtureNativeFeatures
       PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
+  Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
+  Future<List<BodyCompositionSample>> readLeanBodyMassSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
   Future<List<BodyMassSample>> readBodyMassSamples({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -474,12 +486,6 @@ class _FixtureNativeFeatures
   Future<PlatformAuthorizationRequestResult>
   requestCheckInAuthorization() async =>
       PlatformAuthorizationRequestResult.requestCompleted;
-
-  @override
-  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
-    required DateTime fromUtc,
-    required DateTime toUtc,
-  }) async => const [];
 
   @override
   Future<int?> readStepCount({
@@ -495,6 +501,20 @@ class _FixtureNativeFeatures
 
   @override
   Future<HealthWriteStatus> writeBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => HealthWriteStatus.notAuthorized;
+
+  @override
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => HealthWriteStatus.notAuthorized;
+
+  @override
+  Future<HealthWriteStatus> writeLeanBodyMass({
     required double kilograms,
     required DateTime measuredAtUtc,
     required String syncIdentifier,

@@ -2,7 +2,7 @@ import '../../../domain/models/training/training_schedule.dart';
 import '../body/body_repository.dart';
 import 'check_in_health_coordinator.dart';
 
-/// Übernimmt Körperfett und Magermasse aus Apple Health (z. B. von einer
+/// Übernimmt Körperfett und fettfreie Masse aus Apple Health (z. B. von einer
 /// Körperfettwaage) in die Check-ins, ohne dass der Nutzer etwas tun muss.
 ///
 /// Läuft wie der Schritte-Abgleich beim Öffnen der App, beim Zurückkehren und
@@ -11,6 +11,11 @@ import 'check_in_health_coordinator.dart';
 /// jüngste Messung, wie beim Gewicht. Werte landen nur in vorhandenen
 /// Check-ins; für einen Tag ohne Check-in übernimmt sie das Speichern des
 /// Check-ins ([syncDay]) oder ein späterer Abgleich.
+///
+/// Gespeicherte Werte haben Vorrang wie im Formular: Ein leeres Feld wird
+/// gefüllt, ein gespeicherter Wert nur ersetzt, wenn er selbst eine Messung
+/// des Tages aus Apple Health ist (eine neuere Messung gewinnt). Eine Eingabe,
+/// die nicht in Apple Health steht, bleibt.
 class HealthBodyCompositionSync {
   HealthBodyCompositionSync({
     required this.health,
@@ -57,18 +62,23 @@ class HealthBodyCompositionSync {
       for (final item in snapshot.checkIns) {
         final values = measured[item.value.localDate];
         if (values == null) continue;
-        // Schon gespeichert: ohne Schreibversuch weiter. Sonst stünde jeder
-        // Tag des Fensters bei jedem Laden in der Check-in-Warteschlange.
-        final fat = values.bodyFatPercent ?? item.value.bodyFatPercent;
-        final lean = values.leanBodyMassKg ?? item.value.leanBodyMassKg;
-        if (fat == item.value.bodyFatPercent &&
-            lean == item.value.leanBodyMassKg) {
-          continue;
-        }
+        final fat = _replacement(
+          values.bodyFatPercent,
+          values.bodyFatValues,
+          item.value.bodyFatPercent,
+        );
+        final lean = _replacement(
+          values.leanBodyMassKg,
+          values.leanBodyMassValues,
+          item.value.leanBodyMassKg,
+        );
+        // Nichts zu tun: ohne Schreibversuch weiter. Sonst stünde jeder Tag
+        // des Fensters bei jedem Laden in der Check-in-Warteschlange.
+        if (fat == null && lean == null) continue;
         final updated = await body.updateBodyComposition(
           localDate: item.value.localDate,
-          bodyFatPercent: values.bodyFatPercent,
-          leanBodyMassKg: values.leanBodyMassKg,
+          bodyFatPercent: fat,
+          leanBodyMassKg: lean,
         );
         if (updated) changed++;
       }
@@ -77,5 +87,18 @@ class HealthBodyCompositionSync {
       // trotzdem. Der nächste Abgleich versucht es erneut.
     }
     return changed;
+  }
+
+  /// Der Wert, der [stored] ersetzen soll, oder null, wenn alles bleibt.
+  static double? _replacement(
+    double? latest,
+    Set<double> measured,
+    double? stored,
+  ) {
+    if (latest == null) return null;
+    if (stored == null) return latest;
+    final rounded = (stored * 100).roundToDouble() / 100;
+    if (rounded == latest) return null;
+    return measured.contains(rounded) ? latest : null;
   }
 }

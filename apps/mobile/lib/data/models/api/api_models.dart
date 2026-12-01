@@ -445,7 +445,7 @@ class ApiDashboardInsights {
   final ApiActiveGoalInsight? activeGoal;
   final ApiWeightPoint? latestWeight;
 
-  /// Körperfett und Magermasse im Zeitraum; null ohne Messung (auch bei
+  /// Körperfett und fettfreie Masse im Zeitraum; null ohne Messung (auch bei
   /// Servern, die das Feld noch nicht kennen).
   final ApiBodyCompositionInsights? bodyComposition;
 

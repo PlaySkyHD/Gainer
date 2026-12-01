@@ -18,18 +18,40 @@ String formatBodyWeightTrend(double kgPerWeek, WeightUnit unit) {
 BodyWeightUnit bodyWeightUnitOf(WeightUnit unit) =>
     unit == WeightUnit.kg ? BodyWeightUnit.kilograms : BodyWeightUnit.pounds;
 
-/// Körperfett, z. B. „23 %“ oder „23,4 %“.
+/// Körperfett in Prozent, z. B. „15,2 %“.
 String formatBodyFatPercent(double percent) =>
     '${formatGermanNumber(percent)} %';
 
-/// Kurzform der Körperzusammensetzung eines Check-ins für Verlaufszeilen,
-/// z. B. „Körperfett 23 % · Magermasse 62,8 kg“; null ohne Messung.
-String? bodyCompositionSummary(DailyCheckIn checkIn, WeightUnit unit) {
-  final parts = [
-    if (checkIn.bodyFatPercent case final fat?)
-      'Körperfett ${formatBodyFatPercent(fat)}',
-    if (checkIn.leanBodyMassKg case final lean?)
-      'Magermasse ${formatBodyWeight(lean, unit)}',
+/// Körperzusammensetzung eines Check-ins als Beschriftung und Wert. Fehlt
+/// einer der beiden Werte, steht der andere aus Gewicht berechnet da, mit dem
+/// Zusatz „berechnet“. Berechnete Werte werden nie gespeichert.
+List<({String label, String value})> bodyCompositionLines(
+  DailyCheckIn checkIn,
+  WeightUnit unit,
+) {
+  final fat = checkIn.bodyFatPercent;
+  final lean = checkIn.leanBodyMassKg;
+  final weight = checkIn.weightKg;
+  final derivedFat = fat == null && lean != null && weight > 0
+      ? bodyFatFromLeanBodyMass(weight, lean)
+      : null;
+  final derivedLean = lean == null && fat != null
+      ? leanBodyMassFromBodyFat(weight, fat)
+      : null;
+  return [
+    if (fat != null)
+      (label: 'Körperfett', value: formatBodyFatPercent(fat))
+    else if (derivedFat != null)
+      (
+        label: 'Körperfett',
+        value: '${formatBodyFatPercent(derivedFat)} (berechnet)',
+      ),
+    if (lean != null)
+      (label: 'Fettfreie Masse', value: formatBodyWeight(lean, unit))
+    else if (derivedLean != null)
+      (
+        label: 'Fettfreie Masse',
+        value: '${formatBodyWeight(derivedLean, unit)} (berechnet)',
+      ),
   ];
-  return parts.isEmpty ? null : parts.join(' · ');
 }

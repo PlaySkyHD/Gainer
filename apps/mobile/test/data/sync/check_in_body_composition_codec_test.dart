@@ -29,7 +29,7 @@ Map<String, Object?> _values(Map<String, dynamic> body) {
 }
 
 void main() {
-  test('Körperfett und Magermasse überstehen Pull, Modell und Push', () {
+  test('Körperfett und fettfreie Masse überstehen Pull, Modell und Push', () {
     final snapshot =
         SyncPayloadCodec.normalizeSnapshot('DailyCheckIn', {
               'checkInId': _id,

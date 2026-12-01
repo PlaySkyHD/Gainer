@@ -18,6 +18,7 @@ class GainerTextFieldRow extends StatelessWidget {
     this.textAlign = TextAlign.right,
     this.fieldKey,
     this.maxLines = 1,
+    this.minLines = 1,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class GainerTextFieldRow extends StatelessWidget {
   /// z. B. für diktierte Beschreibungen.
   final int maxLines;
 
+  /// Mindestzahl sichtbarer Zeilen eines mehrzeiligen Felds.
+  final int minLines;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -55,7 +59,7 @@ class GainerTextFieldRow extends StatelessWidget {
       placeholder: placeholder,
       keyboardType:
           keyboardType ?? (maxLines > 1 ? TextInputType.multiline : null),
-      minLines: 1,
+      minLines: minLines,
       maxLines: maxLines,
       inputFormatters: inputFormatters,
       onChanged: onChanged,

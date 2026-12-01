@@ -137,13 +137,15 @@ public sealed class GainerNutritionLibraryWriteTools(
     [Description("Creates a saved meal or changes one (savedMealId from list_saved_meals). Components come either from " +
         "a logged meal (fromDate with fromMeal) or as a list; each listed component has exactly one source like " +
         "log_food (barcode, recentEntryId, or name with kcalPer100g) and grams or pieces. Name, description and " +
-        "standard portion (0.01 to 100, default 1) are optional when changing." + ConfirmHint)]
+        "standard portion (0.01 to 100, default 1) and preparationNotes (multi-line, at most 4000 characters, empty " +
+        "clears it) are optional when changing; omitted values stay as they are." + ConfirmHint)]
     public async Task<WriteResult<SavedMealResult>> SaveSavedMeal(
         RequestContext<CallToolRequestParams> request,
         [Description("Name; required for a new meal.")] string? name = null,
         [Description("Description.")] string? description = null,
         [Description("Standard portion when logging, 0.01 to 100.")] decimal? standardPortion = null,
         [Description("Components with their source and amount.")] IReadOnlyList<SavedMealComponentInput>? components = null,
+        [Description("Preparation notes, e.g. oven temperature and time; multi-line, at most 4000 characters; empty clears them.")] string? preparationNotes = null,
         [Description("Local day of a logged meal to take the components from (YYYY-MM-DD).")] DateOnly? fromDate = null,
         [Description("Meal of fromDate: Breakfast, Lunch, Dinner or Snacks.")] MealType? fromMeal = null,
         [Description("ID of an existing saved meal to change.")] Guid? savedMealId = null,
@@ -162,10 +164,10 @@ public sealed class GainerNutritionLibraryWriteTools(
         string finalName = string.IsNullOrWhiteSpace(name) ? existing!.Name : name.Trim();
         if (existing is not null)
         {
-            string question = $"Gericht „{existing.Name}“ ändern" +
-                (items is null ? string.Empty : $" ({items.Count} Komponenten ersetzen)") + "?";
+            string question = SavedMealQuestion(existing.Name, items?.Count, preparationNotes is not null);
             string operation = string.Join('|', existing.ReusableMealId, existing.Version, finalName, description,
                 standardPortion?.ToString(CultureInfo.InvariantCulture),
+                preparationNotes,
                 items is null ? string.Empty : string.Join(';', items.Select(Describe)));
             if (confirmations.Check<SavedMealResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
             {
@@ -184,12 +186,18 @@ public sealed class GainerNutritionLibraryWriteTools(
                 finalName,
                 description ?? existing?.Description,
                 standardPortion ?? existing?.StandardPortion ?? 1m,
-                drafts);
+                drafts,
+                preparationNotes ?? existing?.PreparationNotes);
             ReusableMealSnapshot saved = await session.SaveReusableMealAsync(
                 existing?.ReusableMealId ?? Guid.NewGuid(), existing?.Version ?? 0, meal, token);
             return new WriteResult<SavedMealResult>(WriteStatus.Done, $"Gericht „{saved.Name}“ gespeichert.", Result: Meal(saved));
         }, cancellationToken));
     }
+
+    private static string SavedMealQuestion(string name, int? replacedComponents, bool changesNotes) =>
+        $"Gericht „{name}“ ändern" +
+        (replacedComponents is { } count ? $" ({count} Komponenten ersetzen)" : string.Empty) +
+        (changesNotes ? " (Zubereitung ändern)" : string.Empty) + "?";
 
     [McpServerTool(Name = "archive_saved_meal", Title = "Gericht archivieren", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
@@ -469,7 +477,8 @@ public sealed class GainerNutritionLibraryWriteTools(
         meal.Status == ReusableMealStatus.Archived,
         meal.Components.OrderBy(component => component.Position)
             .Select(component => new SavedMealComponentResult(component.Name, component.Brand, component.AmountGrams, component.Totals))
-            .ToList());
+            .ToList(),
+        meal.PreparationNotes);
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
 }

@@ -4,7 +4,6 @@ import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
-import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 
@@ -32,18 +31,8 @@ void main() {
     );
     platform = FakeHealthPlatform()
       ..bodyComposition = [
-        BodyCompositionSample(
-          metric: BodyCompositionMetric.bodyFatPercent,
-          measuredAtUtc: DateTime(2026, 12, 1, 11, 6).toUtc(),
-          value: 23,
-          sourceName: 'RENPHO Health',
-        ),
-        BodyCompositionSample(
-          metric: BodyCompositionMetric.leanBodyMassKg,
-          measuredAtUtc: DateTime(2026, 12, 1, 11, 6).toUtc(),
-          value: 62.79,
-          sourceName: 'RENPHO Health',
-        ),
+        scaleBodyFat(DateTime(2026, 12, 1, 11, 6), 23),
+        scaleLeanBodyMass(DateTime(2026, 12, 1, 11, 6), 62.79),
       ];
     model = BodyViewModel(
       repository,
@@ -66,6 +55,7 @@ void main() {
     );
 
     await model.load();
+    await model.bodyCompositionSync;
 
     final value = model.snapshot!.checkIns.single.value;
     expect(value.bodyFatPercent, 23);
@@ -84,7 +74,7 @@ void main() {
   });
 
   test('ohne Health-Zugriff speichert der Check-in trotzdem', () async {
-    platform.readError = StateError('kein Zugriff');
+    platform.bodyCompositionReadError = StateError('kein Zugriff');
 
     await model.saveCheckIn(localDate: '2026-12-01', weightKg: 81.55);
 

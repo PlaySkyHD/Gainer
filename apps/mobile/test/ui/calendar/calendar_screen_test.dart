@@ -346,6 +346,26 @@ void main() {
     expect(areas, isEmpty);
   });
 
+  testWidgets('a past day shows body fat and the derived lean mass', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      await harness.checkIn(_oct(14), weightKg: 80, bodyFatPercent: 15);
+      await harness.checkIn(_oct(15), weightKg: 80, leanBodyMassKg: 68);
+    });
+    await pumpCalendar(tester, harness);
+
+    await tapDay(tester, _oct(14));
+    expect(find.text('15 %'), findsOneWidget);
+    expect(find.text('68 kg (berechnet)'), findsOneWidget);
+
+    await tapDay(tester, _oct(15));
+    expect(find.text('68 kg'), findsOneWidget);
+    expect(find.text('15 % (berechnet)'), findsOneWidget);
+  });
+
   testWidgets('a past day shows the training volume in the account unit', (
     tester,
   ) async {

@@ -318,18 +318,9 @@ class CalendarDayView extends StatelessWidget {
           onTap: onOpenCheckIn,
         ),
       // Wie das Gewicht: Heute stehen die Waagenwerte in der Gewichtskarte.
-      if (!weightShown && checkIn.bodyFatPercent != null)
-        _ValueRow(
-          label: 'Körperfett',
-          value: formatBodyFatPercent(checkIn.bodyFatPercent!),
-          onTap: onOpenCheckIn,
-        ),
-      if (!weightShown && checkIn.leanBodyMassKg != null)
-        _ValueRow(
-          label: 'Magermasse',
-          value: calendarWeight(checkIn.leanBodyMassKg!, weightUnit),
-          onTap: onOpenCheckIn,
-        ),
+      if (!weightShown)
+        for (final line in bodyCompositionLines(checkIn, weightUnit))
+          _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
       if (steps != null)
         _ValueRow(
           label: 'Schritte',

@@ -6,7 +6,6 @@ import 'package:gainer_mobile/data/repositories/health/health_body_composition_s
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
-import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -34,21 +33,8 @@ class _CountingBody extends BodyRepository {
   }
 }
 
-BodyCompositionSample _fat(DateTime at, double percent) =>
-    BodyCompositionSample(
-      metric: BodyCompositionMetric.bodyFatPercent,
-      measuredAtUtc: at.toUtc(),
-      value: percent,
-      sourceName: 'RENPHO Health',
-    );
-
-BodyCompositionSample _lean(DateTime at, double kilograms) =>
-    BodyCompositionSample(
-      metric: BodyCompositionMetric.leanBodyMassKg,
-      measuredAtUtc: at.toUtc(),
-      value: kilograms,
-      sourceName: 'RENPHO Health',
-    );
+const _fat = scaleBodyFat;
+const _lean = scaleLeanBodyMass;
 
 void main() {
   late LocalDatabase database;
@@ -116,10 +102,16 @@ void main() {
         toLocalDate: '2026-12-01',
       );
 
-      expect(days, {
-        '2026-12-01': (bodyFatPercent: 23.0, leanBodyMassKg: 62.79),
-        '2026-11-30': (bodyFatPercent: 23.4, leanBodyMassKg: null),
-      });
+      expect(days?.keys, unorderedEquals(['2026-12-01', '2026-11-30']));
+      final first = days!['2026-12-01']!;
+      expect(first.bodyFatPercent, 23.0);
+      expect(first.leanBodyMassKg, 62.79);
+      expect(first.bodyFatValues, {24.1, 23.0});
+      expect(first.leanBodyMassValues, {62.1, 62.79});
+      final second = days['2026-11-30']!;
+      expect(second.bodyFatPercent, 23.4);
+      expect(second.leanBodyMassKg, isNull);
+      expect(second.leanBodyMassValues, isEmpty);
       expect(platform.checkInAuthorizations, 0);
       expect(
         platform.bodyCompositionReads.single.from,
@@ -154,13 +146,15 @@ void main() {
         toLocalDate: '2026-12-01',
       );
 
-      expect(days, {
-        '2026-12-01': (bodyFatPercent: 23.0, leanBodyMassKg: null),
-      });
+      final only = days!.values.single;
+      expect(days.keys.single, '2026-12-01');
+      expect(only.bodyFatPercent, 23.0);
+      expect(only.bodyFatValues, {23.0});
+      expect(only.leanBodyMassKg, isNull);
     });
 
     test('Fehler liefern null, ohne Health leer; nie eine Ausnahme', () async {
-      platform.readError = StateError('kein Zugriff');
+      platform.bodyCompositionReadError = StateError('kein Zugriff');
       expect(
         await coordinator.readBodyComposition(
           fromLocalDate: '2026-12-01',
@@ -169,7 +163,7 @@ void main() {
         isNull,
       );
       platform
-        ..readError = null
+        ..bodyCompositionReadError = null
         ..available = false
         ..bodyComposition = [_fat(DateTime(2026, 12, 1, 9), 23)];
       expect(
@@ -356,6 +350,50 @@ void main() {
       expect(counting.updates, 1);
     });
 
+    test(
+      'eine Eingabe im Formular bleibt, eine Health-Messung wird ersetzt',
+      () async {
+        await body.saveCheckIn(
+          const DailyCheckInInput(
+            localDate: '2026-12-01',
+            weightKg: 81.55,
+            bodyFatPercent: 21,
+          ),
+        );
+        platform.bodyComposition = [
+          _fat(DateTime(2026, 12, 1, 7, 2), 24.1),
+          _lean(DateTime(2026, 12, 1, 7, 2), 62.1),
+        ];
+        expect(await sync.syncRecent(), 1);
+        expect((await stored('2026-12-01')).bodyFatPercent, 21);
+        expect((await stored('2026-12-01')).leanBodyMassKg, 62.1);
+
+        // Eine spätere Messung ersetzt den Health-Wert, nicht die Eingabe.
+        platform.bodyComposition = [
+          _fat(DateTime(2026, 12, 1, 7, 2), 24.1),
+          _lean(DateTime(2026, 12, 1, 7, 2), 62.1),
+          _fat(DateTime(2026, 12, 1, 11, 6), 23.0),
+          _lean(DateTime(2026, 12, 1, 11, 6), 62.79),
+        ];
+        expect(await sync.syncRecent(), 1);
+        expect((await stored('2026-12-01')).bodyFatPercent, 21);
+        expect((await stored('2026-12-01')).leanBodyMassKg, 62.79);
+      },
+    );
+
+    test('fettfreie Masse über dem Gewicht wird übergangen', () async {
+      await body.saveCheckIn(input('2026-12-01', weight: 60));
+      platform.bodyComposition = [
+        _lean(DateTime(2026, 12, 1, 7), 62.79),
+        _fat(DateTime(2026, 12, 1, 7), 23.0),
+      ];
+
+      await sync.syncRecent();
+
+      expect((await stored('2026-12-01')).leanBodyMassKg, isNull);
+      expect((await stored('2026-12-01')).bodyFatPercent, 23.0);
+    });
+
     test('syncDay übernimmt den Tag nach dem Speichern', () async {
       platform.bodyComposition = [_fat(DateTime(2026, 11, 29, 7), 23.5)];
       expect(await sync.syncDay('2026-11-29'), isFalse);
@@ -376,7 +414,7 @@ void main() {
 
     test('Fehler beim Lesen lassen die Check-ins unverändert', () async {
       await body.saveCheckIn(input('2026-12-01'));
-      platform.readError = StateError('kein Zugriff');
+      platform.bodyCompositionReadError = StateError('kein Zugriff');
 
       expect(await sync.syncRecent(), 0);
       expect((await stored('2026-12-01')).bodyFatPercent, isNull);

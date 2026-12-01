@@ -124,12 +124,7 @@ public sealed partial class ConnectorFlowTests
         await SeedBodyCompositionAsync(owner, Today.AddDays(-30), 80m, 15m, null);
         await AssertPreviewBodyFatAsync(mcp, quick, 15, Today.AddDays(-30));
 
-        // A newest value outside the calculator's limits (2 to 70 %) means no body fat, not an error and not the
-        // older value.
-        await SeedBodyCompositionAsync(owner, Today.AddDays(-2), 80m, 72m, null);
-        await AssertPreviewBodyFatAsync(mcp, quick, null, null);
-
-        // The newest valid value wins, also when the weight is given.
+        // The newest value wins, also when the weight is given.
         await SeedBodyCompositionAsync(owner, Today, 80m, 18.5m, null);
         await AssertPreviewBodyFatAsync(mcp, new(quick) { ["weightKg"] = 81 }, 18.5, Today);
         await AssertMatchesOutputSchemaAsync(mcp, Preview, quick);

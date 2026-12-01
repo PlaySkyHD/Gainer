@@ -9,4 +9,6 @@ public static class BodyTrackingLimits
     public const decimal MaxWeightKg = 1_000m;
     public const decimal MaxCheckInKilocalories = 100_000m;
     public const decimal MaxCheckInMacroGrams = 10_000m;
+    public const decimal MinBodyFatPercent = 2m;
+    public const decimal MaxBodyFatPercent = 70m;
 }

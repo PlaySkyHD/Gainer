@@ -5,9 +5,7 @@ using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>
-/// Personal data, body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV, body fat, lean mass).
-/// </summary>
+/// <summary>Personal data, body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV).</summary>
 [McpServerToolType]
 public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueries profiles, TimeProvider timeProvider)
 {
@@ -36,9 +34,9 @@ public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueri
     [McpServerTool(Name = "list_check_ins", Title = "Check-ins", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Daily check-ins in a range of local days, oldest first: body weight in kg, logged calories and macros, " +
-        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms), body fat in percent and lean body " +
-        "mass in kg (both usually from a smart scale via Apple Health). Days without a check-in are missing, not zero; " +
-        "a value the day did not measure is null, never zero. Defaults to the last 30 days; at most 366 days.")]
+        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms), body fat (percent) and lean body mass " +
+        "(kg, everything but fat, not muscle mass). Days without a check-in are " +
+        "missing, not zero. Defaults to the last 30 days; at most 366 days.")]
     public async Task<CheckInListResult> ListCheckIns(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,

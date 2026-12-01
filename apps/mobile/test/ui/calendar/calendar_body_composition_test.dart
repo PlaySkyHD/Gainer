@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
-import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
 import '../../support/fake_health_platform.dart';
 import '../training/training_plans_test_support.dart';
@@ -39,18 +38,8 @@ void main() {
       final measuredAt = yesterday.toDateTime().add(const Duration(hours: 7));
       final health = FakeHealthPlatform()
         ..bodyComposition = [
-          BodyCompositionSample(
-            metric: BodyCompositionMetric.bodyFatPercent,
-            measuredAtUtc: measuredAt.toUtc(),
-            value: 23,
-            sourceName: 'RENPHO Health',
-          ),
-          BodyCompositionSample(
-            metric: BodyCompositionMetric.leanBodyMassKg,
-            measuredAtUtc: measuredAt.toUtc(),
-            value: 62.79,
-            sourceName: 'RENPHO Health',
-          ),
+          scaleBodyFat(measuredAt, 23),
+          scaleLeanBodyMass(measuredAt, 62.79),
         ];
 
       await pumpCalendar(
@@ -67,7 +56,7 @@ void main() {
 
       expect(checkInValue('Körperfett'), findsOneWidget);
       expect(checkInValue('23 %'), findsOneWidget);
-      expect(checkInValue('Magermasse'), findsOneWidget);
+      expect(checkInValue('Fettfreie Masse'), findsOneWidget);
       expect(checkInValue('62,8 kg'), findsOneWidget);
       expect(health.checkInAuthorizations, 0);
       expect(tester.takeException(), isNull);
@@ -91,6 +80,6 @@ void main() {
 
     expect(checkInValue('Gewicht'), findsOneWidget);
     expect(checkInValue('Körperfett'), findsNothing);
-    expect(checkInValue('Magermasse'), findsNothing);
+    expect(checkInValue('Fettfreie Masse'), findsNothing);
   });
 }

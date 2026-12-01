@@ -21,8 +21,6 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   PlatformAuthorizationRequestResult workoutRequestCompleted =
       PlatformAuthorizationRequestResult.requestCompleted;
   List<PlatformBodyMassSample> bodyMassSamples = [];
-  List<PlatformBodyCompositionSample> bodyCompositionSamples = [];
-  final List<(int, int)> bodyCompositionRanges = [];
   int checkInRequests = 0;
   int? stepCount = 8432;
   PlatformSleepWindow? sleepWindow;
@@ -90,23 +88,26 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     int toUtcEpochMilliseconds,
   ) async => bodyMassSamples;
 
+  List<PlatformBodyCompositionSample> bodyFatSamples = const [];
+  List<PlatformBodyCompositionSample> leanBodyMassSamples = const [];
+
+  @override
+  Future<List<PlatformBodyCompositionSample>> readBodyFatPercentSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async => bodyFatSamples;
+
+  @override
+  Future<List<PlatformBodyCompositionSample>> readLeanBodyMassSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async => leanBodyMassSamples;
+
   @override
   Future<PlatformAuthorizationRequestResult>
   requestCheckInAuthorization() async {
     checkInRequests++;
     return PlatformAuthorizationRequestResult.requestCompleted;
-  }
-
-  @override
-  Future<List<PlatformBodyCompositionSample>> readBodyCompositionSamples(
-    int fromUtcEpochMilliseconds,
-    int toUtcEpochMilliseconds,
-  ) async {
-    bodyCompositionRanges.add((
-      fromUtcEpochMilliseconds,
-      toUtcEpochMilliseconds,
-    ));
-    return bodyCompositionSamples;
   }
 
   @override
@@ -301,6 +302,43 @@ void main() {
     },
   );
 
+  test('Check-in-Port bildet Körperfett und fettfreie Masse ab', () async {
+    final api = _FakeMobilePlatformApi()
+      ..bodyFatSamples = [
+        PlatformBodyCompositionSample(
+          measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
+          value: 15.2,
+          sourceName: 'Waage',
+        ),
+      ]
+      ..leanBodyMassSamples = [
+        PlatformBodyCompositionSample(
+          measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
+          value: 69.1,
+          sourceName: 'Gainer',
+          syncIdentifier: 'gainer-checkin-a-2026-10-12-leanmass',
+        ),
+      ];
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    final from = DateTime.utc(2026, 10, 12);
+    final to = DateTime.utc(2026, 10, 13);
+
+    final fat = await platform.readBodyFatPercentSamples(
+      fromUtc: from,
+      toUtc: to,
+    );
+    final lean = await platform.readLeanBodyMassSamples(
+      fromUtc: from,
+      toUtc: to,
+    );
+
+    expect(fat.single.value, 15.2);
+    expect(fat.single.measuredAtUtc.isUtc, isTrue);
+    expect(lean.single.value, 69.1);
+    expect(fat.single.isFromGainer, isFalse);
+    expect(lean.single.isFromGainer, isTrue);
+  });
+
   test('Check-in-Port bildet Schritte, Schlaf und Sync-ID ab', () async {
     final api = _FakeMobilePlatformApi()
       ..bodyMassSamples = [
@@ -379,45 +417,6 @@ void main() {
     expect(samples.last.isFromGainer, isFalse);
     expect(samples.last.syncIdentifier, isNull);
   });
-
-  test(
-    'Körperzusammensetzung: Messgrößen, Werte und Zeitraum in UTC',
-    () async {
-      final api = _FakeMobilePlatformApi()
-        ..bodyCompositionSamples = [
-          PlatformBodyCompositionSample(
-            metric: PlatformBodyCompositionMetric.bodyFatPercentage,
-            measuredAtUtcEpochMilliseconds: 1_796_123_160_000,
-            value: 23,
-            sourceName: 'RENPHO Health',
-          ),
-          PlatformBodyCompositionSample(
-            metric: PlatformBodyCompositionMetric.leanBodyMass,
-            measuredAtUtcEpochMilliseconds: 1_796_123_160_000,
-            value: 62.79,
-            sourceName: 'RENPHO Health',
-          ),
-        ];
-      final platform = PigeonNativeFeaturesPlatform(api: api);
-
-      final samples = await platform.readBodyCompositionSamples(
-        fromUtc: DateTime.utc(2026, 11, 1),
-        toUtc: DateTime.utc(2026, 12, 1, 12),
-      );
-
-      expect(api.bodyCompositionRanges.single, (
-        DateTime.utc(2026, 11, 1).millisecondsSinceEpoch,
-        DateTime.utc(2026, 12, 1, 12).millisecondsSinceEpoch,
-      ));
-      expect(samples.map((sample) => sample.metric), [
-        BodyCompositionMetric.bodyFatPercent,
-        BodyCompositionMetric.leanBodyMassKg,
-      ]);
-      expect(samples.map((sample) => sample.value), [23, 62.79]);
-      expect(samples.first.measuredAtUtc.isUtc, isTrue);
-      expect(samples.first.sourceName, 'RENPHO Health');
-    },
-  );
 
   test('Schreib-Port reicht Werte durch und bildet alle Status ab', () async {
     final api = _FakeMobilePlatformApi();

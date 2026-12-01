@@ -93,8 +93,8 @@ class DailyCheckIn {
   final int? restingHeartRateBpm;
   final int? restingHrvMs;
 
-  /// Körperfett in Prozent und Magermasse in kg, die letzte Messung des Tages
-  /// aus Apple Health (z. B. von einer Körperfettwaage). Fehlt ohne Messung.
+  /// Körperfett in Prozent (2–70) und fettfreie Masse in kg (> 0, unter dem
+  /// Gewicht), gemessen oder eingegeben. Berechnete Werte werden nie gespeichert.
   final double? bodyFatPercent;
   final double? leanBodyMassKg;
   final String createdAtUtc;
@@ -134,18 +134,6 @@ class DailyCheckIn {
     'updatedAtUtc': updatedAtUtc,
   };
 }
-
-/// Grenzen der Körperzusammensetzung; Werte außerhalb gelten als Messfehler.
-const maxBodyFatPercent = 75.0;
-const maxLeanBodyMassKg = 1000.0;
-
-/// True, wenn [value] als Körperfett in Prozent gespeichert werden darf.
-bool isValidBodyFatPercent(double value) =>
-    value.isFinite && value > 0 && value <= maxBodyFatPercent;
-
-/// True, wenn [value] als Magermasse in kg gespeichert werden darf.
-bool isValidLeanBodyMassKg(double value) =>
-    value.isFinite && value > 0 && value <= maxLeanBodyMassKg;
 
 /// Ruhepuls und HRV eines Tages aus der HRV-Messung. [isPending]: Es gibt
 /// noch keinen Check-in für den Tag, der Wert wartet lokal darauf.
@@ -202,6 +190,10 @@ class DailyCheckInInput {
     this.sleepMinutes,
     this.restingHeartRateBpm,
     this.restingHrvMs,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.clearBodyFat = false,
+    this.clearLeanBodyMass = false,
   });
 
   final String localDate;
@@ -214,6 +206,30 @@ class DailyCheckInInput {
   final int? sleepMinutes;
   final int? restingHeartRateBpm;
   final int? restingHrvMs;
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+
+  /// Bewusst geleert: speichert null statt den bisherigen Wert zu behalten.
+  final bool clearBodyFat;
+  final bool clearLeanBodyMass;
+}
+
+/// Körperfett und fettfreie Masse aus dem Check-in-Formular. `null` heißt
+/// „nicht angegeben“ (Bestand bleibt); `clear…` leert den Bestand ausdrücklich.
+class BodyCompositionInput {
+  const BodyCompositionInput({
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.clearBodyFat = false,
+    this.clearLeanBodyMass = false,
+  });
+
+  static const none = BodyCompositionInput();
+
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+  final bool clearBodyFat;
+  final bool clearLeanBodyMass;
 }
 
 void validateDailyCheckIn(DailyCheckInInput input) {
@@ -261,10 +277,44 @@ void validateDailyCheckIn(DailyCheckInInput input) {
     300,
     'Die HRV muss zwischen 1 und 300 ms liegen.',
   );
+  _validateBodyComposition(
+    errors,
+    weightKg,
+    input.bodyFatPercent,
+    input.leanBodyMassKg,
+  );
   if (errors.isNotEmpty) {
     throw BodyTrackingValidationException(errors);
   }
 }
+
+/// Körperfett 2–70 %, fettfreie Masse > 0 und unter dem Gewicht.
+void _validateBodyComposition(
+  Map<String, String> errors,
+  double weightKg,
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
+) {
+  if (bodyFatPercent != null &&
+      (!bodyFatPercent.isFinite || bodyFatPercent < 2 || bodyFatPercent > 70)) {
+    errors['bodyFatPercent'] = 'Körperfett muss zwischen 2 und 70 % liegen.';
+  }
+  if (leanBodyMassKg != null &&
+      (!leanBodyMassKg.isFinite ||
+          leanBodyMassKg <= 0 ||
+          (weightKg.isFinite && leanBodyMassKg >= weightKg))) {
+    errors['leanBodyMassKg'] =
+        'Die fettfreie Masse muss positiv und kleiner als das Gewicht sein.';
+  }
+}
+
+/// Fettfreie Masse aus Gewicht und Körperfett (nur Anzeige, nie gespeichert).
+double leanBodyMassFromBodyFat(double weightKg, double bodyFatPercent) =>
+    weightKg * (1 - bodyFatPercent / 100);
+
+/// Körperfett in Prozent aus Gewicht und fettfreier Masse (nur Anzeige).
+double bodyFatFromLeanBodyMass(double weightKg, double leanBodyMassKg) =>
+    100 * (1 - leanBodyMassKg / weightKg);
 
 void _validateNutritionValues(
   Map<String, String> errors,

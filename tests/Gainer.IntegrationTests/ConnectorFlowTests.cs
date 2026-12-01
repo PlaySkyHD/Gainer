@@ -53,7 +53,7 @@ public sealed partial class ConnectorFlowTests
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
         "search_mobility_exercises",
         "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
-        "get_user_memory",
+        "get_user_memory", "get_energy_expenditure",
     ];
     private static readonly string[] ExpectedSkills =
     [
@@ -135,6 +135,8 @@ public sealed partial class ConnectorFlowTests
                 Assert.AreEqual(Today.AddDays(-2).ToString("yyyy-MM-dd"), single.GetProperty("date").GetString());
                 Assert.AreEqual(81.5m, single.GetProperty("weightKg").GetDecimal());
                 Assert.AreEqual(52, single.GetProperty("restingHrvMs").GetInt32());
+                Assert.AreEqual(15.2m, single.GetProperty("bodyFatPercent").GetDecimal());
+                Assert.AreEqual(69.1m, single.GetProperty("leanBodyMassKg").GetDecimal());
             }
 
             using (JsonDocument summary = await JsonAsync(mcp, "get_overview", new() { ["days"] = 30 }))
@@ -1823,6 +1825,8 @@ public sealed partial class ConnectorFlowTests
             WeightKg = weightKg,
             Steps = 9000,
             RestingHrvMs = 52,
+            BodyFatPercent = 15.2m,
+            LeanBodyMassKg = 69.1m,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow,
             Version = 1,

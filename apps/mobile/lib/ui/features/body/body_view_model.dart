@@ -36,7 +36,7 @@ class BodyViewModel extends ChangeNotifier {
   /// Apple-Health-Anbindung des Check-ins; ohne sie bleibt der Check-in manuell.
   final CheckInHealthCoordinator? health;
 
-  /// Übernimmt Körperfett und Magermasse aus Apple Health in die Check-ins.
+  /// Übernimmt Körperfett und fettfreie Masse aus Apple Health in die Check-ins.
   late final HealthBodyCompositionSync? _bodyComposition = switch (health) {
     final coordinator? => HealthBodyCompositionSync(
       health: coordinator,
@@ -82,13 +82,27 @@ class BodyViewModel extends ChangeNotifier {
       // Anzeige in kg ist besser als keine Anzeige.
     }
     await repository.flushPendingResting();
-    // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen.
-    await _bodyComposition?.syncRecent();
     final loaded = await repository.read();
     if (_disposed) return;
     snapshot = loaded;
     unawaited(refreshRecalculationHint());
+    // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
+    // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
+    bodyCompositionSync = _syncBodyComposition();
   });
+
+  /// Der zuletzt gestartete Abgleich der Waagenwerte; Tests warten darauf.
+  @visibleForTesting
+  Future<void>? bodyCompositionSync;
+
+  Future<void> _syncBodyComposition() async {
+    final sync = _bodyComposition;
+    if (sync == null || await sync.syncRecent() == 0 || _disposed) return;
+    final loaded = await repository.read();
+    if (_disposed) return;
+    snapshot = loaded;
+    _notify();
+  }
 
   /// Vorschlag, das Kalorienziel neu zu berechnen; derselbe wie unter Essen.
   RecalculationHint? recalculationHint;
@@ -144,8 +158,8 @@ class BodyViewModel extends ChangeNotifier {
     return loaded;
   }
 
-  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf und die
-  /// Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
+  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf, Körperfett,
+  /// fettfreie Masse und die Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
   /// übernimmt das Repository aus dem gespeicherten Check-in, nicht aus dem
   /// möglicherweise veralteten `snapshot`.
   /// Schreiben nach Health ist best effort und blockiert das Speichern nie.
@@ -155,6 +169,7 @@ class BodyViewModel extends ChangeNotifier {
     int? sleepMinutes,
     DateTime? bedtime,
     DateTime? wake,
+    BodyCompositionInput composition = BodyCompositionInput.none,
   }) => _run(() async {
     final healthSnapshot = _checkInHealthDate == localDate
         ? checkInHealth
@@ -165,26 +180,40 @@ class BodyViewModel extends ChangeNotifier {
         weightKg: weightKg,
         steps: healthSnapshot?.steps,
         sleepMinutes: sleepMinutes,
+        bodyFatPercent: composition.bodyFatPercent,
+        leanBodyMassKg: composition.leanBodyMassKg,
+        clearBodyFat: composition.clearBodyFat,
+        clearLeanBodyMass: composition.clearLeanBodyMass,
       ),
     );
     if (_disposed) return;
+    final loaded = await repository.read();
+    if (_disposed) return;
+    snapshot = loaded;
     if (health != null && healthSnapshot != null) {
+      // Gespeicherter, gemessener oder eingegebener Wert; nie ein berechneter.
+      final stored = loaded.checkIns
+          .where((item) => item.value.localDate == localDate)
+          .firstOrNull
+          ?.value;
       await health!.writeBack(
         localDate: localDate,
         snapshot: healthSnapshot,
         weightKg: weightKg,
+        bodyFatPercent: stored?.bodyFatPercent,
+        leanBodyMassKg: stored?.leanBodyMassKg,
         bedtime: bedtime,
         wake: wake,
       );
     }
     if (_disposed) return;
-    // Eine Waagenmessung des Tages kommt mit dem Check-in an, auch für Tage,
-    // für die es bisher keinen Check-in gab.
-    await _bodyComposition?.syncDay(localDate);
-    if (_disposed) return;
-    final loaded = await repository.read();
-    if (_disposed) return;
-    snapshot = loaded;
+    // Eine Waagenmessung des Tages kommt mit dem Check-in an, auch wenn das
+    // Formular sie nicht vorbelegt hatte (Messung erst danach).
+    if (await _bodyComposition?.syncDay(localDate) ?? false) {
+      final updated = await repository.read();
+      if (_disposed) return;
+      snapshot = updated;
+    }
   }, saving: true);
 
   Future<void> _run(

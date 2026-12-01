@@ -194,6 +194,219 @@ public sealed class InsightQueriesTests
         await transaction.CommitAsync(TestContext.CancellationToken);
     }
 
+    [TestMethod]
+    public async Task EnergyExpenditureCountsOwnCompleteDaysWithDayTargetsAndKeepsTheFormulaBasis()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        DateOnly through = new(2026, 11, 29);
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            // An adopted target whose total was already blended; the formula basis stays 2587.
+            seed.NutritionTargetSchedules.Add(Schedule(
+                Version(new DateOnly(2026, 10, 1), NutritionTargetOrigin.Calculated,
+                    """{"results":{"tdeeKcal":2573,"formulaTdeeKcal":2587,"tdeeSource":"blended"}}""")));
+            for (int back = 0; back < 20; back++)
+            {
+                seed.NutritionDays.Add(Day(through.AddDays(-back), null, (MealType.Breakfast, 1000m), (MealType.Dinner, 1200m)));
+                seed.DailyCheckIns.Add(Weighing(through.AddDays(-back), 80m, back == 0 ? 5000m : null));
+            }
+
+            // 1100 kcal reach half of the rest-day target (2000) but not of the training-day target (3000).
+            seed.NutritionDays.Add(Day(through.AddDays(-20), NutritionDayKind.Rest, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
+            seed.NutritionDays.Add(Day(through.AddDays(-21), NutritionDayKind.Training, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
+            // Without a choice the automatic day kind decides: rest without a workout (check-in kcal only), training
+            // on a day with a finished workout. 1100 kcal reach half of the rest-day target only.
+            seed.DailyCheckIns.Add(Weighing(through.AddDays(-22), 80m, 1100m));
+            seed.NutritionDays.Add(Day(through.AddDays(-23), null, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
+            DateTime workoutStart = LocalDays.StartOfDayUtc(through.AddDays(-23), Berlin).AddHours(12);
+            seed.Workouts.Add(new Workout
+            {
+                Id = Guid.NewGuid(),
+                Title = "Kraft",
+                StartedAtUtc = workoutStart,
+                EndedAtUtc = workoutStart.AddHours(1),
+                PreviousValueSource = PreviousValueSource.Exercise,
+                CreatedAtUtc = workoutStart,
+                UpdatedAtUtc = workoutStart.AddHours(1),
+                Version = 2,
+            });
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
+        {
+            for (int back = 0; back < 28; back++)
+            {
+                foreign.NutritionDays.Add(Day(through.AddDays(-back), null, (MealType.Breakfast, 3000m), (MealType.Dinner, 3000m)));
+                foreign.DailyCheckIns.Add(Weighing(through.AddDays(-back), 120m - back, null));
+            }
+
+            await foreign.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext first = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        EnergyExpenditureResult result = await new InsightQueries(first, new TestUserContext(firstUser))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken);
+
+        // The diary wins over the 5000 kcal of the check-in on the same day; flat weight, so observed = average.
+        EnergyExpenditureEstimate current = result.Current;
+        Assert.AreEqual(22, current.CompleteDays);
+        Assert.AreEqual(21, current.WeighIns);
+        Assert.AreEqual(46200m / 22m, current.AvgIntakeKcal);
+        Assert.AreEqual(current.AvgIntakeKcal, current.ObservedTdeeKcal);
+        Assert.AreEqual(7700m, current.EnergyDensityKcalPerKg);
+        Assert.AreEqual(2587m, current.FormulaTdeeKcal);
+        Assert.AreEqual(8m / 14m * 0.8m, current.ObservedWeight);
+        Assert.AreEqual(new DateOnly(2026, 11, 22), result.PreviousWeek.WindowThrough);
+        Assert.AreEqual(15, result.PreviousWeek.CompleteDays);
+        Assert.AreEqual(14, result.PreviousWeek.WeighIns);
+        Assert.AreEqual(2587m, result.PreviousWeek.FormulaTdeeKcal);
+
+        await using AppDbContext second = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        EnergyExpenditureResult isolated = await new InsightQueries(second, new TestUserContext(secondUser))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken);
+        Assert.AreEqual(28, isolated.Current.CompleteDays);
+        Assert.AreEqual(6000m, isolated.Current.AvgIntakeKcal);
+        Assert.IsNull(isolated.Current.FormulaTdeeKcal);
+    }
+
+    [TestMethod]
+    public async Task EnergyExpenditureCalculatesTheFormulaFromOwnProfileWithoutACalculatedTarget()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        DateOnly through = new(2026, 11, 29);
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            seed.NutritionTargetSchedules.Add(Schedule(Version(new DateOnly(2026, 10, 1), NutritionTargetOrigin.Manual, null)));
+            seed.UserProfiles.Add(new Gainer.Core.Profile.UserProfile
+            {
+                Id = Guid.NewGuid(),
+                BirthDate = new DateOnly(1990, 5, 1),
+                HeightCm = 180m,
+                Sex = Gainer.Core.Profile.ProfileSex.Male,
+                InitializedFields = Gainer.Core.Profile.UserProfileFields.BirthDate |
+                    Gainer.Core.Profile.UserProfileFields.HeightCm | Gainer.Core.Profile.UserProfileFields.Sex,
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow,
+                Version = 1,
+            });
+            // A weight before both windows is read but not the newest.
+            seed.DailyCheckIns.Add(Weighing(through.AddDays(-60), 90m, null));
+            // 9000 steps on 20 days suggest an active daily life; the newest weight is 82 kg.
+            for (int back = 0; back < 20; back++)
+            {
+                DailyCheckIn checkIn = Weighing(through.AddDays(-back), back == 0 ? 82m : 80m, null);
+                checkIn.Steps = 9000;
+                seed.DailyCheckIns.Add(checkIn);
+            }
+
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext first = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        EnergyExpenditureResult result = await new InsightQueries(first, new TestUserContext(firstUser))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken);
+
+        int expected = EnergyCalculator.Calculate(new EnergyCalculatorInput
+        {
+            Sex = EnergySex.Male,
+            BirthDate = new DateOnly(1990, 5, 1),
+            OnDate = through,
+            HeightCm = 180,
+            WeightKg = 82,
+            Mode = EnergyMode.Detailed,
+            DailyActivityLevel = EnergyDailyActivityLevel.Active,
+            Goal = EnergyGoal.Maintain,
+        }).Results.TdeeKcal;
+        Assert.AreEqual(expected, result.Current.FormulaTdeeKcal);
+        Assert.AreSequenceEqual(new[] { EnergyExpenditureReasons.NotEnoughCompleteDays }, result.Current.Reasons.ToArray());
+        Assert.IsNull(result.Current.BlendedTdeeKcal);
+
+        await using AppDbContext second = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        EnergyExpenditureResult isolated = await new InsightQueries(second, new TestUserContext(secondUser))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken);
+        Assert.IsNull(isolated.Current.FormulaTdeeKcal);
+        Assert.AreEqual(0, isolated.Current.WeighIns);
+    }
+
+    private static NutritionTargetSchedule Schedule(NutritionTargetVersion version)
+    {
+        var schedule = new NutritionTargetSchedule
+        {
+            Id = version.NutritionTargetScheduleId,
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        };
+        schedule.Versions.Add(version);
+        return schedule;
+    }
+
+    /// <summary>3000 kcal on training days and 2000 kcal on rest days.</summary>
+    private static NutritionTargetVersion Version(DateOnly from, NutritionTargetOrigin origin, string? derivation) => new()
+    {
+        Id = Guid.NewGuid(),
+        NutritionTargetScheduleId = Guid.NewGuid(),
+        EffectiveFrom = from,
+        Name = "Ziel",
+        Category = NutritionGoalCategory.Custom,
+        InputMode = NutritionTargetInputMode.Grams,
+        Kilocalories = 3000m,
+        ProteinGrams = 180m,
+        CarbohydrateGrams = 380m,
+        FatGrams = 85m,
+        RestInputMode = NutritionTargetInputMode.Grams,
+        RestKilocalories = 2000m,
+        RestProteinGrams = 180m,
+        RestCarbohydrateGrams = 150m,
+        RestFatGrams = 85m,
+        Origin = origin,
+        AlgorithmVersion = origin == NutritionTargetOrigin.Calculated ? EnergyCalculator.AlgorithmVersion : null,
+        Reason = origin == NutritionTargetOrigin.Calculated ? "Mifflin-St Jeor" : null,
+        Derivation = derivation,
+    };
+
+    private static NutritionDay Day(DateOnly date, NutritionDayKind? kind, params (MealType Meal, decimal Kcal)[] entries)
+    {
+        var day = new NutritionDay
+        {
+            Id = Guid.NewGuid(),
+            LocalDate = date,
+            DayKind = kind,
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        };
+        for (int position = 0; position < entries.Length; position++)
+        {
+            day.Entries.Add(new NutritionEntry
+            {
+                Id = Guid.NewGuid(),
+                NutritionDayId = day.Id,
+                Meal = entries[position].Meal,
+                Position = position,
+                ProductName = "Meal",
+                AmountGrams = 100m,
+                Kilocalories = entries[position].Kcal,
+                BasisGrams = 100m,
+                KilocaloriesPerBasis = entries[position].Kcal,
+            });
+        }
+
+        return day;
+    }
+
+    private static DailyCheckIn Weighing(DateOnly date, decimal weight, decimal? kilocalories) => new()
+    {
+        Id = Guid.NewGuid(),
+        LocalDate = date,
+        WeightKg = weight,
+        CaloriesKcal = kilocalories,
+        CreatedAtUtc = DateTime.UtcNow,
+        UpdatedAtUtc = DateTime.UtcNow,
+        Version = 1,
+    };
+
     private static async Task SeedCheckInsAndWorkoutAsync(string connectionString, Guid userId, Guid exerciseId)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);

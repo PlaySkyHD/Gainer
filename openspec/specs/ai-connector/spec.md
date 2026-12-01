@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, Vorschau, Durchschnitt und Gesamtumsatz, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -36,7 +36,7 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 #### Scenario: Check-ins eines Monats
 - **GIVEN** Nutzer A hat am 19. November gewogen, Nutzer B am 20. November
 - **WHEN** die verbundene App von Nutzer A `list_check_ins` für November aufruft
-- **THEN** enthält die Antwort nur den Check-in vom 19. November mit Gewicht und HRV
+- **THEN** enthält die Antwort nur den Check-in vom 19. November mit Gewicht, HRV, Körperfett und fettfreier Masse (nicht Muskelmasse)
 
 #### Scenario: Zu großer Bereich
 - **WHEN** `get_nutrition_days` mehr als 31 Tage abfragt
@@ -162,6 +162,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **WHEN** die verbundene App `search_mobility_exercises` mit „hamstring“, mit `kind` Stretch, mit `region` legs oder ohne Argumente aufruft
 - **THEN** enthält die Antwort jeweils die passenden Einträge mit ID, deutschem und englischem Namen, Art, Regionen, Equipment, „je Seite“, Standarddauer und Anleitung
 - **AND** `search_exercises` liefert diese Einträge nicht, und eine unbekannte Art oder Region ergibt einen Tool-Fehler
+
+#### Scenario: Beobachteter Gesamtumsatz
+- **GIVEN** Nutzer A hat in den letzten 28 Tagen an 20 Tagen vollständig gegessen und an 20 Tagen gewogen, Nutzer B ebenfalls
+- **WHEN** die verbundene App von Nutzer A `get_energy_expenditure` ohne Argumente aufruft
+- **THEN** enthält die Antwort dasselbe Fenster bis gestern und dieselben Werte wie `GET /api/v1/insights/energy-expenditure` für A, einschließlich `previousWeek`
+- **AND** Daten von Nutzer B fehlen, und ein Tag nach heute als `through` ergibt einen Tool-Fehler
 
 ### Requirement: OAuth-Discovery
 
@@ -321,6 +327,12 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 - **GIVEN** ein geplantes Ziel gilt für den Server schon als begonnen (Beginn spätestens morgen in UTC)
 - **WHEN** die verbundene App ein früher beginnendes Ziel setzen will
 - **THEN** nennt das Tool ohne Rückfrage dieses Ziel und ändert nichts
+
+#### Scenario: Körperzusammensetzung per save_check_in
+- **GIVEN** Nutzer A hat einen Check-in mit 80 kg, 15 % Körperfett und 68 kg fettfreier Masse
+- **WHEN** die verbundene App `save_check_in` für diesen Tag nur mit `restingHeartRateBpm` aufruft
+- **THEN** bleiben Körperfett und fettfreie Masse unverändert
+- **AND** mit `bodyFatPercent` 1,9 oder `leanBodyMassKg` ab dem Gewicht meldet das Tool einen Fehler am Feld
 
 ### Requirement: Schreiben nur mit aktueller App
 
@@ -625,6 +637,15 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **WHEN** die App `get_nutrition_targets` aufruft
 - **THEN** fehlt `recalculationHint`
 
+### Requirement: Körperzusammensetzung im Überblick über MCP
+
+`get_overview` SHALL je Messgröße (Körperfett in Prozent, fettfreie Masse in kg) den letzten Wert des Zeitraums mit Datum, die Veränderung seit der ersten Messung im Zeitraum und die Reihe der Tage mit Messung liefern. Fehlt eine Messgröße, MUST ihr Wert `null` sein, nie 0; ohne Messung im Zeitraum ist der Block `null`.
+
+#### Scenario: Überblick mit Körperzusammensetzung
+- **GIVEN** Nutzer A hat im Zeitraum zwei Messungen mit 23,8 % und 23,0 % Körperfett, Nutzer B eigene Messungen
+- **WHEN** die verbundene App von Nutzer A `get_overview` aufruft
+- **THEN** enthält die Antwort 23,0 % als letzten Wert mit Datum, −0,8 als Veränderung und beide Tage in der Reihe, ohne Werte von B
+
 ### Requirement: Sportart in den Cardio-Tools
 
 `list_cardio_sessions` und `get_cardio_session` SHALL je Einheit den Wire-Namen der Sportart (`activityType`) und ihr deutsches Label (`activityLabel`) liefern, z. B. `Rowing` und „Rudergerät“. Cardio-Einheiten MUST weiterhin nur in der App geschrieben werden.
@@ -634,21 +655,12 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **WHEN** die verbundene App `list_cardio_sessions` aufruft
 - **THEN** enthält die Einheit `activityType` „Running“ und `activityLabel` „Laufen“
 
-### Requirement: Körperzusammensetzung über MCP
+### Requirement: Zubereitung von Gerichten über MCP
 
-`list_check_ins` SHALL je Check-in Körperfett in Prozent (`bodyFatPercent`) und Magermasse in kg (`leanBodyMassKg`) liefern. `get_overview` SHALL je Messgröße den letzten Wert mit Datum, die Veränderung im Zeitraum und die Reihe der Tage mit Messung liefern. Fehlt eine Messung, MUST der Wert `null` sein, nie 0; die Reihe enthält nur Tage mit Messung, ohne Messung im Zeitraum ist der Block `null`. `save_check_in` MUST gespeicherte Waagenwerte behalten.
+`list_saved_meals` MUST je Gericht `preparationNotes` liefern. `save_saved_meal` SHALL den optionalen Parameter `preparationNotes` (höchstens 4.000 Zeichen, leer löscht) setzen; ohne Angabe MUST der vorhandene Wert erhalten bleiben. Ändert sich der Wert, MUST die Rückfrage das nennen.
 
-#### Scenario: Check-ins mit Waagenwerten
-- **GIVEN** Nutzer A hat am 1. Dezember 23,0 % Körperfett und 62,79 kg Magermasse, am 30. November nur ein Gewicht; Nutzer B hat am 1. Dezember Waagenwerte
-- **WHEN** die verbundene App von Nutzer A `list_check_ins` für diese Tage aufruft
-- **THEN** enthält der Check-in vom 1. Dezember beide Werte, der vom 30. November `null` für beide, und Werte von B erscheinen nicht
-
-#### Scenario: Überblick mit Körperzusammensetzung
-- **GIVEN** Nutzer A hat im Zeitraum zwei Messungen mit 23,8 % und 23,0 % Körperfett
-- **WHEN** die verbundene App `get_overview` aufruft
-- **THEN** enthält die Antwort 23,0 % als letzten Wert mit Datum, −0,8 als Veränderung und beide Tage in der Reihe
-
-#### Scenario: Korrektur behält Waagenwerte
-- **GIVEN** ein Check-in mit Körperfett und Magermasse
-- **WHEN** die verbundene App mit `save_check_in` das Gewicht korrigiert
-- **THEN** bleiben Körperfett und Magermasse erhalten
+#### Scenario: Zubereitung setzen und erhalten
+- **GIVEN** Nutzer A hat ein Gericht ohne Zubereitung, Nutzer B ein Gericht mit Zubereitung
+- **WHEN** die verbundene App von Nutzer A `save_saved_meal` mit `preparationNotes` „190 °C, 26 Min.“ aufruft und der Nutzer bestätigt
+- **THEN** liefert `list_saved_meals` den Text für A, und B bleibt unverändert
+- **AND** ein weiterer Aufruf nur mit neuem Namen lässt den Text unverändert

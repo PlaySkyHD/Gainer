@@ -65,14 +65,15 @@ abstract interface class HealthPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   });
-  Future<PlatformAuthorizationRequestResult> requestCheckInAuthorization();
-
-  /// Körperfett- und Magermasse-Proben im Zeitraum. Fragt keine Berechtigung
-  /// an; ohne Zugriff ist die Liste leer.
-  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
+  Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
     required DateTime fromUtc,
     required DateTime toUtc,
   });
+  Future<List<BodyCompositionSample>> readLeanBodyMassSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  });
+  Future<PlatformAuthorizationRequestResult> requestCheckInAuthorization();
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -82,6 +83,16 @@ abstract interface class HealthPlatform {
     required DateTime toUtc,
   });
   Future<HealthWriteStatus> writeBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  });
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  });
+  Future<HealthWriteStatus> writeLeanBodyMass({
     required double kilograms,
     required DateTime measuredAtUtc,
     required String syncIdentifier,
@@ -138,6 +149,26 @@ class HealthSleepWindow {
   final bool fromGainer;
 }
 
+/// Körperfett (Prozent) oder fettfreie Masse (kg) aus Apple Health.
+class BodyCompositionSample {
+  const BodyCompositionSample({
+    required this.measuredAtUtc,
+    required this.value,
+    this.sourceName = 'Waage',
+    this.syncIdentifier,
+  });
+
+  final DateTime measuredAtUtc;
+  final double value;
+  final String sourceName;
+  final String? syncIdentifier;
+
+  /// Gainer hat die Probe selbst geschrieben.
+  bool get isFromGainer =>
+      (syncIdentifier?.startsWith(checkInSyncPrefix) ?? false) ||
+      sourceName == 'Gainer';
+}
+
 class BodyMassSample {
   const BodyMassSample({
     required this.uuid,
@@ -162,25 +193,6 @@ class BodyMassSample {
 }
 
 const checkInSyncPrefix = 'gainer-checkin-';
-
-/// Messgröße der Körperzusammensetzung aus Apple Health.
-enum BodyCompositionMetric { bodyFatPercent, leanBodyMassKg }
-
-/// Eine Messung der Körperzusammensetzung, z. B. von einer Körperfettwaage.
-/// [value] ist bei Körperfett in Prozent (0–100), bei Magermasse in kg.
-class BodyCompositionSample {
-  const BodyCompositionSample({
-    required this.metric,
-    required this.measuredAtUtc,
-    required this.value,
-    required this.sourceName,
-  });
-
-  final BodyCompositionMetric metric;
-  final DateTime measuredAtUtc;
-  final double value;
-  final String sourceName;
-}
 
 class CompletedWorkoutHealthExport {
   factory CompletedWorkoutHealthExport({

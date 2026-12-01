@@ -13,6 +13,7 @@ namespace Gainer.Api.Mcp;
 public sealed class GainerNutritionTools(
     INutritionQueries nutrition,
     ISmartNutritionQueries smartNutrition,
+    IInsightQueries insights,
     IWaterIntakeQueries water,
     INutritionDayTemplateQueries dayTemplates,
     ITrainingScheduleQueries schedules,
@@ -22,6 +23,9 @@ public sealed class GainerNutritionTools(
 {
     private const int MaximumNutritionDays = 31;
     private const int MaximumWaterDays = 366;
+
+    /// <summary>About 100 years, as the app's endpoint allows.</summary>
+    private const int MaximumThroughAgeDays = 36_525;
 
     [McpServerTool(Name = "get_nutrition_days", Title = "Ernährungstage", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
@@ -121,6 +125,38 @@ public sealed class GainerNutritionTools(
                 .ToList());
     }
 
+    [McpServerTool(Name = "get_energy_expenditure", Title = "Gesamtumsatz", ReadOnly = true, Idempotent = true,
+        OpenWorld = false, UseStructuredContent = true)]
+    [Description("How much the user really burns: the observed total energy expenditure (tdee-observed-v1) of the 28 " +
+        "local days up to through (default yesterday), the same as the app's server. Only complete days count " +
+        "(diary entries in at least 2 meals and at least 50 % of that day's kcal target, or 1200 kcal without a " +
+        "target; check-in kcal only without diary entries; days without data are missing, not zero). observedTdeeKcal = " +
+        "average kcal of the complete days minus the weight trend (kg per day) times 7700 kcal/kg (loss or flat) or " +
+        "5500 kcal/kg (gain). blendedTdeeKcal mixes it with formulaTdeeKcal (the formula value of the calculated " +
+        "target, otherwise of the calorie calculator from personal data and activity) with observedWeight up to " +
+        "0.8. Below 14 complete days or 8 weigh-in days, or for a value of 0 or less, observedTdeeKcal and " +
+        "blendedTdeeKcal are null and reasons says why. previousWeek is the window ending 7 days earlier. " +
+        "An estimate, not a measurement; name the period.")]
+    public async Task<EnergyExpenditureToolResult> GetEnergyExpenditure(
+        [Description("Last local day of the window (YYYY-MM-DD); default yesterday, not after today.")] DateOnly? through = null,
+        CancellationToken cancellationToken = default)
+    {
+        DateOnly today = McpDates.Today(timeProvider);
+        if (through > today)
+        {
+            throw new McpException("through must not be after today.");
+        }
+
+        if (through is { } requested && today.DayNumber - requested.DayNumber > MaximumThroughAgeDays)
+        {
+            throw new McpException("through must be within 100 years of today.");
+        }
+
+        EnergyExpenditureResult result = await insights.EnergyExpenditureAsync(
+            through ?? today.AddDays(-1), today, McpDates.TimeZone, cancellationToken);
+        return EnergyExpenditureToolResult.From(result.Current.ToFigures(), result.PreviousWeek.ToFigures());
+    }
+
     [McpServerTool(Name = "get_nutrition_targets", Title = "Ernährungsziele", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("All versions of the nutrition target schedule, oldest first: kcal, protein, carbohydrates and fat " +
@@ -172,7 +208,8 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "list_saved_meals", Title = "Gespeicherte Gerichte", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saved (reusable) meals with their ID, components, standard portion and nutrition per component.")]
+    [Description("Saved (reusable) meals with their ID, components, standard portion, nutrition per component and " +
+        "preparation notes (multi-line text such as oven temperature and time; null when empty).")]
     public async Task<SavedMealsResult> ListSavedMeals(
         [Description("Include archived meals.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
@@ -187,7 +224,8 @@ public sealed class GainerNutritionTools(
                     .OrderBy(component => component.Position)
                     .Select(component => new SavedMealComponentResult(
                         component.Name, component.Brand, component.AmountGrams, component.Totals))
-                    .ToList()))
+                    .ToList(),
+                meal.PreparationNotes))
             .ToList());
 
     [McpServerTool(Name = "get_water", Title = "Wasser", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -293,6 +331,29 @@ public sealed record NutritionEntryResult(
     decimal? Pieces,
     NutritionTotals Nutrition,
     Guid? EntryId = null);
+
+/// <summary>The observed total energy expenditure of one window and of the window 7 days earlier.</summary>
+public sealed record EnergyExpenditureToolResult(
+    string AlgorithmVersion,
+    DateOnly WindowFrom,
+    DateOnly WindowThrough,
+    int CompleteDays,
+    int WeighIns,
+    int? AvgIntakeKcal,
+    decimal? TrendKgPerWeek,
+    int? EnergyDensityKcalPerKg,
+    int? ObservedTdeeKcal,
+    int? FormulaTdeeKcal,
+    decimal? ObservedWeight,
+    int? BlendedTdeeKcal,
+    IReadOnlyList<string> Reasons,
+    EnergyExpenditureFigures PreviousWeek)
+{
+    public static EnergyExpenditureToolResult From(EnergyExpenditureFigures current, EnergyExpenditureFigures previousWeek) => new(
+        current.AlgorithmVersion, current.WindowFrom, current.WindowThrough, current.CompleteDays, current.WeighIns,
+        current.AvgIntakeKcal, current.TrendKgPerWeek, current.EnergyDensityKcalPerKg, current.ObservedTdeeKcal,
+        current.FormulaTdeeKcal, current.ObservedWeight, current.BlendedTdeeKcal, current.Reasons, previousWeek);
+}
 
 public sealed record NutritionAveragesResult(
     int Days,
@@ -420,7 +481,8 @@ public sealed record SavedMealResult(
     string? Description,
     decimal StandardPortion,
     bool Archived,
-    IReadOnlyList<SavedMealComponentResult> Components);
+    IReadOnlyList<SavedMealComponentResult> Components,
+    string? PreparationNotes = null);
 
 public sealed record SavedMealComponentResult(string Name, string? Brand, decimal Grams, NutritionTotals Nutrition);
 

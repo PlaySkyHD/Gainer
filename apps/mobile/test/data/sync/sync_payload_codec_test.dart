@@ -185,6 +185,38 @@ void main() {
               as Map<String, dynamic>;
       expect(checkInPayload['values'], {'weightKg': 80, 'steps': 1000});
 
+      final composition =
+          SyncPayloadCodec.normalizeSnapshot('DailyCheckIn', {
+                'checkInId': _aggregateId,
+                'version': 4,
+                'localDate': '2026-01-01',
+                'values': {
+                  'weightKg': 80,
+                  'bodyFatPercent': 15.2,
+                  'leanBodyMassKg': 67.8,
+                },
+                'createdAtUtc': '2026-01-01T10:00:00Z',
+                'updatedAtUtc': '2026-01-01T10:00:00Z',
+              })!
+              as Map<String, dynamic>;
+      expect(composition['bodyFatPercent'], 15.2);
+      final compositionPayload =
+          SyncPayloadCodec.serverPayload(
+                _mutation(
+                  'daily-check-in',
+                  LocalMutationOperation.create,
+                  composition,
+                ),
+                composition,
+                0,
+              )!
+              as Map<String, dynamic>;
+      expect(compositionPayload['values'], {
+        'weightKg': 80,
+        'bodyFatPercent': 15.2,
+        'leanBodyMassKg': 67.8,
+      });
+
       final exercise =
           SyncPayloadCodec.normalizeSnapshot('CustomExercise', {
                 'exerciseId': _aggregateId,
@@ -332,6 +364,31 @@ void main() {
       );
     },
   );
+
+  test('sends reusable meal preparation notes only when set', () {
+    Map<String, dynamic> payload(String? notes) {
+      final body = {
+        'name': 'Hähnchen',
+        'description': null,
+        'preparationNotes': notes,
+        'standardPortion': 1,
+        'status': 'Active',
+        'components': <Object?>[],
+      };
+      return SyncPayloadCodec.serverPayload(
+            _mutation('reusable-meal', LocalMutationOperation.update, body),
+            body,
+            3,
+          )!
+          as Map<String, dynamic>;
+    }
+
+    expect(
+      payload('190 °C\n26 Min.'),
+      containsPair('preparationNotes', '190 °C\n26 Min.'),
+    );
+    expect(payload(null).containsKey('preparationNotes'), isFalse);
+  });
 
   test(
     'keeps reusable component and nutrition-target version snapshots editable',

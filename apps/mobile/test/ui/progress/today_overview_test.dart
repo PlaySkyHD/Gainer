@@ -200,25 +200,26 @@ void main() {
       ],
     );
 
-    testWidgets('Gewichtskarte zeigt Körperfett und Magermasse mit Verlauf', (
-      tester,
-    ) async {
-      _useTallView(tester);
-      final api = _DashboardApi(
-        (_) async => _insights(bodyComposition: composition),
-      );
-      final model = ProgressViewModel(InsightsRepository(api));
-      addTearDown(model.dispose);
-      addTearDown(api.close);
+    testWidgets(
+      'Gewichtskarte zeigt Körperfett und fettfreie Masse mit Verlauf',
+      (tester) async {
+        _useTallView(tester);
+        final api = _DashboardApi(
+          (_) async => _insights(bodyComposition: composition),
+        );
+        final model = ProgressViewModel(InsightsRepository(api));
+        addTearDown(model.dispose);
+        addTearDown(api.close);
 
-      await _pumpScreen(tester, model);
+        await _pumpScreen(tester, model);
 
-      expect(find.text('Körperfett 23 %'), findsOneWidget);
-      expect(find.text('−0,8 %-Punkte'), findsOneWidget);
-      expect(find.text('Magermasse 62,8 kg'), findsOneWidget);
-      expect(find.text('+0,2 kg'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Körperfett 23 %'), findsOneWidget);
+        expect(find.text('−0,8 %-Punkte'), findsOneWidget);
+        expect(find.text('Fettfreie Masse 62,8 kg'), findsOneWidget);
+        expect(find.text('+0,2 kg'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('ohne Messung keine Zeilen; bei Textgröße 2 kein Überlauf', (
       tester,
@@ -231,7 +232,7 @@ void main() {
 
       await _pumpScreen(tester, model);
       expect(find.textContaining('Körperfett'), findsNothing);
-      expect(find.textContaining('Magermasse'), findsNothing);
+      expect(find.textContaining('Fettfreie Masse'), findsNothing);
 
       final withValues = _DashboardApi(
         (_) async => _insights(bodyComposition: composition),
@@ -245,7 +246,7 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Magermasse 62,8 kg'), findsOneWidget);
+      expect(find.text('Fettfreie Masse 62,8 kg'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

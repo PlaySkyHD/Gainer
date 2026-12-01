@@ -114,3 +114,40 @@ public sealed record ExerciseProgressResponse(
     IReadOnlyList<ExerciseProgressPointResponse> Points,
     BestSetResponse? BestSet,
     ExerciseRecordsResponse Records);
+
+/// <summary>
+/// Beobachteter Gesamtumsatz <c>tdee-observed-v1</c> eines 28-Tage-Fensters. kcal sind ganzzahlig, Trend (kg je Woche)
+/// und Gewichtung des beobachteten Werts auf zwei Stellen gerundet. Beobachteter und gemischter Wert fehlen mit Grund
+/// in <c>reasons</c> (<c>notEnoughCompleteDays</c>, <c>notEnoughWeighIns</c>, <c>invalidObservedEstimate</c>).
+/// </summary>
+public sealed record EnergyExpenditureWindowResponse(
+    string AlgorithmVersion,
+    DateOnly WindowFrom,
+    DateOnly WindowThrough,
+    int CompleteDays,
+    int WeighIns,
+    int? AvgIntakeKcal,
+    decimal? TrendKgPerWeek,
+    int? EnergyDensityKcalPerKg,
+    int? ObservedTdeeKcal,
+    int? FormulaTdeeKcal,
+    decimal? ObservedWeight,
+    int? BlendedTdeeKcal,
+    IReadOnlyList<string> Reasons);
+
+/// <summary>Das Fenster bis <c>windowThrough</c> und, unabhängig berechnet, das 7 Tage früher endende Fenster.</summary>
+public sealed record EnergyExpenditureResponse(
+    string AlgorithmVersion,
+    DateOnly WindowFrom,
+    DateOnly WindowThrough,
+    int CompleteDays,
+    int WeighIns,
+    int? AvgIntakeKcal,
+    decimal? TrendKgPerWeek,
+    int? EnergyDensityKcalPerKg,
+    int? ObservedTdeeKcal,
+    int? FormulaTdeeKcal,
+    decimal? ObservedWeight,
+    int? BlendedTdeeKcal,
+    IReadOnlyList<string> Reasons,
+    EnergyExpenditureWindowResponse PreviousWeek);

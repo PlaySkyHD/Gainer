@@ -32,13 +32,13 @@ public partial class AddCheckInBodyComposition : Migration
             name: "CK_daily_check_ins_body_fat",
             schema: "tracking",
             table: "daily_check_ins",
-            sql: "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" > 0 AND \"BodyFatPercent\" <= 75)");
+            sql: "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" >= 2 AND \"BodyFatPercent\" <= 70)");
 
         migrationBuilder.AddCheckConstraint(
             name: "CK_daily_check_ins_lean_body_mass",
             schema: "tracking",
             table: "daily_check_ins",
-            sql: "\"LeanBodyMassKg\" IS NULL OR (\"LeanBodyMassKg\" > 0 AND \"LeanBodyMassKg\" <= 1000)");
+            sql: "\"LeanBodyMassKg\" IS NULL OR \"LeanBodyMassKg\" > 0");
     }
 
     /// <inheritdoc />

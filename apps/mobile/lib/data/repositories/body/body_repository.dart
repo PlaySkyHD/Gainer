@@ -302,20 +302,25 @@ class BodyRepository {
     });
   }
 
-  /// Setzt Körperfett und Magermasse eines vorhandenen Check-ins, z. B. die
-  /// letzte Waagenmessung des Tages aus Apple Health. `null` lässt den
-  /// gespeicherten Wert stehen. Liefert true, wenn sich etwas geändert hat;
-  /// ohne Check-in für den Tag oder bei gleichen Werten bleibt alles
-  /// unverändert.
+  /// Setzt Körperfett und fettfreie Masse eines vorhandenen Check-ins, z. B.
+  /// die letzte Waagenmessung des Tages aus Apple Health. `null` lässt den
+  /// gespeicherten Wert stehen; eine fettfreie Masse, die nicht unter dem
+  /// Gewicht des Check-ins liegt, wird übergangen. Liefert true, wenn sich
+  /// etwas geändert hat; ohne Check-in für den Tag oder bei gleichen Werten
+  /// bleibt alles unverändert.
   Future<bool> updateBodyComposition({
     required String localDate,
     double? bodyFatPercent,
     double? leanBodyMassKg,
   }) async {
-    if (bodyFatPercent != null && !isValidBodyFatPercent(bodyFatPercent)) {
+    if (bodyFatPercent != null &&
+        (!bodyFatPercent.isFinite ||
+            bodyFatPercent < 2 ||
+            bodyFatPercent > 70)) {
       throw ArgumentError.value(bodyFatPercent, 'bodyFatPercent');
     }
-    if (leanBodyMassKg != null && !isValidLeanBodyMassKg(leanBodyMassKg)) {
+    if (leanBodyMassKg != null &&
+        (!leanBodyMassKg.isFinite || leanBodyMassKg <= 0)) {
       throw ArgumentError.value(leanBodyMassKg, 'leanBodyMassKg');
     }
     if (bodyFatPercent == null && leanBodyMassKg == null) return false;
@@ -327,7 +332,9 @@ class BodyRepository {
       if (existing == null) return false;
       final prior = DailyCheckIn.fromJson(_map(existing.workingCopy));
       final fat = bodyFatPercent ?? prior.bodyFatPercent;
-      final lean = leanBodyMassKg ?? prior.leanBodyMassKg;
+      final lean = leanBodyMassKg != null && leanBodyMassKg < prior.weightKg
+          ? leanBodyMassKg
+          : prior.leanBodyMassKg;
       if (fat == prior.bodyFatPercent && lean == prior.leanBodyMassKg) {
         return false;
       }
@@ -482,7 +489,9 @@ class BodyRepository {
   }
 
   /// Speichert den Check-in des Tages. Für Kalorien, Makros, Schritte, Schlaf
-  /// und Ruhewerte gilt: null = gespeicherten Wert behalten. Schritte sind
+  /// Ruhewerte, Körperfett und fettfreie Masse gilt: null = gespeicherten Wert
+  /// behalten; Körperfett und fettfreie Masse leert nur das ausdrückliche
+  /// `clearBodyFat` bzw. `clearLeanBodyMass`. Schritte sind
   /// Tagessummen und steigen nur, also gewinnt der größere Wert; so
   /// überschreibt ein älterer Health-Stand aus dem offenen Editor keinen
   /// neueren Wert von `HealthStepsSync`.
@@ -533,10 +542,12 @@ class BodyRepository {
           restingHeartRateBpm ??
           prior?.restingHeartRateBpm,
       restingHrvMs: waiting?.hrv ?? restingHrvMs ?? prior?.restingHrvMs,
-      // Kommen nur aus Apple Health ([updateBodyComposition]), nie aus dem
-      // Editor; ein Speichern behält sie.
-      bodyFatPercent: prior?.bodyFatPercent,
-      leanBodyMassKg: prior?.leanBodyMassKg,
+      bodyFatPercent: input.clearBodyFat
+          ? null
+          : input.bodyFatPercent ?? prior?.bodyFatPercent,
+      leanBodyMassKg: input.clearLeanBodyMass
+          ? null
+          : input.leanBodyMassKg ?? prior?.leanBodyMassKg,
       createdAtUtc: prior?.createdAtUtc ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
     );
@@ -645,7 +656,7 @@ class BodyRepository {
       restingHeartRateBpm: (previous?['restingHeartRateBpm'] as num?)?.toInt(),
       restingHrvMs: (previous?['restingHrvMs'] as num?)?.toInt(),
       bodyFatPercent: (previous?['bodyFatPercent'] as num?)?.toDouble(),
-      leanBodyMassKg: (previous?['leanBodyMassKg'] as num?)?.toDouble(),
+      leanBodyMassKg: _leanBelowWeight(previous?['leanBodyMassKg'], weightKg),
       createdAtUtc:
           previous?['createdAtUtc'] as String? ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
@@ -731,6 +742,13 @@ List<LocalResourceExpectation> _checkInExpectations(
       value: localDate,
     ),
 ];
+
+/// Übernommene fettfreie Masse nur, solange sie unter dem neuen Gewicht liegt;
+/// sonst gehört sie zu einer anderen Messung und verfällt.
+double? _leanBelowWeight(Object? stored, double weightKg) {
+  final lean = (stored as num?)?.toDouble();
+  return lean != null && lean < weightKg ? lean : null;
+}
 
 DailyCheckIn _copyCheckIn(
   DailyCheckIn prior, {

@@ -135,6 +135,58 @@ void main() {
       );
     });
 
+    test('liefert jüngstes Körperfett und fettfreie Masse des Tages', () async {
+      BodyCompositionSample sample(int hour, double value) =>
+          BodyCompositionSample(
+            measuredAtUtc: DateTime(2026, 10, 18, hour).toUtc(),
+            value: value,
+          );
+      final platform = FakeHealthPlatform()
+        ..bodyFat = [sample(7, 15.9), sample(12, 15.2)]
+        ..leanBodyMass = [sample(7, 68.5), sample(12, 69.1)];
+      final snapshot = await _coordinator(platform, now).load('2026-10-18');
+
+      expect(snapshot.bodyFatPercent, 15.2);
+      expect(snapshot.leanBodyMassKg, 69.1);
+    });
+
+    test('ungültige Proben werden ignoriert', () async {
+      BodyCompositionSample sample(double value, {int day = 18}) =>
+          BodyCompositionSample(
+            measuredAtUtc: DateTime(2026, 10, day, 9).toUtc(),
+            value: value,
+          );
+      final platform = FakeHealthPlatform()
+        ..bodyFat = [
+          sample(1.5),
+          sample(70.5),
+          sample(double.nan),
+          sample(20, day: 17),
+        ]
+        ..leanBodyMass = [sample(0), sample(double.infinity)];
+      final snapshot = await _coordinator(platform, now).load('2026-10-18');
+
+      expect(snapshot.bodyFatPercent, isNull);
+      expect(snapshot.leanBodyMassKg, isNull);
+    });
+
+    test('ein Lesefehler bei Körperfett blockiert das Gewicht nicht', () async {
+      final errors = <Object>[];
+      final platform = FakeHealthPlatform()
+        ..bodyMass = [_weight(DateTime(2026, 10, 18, 7), 81.0)]
+        ..bodyCompositionReadError = StateError('nicht erlaubt');
+      final snapshot = await _coordinator(
+        platform,
+        now,
+        errors: errors,
+      ).load('2026-10-18');
+
+      expect(snapshot.weightKg, 81.0);
+      expect(snapshot.bodyFatPercent, isNull);
+      expect(snapshot.leanBodyMassKg, isNull);
+      expect(errors, hasLength(2));
+    });
+
     test('eigene Gainer-Proben zählen nicht als fremd', () async {
       final platform = FakeHealthPlatform()
         ..bodyMass = [
@@ -283,6 +335,84 @@ void main() {
       }
       expect(platform.bodyMassWrites.map((w) => w.id).toSet(), hasLength(1));
       expect(platform.bodyMassWrites.last.kg, 81.0);
+    });
+
+    test('schreibt Körperfett und fettfreie Masse wie das Gewicht', () async {
+      final platform = FakeHealthPlatform();
+      final coordinator = _coordinator(platform, now);
+      final snapshot = await coordinator.load('2026-10-18');
+      for (final fat in [15.0, 14.5]) {
+        await coordinator.writeBack(
+          localDate: '2026-10-18',
+          snapshot: snapshot,
+          weightKg: 80,
+          bodyFatPercent: fat,
+          leanBodyMassKg: 68,
+        );
+      }
+      expect(platform.bodyFatWrites.map((w) => w.id).toSet(), {
+        'gainer-checkin-acc-1-2026-10-18-bodyfat',
+      });
+      expect(platform.bodyFatWrites.last.percent, 14.5);
+      expect(platform.bodyFatWrites.last.at, now.toUtc());
+      expect(platform.leanBodyMassWrites.last.kg, 68);
+      expect(
+        platform.leanBodyMassWrites.last.id,
+        'gainer-checkin-acc-1-2026-10-18-leanmass',
+      );
+    });
+
+    test('ohne Werte, ungültig oder fremd wird nichts geschrieben', () async {
+      BodyCompositionSample foreign() => BodyCompositionSample(
+        measuredAtUtc: DateTime(2026, 10, 18, 7).toUtc(),
+        value: 20,
+      );
+      final foreignPlatform = FakeHealthPlatform()
+        ..bodyFat = [foreign()]
+        ..leanBodyMass = [foreign()];
+      final foreignCoordinator = _coordinator(foreignPlatform, now);
+      await foreignCoordinator.writeBack(
+        localDate: '2026-10-18',
+        snapshot: await foreignCoordinator.load('2026-10-18'),
+        weightKg: 80,
+        bodyFatPercent: 15,
+        leanBodyMassKg: 68,
+      );
+      expect(foreignPlatform.bodyFatWrites, isEmpty);
+      expect(foreignPlatform.leanBodyMassWrites, isEmpty);
+
+      final platform = FakeHealthPlatform();
+      final coordinator = _coordinator(platform, now);
+      final snapshot = await coordinator.load('2026-10-18');
+      await coordinator.writeBack(
+        localDate: '2026-10-18',
+        snapshot: snapshot,
+        weightKg: 80,
+      );
+      await coordinator.writeBack(
+        localDate: '2026-10-18',
+        snapshot: snapshot,
+        weightKg: 80,
+        bodyFatPercent: 1.5,
+        leanBodyMassKg: 80,
+      );
+      expect(platform.bodyFatWrites, isEmpty);
+      expect(platform.leanBodyMassWrites, isEmpty);
+    });
+
+    test('Schreibfehler bei Körperfett blockieren nichts', () async {
+      final errors = <Object>[];
+      final platform = FakeHealthPlatform()..writeError = StateError('nein');
+      final coordinator = _coordinator(platform, now, errors: errors);
+      final snapshot = await coordinator.load('2026-10-18');
+      await coordinator.writeBack(
+        localDate: '2026-10-18',
+        snapshot: snapshot,
+        weightKg: 80,
+        bodyFatPercent: 15,
+        leanBodyMassKg: 68,
+      );
+      expect(errors, hasLength(3));
     });
 
     test('fremde Proben werden nicht überschrieben', () async {

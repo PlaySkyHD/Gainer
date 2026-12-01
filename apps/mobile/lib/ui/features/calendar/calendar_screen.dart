@@ -80,7 +80,7 @@ class CalendarScreen extends StatefulWidget {
   /// Schritte aus Apple Health: heute live, vergangene Tage nachgezogen.
   final HealthStepsSync? steps;
 
-  /// Körperfett und Magermasse aus Apple Health, in die Check-ins übernommen.
+  /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
   final HealthBodyCompositionSync? bodyComposition;
 
   /// Meldet Tab-Wechsel; zusammen mit [isVisible] lädt der Kalender neu,

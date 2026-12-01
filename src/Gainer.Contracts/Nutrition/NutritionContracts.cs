@@ -78,7 +78,8 @@ public sealed record ReusableMealResponse(
     IReadOnlyList<ReusableMealComponentResponse> Components,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    long Version);
+    long Version,
+    string? PreparationNotes = null);
 
 public sealed record ReusableMealsResponse(IReadOnlyList<ReusableMealResponse> Meals);
 

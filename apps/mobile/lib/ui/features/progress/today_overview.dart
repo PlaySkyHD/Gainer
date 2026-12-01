@@ -323,7 +323,8 @@ class _WeightCard extends StatelessWidget {
             const SizedBox(height: GainerSpacing.xxs),
             _BodyCompositionLine(
               key: const ValueKey('overview-lean-mass'),
-              value: 'Magermasse ${formatBodyWeight(leanMass.value, unit)}',
+              value:
+                  'Fettfreie Masse ${formatBodyWeight(leanMass.value, unit)}',
               change: switch (leanMass.change) {
                 final change? =>
                   '${_signed(unit.fromKg(change))} ${unit.label}',

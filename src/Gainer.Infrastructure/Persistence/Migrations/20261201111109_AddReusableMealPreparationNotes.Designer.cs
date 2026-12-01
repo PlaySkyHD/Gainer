@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261201102206_AddCheckInBodyComposition")]
-    partial class AddCheckInBodyComposition
+    [Migration("20261201111109_AddReusableMealPreparationNotes")]
+    partial class AddReusableMealPreparationNotes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -153,7 +153,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("daily_check_ins", "tracking", t =>
                         {
-                            t.HasCheckConstraint("CK_daily_check_ins_body_fat", "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" > 0 AND \"BodyFatPercent\" <= 75)");
+                            t.HasCheckConstraint("CK_daily_check_ins_body_fat", "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" >= 2 AND \"BodyFatPercent\" <= 70)");
 
                             t.HasCheckConstraint("CK_daily_check_ins_calories", "\"CaloriesKcal\" IS NULL OR \"CaloriesKcal\" >= 0");
 
@@ -161,7 +161,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_daily_check_ins_fat", "\"FatGrams\" IS NULL OR \"FatGrams\" >= 0");
 
-                            t.HasCheckConstraint("CK_daily_check_ins_lean_body_mass", "\"LeanBodyMassKg\" IS NULL OR (\"LeanBodyMassKg\" > 0 AND \"LeanBodyMassKg\" <= 1000)");
+                            t.HasCheckConstraint("CK_daily_check_ins_lean_body_mass", "\"LeanBodyMassKg\" IS NULL OR \"LeanBodyMassKg\" > 0");
 
                             t.HasCheckConstraint("CK_daily_check_ins_protein", "\"ProteinGrams\" IS NULL OR \"ProteinGrams\" >= 0");
 
@@ -881,6 +881,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<string>("PreparationNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.Property<decimal>("StandardPortion")
                         .HasPrecision(8, 2)

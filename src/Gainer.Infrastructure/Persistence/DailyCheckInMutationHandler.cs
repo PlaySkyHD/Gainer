@@ -114,15 +114,15 @@ public sealed class DailyCheckInMutationHandler(
 
     private static void ValidateBodyComposition(DailyCheckInValues values, Dictionary<string, string> errors)
     {
-        const decimal maxBodyFatPercent = 75m;
-        if (values.BodyFatPercent is <= 0m or > maxBodyFatPercent)
+        if (values.BodyFatPercent is < BodyTrackingLimits.MinBodyFatPercent or > BodyTrackingLimits.MaxBodyFatPercent)
         {
-            errors[nameof(values.BodyFatPercent)] = $"Body fat must be above 0 and at most {maxBodyFatPercent} %.";
+            errors[nameof(values.BodyFatPercent)] =
+                $"Body fat must be between {BodyTrackingLimits.MinBodyFatPercent} and {BodyTrackingLimits.MaxBodyFatPercent} percent.";
         }
-        if (values.LeanBodyMassKg is <= 0m or > BodyTrackingLimits.MaxWeightKg)
+        if (values.LeanBodyMassKg is { } lean &&
+            (Math.Round(lean, 2, MidpointRounding.AwayFromZero) <= 0 || lean >= values.WeightKg))
         {
-            errors[nameof(values.LeanBodyMassKg)] =
-                $"Lean body mass must be above 0 and at most {BodyTrackingLimits.MaxWeightKg} kg.";
+            errors[nameof(values.LeanBodyMassKg)] = "Lean body mass must be positive and below the weight.";
         }
     }
 
@@ -150,10 +150,8 @@ public sealed class DailyCheckInMutationHandler(
         checkIn.SleepMinutes = values.SleepMinutes;
         checkIn.RestingHeartRateBpm = values.RestingHeartRateBpm;
         checkIn.RestingHrvMs = values.RestingHrvMs;
-        // Waagenwerte kommen nur aus Apple Health und werden nie gelöscht. App-Versionen ohne diese Felder senden
-        // sie nicht mit; ohne Wert bleibt deshalb der gespeicherte stehen.
-        checkIn.BodyFatPercent = values.BodyFatPercent ?? checkIn.BodyFatPercent;
-        checkIn.LeanBodyMassKg = values.LeanBodyMassKg ?? checkIn.LeanBodyMassKg;
+        checkIn.BodyFatPercent = values.BodyFatPercent;
+        checkIn.LeanBodyMassKg = values.LeanBodyMassKg;
     }
 
     private delegate bool TryCreateDecimal<T>(decimal value, out T result);

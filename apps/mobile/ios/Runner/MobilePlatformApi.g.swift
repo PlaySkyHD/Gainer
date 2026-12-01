@@ -200,12 +200,6 @@ enum PlatformHealthWriteStatus: Int, CaseIterable {
   case notAuthorized = 2
 }
 
-/// Messgröße der Körperzusammensetzung in Apple Health.
-enum PlatformBodyCompositionMetric: Int, CaseIterable {
-  case bodyFatPercentage = 0
-  case leanBodyMass = 1
-}
-
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformHealthCheck: Hashable, CustomStringConvertible {
   var available: Bool
@@ -337,56 +331,56 @@ struct PlatformBodyMassSample: Hashable, CustomStringConvertible {
   }
 }
 
-/// Eine Probe der Körperzusammensetzung, z. B. von einer Körperfettwaage.
-/// [value] ist bei Körperfett in Prozent (0–100), bei Magermasse in kg.
+/// Körperfett (Prozent) oder fettfreie Masse (kg) aus Apple Health.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformBodyCompositionSample: Hashable, CustomStringConvertible {
-  var metric: PlatformBodyCompositionMetric
   var measuredAtUtcEpochMilliseconds: Int64
   var value: Double
   var sourceName: String
+  /// `HKMetadataKeySyncIdentifier` der Probe; null bei fremden Quellen.
+  var syncIdentifier: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> PlatformBodyCompositionSample? {
-    let metric = pigeonVar_list[0] as! PlatformBodyCompositionMetric
-    let measuredAtUtcEpochMilliseconds = pigeonVar_list[1] as! Int64
-    let value = pigeonVar_list[2] as! Double
-    let sourceName = pigeonVar_list[3] as! String
+    let measuredAtUtcEpochMilliseconds = pigeonVar_list[0] as! Int64
+    let value = pigeonVar_list[1] as! Double
+    let sourceName = pigeonVar_list[2] as! String
+    let syncIdentifier: String? = nilOrValue(pigeonVar_list[3])
 
     return PlatformBodyCompositionSample(
-      metric: metric,
       measuredAtUtcEpochMilliseconds: measuredAtUtcEpochMilliseconds,
       value: value,
-      sourceName: sourceName
+      sourceName: sourceName,
+      syncIdentifier: syncIdentifier
     )
   }
   func toList() -> [Any?] {
     return [
-      metric,
       measuredAtUtcEpochMilliseconds,
       value,
       sourceName,
+      syncIdentifier,
     ]
   }
   static func == (lhs: PlatformBodyCompositionSample, rhs: PlatformBodyCompositionSample) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.metric, rhs.metric) && MobilePlatformApiPigeonInternal.deepEquals(lhs.measuredAtUtcEpochMilliseconds, rhs.measuredAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.value, rhs.value) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sourceName, rhs.sourceName)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.measuredAtUtcEpochMilliseconds, rhs.measuredAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.value, rhs.value) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sourceName, rhs.sourceName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncIdentifier, rhs.syncIdentifier)
   }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine("PlatformBodyCompositionSample")
-    MobilePlatformApiPigeonInternal.deepHash(value: metric, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: measuredAtUtcEpochMilliseconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: value, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: sourceName, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: syncIdentifier, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformBodyCompositionSample(metric: \(String(describing: metric)), measuredAtUtcEpochMilliseconds: \(String(describing: measuredAtUtcEpochMilliseconds)), value: \(String(describing: value)), sourceName: \(String(describing: sourceName)))"
+    return "PlatformBodyCompositionSample(measuredAtUtcEpochMilliseconds: \(String(describing: measuredAtUtcEpochMilliseconds)), value: \(String(describing: value)), sourceName: \(String(describing: sourceName)), syncIdentifier: \(String(describing: syncIdentifier)))"
   }
 }
 
@@ -1307,46 +1301,40 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 131:
-      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
-      if let enumResultAsInt = enumResultAsInt {
-        return PlatformBodyCompositionMetric(rawValue: enumResultAsInt)
-      }
-      return nil
-    case 132:
       return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
-    case 133:
+    case 132:
       return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
-    case 134:
+    case 133:
       return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
-    case 135:
+    case 134:
       return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
-    case 136:
+    case 135:
       return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
-    case 137:
+    case 136:
       return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
-    case 138:
+    case 137:
       return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
-    case 139:
+    case 138:
       return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
-    case 140:
+    case 139:
       return PlatformRoute.fromList(self.readValue() as! [Any?])
-    case 141:
+    case 140:
       return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
-    case 142:
+    case 141:
       return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
-    case 143:
+    case 142:
       return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
-    case 144:
+    case 143:
       return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
-    case 145:
+    case 144:
       return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
-    case 146:
+    case 145:
       return PlatformCardioExport.fromList(self.readValue() as! [Any?])
-    case 147:
+    case 146:
       return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
-    case 148:
+    case 147:
       return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
-    case 149:
+    case 148:
       return PlatformDictationState.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1362,62 +1350,59 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformHealthWriteStatus {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformBodyCompositionMetric {
-      super.writeByte(131)
-      super.writeValue(value.rawValue)
     } else if let value = value as? PlatformHealthCheck {
-      super.writeByte(132)
+      super.writeByte(131)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformCapturedImage {
-      super.writeByte(133)
+      super.writeByte(132)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformBodyMassSample {
-      super.writeByte(134)
+      super.writeByte(133)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformBodyCompositionSample {
-      super.writeByte(135)
+      super.writeByte(134)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformSleepWindow {
-      super.writeByte(136)
+      super.writeByte(135)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformWorkoutExportResult {
-      super.writeByte(137)
+      super.writeByte(136)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformLiveActivityDetail {
-      super.writeByte(138)
+      super.writeByte(137)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformLiveActivityState {
-      super.writeByte(139)
+      super.writeByte(138)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformRoute {
-      super.writeByte(140)
+      super.writeByte(139)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformHeartRateSensor {
-      super.writeByte(141)
+      super.writeByte(140)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformHeartRateSample {
-      super.writeByte(142)
+      super.writeByte(141)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformCardioPhase {
-      super.writeByte(143)
+      super.writeByte(142)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformCardioMonitoringConfig {
-      super.writeByte(144)
+      super.writeByte(143)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformHeartRateStatus {
-      super.writeByte(145)
+      super.writeByte(144)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformCardioExport {
-      super.writeByte(146)
+      super.writeByte(145)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformPasskeyRegistration {
-      super.writeByte(147)
+      super.writeByte(146)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformPasskeyAssertion {
-      super.writeByte(148)
+      super.writeByte(147)
       super.writeValue(value.toList())
     } else if let value = value as? PlatformDictationState {
-      super.writeByte(149)
+      super.writeByte(148)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1465,16 +1450,23 @@ protocol MobilePlatformApi {
   /// hides read authorization, so an empty query remains an empty result.
   func requestBodyMassReadAuthorization() async throws -> PlatformAuthorizationRequestResult
   func readBodyMassSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyMassSample]
-  /// Fragt Lesen (Gewicht, Körperfett, Magermasse, Schritte, Schlaf) und
-  /// Schreiben (Gewicht, Schlaf) für den Check-in in einem Systemdialog an.
+  /// Körperfett-Proben im Zeitraum, Wert in Prozent (0–100).
+  func readBodyFatPercentSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyCompositionSample]
+  /// Proben der fettfreien Masse im Zeitraum, Wert in kg.
+  func readLeanBodyMassSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyCompositionSample]
+  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
+  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
+  /// für den Check-in in einem Systemdialog an.
   func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult
-  /// Körperfett- und Magermasse-Proben im Zeitraum, ohne Berechtigungsdialog.
-  /// Ohne Zugriff liefert HealthKit eine leere Liste.
-  func readBodyCompositionSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyCompositionSample]
   /// Tagessumme der Schritte; null ohne Daten.
   func readStepCount(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> Int64?
   func readSleep(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> PlatformSleepWindow?
   func writeBodyMass(kilograms: Double, measuredAtUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
+  /// Schreibt Körperfett (Wert in Prozent 0–100) als Probe; dieselbe
+  /// `syncIdentifier` ersetzt sie.
+  func writeBodyFatPercent(percent: Double, measuredAtUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
+  /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
+  func writeLeanBodyMass(kilograms: Double, measuredAtUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
   func writeSleep(bedtimeUtcEpochMilliseconds: Int64, wakeUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
   func requestWorkoutWriteAuthorization() async throws -> PlatformAuthorizationRequestResult
   func exportCompletedWorkout(accountId: String, workoutId: String, syncVersion: Int64, startedAtUtcEpochMilliseconds: Int64, completedAtUtcEpochMilliseconds: Int64) async throws -> PlatformWorkoutExportResult
@@ -1844,8 +1836,47 @@ class MobilePlatformApiSetup {
     } else {
       readBodyMassSamplesChannel.setMessageHandler(nil)
     }
-    /// Fragt Lesen (Gewicht, Körperfett, Magermasse, Schritte, Schlaf) und
-    /// Schreiben (Gewicht, Schlaf) für den Check-in in einem Systemdialog an.
+    /// Körperfett-Proben im Zeitraum, Wert in Prozent (0–100).
+    let readBodyFatPercentSamplesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readBodyFatPercentSamples\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readBodyFatPercentSamplesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let fromUtcEpochMillisecondsArg = args[0] as! Int64
+        let toUtcEpochMillisecondsArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.readBodyFatPercentSamples(fromUtcEpochMilliseconds: fromUtcEpochMillisecondsArg, toUtcEpochMilliseconds: toUtcEpochMillisecondsArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readBodyFatPercentSamplesChannel.setMessageHandler(nil)
+    }
+    /// Proben der fettfreien Masse im Zeitraum, Wert in kg.
+    let readLeanBodyMassSamplesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readLeanBodyMassSamples\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readLeanBodyMassSamplesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let fromUtcEpochMillisecondsArg = args[0] as! Int64
+        let toUtcEpochMillisecondsArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.readLeanBodyMassSamples(fromUtcEpochMilliseconds: fromUtcEpochMillisecondsArg, toUtcEpochMilliseconds: toUtcEpochMillisecondsArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readLeanBodyMassSamplesChannel.setMessageHandler(nil)
+    }
+    /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
+    /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
+    /// für den Check-in in einem Systemdialog an.
     let requestCheckInAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestCheckInAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       requestCheckInAuthorizationChannel.setMessageHandler { _, reply in
@@ -1860,26 +1891,6 @@ class MobilePlatformApiSetup {
       }
     } else {
       requestCheckInAuthorizationChannel.setMessageHandler(nil)
-    }
-    /// Körperfett- und Magermasse-Proben im Zeitraum, ohne Berechtigungsdialog.
-    /// Ohne Zugriff liefert HealthKit eine leere Liste.
-    let readBodyCompositionSamplesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readBodyCompositionSamples\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      readBodyCompositionSamplesChannel.setMessageHandler { message, reply in
-        let args = message as! [Any?]
-        let fromUtcEpochMillisecondsArg = args[0] as! Int64
-        let toUtcEpochMillisecondsArg = args[1] as! Int64
-        Task { @MainActor in
-          do {
-            let result = try await api.readBodyCompositionSamples(fromUtcEpochMilliseconds: fromUtcEpochMillisecondsArg, toUtcEpochMilliseconds: toUtcEpochMillisecondsArg)
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      readBodyCompositionSamplesChannel.setMessageHandler(nil)
     }
     /// Tagessumme der Schritte; null ohne Daten.
     let readStepCountChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readStepCount\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
@@ -1936,6 +1947,47 @@ class MobilePlatformApiSetup {
       }
     } else {
       writeBodyMassChannel.setMessageHandler(nil)
+    }
+    /// Schreibt Körperfett (Wert in Prozent 0–100) als Probe; dieselbe
+    /// `syncIdentifier` ersetzt sie.
+    let writeBodyFatPercentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeBodyFatPercent\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      writeBodyFatPercentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let percentArg = args[0] as! Double
+        let measuredAtUtcEpochMillisecondsArg = args[1] as! Int64
+        let syncIdentifierArg = args[2] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.writeBodyFatPercent(percent: percentArg, measuredAtUtcEpochMilliseconds: measuredAtUtcEpochMillisecondsArg, syncIdentifier: syncIdentifierArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      writeBodyFatPercentChannel.setMessageHandler(nil)
+    }
+    /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
+    let writeLeanBodyMassChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeLeanBodyMass\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      writeLeanBodyMassChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let kilogramsArg = args[0] as! Double
+        let measuredAtUtcEpochMillisecondsArg = args[1] as! Int64
+        let syncIdentifierArg = args[2] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.writeLeanBodyMass(kilograms: kilogramsArg, measuredAtUtcEpochMilliseconds: measuredAtUtcEpochMillisecondsArg, syncIdentifier: syncIdentifierArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      writeLeanBodyMassChannel.setMessageHandler(nil)
     }
     let writeSleepChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeSleep\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
