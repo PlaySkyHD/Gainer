@@ -40,6 +40,48 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.tester.pump(const Duration(seconds: 1));
     await d.settle();
   }),
+  ScreenshotScenario(
+    'nutrition-add-multiple',
+    'Hinzufügen mit „Mehrere hinzufügen“ an',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.tapKey('nutrition-add-several');
+    },
+  ),
+  ScreenshotScenario('nutrition-amount', 'Menge nach Wahl aus der Suche', (
+    d,
+  ) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-search');
+    await d.enterText(
+      find.byKey(const ValueKey('nutrition-entry-search')),
+      'Hafer',
+    );
+    await d.tester.pump(const Duration(seconds: 1));
+    await d.settle();
+    await d.tapText('Hafer Flocken');
+  }),
+  ScreenshotScenario(
+    'nutrition-amount-pieces',
+    'Menge in Stück für ein zuletzt verwendetes Lebensmittel',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.tapText('Hühnerei');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-manual-pieces',
+    'Manuell erfassen mit Menge in Stück',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.tapKey('nutrition-mode-manual');
+      await d.tapKey('nutrition-piece-toggle');
+    },
+  ),
   ScreenshotScenario('nutrition-recent', 'Zuletzt verwendet', (d) async {
     await d.tab('Essen');
     await d.tapKey('nutrition-add-food');
