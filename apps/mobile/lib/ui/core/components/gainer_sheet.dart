@@ -442,6 +442,9 @@ class _RenderSheetHeader extends RenderBox
     final maxX =
         size.width - trailingSize.width - trailingGap - titleSize.width;
     final centered = (size.width - titleSize.width) / 2;
+    // Mittig im Sheet; reicht der Platz daneben nicht, rückt der Titel wie
+    // in einer iOS-Navigationsleiste nur so weit, bis er die Knöpfe nicht
+    // berührt.
     final titleX = maxX < minX ? minX : centered.clamp(minX, maxX);
     return (
       size: size,

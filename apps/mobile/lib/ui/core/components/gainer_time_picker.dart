@@ -342,6 +342,9 @@ class GainerDurationPicker extends StatelessWidget {
                 semanticLabel: '$stepLabel weniger',
                 onStep: value > minimum ? () => _shift(-1) : null,
               ),
+              // Luft zu den Steppern: Bei großer Schrift schrumpft die Zahl,
+              // statt an die Kreise zu stoßen.
+              const SizedBox(width: GainerSpacing.xs),
               Expanded(
                 child: Semantics(
                   label: 'Dauer ${_spoken(value)}',
@@ -373,6 +376,7 @@ class GainerDurationPicker extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: GainerSpacing.xs),
               GainerStepperButton(
                 icon: CupertinoIcons.plus,
                 semanticLabel: '$stepLabel mehr',
