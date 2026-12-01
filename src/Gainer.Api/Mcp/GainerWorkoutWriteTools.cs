@@ -20,6 +20,7 @@ public sealed class GainerWorkoutWriteTools(
     IWorkoutHistoryQueries workouts,
     ITrainingPlanQueries plans,
     IExerciseCatalogQueries catalog,
+    IMobilityCatalogQueries mobility,
     ConnectorConfirmations confirmations,
     ConnectorWriteDeduplicator deduplicator,
     IUserContext userContext,
@@ -32,6 +33,9 @@ public sealed class GainerWorkoutWriteTools(
         "has finished it in the Gainer app.";
 
     private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
+
+    /// <summary>A logged workout has no mobility entries; the tools cannot add any.</summary>
+    private static readonly IReadOnlyDictionary<Guid, string> NoMobilityNames = new Dictionary<Guid, string>();
 
     [McpServerTool(Name = "log_workout", Title = "Training eintragen", ReadOnly = false, Destructive = false,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
@@ -97,7 +101,7 @@ public sealed class GainerWorkoutWriteTools(
                 WorkoutSnapshot saved = await session.CreateWorkoutAsync(values, token);
                 return new WriteResult<WorkoutResult>(WriteStatus.Done,
                     $"Training „{saved.Title}“ am {McpWrites.Date(day)} um {startTime.Trim()} eingetragen: {Blocks(saved.Exercises)}.",
-                    Result: GainerMcpTools.Workout(saved));
+                    Result: GainerMcpTools.Workout(saved, NoMobilityNames));
             }, cancellationToken), cancellationToken);
     }
 
@@ -117,6 +121,8 @@ public sealed class GainerWorkoutWriteTools(
         CancellationToken cancellationToken = default)
     {
         WorkoutSnapshot current = await FinishedAsync(workoutId, cancellationToken);
+        // The values carry no mobility entries, so saving keeps the stored ones and the names stay valid.
+        IReadOnlyDictionary<Guid, string> mobilityNames = await GainerMcpTools.MobilityNamesAsync(mobility, current, cancellationToken);
         IReadOnlyList<WorkoutExerciseValues> blocks = exercises is null
             ? current.Exercises
             : await ExercisesAsync(exercises, current, cancellationToken);
@@ -134,7 +140,7 @@ public sealed class GainerWorkoutWriteTools(
         if (after == string.Join('|', current.Title, current.Notes, Describe(current.Exercises, current)))
         {
             return new WriteResult<WorkoutResult>(WriteStatus.Unchanged, "Das Training hatte schon diese Werte.",
-                Result: GainerMcpTools.Workout(current));
+                Result: GainerMcpTools.Workout(current, mobilityNames));
         }
 
         string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} ändern: {Changes(current, values)}?";
@@ -150,7 +156,7 @@ public sealed class GainerWorkoutWriteTools(
             WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
             return new WriteResult<WorkoutResult>(WriteStatus.Done,
                 $"Training „{saved.Title}“ vom {McpWrites.Date(LocalDay(saved))} korrigiert.",
-                Result: GainerMcpTools.Workout(saved));
+                Result: GainerMcpTools.Workout(saved, mobilityNames));
         }, cancellationToken);
     }
 

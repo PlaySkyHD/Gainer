@@ -66,6 +66,9 @@ public sealed class WorkoutHistoryQueries(AppDbContext context) : IWorkoutHistor
             .Where(item => item.WorkoutId == workoutId).OrderBy(item => item.Position).ToListAsync(cancellationToken);
         List<WorkoutSet> sets = await context.WorkoutSets.AsNoTracking()
             .Where(item => item.WorkoutId == workoutId).OrderBy(item => item.Position).ToListAsync(cancellationToken);
-        return WorkoutSnapshots.Create(workout, WorkoutSnapshots.ToExerciseValues(exercises, sets));
+        List<WorkoutMobilityEntry> mobility = await context.WorkoutMobilityEntries.AsNoTracking()
+            .Where(item => item.WorkoutId == workoutId).ToListAsync(cancellationToken);
+        return WorkoutSnapshots.Create(
+            workout, WorkoutSnapshots.ToExerciseValues(exercises, sets), WorkoutSnapshots.ToMobilityValues(mobility));
     }
 }

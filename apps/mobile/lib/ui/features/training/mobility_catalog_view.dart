@@ -12,10 +12,14 @@ const _all = '';
 
 /// Nur lesbarer Katalog für Dehnen, Mobilität und Faszienrolle mit Suche,
 /// Filter nach Art und Region und Detail-Sheet mit Anleitung.
+///
+/// Mit [onSelect] dient er als Auswahl im Training: Die Art wählt ein Segment,
+/// ein Tipp auf einen Eintrag wählt ihn statt das Detail zu öffnen.
 class MobilityCatalogView extends StatefulWidget {
-  const MobilityCatalogView({required this.provider, super.key});
+  const MobilityCatalogView({required this.provider, this.onSelect, super.key});
 
   final MobilityCatalogProvider provider;
+  final ValueChanged<MobilityExercise>? onSelect;
 
   @override
   State<MobilityCatalogView> createState() => _MobilityCatalogViewState();
@@ -107,6 +111,23 @@ class _MobilityCatalogViewState extends State<MobilityCatalogView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.onSelect != null) ...[
+              GainerSegmentedControl<String>(
+                key: const ValueKey('mobility-catalog-kind-segment'),
+                options: {
+                  _all: 'Alle',
+                  for (final kind in MobilityKind.values)
+                    kind.wireValue: kind.label,
+                },
+                value: _viewModel.kind?.wireValue ?? _all,
+                onChanged: (value) => _viewModel.setKind(
+                  MobilityKind.values
+                      .where((kind) => kind.wireValue == value)
+                      .firstOrNull,
+                ),
+              ),
+              const SizedBox(height: GainerSpacing.m),
+            ],
             GainerSearchField(
               controller: _searchController,
               placeholder: 'Dehnung oder Mobilität suchen',
@@ -115,13 +136,14 @@ class _MobilityCatalogViewState extends State<MobilityCatalogView> {
             const SizedBox(height: GainerSpacing.m),
             GainerGroupedSection(
               children: [
-                GainerListRow(
-                  key: const ValueKey('mobility-catalog-kind'),
-                  title: 'Art',
-                  value: _viewModel.kind?.label ?? 'Alle',
-                  showChevron: true,
-                  onTap: _pickKind,
-                ),
+                if (widget.onSelect == null)
+                  GainerListRow(
+                    key: const ValueKey('mobility-catalog-kind'),
+                    title: 'Art',
+                    value: _viewModel.kind?.label ?? 'Alle',
+                    showChevron: true,
+                    onTap: _pickKind,
+                  ),
                 GainerListRow(
                   key: const ValueKey('mobility-catalog-region'),
                   title: 'Region',
@@ -178,16 +200,30 @@ class _MobilityCatalogViewState extends State<MobilityCatalogView> {
             : null,
         children: [
           for (final exercise in items)
-            GainerListRow(
-              key: ValueKey('mobility-row-${exercise.id}'),
-              title: exercise.name,
-              subtitle: [
-                exercise.kind.label,
-                for (final region in exercise.regionValues) region.label,
-              ].join(' · '),
-              showChevron: true,
-              onTap: () => _showDetail(exercise),
-            ),
+            if (widget.onSelect case final select?)
+              GainerListRow(
+                key: ValueKey('mobility-row-${exercise.id}'),
+                title: exercise.name,
+                subtitle: [
+                  formatMobilityDuration(exercise),
+                  for (final region in exercise.regionValues) region.label,
+                ].join(' · '),
+                leadingIcon: CupertinoIcons.add_circled,
+                onTap: () => select(exercise),
+                onLongPress: () => _showDetail(exercise),
+                longPressLabel: 'Anleitung',
+              )
+            else
+              GainerListRow(
+                key: ValueKey('mobility-row-${exercise.id}'),
+                title: exercise.name,
+                subtitle: [
+                  exercise.kind.label,
+                  for (final region in exercise.regionValues) region.label,
+                ].join(' · '),
+                showChevron: true,
+                onTap: () => _showDetail(exercise),
+              ),
         ],
       ),
     ];
