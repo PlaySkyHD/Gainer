@@ -16,7 +16,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How is exercise X developing, why is it stuck, what should I change? | `get_exercise_context` (accepts the exercise name) | `get_exercise_alternatives` for replacements |
 | Which stretches, mobility drills or foam-roll exercises exist, e.g. for calves or the back? | `search_mobility_exercises` (filters kind and region) | not part of `search_exercises`; no sets, volume or statistics |
 | Which exercises progress, stagnate or show fatigue? | `get_training_analysis` | `get_exercise_context` for one exercise |
-| How was a single workout? | `get_workout_summary` | `get_workout` for every set |
+| How was a single workout? | `get_workout_summary` | `get_workout` for every set and the block "Dehnen & Mobilität" (`mobilityEntries`, total `mobilitySeconds`); these entries are no sets and never count in sets, volume or records |
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
 | How are my weight, body fat, lean body mass, sleep and recovery? How active was I (steps, active energy)? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_overview` for body fat and lean body mass over a period, `get_body_goals` for the goal |

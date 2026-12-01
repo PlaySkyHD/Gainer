@@ -45,6 +45,24 @@ public sealed class WorkoutSet : UserOwnedEntity
     public string? Notes { get; set; }
 }
 
+/// <summary>
+/// One entry of the workout's "Dehnen &amp; Mobilität" block. It is no <see cref="WorkoutSet"/>, so volume, statistics,
+/// records, previous values and alternatives never see it.
+/// </summary>
+public sealed class WorkoutMobilityEntry : UserOwnedEntity
+{
+    public Guid Id { get; init; }
+    public Guid WorkoutId { get; init; }
+    public Guid MobilityExerciseId { get; set; }
+    public int Position { get; set; }
+
+    /// <summary>Duration in seconds; with <see cref="PerSide"/> it applies to each side.</summary>
+    public int DurationSeconds { get; set; }
+
+    /// <summary>Copied from the catalog entry when the app added it.</summary>
+    public bool PerSide { get; set; }
+}
+
 public enum WorkoutSetType
 {
     Normal,

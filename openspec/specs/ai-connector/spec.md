@@ -169,6 +169,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **THEN** enthält die Antwort dasselbe Fenster bis gestern und dieselben Werte wie `GET /api/v1/insights/energy-expenditure` für A, einschließlich `previousWeek`
 - **AND** Daten von Nutzer B fehlen, und ein Tag nach heute als `through` ergibt einen Tool-Fehler
 
+#### Scenario: Dehnen und Mobilität eines Trainings
+- **GIVEN** Nutzer A hat ein Training mit zwei Mobilitätseinträgen (60 s je Seite für eine Dehnung mit `perSide`, 30 s für eine Mobilitätsübung), Nutzer B ein Training mit einem Mobilitätseintrag
+- **WHEN** die verbundene App von Nutzer A `get_workout` für sein Training aufruft
+- **THEN** enthält die Antwort beide Einträge in ihrer Reihenfolge mit Katalog-ID, Name, Dauer in Sekunden und „je Seite“-Kennzeichen sowie die Gesamtdauer 150 s
+- **AND** `get_workout` mit der ID des Trainings von B meldet, dass das Training nicht gefunden wurde
+
 ### Requirement: OAuth-Discovery
 
 Die API SHALL Protected-Resource-Metadaten unter `/.well-known/oauth-protected-resource` und `/.well-known/oauth-protected-resource/api/v1/mcp` sowie Authorization-Server-Metadaten unter `/.well-known/oauth-authorization-server` ausliefern. Die Metadaten MUST `code` als Antworttyp, `authorization_code` und `refresh_token` als Grant, `S256` als einzige PKCE-Methode, `none` als Client-Authentifizierung und die Scopes `gainer:read` und `gainer:write` nennen.

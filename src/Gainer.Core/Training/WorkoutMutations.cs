@@ -19,7 +19,18 @@ public sealed record WorkoutExerciseValues(
     Guid? SupersetId,
     IReadOnlyList<WorkoutSetValues> Sets);
 
-/// <summary>Complete editable state of a workout; the client builds it and the server validates it as one aggregate.</summary>
+/// <summary>One entry of the "Dehnen &amp; Mobilität" block; the position is the order of the list.</summary>
+public sealed record WorkoutMobilityEntryValues(
+    Guid MobilityEntryId,
+    Guid MobilityExerciseId,
+    int DurationSeconds,
+    bool PerSide);
+
+/// <summary>
+/// Complete editable state of a workout; the client builds it and the server validates it as one aggregate.
+/// <paramref name="MobilityEntries"/> null keeps the stored mobility entries (older apps, MCP writes), an empty list
+/// removes them and a list replaces them.
+/// </summary>
 public sealed record WorkoutValues(
     Guid WorkoutId,
     string Title,
@@ -29,7 +40,8 @@ public sealed record WorkoutValues(
     string PreviousValueSource,
     Guid? SourcePlanId,
     Guid? SourceWorkoutId,
-    IReadOnlyList<WorkoutExerciseValues> Exercises);
+    IReadOnlyList<WorkoutExerciseValues> Exercises,
+    IReadOnlyList<WorkoutMobilityEntryValues>? MobilityEntries = null);
 
 public sealed record CreateWorkoutMutation : ITypedMutation
 {
@@ -131,7 +143,8 @@ public sealed record WorkoutSnapshot(
     DateTime? DeletedAtUtc,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    long Version) : IResourceSnapshot
+    long Version,
+    IReadOnlyList<WorkoutMobilityEntryValues> MobilityEntries) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.Workout, WorkoutId);
 }
