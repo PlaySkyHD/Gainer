@@ -59,8 +59,9 @@ class PersonalDataViewModel extends ChangeNotifier {
     final birth = profile.birthDate;
     if (birth == null) return null;
     final age = profile.ageOn(today);
-    final years = age == null ? '' : ' · $age ${age == 1 ? 'Jahr' : 'Jahre'}';
-    return '${formatBirthDate(birth)}$years';
+    if (age == null) return formatBirthDate(birth);
+    final unit = age == 1 ? 'Jahr' : 'Jahre';
+    return '${formatBirthDate(birth)} · $age $unit';
   }
 
   /// „In Cardio war Alter 34 hinterlegt“, solange das Geburtsdatum fehlt.
