@@ -21,6 +21,8 @@ void main() {
   final scale = double.tryParse(env['GAINER_SCREENSHOT_SCALE'] ?? '') ?? 2;
   final textScale =
       double.tryParse(env['GAINER_SCREENSHOT_TEXT_SCALE'] ?? '') ?? 1;
+  // „Kontrast erhöhen“ aus den iOS-Bedienungshilfen.
+  final highContrast = env['GAINER_SCREENSHOT_HIGH_CONTRAST'] == '1';
 
   testWidgets(
     'captures app screenshots for design review',
@@ -34,6 +36,13 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      if (highContrast) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(highContrast: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
 
       final output = Directory(out!);
       final selected = [
@@ -49,7 +58,10 @@ void main() {
         tester.platformDispatcher.platformBrightnessTestValue = dark
             ? Brightness.dark
             : Brightness.light;
-        final theme = dark ? GainerTheme.dark : GainerTheme.light;
+        final theme = GainerTheme.forBrightness(
+          dark ? Brightness.dark : Brightness.light,
+          highContrast: highContrast,
+        );
         for (final scenario in selected) {
           final fixture = await tester.runAsync(
             () => createUiDesignFixture(richData: true),

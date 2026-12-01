@@ -54,6 +54,9 @@ final class GainerColors {
   /// Fläche gefüllter Hauptknöpfe; dunkel ein tiefes Türkis mit weißer
   /// Schrift wie iOS-Knöpfe im Dunkelmodus, damit große Knöpfe nicht lauter
   /// sind als der Inhalt.
+  ///
+  /// Alle Paletten erfüllen WCAG 2.2 AA (Text 4,5:1, Grafiken 3:1) auf Seite,
+  /// Karte und Feld; geprüft in `gainer_contrast_test.dart`.
   final Color accentFill;
 
   /// Schrift auf [accentFill] (Kontrast mindestens 4,5:1).
@@ -67,11 +70,11 @@ final class GainerColors {
     highlight: Color(0xFF3A3A3C),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFF636366),
+    placeholderText: Color(0xFF757578),
     accent: Color(0xFF45CFDD),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFA400),
-    destructive: Color(0xFFFF453A),
+    destructive: Color(0xFFFF7B73),
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
@@ -91,11 +94,11 @@ final class GainerColors {
     highlight: Color(0xFF48484A),
     primaryText: Color(0xFFFFFFFF),
     secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFF6E6E73),
+    placeholderText: Color(0xFF838388),
     accent: Color(0xFF45CFDD),
     onAccent: Color(0xFF002A2E),
     warning: Color(0xFFFFA400),
-    destructive: Color(0xFFFF453A),
+    destructive: Color(0xFFFF7B73),
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
@@ -113,26 +116,108 @@ final class GainerColors {
     highlight: Color(0xFFD1D1D6),
     primaryText: Color(0xFF1C1C1E),
     secondaryText: Color(0xFF636366),
-    placeholderText: Color(0xFFAEAEB2),
-    accent: Color(0xFF00808B),
+    placeholderText: Color(0xFF87878D),
+    accent: Color(0xFF007680),
     onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFFE9651F),
-    destructive: Color(0xFFDD2C00),
+    warning: Color(0xFFB54800),
+    destructive: Color(0xFFCD2900),
     carbohydrate: Color(0xFF1E8E3E),
     protein: Color(0xFF2A78D6),
     fat: Color(0xFFD23F7A),
     segmentTrack: Color(0xFFE3E3E8),
     segmentThumb: Color(0xFFFFFFFF),
-    accentFill: Color(0xFF00808B),
+    accentFill: Color(0xFF007680),
+    onAccentFill: Color(0xFFFFFFFF),
+  );
+
+  /// „Kontrast erhöhen“ (iOS-Bedienungshilfen): Fließtext mindestens 7:1,
+  /// Platzhalter 4,5:1, Trennlinien 3:1.
+  static const lightHighContrast = GainerColors(
+    background: Color(0xFFF2F2F7),
+    surface: Color(0xFFFFFFFF),
+    elevatedSurface: Color(0xFFEBEBF0),
+    separator: Color(0xFF9393A1),
+    highlight: Color(0xFFC7C7CC),
+    primaryText: Color(0xFF1C1C1E),
+    secondaryText: Color(0xFF4D4D50),
+    placeholderText: Color(0xFF6A6A70),
+    accent: Color(0xFF00565E),
+    onAccent: Color(0xFFFFFFFF),
+    warning: Color(0xFF84360D),
+    destructive: Color(0xFF981E00),
+    carbohydrate: Color(0xFF1E8E3E),
+    protein: Color(0xFF2A78D6),
+    fat: Color(0xFFD23F7A),
+    segmentTrack: Color(0xFFCBCBD5),
+    segmentThumb: Color(0xFFFFFFFF),
+    accentFill: Color(0xFF00565E),
+    onAccentFill: Color(0xFFFFFFFF),
+  );
+
+  static const darkHighContrast = GainerColors(
+    background: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    elevatedSurface: Color(0xFF2C2C2E),
+    separator: Color(0xFF757579),
+    highlight: Color(0xFF3A3A3C),
+    primaryText: Color(0xFFFFFFFF),
+    secondaryText: Color(0xFFCBCBCD),
+    placeholderText: Color(0xFFA3A3A5),
+    accent: Color(0xFF72DBE5),
+    onAccent: Color(0xFF002A2E),
+    warning: Color(0xFFFFB340),
+    destructive: Color(0xFFFFA59F),
+    carbohydrate: Color(0xFF3DBE5A),
+    protein: Color(0xFF4C9BFF),
+    fat: Color(0xFFFF6FA3),
+    segmentTrack: Color(0xFF2C2C2E),
+    segmentThumb: Color(0xFF636366),
+    accentFill: Color(0xFF0E626B),
+    onAccentFill: Color(0xFFFFFFFF),
+  );
+
+  static const darkElevatedHighContrast = GainerColors(
+    background: Color(0xFF1C1C1E),
+    surface: Color(0xFF2C2C2E),
+    elevatedSurface: Color(0xFF3A3A3C),
+    separator: Color(0xFF74747A),
+    highlight: Color(0xFF48484A),
+    primaryText: Color(0xFFFFFFFF),
+    secondaryText: Color(0xFFCBCBCD),
+    placeholderText: Color(0xFFA3A3A7),
+    accent: Color(0xFF72DBE5),
+    onAccent: Color(0xFF002A2E),
+    warning: Color(0xFFFFB340),
+    destructive: Color(0xFFFFA59F),
+    carbohydrate: Color(0xFF3DBE5A),
+    protein: Color(0xFF4C9BFF),
+    fat: Color(0xFFFF6FA3),
+    segmentTrack: Color(0xFF3A3A3C),
+    segmentThumb: Color(0xFF636366),
+    accentFill: Color(0xFF0E626B),
     onAccentFill: Color(0xFFFFFFFF),
   );
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.
   static const lightElevated = light;
+  static const lightElevatedHighContrast = lightHighContrast;
 
   /// Rollen für eine Ebene über der Seite (Sheets, Dialoge).
-  GainerColors get elevated => identical(this, dark) ? darkElevated : this;
+  GainerColors get elevated => identical(this, dark)
+      ? darkElevated
+      : identical(this, darkHighContrast)
+      ? darkElevatedHighContrast
+      : this;
 
-  static GainerColors forBrightness(Brightness brightness) =>
-      brightness == Brightness.dark ? dark : light;
+  /// Rollen für Hell oder Dunkel; [highContrast] folgt „Kontrast erhöhen“
+  /// in den iOS-Bedienungshilfen.
+  static GainerColors forBrightness(
+    Brightness brightness, {
+    bool highContrast = false,
+  }) => switch ((brightness, highContrast)) {
+    (Brightness.dark, false) => dark,
+    (Brightness.dark, true) => darkHighContrast,
+    (Brightness.light, false) => light,
+    (Brightness.light, true) => lightHighContrast,
+  };
 }

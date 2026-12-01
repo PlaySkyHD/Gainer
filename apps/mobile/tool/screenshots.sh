@@ -7,6 +7,7 @@
 #   tool/screenshots.sh                         # alle Szenarien, hell + dunkel
 #   tool/screenshots.sh --filter 'nutrition|goal' --theme dark
 #   tool/screenshots.sh --out /tmp/shots --scale 3 --text-scale 1.4
+#   tool/screenshots.sh --high-contrast        # „Kontrast erhöhen“ (iOS)
 # Ergebnis: <out>/<theme>/<id>.png, Übersichtsbögen <out>/contact-*.png und
 # <out>/index.md mit Beschreibung und Fehlern. Standard-Ausgabe:
 # ../../artifacts/mobile/screenshots (nicht versioniert).
@@ -19,6 +20,7 @@ filter='.*'
 themes='light,dark'
 scale=2
 text_scale=1
+high_contrast=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out="$2"; shift 2 ;;
@@ -26,7 +28,8 @@ while [[ $# -gt 0 ]]; do
     --theme) themes="$2"; [[ "$themes" == both ]] && themes='light,dark'; shift 2 ;;
     --scale) scale="$2"; shift 2 ;;
     --text-scale) text_scale="$2"; shift 2 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --high-contrast) high_contrast=1; shift ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 64 ;;
   esac
 done
@@ -60,6 +63,7 @@ GAINER_SCREENSHOT_FILTER="$filter" \
 GAINER_SCREENSHOT_THEMES="$themes" \
 GAINER_SCREENSHOT_SCALE="$scale" \
 GAINER_SCREENSHOT_TEXT_SCALE="$text_scale" \
+GAINER_SCREENSHOT_HIGH_CONTRAST="$high_contrast" \
   flutter test --reporter failures-only test/screenshots/app_screenshots_test.dart
 
 echo "Screenshots: $out"

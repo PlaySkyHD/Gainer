@@ -115,3 +115,20 @@ Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Knöpfen und Minus/P
 - **WHEN** der Nutzer „Sync & Gerät“ öffnet
 - **THEN** ist die Beschriftung lesbar und der Knopf erkennbar deaktiviert
 
+### Requirement: Farbkontrast nach WCAG
+
+Alle Textrollen SHALL auf Seite, Karte und Feld bzw. Knopf in Hell und Dunkel mindestens 4,5:1 erreichen (WCAG 2.2 AA, wie die Human Interface Guidelines); Akzent, Warnung und Rot gelten als Text. Platzhalter mit Hinweisen wie „zuletzt 82,5“ erreichen mindestens 3:1, Balken und Symbole gegenüber ihrer Spur mindestens 3:1.
+
+#### Scenario: Akzenttext im Hellmodus
+- **GIVEN** Hellmodus
+- **WHEN** „Alle anzeigen“ in Akzentfarbe auf dem Seitenhintergrund steht
+- **THEN** beträgt der Kontrast mindestens 4,5:1
+
+### Requirement: Kontrast erhöhen
+
+Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext mindestens 7:1, Platzhalter 4,5:1, Trennlinien 3:1 und Schrift auf gefüllten Knöpfen 7:1.
+
+#### Scenario: Kontrast erhöhen
+- **GIVEN** „Kontrast erhöhen“ ist in den iOS-Einstellungen an
+- **WHEN** der Nutzer die App öffnet
+- **THEN** sind Sekundärtext, Trennlinien und Platzhalter deutlich kräftiger als ohne die Einstellung

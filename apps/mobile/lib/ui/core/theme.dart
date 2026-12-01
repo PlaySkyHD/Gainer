@@ -19,8 +19,13 @@ abstract final class GainerTheme {
   static Color actionColor(BuildContext context) =>
       GainerDesign.colorsOf(context).accent;
 
-  static CupertinoThemeData forBrightness(Brightness brightness) =>
-      _themeFor(GainerColors.forBrightness(brightness), brightness);
+  static CupertinoThemeData forBrightness(
+    Brightness brightness, {
+    bool highContrast = false,
+  }) => _themeFor(
+    GainerColors.forBrightness(brightness, highContrast: highContrast),
+    brightness,
+  );
 
   static final light = forBrightness(Brightness.light);
   static final dark = forBrightness(Brightness.dark);

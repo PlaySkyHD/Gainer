@@ -15,6 +15,7 @@ class GainerDesign extends StatelessWidget {
     if (scope != null) return scope.colors;
     return GainerColors.forBrightness(
       CupertinoTheme.of(context).brightness ?? Brightness.light,
+      highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
     );
   }
 
@@ -35,9 +36,26 @@ class GainerDesign extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = MediaQuery.platformBrightnessOf(context);
-    return _GainerDesignScope(
-      colors: GainerColors.forBrightness(brightness),
-      child: child,
+    // „Kontrast erhöhen“ in den iOS-Bedienungshilfen schaltet auf die
+    // kontrastreichen Rollen, auch für Cupertino-Bausteine.
+    final highContrast = MediaQuery.highContrastOf(context);
+    final colors = GainerColors.forBrightness(
+      brightness,
+      highContrast: highContrast,
+    );
+    final scope = _GainerDesignScope(colors: colors, child: child);
+    if (!highContrast) return scope;
+    return CupertinoTheme(
+      data: CupertinoTheme.of(context).copyWith(
+        primaryColor: colors.accent,
+        primaryContrastingColor: colors.onAccent,
+        textTheme: CupertinoTheme.of(context).textTheme.copyWith(
+          primaryColor: colors.accent,
+          actionTextStyle: CupertinoTheme.of(context).textTheme.actionTextStyle
+              .copyWith(color: colors.accent),
+        ),
+      ),
+      child: scope,
     );
   }
 }
