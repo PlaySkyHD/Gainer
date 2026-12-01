@@ -19,6 +19,11 @@ enum WorkoutFinishOutcome { finished, failed }
 
 const _maxTitleLength = 160;
 
+/// So lange nach dem Erfassen öffnet ein Tipp auf den Haken den Satz nicht
+/// wieder. Ein Doppeltipp mit verschwitzten Fingern soll nicht erfassen und
+/// sofort wieder öffnen.
+const reopenSetGuard = Duration(milliseconds: 500);
+
 /// Zustand eines Trainings im Trainingsscreen. Jede Änderung wird sofort
 /// lokal angezeigt und über [TrainingLogRepository.saveWorkout] gespeichert.
 /// Schlägt das Speichern fehl, bleibt die Änderung in der Ansicht erhalten und
@@ -54,6 +59,10 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Wird gerufen, sobald ein Satz durch eine Eingabe vollständig wird. Die
   /// Ansicht gibt darüber Haptik und VoiceOver-Ansage.
   void Function(String blockId, String setId)? onSetRecorded;
+
+  /// Zeitpunkt, zu dem ein Satz zuletzt vollständig wurde, je Satz-ID. Nur im
+  /// Speicher, für [wasJustRecorded].
+  final Map<String, DateTime> _recordedAt = {};
 
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
@@ -487,6 +496,22 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
+  /// Leert Gewicht und Wiederholungen des Satzes, etwa um einen versehentlich
+  /// erfassten Satz wieder zu öffnen. Alles andere bleibt. Liefert true, wenn
+  /// das Leeren gespeichert ist.
+  Future<bool> clearSetValues(String blockId, String setId) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWith(weightKg: () => null, repetitions: () => null),
+  );
+
+  /// Ob der Satz vor weniger als [reopenSetGuard] vollständig wurde.
+  bool wasJustRecorded(String setId) {
+    final recordedAt = _recordedAt[setId];
+    return recordedAt != null &&
+        repository.nowUtc().difference(recordedAt) < reopenSetGuard;
+  }
+
   /// Neuer leerer Satz am Ende. Er übernimmt den Typ des letzten Satzes.
   Future<void> addSet(String blockId) {
     final block = _blockById(blockId);
@@ -580,6 +605,7 @@ class WorkoutViewModel extends ChangeNotifier {
       ),
     );
     if (!wasRecorded && isSetRecorded(updated, block.exerciseTypeSnapshot)) {
+      _recordedAt[setId] = repository.nowUtc();
       onSetRecorded?.call(blockId, setId);
       // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
       // ein Satz vollständig ist; Teileingaben tun das nicht.
