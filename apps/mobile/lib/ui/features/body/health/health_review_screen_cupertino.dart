@@ -8,6 +8,7 @@ import '../../../../domain/models/training/training_schedule.dart';
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
+import '../../training/contrast_tones.dart';
 import 'health_review_view_model.dart';
 
 class HealthReviewScreen extends StatefulWidget {
@@ -403,7 +404,7 @@ Widget _notice(BuildContext context, String text, {bool isError = false}) {
     margin: const EdgeInsets.symmetric(vertical: 6),
     padding: const EdgeInsets.all(GainerSpacing.s),
     decoration: BoxDecoration(
-      color: tint.withValues(alpha: .12),
+      color: roleTint(colors, tint),
       borderRadius: BorderRadius.circular(GainerRadii.field),
     ),
     child: Text(
