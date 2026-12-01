@@ -75,6 +75,9 @@ class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _startWeight = TextEditingController();
   late final TextEditingController _targetWeight = TextEditingController();
   late final TextEditingController _checkInWeight = TextEditingController();
+
+  /// Gewichtsfeld im Check-in; ein neuer Check-in setzt den Fokus hinein.
+  final _checkInWeightFocus = FocusNode();
   final _composition = CheckInBodyComposition();
   BodyGoalKind _kind = BodyGoalKind.maintain;
 
@@ -100,6 +103,14 @@ class _BodyScreenState extends State<BodyScreen> {
 
   /// Läuft gerade ein Check-in-Editor? Dann wartet eine neue Anfrage.
   bool _editorOpen = false;
+
+  /// Zählt jedes Öffnen des Check-ins; ein später Autofokus gilt nur für
+  /// das Öffnen, das ihn angefordert hat.
+  int _checkInOpening = 0;
+
+  /// Wartet ein Autofokus auf die Health-Antwort? Jede Berührung des Sheets
+  /// und jeder Datumswechsel heben ihn auf.
+  bool _autofocusPending = false;
 
   /// Gewichtseingabe beim letzten Sichern; der Feldfehler gilt nur für sie.
   String? _weightAtSave;
@@ -142,6 +153,7 @@ class _BodyScreenState extends State<BodyScreen> {
     for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
       controller.dispose();
     }
+    _checkInWeightFocus.dispose();
     _composition.dispose();
     super.dispose();
   }
@@ -493,13 +505,44 @@ class _BodyScreenState extends State<BodyScreen> {
     _unit = bodyWeightUnitOf(model.weightUnit.value);
     _checkInDate = DateTime(date.year, date.month, date.day);
     _prefillCheckIn(model, _checkInDate);
-    unawaited(_loadHealth(model, _checkInDate));
+    final health = _loadHealth(model, _checkInDate);
+    final opening = ++_checkInOpening;
+    final openedDate = _checkInDate;
+    // Nur ein neuer Check-in startet im Gewichtsfeld; Bearbeiten nicht.
+    _autofocusPending = _checkInFor(model, _dateOnly(_checkInDate)) == null;
+    unawaited(health.then((_) => _autofocusWeight(opening, openedDate)));
     _editorOpen = true;
     try {
       await _showEditor(model, goal: false);
     } finally {
       _editorOpen = false;
     }
+  }
+
+  /// Setzt nach der Health-Antwort den Fokus ins leere Gewichtsfeld, damit
+  /// morgens nur noch Zahl und „Sichern“ fehlen. Unterbleibt, sobald Health
+  /// ein Gewicht eingetragen hat, das Sheet berührt wurde, das Datum
+  /// wechselte, etwas darüber liegt oder VoiceOver läuft.
+  void _autofocusWeight(int opening, DateTime date) {
+    if (!mounted || !_autofocusPending) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final field = _checkInWeightFocus.context;
+        if (!mounted ||
+            !_editorOpen ||
+            !_autofocusPending ||
+            opening != _checkInOpening ||
+            _checkInDate != date ||
+            _checkInWeight.text.trim().isNotEmpty ||
+            field == null ||
+            ModalRoute.of(field)?.isCurrent != true ||
+            MediaQuery.accessibleNavigationOf(context)) {
+          return;
+        }
+        _autofocusPending = false;
+        _checkInWeightFocus.requestFocus();
+      })
+      ..ensureVisualUpdate();
   }
 
   DailyCheckIn? _checkInFor(BodyViewModel model, String localDate) => model
@@ -605,51 +648,55 @@ class _BodyScreenState extends State<BodyScreen> {
     required StateSetter rebuild,
   }) {
     final notice = _editorNotice(liveModel, goal: goal);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GainerSheetHeader(
-          title: goal ? 'Körperziel' : _checkInTitle,
-          trailing: GainerPillButton(
-            key: ValueKey(goal ? 'body-save-goal' : 'body-save-checkin'),
-            label: 'Sichern',
-            isLoading: liveModel.isSaving,
-            // Ungültige Schlafzeiten erklärt der Hinweis am Schlaf.
-            onPressed: liveModel.isSaving || (!goal && _sleepTimesInvalid)
-                ? null
-                : () => _saveFromSheet(sheetContext, liveModel, goal: goal),
-          ),
-        ),
-        Flexible(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              GainerSpacing.m,
-              GainerSpacing.s,
-              GainerSpacing.m,
-              GainerSpacing.l,
+    // Jede Berührung (Datum, Schlaf, Scrollen) hebt den Autofokus auf.
+    return Listener(
+      onPointerDown: (_) => _autofocusPending = false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GainerSheetHeader(
+            title: goal ? 'Körperziel' : _checkInTitle,
+            trailing: GainerPillButton(
+              key: ValueKey(goal ? 'body-save-goal' : 'body-save-checkin'),
+              label: 'Sichern',
+              isLoading: liveModel.isSaving,
+              // Ungültige Schlafzeiten erklärt der Hinweis am Schlaf.
+              onPressed: liveModel.isSaving || (!goal && _sleepTimesInvalid)
+                  ? null
+                  : () => _saveFromSheet(sheetContext, liveModel, goal: goal),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (notice != null)
-                  GainerErrorText(
-                    notice,
-                    key: const ValueKey('body-sheet-error'),
-                    padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.s,
+                GainerSpacing.m,
+                GainerSpacing.l,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (notice != null)
+                    GainerErrorText(
+                      notice,
+                      key: const ValueKey('body-sheet-error'),
+                      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+                    ),
+                  _editorFields(
+                    sheetContext,
+                    liveModel,
+                    goal: goal,
+                    rebuild: rebuild,
+                    errors: liveModel.fieldErrors,
                   ),
-                _editorFields(
-                  sheetContext,
-                  liveModel,
-                  goal: goal,
-                  rebuild: rebuild,
-                  errors: liveModel.fieldErrors,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -710,6 +757,7 @@ class _BodyScreenState extends State<BodyScreen> {
                 onChanged: model.isSaving
                     ? null
                     : (picked) => rebuild(() {
+                        _autofocusPending = false;
                         _checkInDate = DateTime(
                           picked.year,
                           picked.month,
@@ -725,6 +773,7 @@ class _BodyScreenState extends State<BodyScreen> {
                 unit: unitLabel,
                 errorText: _weightError(errors['weightKg']),
                 fieldKey: const ValueKey('body-checkin-weight'),
+                focusNode: _checkInWeightFocus,
               ),
             ],
           ),
@@ -1080,6 +1129,7 @@ Widget _numberRow(
   String? errorText,
   bool decimal = true,
   Key? fieldKey,
+  FocusNode? focusNode,
 }) => GainerTextFieldRow(
   label: label,
   controller: controller,
@@ -1088,6 +1138,7 @@ Widget _numberRow(
   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
   errorText: errorText,
   fieldKey: fieldKey,
+  focusNode: focusNode,
 );
 
 class _NoticeCard extends StatelessWidget {
