@@ -4,6 +4,6 @@ Fachliche Einstiege gemäß [domain-completion.md](domain-completion.md) über d
 
 Lies [architecture.md](architecture.md), bevor du Skills erstellst, änderst oder aus dieser Landschaft aufrufst. Die Regeln gelten für alle Skills in diesem Verzeichnis.
 
-Nur registrierte, strikt tiefere Schichten dürfen aufgerufen werden; L1 ruft keine Skills auf. Deklariere tatsächliche Aufrufe in layers.json und halte metadata.layer konsistent. Verwende lokale SKILL.md-Links für Aufrufe; reine Hinweise auf den nächsten Nutzerauftrag sind keine Aufrufe. Keine Skills als Referenz laden, um die Regel zu umgehen.
+Nur registrierte, strikt tiefere Schichten dürfen aufgerufen werden; L1 ruft keine Skills auf. Pflege metadata.layer sowie die getrennten Listen metadata.direct_skills und metadata.direct_scripts im Skill-Frontmatter. Deklariere nur direkte Aufrufe und regeneriere layers.json mit `python3 scripts/check_skill_layers.py --write-registry`; das Manifest nicht von Hand bearbeiten. Verwende lokale SKILL.md-Links für Skill-Aufrufe; reine Hinweise auf den nächsten Nutzerauftrag sind keine Aufrufe. Keine Skills als Referenz laden, um die Regel zu umgehen.
 
 Erhalte eigenständige Aufträge und bereits erteilte Nutzerautorisierung. Nach Änderungen `python3 scripts/check_skill_layers.py` aus dem Repository-Root ausführen. Quelle ist .agents, Claude erhält Symlinks.
