@@ -9,6 +9,7 @@ on:
       - .agents/skills/**
       - scripts/check_skill_layers.py
       - scripts/pr_wait.py
+      - scripts/github_api.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**
@@ -26,6 +27,7 @@ on:
       - .agents/skills/**
       - scripts/check_skill_layers.py
       - scripts/pr_wait.py
+      - scripts/github_api.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**

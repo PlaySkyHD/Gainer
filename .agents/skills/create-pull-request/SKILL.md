@@ -9,8 +9,18 @@ metadata:
 
 Lies [die Architektur](../architecture.md). Eingabe: Repository, gepushter Feature-Branch, Basis (main), Issue, Change und Prüfbelege. Der Auftrag muss das Erstellen des PR umfassen.
 
-Prüfe Remote-Branch/Head-SHA und den zugehörigen vollständigen Diff. Suche zuerst einen bestehenden PR für diesen Branch und dieses Ziel; verwende ihn bei Wiederaufnahme. Erzeuge einen PR pro Thema. Titel und Body beschreiben Problem und Ergebnis, OpenSpec-Change, relevante Prüfungen und materielle Einschränkungen; `Fixes #<n>` verknüpft das Issue. Keine erfundenen Testbelege.
+Prüfe Remote-Branch/Head-SHA und den zugehörigen vollständigen Diff. Suche zuerst einen bestehenden PR für diesen Branch und dieses Ziel; verwende ihn bei Wiederaufnahme. Erzeuge einen PR pro Thema. Titel und Body beschreiben Problem und Ergebnis, OpenSpec-Change, relevante Prüfungen und materielle Einschränkungen. `Fixes #<n>` kann die Zuordnung ergänzen, ersetzt aber nicht die manuelle Development-Verknüpfung. Keine erfundenen Testbelege.
 
 Nutze GitHub-Tools oder `gh pr create --repo <repo> --base main --head <branch> --title <titel> --body-file <datei>`. Bei unklarer Antwort vor Wiederholung nach existierendem PR suchen. Mehrzeiligen Body über Datei/strukturierte Argumente, niemals Shell-Interpolation. `gh pr edit` ist hier defekt; Aktualisierungen per REST PATCH auf `repos/<repo>/pulls/<n>`.
 
 Sofort `link_pull_request` mit voller URL aufrufen, falls T3 es anbietet; Fehler ausdrücklich berichten. Bei Stack jeden betroffenen PR verknüpfen. Liefere URL, Nummer, Head/Basis und ob neu oder wiederverwendet. Dieser Skill führt keinen Review, Watch oder Merge aus.
+
+Nach T3-Registrierung auch bei wiederverwendeten PRs das konkrete beauftragte Issue manuell verknüpfen und verifizieren:
+
+```bash
+python3 .agents/skills/create-pull-request/scripts/issue_linkage.py link --repo <owner/repo> --pr <pr> --issue <issue>
+```
+
+Der Helfer nutzt gh api graphql mit addCloseIssueReferences und prüft closingIssuesReferences(userLinkedOnly: true); keine Browser-Anmeldung nötig. Fehlende Rechte oder fehlgeschlagene Verifikation als blocked-linkage melden, nicht als erfolgreiche Zuordnung ausgeben. Ein PR-Auftrag ohne Issue braucht zuerst ein eindeutig zugeordnetes Issue; keines nur zum Beschönigen des Checks erfinden. Auch manuelle Links sind schließende Referenzen: Teil-PRs müssen ein passendes Teil-/Sub-Issue verwenden und dürfen einen unerfüllten Parent nicht als schließend verknüpfen.
+
+Nach Link-Änderung den Metadaten-Check gezielt neu anstoßen: `gh workflow run issue-linkage.yml --repo <owner/repo> --ref main -f pr_number=<pr>`. Ein Link-Änderungsereignis wird nicht als automatischer Workflow-Trigger vorausgesetzt. Vor erstmaliger Aufnahme des Workflows in main ist Dispatch noch nicht verfügbar; dann die verifizierte Zuordnung ausweisen und den Check nicht als live bestanden behaupten. Ergebnis enthält Issue-URL und manualLinkVerified zusätzlich zum PR. Ein bloßer Body-Link reicht nicht.

@@ -8,6 +8,7 @@ on:
       - .claude/skills/**
       - scripts/check_skill_layers.py
       - scripts/pr_wait.py
+      - scripts/github_api.py
       - tests/skills/**
       - .github/workflows/skills.yml
   pull_request:
@@ -17,6 +18,7 @@ on:
       - .claude/skills/**
       - scripts/check_skill_layers.py
       - scripts/pr_wait.py
+      - scripts/github_api.py
       - tests/skills/**
       - .github/workflows/skills.yml
 
