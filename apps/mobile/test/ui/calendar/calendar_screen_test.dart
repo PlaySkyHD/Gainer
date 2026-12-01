@@ -160,6 +160,27 @@ void main() {
     expect(shownDay(_oct(22)), findsOneWidget);
   });
 
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('month header with „Heute“ fits 320 pt at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final harness = await createCalendarHarness(tester);
+      await pumpCalendar(tester, harness, textScale: scale);
+
+      await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
+      await settle(tester);
+      final today = find.byKey(const ValueKey('calendar-today'));
+      await scrollIntoView(tester, today);
+      expect(today, findsOneWidget);
+      expect(find.text('Oktober 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('both day arrows are tappable at 320 pt, text scale $scale', (
       tester,

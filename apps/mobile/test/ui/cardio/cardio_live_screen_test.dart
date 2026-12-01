@@ -60,6 +60,27 @@ void main() {
     await pumpUi(tester);
   }
 
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('laufende Werte passen bei 320 pt und Textgröße $scale', (
+      tester,
+    ) async {
+      await startRunning(tester, bpm: 130);
+      await openLive(tester, textScale: scale);
+      tester.view.physicalSize = const Size(320, 844);
+      await pumpUi(tester);
+
+      final stats = find.byKey(const ValueKey('cardio-live-stats'));
+      await scrollIntoView(tester, stats);
+      for (final label in ['Dauer', 'Ø-Puls', 'Max-Puls']) {
+        expect(
+          find.descendant(of: stats, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   String stateLabel(WidgetTester tester) => tester
       .widget<Text>(find.byKey(const ValueKey('cardio-live-state')))
       .data!;

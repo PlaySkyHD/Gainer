@@ -115,9 +115,7 @@ class CalendarNutritionOverview extends StatelessWidget {
       diameter: stacked ? 176 : 120,
     );
     final target = nutrition.targetKilocalories;
-    if (target == null) {
-      return Align(alignment: Alignment.centerLeft, child: ring);
-    }
+    if (target == null) return Center(child: ring);
     final eaten = _Figure(
       key: const ValueKey('calendar-nutrition-eaten'),
       value: calendarWholeNumber(nutrition.kilocalories),

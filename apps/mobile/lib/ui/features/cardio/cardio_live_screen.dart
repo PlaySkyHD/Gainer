@@ -603,7 +603,8 @@ class _LiveStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        MediaQuery.sizeOf(context).width < 360) {
       return GainerCard(
         key: const ValueKey('cardio-live-stats'),
         child: Column(
@@ -623,10 +624,18 @@ class _LiveStats extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      stats[i].$2,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
+                    const SizedBox(width: GainerSpacing.s),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          stats[i].$2,
+                          maxLines: 1,
+                          style: GainerTypography.cardTitle.copyWith(
+                            color: colors.primaryText,
+                          ),
+                        ),
                       ),
                     ),
                   ],

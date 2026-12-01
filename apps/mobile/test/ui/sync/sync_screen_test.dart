@@ -381,11 +381,16 @@ void main() {
     expect(find.text('Übergabe starten'), findsOneWidget);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('writer rows do not overflow at text scale $scale', (
+  for (final (width, scale) in [
+    (390.0, 1.3),
+    (390.0, 2.0),
+    (320.0, 1.0),
+    (320.0, 1.3),
+  ]) {
+    testWidgets('writer rows do not overflow at $width pt, text scale $scale', (
       tester,
     ) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = Size(width, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);

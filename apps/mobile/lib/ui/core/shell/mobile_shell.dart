@@ -347,7 +347,9 @@ class _MoreScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  account.session.email,
+                  // Bei großer Schrift bricht die Adresse nach dem @ um
+                  // statt mitten im Namen.
+                  account.session.email.replaceFirst('@', '@\u200B'),
                   style: GainerTypography.cardTitle.copyWith(
                     color: colors.primaryText,
                   ),

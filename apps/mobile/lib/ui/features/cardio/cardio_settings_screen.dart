@@ -124,7 +124,9 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     ];
     final max = values.effectiveMaxHeartRate;
     final heartValue = max == null ? 'nicht eingetragen' : '$max bpm max.';
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        MediaQuery.sizeOf(context).width < 360;
     final personalData = _preferences.personalData;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

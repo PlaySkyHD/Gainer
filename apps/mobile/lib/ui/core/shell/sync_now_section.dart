@@ -14,7 +14,7 @@ Future<bool> confirmTakeOverWriting(BuildContext context) async {
   final confirmed = await showGainerStackedDialog<bool>(
     context: context,
     title: 'Schreiben übernehmen?',
-    message: 'Dieses iPhone wird dein Schreibgerät und überträgt seine Änderungen. Das bisher eingetragene Gerät kann danach nichts mehr hochladen; dort noch nicht synchronisierte Änderungen gehen verloren.',
+    message: 'Dieses iPhone wird dein aktives Gerät und überträgt seine Änderungen. Das bisher eingetragene Gerät kann danach nichts mehr hochladen; dort noch nicht synchronisierte Änderungen gehen verloren.',
     actions: const [
       GainerDialogAction(label: 'Übernehmen', value: true),
       GainerDialogAction(label: 'Abbrechen', value: false),
@@ -60,7 +60,7 @@ String syncRunMessage(SyncRunState state, {required bool takeOverWriting}) =>
         'Bitte melde dich erneut an; lokale Änderungen bleiben gespeichert.',
       SyncRunState.upgradeRequired =>
         'Aktualisiere die App, um die Synchronisierung fortzusetzen.',
-      SyncRunState.inactiveClient => 'Ein anderes Gerät ist als Schreibgerät eingetragen. Änderungen von diesem iPhone werden erst übertragen, wenn es das Schreiben übernimmt.',
+      SyncRunState.inactiveClient => 'Ein anderes Gerät ist als aktives Gerät eingetragen. Änderungen von diesem iPhone werden erst übertragen, wenn es übernimmt.',
       SyncRunState.busy => 'Synchronisierung läuft bereits.',
       SyncRunState.idle =>
         takeOverWriting
@@ -221,7 +221,7 @@ class _SyncNowSectionState extends State<SyncNowSection> {
         if (_inactive)
           GainerListRow(
             key: const ValueKey('sync-take-over'),
-            title: 'Dieses iPhone als Schreibgerät verwenden',
+            title: 'Dieses iPhone als aktives Gerät verwenden',
             leadingIcon: CupertinoIcons.device_phone_portrait,
             enabled: enabled,
             onTap: _confirmTakeOver,

@@ -210,9 +210,10 @@ class _SyncScreenState extends State<SyncScreen> {
           header: 'Gerätewechsel',
           footer: 'Nur ein Gerät kann Daten ändern. Starte den Wechsel auf dem alten Gerät.',
           children: [
-            // Bei großer Schrift steht der Wert unter dem Titel, damit
-            // keiner von beiden mitten im Wort umbricht.
-            if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+            // Bei großer Schrift oder schmalem Gerät steht der Wert unter
+            // dem Titel, damit keiner von beiden mitten im Wort umbricht.
+            if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+                MediaQuery.sizeOf(context).width < 360)
               GainerListRow(
                 key: const ValueKey('sync-writer-status'),
                 title: 'Aktives Gerät',
@@ -324,6 +325,9 @@ class _SyncScreenState extends State<SyncScreen> {
         key: const ValueKey('sync-force-selected'),
         label: 'Lokalen Stand erzwingen',
         icon: CupertinoIcons.arrow_up_circle,
+        // Überschreibt den Serverstand: destruktiv, keine zweite gefüllte
+        // Kapsel neben „Gerätewechsel bestätigen“.
+        variant: GainerPillVariant.destructive,
         expand: true,
         onPressed: enabled && _model.forceableSelection.isNotEmpty
             ? () => _confirmForce(_model.forceableSelection)
