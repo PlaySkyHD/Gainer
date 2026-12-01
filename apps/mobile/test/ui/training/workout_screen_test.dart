@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/shell/mobile_tab_scaffold.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
@@ -625,5 +627,69 @@ void main() {
       activeWorkout.rememberScrollOffset(id, 400);
       expect(activeWorkout.scrollOffsetFor(id), isNull);
     });
+  });
+
+  testWidgets('Ersetzen bietet trainierte Alternativen an und bestätigt', (
+    tester,
+  ) async {
+    final (bench, dumbbell) = (await tester.runAsync(() async {
+      Future<CatalogExercise> create(String name, String equipment) =>
+          harness.repository.createCustomExercise(
+            CatalogExercise(
+              id: harness.repository.newId(),
+              name: name,
+              exerciseType: ExerciseKind.strength,
+              primaryMuscles: const [Muscle.chest],
+              equipment: equipment,
+              isBase: false,
+            ),
+          );
+      final bench = await create('Bankdrücken', 'Langhantel');
+      final dumbbell = await create('Kurzhantel-Bankdrücken', 'Kurzhantel');
+      WorkoutBlock block(CatalogExercise exercise, String id) => WorkoutBlock(
+        workoutExerciseId: id,
+        sourceExerciseId: exercise.id,
+        exerciseNameSnapshot: exercise.name,
+        exerciseTypeSnapshot: ExerciseKind.strength,
+        sets: [LoggedSet(setId: '$id-s', weightKg: 30, repetitions: 10)],
+      );
+      await harness.seedWorkout(
+        title: 'Push A',
+        start: DateTime.utc(2026, 10, 10, 8),
+        end: DateTime.utc(2026, 10, 10, 9),
+        blocks: [block(bench, 'old-bench'), block(dumbbell, 'old-db')],
+      );
+      return (bench, dumbbell);
+    }))!;
+    final id = await flow.startActiveWorkout(
+      tester,
+      harness,
+      activeWorkout,
+      blocks: [
+        WorkoutBlock(
+          workoutExerciseId: 'b1',
+          sourceExerciseId: bench.id,
+          exerciseNameSnapshot: bench.name,
+          exerciseTypeSnapshot: ExerciseKind.strength,
+          sets: const [LoggedSet(setId: 's1')],
+        ),
+      ],
+    );
+    await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
+
+    await tester.tap(_labelled('Übungsmenü'));
+    await settle(tester);
+    await tester.tap(find.text('Ersetzen'));
+    await settle(tester);
+
+    expect(find.text('Alternativen'), findsOneWidget);
+    expect(find.text('Kurzhantel'), findsOneWidget);
+    await tester.tap(find.text('Kurzhantel-Bankdrücken'));
+    await settle(tester);
+
+    expect(find.text('Ersetzt durch Kurzhantel-Bankdrücken'), findsOneWidget);
+    final stored = await flow.storedWorkout(tester, harness, id);
+    expect(stored!.exercises.single.sourceExerciseId, dumbbell.id);
+    await finishConfirmation(tester);
   });
 }

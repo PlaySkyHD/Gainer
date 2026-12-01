@@ -549,19 +549,26 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 
-  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz.
+  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz. Die
+  /// Auswahl bietet die Übung selbst nicht an und zeigt passende Alternativen
+  /// zuerst. Erfasste Werte bleiben.
   Future<void> _replaceExercise(BuildContext context) async {
     final result = await showExercisePicker(
       context,
       repository: viewModel.repository,
       allowSuperset: false,
       title: 'Übung ersetzen',
+      excludedExerciseId: block.sourceExerciseId,
+      replacingExerciseId: block.sourceExerciseId,
     );
     if (result == null || result.exercises.isEmpty || !context.mounted) return;
-    await viewModel.replaceExercise(
+    final exercise = result.exercises.first;
+    final replaced = await viewModel.replaceExercise(
       block.workoutExerciseId,
-      result.exercises.first,
+      exercise,
     );
+    if (!replaced || !context.mounted) return;
+    await showGainerConfirmation(context, 'Ersetzt durch ${exercise.name}');
   }
 
   Future<void> _confirmDelete(BuildContext context) async {

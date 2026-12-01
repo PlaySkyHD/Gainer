@@ -401,8 +401,9 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Ersetzt die Übung eines Blocks. Satzwerte und Blocknotiz bleiben; Vorwerte
-  /// beziehen sich danach auf die neue Übung.
-  Future<void> replaceExercise(String blockId, CatalogExercise exercise) =>
+  /// beziehen sich danach auf die neue Übung. Liefert true, wenn der Tausch
+  /// gespeichert ist.
+  Future<bool> replaceExercise(String blockId, CatalogExercise exercise) =>
       _editBlock(
         blockId,
         (block) => block.copyWith(

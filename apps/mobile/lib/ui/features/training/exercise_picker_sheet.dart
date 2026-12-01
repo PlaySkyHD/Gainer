@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
@@ -27,6 +28,7 @@ Future<ExercisePickerResult?> showExercisePicker(
   bool allowSuperset = true,
   String title = 'Übung auswählen',
   String? excludedExerciseId,
+  String? replacingExerciseId,
 }) {
   return showCupertinoModalPopup<ExercisePickerResult>(
     context: context,
@@ -36,6 +38,7 @@ Future<ExercisePickerResult?> showExercisePicker(
         allowSuperset: allowSuperset,
         title: title,
         excludedExerciseId: excludedExerciseId,
+        replacingExerciseId: replacingExerciseId,
       ),
     ),
   );
@@ -46,11 +49,18 @@ enum _PickerMode { normal, superset }
 const _recentLimit = 5;
 
 class _PickerData {
-  _PickerData({required this.exercises, required this.recent})
-    : regions = ExerciseRegionIndex(exercises);
+  _PickerData({
+    required this.exercises,
+    required this.recent,
+    this.alternatives = const [],
+  }) : regions = ExerciseRegionIndex(exercises);
 
   final List<CatalogExercise> exercises;
   final List<CatalogExercise> recent;
+
+  /// Beim Ersetzen: schon trainierte Übungen mit ähnlichen Muskeln, in der
+  /// Rangfolge von `get_exercise_alternatives`. Sonst leer.
+  final List<CatalogExercise> alternatives;
 
   /// Regionen je Übung, einmal beim Laden berechnet.
   final ExerciseRegionIndex regions;
@@ -65,6 +75,7 @@ class _ExercisePickerSheet extends StatefulWidget {
     required this.allowSuperset,
     required this.title,
     this.excludedExerciseId,
+    this.replacingExerciseId,
   });
 
   final TrainingLogRepository repository;
@@ -73,6 +84,9 @@ class _ExercisePickerSheet extends StatefulWidget {
 
   /// Übung, die nicht wählbar ist, z. B. die Quelle einer Zusammenführung.
   final String? excludedExerciseId;
+
+  /// Übung, die ersetzt wird. Mit Wert stehen passende Alternativen oben.
+  final String? replacingExerciseId;
 
   @override
   State<_ExercisePickerSheet> createState() => _ExercisePickerSheetState();
@@ -109,26 +123,37 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         for (final exercise in await widget.repository.readExercises())
           if (exercise.id != widget.excludedExerciseId) exercise,
       ];
-      final recent = await _recentExercises(exercises);
+      final diary = await widget.repository.readDiary();
+      final alternatives = await _alternatives(exercises, diary);
+      final recent = _recentExercises(exercises, diary, skip: alternatives);
       if (!mounted) return;
       setState(() {
-        _data = _PickerData(exercises: exercises, recent: recent);
+        _data = _PickerData(
+          exercises: exercises,
+          recent: recent,
+          alternatives: alternatives,
+        );
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
   }
 
-  /// Zuletzt verwendete Übungen aus dem Tagebuch, neueste zuerst, ohne Dubletten.
-  Future<List<CatalogExercise>> _recentExercises(
+  /// Zuletzt verwendete Übungen aus dem Tagebuch, neueste zuerst, ohne
+  /// Dubletten und ohne die schon als Alternative gezeigten.
+  List<CatalogExercise> _recentExercises(
     List<CatalogExercise> exercises,
-  ) async {
+    List<Workout> diary, {
+    required List<CatalogExercise> skip,
+  }) {
     final byId = {for (final exercise in exercises) exercise.id: exercise};
     final recent = <CatalogExercise>[];
-    for (final workout in await widget.repository.readDiary()) {
+    for (final workout in diary) {
       for (final block in workout.exercises) {
         final exercise = byId[block.sourceExerciseId];
-        if (exercise == null || recent.any((item) => item.id == exercise.id)) {
+        if (exercise == null ||
+            recent.any((item) => item.id == exercise.id) ||
+            skip.any((item) => item.id == exercise.id)) {
           continue;
         }
         recent.add(exercise);
@@ -136,6 +161,41 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       }
     }
     return recent;
+  }
+
+  /// Beim Ersetzen: Übungen aus dem eigenen Tagebuch, die dieselben
+  /// Hauptmuskeln trainieren, in der Rangfolge von
+  /// `get_exercise_alternatives`. Nur schon trainierte Übungen, damit gleich
+  /// Vorwerte da sind und der große Katalog keine zufällig wirkende Auswahl
+  /// liefert. Ohne Muskelzuordnung der Übung bleibt die Liste leer.
+  Future<List<CatalogExercise>> _alternatives(
+    List<CatalogExercise> exercises,
+    List<Workout> diary,
+  ) async {
+    final targetId = widget.replacingExerciseId;
+    if (targetId == null) return const [];
+    // Auch archiviert: Die ersetzte Übung fehlt sonst in der Auswahl.
+    final all = ExerciseCatalogIndex.of(
+      await widget.repository.readExercises(includeArchived: true),
+    );
+    final target = all.find(targetId);
+    if (target == null || target.hasNoMuscles) return const [];
+    final logged = <String>{
+      targetId,
+      for (final workout in diary)
+        for (final block in workout.exercises) block.sourceExerciseId,
+    };
+    final ranked = rankExerciseAlternatives(
+      target,
+      ExerciseCatalogIndex.of([for (final id in logged) ?all.find(id)]),
+      limit: contextAlternatives,
+    );
+    final selectable = {
+      for (final exercise in exercises) exercise.id: exercise,
+    };
+    return [
+      for (final alternative in ranked) ?selectable[alternative.exerciseId],
+    ];
   }
 
   List<CatalogExercise> _visibleExercises(_PickerData data) {
@@ -263,6 +323,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     if (_browsing) return _regionBody(colors, data);
 
     return _list([
+      if (data.alternatives.isNotEmpty) ...[
+        _sectionHeader(colors, 'Alternativen'),
+        for (final exercise in data.alternatives)
+          _exerciseRow(exercise, showEquipment: true),
+      ],
       if (data.recent.isNotEmpty) ...[
         _sectionHeader(colors, 'Zuletzt verwendet'),
         for (final exercise in data.recent) _exerciseRow(exercise),
@@ -320,11 +385,16 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
   }
 
-  Widget _exerciseRow(CatalogExercise exercise) {
+  /// [showEquipment]: Untertitel ist das Gerät, damit eine Alternative ohne
+  /// das belegte Gerät auffällt.
+  Widget _exerciseRow(CatalogExercise exercise, {bool showEquipment = false}) {
     final index = _selected.indexWhere((item) => item.id == exercise.id);
+    final equipment = exercise.equipment?.trim() ?? '';
     return GainerListRow(
       title: exercise.name,
-      subtitle: _kindLabel(exercise.exerciseType),
+      subtitle: showEquipment && equipment.isNotEmpty
+          ? equipment
+          : _kindLabel(exercise.exerciseType),
       trailing: _mode == _PickerMode.superset
           ? _SelectionMark(selected: index >= 0)
           : null,
