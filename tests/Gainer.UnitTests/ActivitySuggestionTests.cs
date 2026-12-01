@@ -68,7 +68,7 @@ public sealed class ActivitySuggestionTests
     private static ActivitySuggestion Suggest(JsonElement item) =>
         ActivitySuggestions.Suggest(StepDays(item), Activities(item), Date(item.GetProperty("onDate")));
 
-    private static IEnumerable<ActivityStepDay> StepDays(JsonElement item) =>
+    private static ActivityStepDay[] StepDays(JsonElement item) =>
         item.GetProperty("stepDays").EnumerateArray().SelectMany(block =>
         {
             DateOnly from = Date(block.GetProperty("from"));
@@ -77,7 +77,7 @@ public sealed class ActivitySuggestionTests
                 .Select(offset => new ActivityStepDay(from.AddDays(offset), steps));
         }).ToArray();
 
-    private static IEnumerable<RecordedActivity> Activities(JsonElement item) =>
+    private static RecordedActivity[] Activities(JsonElement item) =>
         item.GetProperty("activities").EnumerateArray().SelectMany(entry =>
         {
             RecordedActivity activity = new(
