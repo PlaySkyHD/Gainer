@@ -317,7 +317,13 @@ public sealed partial class ConnectorFlowTests
         }
 
         // A new check-in needs no confirmation; correcting it does, and the other user's check-in stays.
-        (await WriteAsync(mcp, "save_check_in", new() { ["weightKg"] = 81.4m, ["sleepMinutes"] = 420 })).Dispose();
+        (await WriteAsync(mcp, "save_check_in", new()
+        {
+            ["weightKg"] = 81.4m,
+            ["sleepMinutes"] = 420,
+            ["bodyFatPercent"] = 15m,
+            ["leanBodyMassKg"] = 69.2m,
+        })).Dispose();
         await ConfirmAndWriteAsync(mcp, "save_check_in", new() { ["weightKg"] = 81.1m });
         using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", []))
         {
@@ -325,6 +331,21 @@ public sealed partial class ConnectorFlowTests
                 .Single(item => item.GetProperty("date").GetString() == Iso(Today));
             Assert.AreEqual(81.1m, todays.GetProperty("weightKg").GetDecimal());
             Assert.AreEqual(420, todays.GetProperty("sleepMinutes").GetInt32());
+            // Leaving the parameters out keeps the stored body composition.
+            Assert.AreEqual(15m, todays.GetProperty("bodyFatPercent").GetDecimal());
+            Assert.AreEqual(69.2m, todays.GetProperty("leanBodyMassKg").GetDecimal());
+        }
+
+        // Invalid body composition is rejected at the field, after the confirmation of the correction.
+        foreach (Dictionary<string, object?> invalid in new Dictionary<string, object?>[]
+        {
+            new() { ["bodyFatPercent"] = 1.9m },
+            new() { ["leanBodyMassKg"] = 81.1m },
+        })
+        {
+            string token = await ConfirmationTokenAsync(mcp, "save_check_in", invalid);
+            CallToolResult rejected = await CallAsync(mcp, "save_check_in", new Dictionary<string, object?>(invalid) { ["confirmationToken"] = token });
+            Assert.IsTrue(rejected.IsError);
         }
 
         await ConfirmAndWriteAsync(mcp, "set_body_goal", new() { ["kind"] = "Maintain", ["targetWeightKg"] = 81m });

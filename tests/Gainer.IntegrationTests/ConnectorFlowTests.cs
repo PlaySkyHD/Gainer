@@ -128,6 +128,8 @@ public sealed partial class ConnectorFlowTests
                 Assert.AreEqual(Today.AddDays(-2).ToString("yyyy-MM-dd"), single.GetProperty("date").GetString());
                 Assert.AreEqual(81.5m, single.GetProperty("weightKg").GetDecimal());
                 Assert.AreEqual(52, single.GetProperty("restingHrvMs").GetInt32());
+                Assert.AreEqual(15.2m, single.GetProperty("bodyFatPercent").GetDecimal());
+                Assert.AreEqual(69.1m, single.GetProperty("leanBodyMassKg").GetDecimal());
             }
 
             using (JsonDocument summary = await JsonAsync(mcp, "get_overview", new() { ["days"] = 30 }))
@@ -1791,6 +1793,8 @@ public sealed partial class ConnectorFlowTests
             WeightKg = weightKg,
             Steps = 9000,
             RestingHrvMs = 52,
+            BodyFatPercent = 15.2m,
+            LeanBodyMassKg = 69.1m,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow,
             Version = 1,

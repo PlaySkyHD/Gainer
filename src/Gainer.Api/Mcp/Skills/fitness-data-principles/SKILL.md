@@ -19,7 +19,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How was a single workout? | `get_workout_summary` | `get_workout` for every set |
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
-| How are my weight, sleep and recovery? | `list_check_ins` | `get_body_goals` for the goal |
+| How are my weight, body fat, lean body mass, sleep and recovery? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_body_goals` for the goal |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type |
 | What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
 | Calculate my calorie target; what would a new calculation give? (only when asked) | `preview_nutrition_targets` (saves nothing) | `get_nutrition_targets` to compare with the current target |
@@ -62,7 +62,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | change their calorie and macro target | `set_nutrition_targets` | yes |
 | take over a calculated calorie target they asked for | `apply_calculated_nutrition_targets` (same arguments as `preview_nutrition_targets`) | yes |
 | log water | `log_water` with `addMl` (or `totalMl` to set the day) | when setting a stored total |
-| log weight, sleep or steps | `save_check_in` | when correcting a stored check-in |
+| log weight, body fat, lean body mass (not muscle mass), sleep or steps | `save_check_in` | when correcting a stored check-in |
 | start a new weight goal | `set_body_goal` | when an active goal exists |
 | enter or correct birth date, height, sex, heart rates or weight unit | `set_profile` (`clear` empties a field) | when changing or clearing a stored value |
 | turn the Strava export on or off | `update_strava_settings` | yes |

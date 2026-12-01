@@ -3,6 +3,7 @@ using Gainer.Core.Mutations;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Gainer.IntegrationTests;
 
@@ -223,6 +224,61 @@ public sealed class BodyTrackingPersistenceTests
             DailyCheckInSnapshot cleared = await handler.CorrectAsync(CorrectCheckInMutation(
                 checkInId, 1, new DailyCheckInValues(82.5m)), TestContext.CancellationToken);
             Assert.IsNull(cleared.Values.RestingHeartRateBpm);
+        }
+    }
+
+    [TestMethod]
+    public async Task CheckInStoresBodyCompositionAndValidatesBoundsAndWeightCrossCheck()
+    {
+        (string connectionString, Guid firstUser, _) = await CreateDatabaseAsync();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 18, 8, 0, 0, TimeSpan.Zero));
+        Guid checkInId = Guid.NewGuid();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInSnapshot created = await handler.CreateAsync(CreateCheckInMutation(
+                checkInId, new DailyCheckInValues(80m, BodyFatPercent: 2m, LeanBodyMassKg: 79.99m)), TestContext.CancellationToken);
+            Assert.AreEqual(2m, created.Values.BodyFatPercent);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            DailyCheckIn stored = await context.DailyCheckIns.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(2m, stored.BodyFatPercent);
+            Assert.AreEqual(79.99m, stored.LeanBodyMassKg);
+        }
+        (decimal? fat, decimal? lean)[] invalid = [(1.9m, null), (70.1m, null), (null, 0m), (null, 80m), (null, 81m)];
+        foreach ((decimal? fat, decimal? lean) in invalid)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInValidationException exception = await Assert.ThrowsAsync<DailyCheckInValidationException>(
+                () => handler.CorrectAsync(CorrectCheckInMutation(
+                    checkInId, 1, new DailyCheckInValues(80m, BodyFatPercent: fat, LeanBodyMassKg: lean)), TestContext.CancellationToken));
+            Assert.HasCount(1, exception.Errors);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInSnapshot both = await handler.CorrectAsync(CorrectCheckInMutation(
+                checkInId, 1, new DailyCheckInValues(80m, BodyFatPercent: 70m, LeanBodyMassKg: 60m)), TestContext.CancellationToken);
+            Assert.AreEqual(60m, both.Values.LeanBodyMassKg);
+            DailyCheckInSnapshot cleared = await handler.CorrectAsync(CorrectCheckInMutation(
+                checkInId, 2, new DailyCheckInValues(80m)), TestContext.CancellationToken);
+            Assert.IsNull(cleared.Values.BodyFatPercent);
+            Assert.IsNull(cleared.Values.LeanBodyMassKg);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "UPDATE tracking.daily_check_ins SET \"BodyFatPercent\" = 71", TestContext.CancellationToken);
+            });
+            await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "UPDATE tracking.daily_check_ins SET \"LeanBodyMassKg\" = 0", TestContext.CancellationToken);
+            });
         }
     }
 

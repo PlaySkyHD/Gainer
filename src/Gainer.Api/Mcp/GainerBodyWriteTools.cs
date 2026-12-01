@@ -93,7 +93,8 @@ public sealed class GainerBodyWriteTools(
     [McpServerTool(Name = "save_check_in", Title = "Check-in speichern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Logs the daily check-in of a local day (default today): body weight in kg, and optionally sleep " +
-        "minutes, steps, resting heart rate and resting HRV. A new check-in needs the weight. For a day that already " +
+        "minutes, steps, resting heart rate, resting HRV, body fat in percent and lean body mass in kg (everything but " +
+        "fat, not muscle mass). A new check-in needs the weight. For a day that already " +
         "has a check-in, only the given values change; values the phone imported from Apple Health stay unless given." +
         ConfirmHint + " A new check-in needs no confirmation.")]
     public async Task<WriteResult<CheckInWriteResult>> SaveCheckIn(
@@ -104,6 +105,8 @@ public sealed class GainerBodyWriteTools(
         [Description("Steps.")] int? steps = null,
         [Description("Resting heart rate in bpm.")] int? restingHeartRateBpm = null,
         [Description("Resting HRV in ms.")] int? restingHrvMs = null,
+        [Description("Body fat in percent (2 to 70).")] decimal? bodyFatPercent = null,
+        [Description("Lean body mass in kg (not muscle mass), below the body weight.")] decimal? leanBodyMassKg = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
@@ -113,7 +116,8 @@ public sealed class GainerBodyWriteTools(
         {
             decimal weight = weightKg ?? throw new McpException("weightKg is required for a new check-in.");
             var values = new DailyCheckInValues(weight, Steps: steps, SleepMinutes: sleepMinutes,
-                RestingHeartRateBpm: restingHeartRateBpm, RestingHrvMs: restingHrvMs);
+                RestingHeartRateBpm: restingHeartRateBpm, RestingHrvMs: restingHrvMs,
+                BodyFatPercent: bodyFatPercent, LeanBodyMassKg: leanBodyMassKg);
             return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
             {
                 DailyCheckInSnapshot saved = await session.CreateCheckInAsync(Guid.NewGuid(), day, values, token);
@@ -128,6 +132,8 @@ public sealed class GainerBodyWriteTools(
             Steps = steps ?? stored.Values.Steps,
             RestingHeartRateBpm = restingHeartRateBpm ?? stored.Values.RestingHeartRateBpm,
             RestingHrvMs = restingHrvMs ?? stored.Values.RestingHrvMs,
+            BodyFatPercent = bodyFatPercent ?? stored.Values.BodyFatPercent,
+            LeanBodyMassKg = leanBodyMassKg ?? stored.Values.LeanBodyMassKg,
         };
         if (changed == stored.Values)
         {
@@ -331,7 +337,9 @@ public sealed class GainerBodyWriteTools(
         checkIn.Values.SleepMinutes,
         checkIn.Values.Steps,
         checkIn.Values.RestingHeartRateBpm,
-        checkIn.Values.RestingHrvMs);
+        checkIn.Values.RestingHrvMs,
+        checkIn.Values.BodyFatPercent,
+        checkIn.Values.LeanBodyMassKg);
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
 
@@ -354,4 +362,6 @@ public sealed record CheckInWriteResult(
     int? SleepMinutes,
     int? Steps,
     int? RestingHeartRateBpm,
-    int? RestingHrvMs);
+    int? RestingHrvMs,
+    decimal? BodyFatPercent,
+    decimal? LeanBodyMassKg);
