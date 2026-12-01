@@ -12,6 +12,7 @@ import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
@@ -44,6 +45,8 @@ Future<_Setup> _pump(
   Map<int, double> checkIns = const {},
   FakeHealthPlatform? health,
   BodyGoalKind? goal,
+  double goalStartKg = 84,
+  double goalTargetKg = 78,
 }) async {
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1;
@@ -65,8 +68,8 @@ Future<_Setup> _pump(
   if (goal != null) {
     await repository.activateGoal(
       kind: goal,
-      startWeightKg: 84,
-      targetWeightKg: 78,
+      startWeightKg: goalStartKg,
+      targetWeightKg: goalTargetKg,
       startDate: '2026-09-01',
       targetDate: '2026-10-12',
     );
@@ -408,14 +411,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('ohne Ziel übernimmt das Startgewicht den jüngsten Check-in', (
+    String targetWeight(WidgetTester tester) => tester
+        .widget<CupertinoTextField>(
+          find.byKey(const ValueKey('body-target-weight')),
+        )
+        .controller!
+        .text;
+
+    testWidgets('ohne Ziel übernimmt das Gewicht den jüngsten Check-in', (
       tester,
     ) async {
       await _pump(tester, checkIns: {2: 82.4, 9: 83.6});
       await openGoal(tester);
 
-      expect(startWeight(tester), '82,4');
+      // Das erste Ziel steht auf „Halten“: das gehaltene Gewicht mit Herkunft.
+      expect(targetWeight(tester), '82,4');
+      expect(
+        find.text('Gewicht aus dem Check-in vom 12. Okt.'),
+        findsOneWidget,
+      );
       expect(startToday, findsNothing);
+
+      // Für Abnehmen wird es zum Start, das Ziel bleibt leer.
+      await chooseKind(tester, 'Abnehmen');
+      expect(startWeight(tester), '82,4');
+      expect(targetWeight(tester), '');
     });
 
     testWidgets('ein Check-in ab 7 Tagen füllt das Startgewicht nicht', (
@@ -424,11 +444,13 @@ void main() {
       await _pump(tester, checkIns: {7: 82.4});
       await openGoal(tester);
 
+      expect(targetWeight(tester), '');
+      await chooseKind(tester, 'Abnehmen');
       expect(startWeight(tester), '');
     });
 
     testWidgets(
-      '„Ab heute starten“ erscheint erst nach einem Wechsel der Art',
+      '„Ab heute … starten“ erscheint erst nach einem Wechsel der Art',
       (tester) async {
         await _pump(tester, checkIns: {1: 78.2}, goal: BodyGoalKind.cut);
         await openGoal(tester);
@@ -438,7 +460,10 @@ void main() {
         await chooseKind(tester, 'Halten');
         expect(startToday, findsOneWidget);
         expect(
-          find.descendant(of: startToday, matching: find.text('78,2 kg')),
+          find.descendant(
+            of: startToday,
+            matching: find.text('Ab heute mit 78,2 kg starten'),
+          ),
           findsOneWidget,
         );
         // Zurück zur bisherigen Art: keine Zeile mehr.
@@ -459,7 +484,7 @@ void main() {
         find.byKey(const ValueKey('body-target-date-remove')),
         findsOneWidget,
       );
-      await chooseKind(tester, 'Halten');
+      await chooseKind(tester, 'Aufbau');
       await tester.tap(startToday);
       await tester.pumpAndSettle();
 
@@ -471,16 +496,17 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const ValueKey('body-target-weight')),
-        '78',
+        '81',
       );
       await tester.tap(find.byKey(const ValueKey('body-save-goal')));
       await tester.pumpAndSettle();
       final goal = (await tester.runAsync(setup.repository.read))!
           .activeGoal!
           .value;
-      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.kind, BodyGoalKind.bulk);
       expect(goal.startDate, _day(0));
       expect(goal.startWeightKg, 78.2);
+      expect(goal.targetWeightKg, 81);
       expect(goal.targetDate, isNull);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
@@ -494,6 +520,217 @@ void main() {
       await chooseKind(tester, 'Halten');
 
       expect(startToday, findsNothing);
+    });
+  });
+
+  group('Körperziel: Art und Vorschau', () {
+    final summary = find.byKey(const ValueKey('body-goal-summary'));
+    final startField = find.byKey(const ValueKey('body-start-weight'));
+    final targetField = find.byKey(const ValueKey('body-target-weight'));
+    final startToday = find.byKey(const ValueKey('body-goal-start-today'));
+    final saveGoal = find.byKey(const ValueKey('body-save-goal'));
+
+    String fieldText(WidgetTester tester, Finder field) =>
+        tester.widget<CupertinoTextField>(field).controller!.text;
+
+    String summaryText(WidgetTester tester) =>
+        tester.widget<Text>(summary).textSpan!.toPlainText();
+
+    Future<void> openGoal(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseKind(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-goal-kind')),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Sichert das Ziel und liefert das gespeicherte aktive Ziel.
+    Future<BodyGoal> save(WidgetTester tester, _Setup setup) async {
+      await tester.tap(saveGoal);
+      await tester.pumpAndSettle();
+      final goal = (await tester.runAsync(setup.repository.read))!
+          .activeGoal!
+          .value;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      return goal;
+    }
+
+    testWidgets('Halten zeigt ein Gewicht ohne Pfeil und Differenz', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      expect(summaryText(tester), contains('→'));
+      expect(find.text('−6 kg'), findsOneWidget);
+
+      await chooseKind(tester, 'Halten');
+
+      expect(summaryText(tester), 'Halten bei 82,4 kg');
+      expect(find.text('−6 kg'), findsNothing);
+      // Nur das eine Gewicht, das gehalten wird, vorbelegt mit Herkunft.
+      expect(startField, findsNothing);
+      expect(find.text('Halten bei'), findsOneWidget);
+      expect(fieldText(tester, targetField), '82,4');
+      expect(find.text('Gewicht aus dem Check-in von gestern'), findsOneWidget);
+    });
+
+    testWidgets('zurück zur vorigen Art kommt das alte Ziel wieder', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      await chooseKind(tester, 'Abnehmen');
+
+      expect(fieldText(tester, startField), '84,0');
+      expect(fieldText(tester, targetField), '78,0');
+      expect(find.text('−6 kg'), findsOneWidget);
+
+      // Ein selbst geändertes Haltegewicht bleibt beim Wechsel stehen.
+      await chooseKind(tester, 'Halten');
+      await tester.enterText(targetField, '83');
+      await tester.pump();
+      expect(find.text('Gewicht aus dem Check-in von gestern'), findsNothing);
+      await chooseKind(tester, 'Abnehmen');
+      expect(fieldText(tester, targetField), '83');
+    });
+
+    testWidgets('Halten sichert das eine Gewicht als Start und Ziel', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      final goal = await save(tester, setup);
+
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startWeightKg, 82.4);
+      expect(goal.targetWeightKg, 82.4);
+      // Das Startdatum ändert sich nur über „Ab heute … starten“.
+      expect(goal.startDate, '2026-09-01');
+    });
+
+    testWidgets('ein gespeichertes Halten-Ziel mit eigenem Start bleibt so', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.maintain,
+        goalTargetKg: 82,
+      );
+      // Die Zeile im Tab nennt nur das gehaltene Gewicht.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-open-goal')),
+          matching: find.text('82 kg'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('84 → 82 kg'), findsNothing);
+
+      await openGoal(tester);
+      expect(summaryText(tester), 'Halten bei 82 kg');
+      expect(fieldText(tester, targetField), '82,0');
+      final goal = await save(tester, setup);
+
+      expect(goal.startWeightKg, 84);
+      expect(goal.targetWeightKg, 82);
+    });
+
+    testWidgets('unpassende Richtung: ruhiger Hinweis statt Differenz', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Aufbau');
+
+      expect(
+        find.text('Ziel liegt unter dem Start – passt nicht zu Aufbau'),
+        findsOneWidget,
+      );
+      expect(find.text('−6 kg'), findsNothing);
+      // Der Server nimmt das Ziel an; Sichern bleibt möglich.
+      expect(tester.widget<GainerPillButton>(saveGoal).onPressed, isNotNull);
+
+      await chooseKind(tester, 'Abnehmen');
+      await tester.enterText(targetField, '86');
+      await tester.pump();
+      expect(
+        find.text('Ziel liegt über dem Start – passt nicht zu Abnehmen'),
+        findsOneWidget,
+      );
+      await tester.enterText(targetField, '84');
+      await tester.pump();
+      expect(
+        find.text('Ziel gleich Start – dafür „Halten“ wählen'),
+        findsOneWidget,
+      );
+      await tester.enterText(targetField, '80');
+      await tester.pump();
+      expect(find.textContaining('passt nicht'), findsNothing);
+      expect(find.text('−4 kg'), findsOneWidget);
+    });
+
+    testWidgets('„Ab heute mit … starten“ steht in der Gewichtsgruppe', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Aufbau');
+
+      expect(startToday, findsOneWidget);
+      expect(
+        find.descendant(
+          of: startToday,
+          matching: find.text('Ab heute mit 82,4 kg starten'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<GainerListRow>(startToday).isAction, isTrue);
+      final rowTop = tester.getTopLeft(startToday).dy;
+      expect(rowTop, greaterThan(tester.getTopLeft(targetField).dy));
+      expect(rowTop, lessThan(tester.getTopLeft(find.text('Zeitraum')).dy));
+
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, startField), '82,4');
+      expect(startToday, findsNothing);
+    });
+
+    testWidgets('mit Halten startet „Ab heute“ das Haltegewicht heute', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      await tester.enterText(targetField, '83');
+      await tester.pump();
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+
+      expect(fieldText(tester, targetField), '82,4');
+      final goal = await save(tester, setup);
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startDate, _day(0));
+      expect(goal.startWeightKg, 82.4);
+      expect(goal.targetWeightKg, 82.4);
     });
   });
 

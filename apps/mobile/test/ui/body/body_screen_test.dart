@@ -684,6 +684,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    // Das erste Ziel steht auf „Halten“; Start und Ziel gibt es bei Abnehmen.
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -777,6 +779,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -1282,6 +1285,17 @@ Finder _rowHeader(String key) => find
       matchRoot: true,
     )
     .first;
+
+/// Wählt im Ziel-Editor die Art, etwa „Abnehmen“.
+Future<void> _chooseGoalKind(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const ValueKey('body-goal-kind')),
+      matching: find.text(label),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 class _DashboardApi extends ApiClient {
   _DashboardApi(this.onLoad)

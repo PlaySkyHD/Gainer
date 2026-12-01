@@ -112,6 +112,19 @@ class _BodyScreenState extends State<BodyScreen> {
 
   /// Eingabeeinheit im Editor; startet bei jedem Öffnen in der Kontoeinheit.
   BodyWeightUnit _unit = BodyWeightUnit.kilograms;
+
+  /// Vorbelegung des Haltegewichts beim Wechsel zu „Halten“ mit ihrer
+  /// Herkunft. Bleibt sie unverändert, bringt ein Wechsel zurück das vorige
+  /// Zielgewicht ([_targetBeforeMaintain]) wieder.
+  String? _maintainPrefill;
+  String? _maintainSource;
+  String? _targetBeforeMaintain;
+
+  /// Gespeichertes Halten-Ziel beim Öffnen und sein Haltegewicht als Text:
+  /// Bleibt das Haltegewicht gleich, sichert der Editor das gespeicherte
+  /// Startgewicht unverändert, statt es still umzuschreiben.
+  BodyGoal? _openedMaintain;
+  String _openedTargetText = '';
   late DateTime _startDate = _now();
   DateTime? _targetDate;
   late DateTime _checkInDate = _now();
@@ -409,8 +422,11 @@ class _BodyScreenState extends State<BodyScreen> {
     ];
   }
 
-  /// „84 → 78 kg“ in der Kontoeinheit.
+  /// „84 → 78 kg“ in der Kontoeinheit; „Halten“ nur das gehaltene Gewicht.
   String _goalWeights(BodyGoal goal) {
+    if (goal.kind == BodyGoalKind.maintain) {
+      return _formatWeight(goal.targetWeightKg);
+    }
     final unit = widget.viewModel.weightUnit.value;
     return '${formatGermanNumber(unit.fromKg(goal.startWeightKg))} → '
         '${_formatWeight(goal.targetWeightKg)}';
@@ -631,6 +647,14 @@ class _BodyScreenState extends State<BodyScreen> {
         : _editableWeight(weightForDisplay(value.targetWeightKg, _unit));
     _startDate = DateTime.tryParse(value?.startDate ?? '') ?? _now();
     _targetDate = DateTime.tryParse(value?.targetDate ?? '');
+    _openedMaintain = value?.kind == BodyGoalKind.maintain ? value : null;
+    _openedTargetText = _targetWeight.text;
+    _clearMaintainPrefill();
+    // Das erste Ziel startet bei „Halten“: das gehaltene Gewicht wie beim
+    // Wechsel dorthin vorbelegen.
+    if (value == null && _kind == BodyGoalKind.maintain) {
+      _prefillMaintain(model);
+    }
     _goalEditorOpen = true;
     try {
       await _showEditor(model, goal: true);
@@ -1039,17 +1063,20 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   /// Körperziel: Zusammenfassung oben, darunter Art, Gewichte und Zeitraum.
+  /// „Halten“ fragt nur das eine Gewicht ab, das gehalten wird.
   Widget _goalFields(StateSetter rebuild, Map<String, String> errors) {
     final unitLabel = _unitLabel(_unit);
     final target = _targetDate;
     final today = _dayOf(_now());
     final earliestTarget = _dayOf(_startDate).add(const Duration(days: 1));
+    final maintain = _kind == BodyGoalKind.maintain;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListenableBuilder(
           listenable: Listenable.merge([_startWeight, _targetWeight]),
           builder: (context, _) => BodyGoalSummary(
+            kind: _kind,
             startWeight: _positiveWeight(_startWeight),
             targetWeight: _positiveWeight(_targetWeight),
             unit: unitLabel,
@@ -1074,36 +1101,54 @@ class _BodyScreenState extends State<BodyScreen> {
               ])
                 kind: EnergyLabels.bodyGoal(kind),
             },
-            onChanged: (value) => rebuild(() => _kind = value),
+            onChanged: (value) => rebuild(() => _changeKind(value)),
           ),
         ),
         const SizedBox(height: GainerSpacing.l),
         // Die Einheit kommt aus „Persönliche Daten“; hier gibt es keine
         // zweite Auswahl.
-        GainerGroupedSection(
-          header: 'Gewicht',
-          children: [
-            _numberRow(
-              'Startgewicht',
-              _startWeight,
-              unit: unitLabel,
-              errorText: errors['startWeightKg'],
-              fieldKey: const ValueKey('body-start-weight'),
-            ),
-            _numberRow(
-              'Zielgewicht',
-              _targetWeight,
-              unit: unitLabel,
-              errorText: errors['targetWeightKg'],
-              fieldKey: const ValueKey('body-target-weight'),
-            ),
-          ],
+        ListenableBuilder(
+          listenable: Listenable.merge([_startWeight, _targetWeight]),
+          builder: (context, _) => GainerGroupedSection(
+            header: 'Gewicht',
+            footer: maintain && _targetWeight.text == _maintainPrefill
+                ? _maintainSource
+                : null,
+            children: [
+              if (maintain)
+                _numberRow(
+                  'Halten bei',
+                  _targetWeight,
+                  unit: unitLabel,
+                  // Start und Ziel sind hier dasselbe Gewicht.
+                  errorText:
+                      errors['targetWeightKg'] ?? errors['startWeightKg'],
+                  fieldKey: const ValueKey('body-target-weight'),
+                )
+              else ...[
+                _numberRow(
+                  'Startgewicht',
+                  _startWeight,
+                  unit: unitLabel,
+                  errorText: errors['startWeightKg'],
+                  fieldKey: const ValueKey('body-start-weight'),
+                ),
+                _numberRow(
+                  'Zielgewicht',
+                  _targetWeight,
+                  unit: unitLabel,
+                  errorText: errors['targetWeightKg'],
+                  fieldKey: const ValueKey('body-target-weight'),
+                ),
+              ],
+              ?_startTodayRow(rebuild, today),
+            ],
+          ),
         ),
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
           header: 'Zeitraum',
           children: [
-            ?_startTodayRow(rebuild, today),
             GainerDateRow(
               key: const ValueKey('body-start-date'),
               title: 'Startdatum',
@@ -1156,9 +1201,63 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
-  /// Nach einem Wechsel der Zielart: „Ab heute starten“ mit dem Gewicht des
-  /// jüngsten, frischen Check-ins. Setzt Start erst auf Tipp, nie von selbst;
-  /// ohne Wechsel, ohne frischen Check-in oder bei schon passendem Start null.
+  /// Wechsel der Zielart. Zu „Halten“ wird das gehaltene Gewicht sichtbar
+  /// vorbelegt; zurück kommt das vorige Zielgewicht wieder, solange die
+  /// Vorbelegung unverändert ist.
+  void _changeKind(BodyGoalKind value) {
+    if (value == _kind) return;
+    if (value == BodyGoalKind.maintain) {
+      _prefillMaintain(widget.viewModel);
+    } else if (_kind == BodyGoalKind.maintain) {
+      if (_maintainPrefill case final prefill?
+          when _targetWeight.text == prefill) {
+        _targetWeight.text = _targetBeforeMaintain ?? '';
+      }
+      _clearMaintainPrefill();
+    }
+    _kind = value;
+  }
+
+  /// Belegt das Haltegewicht mit dem aktuellsten bekannten Gewicht vor: dem
+  /// jüngsten frischen Check-in, sonst dem Startgewicht. Wer hält, hält das
+  /// Gewicht von jetzt, nicht das alte Ziel. Die Fußzeile nennt die Herkunft.
+  void _prefillMaintain(BodyViewModel model) {
+    final recent = _recentCheckIn(model);
+    final start = _startWeight.text.trim();
+    final (text, source) = switch (recent) {
+      final entry? => (
+        _editableWeight(weightForDisplay(entry.weightKg, _unit)),
+        _checkInSource(entry),
+      ),
+      null when start.isNotEmpty => (start, 'Vom Startgewicht übernommen'),
+      null => (null, null),
+    };
+    if (text == null || text == _targetWeight.text.trim()) return;
+    _targetBeforeMaintain = _targetWeight.text;
+    _maintainPrefill = text;
+    _maintainSource = source;
+    _targetWeight.text = text;
+  }
+
+  void _clearMaintainPrefill() {
+    _maintainPrefill = null;
+    _maintainSource = null;
+    _targetBeforeMaintain = null;
+  }
+
+  /// „Gewicht aus dem Check-in von heute“, „… von gestern“ oder
+  /// „… vom 28. Nov.“.
+  String _checkInSource(DailyCheckIn entry) =>
+      switch (WeightAge.fromDate(entry.localDate, _now()).days) {
+        0 => 'Gewicht aus dem Check-in von heute',
+        1 => 'Gewicht aus dem Check-in von gestern',
+        _ => 'Gewicht aus dem Check-in vom ${_mediumDate(entry.localDate)}',
+      };
+
+  /// Nach einem Wechsel der Zielart: „Ab heute mit 82,4 kg starten“ mit dem
+  /// Gewicht des jüngsten, frischen Check-ins, als Aktion bei den Gewichten.
+  /// Setzt Start erst auf Tipp, nie von selbst; ohne Wechsel, ohne frischen
+  /// Check-in oder bei schon passendem Start null.
   Widget? _startTodayRow(StateSetter rebuild, DateTime today) {
     final model = widget.viewModel;
     final active = model.snapshot?.activeGoal?.value;
@@ -1167,20 +1266,22 @@ class _BodyScreenState extends State<BodyScreen> {
     final weightText = _editableWeight(
       weightForDisplay(recent.weightKg, _unit),
     );
-    if (_dayOf(_startDate) == today && _startWeight.text.trim() == weightText) {
+    final maintain = _kind == BodyGoalKind.maintain;
+    // Bei „Halten“ ist das gehaltene Gewicht zugleich der Start.
+    final shownStart = maintain ? _targetWeight : _startWeight;
+    if (_dayOf(_startDate) == today && shownStart.text.trim() == weightText) {
       return null;
     }
     return GainerListRow(
       key: const ValueKey('body-goal-start-today'),
-      title: 'Ab heute starten',
+      title: 'Ab heute mit ${_formatWeight(recent.weightKg)} starten',
       isAction: true,
-      leadingIcon: CupertinoIcons.arrow_counterclockwise,
-      value: _formatWeight(recent.weightKg),
       onTap: () {
         GainerHaptics.selection();
         rebuild(() {
           _startDate = today;
           _startWeight.text = weightText;
+          if (maintain) _targetWeight.text = weightText;
           // Ein Zieldatum vor dem neuen Start ergibt keinen Zeitraum.
           if (_targetDate case final end? when !end.isAfter(today)) {
             _targetDate = null;
@@ -1308,19 +1409,34 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   Future<void> _saveGoal(BodyViewModel model) async {
+    final targetKg = weightToKilograms(
+      _parseEditableDouble(_targetWeight) ?? double.nan,
+      _unit,
+    );
     await model.saveGoal(
       kind: _kind,
-      startWeightKg: weightToKilograms(
-        _parseEditableDouble(_startWeight) ?? double.nan,
-        _unit,
-      ),
-      targetWeightKg: weightToKilograms(
-        _parseEditableDouble(_targetWeight) ?? double.nan,
-        _unit,
-      ),
+      startWeightKg: _goalStartKg(targetKg),
+      targetWeightKg: targetKg,
       startDate: _dateOnly(_startDate),
       targetDate: _targetDate == null ? null : _dateOnly(_targetDate!),
     );
+  }
+
+  /// Startgewicht zum Sichern. „Halten“ zeigt nur das gehaltene Gewicht und
+  /// sichert es auch als Start; ein geöffnetes Halten-Ziel mit unverändertem
+  /// Haltegewicht behält sein gespeichertes Startgewicht.
+  double _goalStartKg(double targetKg) {
+    if (_kind != BodyGoalKind.maintain) {
+      return weightToKilograms(
+        _parseEditableDouble(_startWeight) ?? double.nan,
+        _unit,
+      );
+    }
+    if (_openedMaintain case final opened?
+        when _targetWeight.text == _openedTargetText) {
+      return opened.startWeightKg;
+    }
+    return targetKg;
   }
 
   /// Eingegebener Schlaf als Zeitpunkte; null, solange eine Uhrzeit fehlt
