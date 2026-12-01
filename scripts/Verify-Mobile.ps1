@@ -614,34 +614,40 @@ function Invoke-FlutterChecksPhase {
         Invoke-Checked $dartCommand (@('format', '--output=none', '--set-exit-if-changed', 'lib', 'test', 'pigeons') + $extraFormatPaths)
         $codegenRoot = Join-Path $repositoryRoot 'artifacts/mobile-codegen-check'
         New-Item -ItemType Directory -Force -Path $codegenRoot | Out-Null
-        $candidateDart = Join-Path $codegenRoot 'mobile_platform_api.dart'
-        $candidateSwift = Join-Path $codegenRoot 'MobilePlatformApi.g.swift'
-        $candidateInput = Join-Path $codegenRoot 'pigeon_input.dart'
-        $schema = Get-Content -LiteralPath 'pigeons/mobile_platform_api.dart' -Raw
-        $schema = $schema.Replace(
-            "dartOut: 'lib/data/services/platform/generated/mobile_platform_api.dart'",
-            "dartOut: '$($candidateDart.Replace('\', '/'))'"
+        # Jede Pigeon-Definition hat eigene Ausgaben; alle werden gegen den Stand im Repo geprüft.
+        $pigeonSchemas = @(
+            @{ Schema = 'pigeons/mobile_platform_api.dart'; Dart = 'lib/data/services/platform/generated/mobile_platform_api.dart'; Swift = 'ios/Runner/MobilePlatformApi.g.swift' },
+            @{ Schema = 'pigeons/health_activity_api.dart'; Dart = 'lib/data/services/platform/generated/health_activity_api.dart'; Swift = 'ios/Runner/HealthActivityApi.g.swift' }
         )
-        $schema = $schema.Replace(
-            "swiftOut: 'ios/Runner/MobilePlatformApi.g.swift'",
-            "swiftOut: '$($candidateSwift.Replace('\', '/'))'"
-        )
-        Set-Content -LiteralPath $candidateInput -Value $schema -NoNewline -Encoding utf8
-        Invoke-Checked $dartCommand @('run', 'pigeon', '--input', $candidateInput)
-        Invoke-Checked $dartCommand @('format', $candidateDart)
-        $committedDart = Join-Path $mobileRoot 'lib/data/services/platform/generated/mobile_platform_api.dart'
-        $committedSwift = Join-Path $mobileRoot 'ios/Runner/MobilePlatformApi.g.swift'
-        foreach ($pair in @(
-                @{ Expected = $committedDart; Actual = $candidateDart },
-                @{ Expected = $committedSwift; Actual = $candidateSwift }
-            )) {
-            if (-not (Test-Path -LiteralPath $pair.Expected -PathType Leaf)) {
-                throw "Generated Pigeon binding is missing: '$($pair.Expected)'."
+        foreach ($pigeon in $pigeonSchemas) {
+            $candidateDart = Join-Path $codegenRoot (Split-Path -Leaf $pigeon.Dart)
+            $candidateSwift = Join-Path $codegenRoot (Split-Path -Leaf $pigeon.Swift)
+            $candidateInput = Join-Path $codegenRoot ('pigeon_input_' + (Split-Path -Leaf $pigeon.Schema))
+            $schema = Get-Content -LiteralPath $pigeon.Schema -Raw
+            $dartOut = "dartOut: '$($pigeon.Dart)'"
+            $swiftOut = "swiftOut: '$($pigeon.Swift)'"
+            if (-not $schema.Contains($dartOut) -or -not $schema.Contains($swiftOut)) {
+                throw "Pigeon schema '$($pigeon.Schema)' must declare $dartOut and $swiftOut on single lines."
             }
-            $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $pair.Expected).Hash
-            $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $pair.Actual).Hash
-            if ($expectedHash -ne $actualHash) {
-                throw "Pigeon bindings are stale: '$($pair.Expected)'. Regenerate with the pinned toolchain and include the result."
+            $schema = $schema.Replace($dartOut, "dartOut: '$($candidateDart.Replace('\', '/'))'")
+            $schema = $schema.Replace($swiftOut, "swiftOut: '$($candidateSwift.Replace('\', '/'))'")
+            Set-Content -LiteralPath $candidateInput -Value $schema -NoNewline -Encoding utf8
+            Invoke-Checked $dartCommand @('run', 'pigeon', '--input', $candidateInput)
+            Invoke-Checked $dartCommand @('format', $candidateDart)
+            $committedDart = Join-Path $mobileRoot $pigeon.Dart
+            $committedSwift = Join-Path $mobileRoot $pigeon.Swift
+            foreach ($pair in @(
+                    @{ Expected = $committedDart; Actual = $candidateDart },
+                    @{ Expected = $committedSwift; Actual = $candidateSwift }
+                )) {
+                if (-not (Test-Path -LiteralPath $pair.Expected -PathType Leaf)) {
+                    throw "Generated Pigeon binding is missing: '$($pair.Expected)'."
+                }
+                $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $pair.Expected).Hash
+                $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $pair.Actual).Hash
+                if ($expectedHash -ne $actualHash) {
+                    throw "Pigeon bindings are stale: '$($pair.Expected)'. Regenerate with the pinned toolchain and include the result."
+                }
             }
         }
         Invoke-Checked $dartCommand (@('format', '--output=none', '--set-exit-if-changed', 'lib', 'test', 'pigeons') + $extraFormatPaths)
