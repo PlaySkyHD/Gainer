@@ -568,6 +568,45 @@ void main() {
       expect(section('Alternativen'), findsNothing);
     });
 
+    testWidgets('nur leer angelegte Übung zählt nicht als trainiert', (
+      tester,
+    ) async {
+      final bench = (await tester.runAsync(() async {
+        final bench = await create(
+          'Bankdrücken',
+          primary: const [Muscle.chest],
+          equipment: 'Langhantel',
+        );
+        final dumbbell = await create(
+          'Kurzhantel-Bankdrücken',
+          primary: const [Muscle.chest],
+          equipment: 'Kurzhantel',
+        );
+        await harness.seedWorkout(
+          title: 'Push',
+          start: DateTime.utc(2026, 10, 15, 18),
+          end: DateTime.utc(2026, 10, 15, 19),
+          blocks: [
+            WorkoutBlock(
+              workoutExerciseId: harness.repository.newId(),
+              sourceExerciseId: dumbbell.id,
+              exerciseNameSnapshot: dumbbell.name,
+              exerciseTypeSnapshot: ExerciseKind.strength,
+              sets: [LoggedSet(setId: harness.repository.newId())],
+            ),
+          ],
+        );
+        return bench;
+      }))!;
+      await pumpPicker(
+        tester,
+        excludedExerciseId: bench.id,
+        replacingExerciseId: bench.id,
+      );
+
+      expect(find.text('Alternativen'), findsNothing);
+    });
+
     testWidgets('fehlt, wenn die Übung keine Muskeln hat', (tester) async {
       final target = (await tester.runAsync(() async {
         final target = await create('Eigene Presse');

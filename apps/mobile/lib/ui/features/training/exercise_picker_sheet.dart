@@ -4,6 +4,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/workout_model.dart';
+import '../../../domain/models/training/workout_rules.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -180,10 +181,16 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
     final target = all.find(targetId);
     if (target == null || target.hasNoMuscles) return const [];
+    // Nur Übungen mit mindestens einem erfassten Satz: Sonst gäbe es für
+    // sie keinen Vorwert.
     final logged = <String>{
       targetId,
       for (final workout in diary)
-        for (final block in workout.exercises) block.sourceExerciseId,
+        for (final block in workout.exercises)
+          if (block.sets.any(
+            (set) => isSetRecorded(set, block.exerciseTypeSnapshot),
+          ))
+            block.sourceExerciseId,
     };
     final ranked = rankExerciseAlternatives(
       target,

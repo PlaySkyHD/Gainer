@@ -107,15 +107,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Merkt die Position laufend: Beim Verwerfen des Screens hängt die Liste
   /// schon nicht mehr am Controller.
   void _rememberOffset() {
-    if (!_scroll.hasClients || !(_viewModel.workout?.isActive ?? false)) return;
+    if (!_hasSingleList || !(_viewModel.workout?.isActive ?? false)) return;
     widget.activeWorkout.rememberScrollOffset(widget.workoutId, _scroll.offset);
   }
 
+  /// Nur die Liste hängt am Controller. Ein offenes Satzmenü scrollt über
+  /// denselben primären Controller; dann bliebe offen, welche Position gilt.
+  bool get _hasSingleList => _scroll.positions.length == 1;
+
   bool _restoreCancelled() =>
-      !mounted ||
-      _userScrolled ||
-      _numericFocusCount > 0 ||
-      !_scroll.hasClients;
+      !mounted || _userScrolled || _numericFocusCount > 0 || !_hasSingleList;
 
   /// Beim Öffnen eines laufenden Trainings steht die Liste wieder dort, wo
   /// sie beim Minimieren war. Ohne gemerkte Position (Kaltstart, Öffnen über
@@ -147,7 +148,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       if (target >= offset) return;
       final extent = position.maxScrollExtent;
       await WidgetsBinding.instance.endOfFrame;
-      if (!_scroll.hasClients || _scroll.position.maxScrollExtent <= extent) {
+      if (!_hasSingleList || _scroll.position.maxScrollExtent <= extent) {
         return;
       }
     }
