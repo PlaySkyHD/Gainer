@@ -21,6 +21,10 @@
       "layer": 1,
       "calls": []
     },
+    "search-issue": {
+      "layer": 1,
+      "calls": []
+    },
     "claim-issue": {
       "layer": 1,
       "calls": []
@@ -37,7 +41,8 @@
       "layer": 2,
       "calls": [
         "create-issue",
-        "set-issue-status"
+        "set-issue-status",
+        "search-issue"
       ]
     },
     "refinement": {
@@ -201,7 +206,8 @@
       "calls": [
         "read-issue",
         "create-issue",
-        "set-issue-status"
+        "set-issue-status",
+        "search-issue"
       ]
     },
     "review-animations": {

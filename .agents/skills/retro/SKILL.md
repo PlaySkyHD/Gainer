@@ -7,6 +7,8 @@ metadata:
 
 # Retro
 
+Before filing, use [search-issue](../search-issue/SKILL.md) with label agent-retro, state=all and several cause/component queries. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
+
 New retro issues start in Backlog: verify/set through [set-issue-status](../set-issue-status/SKILL.md) after creation. Existing duplicates keep their status. The completed domain's issue retains its evidenced lifecycle state; finishing a retro does not close an unfulfilled issue. Follow [the issue lifecycle](../issue-lifecycle.md).
 
 Read [the architecture](../architecture.md) and [the domain completion contract](../domain-completion.md). Layer 3; only declared lower skills may be called. Execute once per completed domain step or final domain abort, including idea creation and refinement without any PR. The authorized higher-layer caller or top-level session schedules this retro after the domain skill returns; lower layers never call upwards. PR creation and CI wake-ups alone are technical events, not extra retros. Use the supplied completion ID to avoid duplicate retros and consider only evidence not already handled by earlier retros. The domain/retro request authorizes filing its evidenced findings within the user's scope; never recursively refine or deliver those new issues.
@@ -58,7 +60,7 @@ Run the usage helper only when a matching Claude transcript exists. Other runtim
 
 Use the declared create-issue skill for these writes; the commands below describe the underlying operations, not a second filing pass.
 
-- Search first: `gh issue list --label agent-retro --state open --search "<keywords>"`. If an open issue covers the same cause, add a comment with the new evidence instead of a new issue.
+- Search first through the declared search-issue skill. If an open issue covers the same cause, add new evidence through create-issue instead of creating a duplicate.
 - Create: `gh issue create --label agent-retro --title "<Bereich>: <Problem>" --body-file <file>`. Write title and body in German.
 - Body, short:
   - **Beobachtung**: what happened in this domain step, with its issue/PR URL or completion ID when no PR exists.
