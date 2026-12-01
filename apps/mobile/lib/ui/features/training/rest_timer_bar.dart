@@ -157,8 +157,9 @@ class _RestTimerBarState extends State<RestTimerBar> {
             style: GainerTypography.timer.copyWith(color: colors.secondaryText),
           )
         : null;
+    // stop() hält nur an; beendet wird über das X.
     final toggle = RestTimerToggleButton(
-      running: running,
+      phase: phase,
       onPressed: () => running ? controller.stop() : controller.start(),
     );
     final expired = phase == RestTimerPhase.expired;

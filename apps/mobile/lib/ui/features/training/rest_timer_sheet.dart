@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/components/gainer_pill_button.dart';
 import '../../core/components/gainer_sheet.dart';
+import '../../core/components/gainer_time_picker.dart';
 import '../../core/components/gainer_toolbar_button.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
@@ -197,37 +198,37 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
           seconds: controller.remainingSeconds,
         ),
         const SizedBox(height: GainerSpacing.l),
+        // Runde Knöpfe wie die Stepper der Dauerwahl. Abgelaufen lässt sich
+        // die Pause nicht mehr verlängern oder kürzen.
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Flexible(
-              child: _AdjustButton(
-                text: '−15 s',
-                semanticLabel: '15 Sekunden weniger',
-                // Abgelaufen lässt sich die Pause nicht mehr
-                // verlängern oder kürzen.
-                onPressed: phase == RestTimerPhase.expired
-                    ? null
-                    : () => controller.adjust(-restTimerAdjustStepSeconds),
-              ),
+            GainerStepperButton(
+              key: const ValueKey('rest-timer-sheet-shorten'),
+              icon: CupertinoIcons.minus,
+              text: '−15',
+              unit: 's',
+              semanticLabel: '15 Sekunden weniger',
+              onStep: phase == RestTimerPhase.expired
+                  ? null
+                  : () => controller.adjust(-restTimerAdjustStepSeconds),
             ),
             const SizedBox(width: GainerSpacing.l),
             RestTimerToggleButton(
-              running: running,
+              phase: phase,
               diameter: 80,
               onPressed: () => running ? controller.stop() : controller.start(),
             ),
             const SizedBox(width: GainerSpacing.l),
-            Flexible(
-              child: _AdjustButton(
-                text: '+15 s',
-                semanticLabel: '15 Sekunden mehr',
-                // Abgelaufen lässt sich die Pause nicht mehr
-                // verlängern oder kürzen.
-                onPressed: phase == RestTimerPhase.expired
-                    ? null
-                    : () => controller.adjust(restTimerAdjustStepSeconds),
-              ),
+            GainerStepperButton(
+              key: const ValueKey('rest-timer-sheet-extend'),
+              icon: CupertinoIcons.plus,
+              text: '+15',
+              unit: 's',
+              semanticLabel: '15 Sekunden mehr',
+              onStep: phase == RestTimerPhase.expired
+                  ? null
+                  : () => controller.adjust(restTimerAdjustStepSeconds),
             ),
           ],
         ),
@@ -276,42 +277,6 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
           endButton,
         ],
       ],
-    );
-  }
-}
-
-/// „−15 s“ und „+15 s“ neben dem Start-Button; ohne Aktion ausgegraut.
-class _AdjustButton extends StatelessWidget {
-  const _AdjustButton({
-    required this.text,
-    required this.semanticLabel,
-    required this.onPressed,
-  });
-
-  final String text;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        onPressed: onPressed,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            text,
-            style: GainerTypography.body.copyWith(
-              color: onPressed == null ? colors.placeholderText : colors.accent,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

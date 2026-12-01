@@ -395,13 +395,10 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('rest-timer-bar-open')));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNull);
+        expect(plus.onStep, isNull);
         expect(_labelled('15 Sekunden mehr'), findsOneWidget);
       });
     });
@@ -423,13 +420,10 @@ void main() {
         );
         await tester.tap(find.text('Öffnen'));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNotNull);
+        expect(plus.onStep, isNotNull);
       });
     });
   });

@@ -90,6 +90,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Hat der Nutzer selbst gescrollt, rührt das Öffnen die Position nicht an.
   bool _userScrolled = false;
 
+  /// Seit der letzten Pause ist ein Satz erfasst: „Pause starten“ ist dann
+  /// die Aktion des Moments, gefüllt und auch über der Zahlenleiste.
+  final ValueNotifier<bool> _restSuggested = ValueNotifier(false);
+
+  /// Pausentimer, auf dessen Phasenwechsel der Screen hört.
+  RestTimerController? _observedTimer;
+  RestTimerPhase? _observedPhase;
+
   @override
   void initState() {
     super.initState();
@@ -195,6 +203,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// wird er über den gefüllten Satzkreis.
   void _onSetRecorded(String blockId, String setId) {
     if (!mounted) return;
+    _restSuggested.value = true;
     final blocks = _viewModel.workout?.exercises ?? const <WorkoutBlock>[];
     for (final block in blocks) {
       if (block.workoutExerciseId != blockId) continue;
@@ -241,11 +250,36 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
   }
 
+  /// Hört auf den Pausentimer des Trainings; er entsteht erst nach dem
+  /// Laden und kann wechseln.
+  void _observeTimer(RestTimerController? timer) {
+    if (identical(timer, _observedTimer)) return;
+    _observedTimer?.removeListener(_onTimerChanged);
+    _observedTimer = timer;
+    _observedPhase = timer?.phase;
+    timer?.addListener(_onTimerChanged);
+  }
+
+  /// Beginnt eine neue Pause, ist der Vorschlag eingelöst. Fortsetzen nach
+  /// dem Anhalten und das Ticken zählen nicht.
+  void _onTimerChanged() {
+    final phase = _observedTimer?.phase;
+    final previous = _observedPhase;
+    _observedPhase = phase;
+    if (phase == RestTimerPhase.running &&
+        previous != RestTimerPhase.running &&
+        previous != RestTimerPhase.paused) {
+      _restSuggested.value = false;
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _observedTimer?.removeListener(_onTimerChanged);
     _scroll.dispose();
     _viewModel.dispose();
+    _restSuggested.dispose();
     _editingNumber.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -623,19 +657,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Felder: Ein Tipp auf die Leiste nimmt dem Feld den Fokus nicht.
   ///
   /// Die Pausenleiste erscheint nur, solange eine Pause läuft, angehalten oder
-  /// abgelaufen ist; gestartet wird sie über „Timer“ im Kopf. So verdeckt sie
-  /// ohne Pause nicht „Übung hinzufügen“.
+  /// abgelaufen ist. Ohne Pause steht unten „Pause starten“: ruhig, bis ein
+  /// Satz erfasst ist, danach gefüllt als Hauptaktion des Screens und auch
+  /// über der Zahlenleiste, damit die Pause nach dem Satz mit einem Tipp
+  /// beginnt.
   Widget _bottomBar(Workout? workout) {
     final timer = workout == null ? null : _restTimerFor(workout);
+    _observeTimer(timer);
     return ListenableBuilder(
-      listenable: Listenable.merge([_editingNumber, ?timer]),
+      listenable: Listenable.merge([_editingNumber, _restSuggested, ?timer]),
       builder: (context, _) {
         final editing = _editingNumber.value;
         final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
-        // Zwischen zwei Sätzen soll die Pause mit einem Tipp starten, auch
-        // wenn sie nicht automatisch läuft.
+        final suggested = _restSuggested.value;
+        // Startet die Pause nicht von selbst, startet sie mit einem Tipp.
         final quickStart =
-            timer != null && !showTimer && !editing && !timer.autoStartEnabled;
+            timer != null &&
+            !showTimer &&
+            !timer.autoStartEnabled &&
+            (!editing || suggested);
         if (!showTimer && !editing && !quickStart) {
           return const SizedBox.shrink();
         }
@@ -660,7 +700,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     child: GainerPillButton(
                       key: const ValueKey('rest-timer-quick-start'),
                       icon: CupertinoIcons.timer,
-                      variant: GainerPillVariant.tonal,
+                      variant: suggested
+                          ? GainerPillVariant.filled
+                          : GainerPillVariant.tonal,
                       expand: true,
                       label:
                           'Pause starten · '

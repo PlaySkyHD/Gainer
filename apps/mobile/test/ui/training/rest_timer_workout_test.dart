@@ -552,4 +552,94 @@ void main() {
     expect(find.textContaining('Gewichtseinheit'), findsOneWidget);
     expect(find.text('RIR anzeigen'), findsOneWidget);
   });
+
+  group('„Pause starten“ unten', () {
+    Finder quickStart() => find.byKey(const ValueKey('rest-timer-quick-start'));
+
+    GainerPillVariant variant(WidgetTester tester) =>
+        tester.widget<GainerPillButton>(quickStart()).variant;
+
+    WorkoutBlock twoEmptySets() => WorkoutBlock(
+      workoutExerciseId: 'bench',
+      sourceExerciseId: 'bench-source',
+      exerciseNameSnapshot: 'Bankdrücken',
+      exerciseTypeSnapshot: ExerciseKind.strength,
+      sets: [
+        LoggedSet(setId: 'bench-set-0'),
+        LoggedSet(setId: 'bench-set-1'),
+      ],
+    );
+
+    testWidgets('nach einem erfassten Satz gefüllt und über der Zahlenleiste, '
+        'nach der Pause wieder ruhig', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      // Vor dem ersten Satz ist die Pause nicht die Aktion des Moments.
+      expect(quickStart(), findsOneWidget);
+      expect(variant(tester), GainerPillVariant.tonal);
+      expect(find.textContaining('Pause starten · '), findsOneWidget);
+
+      _showKeyboard(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+
+      // Satz erfasst, Tastatur noch offen: ein Tipp startet die Pause.
+      expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
+      expect(quickStart().hitTestable(), findsOneWidget);
+      expect(variant(tester), GainerPillVariant.filled);
+      final button = tester.getRect(quickStart());
+      final accessory = tester.getRect(find.byType(GainerNumericAccessoryBar));
+      expect(button.bottom, lessThanOrEqualTo(accessory.top));
+
+      await tester.tap(quickStart());
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(quickStart(), findsNothing);
+
+      await active.restTimer!.close();
+      await settle(tester);
+      tester.view.resetViewInsets();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester);
+      // Kein neuer Satz seit der Pause: wieder ruhig.
+      expect(variant(tester), GainerPillVariant.tonal);
+      disposeActive();
+    });
+
+    testWidgets('bei Textgröße 2 mit Tastatur ohne Überlauf', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: 2,
+          home: WorkoutScreen(
+            repository: harness.repository,
+            activeWorkout: active,
+            workoutId: id,
+          ),
+        ),
+      );
+      await settle(tester);
+      _showKeyboard(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(quickStart().hitTestable(), findsOneWidget);
+      disposeActive();
+    });
+  });
 }
