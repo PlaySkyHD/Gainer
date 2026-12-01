@@ -39,15 +39,19 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
                 horizontal: GainerSpacing.xs,
                 vertical: GainerSpacing.xs,
               ),
-              child: Text(
-                entry.value,
-                textAlign: TextAlign.center,
-                style: GainerTypography.label.copyWith(
-                  fontSize: 14,
-                  fontWeight: entry.key == value
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                  color: colors.primaryText,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  entry.value,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: GainerTypography.label.copyWith(
+                    fontSize: 14,
+                    fontWeight: entry.key == value
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: colors.primaryText,
+                  ),
                 ),
               ),
             ),

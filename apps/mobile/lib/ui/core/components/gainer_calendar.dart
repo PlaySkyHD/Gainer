@@ -121,8 +121,9 @@ class _GainerCalendarState extends State<GainerCalendar> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Wie Apples Kalenderauswahl wächst das Raster nur begrenzt mit.
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.6,
+      maxScaleFactor: 1.35,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

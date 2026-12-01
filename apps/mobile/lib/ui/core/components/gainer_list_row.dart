@@ -79,13 +79,43 @@ class GainerListRow extends StatelessWidget {
           vertical: 11,
         ),
         child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              ..._leading(colors),
-              Expanded(child: _texts(colors)),
-              ..._trailing(colors, constraints),
-            ],
-          ),
+          builder: (context, constraints) {
+            // Bei sehr großer Schrift steht der Wert unter dem Titel, statt
+            // den Titel mitten im Wort umzubrechen.
+            final stacked =
+                value != null &&
+                MediaQuery.textScalerOf(context).scale(17) >= 17 * 1.5;
+            if (stacked) {
+              return Row(
+                children: [
+                  ..._leading(colors),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _texts(colors),
+                        Text(
+                          value!,
+                          style: GainerTypography.value.copyWith(
+                            color: valueColor ?? colors.secondaryText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ..._trailing(colors, constraints, includeValue: false),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                ..._leading(colors),
+                Expanded(child: _texts(colors)),
+                ..._trailing(colors, constraints),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -133,13 +163,17 @@ class GainerListRow extends StatelessWidget {
   }
 
   /// Wert, Bedienelement, Haken und Pfeil rechts.
-  List<Widget> _trailing(GainerColors colors, BoxConstraints constraints) {
+  List<Widget> _trailing(
+    GainerColors colors,
+    BoxConstraints constraints, {
+    bool includeValue = true,
+  }) {
     Widget spaced(Widget child) => Padding(
       padding: const EdgeInsets.only(left: GainerSpacing.xs),
       child: child,
     );
     return [
-      if (value case final text?)
+      if (value case final text? when includeValue)
         ConstrainedBox(
           // Long values wrap instead of overflowing the row.
           constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),

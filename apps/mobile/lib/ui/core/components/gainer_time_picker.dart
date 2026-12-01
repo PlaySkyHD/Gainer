@@ -52,47 +52,50 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GainerStepperButton(
-                icon: CupertinoIcons.minus,
-                semanticLabel: '${widget.minuteStep} Minuten früher',
-                onStep: () => _shift(-widget.minuteStep),
-              ),
-              const SizedBox(width: GainerSpacing.s),
-              _segment(
-                colors,
-                key: const ValueKey('gainer-time-hour'),
-                text: _two(_hour),
-                label: 'Stunde ${_two(_hour)}',
-                active: _editingHour,
-                onTap: () => setState(() => _editingHour = true),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GainerSpacing.xxs,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                GainerStepperButton(
+                  icon: CupertinoIcons.minus,
+                  semanticLabel: '${widget.minuteStep} Minuten früher',
+                  onStep: () => _shift(-widget.minuteStep),
                 ),
-                child: Text(
-                  ':',
-                  style: _displayStyle.copyWith(color: colors.secondaryText),
+                const SizedBox(width: GainerSpacing.s),
+                _segment(
+                  colors,
+                  key: const ValueKey('gainer-time-hour'),
+                  text: _two(_hour),
+                  label: 'Stunde ${_two(_hour)}',
+                  active: _editingHour,
+                  onTap: () => setState(() => _editingHour = true),
                 ),
-              ),
-              _segment(
-                colors,
-                key: const ValueKey('gainer-time-minute'),
-                text: _two(_minute),
-                label: 'Minute ${_two(_minute)}',
-                active: !_editingHour,
-                onTap: () => setState(() => _editingHour = false),
-              ),
-              const SizedBox(width: GainerSpacing.s),
-              GainerStepperButton(
-                icon: CupertinoIcons.plus,
-                semanticLabel: '${widget.minuteStep} Minuten später',
-                onStep: () => _shift(widget.minuteStep),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GainerSpacing.xxs,
+                  ),
+                  child: Text(
+                    ':',
+                    style: _displayStyle.copyWith(color: colors.secondaryText),
+                  ),
+                ),
+                _segment(
+                  colors,
+                  key: const ValueKey('gainer-time-minute'),
+                  text: _two(_minute),
+                  label: 'Minute ${_two(_minute)}',
+                  active: !_editingHour,
+                  onTap: () => setState(() => _editingHour = false),
+                ),
+                const SizedBox(width: GainerSpacing.s),
+                GainerStepperButton(
+                  icon: CupertinoIcons.plus,
+                  semanticLabel: '${widget.minuteStep} Minuten später',
+                  onStep: () => _shift(widget.minuteStep),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: GainerSpacing.m),
           Text(
