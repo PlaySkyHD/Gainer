@@ -18,6 +18,7 @@ import '../nutrition/energy_calculator_sheet.dart';
 import '../nutrition/energy_calculator_view_model.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
+import '../progress/weight_age.dart';
 import 'body_goal_summary.dart';
 import 'body_view_model.dart';
 import 'body_weight_hero.dart';
@@ -26,6 +27,9 @@ import 'check_in_format.dart';
 import 'resting_history_card.dart';
 
 const _checkInTitle = 'Check-in';
+
+/// Platzhalter leerer Zahlenfelder.
+const _emptyPlaceholder = 'Eintragen';
 
 const _goalFieldKeys = {'startWeightKg', 'targetWeightKg'};
 const _checkInFieldKeys = {
@@ -45,6 +49,17 @@ const _segmentMaxTextScale = 1.2;
 
 /// Schnellwahl für das Zieldatum, gezählt ab heute.
 const _targetDateWeeks = [8, 12, 16];
+
+/// Vorwerte für Platzhalter und Ausreißer-Hinweis: höchstens so alt.
+const _referenceMaxDays = 30;
+
+/// Weicht ein Gewicht um mehr als diesen Anteil vom Vorwert ab, fragt der
+/// Check-in vor dem Sichern nach (nur ein Hinweis, keine Validierung).
+const _outlierShare = 0.10;
+
+/// Erst nach dieser Zeit zählt ein erneutes „Sichern“ als Bestätigung; ein
+/// schneller Doppeltipp übernimmt einen Ausreißer nicht.
+const _outlierConfirmDelay = Duration(milliseconds: 600);
 
 class BodyScreen extends StatefulWidget {
   const BodyScreen({
@@ -115,12 +130,24 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Gewichtseingabe beim letzten Sichern; der Feldfehler gilt nur für sie.
   String? _weightAtSave;
 
+  /// Eingabe, zu der der Ausreißer-Hinweis gerade steht; jede Änderung im
+  /// Feld hebt ihn auf.
+  String? _outlierText;
+
+  /// Ob ein erneutes „Sichern“ den Ausreißer jetzt übernimmt.
+  bool _outlierConfirmable = false;
+  Timer? _outlierTimer;
+
+  /// Bestätigter Ausreißer dieses Editors; er fragt nicht noch einmal.
+  String? _confirmedOutlierText;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onCheckInRequest);
+    _checkInWeight.addListener(_onCheckInWeightChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.viewModel.load();
       final overview = widget.overview;
@@ -154,6 +181,7 @@ class _BodyScreenState extends State<BodyScreen> {
       controller.dispose();
     }
     _checkInWeightFocus.dispose();
+    _outlierTimer?.cancel();
     _composition.dispose();
     super.dispose();
   }
@@ -586,6 +614,8 @@ class _BodyScreenState extends State<BodyScreen> {
         : _editableWeight(weightForDisplay(existing.weightKg, _unit));
     _healthWeightText = null;
     _weightAtSave = null;
+    _clearOutlier();
+    _confirmedOutlierText = null;
     _composition.reset(existing, (kg) => weightForDisplay(kg, _unit));
     _bedMinutes = null;
     _wakeMinutes = null;
@@ -707,8 +737,9 @@ class _BodyScreenState extends State<BodyScreen> {
   }) async {
     if (goal) {
       await _saveGoal(liveModel);
-    } else {
-      await _saveCheckIn(liveModel);
+    } else if (!await _saveCheckIn(liveModel)) {
+      // Nicht gesichert (Ausreißer-Hinweis): Das Sheet bleibt offen.
+      return;
     }
     if (mounted &&
         liveModel.errorMessage == null &&
@@ -771,7 +802,12 @@ class _BodyScreenState extends State<BodyScreen> {
                 'Gewicht',
                 _checkInWeight,
                 unit: unitLabel,
-                errorText: _weightError(errors['weightKg']),
+                placeholder: switch (_referenceCheckIn(model)) {
+                  final reference? => 'zuletzt ${_plainWeight(reference)}',
+                  null => _emptyPlaceholder,
+                },
+                errorText:
+                    _outlierError(model) ?? _weightError(errors['weightKg']),
                 fieldKey: const ValueKey('body-checkin-weight'),
                 focusNode: _checkInWeightFocus,
               ),
@@ -796,6 +832,89 @@ class _BodyScreenState extends State<BodyScreen> {
     return _checkInWeight.text.trim().isEmpty
         ? 'Gewicht ist erforderlich.'
         : error;
+  }
+
+  /// Jüngster Check-in vor dem Tag im Editor, höchstens
+  /// [_referenceMaxDays] alt; Vorwert für Platzhalter und Ausreißer.
+  DailyCheckIn? _referenceCheckIn(BodyViewModel model) {
+    final day = _dateOnly(_checkInDate);
+    for (final item in model.snapshot?.checkIns ?? const []) {
+      final entry = item.value;
+      if (entry.localDate.compareTo(day) >= 0) continue;
+      final age = WeightAge.fromDate(entry.localDate, _checkInDate);
+      return age.days <= _referenceMaxDays ? entry : null;
+    }
+    return null;
+  }
+
+  /// Gewicht ohne Einheit in der Kontoeinheit, z. B. „82,5“.
+  String _plainWeight(DailyCheckIn entry) => formatGermanNumber(
+    widget.viewModel.weightUnit.value.fromKg(entry.weightKg),
+  );
+
+  /// Hinweis am Gewicht, solange die Eingabe der beim Hinweis gleicht.
+  String? _outlierError(BodyViewModel model) {
+    if (_outlierText == null || _checkInWeight.text != _outlierText) {
+      return null;
+    }
+    final reference = _referenceCheckIn(model);
+    if (reference == null) return null;
+    return 'Deutlich anders als zuletzt (${_formatWeight(reference.weightKg)}).'
+        ' Zum Übernehmen erneut „Sichern“ tippen.';
+  }
+
+  void _onCheckInWeightChanged() {
+    if (_outlierText != null && _checkInWeight.text != _outlierText) {
+      _clearOutlier();
+    }
+  }
+
+  void _clearOutlier() {
+    _outlierText = null;
+    _outlierConfirmable = false;
+    _outlierTimer?.cancel();
+    _outlierTimer = null;
+  }
+
+  /// Prüft die Eingabe vor dem Sichern gegen den Vorwert. Liefert true,
+  /// wenn gesichert werden darf; sonst steht der Hinweis am Feld. Ein
+  /// unverändert gespeichertes Gewicht des Tages fragt nicht noch einmal.
+  bool _confirmOutlier(BodyViewModel model) {
+    final text = _checkInWeight.text;
+    final value = _parseEditableDouble(_checkInWeight);
+    final reference = _referenceCheckIn(model);
+    if (value == null || !value.isFinite || value <= 0 || reference == null) {
+      return true;
+    }
+    final kilograms = weightToKilograms(value, _unit);
+    final share = (kilograms - reference.weightKg).abs() / reference.weightKg;
+    final saved = _checkInFor(model, _dateOnly(_checkInDate));
+    if (share <= _outlierShare ||
+        text == _confirmedOutlierText ||
+        (saved != null &&
+            text.trim() ==
+                _editableWeight(weightForDisplay(saved.weightKg, _unit)))) {
+      return true;
+    }
+    if (_outlierText == text) {
+      if (!_outlierConfirmable) return false;
+      _confirmedOutlierText = text;
+      _clearOutlier();
+      return true;
+    }
+    _outlierText = text;
+    _outlierConfirmable = false;
+    _outlierTimer?.cancel();
+    _outlierTimer = Timer(
+      _outlierConfirmDelay,
+      () => _outlierConfirmable = true,
+    );
+    _sheetSetState?.call(() {});
+    GainerHaptics.warning();
+    if (_outlierError(model) case final message?) {
+      unawaited(gainerAnnounce(context, message, assertive: true));
+    }
+    return false;
   }
 
   /// Körperziel: Zusammenfassung oben, darunter Art, Gewichte und Zeitraum.
@@ -1067,7 +1186,10 @@ class _BodyScreenState extends State<BodyScreen> {
   bool get _sleepTimesInvalid =>
       _bedMinutes != null && _wakeMinutes != null && _sleepWindow() == null;
 
-  Future<void> _saveCheckIn(BodyViewModel model) async {
+  /// Sichert den Check-in; false, wenn erst der Ausreißer-Hinweis kam und
+  /// nichts gesichert wurde.
+  Future<bool> _saveCheckIn(BodyViewModel model) async {
+    if (!_confirmOutlier(model)) return false;
     _weightAtSave = _checkInWeight.text;
     final sleep = _sleepWindow();
     final composition = _composition.input(
@@ -1087,6 +1209,7 @@ class _BodyScreenState extends State<BodyScreen> {
       wake: sleep?.wake,
       composition: composition,
     );
+    return true;
   }
 
   double? _parseEditableDouble(TextEditingController controller) =>
@@ -1127,13 +1250,14 @@ Widget _numberRow(
   TextEditingController controller, {
   String? unit,
   String? errorText,
+  String placeholder = _emptyPlaceholder,
   bool decimal = true,
   Key? fieldKey,
   FocusNode? focusNode,
 }) => GainerTextFieldRow(
   label: label,
   controller: controller,
-  placeholder: 'Eintragen',
+  placeholder: placeholder,
   unit: unit,
   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
   errorText: errorText,

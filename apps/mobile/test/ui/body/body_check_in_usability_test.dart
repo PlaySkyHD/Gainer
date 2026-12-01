@@ -14,6 +14,7 @@ import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
+import '../feedback_test_support.dart';
 
 const _account = '00000000-0000-4000-8000-000000000003';
 
@@ -215,6 +216,156 @@ void main() {
       await _openNew(tester);
 
       expect(_weightFocused(tester), isFalse);
+    });
+  });
+
+  group('Vorwert und Ausreißer', () {
+    const warning =
+        'Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut '
+        '„Sichern“ tippen.';
+
+    String? placeholder(WidgetTester tester) =>
+        tester.widget<CupertinoTextField>(_weightField).placeholder;
+
+    Future<void> enterWeightAndSave(WidgetTester tester, String text) async {
+      await tester.enterText(_weightField, text);
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<double?> savedToday(_Setup setup) async {
+      final snapshot = await setup.repository.read();
+      return snapshot.checkIns
+          .where((item) => item.value.localDate == _day(0))
+          .firstOrNull
+          ?.value
+          .weightKg;
+    }
+
+    /// Schließt das Sheet samt Bestätigung ab.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('das letzte Gewicht steht als Platzhalter im leeren Feld', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5, 3: 83.1});
+      await _openNew(tester);
+
+      expect(placeholder(tester), 'zuletzt 82,5');
+      expect(
+        tester.widget<CupertinoTextField>(_weightField).controller!.text,
+        '',
+      );
+    });
+
+    testWidgets('ohne Vorwert der letzten 30 Tage bleibt „Eintragen“', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {31: 82.5});
+      await _openNew(tester);
+
+      expect(placeholder(tester), 'Eintragen');
+    });
+
+    testWidgets('ein Ausreißer wird nicht gesichert, das Sheet bleibt offen', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(find.text('Check-in gesichert'), findsNothing);
+      expect(haptics, contains(hapticWarning));
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('ein zweites „Sichern“ übernimmt den Wert', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsNothing);
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 824);
+      await settle(tester);
+    });
+
+    testWidgets('ein schneller Doppeltipp bestätigt nicht', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('eine Änderung im Feld hebt den Hinweis auf', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pump(const Duration(milliseconds: 700));
+
+      await tester.enterText(_weightField, '825');
+      await tester.pump();
+      expect(find.text(warning), findsNothing);
+      // Der neue Wert ist wieder ein Ausreißer: erneut nur ein Hinweis.
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text(warning), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+
+      await enterWeightAndSave(tester, '82,4');
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 82.4);
+      await settle(tester);
+    });
+
+    testWidgets('ohne Vorwert gibt es keine Prüfung', (tester) async {
+      final setup = await _pump(tester, checkIns: {31: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 824);
+      await settle(tester);
+    });
+
+    testWidgets('ein unveränderter gespeicherter Wert warnt nicht erneut', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {0: 95, 1: 82.5});
+      await tester.tap(find.byKey(const ValueKey('body-today-edit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Deutlich anders'), findsNothing);
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      await settle(tester);
     });
   });
 }
