@@ -145,11 +145,11 @@ abstract final class RateMissHints {
   /// Mit Vorzeichen und zwei Nachkommastellen: „+0,12“, „−0,21“, „±0,00“.
   static String _kg(double value) {
     final hundredths = (value * 100).round();
-    final sign = hundredths > 0
-        ? '+'
-        : hundredths < 0
-        ? '−'
-        : '±';
+    final sign = switch (hundredths.sign) {
+      1 => '+',
+      -1 => '−',
+      _ => '±',
+    };
     final text = formatGermanNumber(hundredths.abs() / 100, maxDecimals: 2);
     final parts = text.split(',');
     final decimals = parts.length > 1 ? parts[1].padRight(2, '0') : '00';

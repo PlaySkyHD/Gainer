@@ -42,8 +42,8 @@ public static class EnergyCalculator
             throw new EnergyCalculationException(EnergyCalculationErrors.InvalidInput, ["observed"]);
         }
 
-        Computed formula = Results(inputs, null);
-        Computed? blended = observed is null ? null : Results(inputs, observed);
+        Computed formula = Compute(inputs, null);
+        Computed? blended = observed is null ? null : Compute(inputs, observed);
         EnergyDerivationResults results = (blended ?? formula).Results;
         return new EnergyDerivation
         {
@@ -108,7 +108,7 @@ public static class EnergyCalculator
     internal static string German(double value) => value.ToString("#,0.###", GermanNumbers);
 
     /// <summary>The results of the formula, blended with <paramref name="observed"/>; rounding happens only here.</summary>
-    private static Computed Results(EnergyDerivationInputs inputs, EnergyObservedInput? observed)
+    private static Computed Compute(EnergyDerivationInputs inputs, EnergyObservedInput? observed)
     {
         double bmr = MifflinStJeor(inputs);
         Activity activity = inputs.Mode == EnergyMode.Quick ? QuickActivity(inputs, bmr) : DetailedActivity(inputs, bmr);

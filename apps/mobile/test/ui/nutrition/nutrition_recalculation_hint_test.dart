@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -333,6 +334,49 @@ void main() {
       expect(record.observedAdjustments.single.date, '2026-12-29');
       expect(record.formula.results.total.adjustmentKcal, 259);
       // Die neue Zielphase ist jung, der Hinweis verschwindet.
+      expect(_rateMiss, findsNothing);
+    });
+
+    testWidgets('„Anpassen“ nach geänderter Zielphase prüft neu', (
+      tester,
+    ) async {
+      final harness = await _pump(tester, observed: _missed);
+      await tester.scrollUntilVisible(_apply, 120, scrollable: _page());
+
+      // Die Zielphase von heute wird ersetzt, bevor „Anpassen“ greift.
+      await harness.repository.saveTargets(
+        training: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 3000,
+          proteinGrams: 161,
+          carbohydrateGrams: 418,
+          fatGrams: 76,
+        ),
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+      );
+      await tester.tap(_apply, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ziel um +160 kcal angepasst.'), findsNothing);
+      expect(_rateMiss, findsNothing);
+      expect(_hint, findsNothing);
+      expect(
+        (await harness.repository.currentTargets())!.isCalculated,
+        isFalse,
+      );
+    });
+
+    testWidgets('eine hängende Schätzung gibt nach der Wartezeit auf', (
+      tester,
+    ) async {
+      final pending = Completer<ObservedExpenditure>();
+      await _pump(tester, observed: () => pending.future);
+      await tester.pump(ObservedExpenditureSource.defaultTimeout);
+      await tester.pumpAndSettle();
+
+      expect(_hint, findsOneWidget);
       expect(_rateMiss, findsNothing);
     });
 
