@@ -74,12 +74,12 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 
 ### Requirement: Gemeinsamer Health-Dialog im Check-in-Formular
 
-Für das Check-in-Formular MUST das Öffnen oder der Wechsel des Check-in-Datums genau eine Systemanforderung für Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf (lesen) sowie Gewicht und Schlaf (schreiben) auslösen. Das Lesen der Übersicht MUST keine Berechtigungsanforderung auslösen. Das Ergebnis DARF NICHT als Zusage eines Lesezugriffs gewertet werden.
+Für das Check-in-Formular MUST das Öffnen oder der Wechsel des Check-in-Datums genau eine Systemanforderung für Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf (lesen) sowie Gewicht, Körperfett, fettfreie Masse und Schlaf (schreiben) auslösen. Das Lesen der Übersicht MUST keine Berechtigungsanforderung auslösen. Das Ergebnis DARF NICHT als Zusage eines Lesezugriffs gewertet werden.
 
 #### Scenario: Ein Systemdialog im Check-in-Formular
 - **GIVEN** Apple Health ist auf dem Gerät verfügbar
 - **WHEN** der Nutzer ein Check-in-Formular öffnet oder im Formular das Datum wechselt
-- **THEN** stellt die App genau eine Anforderung für Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf (lesen) sowie Gewicht und Schlaf (schreiben)
+- **THEN** stellt die App genau eine Anforderung für Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf (lesen) sowie Gewicht, Körperfett, fettfreie Masse und Schlaf (schreiben)
 
 #### Scenario: Kein Berechtigungsdialog beim Lesen der Übersicht
 - **GIVEN** der Nutzer hat noch kein Check-in-Formular geöffnet
@@ -93,7 +93,7 @@ Für das Check-in-Formular MUST das Öffnen oder der Wechsel des Check-in-Datums
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport und Workout-Export MUST jeweils eigene Anforderungen sein. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen. Ausnahmen: Schritte (siehe Szenario) und die Vorbelegung von Körperfett und fettfreier Masse im Check-in.
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport und Workout-Export MUST jeweils eigene Anforderungen sein. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen. Ausnahmen: Schritte (siehe Szenario) sowie Vorbelegung und Schreiben von Körperfett und fettfreier Masse im Check-in.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert
@@ -114,3 +114,19 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewich
 - **GIVEN** ein abgeschlossenes Gainer-Workout und der Dialog „Workout nach Apple Health exportieren?“ ist offen
 - **WHEN** der Nutzer „Abbrechen“ wählt
 - **THEN** fordert die App keinen Workout-Schreibzugriff an und das Workout bleibt unverändert
+
+## ADDED Requirements
+
+### Requirement: Körperfett und fettfreie Masse nach Apple Health
+
+Gespeichertes, gemessenes oder eingegebenes Körperfett und fettfreie Masse SHALL wie das Gewicht nach Apple Health geschrieben werden, wenn für den Tag kein Health-Wert einer anderen Quelle vorliegt, ohne bei erneutem Speichern Duplikate zu erzeugen. Berechnete Werte MUST NOT geschrieben werden. Fehlende Schreiberlaubnis oder Fehler MUST das Speichern des Check-ins nicht verhindern.
+
+#### Scenario: Körperfett nach Health schreiben
+- **GIVEN** Apple Health enthält für heute kein Körperfett
+- **WHEN** der Nutzer 15 % speichert und danach auf 14,5 % korrigiert
+- **THEN** enthält Apple Health genau eine Gainer-Probe mit 14,5 %
+
+#### Scenario: Fremde Probe und berechneter Wert
+- **GIVEN** Apple Health enthält für heute eine Körperfett-Probe einer anderen Quelle
+- **WHEN** der Nutzer den Check-in speichert, auch mit nur berechneter fettfreier Masse
+- **THEN** schreibt die App weder das Körperfett noch den berechneten Wert nach Apple Health

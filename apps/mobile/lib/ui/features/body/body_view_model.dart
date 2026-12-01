@@ -160,19 +160,25 @@ class BodyViewModel extends ChangeNotifier {
       ),
     );
     if (_disposed) return;
+    final loaded = await repository.read();
+    if (_disposed) return;
+    snapshot = loaded;
     if (health != null && healthSnapshot != null) {
+      // Gespeicherter, gemessener oder eingegebener Wert; nie ein berechneter.
+      final stored = loaded.checkIns
+          .where((item) => item.value.localDate == localDate)
+          .firstOrNull
+          ?.value;
       await health!.writeBack(
         localDate: localDate,
         snapshot: healthSnapshot,
         weightKg: weightKg,
+        bodyFatPercent: stored?.bodyFatPercent,
+        leanBodyMassKg: stored?.leanBodyMassKg,
         bedtime: bedtime,
         wake: wake,
       );
     }
-    if (_disposed) return;
-    final loaded = await repository.read();
-    if (_disposed) return;
-    snapshot = loaded;
   }, saving: true);
 
   Future<void> _run(

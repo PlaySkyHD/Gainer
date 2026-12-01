@@ -507,6 +507,20 @@ class _FixtureNativeFeatures
   }) async => HealthWriteStatus.notAuthorized;
 
   @override
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => HealthWriteStatus.notAuthorized;
+
+  @override
+  Future<HealthWriteStatus> writeLeanBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => HealthWriteStatus.notAuthorized;
+
+  @override
   Future<HealthWriteStatus> writeSleep({
     required DateTime bedtimeUtc,
     required DateTime wakeUtc,

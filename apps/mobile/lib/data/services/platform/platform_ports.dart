@@ -87,6 +87,16 @@ abstract interface class HealthPlatform {
     required DateTime measuredAtUtc,
     required String syncIdentifier,
   });
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  });
+  Future<HealthWriteStatus> writeLeanBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  });
   Future<HealthWriteStatus> writeSleep({
     required DateTime bedtimeUtc,
     required DateTime wakeUtc,
@@ -144,10 +154,19 @@ class BodyCompositionSample {
   const BodyCompositionSample({
     required this.measuredAtUtc,
     required this.value,
+    this.sourceName = 'Waage',
+    this.syncIdentifier,
   });
 
   final DateTime measuredAtUtc;
   final double value;
+  final String sourceName;
+  final String? syncIdentifier;
+
+  /// Gainer hat die Probe selbst geschrieben.
+  bool get isFromGainer =>
+      (syncIdentifier?.startsWith(checkInSyncPrefix) ?? false) ||
+      sourceName == 'Gainer';
 }
 
 class BodyMassSample {

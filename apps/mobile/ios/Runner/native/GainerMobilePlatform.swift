@@ -165,7 +165,9 @@ final class GainerMobilePlatform: MobilePlatformApi {
     return samples.map {
       PlatformBodyCompositionSample(
         measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
-        value: $0.value
+        value: $0.value,
+        sourceName: $0.sourceName,
+        syncIdentifier: $0.syncIdentifier
       )
     }
   }
@@ -183,7 +185,9 @@ final class GainerMobilePlatform: MobilePlatformApi {
     return samples.map {
       PlatformBodyCompositionSample(
         measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
-        value: $0.value
+        value: $0.value,
+        sourceName: $0.sourceName,
+        syncIdentifier: $0.syncIdentifier
       )
     }
   }
@@ -231,6 +235,34 @@ final class GainerMobilePlatform: MobilePlatformApi {
   ) async throws -> PlatformHealthWriteStatus {
     try await handleHealthKitErrors {
       try await health.writeBodyMass(
+        kilograms: kilograms,
+        measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
+        syncIdentifier: syncIdentifier
+      )
+    }
+  }
+
+  func writeBodyFatPercent(
+    percent: Double,
+    measuredAtUtcEpochMilliseconds: Int64,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    try await handleHealthKitErrors {
+      try await health.writeBodyFatPercent(
+        percent: percent,
+        measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
+        syncIdentifier: syncIdentifier
+      )
+    }
+  }
+
+  func writeLeanBodyMass(
+    kilograms: Double,
+    measuredAtUtcEpochMilliseconds: Int64,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    try await handleHealthKitErrors {
+      try await health.writeLeanBodyMass(
         kilograms: kilograms,
         measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
         syncIdentifier: syncIdentifier

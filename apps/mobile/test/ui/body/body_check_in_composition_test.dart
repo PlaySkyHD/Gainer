@@ -184,6 +184,10 @@ void main() {
     await _save(tester);
     var saved = (await h.repository.read()).checkIns.single.value;
     expect((saved.bodyFatPercent, saved.leanBodyMassKg), (15, 67.5));
+    // Eingegebene Werte gehen wie das Gewicht nach Apple Health.
+    expect(h.health.bodyMassWrites.single.kg, 80);
+    expect(h.health.bodyFatWrites.single.percent, 15);
+    expect(h.health.leanBodyMassWrites.single.kg, 67.5);
 
     // Gespeicherte Werte stehen beim Öffnen im Formular; Leeren speichert null.
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));

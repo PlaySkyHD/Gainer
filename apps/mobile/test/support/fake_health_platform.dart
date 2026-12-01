@@ -30,6 +30,8 @@ class FakeHealthPlatform implements HealthPlatform {
   final List<({DateTime from, DateTime to})> stepReads = [];
   final List<({DateTime from, DateTime to})> sleepReads = [];
   final List<({double kg, DateTime at, String id})> bodyMassWrites = [];
+  final List<({double percent, DateTime at, String id})> bodyFatWrites = [];
+  final List<({double kg, DateTime at, String id})> leanBodyMassWrites = [];
   final List<({DateTime bed, DateTime wake, String id})> sleepWrites = [];
 
   @override
@@ -106,6 +108,36 @@ class FakeHealthPlatform implements HealthPlatform {
   }) async {
     if (writeError != null) throw writeError!;
     bodyMassWrites.add((kg: kilograms, at: measuredAtUtc, id: syncIdentifier));
+    return writeResult;
+  }
+
+  @override
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async {
+    if (writeError != null) throw writeError!;
+    bodyFatWrites.add((
+      percent: percent,
+      at: measuredAtUtc,
+      id: syncIdentifier,
+    ));
+    return writeResult;
+  }
+
+  @override
+  Future<HealthWriteStatus> writeLeanBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async {
+    if (writeError != null) throw writeError!;
+    leanBodyMassWrites.add((
+      kg: kilograms,
+      at: measuredAtUtc,
+      id: syncIdentifier,
+    ));
     return writeResult;
   }
 

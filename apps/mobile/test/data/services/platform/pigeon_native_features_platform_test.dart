@@ -308,12 +308,15 @@ void main() {
         PlatformBodyCompositionSample(
           measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
           value: 15.2,
+          sourceName: 'Waage',
         ),
       ]
       ..leanBodyMassSamples = [
         PlatformBodyCompositionSample(
           measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
           value: 69.1,
+          sourceName: 'Gainer',
+          syncIdentifier: 'gainer-checkin-a-2026-10-12-leanmass',
         ),
       ];
     final platform = PigeonNativeFeaturesPlatform(api: api);
@@ -332,6 +335,8 @@ void main() {
     expect(fat.single.value, 15.2);
     expect(fat.single.measuredAtUtc.isUtc, isTrue);
     expect(lean.single.value, 69.1);
+    expect(fat.single.isFromGainer, isFalse);
+    expect(lean.single.isFromGainer, isTrue);
   });
 
   test('Check-in-Port bildet Schritte, Schlaf und Sync-ID ab', () async {

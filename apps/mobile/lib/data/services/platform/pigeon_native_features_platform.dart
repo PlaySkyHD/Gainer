@@ -141,6 +141,8 @@ class PigeonNativeFeaturesPlatform
             isUtc: true,
           ),
           value: sample.value,
+          sourceName: sample.sourceName,
+          syncIdentifier: sample.syncIdentifier,
         ),
       )
       .toList(growable: false);
@@ -215,6 +217,32 @@ class PigeonNativeFeaturesPlatform
     required String syncIdentifier,
   }) async => _writeStatus(
     await _api.writeBodyMass(
+      kilograms,
+      measuredAtUtc.toUtc().millisecondsSinceEpoch,
+      syncIdentifier,
+    ),
+  );
+
+  @override
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => _writeStatus(
+    await _api.writeBodyFatPercent(
+      percent,
+      measuredAtUtc.toUtc().millisecondsSinceEpoch,
+      syncIdentifier,
+    ),
+  );
+
+  @override
+  Future<HealthWriteStatus> writeLeanBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => _writeStatus(
+    await _api.writeLeanBodyMass(
       kilograms,
       measuredAtUtc.toUtc().millisecondsSinceEpoch,
       syncIdentifier,

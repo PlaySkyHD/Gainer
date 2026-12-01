@@ -282,14 +282,26 @@ class PlatformBodyCompositionSample {
   PlatformBodyCompositionSample({
     required this.measuredAtUtcEpochMilliseconds,
     required this.value,
+    required this.sourceName,
+    this.syncIdentifier,
   });
 
   int measuredAtUtcEpochMilliseconds;
 
   double value;
 
+  String sourceName;
+
+  /// `HKMetadataKeySyncIdentifier` der Probe; null bei fremden Quellen.
+  String? syncIdentifier;
+
   List<Object?> _toList() {
-    return <Object?>[measuredAtUtcEpochMilliseconds, value];
+    return <Object?>[
+      measuredAtUtcEpochMilliseconds,
+      value,
+      sourceName,
+      syncIdentifier,
+    ];
   }
 
   Object encode() {
@@ -301,6 +313,8 @@ class PlatformBodyCompositionSample {
     return PlatformBodyCompositionSample(
       measuredAtUtcEpochMilliseconds: result[0]! as int,
       value: result[1]! as double,
+      sourceName: result[2]! as String,
+      syncIdentifier: result[3] as String?,
     );
   }
 
@@ -318,7 +332,9 @@ class PlatformBodyCompositionSample {
           measuredAtUtcEpochMilliseconds,
           other.measuredAtUtcEpochMilliseconds,
         ) &&
-        _deepEquals(value, other.value);
+        _deepEquals(value, other.value) &&
+        _deepEquals(sourceName, other.sourceName) &&
+        _deepEquals(syncIdentifier, other.syncIdentifier);
   }
 
   @override
@@ -327,7 +343,7 @@ class PlatformBodyCompositionSample {
 
   @override
   String toString() {
-    return 'PlatformBodyCompositionSample(measuredAtUtcEpochMilliseconds: $measuredAtUtcEpochMilliseconds, value: $value)';
+    return 'PlatformBodyCompositionSample(measuredAtUtcEpochMilliseconds: $measuredAtUtcEpochMilliseconds, value: $value, sourceName: $sourceName, syncIdentifier: $syncIdentifier)';
   }
 }
 
@@ -2008,7 +2024,7 @@ class MobilePlatformApi {
   }
 
   /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
-  /// Schreiben (Gewicht, Schlaf)
+  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
   /// für den Check-in in einem Systemdialog an.
   Future<PlatformAuthorizationRequestResult>
   requestCheckInAuthorization() async {
@@ -2083,6 +2099,57 @@ class MobilePlatformApi {
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeBodyMass$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[kilograms, measuredAtUtcEpochMilliseconds, syncIdentifier],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformHealthWriteStatus;
+  }
+
+  /// Schreibt Körperfett (Wert in Prozent 0–100) als Probe; dieselbe
+  /// `syncIdentifier` ersetzt sie.
+  Future<PlatformHealthWriteStatus> writeBodyFatPercent(
+    double percent,
+    int measuredAtUtcEpochMilliseconds,
+    String syncIdentifier,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeBodyFatPercent$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[percent, measuredAtUtcEpochMilliseconds, syncIdentifier],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformHealthWriteStatus;
+  }
+
+  /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
+  Future<PlatformHealthWriteStatus> writeLeanBodyMass(
+    double kilograms,
+    int measuredAtUtcEpochMilliseconds,
+    String syncIdentifier,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeLeanBodyMass$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
