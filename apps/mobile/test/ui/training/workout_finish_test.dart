@@ -27,14 +27,23 @@ WorkoutBlock _untouched(String name, int sets) => WorkoutBlock(
   sets: [for (var i = 0; i < sets; i++) LoggedSet(setId: '$name-$i')],
 );
 
-/// Nachricht des Fehlwerte-Dialogs.
-String _dialogMessage(WidgetTester tester) {
-  final texts = tester
-      .widgetList<Text>(find.textContaining('keine vollständigen Werte'))
-      .toList();
-  expect(texts, hasLength(1));
-  return texts.single.data!;
-}
+/// Der Fehlwerte-Dialog.
+GainerStackedDialog<dynamic> _dialog(WidgetTester tester) =>
+    tester.widget(find.byWidgetPredicate((w) => w is GainerStackedDialog))
+        as GainerStackedDialog<dynamic>;
+
+/// Nachricht des Fehlwerte-Dialogs: nur die Liste je Übung.
+String _dialogMessage(WidgetTester tester) => _dialog(tester).message;
+
+/// Variante des Dialogknopfs mit [label].
+GainerPillVariant _variantOf(WidgetTester tester, String label) => tester
+    .widget<GainerPillButton>(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byType(GainerPillButton),
+      ),
+    )
+    .variant;
 
 /// Vorjahr-Training mit Kniebeuge 100 × 8 und 100 × 7 als Vorwerte.
 Future<void> _seedPrevious(WidgetTester tester, TrainingHarness harness) {
@@ -94,10 +103,41 @@ void main() {
 
     await tapFinish(tester);
 
-    expect(find.text('Gewicht oder Wiederholungen fehlen'), findsOneWidget);
-    expect(find.text('Ja, Vorwerte verwenden'), findsOneWidget);
-    expect(find.text('Trotzdem beenden'), findsOneWidget);
-    expect(find.text('Weitertrainieren'), findsOneWidget);
+    // Kurzer Titel mit der Zahl, darunter nur die Liste.
+    expect(find.text('1 Satz ohne Werte'), findsOneWidget);
+    expect(_dialogMessage(tester), 'Kniebeuge: Satz 1');
+    // Rollen wie in einem iOS-Alert: Standard, destruktiv, Abbrechen.
+    expect(_variantOf(tester, 'Vorwerte übernehmen'), GainerPillVariant.filled);
+    expect(
+      _variantOf(tester, 'Ohne Werte beenden'),
+      GainerPillVariant.destructive,
+    );
+    expect(_variantOf(tester, 'Weitertrainieren'), GainerPillVariant.plain);
+  });
+
+  testWidgets('„Beenden“ im Kopf ist eine ruhige Kapsel', (tester) async {
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [
+        _squat(const [LoggedSet(setId: 's1')]),
+      ],
+    );
+    await pumpWorkoutFromHost(tester, harness, active, id);
+
+    final finish = tester.widget<GainerPillButton>(
+      find.widgetWithText(GainerPillButton, 'Beenden'),
+    );
+    expect(finish.variant, GainerPillVariant.tonal);
+    expect(tester.getSize(find.text('Beenden')).height, greaterThan(0));
+    final hit = tester.getSize(
+      find.ancestor(
+        of: find.text('Beenden'),
+        matching: find.byType(CupertinoButton),
+      ),
+    );
+    expect(hit.height, greaterThanOrEqualTo(44));
   });
 
   testWidgets('Vorwerte übernehmen füllt nur leere Felder und beendet', (
@@ -118,7 +158,7 @@ void main() {
     await pumpWorkoutFromHost(tester, harness, active, id);
 
     await tapFinish(tester);
-    await tester.tap(find.text('Ja, Vorwerte verwenden'));
+    await tester.tap(find.text('Vorwerte übernehmen'));
     await settle(tester);
 
     final stored = (await storedWorkout(tester, harness, id))!;
@@ -131,7 +171,7 @@ void main() {
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
   });
 
-  testWidgets('Trotzdem beenden lässt die fehlenden Werte leer', (
+  testWidgets('Ohne Werte beenden lässt die fehlenden Werte leer', (
     tester,
   ) async {
     await _seedPrevious(tester, harness);
@@ -146,7 +186,7 @@ void main() {
     await pumpWorkoutFromHost(tester, harness, active, id);
 
     await tapFinish(tester);
-    await tester.tap(find.text('Trotzdem beenden'));
+    await tester.tap(find.text('Ohne Werte beenden'));
     await settle(tester);
 
     final stored = (await storedWorkout(tester, harness, id))!;
@@ -194,7 +234,10 @@ void main() {
 
     await tapFinish(tester);
 
-    expect(find.text('Gewicht oder Wiederholungen fehlen'), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is GainerStackedDialog),
+      findsNothing,
+    );
     expect((await storedWorkout(tester, harness, id))!.endedAtUtc, isNotNull);
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
   });
@@ -217,18 +260,14 @@ void main() {
 
     await tapFinish(tester);
 
+    expect(find.text('4 Sätze ohne Werte'), findsOneWidget);
+    // Keine erklärende Absatzzeile, nur die Liste je Übung.
     expect(
       _dialogMessage(tester),
-      '4 Sätze haben noch keine vollständigen Werte:\n'
       'Kniebeuge: Satz 3\n'
-      'Rudern: alle 3 Sätze\n'
-      '\n'
-      'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
-      'Ohne Vorwert bleibt ein Feld leer.',
+      'Rudern: alle 3 Sätze',
     );
-    // Titel und Aktionen bleiben gleich.
-    expect(find.text('Gewicht oder Wiederholungen fehlen'), findsOneWidget);
-    expect(find.text('Ja, Vorwerte verwenden'), findsOneWidget);
+    expect(find.text('Vorwerte übernehmen'), findsOneWidget);
   });
 
   testWidgets('Dialog nennt Aufwärmsätze mit W und einen Einzelsatz', (
@@ -251,10 +290,8 @@ void main() {
 
     await tapFinish(tester);
 
-    final message = _dialogMessage(tester);
-    expect(message, startsWith('3 Sätze haben'));
-    expect(message, contains('\nKniebeuge: Satz W, 2\n'));
-    expect(message, contains('\nDips: Satz 1\n'));
+    expect(find.text('3 Sätze ohne Werte'), findsOneWidget);
+    expect(_dialogMessage(tester), 'Kniebeuge: Satz W, 2\nDips: Satz 1');
   });
 
   testWidgets('Dialog kürzt nach vier Übungen mit „weitere“', (tester) async {
@@ -271,7 +308,7 @@ void main() {
     await tapFinish(tester);
 
     final message = _dialogMessage(tester);
-    expect(message, contains('\nD: alle 2 Sätze\nund 2 weitere Übungen\n'));
+    expect(message, endsWith('\nD: alle 2 Sätze\nund 2 weitere Übungen'));
     expect(message, isNot(contains('E: alle')));
   });
 
@@ -291,8 +328,8 @@ void main() {
     await tapFinish(tester);
 
     final message = _dialogMessage(tester);
-    expect(message, startsWith('5 Sätze haben'));
-    expect(message, contains('\nund 1 weitere Übung\n'));
+    expect(find.text('5 Sätze ohne Werte'), findsOneWidget);
+    expect(message, endsWith('\nund 1 weitere Übung'));
   });
 
   testWidgets('Dialog mit langen Namen läuft bei Textgröße 2 nicht über', (

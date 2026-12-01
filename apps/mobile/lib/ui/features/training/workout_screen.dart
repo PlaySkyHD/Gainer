@@ -282,22 +282,30 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
+      // Wie ein iOS-Alert: Vorwerte übernehmen ist der Standard, ohne Werte
+      // zu beenden verwirft Eingaben und ist destruktiv, Weitertrainieren
+      // bricht ab.
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
-        title: 'Gewicht oder Wiederholungen fehlen',
+        title: missing.count == 1
+            ? '1 Satz ohne Werte'
+            : '${missing.count} Sätze ohne Werte',
         message: _missingValuesMessage(missing),
         actions: const [
           GainerDialogAction(
-            label: 'Ja, Vorwerte verwenden',
+            label: 'Vorwerte übernehmen',
             value: _FinishChoice.previousValues,
+            isDefault: true,
           ),
           GainerDialogAction(
-            label: 'Trotzdem beenden',
+            label: 'Ohne Werte beenden',
             value: _FinishChoice.anyway,
+            destructive: true,
           ),
           GainerDialogAction(
             label: 'Weitertrainieren',
             value: _FinishChoice.continueTraining,
+            isCancel: true,
           ),
         ],
       );
@@ -572,9 +580,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
           if (active) ...[
             const SizedBox(width: GainerSpacing.xs),
+            // Ruhige Kapsel: Der Ausgang ist nicht die Aktion des Moments.
+            // Die gefüllte Akzentfläche gehört „Pause starten“.
             GainerPillButton(
               label: 'Beenden',
               compact: true,
+              variant: GainerPillVariant.tonal,
               onPressed: _finish,
             ),
           ],
@@ -826,27 +837,20 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 /// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
 const _missingExerciseLines = 4;
 
-/// Nachricht des Fehlwerte-Dialogs: Zahl der Sätze, je Übung die offenen
-/// Sätze und was „Vorwerte verwenden“ bewirkt. Wer eine ganze Übung
-/// übersprungen hat, sieht so, dass Vorwerte sie erfinden würden.
+/// Nachricht des Fehlwerte-Dialogs: nur je Übung die offenen Sätze. Die Zahl
+/// steht im Titel. Wer eine ganze Übung übersprungen hat, sieht so, dass
+/// Vorwerte sie erfinden würden.
 String _missingValuesMessage(MissingValueSummary missing) {
-  final count = missing.count;
   final blocks = missing.blocks;
   final shown = blocks.take(_missingExerciseLines);
   final hidden = blocks.length - shown.length;
   return [
-    '$count ${count == 1 ? 'Satz hat' : 'Sätze haben'} '
-        'noch keine vollständigen Werte:',
     for (final block in shown)
       if (block.allMissing && block.setCount >= 2)
         '${block.exerciseName}: alle ${block.setCount} Sätze'
       else
         '${block.exerciseName}: Satz ${block.setLabels.join(', ')}',
     if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
-    // Leerzeile: Die Liste hebt sich von der Erklärung ab.
-    '',
-    'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
-        'Ohne Vorwert bleibt ein Feld leer.',
   ].join('\n');
 }
 
