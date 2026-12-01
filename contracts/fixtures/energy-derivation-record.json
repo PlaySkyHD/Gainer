@@ -6,7 +6,7 @@
     "Zielphasen-Regeln: kcal über 0 bis 20000, jedes Makro über 0 bis 2000 g. Berechnete Kohlenhydrate von höchstens 0 ergeben macrosExceedEnergy.",
     "adjustedByUser ist genau dann wahr, wenn ein übernommener Wert vom berechneten abweicht; nur dann gibt es userAdjustment und den Zusatz in reasonText.",
     "rateTargetKgPerWeek folgt der berechneten Anpassung: adjustmentKcal · 7 / 5500 beim Zunehmen, / 7700 beim Abnehmen, 0 beim Halten.",
-    "Herkunft: weightKg checkIn oder manual, alle anderen suggested oder manual, sessions je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
+    "Herkunft: weightKg checkIn oder manual; dailyActivityLevel und palLevel suggested, manual oder previousTarget (aus der Herleitung des zuvor gültigen berechneten Ziels, weil es keinen Vorschlag gab); bodyFatPercent und sessions suggested oder manual, sessions je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
     "Begrenzung einer Neuberechnung (limit.previousKcal = Hauptziel der bisherigen Zielphase, über 0 bis 20000): Weicht das berechnete Hauptziel um mehr als 200 kcal ab (Vergleich in ganzen Hundertsteln), gilt previousKcal ± 200; derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die Makros folgen wie bei einer reinen kcal-Änderung. recalculationLimit nennt maxChangeKcal, previousKcal, correctionKcal, original (berechnet) und final (begrenzt) und fehlt, wenn die Begrenzung nicht greift. Werte des Nutzers gehen den begrenzten kcal vor; adjustedByUser und userAdjustment vergleichen dann mit den begrenzten Zielen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“."
   ],
   "cases": [
@@ -1771,6 +1771,317 @@
       "inputOrigins": { "weightKg": "manual", "palLevel": "manual", "sessions": [] },
       "limit": { "previousKcal": 0 },
       "expectedError": { "code": "invalidInput", "fields": ["recalculationLimit.previousKcal"] }
+    },
+    {
+      "name": "genau-diaet-eigenes-tempo-vorheriges-ziel",
+      "description": "Diät mit eigenem Tempo −25 % und Körperfett 23 % (manuell); die Alltagsstufe stammt aus dem vorherigen berechneten Ziel (previousTarget). inputs nennt customRatePercent, rate ist null.",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 181,
+        "weightKg": 81.5,
+        "bodyFatPercent": 23,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [],
+        "goal": "lose",
+        "customRatePercent": 25
+      },
+      "bodyGoal": {
+        "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05",
+        "kind": "cut",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 76,
+        "startDate": "2026-11-03",
+        "targetDate": null
+      },
+      "inputOrigins": {
+        "weightKg": "checkIn",
+        "bodyFatPercent": "manual",
+        "dailyActivityLevel": "previousTarget",
+        "sessions": []
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {
+          "sex": "male",
+          "ageYears": 22,
+          "heightCm": 181,
+          "weightKg": 81.5,
+          "bodyFatPercent": 23,
+          "mode": "detailed",
+          "dailyActivityLevel": "sedentary",
+          "palLevel": null,
+          "sessions": [],
+          "goal": "lose",
+          "rate": null,
+          "customRatePercent": 25,
+          "proteinGPerKg": 2.0
+        },
+        "formulaResults": {
+          "bmrKcal": 1841,
+          "comparisons": {
+            "harrisBenedictKcal": 1938,
+            "katchMcArdleKcal": 1726
+          },
+          "factor": 1.35,
+          "restTdeeKcal": 2486,
+          "sportKcalPerDay": 0,
+          "sessionNetKcal": 0,
+          "tdeeKcal": 2486,
+          "formulaTdeeKcal": 2486,
+          "tdeeSource": "formula",
+          "ratePercent": -25,
+          "adjustmentKcal": -621,
+          "restDayKcal": 1865,
+          "trainingDayKcal": 1865,
+          "proteinG": 163,
+          "fatG": 65,
+          "restDayCarbsG": 157,
+          "trainingDayCarbsG": 157
+        },
+        "results": {
+          "bmrKcal": 1841,
+          "comparisons": {
+            "harrisBenedictKcal": 1938,
+            "katchMcArdleKcal": 1726
+          },
+          "factor": 1.35,
+          "restTdeeKcal": 2486,
+          "sportKcalPerDay": 0,
+          "sessionNetKcal": 0,
+          "tdeeKcal": 2486,
+          "formulaTdeeKcal": 2486,
+          "tdeeSource": "formula",
+          "ratePercent": -25,
+          "adjustmentKcal": -621,
+          "restDayKcal": 1865,
+          "trainingDayKcal": 1865,
+          "proteinG": 163,
+          "fatG": 65,
+          "restDayCarbsG": 157,
+          "trainingDayCarbsG": 157,
+          "restDayProteinG": 163,
+          "restDayFatG": 65
+        },
+        "warnings": [
+          "fastRate"
+        ],
+        "sources": [
+          "Mifflin 1990",
+          "NASEM 2023",
+          "Herrmann 2024",
+          "Helms 2014",
+          "Garthe 2011",
+          "Katch-McArdle"
+        ],
+        "rateTargetKgPerWeek": -0.5645454545454546,
+        "inputOrigins": {
+          "weightKg": "checkIn",
+          "bodyFatPercent": "manual",
+          "dailyActivityLevel": "previousTarget",
+          "palLevel": null,
+          "sessions": []
+        },
+        "bodyGoal": {
+          "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05",
+          "kind": "cut",
+          "startWeightKg": 80.5,
+          "targetWeightKg": 76,
+          "startDate": "2026-11-03",
+          "targetDate": null
+        },
+        "adjustedByUser": false
+      },
+      "reasonText": "Mifflin-St Jeor 1.841 · Alltag ×1,35 + Sport 0 · −25 % (Diät, eigenes Tempo)"
+    },
+    {
+      "name": "herkunft-vorheriges-ziel-nur-bei-stufen",
+      "description": "previousTarget gilt nur für Alltags- und PAL-Stufe, nicht für Gewicht, Körperfett oder Einheiten.",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 181,
+        "weightKg": 81.5,
+        "bodyFatPercent": 23,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [
+          {
+            "kind": "Elliptical",
+            "perWeek": 3,
+            "minutes": 40,
+            "intensity": "moderate"
+          }
+        ],
+        "goal": "lose",
+        "rate": "moderate"
+      },
+      "bodyGoal": {
+        "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05",
+        "kind": "cut",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 76,
+        "startDate": "2026-11-03",
+        "targetDate": null
+      },
+      "inputOrigins": {
+        "weightKg": "previousTarget",
+        "bodyFatPercent": "previousTarget",
+        "dailyActivityLevel": "previousTarget",
+        "sessions": [
+          "previousTarget"
+        ]
+      },
+      "expectedError": {
+        "code": "invalidInput",
+        "fields": [
+          "inputOrigins.weightKg",
+          "inputOrigins.bodyFatPercent",
+          "inputOrigins.sessions"
+        ]
+      }
+    },
+    {
+      "name": "genau-diaet-eigenes-tempo-mit-einheit",
+      "description": "Diät mit eigenem Tempo −20 % und einer vorgeschlagenen Crosstrainer-Einheit; die Alltagsstufe stammt aus dem vorherigen berechneten Ziel.",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 181,
+        "weightKg": 81.5,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [
+          {
+            "kind": "Elliptical",
+            "perWeek": 3,
+            "minutes": 40,
+            "intensity": "moderate"
+          }
+        ],
+        "goal": "lose",
+        "customRatePercent": 20
+      },
+      "bodyGoal": {
+        "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05",
+        "kind": "cut",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 76,
+        "startDate": "2026-11-03",
+        "targetDate": null
+      },
+      "inputOrigins": {
+        "weightKg": "checkIn",
+        "dailyActivityLevel": "previousTarget",
+        "sessions": [
+          "suggested"
+        ]
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {
+          "sex": "male",
+          "ageYears": 22,
+          "heightCm": 181,
+          "weightKg": 81.5,
+          "bodyFatPercent": null,
+          "mode": "detailed",
+          "dailyActivityLevel": "sedentary",
+          "palLevel": null,
+          "sessions": [
+            {
+              "kind": "Elliptical",
+              "perWeek": 3.0,
+              "minutes": 40,
+              "intensity": "moderate"
+            }
+          ],
+          "goal": "lose",
+          "rate": null,
+          "customRatePercent": 20,
+          "proteinGPerKg": 2.0
+        },
+        "formulaResults": {
+          "bmrKcal": 1841,
+          "comparisons": {
+            "harrisBenedictKcal": 1938,
+            "katchMcArdleKcal": null
+          },
+          "factor": 1.35,
+          "restTdeeKcal": 2486,
+          "sportKcalPerDay": 141,
+          "sessionNetKcal": 329,
+          "tdeeKcal": 2627,
+          "formulaTdeeKcal": 2627,
+          "tdeeSource": "formula",
+          "ratePercent": -20,
+          "adjustmentKcal": -525,
+          "restDayKcal": 1961,
+          "trainingDayKcal": 2290,
+          "proteinG": 163,
+          "fatG": 65,
+          "restDayCarbsG": 181,
+          "trainingDayCarbsG": 263
+        },
+        "results": {
+          "bmrKcal": 1841,
+          "comparisons": {
+            "harrisBenedictKcal": 1938,
+            "katchMcArdleKcal": null
+          },
+          "factor": 1.35,
+          "restTdeeKcal": 2486,
+          "sportKcalPerDay": 141,
+          "sessionNetKcal": 329,
+          "tdeeKcal": 2627,
+          "formulaTdeeKcal": 2627,
+          "tdeeSource": "formula",
+          "ratePercent": -20,
+          "adjustmentKcal": -525,
+          "restDayKcal": 1961,
+          "trainingDayKcal": 2290,
+          "proteinG": 163,
+          "fatG": 65,
+          "restDayCarbsG": 181,
+          "trainingDayCarbsG": 263,
+          "restDayProteinG": 163,
+          "restDayFatG": 65
+        },
+        "warnings": [
+          "fastRate"
+        ],
+        "sources": [
+          "Mifflin 1990",
+          "NASEM 2023",
+          "Herrmann 2024",
+          "Helms 2014",
+          "Garthe 2011"
+        ],
+        "rateTargetKgPerWeek": -0.4772727272727273,
+        "inputOrigins": {
+          "weightKg": "checkIn",
+          "bodyFatPercent": null,
+          "dailyActivityLevel": "previousTarget",
+          "palLevel": null,
+          "sessions": [
+            "suggested"
+          ]
+        },
+        "bodyGoal": {
+          "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05",
+          "kind": "cut",
+          "startWeightKg": 80.5,
+          "targetWeightKg": 76,
+          "startDate": "2026-11-03",
+          "targetDate": null
+        },
+        "adjustedByUser": false
+      },
+      "reasonText": "Mifflin-St Jeor 1.841 · Alltag ×1,35 + Sport 141 · −20 % (Diät, eigenes Tempo)"
     }
   ]
 }

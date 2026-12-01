@@ -133,8 +133,8 @@ public static class EnergyDerivationRecords
         [
             ("inputOrigins.weightKg", given.WeightKg is not (EnergyValueOrigin.CheckIn or EnergyValueOrigin.Manual)),
             ("inputOrigins.bodyFatPercent", !FitsOverride(inputs.BodyFatPercent is not null, bodyFat)),
-            ("inputOrigins.dailyActivityLevel", !FitsOverride(inputs.DailyActivityLevel is not null, daily)),
-            ("inputOrigins.palLevel", !FitsOverride(inputs.PalLevel is not null, pal)),
+            ("inputOrigins.dailyActivityLevel", !FitsLevel(inputs.DailyActivityLevel is not null, daily)),
+            ("inputOrigins.palLevel", !FitsLevel(inputs.PalLevel is not null, pal)),
             ("inputOrigins.sessions", given.Sessions.Count != inputs.Sessions.Count
                 || !given.Sessions.All(origin => IsSuggestedOrManual(origin))),
         ];
@@ -144,6 +144,10 @@ public static class EnergyDerivationRecords
 
     private static bool FitsOverride(bool used, EnergyValueOrigin? origin) =>
         !used || (origin is { } value && IsSuggestedOrManual(value));
+
+    /// <summary>A level may also come from the previous calculated target.</summary>
+    private static bool FitsLevel(bool used, EnergyValueOrigin? origin) =>
+        FitsOverride(used, origin) || (used && origin == EnergyValueOrigin.PreviousTarget);
 
     private static bool IsSuggestedOrManual(EnergyValueOrigin origin) =>
         origin is EnergyValueOrigin.Suggested or EnergyValueOrigin.Manual;

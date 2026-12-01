@@ -9,7 +9,9 @@ import '../german_number_format.dart';
 import 'energy_calculator.dart';
 
 /// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur beim Gewicht.
-enum EnergyValueOrigin { checkIn, suggested, manual }
+/// [previousTarget]: aus der Herleitung des zuvor gültigen berechneten Ziels
+/// übernommen, weil es keinen Vorschlag gab; nur bei Alltags- und PAL-Stufe.
+enum EnergyValueOrigin { checkIn, suggested, manual, previousTarget }
 
 /// Das Körperziel, wie es beim Berechnen war.
 class EnergyBodyGoalSnapshot {
@@ -541,6 +543,7 @@ class EnergyDerivationRecord {
         target: EnergyTarget(
           goal: json.byName(EnergyGoal.values, 'goal'),
           rate: json.optionalByName(EnergyRate.values, 'rate'),
+          customRatePercent: json.optionalInteger('customRatePercent'),
           proteinGPerKg: json.number('proteinGPerKg'),
         ),
       );
@@ -669,15 +672,18 @@ class EnergyDerivationRecord {
     final usesPal = inputs.activity.palLevel != null;
     bool fits(bool used, EnergyValueOrigin? origin) =>
         !used || (origin != null && _isSuggestedOrManual(origin));
+    bool fitsLevel(bool used, EnergyValueOrigin? origin) =>
+        fits(used, origin) ||
+        (used && origin == EnergyValueOrigin.previousTarget);
     _requireValid([
       if (given.weightKg != EnergyValueOrigin.checkIn &&
           given.weightKg != EnergyValueOrigin.manual)
         'inputOrigins.weightKg',
       if (!fits(usesBodyFat, given.bodyFatPercent))
         'inputOrigins.bodyFatPercent',
-      if (!fits(usesDaily, given.dailyActivityLevel))
+      if (!fitsLevel(usesDaily, given.dailyActivityLevel))
         'inputOrigins.dailyActivityLevel',
-      if (!fits(usesPal, given.palLevel)) 'inputOrigins.palLevel',
+      if (!fitsLevel(usesPal, given.palLevel)) 'inputOrigins.palLevel',
       if (given.sessions.length != inputs.activity.sessions.length ||
           !given.sessions.every(_isSuggestedOrManual))
         'inputOrigins.sessions',
