@@ -14,8 +14,10 @@ import 'rest_timer_menu.dart';
 import 'rest_timer_option_sheets.dart';
 import 'rest_timer_toggle_button.dart';
 
-/// Öffnet die große Timeransicht als Sheet. X beendet den Timer und schließt das Sheet;
-/// Wischen nach unten minimiert nur, der Timer läuft weiter.
+/// Öffnet die große Timeransicht als Sheet. Läuft oder steht die Pause,
+/// minimiert der Pfeil im Kopf nur, wie Wischen nach unten oder ein Tipp
+/// daneben; beendet wird sie über „Pause beenden“. Bereit oder abgelaufen
+/// schließt das X und setzt den Timer zurück.
 Future<void> showRestTimerSheet(
   BuildContext context,
   RestTimerController controller,
@@ -149,17 +151,38 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
     final running = phase == RestTimerPhase.running;
     // Nur während die Pause läuft, sind die Shortcuts ausgeblendet.
     final showShortcuts = !running;
+    // Eine laufende oder angehaltene Pause beendet das Kopf-X nicht mehr: Es
+    // sähe aus wie das Schließen jedes anderen Sheets und nähme still die
+    // Ablaufbenachrichtigung mit.
+    final active = running || phase == RestTimerPhase.paused;
+    final endButton = Center(
+      child: CupertinoButton(
+        key: const ValueKey('rest-timer-end'),
+        minimumSize: const Size.square(44),
+        onPressed: _closeTimer,
+        child: Text(
+          'Pause beenden',
+          style: GainerTypography.body.copyWith(color: colors.accent),
+        ),
+      ),
+    );
     return Column(
       key: const ValueKey('rest-timer-view'),
       mainAxisSize: MainAxisSize.min,
       children: [
         GainerSheetHeader(
           title: 'Pausentimer',
-          leading: GainerToolbarButton(
-            icon: CupertinoIcons.xmark,
-            semanticLabel: 'Timer schließen',
-            onPressed: _closeTimer,
-          ),
+          leading: active
+              ? GainerToolbarButton(
+                  icon: CupertinoIcons.chevron_down,
+                  semanticLabel: 'Minimieren',
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              : GainerToolbarButton(
+                  icon: CupertinoIcons.xmark,
+                  semanticLabel: 'Timer schließen',
+                  onPressed: _closeTimer,
+                ),
           trailing: Builder(
             builder: (buttonContext) => GainerToolbarButton(
               icon: CupertinoIcons.ellipsis,
@@ -209,6 +232,9 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
+        // Läuft die Pause, steht „Pause beenden“ dort, wo sonst die
+        // Schnellwahl steht; angehalten darunter.
+        if (running) endButton,
         if (showShortcuts) ...[
           Text(
             'Schnellwahl',
@@ -244,6 +270,10 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                 ),
             ],
           ),
+        ],
+        if (phase == RestTimerPhase.paused) ...[
+          const SizedBox(height: GainerSpacing.l),
+          endButton,
         ],
       ],
     );
