@@ -50,9 +50,10 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
 - **Das Environment `ios-beta`** hat keine Freigabepflicht mehr, nur noch die Regel „nur `main`“. Kein Freigabeschritt nötig.
 - **TestFlight braucht nach dem Upload 10–30 Minuten**, bis der Build auf dem Gerät erscheint. Das ist kein Fehler.
 - **Datenbank immer über Docker, nie nativ.** Integrationstests starten Postgres per Testcontainers in Docker.
-  - Aufruf: `sg docker -c 'dotnet test …'`. Das gilt auch für `docker compose config` und alle anderen Docker-Befehle, weil die Shell meist älter ist als die Mitgliedschaft in der Gruppe `docker`.
-  - Schlägt `docker ps` ohne `sg` fehl, ist das kein Grund für einen Workaround. Kein lokales Postgres, kein `apt install`, kein Dienst auf dem Host.
-  - Geht es auch mit `sg docker` nicht, beim Nutzer nachfragen.
+  - Zuerst `docker info`, dann `dotnet test …` und alle anderen Docker-Befehle direkt aufrufen. Die Hosts unterscheiden sich: Mal läuft Docker als Systemdienst am Socket `/var/run/docker.sock` mit Gruppe `docker`, mal rootless als Dienst des Nutzers über `DOCKER_HOST` (gesetzt in `~/.bashrc`, z. B. `unix:///run/user/<uid>/docker.sock`).
+  - `sg docker -c '…'` nur, wenn `docker info` am System-Socket mit „permission denied“ scheitert und `id -nG` die Gruppe `docker` enthält (Shell älter als die Gruppenmitgliedschaft). Ohne diese Gruppe fragt `sg` nach einem Passwort und scheitert („Invalid password“); bei rootless Docker hilft es nie (PRs #394, #434–#437, #443).
+  - Ist bei rootless Docker `DOCKER_HOST` leer, die Variable aus `~/.bashrc` übernehmen (`bash -ic 'echo $DOCKER_HOST'`).
+  - Scheitert der Docker-Zugang trotzdem, ist das kein Grund für einen Workaround. Kein lokales Postgres, kein `apt install`, kein Dienst auf dem Host, kein Passwortdialog; beim Nutzer nachfragen.
 - **EF-Migrationen nach `dotnet ef migrations add` mit `dotnet format` nachziehen.** Generierte Dateien haben BOM und Block-Namespace, die CI prüft `--verify-no-changes`. Startprojekt ist `src/Gainer.Infrastructure` (dort liegt die Design-Time-Factory).
 - **Git-Hooks** liegen in `.githooks/` (Formatierung bei Commit und Push, etwa 2 s). Ein Hook-Fehler nennt den Befehl zum Beheben; nie mit `--no-verify` umgehen. Einrichtung je Clone: `git config core.hooksPath .githooks`.
 - **`git pull --ff-only`** auf `main` verwenden. Nie `git restore`, `git stash` oder `git reset --hard`.
