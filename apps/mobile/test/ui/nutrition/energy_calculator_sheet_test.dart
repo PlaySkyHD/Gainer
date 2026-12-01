@@ -15,6 +15,8 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart'
+    show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
@@ -53,7 +55,7 @@ class _Harness {
 
   final LocalDatabase database;
   final LocalSyncStore store;
-  final NutritionRepository nutrition;
+  final _FailableNutrition nutrition;
   final BodyRepository body;
   final PersonalData personalData;
   bool? adopted;
@@ -68,14 +70,44 @@ class _Harness {
       tester.runAsync<NutritionTargetVersion?>(nutrition.currentTargets);
 }
 
-/// Speicher mit Körperziel „Aufbau“, Check-in, Profil und acht Trainings à
-/// 75 min in den letzten vier Wochen (Vorschlag: 2× pro Woche).
+/// Ernährungsspeicher, dessen Übernahme sich auf Wunsch nicht sichern lässt.
+class _FailableNutrition extends NutritionRepository {
+  _FailableNutrition({required super.store, super.ids, super.clock});
+
+  static const message = 'Die Zielphase ließ sich nicht sichern.';
+
+  bool failSaving = false;
+
+  @override
+  Future<void> saveCalculatedTargets({
+    required NutritionDayTarget training,
+    required NutritionDayTarget? restDay,
+    required double? saltGrams,
+    required double? fiberGrams,
+    required NutritionTargetCalculation calculation,
+  }) async {
+    if (failSaving) throw const NutritionSaveException(message);
+    await super.saveCalculatedTargets(
+      training: training,
+      restDay: restDay,
+      saltGrams: saltGrams,
+      fiberGrams: fiberGrams,
+      calculation: calculation,
+    );
+  }
+}
+
+/// Trainingstage im November: zwei pro Woche.
+const _twicePerWeek = [3, 6, 10, 13, 17, 20, 24, 27];
+
+/// Speicher mit Körperziel „Aufbau“, Check-in, Profil und je einem Training à
+/// 75 min an [workoutDays] (Vorschlag ohne Angabe: 2× pro Woche).
 Future<_Harness> _setUp(
   WidgetTester tester, {
   UserProfile? profile = _adult,
   double? weightKg = 80.47,
   BodyGoalKind? goal = BodyGoalKind.bulk,
-  bool workouts = true,
+  List<int> workoutDays = _twicePerWeek,
 }) async {
   // Datenbank und „Persönliche Daten“ entstehen außerhalb der Fake-Zeit wie
   // in den Cardio-Tests; sonst warten ihre Futures auf eine Zone, die nie
@@ -95,7 +127,7 @@ Future<_Harness> _setUp(
     final created = _Harness(
       database,
       store,
-      NutritionRepository(store: store, ids: id, clock: () => _now),
+      _FailableNutrition(store: store, ids: id, clock: () => _now),
       body,
       personalDataFor(store, now: _now),
     );
@@ -105,7 +137,7 @@ Future<_Harness> _setUp(
       profile: profile,
       weightKg: weightKg,
       goal: goal,
-      workouts: workouts,
+      workoutDays: workoutDays,
     );
     return created;
   }))!;
@@ -120,7 +152,7 @@ Future<void> _seed(
   required UserProfile? profile,
   required double? weightKg,
   required BodyGoalKind? goal,
-  required bool workouts,
+  required List<int> workoutDays,
 }) async {
   final body = harness.body;
   {
@@ -138,10 +170,8 @@ Future<void> _seed(
         DailyCheckInInput(localDate: '2026-11-29', weightKg: weightKg),
       );
     }
-    if (workouts) {
-      for (final day in [3, 6, 10, 13, 17, 20, 24, 27]) {
-        await _saveWorkout(harness.store, id, day);
-      }
+    for (final day in workoutDays) {
+      await _saveWorkout(harness.store, id, day);
     }
     if (profile != null) await saveProfileValues(harness.personalData, profile);
   }
@@ -288,6 +318,61 @@ Future<void> _adopt(WidgetTester tester) async {
   await _tap(tester, 'energy-adopt');
   await _settle(tester);
 }
+
+/// Wie in der App: über die Zeile [row] zu „Persönliche Daten“, dort die
+/// Felder [fields] aus [values] speichern und zurück zum Rechner. Die Seite hat
+/// Abläufe in der Testzone begonnen, also speichert auch der Test dort und
+/// lässt Testzone und Datenbank abwechselnd laufen.
+Future<void> _saveOnProfilePage(
+  WidgetTester tester,
+  Finder row,
+  PersonalData personalData,
+  UserProfile values,
+  Set<UserProfileField> fields,
+) async {
+  await _show(tester, row);
+  await tester.tap(row);
+  await _settle(tester);
+  expect(find.byType(PersonalDataScreen), findsOne);
+
+  final saving = personalData.save(values, fields);
+  bool saved() => fields.every(
+    (field) =>
+        personalData.state.value.values.valueOf(field) == values.valueOf(field),
+  );
+  for (var i = 0; i < 80 && !saved(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+  }
+  await saving;
+  Navigator.of(tester.element(find.byType(PersonalDataScreen))).pop();
+  await _settle(tester);
+}
+
+/// Stellt die Gewichtseinheit des Kontos über die Zeile „Größe“ um.
+Future<void> _switchUnit(
+  WidgetTester tester,
+  _Harness harness,
+  WeightUnit unit,
+) => _saveOnProfilePage(
+  tester,
+  find.text('Größe'),
+  harness.personalData,
+  UserProfile(weightUnit: unit),
+  {UserProfileField.weightUnit},
+);
+
+/// Ändert die Größe im Profil; sie geht in die Rechnung ein.
+Future<void> _changeHeight(WidgetTester tester, _Harness harness) =>
+    _saveOnProfilePage(
+      tester,
+      find.text('Größe'),
+      harness.personalData,
+      const UserProfile(heightCm: 190),
+      {UserProfileField.heightCm},
+    );
 
 Map<String, Object?> _fixtureCase(String name) =>
     loadFixtureCases('energy-derivation-record.json')
@@ -457,30 +542,17 @@ void main() {
       expect(find.byKey(const ValueKey('energy-adopt')), findsNothing);
       expect(find.textContaining('Profil'), findsWidgets);
 
-      await _tap(tester, 'energy-profile-complete');
-      await _settle(tester);
-      expect(find.byType(PersonalDataScreen), findsOne);
-
-      // Wie auf der Seite: speichern, dann zurück zum Rechner. Die Seite hat
-      // Abläufe in der Testzone begonnen, also speichert auch der Test dort
-      // und lässt Testzone und Datenbank abwechselnd laufen.
-      final saving = harness.personalData.save(_adult, {
-        UserProfileField.birthDate,
-        UserProfileField.heightCm,
-        UserProfileField.sex,
-      });
-      for (var i = 0; i < 80; i++) {
-        if (harness.personalData.state.value.values.missingRequired.isEmpty) {
-          break;
-        }
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump();
-      }
-      await saving;
-      Navigator.of(tester.element(find.byType(PersonalDataScreen))).pop();
-      await _settle(tester);
+      await _saveOnProfilePage(
+        tester,
+        find.byKey(const ValueKey('energy-profile-complete')),
+        harness.personalData,
+        _adult,
+        {
+          UserProfileField.birthDate,
+          UserProfileField.heightCm,
+          UserProfileField.sex,
+        },
+      );
 
       expect(
         find.byKey(const ValueKey('energy-profile-complete')),
@@ -541,7 +613,7 @@ void main() {
       tester,
     ) async {
       _size(tester);
-      final harness = await _setUp(tester, workouts: false);
+      final harness = await _setUp(tester, workoutDays: const []);
       await _open(tester, harness);
 
       final empty = find.textContaining('Keine Einheiten');
@@ -655,7 +727,7 @@ void main() {
     testWidgets('ein übernommener Vorschlag ohne aktuelle Daten zeigt keine '
         'alte Herleitung', (tester) async {
       _size(tester);
-      final harness = await _setUp(tester, workouts: false);
+      final harness = await _setUp(tester, workoutDays: const []);
       await tester.runAsync(
         () => harness.nutrition.saveCalculatedTargets(
           training: const NutritionDayTarget(
@@ -693,6 +765,129 @@ void main() {
       );
       expect(find.textContaining('Krafttrainings in 4 Wochen'), findsNothing);
       await _expectRow(tester, 'energy-result-training-day', '3.138 kcal');
+    });
+
+    testWidgets('weicht der aktuelle Vorschlag ab, ist die wiederhergestellte '
+        'Einheit nur als früherer Vorschlag benannt', (tester) async {
+      _size(tester);
+      // Drei Trainings pro Woche statt der gespeicherten zwei.
+      final harness = await _setUp(
+        tester,
+        workoutDays: const [2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27],
+      );
+      await tester.runAsync(
+        () => harness.nutrition.saveCalculatedTargets(
+          training: const NutritionDayTarget(
+            inputMode: NutritionTargetInputMode.grams,
+            kilocalories: 3138,
+            proteinGrams: 161,
+            carbohydrateGrams: 452,
+            fatGrams: 76,
+          ),
+          restDay: null,
+          saltGrams: null,
+          fiberGrams: null,
+          calculation: _savedCase4(),
+        ),
+      );
+      await _open(tester, harness);
+
+      await _expectRow(
+        tester,
+        'energy-session-0',
+        '2× pro Woche · 75 min · Moderat\nVorschlag der letzten Berechnung',
+      );
+      expect(find.textContaining('in 4 Wochen'), findsNothing);
+    });
+
+    testWidgets('ein Speicherfehler verschwindet mit der nächsten Eingabe', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      harness.nutrition.failSaving = true;
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+      await _adopt(tester);
+      await _show(tester, find.byKey(const ValueKey('energy-review-error')));
+      expect(find.text(_FailableNutrition.message), findsOne);
+
+      await _enter(tester, 'energy-weight', '81');
+
+      await _show(tester, find.byKey(const ValueKey('energy-adopt')));
+      expect(find.byKey(const ValueKey('energy-review-error')), findsNothing);
+    });
+
+    testWidgets('eine geänderte Größe verwirft Anpassungen und '
+        'Speicherfehler', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      harness.nutrition.failSaving = true;
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+      await _enter(tester, 'energy-review-training-kilocalories', '3300');
+      await _adopt(tester);
+      await _show(tester, find.byKey(const ValueKey('energy-review-error')));
+
+      await _changeHeight(tester, harness);
+
+      await _show(tester, find.byKey(const ValueKey('energy-adopt')));
+      expect(find.byKey(const ValueKey('energy-review-error')), findsNothing);
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        isNot(anyOf('3300', '3138')),
+      );
+      harness.nutrition.failSaving = false;
+      await _adopt(tester);
+      final saved = (await harness.current(tester))!;
+      expect(saved.kilocalories, isNot(3300));
+      expect(saved.derivation?['adjustedByUser'], isFalse);
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('eine wartende Vorbelegung gilt auch nach dem Vervollständigen '
+        'des Profils', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester, profile: null);
+      await tester.runAsync(
+        () => harness.nutrition.saveCalculatedTargets(
+          training: const NutritionDayTarget(
+            inputMode: NutritionTargetInputMode.grams,
+            kilocalories: 3000,
+            proteinGrams: 160,
+            carbohydrateGrams: 400,
+            fatGrams: 80,
+          ),
+          restDay: null,
+          saltGrams: null,
+          fiberGrams: null,
+          calculation: _savedCase4(),
+        ),
+      );
+      await _open(
+        tester,
+        harness,
+        initialAdjustment: const EnergyTargetAdjustment(
+          trainingDay: EnergyDayAdjustment(kilocalories: 3200),
+        ),
+      );
+
+      await _saveOnProfilePage(
+        tester,
+        find.byKey(const ValueKey('energy-profile-complete')),
+        harness.personalData,
+        _adult,
+        {
+          UserProfileField.birthDate,
+          UserProfileField.heightCm,
+          UserProfileField.sex,
+        },
+      );
+
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '3200',
+      );
     });
 
     testWidgets('ungültige Werte sperren die Übernahme mit Erklärung', (
@@ -785,6 +980,89 @@ void main() {
         await finishConfirmation(tester);
       },
     );
+  });
+
+  testWidgets('unverändert gesicherte Einheit bleibt ein Vorschlag und '
+      'Anpassungen bleiben', (tester) async {
+    _size(tester);
+    final harness = await _setUp(tester);
+    await _open(tester, harness);
+    await _tap(tester, 'energy-daily-sedentary');
+    await _enter(tester, 'energy-review-training-kilocalories', '3300');
+
+    await _tap(tester, 'energy-session-0');
+    await tester.tap(find.byKey(const ValueKey('energy-session-save')));
+    await tester.pumpAndSettle();
+
+    final derivation = find.textContaining(
+      '8 Krafttrainings in 4 Wochen, Ø 75 min',
+    );
+    await _show(tester, find.byKey(const ValueKey('energy-session-0')));
+    expect(derivation, findsOne);
+    expect(
+      await _textOf(tester, 'energy-review-training-kilocalories'),
+      '3300',
+    );
+    await _adopt(tester);
+
+    final saved = (await harness.current(tester))!;
+    final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+    expect(record.inputOrigins.sessions, [EnergyValueOrigin.suggested]);
+    expect(saved.derivation?['adjustedByUser'], isTrue);
+    expect(saved.kilocalories, 3300);
+    await finishConfirmation(tester);
+  });
+
+  group('Wechsel der Gewichtseinheit', () {
+    testWidgets('das Gewicht aus dem Check-in folgt der Einheit', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+      await _enter(tester, 'energy-review-training-kilocalories', '3300');
+
+      await _switchUnit(tester, harness, WeightUnit.lbs);
+
+      // Eine neue Einheit ändert die Rechnung nicht, Anpassungen bleiben.
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '3300',
+      );
+      expect(await _textOf(tester, 'energy-weight'), '177,41');
+      final footer = find.textContaining('Gewicht aus dem Check-in vom 29.11.');
+      await _show(tester, footer);
+      expect(footer, findsOne);
+      await _expectRow(tester, 'energy-result-rest-day', '2.730 kcal');
+
+      await _switchUnit(tester, harness, WeightUnit.kg);
+
+      expect(await _textOf(tester, 'energy-weight'), '80,47');
+    });
+
+    testWidgets('ein eingetragenes Gewicht folgt der Einheit', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester, weightKg: null);
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+      await _enter(tester, 'energy-weight', '80,47');
+
+      await _switchUnit(tester, harness, WeightUnit.lbs);
+
+      expect(await _textOf(tester, 'energy-weight'), '177,41');
+      await _expectRow(tester, 'energy-result-rest-day', '2.730 kcal');
+      await _enter(tester, 'energy-weight', '200');
+      await _adopt(tester);
+
+      final saved = (await harness.current(tester))!;
+      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+      expect(
+        record.formula.inputs.person.weightKg,
+        closeTo(WeightUnit.lbs.toKg(200), 0.01),
+      );
+      await finishConfirmation(tester);
+    });
   });
 
   testWidgets('Einheiten lassen sich ändern, löschen und hinzufügen', (

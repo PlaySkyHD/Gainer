@@ -37,6 +37,13 @@ class EnergyCalculatorFeature {
   }
 }
 
+/// Gleiche Art, Häufigkeit, Dauer und Intensität.
+bool sameEnergySession(EnergySession a, EnergySession b) =>
+    a.kind == b.kind &&
+    a.perWeek == b.perWeek &&
+    a.minutes == b.minutes &&
+    a.intensity == b.intensity;
+
 /// Eine Einheit des Genau-Modus mit ihrer Herkunft.
 @immutable
 class EnergySessionChoice {
@@ -175,6 +182,9 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   bool _weightEdited = false;
   double? _bodyFatPercent;
 
+  /// Profilangaben, mit denen zuletzt gerechnet wurde.
+  (ProfileSex?, String?, double?)? _calculatedProfile;
+
   EnergyDerivation? derivation;
   EnergyCalculationException? calculationError;
 
@@ -208,11 +218,13 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
 
   bool get weightFromCheckIn => !_weightEdited && checkIn != null;
 
-  /// Gewicht des Check-ins als Eingabetext in der Kontoeinheit.
-  String? get checkInWeightText => switch (checkIn) {
-    final value? => _plain(weightUnit.fromKg(value.weightKg)),
-    null => null,
-  };
+  /// Gewicht der Rechnung als Eingabetext in der Kontoeinheit; leer ohne
+  /// Gewicht, null bei einer Eingabe, die keine Zahl ist.
+  String? get weightText {
+    final kilograms = weightKg;
+    if (kilograms == null) return '';
+    return kilograms.isNaN ? null : _plain(weightUnit.fromKg(kilograms));
+  }
 
   Future<void> load() async {
     isLoading = true;
@@ -278,9 +290,13 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
 
   void setRate(EnergyRate rate) => _changeChoices(choices.copyWith(rate: rate));
 
-  /// Geänderte und neue Einheiten sind eigene Angaben.
+  /// Geänderte und neue Einheiten sind eigene Angaben. Unverändert gesichert
+  /// bleibt eine Einheit, wie sie ist.
   void saveSession(int? index, EnergySession session) {
     final sessions = [...choices.sessions];
+    if (index != null && sameEnergySession(sessions[index].session, session)) {
+      return;
+    }
     final choice = EnergySessionChoice(session, EnergyValueOrigin.manual);
     if (index == null) {
       sessions.add(choice);
@@ -364,8 +380,14 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     _ => 'Die Zielphase konnte nicht gesichert werden.',
   };
 
+  (ProfileSex?, String?, double?) get _profileInputs =>
+      (profile.sex, profile.birthDate, profile.heightCm);
+
+  /// Nur geänderte Angaben der Rechnung verwerfen Anpassungen; Einheit oder
+  /// Sync-Stand tun das nicht. Eine wartende Vorbelegung bleibt.
   void _onProfile() {
     if (_disposed || isLoading) return;
+    if (_profileInputs != _calculatedProfile) _discardAdjustments();
     _recalculate();
     _notify();
   }
@@ -379,13 +401,18 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   /// alten gelten nicht mehr.
   void _changeInput() {
     _pendingAdjustment = null;
-    saveError = null;
-    _edits.clear();
+    _discardAdjustments();
     _recalculate();
     _notify();
   }
 
+  void _discardAdjustments() {
+    saveError = null;
+    _edits.clear();
+  }
+
   void _recalculate() {
+    _calculatedProfile = _profileInputs;
     try {
       derivation = EnergyCalculator.calculate(_input);
       calculationError = null;

@@ -7,6 +7,7 @@ import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/activity_suggestions.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
+import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
@@ -129,7 +130,9 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
   final _weight = TextEditingController();
   final _bodyFat = TextEditingController();
   final _review = _ReviewControllers();
-  bool _weightFilled = false;
+
+  /// Einheit, in der der Text des Gewichtsfelds steht; null vor dem Laden.
+  WeightUnit? _weightUnit;
 
   @override
   void initState() {
@@ -149,14 +152,21 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
     super.dispose();
   }
 
-  /// Füllt das Gewicht einmal nach dem Laden und hält die nicht geänderten
-  /// Felder der Übernahme auf dem Stand der Rechnung.
+  /// Hält das Gewichtsfeld und die nicht geänderten Felder der Übernahme auf
+  /// dem Stand der Rechnung.
   void _sync() {
-    if (!_weightFilled && !_model.isLoading) {
-      _weightFilled = true;
-      _weight.text = _model.checkInWeightText ?? '';
-    }
+    if (!_model.isLoading) _syncWeight();
     _review.sync(_model);
+  }
+
+  /// Füllt das Gewicht nach dem Laden und nach jedem Einheitenwechsel aus dem
+  /// Wert in kg; sonst bleibt der getippte Text.
+  void _syncWeight() {
+    final unit = _model.weightUnit;
+    if (unit == _weightUnit) return;
+    _weightUnit = unit;
+    final text = _model.weightText;
+    if (text != null) _weight.text = text;
   }
 
   Future<void> _openProfile(BuildContext context) => openPersonalData(
@@ -488,16 +498,12 @@ class _SessionsSection extends StatelessWidget {
     final suggestion = model.suggestion;
     final current =
         suggestion != null &&
-        suggestion.sessions.any((item) => _same(item, choice.session));
+        suggestion.sessions.any(
+          (item) => sameEnergySession(item, choice.session),
+        );
     if (!current) return '$values\nVorschlag der letzten Berechnung';
     return '$values\n${ActivitySuggestions.sessionText(suggestion, choice.session)}';
   }
-
-  static bool _same(EnergySession a, EnergySession b) =>
-      a.kind == b.kind &&
-      a.perWeek == b.perWeek &&
-      a.minutes == b.minutes &&
-      a.intensity == b.intensity;
 }
 
 class _PalSection extends StatelessWidget {
