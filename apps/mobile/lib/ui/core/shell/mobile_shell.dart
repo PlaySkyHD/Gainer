@@ -435,8 +435,10 @@ class _MoreScreen extends StatelessWidget {
       showChevron: true,
       onTap: () => Navigator.of(context).push(
         CupertinoPageRoute<void>(
-          builder: (_) =>
-              HealthReviewScreen(viewModel: account.healthViewModel),
+          builder: (_) => HealthReviewScreen(
+            viewModel: account.healthViewModel,
+            activityImport: account.healthImport,
+          ),
         ),
       ),
     ),

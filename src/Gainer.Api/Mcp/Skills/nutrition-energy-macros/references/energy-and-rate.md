@@ -129,9 +129,10 @@ What `kcal-calc-v1` does (the app and the tools `preview_nutrition_targets` and 
 
 - BMR by Mifflin-St Jeor; Harris-Benedict and Katch-McArdle are shown only for comparison.
 - Quick mode: BMR × activity factor 1.2 / 1.375 / 1.55 / 1.725 / 1.9. Detailed mode: BMR × daily-life factor 1.35 / 1.45 / 1.55 / 1.65 plus net sport energy from MET values.
-- Adjustment as % of TDEE: cut −10 / −15 / −20 %, gain +5 / +10 / +15 % (slow / moderate / fast).
+- Adjustment as % of TDEE: cut −10 / −15 / −20 %, gain +5 / +10 / +15 % (slow / moderate / fast), or an own pace in whole % (cut 1–40, gain 1–15). An own pace to cut is refused above 1 % of body weight per week (|adjustment| × 7 / 7,700 against the weight), with the highest percent that fits; the steps keep the warning only.
 - Protein 2.0 g/kg by default (1.6–2.2 allowed); fat max(0.8 g/kg, 25 % of energy); carbs the rest; separate training-day and rest-day targets.
-- Warnings for a fast rate, a cut above 1 % per week and a gain above 0.5 % per week. Blocked under 18.
+- Warnings for a fast rate (also an own pace from −20 % or +15 %), a cut above 1 % per week and a gain above 0.5 % per week. Blocked under 18.
+- The preview also returns the planned kg and % body weight per week (same 7,700 / 5,500 kcal per kg conversion, so only a rough first estimate, see section 2) and the weeks to the target weight as a range from ±10 % uncertainty of the expenditure.
 
 How to explain it against the evidence:
 

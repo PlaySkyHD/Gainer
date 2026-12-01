@@ -48,4 +48,7 @@ public enum ResourceKind
 
     /// <summary>The personal data of a user, one per user (sync protocol 8).</summary>
     UserProfile = 15,
+
+    /// <summary>Daily activity totals (steps, active energy) from Apple Health, one per local day (sync protocol 10).</summary>
+    DailyActivityDay = 16,
 }

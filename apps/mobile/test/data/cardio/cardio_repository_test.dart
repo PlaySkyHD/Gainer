@@ -410,5 +410,101 @@ void main() {
       await repository.deleteSession(id);
       await expectLater(exporter.export(id), throwsStateError);
     });
+
+    test('never exports sessions imported from Apple Health', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(
+        CardioSession(
+          sessionId: id,
+          activityType: CardioActivityType.running,
+          startedAtUtc: DateTime.utc(2026, 10, 18, 9),
+          endedAtUtc: DateTime.utc(2026, 10, 18, 9, 30),
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          source: CardioSessionSource.healthKit,
+          sourceName: 'Apple Watch',
+          createdAtUtc: now,
+          updatedAtUtc: now,
+        ),
+      );
+      await expectLater(exporter.export(id), throwsStateError);
+      expect(health.authorizations, 0);
+      expect(health.exports, isEmpty);
+      expect((await exporter.exportState(id)).exported, isFalse);
+    });
+  });
+
+  group('source', () {
+    test('imported sessions send source and source name', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(
+        CardioSession(
+          sessionId: id,
+          activityType: CardioActivityType.walking,
+          startedAtUtc: DateTime.utc(2026, 10, 18, 9),
+          endedAtUtc: DateTime.utc(2026, 10, 18, 9, 30),
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          source: CardioSessionSource.healthKit,
+          sourceName: '  ${'W' * 120}  ',
+          createdAtUtc: now,
+          updatedAtUtc: now,
+        ),
+      );
+      final mutation = (await store.readOutbox(
+        aggregateType: cardioSessionAggregateType,
+      )).single;
+      final payload = SyncPayloadCodec.serverPayload(
+        mutation,
+        mutation.body as Map<String, dynamic>,
+        0,
+      ) as Map<String, Object?>;
+      final session = payload['session'] as Map<String, Object?>;
+      expect(session['source'], 'healthKit');
+      expect(session['sourceName'], 'W' * 100);
+      final read = await repository.readSession(id);
+      expect(read!.isImportedFromHealth, isTrue);
+      expect(read.sourceName, 'W' * 100);
+    });
+
+    test('recorded sessions omit source fields', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      final mutation = (await store.readOutbox(
+        aggregateType: cardioSessionAggregateType,
+      )).single;
+      final payload = SyncPayloadCodec.serverPayload(
+        mutation,
+        mutation.body as Map<String, dynamic>,
+        0,
+      ) as Map<String, Object?>;
+      final session = payload['session'] as Map<String, Object?>;
+      expect(session.containsKey('source'), isFalse);
+      expect(session.containsKey('sourceName'), isFalse);
+      expect((await repository.readSession(id))!.isImportedFromHealth, isFalse);
+    });
+
+    test('updates keep the source of an imported session', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(
+        CardioSession(
+          sessionId: id,
+          activityType: CardioActivityType.running,
+          startedAtUtc: DateTime.utc(2026, 10, 18, 9),
+          endedAtUtc: DateTime.utc(2026, 10, 18, 9, 30),
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          source: CardioSessionSource.healthKit,
+          sourceName: 'Apple Watch',
+          createdAtUtc: now,
+          updatedAtUtc: now,
+        ),
+      );
+      await repository.updateDetails(id, notes: 'Locker');
+      final read = await repository.readSession(id);
+      expect(read!.source, CardioSessionSource.healthKit);
+      expect(read.sourceName, 'Apple Watch');
+      expect(read.notes, 'Locker');
+    });
   });
 }

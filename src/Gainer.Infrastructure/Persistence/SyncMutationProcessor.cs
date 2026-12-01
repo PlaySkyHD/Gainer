@@ -24,6 +24,8 @@ public sealed class SyncMutationProcessor(
     TimeProvider timeProvider,
     ILogger<SyncMutationProcessor>? logger = null) : ISyncMutationProcessor
 {
+    private const string InvalidPayload = "invalid_payload";
+
     private static readonly JsonSerializerOptions JsonOptions = SyncChangeFeedWriter.JsonOptions;
     private readonly ILogger log = logger ?? NullLogger<SyncMutationProcessor>.Instance;
 
@@ -102,20 +104,27 @@ public sealed class SyncMutationProcessor(
         catch (Exception exception) when (exception is DailyCheckInConflictException or CustomExerciseConflictException or
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
-            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException)
+            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
         catch (Exception exception) when (exception is DailyCheckInNotFoundException or CustomExerciseNotFoundException or
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
-            WaterIntakeNotFoundException or UserProfileNotFoundException)
+            WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
-        catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException)
+        catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException
+            or DailyActivityValidationException)
         {
-            throw new SyncMutationValidationException("invalid_payload", "The nutrition or profile payload is invalid.");
+            throw new SyncMutationValidationException(InvalidPayload, "The nutrition, profile or daily activity payload is invalid.");
+        }
+        catch (DailyActivityDayExistsException)
+        {
+            throw new SyncMutationValidationException(
+                "daily_activity_day_exists",
+                "Another daily activity id already holds this local date.");
         }
         catch (WaterIntakeDayExistsException)
         {
@@ -172,7 +181,7 @@ public sealed class SyncMutationProcessor(
                 postgres.TableName,
                 postgres.ColumnName);
             throw new SyncMutationValidationException(
-                "invalid_payload",
+                InvalidPayload,
                 "The mutation payload conflicts with stored data.",
                 exception);
         }
@@ -206,7 +215,7 @@ public sealed class SyncMutationProcessor(
             // hasher's messages name the rule without quoting payload values; the operation is not validated yet and
             // stays out of the log.
             log.LogWarning("Sync mutation payload cannot be hashed canonically: {Reason}", exception.Message);
-            throw new SyncMutationValidationException("invalid_payload", "The mutation payload is invalid.", exception);
+            throw new SyncMutationValidationException(InvalidPayload, "The mutation payload is invalid.", exception);
         }
     }
 

@@ -88,6 +88,61 @@ public sealed class ActivitySuggestionQueriesTests
         Assert.Contains(ActivitySuggestionNotes.NotEnoughStepDays, suggestion.Notes);
     }
 
+    [TestMethod]
+    public async Task AppleHealthStepsGiveADailyLevelWithoutCheckIns()
+    {
+        (string connectionString, Guid own, Guid other) = await CreateDatabaseAsync();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, own))
+        {
+            // Only Apple Health days: no weighed check-in needed. Active energy feeds nothing.
+            for (int day = 1; day <= 14; day++) context.DailyActivityDays.Add(Activity(new DateOnly(2026, 11, day), 8000, 900));
+            // A day with both a check-in and an activity row counts once with its higher steps.
+            context.DailyCheckIns.Add(CheckIn(new DateOnly(2026, 11, 10), 4000));
+            // Without steps no step day; today and before the window do not count.
+            context.DailyActivityDays.AddRange(
+                Activity(new DateOnly(2026, 11, 20), steps: null, activeEnergyKcal: 600),
+                Activity(OnDate, 40000, 2000),
+                Activity(new DateOnly(2026, 10, 31), 40000, 2000));
+            // An imported Apple Health session is a normal cardio session and counts.
+            CardioSession imported = Cardio(Utc("2026-11-15T17:00"), 45);
+            imported.Source = CardioSessionSources.HealthKit;
+            imported.SourceName = "Apple Watch";
+            context.CardioSessions.Add(imported);
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            for (int day = 1; day <= 15; day++) context.DailyActivityDays.Add(Activity(new DateOnly(2026, 11, day), 3000, 100));
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        ActivitySuggestion ownSuggestion = await SuggestAsync(connectionString, own);
+        ActivitySuggestion otherSuggestion = await SuggestAsync(connectionString, other);
+
+        Assert.AreEqual(EnergyDailyActivityLevel.Active, ownSuggestion.DailyActivityLevel);
+        Assert.AreEqual(8000, ownSuggestion.AvgSteps);
+        Assert.AreEqual(14, ownSuggestion.StepDays);
+        Assert.AreSequenceEqual(
+            new[] { new EnergySession(EnergyActivityKinds.IndoorCycling, 0.25, 45, EnergyIntensity.Moderate) },
+            ownSuggestion.Sessions.ToArray());
+        Assert.AreEqual(EnergyDailyActivityLevel.Sedentary, otherSuggestion.DailyActivityLevel);
+        Assert.AreEqual(3000, otherSuggestion.AvgSteps);
+        Assert.AreEqual(15, otherSuggestion.StepDays);
+        Assert.IsEmpty(otherSuggestion.Sessions);
+    }
+
+    private static DailyActivityDay Activity(DateOnly localDate, int? steps, int? activeEnergyKcal) => new()
+    {
+        Id = Guid.NewGuid(),
+        LocalDate = localDate,
+        Steps = steps,
+        ActiveEnergyKcal = activeEnergyKcal,
+        CreatedAtUtc = DateTime.UtcNow,
+        UpdatedAtUtc = DateTime.UtcNow,
+        Version = 1,
+    };
+
     private async Task<ActivitySuggestion> SuggestAsync(string connectionString, Guid userId)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);

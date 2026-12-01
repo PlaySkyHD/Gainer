@@ -4,11 +4,13 @@ import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/daily_activity_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/health/daily_activity.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -189,6 +191,44 @@ void main() {
       expect(suggestion.sessions.single.kind, EnergyActivityKinds.strength);
     },
   );
+
+  test('nutzt Schritte der Tagesaktivität auch ohne Check-in', () async {
+    final days = DailyActivityRepository(
+      store: store,
+      ids: () => _id(nextId++),
+      clock: () => now,
+    );
+    // Zehn Tage nur aus Apple Health, vier mit Check-in und Health-Wert.
+    for (var day = 1; day <= 10; day++) {
+      await days.save(
+        DailyActivityDay(
+          localDate: LocalDay(2026, 11, day).toIso(),
+          steps: 6000,
+          activeEnergyKcal: 900,
+        ),
+      );
+    }
+    for (var day = 11; day <= 14; day++) {
+      await saveCheckIn(day, 8000);
+      await days.save(
+        DailyActivityDay(
+          localDate: LocalDay(2026, 11, day).toIso(),
+          steps: day.isEven ? 10000 : 7000,
+        ),
+      );
+    }
+
+    final suggestion = await repository.readActivitySuggestion(
+      onDate: LocalDay(2026, 11, 29),
+    );
+
+    // Je Tag der höhere Wert: 10 × 6000, 2 × 10000, 2 × 8000.
+    expect(suggestion.stepDays, 14);
+    expect(
+      suggestion.avgSteps,
+      ((10 * 6000 + 2 * 10000 + 2 * 8000) / 14).round(),
+    );
+  });
 
   test('ohne lokale Daten gibt es keine Vorschläge', () async {
     final suggestion = await repository.readActivitySuggestion();

@@ -176,6 +176,7 @@ class EnergyTargetInput {
   const EnergyTargetInput({
     this.goal,
     this.rate,
+    this.customRatePercent,
     this.proteinGPerKg = defaultProteinGPerKg,
   });
 
@@ -183,6 +184,10 @@ class EnergyTargetInput {
 
   final EnergyGoal? goal;
   final EnergyRate? rate;
+
+  /// Eigenes Tempo statt [rate]: Defizit oder Überschuss in ganzen Prozent des
+  /// Gesamtumsatzes, als Betrag; die Richtung kommt aus [goal].
+  final int? customRatePercent;
   final double proteinGPerKg;
 }
 
@@ -280,17 +285,23 @@ class EnergyTarget {
     required this.goal,
     required this.rate,
     required this.proteinGPerKg,
+    this.customRatePercent,
   });
 
   final EnergyGoal goal;
 
-  /// Null beim Ziel Halten.
+  /// Null beim Ziel Halten und beim eigenen Tempo.
   final EnergyRate? rate;
+
+  /// Eigenes Tempo in Prozent des Gesamtumsatzes (Betrag); sonst null und
+  /// nicht im JSON, damit Herleitungen mit [rate] unverändert bleiben.
+  final int? customRatePercent;
   final double proteinGPerKg;
 
   Map<String, Object?> toJson() => {
     'goal': goal.name,
     'rate': rate?.name,
+    'customRatePercent': ?customRatePercent,
     'proteinGPerKg': proteinGPerKg,
   };
 }
@@ -425,6 +436,11 @@ abstract final class EnergyCalculationErrors {
   static const invalidInput = 'invalidInput';
   static const ageBelow18 = 'ageBelow18';
   static const macrosExceedEnergy = 'macrosExceedEnergy';
+
+  /// Ein eigenes Tempo zum Abnehmen läge über 1 % des Körpergewichts je
+  /// Woche; [EnergyCalculationException.maxCustomRatePercent] nennt das
+  /// höchste erlaubte.
+  static const rateAboveLimit = 'rateAboveLimit';
 }
 
 /// Warnungen verhindern kein Ergebnis.
@@ -436,12 +452,20 @@ abstract final class EnergyWarnings {
 
 /// Kein Ergebnis; [code] ist einer der [EnergyCalculationErrors].
 class EnergyCalculationException implements Exception {
-  const EnergyCalculationException(this.code, [this.fields = const []]);
+  const EnergyCalculationException(
+    this.code, [
+    this.fields = const [],
+    this.maxCustomRatePercent,
+  ]);
 
   final String code;
 
   /// Namen der fehlenden oder ungültigen Eingaben, sonst leer.
   final List<String> fields;
+
+  /// Nur bei [EnergyCalculationErrors.rateAboveLimit]: das höchste eigene
+  /// Tempo innerhalb der Grenze, 0 wenn keines passt.
+  final int? maxCustomRatePercent;
 
   @override
   String toString() => 'EnergyCalculationException($code, $fields)';
@@ -465,6 +489,15 @@ abstract final class EnergyCalculator {
   static const _maxPerWeek = 21.0;
   static const _minSessionMinutes = 5;
   static const _maxSessionMinutes = 180;
+
+  /// Grenzen des eigenen Tempos in ganzen Prozent des Gesamtumsatzes. Beim
+  /// Aufbau gilt höchstens das Tempo „schnell“ (+15 %); beim Abnehmen begrenzt
+  /// zusätzlich [_maxLossPerWeekFraction] des Körpergewichts.
+  static const _maxCustomLossPercent = 40;
+  static const _maxCustomGainPercent = 15;
+
+  /// Geplanter Verlust höchstens 1 % des Körpergewichts je Woche.
+  static const _maxLossPerWeekFraction = 0.01;
 
   /// Wirft [EnergyCalculationException] bei fehlenden oder ungültigen Werten,
   /// unter 18 Jahren oder wenn die Makros das Ziel übersteigen.
@@ -501,6 +534,7 @@ abstract final class EnergyCalculator {
     final sign = ratePercent < 0 ? '−' : '+';
     final goal = target.goal == EnergyGoal.lose ? 'Diät' : 'Aufbau';
     final rate = switch (target.rate) {
+      _ when target.customRatePercent != null => 'eigenes Tempo',
       EnergyRate.slow => 'langsam',
       EnergyRate.moderate => 'moderat',
       _ => 'schnell',
@@ -547,6 +581,9 @@ abstract final class EnergyCalculator {
       target: EnergyTarget(
         goal: target.goal!,
         rate: target.goal == EnergyGoal.maintain ? null : target.rate,
+        customRatePercent: target.goal == EnergyGoal.maintain
+            ? null
+            : target.customRatePercent,
         proteinGPerKg: target.proteinGPerKg,
       ),
     );
@@ -574,7 +611,10 @@ abstract final class EnergyCalculator {
       'dailyActivityLevel':
           mode == EnergyMode.detailed && activity.dailyActivityLevel == null,
       'goal': target.goal == null,
-      'rate': _needsRate(target.goal) && target.rate == null,
+      'rate':
+          _needsRate(target.goal) &&
+          target.rate == null &&
+          target.customRatePercent == null,
     });
   }
 
@@ -596,8 +636,20 @@ abstract final class EnergyCalculator {
           !_isWithin(bodyFat, _minBodyFatPercent, _maxBodyFatPercent),
       'sessions':
           activity.mode == EnergyMode.detailed && !_areValid(activity.sessions),
+      'customRatePercent': !_isValidCustomRate(target),
       'proteinGPerKg': !_isWithin(target.proteinGPerKg, 1.6, 2.2),
     });
+  }
+
+  /// Ein eigenes Tempo nur ohne [EnergyTargetInput.rate] und in den Grenzen
+  /// der Richtung; beim Halten wird es ignoriert.
+  static bool _isValidCustomRate(EnergyTargetInput target) {
+    final percent = target.customRatePercent;
+    if (percent == null || !_needsRate(target.goal)) return true;
+    final max = target.goal == EnergyGoal.lose
+        ? _maxCustomLossPercent
+        : _maxCustomGainPercent;
+    return target.rate == null && _isWithin(percent, 1, max);
   }
 
   /// Vergleicht nur die Kalendertage, nicht die Uhrzeit.
@@ -647,6 +699,7 @@ abstract final class EnergyCalculator {
         : _detailedActivity(inputs.activity, person.weightKg, bmr);
     final ratePercent = _ratePercent(inputs.target);
     final adjustment = (activity.tdee * ratePercent / 100).round();
+    _checkLossLimit(inputs, activity.tdee, adjustment);
     final tdee = activity.tdee.round();
     final detail = activity.detail;
     final restDay = detail == null
@@ -764,8 +817,43 @@ abstract final class EnergyCalculator {
             (bmr / 24),
       );
 
+  /// Ein eigenes Tempo zum Abnehmen darf 1 % des Körpergewichts je Woche
+  /// nicht überschreiten (gleiche Rechnung wie die Warnung); die festen Stufen
+  /// behalten ihre Warnung.
+  static void _checkLossLimit(
+    EnergyDerivationInputs inputs,
+    double tdee,
+    int adjustmentKcal,
+  ) {
+    final EnergyTarget(:goal, :customRatePercent) = inputs.target;
+    final weightKg = inputs.person.weightKg;
+    if (goal != EnergyGoal.lose || customRatePercent == null) return;
+    if (!_exceedsLossLimit(adjustmentKcal, weightKg)) return;
+    var allowed = customRatePercent - 1;
+    while (allowed > 0 &&
+        _exceedsLossLimit((tdee * -allowed / 100).round(), weightKg)) {
+      allowed--;
+    }
+    throw EnergyCalculationException(
+      EnergyCalculationErrors.rateAboveLimit,
+      const ['customRatePercent'],
+      allowed,
+    );
+  }
+
+  static bool _exceedsLossLimit(int adjustmentKcal, double weightKg) =>
+      adjustmentKcal.abs() * 7.0 / 7700 > _maxLossPerWeekFraction * weightKg;
+
+  /// Prozent des Gesamtumsatzes der Stufe „schnell“; ab hier warnt auch ein
+  /// eigenes Tempo.
+  static int _fastPercent(EnergyGoal goal) => goal == EnergyGoal.lose ? 20 : 15;
+
   static int _ratePercent(EnergyTarget target) =>
       switch ((target.goal, target.rate)) {
+        (EnergyGoal.lose, _) when target.customRatePercent != null =>
+          -target.customRatePercent!,
+        (EnergyGoal.gain, _) when target.customRatePercent != null =>
+          target.customRatePercent!,
         (EnergyGoal.lose, EnergyRate.slow) => -10,
         (EnergyGoal.lose, EnergyRate.moderate) => -15,
         (EnergyGoal.lose, EnergyRate.fast) => -20,
@@ -800,10 +888,12 @@ abstract final class EnergyCalculator {
     int adjustmentKcal,
   ) {
     final weeklyKcal = adjustmentKcal.abs() * 7.0;
-    final EnergyTarget(:goal, :rate) = inputs.target;
+    final EnergyTarget(:goal, :rate, :customRatePercent) = inputs.target;
     final weightKg = inputs.person.weightKg;
+    final customFast =
+        customRatePercent != null && customRatePercent >= _fastPercent(goal);
     return [
-      if (rate == EnergyRate.fast) EnergyWarnings.fastRate,
+      if (rate == EnergyRate.fast || customFast) EnergyWarnings.fastRate,
       if (goal == EnergyGoal.lose && weeklyKcal / 7700 > 0.01 * weightKg)
         EnergyWarnings.cutAboveOnePercentPerWeek,
       if (goal == EnergyGoal.gain && weeklyKcal / 5500 > 0.005 * weightKg)

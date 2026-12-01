@@ -154,6 +154,118 @@ public sealed class CardioSessionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task ImportedSourceSurvivesResavesWithoutASource()
+    {
+        (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid sessionId = Guid.NewGuid();
+        CardioSessionValues imported = Session(sessionId) with
+        {
+            Source = CardioSessionSources.HealthKit,
+            SourceName = "  Apple Watch  ",
+        };
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            ProcessedSyncMutationResult created = await Processor(context, user)
+                .ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, imported), TestContext.CancellationToken);
+            var snapshot = (CardioSessionSnapshot)created.Changes.Single().Snapshot!;
+            Assert.AreEqual(CardioSessionSources.HealthKit, snapshot.Source);
+            Assert.AreEqual("Apple Watch", snapshot.SourceName);
+        }
+
+        // An app that does not know the source re-saves the session: with null values and without the keys.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(
+                Save(Guid.NewGuid(), client, 2, 1, imported with { Source = null, SourceName = null, Notes = "edited" }),
+                TestContext.CancellationToken);
+        }
+        var withoutKeys = new
+        {
+            sessionId,
+            activityType = CardioActivityTypes.IndoorCycling,
+            startedAtUtc = Start,
+            endedAtUtc = Start.AddMinutes(10),
+            sampleIntervalSeconds = 5,
+            heartRateBpm = new[] { 100, 110 },
+            rrIntervalsMs = Array.Empty<int>(),
+            notes = "again",
+        };
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(Command(
+                Guid.NewGuid(), client, 3, "saveCardioSession", sessionId, 2, new { baseVersion = 2, session = withoutKeys }, null),
+                TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual("again", stored.Notes);
+            Assert.AreEqual(CardioSessionSources.HealthKit, stored.Source);
+            Assert.AreEqual("Apple Watch", stored.SourceName);
+            Assert.AreEqual(3, stored.Version);
+            SyncChangeFeedPage feed = await new SyncChangeFeed(context)
+                .GetAsync(0, 10, Gainer.Contracts.Sync.SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+            JsonElement last = feed.Batches[^1].Changes.Single().Snapshot!.Value;
+            Assert.AreEqual("healthKit", last.GetProperty("source").GetString());
+            Assert.AreEqual("Apple Watch", last.GetProperty("sourceName").GetString());
+        }
+
+        // A save with a source replaces both values.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(
+                Save(Guid.NewGuid(), client, 4, 3, imported with { SourceName = "Garmin Connect" }), TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual("Garmin Connect", stored.SourceName);
+            Assert.AreEqual(4, stored.Version);
+        }
+    }
+
+    [TestMethod]
+    public async Task UnknownSourceIsRejectedAndRecordedSessionsKeepNoSource()
+    {
+        (string connectionString, Guid user, Guid other) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        Guid otherClient = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        await RegisterAsync(connectionString, other, otherClient);
+        Guid recordedId = Guid.NewGuid();
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSessionValidationException error = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
+                Processor(context, user).ProcessAsync(
+                    Save(Guid.NewGuid(), client, 1, 0, Session(Guid.NewGuid()) with { Source = "strava" }),
+                    TestContext.CancellationToken));
+            Assert.IsTrue(error.Errors.ContainsKey(nameof(CardioSessionValues.Source)));
+        }
+        // A name without a source is no import; the session stays a Gainer recording.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(
+                Save(Guid.NewGuid(), client, 1, 0, Session(recordedId) with { SourceName = "Apple Watch" }),
+                TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.IsNull(stored.Source);
+            Assert.IsNull(stored.SourceName);
+        }
+
+        // A source next to the session object instead of inside it is accepted too.
+        Guid topLevelId = Guid.NewGuid();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            _ = await Processor(context, other).ProcessAsync(Command(
+                Guid.NewGuid(), otherClient, 1, "saveCardioSession", topLevelId, 0,
+                new { baseVersion = 0, session = Session(topLevelId), source = "healthKit", sourceName = "Garmin Connect" }, null),
+                TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(topLevelId, stored.Id);
+            Assert.AreEqual(CardioSessionSources.HealthKit, stored.Source);
+            Assert.AreEqual("Garmin Connect", stored.SourceName);
+        }
+    }
+
+    [TestMethod]
     public async Task StaleBaseVersionAndExistingCreateConflictWhileMissingUpdateIsNotFound()
     {
         (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();

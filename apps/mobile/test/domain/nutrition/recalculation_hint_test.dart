@@ -218,13 +218,16 @@ void main() {
       );
     });
 
-    test('ein neues Körperziel hebt das Ausblenden auf', () {
+    test('ein geändertes Körperziel hebt das Ausblenden auf', () {
       final snooze = RecalculationHints.snooze(
         RecalculationHints.evaluate(routine())!,
         accountId: _accountId,
         today: today,
       );
-      final newGoal = _goal(id: '5d1e2f30-0000-4000-8000-000000000001');
+      final newGoal = _goal(
+        id: '5d1e2f30-0000-4000-8000-000000000001',
+        targetWeightKg: 87,
+      );
 
       final hint = RecalculationHints.visible(
         routine(activeGoal: newGoal),
@@ -235,8 +238,35 @@ void main() {
       expect(hint?.reason, RecalculationReason.bodyGoal);
     });
 
+    test(
+      'ein gleich neu angelegtes Körperziel hebt das Ausblenden nicht auf',
+      () {
+        final snooze = RecalculationHints.snooze(
+          RecalculationHints.evaluate(routine())!,
+          accountId: _accountId,
+          today: today,
+        );
+        final sameGoal = _goal(
+          id: '5d1e2f30-0000-4000-8000-000000000001',
+          startDate: '2026-12-01',
+        );
+
+        expect(
+          RecalculationHints.visible(
+            routine(activeGoal: sameGoal),
+            accountId: _accountId,
+            snooze: snooze,
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('ein ausgeblendeter Körperziel-Hinweis bleibt ausgeblendet', () {
-      final newGoal = _goal(id: '5d1e2f30-0000-4000-8000-000000000001');
+      final newGoal = _goal(
+        id: '5d1e2f30-0000-4000-8000-000000000001',
+        targetWeightKg: 87,
+      );
       final state = routine(activeGoal: newGoal);
       final snooze = RecalculationHints.snooze(
         RecalculationHints.evaluate(state)!,
@@ -532,12 +562,16 @@ final _person = RecalculationPerson(
   heightCm: 180.9,
 );
 
-EnergyBodyGoalSnapshot _goal({String id = _goalId}) => EnergyBodyGoalSnapshot(
+EnergyBodyGoalSnapshot _goal({
+  String id = _goalId,
+  double targetWeightKg = 85,
+  String startDate = '2026-11-01',
+}) => EnergyBodyGoalSnapshot(
   id: id,
   kind: BodyGoalKind.bulk,
   startWeightKg: 80.5,
-  targetWeightKg: 85,
-  startDate: '2026-11-01',
+  targetWeightKg: targetWeightKg,
+  startDate: startDate,
   targetDate: '2027-03-31',
 );
 
