@@ -46,6 +46,17 @@ public sealed class BodyTrackingQueries(AppDbContext context) : IBodyTrackingQue
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<DailyCheckInSnapshot?> GetLatestCheckInAsync(
+        DateOnly through,
+        CancellationToken cancellationToken = default) =>
+        await context.DailyCheckIns
+            .AsNoTracking()
+            .Where(item => item.LocalDate <= through)
+            .OrderByDescending(item => item.LocalDate)
+            .ThenByDescending(item => item.Id)
+            .Select(item => BodyTrackingSnapshots.CheckIn(item))
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<DailyCheckInSnapshot>> GetCheckInsBetweenAsync(
         DateOnly from,
         DateOnly through,

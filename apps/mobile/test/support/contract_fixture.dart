@@ -17,6 +17,25 @@ List<Map<String, Object?>> loadFixtureCases(String fileName) {
   ];
 }
 
+/// `equals` ignoriert die Reihenfolge der Schlüssel, deshalb eigens geprüft.
+void expectSameFieldOrder(Object? actual, Object? expected, String path) {
+  if (expected is Map<String, Object?>) {
+    final map = actual! as Map<String, Object?>;
+    expect(map.keys.toList(), expected.keys.toList(), reason: path);
+    for (final key in expected.keys) {
+      expectSameFieldOrder(map[key], expected[key], '$path.$key');
+    }
+  } else if (expected is List<Object?>) {
+    for (var i = 0; i < expected.length; i++) {
+      expectSameFieldOrder(
+        (actual! as List<Object?>)[i],
+        expected[i],
+        '$path[$i]',
+      );
+    }
+  }
+}
+
 List<Object?> fixtureList(Object? value) =>
     value == null ? const [] : value as List<Object?>;
 
