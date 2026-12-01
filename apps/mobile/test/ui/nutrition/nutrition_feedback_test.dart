@@ -44,16 +44,31 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final mode in ['barcode', 'estimate', 'label']) {
-      final row = tester.widget<GainerListRow>(
+      final tile = tester.widget<GainerPressable>(
         find.byKey(ValueKey('nutrition-mode-$mode'), skipOffstage: false),
       );
-      expect(row.enabled, isFalse, reason: mode);
-      expect(row.subtitle, 'Nur mit Verbindung.', reason: mode);
+      expect(tile.onTap, isNull, reason: mode);
     }
-    final search = tester.widget<GainerListRow>(
-      find.byKey(const ValueKey('nutrition-mode-search')),
+    // Der Grund steht einmal unter den Kacheln.
+    expect(
+      find.text('Barcode, Schätzen und Etikett: Nur mit Verbindung.'),
+      findsOneWidget,
     );
-    expect(search.enabled, isTrue);
+    final search = tester.widget<GainerPressable>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-mode-search')),
+        matching: find.byType(GainerPressable),
+      ),
+    );
+    expect(search.onTap, isNotNull);
+    expect(
+      tester
+          .widget<GainerPressable>(
+            find.byKey(const ValueKey('nutrition-mode-manual')),
+          )
+          .onTap,
+      isNotNull,
+    );
   });
 
   testWidgets('mit Online-Anbindung sind die Wege verfügbar', (tester) async {
@@ -61,11 +76,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
 
-    final row = tester.widget<GainerListRow>(
+    final tile = tester.widget<GainerPressable>(
       find.byKey(const ValueKey('nutrition-mode-barcode')),
     );
-    expect(row.enabled, isTrue);
-    expect(row.subtitle, isNot('Nur mit Verbindung.'));
+    expect(tile.onTap, isNotNull);
+    expect(find.byKey(const ValueKey('nutrition-mode-offline')), findsNothing);
   });
 
   testWidgets('Hinzufügen bestätigt kurz mit Haptik statt bleibender Karte', (
@@ -153,8 +168,20 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
+    // Ein sichtbarer Schalter statt einer Navigationszeile; er lässt sich
+    // wieder ausschalten.
     expect(find.byKey(const ValueKey('nutrition-entry-done')), findsOneWidget);
-    expect(row, findsNothing);
+    expect(
+      tester
+          .widget<CupertinoSwitch>(
+            find.descendant(of: row, matching: find.byType(CupertinoSwitch)),
+          )
+          .value,
+      isTrue,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nutrition-entry-done')), findsNothing);
   });
 
   testWidgets('„+ Hinzufügen“ bietet „Mehrere hinzufügen“ auch für '
@@ -284,7 +311,11 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition-mode-recent')));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('nutrition-piece-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
 
     final field = tester.getSemantics(
@@ -459,9 +490,16 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final text = tester.widget<Text>(find.text('Kohlenhydrate'));
-      // Gestapelt steht der Name ungekürzt.
+      // Gestapelt stehen Namen und Werte ungekürzt und unverkleinert; nur die
+      // Zahl im Ring passt sich an.
       expect(text.maxLines, isNull);
-      expect(find.byType(FittedBox), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-day-macros')),
+          matching: find.byType(FittedBox),
+        ),
+        findsNothing,
+      );
     });
   }
 }

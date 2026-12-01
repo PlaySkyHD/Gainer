@@ -592,7 +592,13 @@ void main() {
     ) async {
       final harness = await _pump(tester, withTargets: true, rest: _rest);
       expect(find.text('Ruhetag'), findsOneWidget);
-      expect(find.text('0 von 2.200 kcal'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
+          matching: find.text('2.200'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const ValueKey('nutrition-day-kind-chip')));
       await tester.pumpAndSettle();
@@ -600,7 +606,13 @@ void main() {
       await tester.tap(find.text('Trainingstag'));
       await tester.pumpAndSettle();
       expect(find.text('Trainingstag · manuell'), findsOneWidget);
-      expect(find.text('0 von 2.600 kcal'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
+          matching: find.text('2.600'),
+        ),
+        findsOneWidget,
+      );
       expect(
         harness.viewModel.snapshot!.day.dayKind,
         NutritionDayKind.training,
@@ -627,7 +639,13 @@ void main() {
         find.byKey(const ValueKey('nutrition-day-kind-chip')),
         findsNothing,
       );
-      expect(find.text('0 von 2.600 kcal'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
+          matching: find.text('2.600'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -796,7 +814,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sichern').last);
       await tester.pumpAndSettle();
-      expect(find.text('50 g · 150 kcal'), findsOneWidget);
+      expect(find.text('50 g'), findsOneWidget);
+      expect(find.text('150 kcal'), findsWidgets);
 
       // Entfernen per Wischen nach Bestätigung.
       await tester.drag(find.text('Banane'), const Offset(-500, 0));
@@ -818,7 +837,7 @@ void main() {
       await tester.ensureVisible(addLunch);
       await tester.tap(addLunch);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Manuell erfassen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('nutrition-entry-name')),

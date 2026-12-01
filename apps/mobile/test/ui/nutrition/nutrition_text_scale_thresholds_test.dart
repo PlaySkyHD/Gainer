@@ -64,6 +64,10 @@ void main() {
     ) async {
       final viewModel = await _openManualEntry(tester, scale);
       addTearDown(viewModel.dispose);
+      // Stück ist im Formular erst auf Wunsch sichtbar.
+      await _scrollTo(tester, 'nutrition-piece-toggle');
+      await tester.tap(find.byKey(const ValueKey('nutrition-piece-toggle')));
+      await tester.pumpAndSettle();
 
       for (final key in [
         'nutrition-piece-grams',
@@ -93,7 +97,9 @@ Future<NutritionViewModel> _openManualEntry(
   final viewModel = await _pumpScreen(tester, scale);
   await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
   await tester.pumpAndSettle();
-  final manual = find.text('Manuell erfassen').hitTestable();
+  final manual = find
+      .byKey(const ValueKey('nutrition-mode-manual'))
+      .hitTestable();
   await tester.scrollUntilVisible(
     manual,
     100,

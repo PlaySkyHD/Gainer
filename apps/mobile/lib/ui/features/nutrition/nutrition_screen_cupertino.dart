@@ -178,7 +178,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   bool _amountInPieces = false;
 
   /// Führt nach einem Eintrag im Modus „Mehrere hinzufügen“ zurück zur
-  /// Startseite des Sheets.
+  /// Seite, auf der das Lebensmittel gewählt wurde.
   VoidCallback? _afterMultipleSave;
   bool _wasVisible = true;
 
@@ -829,9 +829,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
               mode = _NutritionEntryMode.amount;
             });
             // Beim Hinzufügen mehrerer geht es nach jedem Eintrag zurück zur
-            // Startseite, bereit für das nächste Lebensmittel.
+            // Suche oder Liste, bereit für das nächste Lebensmittel.
             _afterMultipleSave = () => setSheetState(() {
-              mode = _NutritionEntryMode.choices;
+              mode = pickedFrom;
             });
             return AnimatedBuilder(
               animation: vm,

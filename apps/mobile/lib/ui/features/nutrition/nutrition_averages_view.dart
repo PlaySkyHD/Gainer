@@ -312,9 +312,10 @@ class _MacroRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(child: labelText),
-                    // Der Wert ist kurz und behält seine Breite; die
-                    // Beschriftung nimmt den Rest und bricht um.
-                    valueText,
+                    const SizedBox(width: GainerSpacing.xs),
+                    // „nicht erfasst“ ist länger als eine Zahl; beide Seiten
+                    // dürfen umbrechen statt überzulaufen.
+                    Flexible(child: valueText),
                   ],
                 ),
         ),

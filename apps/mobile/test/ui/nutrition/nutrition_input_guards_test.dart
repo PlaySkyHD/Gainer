@@ -429,12 +429,16 @@ void main() {
       return viewModel;
     }
 
+    /// Wählt das zuletzt verwendete Lebensmittel auf der Startseite und
+    /// öffnet damit den Mengenschritt.
     Future<void> openRecent(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Zuletzt verwendet'));
+      await tester.tap(find.textContaining('kcal je 100 g'));
       await tester.pumpAndSettle();
     }
+
+    final add = find.byKey(const ValueKey('nutrition-amount-add'));
 
     Future<void> openEstimate(WidgetTester tester, String text) async {
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
@@ -455,10 +459,9 @@ void main() {
       await openRecent(tester);
       repository.saveGate = Completer<void>();
 
-      final row = find.textContaining('kcal / 100 g');
-      await tester.tap(row);
+      await tester.tap(add);
       await tester.pump();
-      await tester.tap(row, warnIfMissed: false);
+      await tester.tap(add, warnIfMissed: false);
       await tester.pump();
       repository.saveGate!.complete();
       await tester.pumpAndSettle();
@@ -489,7 +492,10 @@ void main() {
       await tester.pump();
       expect(viewModel.isOnlineOperation, isTrue);
 
-      await tester.tap(find.textContaining('kcal / 100 g'));
+      await tester.tap(find.textContaining('kcal je 100 g'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(add);
       // Der Ladekreis der laufenden Suche animiert endlos: kein pumpAndSettle.
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -508,7 +514,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('an empty amount reports an error instead of adding 100 g', (
+    testWidgets('an empty amount blocks adding instead of adding 100 g', (
       tester,
     ) async {
       newRepository();
@@ -521,12 +527,14 @@ void main() {
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.textContaining('kcal / 100 g'));
+      // Ohne Menge ist „Hinzufügen“ gesperrt und die Kalorien bleiben offen.
+      expect(tester.widget<GainerPillButton>(add).onPressed, isNull);
+      expect(find.text('–'), findsOneWidget);
+      await tester.tap(add, warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(repository.saveCalls, 0);
       expect(viewModel.snapshot!.day.entries, hasLength(1));
-      expect(viewModel.errorMessage, contains('Menge'));
     });
 
     testWidgets('a swipe delete rejected while saving keeps the row and '
@@ -670,9 +678,7 @@ void main() {
       newRepository(online: online);
       final viewModel = await pump(tester);
       await openEstimate(tester, 'Pizza und Reis');
-      await tester.tap(
-        find.widgetWithText(GainerPillButton, 'Mahlzeit schätzen'),
-      );
+      await tester.tap(find.byKey(const ValueKey('nutrition-estimate-run')));
       await tester.pumpAndSettle();
       repository.saveGate = Completer<void>();
 
@@ -701,10 +707,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nutrition-dictation')));
       await tester.pump();
 
-      final estimate = find.widgetWithText(
-        GainerPillButton,
-        'Mahlzeit schätzen',
-      );
+      final estimate = find.byKey(const ValueKey('nutrition-estimate-run'));
       await tester.tap(estimate);
       await tester.pump(const Duration(milliseconds: 20));
       await tester.tap(estimate, warnIfMissed: false);

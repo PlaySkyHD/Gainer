@@ -49,10 +49,13 @@ class _DayCard extends StatelessWidget {
               child: _energy(colors, goal, stacked: stacked),
             ),
             const SizedBox(height: GainerSpacing.l),
-            if (stacked)
-              ..._stackedMacros(colors, macros)
-            else
-              ..._columnMacros(colors, macros),
+            Column(
+              key: const ValueKey('nutrition-day-macros'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: stacked
+                  ? _stackedMacros(colors, macros)
+                  : _columnMacros(colors, macros),
+            ),
             if (goal == null) ...[
               const SizedBox(height: GainerSpacing.m),
               Text(
