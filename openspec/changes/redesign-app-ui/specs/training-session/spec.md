@@ -21,12 +21,17 @@ Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwert
 
 ### Requirement: Kopf des Trainingsscreens
 
-Ein aktives Training SHALL oben links einen Minimieren-Button, mittig die Laufzeit und rechts Timer, Menü und die kompakte Akzent-Kapsel „Beenden“ zeigen, alle auf dem 16-pt-Rand. Der Trainingstitel steht groß am Anfang des Inhalts; ein Tipp darauf ändert ihn. Ein historisches Training zeigt links einen runden Schließen-Knopf (X), mittig Titel und Datum und rechts das Menü.
+Ein aktives Training SHALL oben links einen Minimieren-Button, mittig die Laufzeit und rechts Timer, Menü und die kompakte, tonale Kapsel „Beenden“ zeigen, alle auf dem 16-pt-Rand. Die gefüllte Akzentfläche MUST der Aktion des Moments gehören („Pause starten“ bzw. Pausenleiste), nicht dem Ausgang. Der Trainingstitel steht groß am Anfang des Inhalts; ein Tipp darauf ändert ihn. Ein historisches Training zeigt links einen runden Schließen-Knopf (X), mittig Titel und Datum und rechts das Menü.
 
 #### Scenario: Historisches Training öffnen
 - **GIVEN** ein abgeschlossenes Training vom 15. Oktober
 - **WHEN** der Nutzer es im Tagebuch öffnet
 - **THEN** zeigt der Kopf einen runden Schließen-Knopf, den Titel mit „Do. 15.10.“ und das Menü, aber keine „Beenden“-Kapsel
+
+#### Scenario: Kopf eines gerade gestarteten Trainings
+- **GIVEN** ein aktives Training wurde gerade gestartet
+- **WHEN** der Trainingsscreen erscheint
+- **THEN** zeigt der Kopf mittig „0:00“ und „Beenden“ als tonale Kapsel ohne Akzentfüllung
 
 ### Requirement: Metadatenkarte
 
@@ -62,12 +67,22 @@ Jeder Übungsblock SHALL eine Karte sein mit Übungsname (fett), darunter der Ü
 
 ### Requirement: Übungsauswahl
 
-Die Übungsauswahl SHALL als Sheet mit dem Standard-Kopf (Schließen links, Titel mittig, „+“ für eine neue Übung rechts), einem Suchfeld und einer Liste der Körperregionen mit Pfeilen erscheinen; „Ohne Muskelzuordnung“ steht nur da, wenn es solche Übungen gibt. Unten steht ein Umschalter „Normal | Supersatz“; im Supersatz-Modus sind mehrere Übungen markierbar.
+Die Übungsauswahl SHALL als Sheet mit dem Standard-Kopf (Schließen links, Titel mittig, „+“ für eine neue Übung rechts) erscheinen, mit einem Suchfeld, direkt darunter dem Umschalter „Normal | Superset“ und einer Liste der Körperregionen mit Pfeilen; „Ohne Muskelzuordnung“ steht nur da, wenn es solche Übungen gibt. Im Superset-Modus sind mehrere Übungen markierbar; unten steht dann „Als Superset hinzufügen“, aktiv ab zwei Übungen.
 
 #### Scenario: Supersatz wählen
-- **GIVEN** die Übungsauswahl im Modus „Supersatz“
-- **WHEN** der Nutzer in den Regionen „Arme“ und „Brust“ je eine Übung markiert und bestätigt
+- **GIVEN** die Übungsauswahl im Modus „Superset“
+- **WHEN** der Nutzer in den Regionen „Arme“ und „Brust“ je eine Übung markiert und „Als Superset hinzufügen“ tippt
 - **THEN** werden beide Übungen als Superset hinzugefügt
+
+#### Scenario: Umschalter unter dem Suchfeld
+- **GIVEN** die Übungsauswahl ist offen
+- **WHEN** der Nutzer sie betrachtet
+- **THEN** steht „Normal | Superset“ unter dem Suchfeld und über „Zuletzt verwendet“
+
+#### Scenario: Superset mit nur einer Übung
+- **GIVEN** die Übungsauswahl im Modus „Superset“
+- **WHEN** der Nutzer erst eine Übung markiert hat
+- **THEN** ist „Als Superset hinzufügen“ deaktiviert
 
 ### Requirement: Satzlabel übernimmt Vorwerte
 
@@ -112,7 +127,7 @@ Der Planeditor SHALL einen großen Titel, darunter einen ruhigen Knopf „Traini
 
 ### Requirement: Aktive Session minimieren statt pausieren
 
-Eine aktive Session MUST keine Pausenfunktion besitzen. Der Nutzer SHALL sie minimieren können; die App zeigt dann eine kompakte Leiste mit Trainingszeit seit Start, über die das Training wieder geöffnet wird. Beim Wiederöffnen MUST der Trainingsscreen an der zuletzt gesehenen Position stehen; ohne gemerkte Position springt er bei einem Training mit erfassten Sätzen zur ersten unvollständigen Übung. Die Position gilt nur im Speicher und verfällt beim Beenden, Löschen oder Wechsel des Trainings.
+Eine aktive Session MUST keine Pausenfunktion besitzen. Der Nutzer SHALL sie minimieren können; die App zeigt dann eine kompakte Leiste mit Titel, Trainingszeit seit Start und dem nächsten offenen Satz, über die das Training wieder geöffnet wird. Der nächste offene Satz ist der erste nicht erfasste Satz der ersten unvollständigen Übung („Kniebeuge · Satz 2 von 3“); sind alle Sätze erfasst, entfällt diese Zeile.
 
 #### Scenario: Minimieren und andere Bereiche nutzen
 - **GIVEN** ein aktives Training ist geöffnet
@@ -124,28 +139,33 @@ Eine aktive Session MUST keine Pausenfunktion besitzen. Der Nutzer SHALL sie min
 - **WHEN** die App beendet und neu gestartet wird
 - **THEN** wird das Training mit seinem zuletzt gespeicherten Stand und der aus der Startzeit berechneten Trainingszeit wiederhergestellt
 
-#### Scenario: Position beim Wiederöffnen
-- **GIVEN** der Nutzer hat bis zur dritten Übung gescrollt und das Training minimiert
-- **WHEN** er es über die kompakte Leiste wieder öffnet
-- **THEN** steht der Trainingsscreen wieder bei der dritten Übung
+#### Scenario: Nächster Satz in der Leiste
+- **GIVEN** im Training „Ganzkörper A“ ist Satz 1 von 3 der Kniebeuge erfasst
+- **WHEN** der Nutzer das Training minimiert
+- **THEN** zeigt die Leiste „Ganzkörper A“, „Kniebeuge · Satz 2 von 3“ und die Trainingszeit
+
+#### Scenario: Alle Sätze erfasst
+- **GIVEN** alle Sätze des Trainings sind erfasst
+- **WHEN** der Nutzer das Training minimiert
+- **THEN** zeigt die Leiste Titel und Trainingszeit ohne Zeile für den nächsten Satz
 
 ### Requirement: Training beenden mit Fehlwerte-Dialog
 
-Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gibt es solche Sätze, SHALL ein Dialog je Übung die offenen Sätze nennen (höchstens vier Übungen, danach „und k weitere“) und die Optionen „Ja, Vorwerte verwenden“, „Trotzdem beenden“ und „Weitertrainieren“ anbieten. Ohne fehlende Werte wird direkt beendet.
+Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gibt es solche Sätze, SHALL ein Dialog mit dem Titel „n Sätze ohne Werte“ (bzw. „1 Satz ohne Werte“) erscheinen und darunter ohne erklärenden Absatz je Übung die offenen Sätze nennen (höchstens vier Übungen, danach „und k weitere“). Er bietet „Vorwerte übernehmen“ als Standardaktion, „Ohne Werte beenden“ als destruktive Aktion und „Weitertrainieren“ zum Abbrechen an. Ohne fehlende Werte wird direkt beendet.
 
 #### Scenario: Vorwerte übernehmen
 - **GIVEN** ein Satz ohne Wiederholungen und mit vorhandenem Vorwert 100 kg × 8
-- **WHEN** der Nutzer beendet und „Ja, Vorwerte verwenden“ wählt
+- **WHEN** der Nutzer beendet und „Vorwerte übernehmen“ wählt
 - **THEN** werden nur die leeren Felder mit 100 kg beziehungsweise 8 gefüllt, bereits eingetragene Werte bleiben unverändert und die Endzeit wird gesetzt
 
 #### Scenario: Vorwert fehlt bei Übernahme
 - **GIVEN** ein leerer Satz ohne passenden Vorwert
-- **WHEN** der Nutzer „Ja, Vorwerte verwenden“ wählt
+- **WHEN** der Nutzer „Vorwerte übernehmen“ wählt
 - **THEN** bleiben dessen Felder leer und es wird weder 0 noch ein geschätzter Wert eingesetzt
 
 #### Scenario: Trotzdem beenden
 - **GIVEN** Sätze mit fehlenden Werten
-- **WHEN** der Nutzer „Trotzdem beenden“ wählt
+- **WHEN** der Nutzer „Ohne Werte beenden“ wählt
 - **THEN** wird die Endzeit gesetzt und die fehlenden Werte bleiben leer
 
 #### Scenario: Weitertrainieren
@@ -155,12 +175,31 @@ Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gib
 
 #### Scenario: Offene Sätze je Übung
 - **GIVEN** Kniebeuge mit offenem Satz 3 und Rudern mit drei leeren Sätzen
-- **WHEN** der Nutzer das Training beendet
-- **THEN** nennt der Dialog „Kniebeuge: Satz 3“ und „Rudern: alle 3 Sätze“
+- **WHEN** der Nutzer „Beenden“ tippt
+- **THEN** zeigt der Dialog „4 Sätze ohne Werte“, darunter „Kniebeuge: Satz 3“ und „Rudern: alle 3 Sätze“ und die Aktionen „Vorwerte übernehmen“ (Standard), „Ohne Werte beenden“ (destruktiv) und „Weitertrainieren“ (Abbrechen)
+
+#### Scenario: Fehlwerte-Dialog bei großer Schrift
+- **GIVEN** Textgröße 2 und Sätze mit fehlenden Werten
+- **WHEN** der Fehlwerte-Dialog erscheint
+- **THEN** sind Titel, Liste und Aktionen vollständig lesbar, und keine Knopfbeschriftung bricht mitten im Wort um
+
+### Requirement: Fehlwerte-Dialog und Zusammenfassung
+
+Der Fehlwerte-Dialog SHALL wie in „Training beenden mit Fehlwerte-Dialog“ aufgebaut sein: ein Titel mit der Zahl der Sätze ohne Werte, die Liste je Übung, keine Erklärung und die Aktionen „Vorwerte übernehmen“, „Ohne Werte beenden“ und „Weitertrainieren“. Die Zusammenfassung zeigt eine Illustration, einen motivierenden Titel, „Dein n. Training · m. diese Woche“, eine Karte mit Volumen, Sätzen, Wiederholungen und bestem Satz je Übung sowie „Noch nicht fertig? Training fortsetzen“.
+
+#### Scenario: Zusammenfassung
+- **GIVEN** das 248. Training des Nutzers, das 4. in dieser Woche, wurde gerade beendet
+- **WHEN** die Zusammenfassung erscheint
+- **THEN** zeigt sie „Dein 248. Training · 4. diese Woche“ und über „Noch nicht fertig? Training fortsetzen“ kann das Training wieder geöffnet werden, wobei die Endzeit entfernt wird
+
+#### Scenario: Ein Satz ohne Werte
+- **GIVEN** ein aktives Training, in dem nur bei einem Satz die Wiederholungen fehlen
+- **WHEN** der Nutzer „Beenden“ tippt
+- **THEN** heißt der Dialog „1 Satz ohne Werte“, und unter dem Titel steht nur die Liste ohne erklärenden Absatz
 
 ### Requirement: Übungen umordnen, ersetzen und entfernen
 
-Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dort entfernen können. Über das Blockmenü kann eine Übung durch eine andere ersetzt werden; erfasste Satzwerte bleiben dabei erhalten. Die Auswahl beim Ersetzen MUST die Übung selbst nicht anbieten und SHALL oben „Alternativen“ zeigen: schon mit mindestens einem erfassten Satz trainierte Übungen mit denselben Hauptmuskeln, in der Rangfolge der Alternativen-Abfrage und mit dem Gerät als Untertitel. Ohne Muskelzuordnung, ohne passende Historie und beim Suchen entfällt der Abschnitt. Nach dem Tausch bestätigt die App „Ersetzt durch …“.
+Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dort entfernen können. Über das Blockmenü kann eine Übung durch eine andere ersetzt werden; erfasste Satzwerte bleiben dabei erhalten. Die Auswahl beim Ersetzen folgt „Alternativen beim Ersetzen“. Nach dem Tausch bestätigt die App „Ersetzt durch …“.
 
 #### Scenario: Reihenfolge ändern
 - **GIVEN** die Blöcke Bankdrücken, Rudern, Kniebeuge
@@ -171,11 +210,6 @@ Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dor
 - **GIVEN** ein Block „Langhantel-Bankdrücken“ mit zwei erfassten Sätzen
 - **WHEN** der Nutzer die Übung durch „Kurzhantel-Bankdrücken“ ersetzt
 - **THEN** zeigt der Block die neue Übung mit denselben zwei Satzwerten und die Vorwerte beziehen sich auf die neue Übung
-
-#### Scenario: Alternativen beim Ersetzen
-- **GIVEN** Langhantel-Bankdrücken (Brust) im Training und Kurzhantel-Bankdrücken (Brust, Kurzhantel) mit erfassten Sätzen in der Historie
-- **WHEN** der Nutzer „Übung ersetzen“ wählt
-- **THEN** steht Kurzhantel-Bankdrücken mit „Kurzhantel“ unter „Alternativen“ und Langhantel-Bankdrücken fehlt in der Auswahl
 
 ### Requirement: Zahleneingabe mit Navigationsleiste
 
@@ -214,9 +248,77 @@ Das Menü „…“ eines Trainings SHALL ein Sheet „Optionen“ sein: unter �
 
 ### Requirement: Neues Training aus dem Trainings-Tab
 
-Oben rechts im Trainings-Tab SHALL auf allen Segmenten „+“ (VoiceOver „Training hinzufügen“) ein Pull-down-Menü mit „Leeres Training starten“ und „Cardio starten“ öffnen; ohne Cardio startet „+“ direkt ein leeres Training. „Bearbeiten“ links ist ein Textknopf und erscheint nur, wenn das Tagebuch Einträge hat. Das Satzmenü öffnet als Pull-down an der Satznummer. Unter „Pläne“ stehen „Rhythmus“ als Zeile, „Bearbeiten“ neben der Überschrift und „Neuer Plan“ als letzte Zeile der Liste.
+Oben rechts im Trainings-Tab SHALL auf allen Segmenten „+“ (VoiceOver „Training hinzufügen“) ein Pull-down-Menü mit „Leeres Training starten“ und „Cardio starten“ öffnen; ohne Cardio startet „+“ direkt ein leeres Training. Das Satzmenü öffnet als Pull-down an der Satznummer. Unter „Pläne“ stehen „Rhythmus“ als Zeile und „Neuer Plan“ als letzte Zeile der Liste.
 
 #### Scenario: Cardio starten
 - **GIVEN** der Trainings-Tab mit verfügbarem Cardio
 - **WHEN** der Nutzer „+“ und dann „Cardio starten“ tippt
 - **THEN** öffnet sich das Sheet „Cardio starten“ direkt aus dem Pull-down
+
+### Requirement: Leiste des Trainings-Tabs
+
+Der Trainings-Tab SHALL in allen Segmenten dieselbe Leiste zeigen: rechts „+“, links den Textknopf „Bearbeiten“ bzw. „Fertig“ nur dort und nur dann, wo der Inhalt bearbeitbar ist (Tagebuch mit Einträgen, Pläne mit Plänen), immer an derselben Stelle. Die Planliste MUST kein eigenes „Bearbeiten“ neben ihrer Überschrift zeigen.
+
+#### Scenario: Gleiche Leiste in allen Segmenten
+- **GIVEN** ein Tagebucheintrag und ein Plan
+- **WHEN** der Nutzer zwischen Tagebuch, Pläne und Statistik wechselt
+- **THEN** steht „+“ immer am selben Ort, „Bearbeiten“ links in Tagebuch und Pläne an derselben Stelle und in Statistik nicht
+
+#### Scenario: Leeres Tagebuch
+- **GIVEN** das Tagebuch hat keine Einträge
+- **WHEN** der Nutzer es öffnet
+- **THEN** steht links kein „Bearbeiten“, und „+“ steht rechts
+
+### Requirement: Position beim Wiederöffnen
+
+Beim Wiederöffnen eines minimierten Trainings MUST der Trainingsscreen an der zuletzt gesehenen Position stehen. Klappt dabei eine Übung zu, die beim Verlassen offen stand, oder gibt es keine gemerkte Position, SHALL er bei einem Training mit erfassten Sätzen zur ersten unvollständigen Übung springen. Die Position gilt nur im Speicher und verfällt beim Beenden, Löschen oder Wechsel des Trainings.
+
+#### Scenario: Position beim Wiederöffnen
+- **GIVEN** der Nutzer hat bis zur dritten Übung gescrollt und das Training minimiert
+- **WHEN** er es über die kompakte Leiste wieder öffnet
+- **THEN** steht der Trainingsscreen wieder bei der dritten Übung
+
+#### Scenario: Erledigte Übung klappt beim Wiederöffnen zu
+- **GIVEN** der Nutzer hat den letzten Satz der Kniebeuge erfasst, Kniebeuge steht noch offen, und er minimiert das Training
+- **WHEN** er es über die kompakte Leiste wieder öffnet
+- **THEN** ist Kniebeuge zugeklappt und der Trainingsscreen steht bei der ersten unvollständigen Übung
+
+### Requirement: Alternativen beim Ersetzen
+
+Die Auswahl beim Ersetzen SHALL im Kopf „<Übung> ersetzen“ heißen, die Übung selbst nicht anbieten und oben „Alternativen“ zeigen: mit mindestens einem erfassten Satz trainierte Übungen mit denselben Hauptmuskeln, in der Rangfolge der Alternativen-Abfrage. Alle Zeilen zeigen beim Ersetzen „Hauptmuskel · Gerät“; bei Alternativen ist es ein gemeinsamer Hauptmuskel, ersatzweise ein anderer gemeinsamer Muskel. Ohne Muskelzuordnung, ohne passende Historie und beim Suchen entfällt der Abschnitt.
+
+#### Scenario: Alternativen beim Ersetzen
+- **GIVEN** Langhantel-Bankdrücken (Brust) im Training und Kurzhantel-Bankdrücken (Brust, Kurzhantel) mit erfassten Sätzen in der Historie
+- **WHEN** der Nutzer im Blockmenü „Ersetzen“ wählt
+- **THEN** heißt das Sheet „Langhantel-Bankdrücken ersetzen“, und unter „Alternativen“ steht Kurzhantel-Bankdrücken mit „Brust · Kurzhantel“
+- **AND** Langhantel-Bankdrücken fehlt in der Auswahl
+
+#### Scenario: Suchen beim Ersetzen
+- **GIVEN** die Auswahl beim Ersetzen zeigt „Alternativen“
+- **WHEN** der Nutzer etwas ins Suchfeld eingibt
+- **THEN** entfällt der Abschnitt „Alternativen“, und jede Trefferzeile zeigt „Hauptmuskel · Gerät“
+
+### Requirement: Erledigte Übungen zusammenklappen
+
+Im laufenden Training SHALL eine Übung, deren Sätze alle erfasst sind, zu einer Zeile mit Haken, Name, „n/n Sätze“ und den erfassten Werten in Kurzform zusammenklappen; ein Tipp klappt sie auf. Sie MUST NOT im Moment ihres letzten Hakens zuklappen, sondern erst, wenn danach in einer anderen Übung etwas geändert oder das Training wieder geöffnet wird; die bearbeitete Übung bleibt dabei an ihrer Stelle im Bild. Leere und beendete Trainings klappen nichts zu.
+
+#### Scenario: Letzter Satz klappt nicht sofort zu
+- **GIVEN** Kniebeuge mit zwei von drei erfassten Sätzen
+- **WHEN** der Nutzer Satz 3 erfasst
+- **THEN** bleibt Kniebeuge offen
+
+#### Scenario: Zuklappen nach Änderung in einer anderen Übung
+- **GIVEN** Kniebeuge ist mit 95 kg × 8, 7 und 8 vollständig erfasst und steht noch offen
+- **WHEN** der Nutzer danach in Bankdrücken einen Wert einträgt
+- **THEN** zeigt Kniebeuge die Zeile „Kniebeuge · 3/3 Sätze · 95 kg × 8, 7, 8“
+- **AND** Bankdrücken bleibt an derselben Bildschirmstelle
+
+#### Scenario: Zahlenleiste überspringt zugeklappte Übungen
+- **GIVEN** Kniebeuge ist zugeklappt und steht zwischen Bankdrücken und Rudern
+- **WHEN** der Nutzer im Wdh.-Feld des letzten Bankdrück-Satzes „weiter“ tippt
+- **THEN** wird das Kg-Feld des ersten Rudern-Satzes fokussiert, und Kniebeuge bleibt zugeklappt
+
+#### Scenario: Zugeklappte Übung aufklappen
+- **GIVEN** Kniebeuge ist zugeklappt
+- **WHEN** der Nutzer die Zeile antippt
+- **THEN** zeigt Kniebeuge wieder alle Sätze

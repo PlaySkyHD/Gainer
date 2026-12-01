@@ -90,6 +90,53 @@ Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ i
 - **WHEN** der Wechselcode in der Zwischenablage liegt
 - **THEN** erscheint oben kurz „Kopiert“
 
+### Requirement: Toolbar-Aktionen
+
+Seitenaktionen SHALL als runde oder pillenförmige Buttons auf einer eigenen Fläche oben links und rechts erscheinen (z. B. „Bearbeiten“, „+“, „…“). Die Abschlussaktion eines Formulars oder Sheets wie „Sichern“ MUST als gefüllte Akzent-Pille dargestellt werden. „Beenden“ im Kopf eines Krafttrainings MUST eine ruhige, tonale Kapsel sein, weil die gefüllte Fläche der Aktion des Moments gehört.
+
+#### Scenario: Primäraktion im Training
+- **GIVEN** ein aktives Training ist geöffnet
+- **WHEN** die obere Leiste angezeigt wird
+- **THEN** ist „Beenden“ eine tonale Kapsel ohne Akzentfüllung, und Minimieren, Timer und Menü sind runde Buttons
+
+#### Scenario: Sichern im Sheet
+- **GIVEN** das Check-in-Sheet mit gültigem Gewicht
+- **WHEN** der Nutzer den Kopf ansieht
+- **THEN** ist „Sichern“ rechts eine gefüllte Akzent-Pille
+
+### Requirement: Einheitlicher Screen-Aufbau
+
+Jeder Tab-Screen SHALL wie der Trainings-Tab aufgebaut sein: großer Titel ohne Untertitel, Seitenaktionen in der Toolbar, Inhalte in gruppierten Karten mit Überschrift und optionaler Fußnote. Gefüllte Akzent-Pillen im Inhalt MUST auf die Abschlussaktion eines Formulars oder Sheets und auf die eine Aktion des Moments beschränkt sein, etwa „Pause starten“ nach einem erfassten Satz oder „Check-in eintragen“, solange heute kein Check-in existiert.
+
+#### Scenario: Check-in eintragen
+- **GIVEN** der Check-in-Tab ist geöffnet und für heute gibt es schon einen Check-in
+- **WHEN** der Nutzer einen weiteren Check-in anlegen will
+- **THEN** findet er dafür einen „+“-Button oben rechts und keinen großen Akzent-Button im Inhalt
+
+#### Scenario: Kein Untertitel
+- **GIVEN** einer der Tabs Übersicht, Check-in, Essen oder Mehr
+- **WHEN** er angezeigt wird
+- **THEN** folgt auf den großen Titel direkt der Inhalt ohne erklärenden Untertitel
+
+#### Scenario: Aktion des Moments ohne heutigen Check-in
+- **GIVEN** für heute gibt es noch keinen Check-in
+- **WHEN** der Nutzer den Check-in-Tab öffnet
+- **THEN** steht in „Heute“ die gefüllte Kapsel „Check-in eintragen“, und „+“ bleibt oben rechts
+
+### Requirement: Bestätigungsdialoge
+
+Entscheidungen mit mehreren Ausgängen SHALL als zentrierter, gerundeter Dialog mit Titel, kurzem Inhalt (Erklärung oder Liste) und vertikal gestapelten, vollbreiten Aktionen erscheinen. Destruktive Bestätigungen MUST rot beschriftet sein und dürfen nicht die vorausgewählte Aktion sein.
+
+#### Scenario: Training löschen bestätigen
+- **GIVEN** der Nutzer wählt „Löschen“ für ein Training
+- **WHEN** der Bestätigungsdialog erscheint
+- **THEN** ist „Löschen“ rot beschriftet, „Abbrechen“ ist verfügbar und ein versehentliches Bestätigen per Return-Taste ist nicht möglich
+
+#### Scenario: Liste statt Erklärung
+- **GIVEN** beim Beenden eines Trainings fehlen in zwei Übungen Werte
+- **WHEN** der Fehlwerte-Dialog erscheint
+- **THEN** stehen unter dem Titel nur die offenen Sätze je Übung, ohne erklärenden Absatz
+
 ## ADDED Requirements
 
 ### Requirement: Dialoge mit Rollen
@@ -132,3 +179,41 @@ Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontras
 - **GIVEN** „Kontrast erhöhen“ ist in den iOS-Einstellungen an
 - **WHEN** der Nutzer die App öffnet
 - **THEN** sind Sekundärtext, Trennlinien und Platzhalter deutlich kräftiger als ohne die Einstellung
+
+### Requirement: Einheitliches Zeitformat
+
+Uhr-Dauern in Training und Cardio (Pause, Trainingszeit, Schnellwahl, Vorgaben, Phasendauer, Cardio-Dauer, Countdown) SHALL als „m:ss“ ohne führende Null erscheinen („3:00“, „0:45“), ab einer Stunde als „h:mm:ss“ („1:02:03“). Eine Einheit MUST nur dort stehen, wo die Zahl sonst mehrdeutig wäre, etwa im Fließtext („18:20 min“, „1:02:40 h“), nicht hinter beschrifteten Uhren wie „Dauer 0:00“. Gerundete Dauern in Listen und Statistik bleiben bei Minuten bzw. Stunden („30 min“, „1:42 h“).
+
+#### Scenario: Cardio-Dauer ohne Einheit
+- **GIVEN** eine laufende Cardio-Einheit seit 90 s
+- **WHEN** der Nutzer die Live-Ansicht ansieht
+- **THEN** steht unter „Dauer“ „1:30“ ohne „min“
+
+#### Scenario: Pausen-Schnellwahl
+- **GIVEN** die Standard-Shortcuts des Pausentimers
+- **WHEN** der Nutzer die große Timeransicht öffnet
+- **THEN** zeigt die Schnellwahl „1:00“, „2:00“ und „3:00“
+
+#### Scenario: Trainingszeit kurz nach dem Start
+- **GIVEN** ein Training läuft seit einer Sekunde
+- **WHEN** die Übersicht die Karte für heute zeigt
+- **THEN** steht dort „Trainingszeit 0:01“, nicht „00:01“
+
+#### Scenario: Cardio über eine Stunde im Kalendertag
+- **GIVEN** eine Cardio-Einheit von 65 Minuten
+- **WHEN** der Nutzer den Tag in der Übersicht öffnet
+- **THEN** beginnt ihre Zeile mit „1:05:00 h“
+
+### Requirement: Vorgaben einer Dauerwahl
+
+Die Vorgaben einer Dauerwahl, etwa für einen neuen Pausen-Shortcut oder die Dauer einer Cardio-Phase, SHALL in gleich breiten Spalten zu je drei stehen, auch bei Textgröße 2.
+
+#### Scenario: Neuer Pausen-Shortcut
+- **GIVEN** „Neuer Timer“ ist offen
+- **WHEN** der Nutzer die Vorgaben ansieht
+- **THEN** stehen 0:30, 1:00 und 1:30 sowie 2:00, 3:00 und 5:00 in zwei Reihen zu je drei gleich breiten Feldern, auch bei Textgröße 2
+
+#### Scenario: Dauer einer Cardio-Phase
+- **GIVEN** der Editor einer Vorlagenphase ist offen
+- **WHEN** der Nutzer die Vorgaben der Dauer ansieht
+- **THEN** stehen 1:00, 2:00 und 3:00 sowie 4:00, 5:00 und 10:00 in zwei Reihen zu je drei gleich breiten Feldern

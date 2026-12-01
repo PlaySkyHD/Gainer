@@ -90,7 +90,7 @@ Die Gewichtskarte SHALL unter dem letzten Gewicht das Alter des Eintrags in Kale
 
 ### Requirement: Ziel und Zeitraum im Gewichtsverlauf
 
-Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitraum vom ersten bis zum letzten Messtag nennen. Liegt das Zielgewicht im gezeigten Wertebereich, SHALL eine gestrichelte Ziellinie erscheinen; sonst zeigt „Ziel … ↓“ bzw. „↑“ die Richtung. VoiceOver MUST das Ziel mitnennen.
+Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitraum vom ersten bis zum letzten Messtag nennen. Liegt das Zielgewicht im Wertebereich der Messungen oder höchstens die halbe Spanne (mindestens 1 kg) davon entfernt, SHALL die Skala es einschließen und eine gestrichelte Ziellinie mit „Ziel 82 kg“ zeigen; sonst zeigt „Ziel … ↓“ bzw. „↑“ darunter die Richtung. Im Check-in-Tab gilt das lokal gesicherte Ziel. VoiceOver MUST das Ziel mitnennen. Es gibt keine Prognose.
 
 #### Scenario: Ziel außerhalb des Bereichs
 - **GIVEN** Messungen zwischen 82,4 und 84,6 kg und ein Ziel von 78 kg
@@ -101,3 +101,28 @@ Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitra
 - **GIVEN** Messungen zwischen 81 und 84 kg und ein Ziel von 82 kg
 - **WHEN** die Gewichtskarte erscheint
 - **THEN** zeigt die Grafik eine gestrichelte Linie bei 82 kg
+
+#### Scenario: Ziel knapp unter den Messungen
+- **GIVEN** Messungen zwischen 81,5 und 82 kg (halbe Spanne 0,25 kg, also gilt 1 kg) und ein Ziel von 81 kg
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** reicht die Skala bis 81 kg, am unteren Rand steht eine gestrichelte Linie mit „Ziel 81 kg“, und es gibt keinen Pfeil
+
+#### Scenario: Ziel knapp zu weit entfernt
+- **GIVEN** Messungen zwischen 81,5 und 82 kg und ein Ziel von 80,4 kg, 1,1 kg unter dem tiefsten Wert
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** steht unter der Grafik „Ziel 80,4 kg ↓“, und es gibt keine Ziellinie
+
+#### Scenario: Halbe Spanne über 1 kg
+- **GIVEN** Messungen zwischen 82,4 und 84,9 kg (halbe Spanne 1,25 kg) und ein Ziel von 82 kg
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** zeigt die Grafik die gestrichelte Ziellinie mit „Ziel 82 kg“
+
+#### Scenario: Ziel weit unter einer breiten Spanne
+- **GIVEN** Messungen zwischen 82,4 und 84,9 kg und ein Ziel von 78 kg
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** steht unter der Grafik „Ziel 78 kg ↓“, und es gibt keine Ziellinie
+
+#### Scenario: Neues Ziel im Check-in-Tab
+- **GIVEN** der Nutzer hat gerade ein Ziel von 80 kg lokal gesichert, und die Übersicht kennt es noch nicht
+- **WHEN** er im Check-in-Tab den Gewichtsverlauf ansieht
+- **THEN** richtet sich Ziellinie bzw. Richtungshinweis nach 80 kg

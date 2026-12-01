@@ -16,22 +16,36 @@ Während eines aktiven Trainings SHALL eine kompakte Leiste die Pause zeigen, so
 
 ### Requirement: Kompakte und große Timeransicht
 
-Die kompakte Timerleiste SHALL am unteren Rand mit Griff, Start/Stopp-Button links, Countdown mit Beschriftung „Pause“ mittig, solange die Pause läuft oder angehalten ist „+15 s“, und rechts „Pause beenden“ (X) liegen; der Stopp-Zustand ist orange. Hochziehen oder Antippen der Leiste sowie der Timer-Knopf im Kopf des Trainings öffnen die große Ansicht. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; „Pause beenden“ beendet sie ausdrücklich. Die große Ansicht zeigt Griff, Ring-Fortschritt, großem Countdown, „−15s“, rundem Start/Stopp-Button, „+15s“ und einer Reihe runder Shortcut-Buttons mit „+“ zum Anlegen.
+Die kompakte Timerleiste SHALL am unteren Rand liegen: links ein runder Knopf zum Anhalten und Fortsetzen (laufend orange ⏸, VoiceOver „Anhalten“; angehalten ▶, „Fortsetzen“), mittig der Countdown mit „Pause“ bzw. „Angehalten“, solange die Pause läuft oder angehalten ist „+15 s“, und rechts ✕ („Pause beenden“). Ein Stopp-Symbol MUST entfallen. Hochziehen oder Antippen der Leiste sowie der Timer-Knopf im Kopf des Trainings öffnen die große Ansicht.
 
 #### Scenario: Große Ansicht öffnen
-- **GIVEN** keine Pause läuft und der Timer steht auf 03:00
+- **GIVEN** keine Pause läuft und der Timer steht auf 3:00
 - **WHEN** der Nutzer im Kopf des Trainings „Timer“ tippt
-- **THEN** erscheint die große Ansicht mit vollem Ring, 03:00, türkisem Start-Button sowie Shortcuts 01:00, 02:00, 03:00 und „+“
+- **THEN** erscheint die große Ansicht mit vollem Ring, 3:00, dem Knopf ▶ in Akzentfarbe sowie der Schnellwahl 1:00, 2:00, 3:00 und „+“
 
 #### Scenario: Laufender Timer
 - **GIVEN** die große Ansicht mit laufendem Timer
 - **WHEN** Zeit vergeht
-- **THEN** nimmt der Ring proportional ab und der zentrale Button ist orange mit Stopp-Symbol
+- **THEN** nimmt der Ring proportional ab und der zentrale Knopf ist orange mit dem Pause-Symbol ⏸
 
 #### Scenario: Große Ansicht nach unten wischen
 - **GIVEN** die große Ansicht mit laufendem Timer
 - **WHEN** der Nutzer sie nach unten wischt
 - **THEN** schließt sie sich zur kompakten Leiste und der Timer läuft weiter
+
+#### Scenario: Pause anhalten
+- **GIVEN** die große Ansicht mit laufendem Timer
+- **WHEN** der Nutzer den zentralen Knopf ⏸ tippt
+- **THEN** steht der Timer, der Knopf zeigt ▶, und die Leiste zeigt ▶ und „Angehalten“
+
+### Requirement: Stop pausiert, Start setzt fort
+
+Anhalten (⏸) MUST einen laufenden Timer mit erhaltener Restzeit anhalten; Fortsetzen (▶) setzt ihn mit dieser Restzeit fort. Die Trainingszeit läuft dabei unverändert weiter.
+
+#### Scenario: Pausieren und fortsetzen
+- **GIVEN** ein laufender Timer mit 1:10 Restzeit
+- **WHEN** der Nutzer „Anhalten“ tippt, 30 Sekunden wartet und dann „Fortsetzen“ tippt
+- **THEN** läuft der Timer mit 1:10 weiter und die Trainingszeit ist um die 30 Sekunden gewachsen
 
 ### Requirement: Shortcuts verwalten
 
@@ -77,7 +91,7 @@ Beim Ablauf SHALL die App eine lokale Benachrichtigung „Pause vorbei“ mit To
 
 #### Scenario: Benachrichtigung entfällt nach Stop oder Schließen
 - **GIVEN** ein laufender Timer mit geplanter Benachrichtigung
-- **WHEN** der Nutzer Stop oder „Pause beenden“ tippt, das Training beendet oder löscht oder das Konto wechselt
+- **WHEN** der Nutzer „Anhalten“ (⏸) oder „Pause beenden“ tippt, das Training beendet oder löscht oder das Konto wechselt
 - **THEN** wird die geplante Benachrichtigung entfernt und erscheint später nicht
 
 #### Scenario: Rückkehr zur Trainingszeit
@@ -98,3 +112,38 @@ In der großen Ansicht MUST „−15 s“ und „+15 s“ nach Ablauf deaktivier
 - **GIVEN** die Pause ist abgelaufen und die große Ansicht offen
 - **WHEN** der Nutzer „+15 s“ betrachtet
 - **THEN** ist der Button ausgegraut und für VoiceOver deaktiviert
+
+## ADDED Requirements
+
+### Requirement: Pause starten als Hauptaktion
+
+Sobald seit Trainingsbeginn bzw. seit Beginn der letzten Pause ein Satz erfasst ist, SHALL „Pause starten · M:SS“ als gefüllte Kapsel die Hauptaktion des Trainingsscreens sein und auch bei offener Zahlentastatur über der Zahlenleiste stehen; sonst ist sie ruhig (tonal). Der Zustand MUST nach Minimieren und Wiederöffnen erhalten bleiben. „Timer automatisch starten“ bleibt standardmäßig aus.
+
+#### Scenario: Satz per Tastatur erfasst
+- **GIVEN** „Timer automatisch starten“ ist aus und keine Pause läuft
+- **WHEN** der Nutzer einen Satz per Tastatur vollständig einträgt
+- **THEN** erscheint über der Zahlenleiste gefüllt „Pause starten · 3:00“, und ein Tipp darauf startet die Pause mit 3:00
+
+#### Scenario: Gefüllt nach Minimieren
+- **GIVEN** „Pause starten · 3:00“ ist nach einem erfassten Satz gefüllt
+- **WHEN** der Nutzer das Training minimiert und wieder öffnet
+- **THEN** ist „Pause starten · 3:00“ weiter gefüllt
+
+#### Scenario: Ruhig ohne neuen Satz
+- **GIVEN** eine Pause wurde beendet und seitdem ist kein Satz erfasst
+- **WHEN** der Nutzer den Trainingsscreen ansieht
+- **THEN** steht „Pause starten“ als ruhige, tonale Kapsel da
+
+### Requirement: Aufbau der großen Timeransicht
+
+Die große Timeransicht SHALL Griff, Ring-Fortschritt, großen Countdown, runde Knöpfe „−15 s“ und „+15 s“, den Knopf zum Anhalten und Fortsetzen (⏸/▶) und darunter die Schnellwahl mit „+“ zum Anlegen zeigen. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; „Pause beenden“ beendet sie ausdrücklich.
+
+#### Scenario: Angehaltene Pause minimieren
+- **GIVEN** eine angehaltene Pause mit 1:20 Restzeit und offener großer Ansicht
+- **WHEN** der Nutzer den Pfeil nach unten tippt
+- **THEN** schließt die große Ansicht, und die Leiste zeigt ▶, „Angehalten“ und 1:20
+
+#### Scenario: Pause in der großen Ansicht beenden
+- **GIVEN** eine laufende Pause und die große Ansicht ist offen
+- **WHEN** der Nutzer „Pause beenden“ tippt
+- **THEN** ist die Pause beendet, und die Leiste zeigt keinen Countdown mehr

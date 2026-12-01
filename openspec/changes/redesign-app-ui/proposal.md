@@ -22,15 +22,16 @@ Die App wirkte wie aus iOS-Bausteinen zusammengesetzt, aber nicht nativ: Sheets 
 
 ### Modified Capabilities
 
-- `app-design`: Flächen und Rundungen, Sheets und Kontextmenüs, Sheets mit Griff, Datumsauswahl, Kopieren mit Bestätigung.
-- `body-tracking`: schlanker Check-in mit Autofokus, letztem Wert und Ausreißer-Rückfrage, Schlaf, Zieldatum, Gewicht in der Kontoeinheit, Körperziel-Editor, Startgewicht aus dem Check-in.
-- `meal-tracking`: Menge in Stück, Übernehmen, Trefferliste, Online-Suche, Mehrere hinzufügen, gegliederte Startseite, direkte Aktionen, Mengenschritt, wie zuletzt, Tageszeit, Barcode, nach Pause wieder heute.
+- `app-design`: Flächen und Rundungen, Sheets und Kontextmenüs, Sheets mit Griff, Datumsauswahl, Kopieren mit Bestätigung, einheitliches Zeitformat „m:ss“, Vorgaben einer Dauerwahl in drei Spalten.
+- `body-tracking`: schlanker Check-in mit Autofokus, letztem Wert und Ausreißer-Rückfrage mit Kommavorschlag, Schlaf, Zieldatum, Gewicht in der Kontoeinheit, Körperziel-Editor mit Halten und Richtungshinweis, Startgewicht aus dem Check-in, „Check-in eintragen“ als Hauptaktion.
+- `cardio`: Aufwärmzeit mit Minus und Plus.
+- `meal-tracking`: Menge in Stück, Übernehmen, Trefferliste, Online-Suche, Mehrere hinzufügen, gegliederte Startseite, Online-Wege, direkte Aktionen, Mengenschritt, wie zuletzt, Tageszeit, Barcode, nach Pause wieder heute, Zuletzt verwendet mit „+“.
 - `ios-app`: Widget und Kurzbefehl „Check-in öffnen“ öffnen das Formular von heute.
 - `offline-sync`: abgesicherte Geräteübergabe mit Wechselcode.
 - `overview`: Tageswechsel mit Rückkehr zu heute, Tagesmarkierungen, Ernährungskarte, farbige Makros, Gewichtskarte mit „Check-in eintragen“, Ziel im Gewichtsverlauf.
-- `rest-timer`: kompakte Leiste, kompakte und große Ansicht, Shortcuts, Schließen, Ablauf, Anpassen.
-- `training-schedule`: Heutiges Training mit „Fortsetzen“, im Tagebuch und mit „…“.
-- `training-session`: Vorwerte, Kopf, Metadaten, Übungskarte, Satzzeile, Übungsauswahl, Satzstatus, Trefferflächen, Plan-Ansichten, Minimieren, Fehlwerte-Dialog, Ersetzen, Zahleneingabe, Trainingsmenü, Neues Training.
+- `rest-timer`: kompakte Leiste, kompakte und große Ansicht mit Anhalten und Fortsetzen, Shortcuts, Schließen, Ablauf, Anpassen, „Pause starten“ als Hauptaktion.
+- `training-schedule`: Heutiges Training mit „Fortsetzen“, im Tagebuch und mit „…“ als Pull-down.
+- `training-session`: Vorwerte, Kopf, Metadaten, Übungskarte, Satzzeile, Übungsauswahl, Satzstatus, Trefferflächen, Plan-Ansichten, Minimieren mit nächstem Satz, Fehlwerte-Dialog, Ersetzen, Zahleneingabe, Trainingsmenü, Neues Training, Leiste des Trainings-Tabs, erledigte Übungen zusammenklappen.
 
 ## Impact
 
