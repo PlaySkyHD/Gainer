@@ -262,7 +262,7 @@ class SetRow extends StatelessWidget {
               // Sätze zeigen ihre Felder als graue Eingabeboxen.
               color: recorded
                   ? colors.accent.withValues(alpha: 0.12)
-                  : const Color(0x00000000),
+                  : CupertinoColors.transparent,
               borderRadius: BorderRadius.circular(_fieldRadius + 2),
             ),
             child: row,
@@ -645,13 +645,13 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
     final outlined = error || _focused;
     return BoxDecoration(
       color: widget.recorded && !outlined
-          ? const Color(0x00000000)
+          ? CupertinoColors.transparent
           : colors.elevatedSurface,
       borderRadius: BorderRadius.circular(_fieldRadius),
       border: Border.all(
         color: outlined
             ? (error ? colors.destructive : colors.accent)
-            : const Color(0x00000000),
+            : CupertinoColors.transparent,
         width: 1.5,
       ),
     );

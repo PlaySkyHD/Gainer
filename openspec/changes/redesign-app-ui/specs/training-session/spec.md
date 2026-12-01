@@ -1,0 +1,126 @@
+## MODIFIED Requirements
+
+### Requirement: Vorwerte als Platzhalter
+
+Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwertquelle als Platzhalter zeigen: lesbar in normaler Schrift und Sekundärfarbe, eingetragene Werte halbfett in Primärfarbe, sodass der Unterschied nicht nur an der Farbe hängt. Platzhalter MUST NOT gespeichert werden, solange der Nutzer sie nicht einträgt oder beim Beenden übernimmt.
+
+#### Scenario: Platzhalter anzeigen
+- **GIVEN** das letzte Training mit Bankdrücken enthielt 100 kg × 8 und 100 kg × 7
+- **WHEN** ein neues Training mit zwei leeren Bankdrück-Sätzen geöffnet wird
+- **THEN** zeigen die Sätze als Platzhalter 100 × 8 und 100 × 7, ihre gespeicherten Werte bleiben leer
+
+#### Scenario: Platzhalter per Tipp übernehmen
+- **GIVEN** ein Satz zeigt den Platzhalter 100 × 8
+- **WHEN** der Nutzer auf den Statuskreis rechts in der Zeile tippt
+- **THEN** werden 100 kg und 8 Wiederholungen als eigene Werte gespeichert
+
+#### Scenario: Keine Vorwerte vorhanden
+- **GIVEN** es gibt kein früheres Training mit dieser Übung
+- **WHEN** ein Satz angezeigt wird
+- **THEN** bleiben die Felder leer und der Statuskreis ist nicht tippbar
+
+### Requirement: Kopf des Trainingsscreens
+
+Ein aktives Training SHALL oben links einen Minimieren-Button, mittig Titel und Laufzeit und rechts Timer, Menü und die kompakte Akzent-Kapsel „Beenden“ zeigen; ein Tipp auf den Titel ändert ihn. Der Timer-Button ist deaktiviert, wenn es keinen Pausentimer gibt. Ein historisches Training zeigt statt Minimieren und „Beenden“ links einen runden Akzent-Haken zum Schließen, mittig Titel und Datum und rechts das Menü.
+
+#### Scenario: Historisches Training öffnen
+- **GIVEN** ein abgeschlossenes Training vom 15. Oktober
+- **WHEN** der Nutzer es im Tagebuch öffnet
+- **THEN** zeigt der Kopf einen runden türkisen Haken, den Titel mit „15. Okt.“ und das Menü, aber keine „Beenden“-Kapsel
+
+### Requirement: Metadatenkarte
+
+Oberhalb der Übungen SHALL eine Karte mit den Zeilen „Startzeit“, bei beendeten Trainings „Endzeit“, und „Notizen“ mit Pfeil stehen; der Titel steht im Kopf. Antippen einer Zeit öffnet ein Sheet mit den Zeilen „Datum“ und „Uhrzeit“, deren Kalender bzw. Uhrzeit unter der Zeile aufklappt; „Fertig“ übernimmt.
+
+#### Scenario: Startzeit ändern
+- **GIVEN** die Metadatenkarte eines Trainings
+- **WHEN** der Nutzer „Startzeit“ antippt, unter „Uhrzeit“ eine neue Zeit wählt und „Fertig“ tippt
+- **THEN** zeigt die Zeile den neuen Wert und die Trainingsdauer im Tagebuch passt sich an
+
+### Requirement: Übungskarte
+
+Jeder Übungsblock SHALL eine Karte sein mit Übungsname (fett), darunter der Übungsnotiz in kleinem Sekundärtext, rechts einem „…“-Menü, einer Spaltenüberschrift, den Satzzeilen und einer Fußzeile mit „+ Satz hinzufügen“. Verlauf, Graph und Rekorde stehen im „…“-Menü der Übung. Supersets werden als zusammenhängende Karte mit Buchstabenkennung A/B dargestellt.
+
+#### Scenario: Fußzeilenaktionen
+- **GIVEN** eine Übungskarte „Beinbeuger“
+- **WHEN** der Nutzer ihr „…“-Menü öffnet und „Rekorde“ wählt
+- **THEN** öffnen sich die persönlichen Rekorde von „Beinbeuger“ in einem Sheet
+
+### Requirement: Satzzeile
+
+Über den Sätzen einer Übung SHALL einmal eine Spaltenüberschrift „Satz“, „Kg“, „Wdh.“ (und „RIR“, falls eingeschaltet) stehen. Eine Satzzeile SHALL links das Satzlabel im Kreis (Nummer, W oder D), dann die Eingabefelder als graue Felder und rechts einen Statuskreis zeigen. Ein Tipp auf das Satzlabel öffnet das Satzmenü (Satzart, Notiz, Duplizieren, Verschieben, Entfernen). Eine Satznotiz steht nur, wenn es eine gibt, als Zeile darunter. Spalten richten sich nach dem Übungstyp. Platzhalter-Vorwerte sind klar von eingetragenen Werten unterschieden.
+
+#### Scenario: Zeile mit Vorwert und Eintrag
+- **GIVEN** Satz 1 ist mit 20 kg × 6 eingetragen, Satz 2 zeigt den Vorwert 15 × 7
+- **WHEN** die Übungskarte angezeigt wird
+- **THEN** erscheinen 20 und 6 halbfett in Primärtext, 15 und 7 normal in Sekundärtext, und die Labels Kg und Wdh. stehen nur einmal über den Sätzen
+
+#### Scenario: Reines Körpergewicht
+- **GIVEN** eine Übung vom Typ reines Körpergewicht
+- **WHEN** ihre Satzzeile angezeigt wird
+- **THEN** fehlt die Spalte „Kg“ und „Wdh.“ rückt nach links
+
+### Requirement: Übungsauswahl
+
+Die Übungsauswahl SHALL als Sheet mit dem Standard-Kopf (Schließen links, Titel mittig, „+“ für eine neue Übung rechts), einem Suchfeld und einer Liste der Körperregionen mit Pfeilen erscheinen; „Ohne Muskelzuordnung“ steht nur da, wenn es solche Übungen gibt. Unten steht ein Umschalter „Normal | Supersatz“; im Supersatz-Modus sind mehrere Übungen markierbar.
+
+#### Scenario: Supersatz wählen
+- **GIVEN** die Übungsauswahl im Modus „Supersatz“
+- **WHEN** der Nutzer in den Regionen „Arme“ und „Brust“ je eine Übung markiert und bestätigt
+- **THEN** werden beide Übungen als Superset hinzugefügt
+
+### Requirement: Satzlabel übernimmt Vorwerte
+
+Der Statuskreis rechts in der Satzzeile SHALL eine Trefferfläche von mindestens 44 × 44 pt haben und nur dann tippbar sein, wenn ein Vorwert mindestens ein leeres Feld des Satzes füllen würde; sonst ist er für VoiceOver nur Anzeige. Die Übernahme SHALL mit leichter Haptik und Ansage bestätigt werden.
+
+#### Scenario: Kein Vorwert vorhanden
+- **GIVEN** Satz 1 hat keinen Vorwert
+- **WHEN** VoiceOver den Statuskreis erreicht
+- **THEN** liest es „Satz 1“ ohne Button-Eigenschaft, und ein Tipp ändert nichts
+
+### Requirement: Vollständiger Satz wird bestätigt
+
+Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben, „Übung: Satz N erfasst“ ansagen, die Zeile getönt hinterlegen und den Statuskreis als gefüllten Haken in Akzentfarbe zeigen.
+
+#### Scenario: Satz wird vollständig
+- **GIVEN** Satz 1 von Bankdrücken hat 80 kg und keine Wiederholungen
+- **WHEN** der Nutzer 8 Wiederholungen einträgt
+- **THEN** gibt die App leichte Haptik, sagt „Bankdrücken: Satz 1 erfasst“ an, tönt die Zeile und zeigt den Haken von Satz 1
+
+### Requirement: Trefferflächen der Übungskarte
+
+Satzlabel, Statuskreis, Satzfelder und „Satz hinzufügen“ der Übungskarte SHALL mindestens 44 pt groß sein. Bei Textgröße 1,3 und 2 MUST die Satzzeile ohne Überlauf bleiben; Felder und Satzkreis wachsen mit der Schrift.
+
+#### Scenario: Große Schrift
+- **GIVEN** Textgröße 2
+- **WHEN** ein Training mit Satzzeilen angezeigt wird
+- **THEN** läuft keine Satzzeile über, und das Satzlabel ist mindestens 44 pt groß
+
+### Requirement: Plan- und Wiederholen-Ansichten
+
+Der Planeditor SHALL einen großen Titel, darunter einen ruhigen Knopf „Training beginnen“, eine Karte mit Name und Notizen, die Wahl „Gewichte übernehmen aus“ mit den Haken-Zeilen „Letztem Training der Übung“ und „Letztem Training mit diesem Plan“ sowie je eine Karte pro Eintrag mit Satzanzahl und „+ Übung hinzufügen“ zeigen. „Training wiederholen“ ist ein Sheet mit „Training beginnen“ und den Vorwertquellen „Aktuellste“, „Wiederholtes Training“ sowie, nur bei einem Training aus einem Plan, „Trainingsplan“, mit Haken an der gewählten.
+
+#### Scenario: Vorwertquelle beim Wiederholen
+- **GIVEN** das Sheet „Training wiederholen“ für ein Training vom 9. Oktober
+- **WHEN** der Nutzer „Wiederholtes Training“ wählt und „Training beginnen“ tippt
+- **THEN** startet ein neues Training, dessen Platzhalter die Werte vom 9. Oktober zeigen
+
+## ADDED Requirements
+
+### Requirement: Trainingsmenü mit Zustand
+
+Das Menü „…“ eines Trainings SHALL ein Sheet mit dem Trainingstitel sein: zuerst Aktionen („Als Trainingsplan speichern“, „Übungen neu anordnen“, „Titel ändern“), dann unter „Anzeige“ Einstellungen mit sichtbarem Zustand – Schalter „RIR anzeigen“ und „Details in Live-Aktivität“, „Aufwärmhinweis“ und „Gewichtseinheit“ mit ihrem Wert – und am Ende „Training löschen“ als rote Zeile mit Bestätigung. Schalter wirken sofort, das Sheet bleibt offen.
+
+#### Scenario: RIR einschalten
+- **GIVEN** ein aktives Training ohne RIR-Spalte
+- **WHEN** der Nutzer im Menü „RIR anzeigen“ einschaltet
+- **THEN** zeigt die Übungskarte die Spalte „RIR“ und das Menü bleibt offen
+
+### Requirement: Neues Training aus dem Trainings-Tab
+
+Oben rechts im Trainings-Tab SHALL „+“ (VoiceOver „Training hinzufügen“) ein Sheet „Neues Training“ mit „Leeres Training starten“ und „Cardio starten“ öffnen; ohne Cardio startet „+“ direkt ein leeres Training. „Bearbeiten“ links ist ein Textknopf. Unter „Pläne“ stehen „Rhythmus“ als Zeile, „Bearbeiten“ neben der Überschrift und „Neuer Plan“ als letzte Zeile der Liste.
+
+#### Scenario: Cardio starten
+- **GIVEN** der Trainings-Tab mit verfügbarem Cardio
+- **WHEN** der Nutzer „+“ und dann „Cardio starten“ tippt
+- **THEN** öffnet sich das Sheet „Cardio starten“
