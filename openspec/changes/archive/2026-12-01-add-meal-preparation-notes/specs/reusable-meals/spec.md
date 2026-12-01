@@ -2,7 +2,7 @@
 
 ### Requirement: Nutzergebundene Gerichte verwalten
 
-Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, optionaler mehrzeiliger Zubereitung (höchstens 4.000 Zeichen), positiver Standardportion und mindestens einer geordneten Komponente verwalten. Jede Komponente MUST Name, positive Menge, Kilokalorien und optionale nichtnegative Makros als Snapshot besitzen. Nutzer SHALL eigene Gerichte anlegen, bearbeiten und archivieren können. Archivierte Gerichte DÜRFEN nicht mehr angeboten werden, bleiben aber in bereits erzeugten Einträgen ohne Rückwirkung auflösbar.
+Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, optionaler mehrzeiliger Zubereitung (höchstens 4.000 Zeichen), positiver Standardportion und mindestens einer geordneten Komponente verwalten. Jede Komponente MUST Name, positive Menge, Kilokalorien und optionale Makros als Snapshot besitzen. Nutzer SHALL eigene Gerichte anlegen, bearbeiten und archivieren können. Archivierte Gerichte DÜRFEN nicht mehr angeboten werden, bleiben aber in erzeugten Einträgen auflösbar.
 
 #### Scenario: Gericht aus vorhandenen Lebensmitteln erstellen
 
@@ -38,7 +38,7 @@ Die App MUST Gerichte mit stabiler ID, Name, optionaler Beschreibung, optionaler
 
 ### Requirement: Gericht als atomare Deep Copy hinzufügen
 
-Beim Hinzufügen eines Gerichts MUST der Nutzer Zieltag, eine der vier Mahlzeiten und einen positiven Portionsfaktor wählen können. Die Anwendung MUST jede Gerichtskomponente deterministisch skalieren und mit neuer stabiler ID als selbständigen Snapshot des Ernährungseintrags in die gewählte Mahlzeit kopieren. Die Zubereitung des Gerichts DARF NICHT in Einträge kopiert werden; das Sheet zeigt sie nur an. Es DARF keine Live-Referenz vom Ernährungstag zum Gericht entstehen; die gesamte Übernahme MUST lokal atomar mit der Outbox-Mutation des Ernährungstags gespeichert werden.
+Beim Hinzufügen eines Gerichts MUST der Nutzer Zieltag, Mahlzeit und positiven Portionsfaktor wählen können. Jede Komponente MUST skaliert und mit neuer ID als selbständiger Snapshot in die Mahlzeit kopiert werden, ohne Zubereitung und ohne Live-Referenz. Die Übernahme MUST lokal atomar mit der Outbox-Mutation des Tages gespeichert werden.
 
 #### Scenario: Gericht mit halber Portion hinzufügen
 
