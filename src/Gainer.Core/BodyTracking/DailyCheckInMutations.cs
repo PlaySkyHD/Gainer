@@ -11,7 +11,9 @@ public sealed record DailyCheckInValues(
     int? Steps = null,
     int? SleepMinutes = null,
     int? RestingHeartRateBpm = null,
-    int? RestingHrvMs = null);
+    int? RestingHrvMs = null,
+    decimal? BodyFatPercent = null,
+    decimal? LeanBodyMassKg = null);
 
 public sealed record CreateDailyCheckInMutation : ITypedMutation
 {

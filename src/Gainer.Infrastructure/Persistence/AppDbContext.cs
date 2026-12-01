@@ -773,10 +773,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint("CK_daily_check_ins_steps", "\"Steps\" IS NULL OR \"Steps\" >= 0");
                 table.HasCheckConstraint("CK_daily_check_ins_resting_hr", "\"RestingHeartRateBpm\" IS NULL OR (\"RestingHeartRateBpm\" >= 25 AND \"RestingHeartRateBpm\" <= 150)");
                 table.HasCheckConstraint("CK_daily_check_ins_resting_hrv", "\"RestingHrvMs\" IS NULL OR (\"RestingHrvMs\" >= 1 AND \"RestingHrvMs\" <= 300)");
+                table.HasCheckConstraint("CK_daily_check_ins_body_fat", "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" >= 2 AND \"BodyFatPercent\" <= 70)");
+                table.HasCheckConstraint("CK_daily_check_ins_lean_body_mass", "\"LeanBodyMassKg\" IS NULL OR \"LeanBodyMassKg\" > 0");
                 table.HasCheckConstraint("CK_daily_check_ins_sleep", "\"SleepMinutes\" IS NULL OR (\"SleepMinutes\" >= 0 AND \"SleepMinutes\" <= 1440)");
             });
             checkIn.HasKey(item => item.Id);
             checkIn.Property(item => item.WeightKg).HasPrecision(6, 2);
+            checkIn.Property(item => item.BodyFatPercent).HasPrecision(5, 2);
+            checkIn.Property(item => item.LeanBodyMassKg).HasPrecision(6, 2);
             checkIn.Property(item => item.CaloriesKcal).HasPrecision(8, 2);
             checkIn.Property(item => item.ProteinGrams).HasPrecision(7, 2);
             checkIn.Property(item => item.CarbohydrateGrams).HasPrecision(7, 2);

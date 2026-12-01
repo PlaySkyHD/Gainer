@@ -36,7 +36,7 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 #### Scenario: Check-ins eines Monats
 - **GIVEN** Nutzer A hat am 19. November gewogen, Nutzer B am 20. November
 - **WHEN** die verbundene App von Nutzer A `list_check_ins` für November aufruft
-- **THEN** enthält die Antwort nur den Check-in vom 19. November mit Gewicht und HRV
+- **THEN** enthält die Antwort nur den Check-in vom 19. November mit Gewicht, HRV, Körperfett und fettfreier Masse (nicht Muskelmasse)
 
 #### Scenario: Zu großer Bereich
 - **WHEN** `get_nutrition_days` mehr als 31 Tage abfragt
@@ -321,6 +321,12 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 - **GIVEN** ein geplantes Ziel gilt für den Server schon als begonnen (Beginn spätestens morgen in UTC)
 - **WHEN** die verbundene App ein früher beginnendes Ziel setzen will
 - **THEN** nennt das Tool ohne Rückfrage dieses Ziel und ändert nichts
+
+#### Scenario: Körperzusammensetzung per save_check_in
+- **GIVEN** Nutzer A hat einen Check-in mit 80 kg, 15 % Körperfett und 68 kg fettfreier Masse
+- **WHEN** die verbundene App `save_check_in` für diesen Tag nur mit `restingHeartRateBpm` aufruft
+- **THEN** bleiben Körperfett und fettfreie Masse unverändert
+- **AND** mit `bodyFatPercent` 1,9 oder `leanBodyMassKg` ab dem Gewicht meldet das Tool einen Fehler am Feld
 
 ### Requirement: Schreiben nur mit aktueller App
 

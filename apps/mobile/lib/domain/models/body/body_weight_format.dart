@@ -17,3 +17,41 @@ String formatBodyWeightTrend(double kgPerWeek, WeightUnit unit) {
 /// Eingabeeinheit des Check-ins zur Kontoeinheit.
 BodyWeightUnit bodyWeightUnitOf(WeightUnit unit) =>
     unit == WeightUnit.kg ? BodyWeightUnit.kilograms : BodyWeightUnit.pounds;
+
+/// Körperfett in Prozent, z. B. „15,2 %“.
+String formatBodyFatPercent(double percent) =>
+    '${formatGermanNumber(percent)} %';
+
+/// Körperzusammensetzung eines Check-ins als Beschriftung und Wert. Fehlt
+/// einer der beiden Werte, steht der andere aus Gewicht berechnet da, mit dem
+/// Zusatz „berechnet“. Berechnete Werte werden nie gespeichert.
+List<({String label, String value})> bodyCompositionLines(
+  DailyCheckIn checkIn,
+  WeightUnit unit,
+) {
+  final fat = checkIn.bodyFatPercent;
+  final lean = checkIn.leanBodyMassKg;
+  final weight = checkIn.weightKg;
+  final derivedFat = fat == null && lean != null && weight > 0
+      ? bodyFatFromLeanBodyMass(weight, lean)
+      : null;
+  final derivedLean = lean == null && fat != null
+      ? leanBodyMassFromBodyFat(weight, fat)
+      : null;
+  return [
+    if (fat != null)
+      (label: 'Körperfett', value: formatBodyFatPercent(fat))
+    else if (derivedFat != null)
+      (
+        label: 'Körperfett',
+        value: '${formatBodyFatPercent(derivedFat)} (berechnet)',
+      ),
+    if (lean != null)
+      (label: 'Fettfreie Masse', value: formatBodyWeight(lean, unit))
+    else if (derivedLean != null)
+      (
+        label: 'Fettfreie Masse',
+        value: '${formatBodyWeight(derivedLean, unit)} (berechnet)',
+      ),
+  ];
+}

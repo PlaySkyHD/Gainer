@@ -34,7 +34,8 @@ public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueri
     [McpServerTool(Name = "list_check_ins", Title = "Check-ins", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Daily check-ins in a range of local days, oldest first: body weight in kg, logged calories and macros, " +
-        "steps, sleep minutes, resting heart rate (bpm) and resting HRV (RMSSD in ms). Days without a check-in are " +
+        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms), body fat (percent) and lean body mass " +
+        "(kg, everything but fat, not muscle mass). Days without a check-in are " +
         "missing, not zero. Defaults to the last 30 days; at most 366 days.")]
     public async Task<CheckInListResult> ListCheckIns(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
@@ -54,7 +55,9 @@ public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueri
                 item.Values.Steps,
                 item.Values.SleepMinutes,
                 item.Values.RestingHeartRateBpm,
-                item.Values.RestingHrvMs))
+                item.Values.RestingHrvMs,
+                item.Values.BodyFatPercent,
+                item.Values.LeanBodyMassKg))
             .ToList());
     }
 }
@@ -109,4 +112,6 @@ public sealed record CheckInResult(
     int? Steps,
     int? SleepMinutes,
     int? RestingHeartRateBpm,
-    int? RestingHrvMs);
+    int? RestingHrvMs,
+    decimal? BodyFatPercent,
+    decimal? LeanBodyMassKg);

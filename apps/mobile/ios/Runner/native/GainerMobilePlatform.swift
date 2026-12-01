@@ -152,6 +152,46 @@ final class GainerMobilePlatform: MobilePlatformApi {
     }
   }
 
+  func readBodyFatPercentSamples(
+    fromUtcEpochMilliseconds: Int64,
+    toUtcEpochMilliseconds: Int64
+  ) async throws -> [PlatformBodyCompositionSample] {
+    let samples = try await handleHealthKitErrors {
+      try await health.readBodyFatPercentSamples(
+        from: Date(timeIntervalSince1970: Double(fromUtcEpochMilliseconds) / 1000),
+        to: Date(timeIntervalSince1970: Double(toUtcEpochMilliseconds) / 1000)
+      )
+    }
+    return samples.map {
+      PlatformBodyCompositionSample(
+        measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
+        value: $0.value,
+        sourceName: $0.sourceName,
+        syncIdentifier: $0.syncIdentifier
+      )
+    }
+  }
+
+  func readLeanBodyMassSamples(
+    fromUtcEpochMilliseconds: Int64,
+    toUtcEpochMilliseconds: Int64
+  ) async throws -> [PlatformBodyCompositionSample] {
+    let samples = try await handleHealthKitErrors {
+      try await health.readLeanBodyMassSamples(
+        from: Date(timeIntervalSince1970: Double(fromUtcEpochMilliseconds) / 1000),
+        to: Date(timeIntervalSince1970: Double(toUtcEpochMilliseconds) / 1000)
+      )
+    }
+    return samples.map {
+      PlatformBodyCompositionSample(
+        measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
+        value: $0.value,
+        sourceName: $0.sourceName,
+        syncIdentifier: $0.syncIdentifier
+      )
+    }
+  }
+
   func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
     try await handleHealthKitErrors { try await health.requestCheckInAuthorization() }
   }
@@ -195,6 +235,34 @@ final class GainerMobilePlatform: MobilePlatformApi {
   ) async throws -> PlatformHealthWriteStatus {
     try await handleHealthKitErrors {
       try await health.writeBodyMass(
+        kilograms: kilograms,
+        measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
+        syncIdentifier: syncIdentifier
+      )
+    }
+  }
+
+  func writeBodyFatPercent(
+    percent: Double,
+    measuredAtUtcEpochMilliseconds: Int64,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    try await handleHealthKitErrors {
+      try await health.writeBodyFatPercent(
+        percent: percent,
+        measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
+        syncIdentifier: syncIdentifier
+      )
+    }
+  }
+
+  func writeLeanBodyMass(
+    kilograms: Double,
+    measuredAtUtcEpochMilliseconds: Int64,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    try await handleHealthKitErrors {
+      try await health.writeLeanBodyMass(
         kilograms: kilograms,
         measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
         syncIdentifier: syncIdentifier
