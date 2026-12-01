@@ -76,9 +76,10 @@ class _NutritionSettingsScreenState extends State<NutritionSettingsScreen> {
         valueListenable: widget.preferences.values,
         builder: (context, values, _) => GainerGroupedSection(
           header: 'Wasser',
+          // Was der Schalter zeigt, sieht man am Tag; die Fußnote nennt nur,
+          // was mit den Daten passiert.
           footer:
-              'Zeigt eine Wasserkarte im Tag. Ausschalten löscht keine '
-              'Mengen; gilt nur auf diesem iPhone.',
+              'Ausschalten löscht keine Mengen. Gilt nur auf diesem iPhone.',
           children: [
             GainerListRow(
               title: 'Wasser erfassen',

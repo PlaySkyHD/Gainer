@@ -129,9 +129,9 @@ void main() {
         'nutrition-mode-estimate',
         'nutrition-mode-label',
         'nutrition-mode-manual',
-        'nutrition-add-several',
         'nutrition-mode-meals',
         'nutrition-mode-salt',
+        'nutrition-add-several',
       ]) {
         await _scrollTo(tester, key);
       }

@@ -94,20 +94,23 @@ class _FoodChoice {
   };
 
   /// „Marke · 250 g · 158 kcal“ bzw. „2 Stück · 164 kcal“: genau das, womit
-  /// der Mengenschritt beginnt.
+  /// der Mengenschritt beginnt und was „+“ einträgt.
   String get presetSubtitle {
-    final grams = presetGrams ?? 100;
-    final pieces = presetPieces;
-    final kcal = per100Grams.scaled(grams / 100).kilocalories;
-    return [
-      ?brand,
-      if (pieces != null)
-        '${_formatNumber(pieces, decimals: 2)} Stück'
-      else
-        '${_fmtGrams(grams)} g',
-      '${_fmtKcal(kcal)} kcal',
-    ].join(' · ');
+    final kcal = per100Grams.scaled((presetGrams ?? 100) / 100).kilocalories;
+    return [?brand, presetAmount, '${_fmtKcal(kcal)} kcal'].join(' · ');
   }
+
+  /// Gewohnte Menge kurz: „250 g“ bzw. „2 Stück“.
+  String get presetAmount => switch (presetPieces) {
+    final pieces? => '${_formatNumber(pieces, decimals: 2)} Stück',
+    null => '${_fmtGrams(presetGrams ?? 100)} g',
+  };
+
+  /// Gewohnte Menge für VoiceOver: „250 Gramm“ bzw. „2 Stück“.
+  String get presetAmountSpoken => switch (presetPieces) {
+    final pieces? => '${_formatNumber(pieces, decimals: 2)} Stück',
+    null => '${_fmtGrams(presetGrams ?? 100)} Gramm',
+  };
 }
 
 /// Zuletzt verwendete Lebensmittel für die Mahlzeit [meal]: zuerst die, die
@@ -214,8 +217,9 @@ String? _sourceName(NutritionSource source) {
   return provider;
 }
 
-/// Suchfeld mit Hintergrund. Als [launcher] ist es nur eine Fläche, die die
-/// Suche öffnet; die Eingabe geschieht auf der Suchseite.
+/// Suchfeld mit Hintergrund. Als Startfläche ([onTap]) öffnet es nur die
+/// Suche; die Eingabe geschieht auf der Suchseite. Mit [barcode] steht rechts
+/// im Feld ein Barcode-Knopf wie die Kachel; [onBarcode] null sperrt ihn.
 class _FoodSearchField extends StatelessWidget {
   const _FoodSearchField({
     this.controller,
@@ -223,10 +227,13 @@ class _FoodSearchField extends StatelessWidget {
     this.onSubmitted,
     this.onTap,
     this.autofocus = false,
+    this.barcode = false,
+    this.onBarcode,
     super.key,
   });
 
-  static const placeholder = 'Lebensmittel, Produkt oder Marke';
+  /// Kurz genug, dass er neben dem Barcode-Knopf ganz zu lesen ist.
+  static const placeholder = 'Lebensmittel oder Marke';
 
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
@@ -235,10 +242,13 @@ class _FoodSearchField extends StatelessWidget {
   /// Gesetzt: nur eine Fläche, die die Suche öffnet.
   final VoidCallback? onTap;
   final bool autofocus;
+  final bool barcode;
+  final VoidCallback? onBarcode;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final withBarcode = barcode && onTap != null;
     final field = CupertinoSearchTextField(
       controller: controller,
       placeholder: _largeText(context) ? 'Suchen' : placeholder,
@@ -248,7 +258,14 @@ class _FoodSearchField extends StatelessWidget {
       backgroundColor: colors.elevatedSurface,
       borderRadius: BorderRadius.circular(GainerRadii.field),
       itemColor: colors.secondaryText,
-      padding: const EdgeInsetsDirectional.fromSTEB(5.5, 11, 5.5, 11),
+      // Rechts bleibt Platz für den Barcode-Knopf, damit der Platzhalter
+      // nicht unter ihm verschwindet.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        5.5,
+        11,
+        withBarcode ? GainerPressFeedback.minTouchTarget : 5.5,
+        11,
+      ),
       style: GainerTypography.body.copyWith(color: colors.primaryText),
       placeholderStyle: GainerTypography.body.copyWith(
         color: colors.placeholderText,
@@ -256,12 +273,89 @@ class _FoodSearchField extends StatelessWidget {
     );
     final launch = onTap;
     if (launch == null) return field;
-    return GainerPressable(
+    final launcher = GainerPressable(
       onTap: launch,
       semanticLabel: 'Lebensmittel suchen',
       minSize: 0,
       effect: GainerPressEffect.scale,
       child: IgnorePointer(child: ExcludeSemantics(child: field)),
+    );
+    if (!withBarcode) return launcher;
+    final enabled = onBarcode != null;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    return Stack(
+      alignment: AlignmentDirectional.centerEnd,
+      children: [
+        launcher,
+        Semantics(
+          key: const ValueKey('nutrition-search-barcode'),
+          button: true,
+          enabled: enabled,
+          label: 'Barcode scannen',
+          onTap: onBarcode,
+          excludeSemantics: true,
+          child: CupertinoButton(
+            minimumSize: const Size.square(GainerPressFeedback.minTouchTarget),
+            padding: EdgeInsets.zero,
+            onPressed: onBarcode,
+            child: Icon(
+              CupertinoIcons.barcode_viewfinder,
+              size: 22 * scale,
+              color: enabled ? colors.accent : colors.placeholderText,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Runder „+“-Knopf am Ende einer Zeile von „Zuletzt verwendet“: trägt die
+/// gewohnte Menge ohne Mengenschritt ein. Getönt, damit er neben der
+/// gefüllten Hauptaktion ruhig bleibt; die Trefferfläche ist mindestens
+/// 44 pt groß, Fläche und Symbol wachsen mit der Schrift.
+class _QuickAddButton extends StatelessWidget {
+  const _QuickAddButton({
+    required this.semanticLabel,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String semanticLabel;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final enabled = onPressed != null;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
+    final diameter = 30 * scale;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: CupertinoButton(
+        minimumSize: Size.square(
+          math.max(GainerPressFeedback.minTouchTarget, diameter),
+        ),
+        padding: EdgeInsets.zero,
+        onPressed: onPressed,
+        child: Container(
+          width: diameter,
+          height: diameter,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.accent.withValues(alpha: enabled ? 0.14 : 0.06),
+          ),
+          child: Icon(
+            CupertinoIcons.add,
+            size: 18 * scale,
+            color: enabled ? colors.accent : colors.placeholderText,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -320,6 +414,22 @@ class _QuickActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = action.onTap != null;
+    // Das Symbol wächst mit der Schrift (gedeckelt), damit es neben großem
+    // Text nicht verloren wirkt und die Kacheln nicht zu hoch werden.
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.25);
+    final icon = Icon(
+      action.icon,
+      size: 24 * scale,
+      color: enabled ? colors.accent : colors.placeholderText,
+    );
+    final label = Text(
+      action.label,
+      textAlign: TextAlign.center,
+      style: GainerTypography.label.copyWith(
+        fontWeight: FontWeight.w600,
+        color: enabled ? colors.primaryText : colors.placeholderText,
+      ),
+    );
     return GainerPressable(
       key: action.key,
       onTap: action.onTap,
@@ -338,24 +448,7 @@ class _QuickActionTile extends StatelessWidget {
           ),
           // Symbole stehen oben auf einer Linie, auch wenn eine Beschriftung
           // zweizeilig umbricht.
-          child: Column(
-            children: [
-              Icon(
-                action.icon,
-                size: 24,
-                color: enabled ? colors.accent : colors.placeholderText,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                action.label,
-                textAlign: TextAlign.center,
-                style: GainerTypography.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: enabled ? colors.primaryText : colors.placeholderText,
-                ),
-              ),
-            ],
-          ),
+          child: Column(children: [icon, const SizedBox(height: 6), label]),
         ),
       ),
     );
@@ -627,7 +720,9 @@ class _AmountStep extends StatelessWidget {
             GainerPillButton(
               key: const ValueKey('nutrition-amount-add'),
               label: actionLabel,
-              icon: CupertinoIcons.add,
+              // Bei großer Schrift bricht die Beschriftung um; ein „+“ stünde
+              // dann allein neben dem Text.
+              icon: _largeText(context, 1.5) ? null : CupertinoIcons.add,
               expand: true,
               isLoading: busy,
               onPressed: amount == null ? null : onSubmit,
@@ -802,11 +897,11 @@ class _PieceDisclosureState extends State<_PieceDisclosure> {
       widget.onChanged?.call(value);
     }
 
+    // Die Menge steht als Ergebniszeile oben im Formular; eine Formel braucht
+    // es nicht.
     return GainerGroupedSection(
-      footer: _open
-          ? (_weightValid
-                ? 'Menge = Anzahl × Gewicht pro Stück.'
-                : 'Gib zuerst das Gewicht eines Stücks ein.')
+      footer: _open && !_weightValid
+          ? 'Gib zuerst das Gewicht eines Stücks ein.'
           : null,
       children: [
         GainerListRow(
@@ -841,4 +936,62 @@ class _PieceDisclosureState extends State<_PieceDisclosure> {
       ],
     );
   }
+}
+
+/// „Menge“ im Formular: ein Feld in Gramm. In Stück ist die Menge das
+/// Ergebnis aus Anzahl und Gewicht pro Stück; dann steht dort eine ruhige
+/// Ergebniszeile „= 120 g“ statt eines Felds, das nach Eingabe aussieht. Die
+/// Zeile behält ihren Platz, damit beim Tippen des Stückgewichts nichts
+/// springt.
+class _AmountFieldRow extends StatelessWidget {
+  const _AmountFieldRow({
+    required this.amount,
+    required this.pieceGrams,
+    required this.pieceCount,
+    this.fieldKey,
+    this.onChanged,
+  });
+
+  final TextEditingController amount;
+  final TextEditingController pieceGrams;
+  final TextEditingController pieceCount;
+  final Key? fieldKey;
+  final ValueChanged<String>? onChanged;
+
+  /// Gramm aus Anzahl × Gewicht pro Stück; null, solange eins fehlt.
+  double? get _pieceAmount {
+    final grams = _parse(pieceGrams.text);
+    final count = _parse(pieceCount.text);
+    if (grams == null || count == null || grams <= 0 || count <= 0) {
+      return null;
+    }
+    return gramsForPieces(count, grams);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([pieceGrams, pieceCount]),
+    builder: (context, _) {
+      final computed = _pieceAmount;
+      if (computed != null) {
+        return GainerListRow(
+          key: const ValueKey('nutrition-piece-result'),
+          title: 'Menge',
+          value: '= ${_fmtGrams(computed)} g',
+        );
+      }
+      return GainerTextFieldRow(
+        label: 'Menge',
+        unit: 'g',
+        controller: amount,
+        keyboardType: _decimalKeyboard,
+        fieldKey: fieldKey,
+        onChanged: (value) {
+          // Wer Gramm tippt, gibt die Menge nicht mehr in Stück an.
+          pieceCount.clear();
+          onChanged?.call(value);
+        },
+      );
+    },
+  );
 }
