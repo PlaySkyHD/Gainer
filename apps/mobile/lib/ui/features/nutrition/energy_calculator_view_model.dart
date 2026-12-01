@@ -63,21 +63,33 @@ class EnergyCalculatorFeature {
       // Die Vorschläge lesen alle Trainings, also erst, wenn es einen Anlass
       // geben kann.
       if (target == null || !target.isCalculated || goal == null) return null;
-      final state = RecalculationState(
-        today: _today,
-        target: target,
-        activeGoal: RecalculationHints.goalSnapshot(goal.id, goal.value),
-        weights: [
-          for (final item in snapshot.checkIns)
-            RecalculationWeight(
-              localDate: item.value.localDate,
-              weightKg: item.value.weightKg,
-            ),
-        ],
-        suggestion: await _suggestion(),
-        person: energyPersonOf(personalData.state.value.values),
-        observed: await readObservedExpenditure(),
-      );
+      final weights = [
+        for (final item in snapshot.checkIns)
+          RecalculationWeight(
+            localDate: item.value.localDate,
+            weightKg: item.value.weightKg,
+          ),
+      ];
+      final suggestion = await _suggestion();
+      final person = energyPersonOf(personalData.state.value.values);
+      RecalculationState stateWith(ObservedExpenditure? observed) =>
+          RecalculationState(
+            today: _today,
+            target: target,
+            activeGoal: RecalculationHints.goalSnapshot(goal.id, goal.value),
+            weights: weights,
+            suggestion: suggestion,
+            person: person,
+            observed: observed,
+          );
+      // Erst lokal prüfen; nur wenn „Rate verfehlt“ noch an die Reihe kommt,
+      // auf den Server warten. So halten Netzprobleme die übrigen Gründe
+      // nicht auf.
+      var state = stateWith(null);
+      final local = RecalculationHints.evaluate(state);
+      if (local == null || local.reason == RecalculationReason.age) {
+        state = stateWith(await readObservedExpenditure());
+      }
       return RecalculationHints.visible(
         state,
         accountId: nutrition.store.accountId,

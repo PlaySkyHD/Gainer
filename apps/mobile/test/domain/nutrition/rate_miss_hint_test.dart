@@ -130,7 +130,32 @@ void main() {
 
     expect(expected, lessThan(0));
     expect(hint!.deltaKcal, -200);
-    expect(RateMissHints.reason(hint), startsWith('Gewicht sinkt langsamer'));
+    expect(RateMissHints.reason(hint), startsWith('Gewicht steigt statt'));
+  });
+
+  test('ein Trend gegen das Ziel nennt die tatsächliche Richtung', () {
+    final gain = RateMissHints.evaluate(
+      record: _record(goal: EnergyGoal.gain),
+      observed: _observed(-0.10, -0.12),
+    )!;
+    final flat = RateMissHints.evaluate(
+      record: _record(goal: EnergyGoal.gain),
+      observed: _observed(0, 0.01),
+    )!;
+    final lose = RateMissHints.evaluate(
+      record: _record(goal: EnergyGoal.lose, weightKg: 80),
+      observed: _observed(0.05, 0.02),
+    )!;
+
+    expect(
+      RateMissHints.reason(gain),
+      'Gewicht sinkt statt zu steigen (−0,10 statt +0,33 kg/Woche).',
+    );
+    expect(RateMissHints.reason(flat), startsWith('Gewicht bleibt gleich'));
+    expect(
+      RateMissHints.reason(lose),
+      startsWith('Gewicht steigt statt zu sinken'),
+    );
   });
 
   test('round10 rundet halbe Schritte weg von null', () {

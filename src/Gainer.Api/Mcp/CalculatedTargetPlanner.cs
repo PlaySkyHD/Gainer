@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Data.Common;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
@@ -125,7 +126,9 @@ public sealed class CalculatedTargetPlanner(
                 today.AddDays(-1), today, McpDates.TimeZone, cancellationToken);
             return result.Current.ToFigures();
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        // A database error is not swallowed: during apply the read joins the write's transaction, which the error has
+        // aborted, so continuing with the formula would only fail later with a misleading message.
+        catch (Exception exception) when (exception is not (OperationCanceledException or DbException))
         {
             logger.ObservedExpenditureUnavailable(exception.GetType().Name);
             return null;

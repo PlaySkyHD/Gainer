@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -116,6 +117,16 @@ void main() {
       now = DateTime(2026, 12, 1, 0, 5);
       await source.read();
       expect(loads, 2);
+    });
+
+    test('eine hängende Anfrage ergibt nach der Wartezeit null', () async {
+      final source = ObservedExpenditureSource(
+        load: () => Completer<ObservedExpenditure>().future,
+        clock: () => DateTime(2026, 11, 30, 9),
+        timeout: const Duration(milliseconds: 10),
+      );
+
+      expect(await source.read(), isNull);
     });
 
     test('Fehler ergeben null und werden nicht gespeichert', () async {

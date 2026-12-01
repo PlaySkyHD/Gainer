@@ -368,9 +368,17 @@ class NutritionViewModel extends ChangeNotifier {
     } on Object catch (error) {
       if (kDebugMode) debugPrint('Anpassen: ${error.runtimeType}');
       if (_disposed) return null;
-      recalculationHint ??= hint;
+      if (error is StateError) {
+        // Die Zielphase ist inzwischen eine andere: neu prüfen statt den
+        // alten Hinweis zurückzuholen.
+        unawaited(refreshRecalculationHint());
+      } else {
+        recalculationHint ??= hint;
+      }
       reportInputError(
-        'Das Ziel ließ sich nicht anpassen.',
+        error is StateError
+            ? 'Das Ziel hat sich inzwischen geändert.'
+            : 'Das Ziel ließ sich nicht anpassen.',
         operation: NutritionErrorOperation.planning,
       );
       return null;

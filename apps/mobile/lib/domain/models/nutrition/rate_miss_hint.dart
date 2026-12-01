@@ -115,13 +115,21 @@ abstract final class RateMissHints {
       final verb = hint.trendKgPerWeek > 0 ? 'steigt' : 'sinkt';
       return 'Gewicht $verb statt zu halten ($trend kg/Woche).';
     }
-    final faster =
-        hint.trendKgPerWeek.abs() > hint.expectedKgPerWeek.abs() &&
-        hint.trendKgPerWeek.sign == hint.expectedKgPerWeek.sign;
+    final expectedSign = hint.expectedKgPerWeek.sign;
+    final trendSign = (hint.trendKgPerWeek * 100).round().sign;
+    final planned = '($trend statt ${_kg(hint.expectedKgPerWeek)} kg/Woche).';
+    final goalVerb = hint.goal == EnergyGoal.gain ? 'steigen' : 'sinken';
+    if (trendSign == 0) {
+      return 'Gewicht bleibt gleich statt zu $goalVerb $planned';
+    }
+    if (trendSign != expectedSign) {
+      final verb = trendSign > 0 ? 'steigt' : 'sinkt';
+      return 'Gewicht $verb statt zu $goalVerb $planned';
+    }
+    final faster = hint.trendKgPerWeek.abs() > hint.expectedKgPerWeek.abs();
     final verb = hint.goal == EnergyGoal.gain ? 'steigt' : 'sinkt';
     final pace = faster ? 'schneller' : 'langsamer';
-    return 'Gewicht $verb $pace als geplant '
-        '($trend statt ${_kg(hint.expectedKgPerWeek)} kg/Woche).';
+    return 'Gewicht $verb $pace als geplant $planned';
   }
 
   /// „Ziel um +160 kcal anheben?“
