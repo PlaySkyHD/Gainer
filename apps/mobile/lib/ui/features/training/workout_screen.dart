@@ -17,6 +17,7 @@ import 'reorder_blocks_sheet.dart';
 import 'repeat_workout_sheet.dart';
 import 'rest_timer_bar.dart';
 import 'rest_timer_controller.dart';
+import 'rest_timer_format.dart';
 import 'rest_timer_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'set_row.dart';
@@ -510,7 +511,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       builder: (context, _) {
         final editing = _editingNumber.value;
         final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
-        if (!showTimer && !editing) return const SizedBox.shrink();
+        // Zwischen zwei Sätzen soll die Pause mit einem Tipp starten, auch
+        // wenn sie nicht automatisch läuft.
+        final quickStart =
+            timer != null && !showTimer && !editing && !timer.autoStartEnabled;
+        if (!showTimer && !editing && !quickStart) {
+          return const SizedBox.shrink();
+        }
         return SafeArea(
           top: false,
           child: TextFieldTapRegion(
@@ -521,6 +528,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   // Die Trainingszeit steht schon im Kopf; die Leiste zeigt
                   // nur die Pause.
                   RestTimerBar(controller: timer),
+                if (quickStart)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      GainerSpacing.m,
+                      GainerSpacing.xs,
+                      GainerSpacing.m,
+                      GainerSpacing.xs,
+                    ),
+                    child: GainerPillButton(
+                      key: const ValueKey('rest-timer-quick-start'),
+                      icon: CupertinoIcons.timer,
+                      variant: GainerPillVariant.tonal,
+                      expand: true,
+                      label:
+                          'Pause starten · '
+                          '${formatRestTimerCountdown(timer.remainingSeconds)}',
+                      onPressed: timer.start,
+                    ),
+                  ),
                 if (editing)
                   GainerNumericAccessoryBar(
                     onPrevious: () => _moveFocus(forward: false),
