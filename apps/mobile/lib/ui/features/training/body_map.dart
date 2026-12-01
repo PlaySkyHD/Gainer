@@ -3,15 +3,19 @@ import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/muscles.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 
 /// Dunkle Darstellung: Die Fläche ist kaum heller als der Seitengrund.
 bool _isDark(GainerColors colors) => colors.surface.computeLuminance() < 0.2;
 
-/// Grundfarbe untrainierter Muskeln, auch im Feld „0“ der Legende. Dunkel
-/// verschwände die Trennlinienfarbe auf der Karte; dort steht die hellere
-/// Platzhalterfarbe.
-Color muscleIdleColor(GainerColors colors) =>
-    _isDark(colors) ? colors.placeholderText : colors.separator;
+/// Grundfarbe untrainierter Muskeln, auch im Feld „0“ der Legende: ein
+/// ruhiges Grau, gerade kräftig genug, dass die Muskelumrisse zu sehen sind,
+/// und in jeder Palette (auch mit „Kontrast erhöhen“) leiser als „wenig“.
+Color muscleIdleColor(GainerColors colors, {bool highContrast = false}) =>
+    toneAtContrast([
+      bodyMapSilhouetteColor(colors),
+      colors.secondaryText,
+    ], highContrast ? 1.6 : 1.4);
 
 /// Körperumriss hinter den Muskeln: hell der Seitengrund, dunkel eine Stufe
 /// heller als die Karte statt Schwarz.
@@ -58,7 +62,10 @@ class BodyMap extends StatelessWidget {
                 fills: fills,
                 silhouette: bodyMapSilhouetteColor(colors),
                 outline: colors.separator,
-                idle: muscleIdleColor(colors),
+                idle: muscleIdleColor(
+                  colors,
+                  highContrast: MediaQuery.highContrastOf(context),
+                ),
               ),
             );
             final onTap = onMuscleTap;

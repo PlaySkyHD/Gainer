@@ -609,10 +609,10 @@ void main() {
       trainingHeatmapSummary(1),
       '1 Trainingstag in den letzten 12 Monaten',
     );
+    // Kontrast der Stufen prüft contrast_tones_test.dart.
     for (final colors in [GainerColors.light, GainerColors.dark]) {
       expect(trainingHeatmapColor(colors, 0), colors.elevatedSurface);
-      expect(trainingHeatmapColor(colors, 4), colors.accent);
-      expect(trainingHeatmapColor(colors, 9), colors.accent);
+      expect(trainingHeatmapColor(colors, 9), trainingHeatmapColor(colors, 4));
       expect(
         trainingHeatmapColor(colors, 1),
         isNot(trainingHeatmapColor(colors, 2)),
