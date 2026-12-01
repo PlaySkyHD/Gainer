@@ -641,6 +641,47 @@ void main() {
     });
   });
 
+  group('Einstieg ins Wiegen', () {
+    final mainAction = find.byKey(const ValueKey('body-today-empty'));
+    final plus = find.byKey(const ValueKey('body-open-checkin'));
+
+    testWidgets('ohne Check-in von heute: gefüllte Hauptaktion unter „Heute“', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5});
+
+      final button = tester.widget<GainerPillButton>(mainAction);
+      expect(button.label, 'Check-in eintragen');
+      expect(button.variant, GainerPillVariant.filled);
+      expect(button.expand, isTrue);
+      // Sie steht oben in „Heute“, vor dem Körperziel.
+      expect(
+        tester.getTopLeft(mainAction).dy,
+        greaterThan(tester.getTopLeft(find.text('Heute')).dy),
+      );
+      expect(
+        tester.getTopLeft(mainAction).dy,
+        lessThan(tester.getTopLeft(find.text('Körperziel')).dy),
+      );
+      expect(plus, findsOneWidget);
+
+      await tester.tap(mainAction);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(_weightFocused(tester), isTrue);
+    });
+
+    testWidgets('mit Check-in von heute verschwindet sie, das „+“ bleibt', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {0: 82.4, 1: 82.5});
+
+      expect(mainAction, findsNothing);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(plus, findsOneWidget);
+    });
+  });
+
   group('Körperziel: Art und Vorschau', () {
     final summary = find.byKey(const ValueKey('body-goal-summary'));
     final startField = find.byKey(const ValueKey('body-start-weight'));

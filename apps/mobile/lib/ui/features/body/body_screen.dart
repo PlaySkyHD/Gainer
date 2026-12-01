@@ -327,7 +327,10 @@ class _BodyScreenState extends State<BodyScreen> {
         _hero(model),
         const SizedBox(height: GainerSpacing.l),
       ],
-      if (_todayRows(model) case final rows when rows.isNotEmpty) ...[
+      if (_todayCallToAction(model) case final action?) ...[
+        action,
+        const SizedBox(height: GainerSpacing.l),
+      ] else if (_todayRows(model) case final rows when rows.isNotEmpty) ...[
         GainerGroupedSection(header: 'Heute', children: rows),
         const SizedBox(height: GainerSpacing.l),
       ],
@@ -481,8 +484,59 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
-  /// Werte von heute neben dem Gewicht der Karte oben; ohne Check-in die
-  /// Aufforderung, ihn einzutragen.
+  /// Ohne Check-in von heute: oben in „Heute“ die Hauptaktion des Morgens,
+  /// „Check-in eintragen“ als gefüllte Kapsel; ein heute schon gemessener
+  /// Ruhewert steht darunter und wartet auf den Check-in. Mit Check-in von
+  /// heute (oder vor dem ersten Laden) null; das „+“ oben bleibt immer.
+  Widget? _todayCallToAction(BodyViewModel model) {
+    final snapshot = model.snapshot;
+    if (snapshot == null || _todayEntry(model) != null) return null;
+    final today = _dateOnly(_now());
+    final waiting = snapshot.pendingResting
+        .where((item) => item.localDate == today)
+        .firstOrNull;
+    final colors = GainerDesign.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Wie die Überschrift einer gruppierten Liste.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            0,
+            GainerSpacing.m,
+            GainerSpacing.xs,
+          ),
+          child: Text(
+            'Heute',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+        ),
+        GainerPillButton(
+          key: const ValueKey('body-today-empty'),
+          label: 'Check-in eintragen',
+          expand: true,
+          onPressed: model.isSaving ? null : () => _openCheckIn(model),
+        ),
+        if (waiting != null) ...[
+          const SizedBox(height: GainerSpacing.s),
+          GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('body-pending-resting'),
+                title: 'Ruhepuls und HRV',
+                subtitle: 'wartet auf Check-in',
+                value: _restingText(waiting),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Werte von heute neben dem Gewicht der Karte oben; ohne Check-in steht
+  /// stattdessen [_todayCallToAction].
   List<Widget> _todayRows(BodyViewModel model) {
     final snapshot = model.snapshot;
     if (snapshot == null) {
@@ -494,29 +548,8 @@ class _BodyScreenState extends State<BodyScreen> {
         ),
       ];
     }
-    final today = _dateOnly(_now());
     final entry = _todayEntry(model);
-    if (entry == null) {
-      final waiting = snapshot.pendingResting
-          .where((item) => item.localDate == today)
-          .firstOrNull;
-      return [
-        GainerListRow(
-          key: const ValueKey('body-today-empty'),
-          title: 'Noch kein Check-in für heute',
-          leadingIcon: CupertinoIcons.add_circled,
-          showChevron: true,
-          onTap: model.isSaving ? null : () => _openCheckIn(model),
-        ),
-        if (waiting != null)
-          GainerListRow(
-            key: const ValueKey('body-pending-resting'),
-            title: 'Ruhepuls und HRV',
-            subtitle: 'wartet auf Check-in',
-            value: _restingText(waiting),
-          ),
-      ];
-    }
+    if (entry == null) return const [];
     final openToday = model.isSaving
         ? null
         : () => _openCheckIn(model, day: DateTime.parse(entry.localDate));

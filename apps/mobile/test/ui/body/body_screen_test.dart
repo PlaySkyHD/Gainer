@@ -180,7 +180,7 @@ void main() {
     await tester.runAsync(model.load);
     await tester.pumpAndSettle();
 
-    expect(find.text('Noch kein Check-in für heute'), findsOneWidget);
+    expect(find.text('Check-in eintragen'), findsOneWidget);
     expect(find.byKey(const ValueKey('body-pending-resting')), findsOneWidget);
     expect(find.text('wartet auf Check-in'), findsWidgets);
     expect(find.text('59 bpm · 47 ms'), findsOneWidget);
