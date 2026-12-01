@@ -199,11 +199,11 @@ class WorkoutViewModel extends ChangeNotifier {
       _mobilityCatalog[entry.mobilityExerciseId]?.name ?? mobilityFallbackName;
 
   /// Hängt einen Eintrag mit Standarddauer und „je Seite“ aus dem Katalog an.
-  Future<void> addMobilityExercise(MobilityExercise exercise) {
+  Future<bool> addMobilityExercise(MobilityExercise exercise) {
     final current = _workout;
     if (current == null ||
         current.mobilityEntries.length >= MobilityEntry.maxEntriesPerWorkout) {
-      return Future.value();
+      return Future.value(false);
     }
     _mobilityCatalog = {..._mobilityCatalog, exercise.id: exercise};
     final entry = MobilityEntry(

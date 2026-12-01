@@ -118,10 +118,11 @@ void main() {
   test('höchstens 50 Einträge', () async {
     await setUpWith(_Catalog());
     final model = await loaded();
-    for (var i = 0; i < 51; i++) {
-      await model.addMobilityExercise(_hamstring);
+    for (var i = 0; i < 50; i++) {
+      expect(await model.addMobilityExercise(_hamstring), isTrue);
     }
 
+    expect(await model.addMobilityExercise(_hamstring), isFalse);
     expect(model.workout!.mobilityEntries, hasLength(50));
     expect(model.canAddMobilityEntry, isFalse);
     expect(model.errorMessage, isNull);

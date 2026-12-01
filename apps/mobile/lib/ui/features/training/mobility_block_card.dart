@@ -34,8 +34,8 @@ class MobilityBlockCard extends StatelessWidget {
     if (provider == null) return;
     final picked = await showMobilityPicker(context, provider: provider);
     if (picked == null || !context.mounted) return;
-    await viewModel.addMobilityExercise(picked);
-    if (context.mounted) {
+    final added = await viewModel.addMobilityExercise(picked);
+    if (added && context.mounted) {
       unawaited(
         showGainerConfirmation(
           context,

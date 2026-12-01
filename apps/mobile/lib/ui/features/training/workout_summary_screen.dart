@@ -144,7 +144,15 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
       if (workout.mobilityEntries.any(
         (entry) => !known.contains(entry.mobilityExerciseId),
       )) {
-        catalog = await provider.loadCatalog();
+        // Die Zusammenfassung wartet nicht lange auf das Netz; ohne Antwort
+        // bleiben die Namen aus dem Cache.
+        try {
+          catalog = await provider.loadCatalog().timeout(
+            const Duration(seconds: 3),
+          );
+        } on Object {
+          // Cache-Stand bleibt.
+        }
       }
       return {for (final item in catalog ?? const []) item.id: item.name};
     } catch (_) {
