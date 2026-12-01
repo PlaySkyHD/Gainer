@@ -324,11 +324,17 @@ void main() {
       expect(await tester.runAsync(() => savedToday(setup)), isNull);
       // Zwei klare Wege: korrigieren oder ausdrücklich bestätigen.
       expect(
-        find.descendant(of: suggestion, matching: find.text('82,4 kg meinen?')),
+        find.descendant(
+          of: suggestion,
+          matching: find.text('82,4\u00A0kg meinen?'),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: confirm, matching: find.text('824 kg ist richtig')),
+        find.descendant(
+          of: confirm,
+          matching: find.text('824\u00A0kg ist richtig'),
+        ),
         findsOneWidget,
       );
     });
@@ -406,7 +412,10 @@ void main() {
       expect(find.text(warning), findsOneWidget);
       expect(suggestion, findsNothing);
       expect(
-        find.descendant(of: confirm, matching: find.text('95 kg ist richtig')),
+        find.descendant(
+          of: confirm,
+          matching: find.text('95\u00A0kg ist richtig'),
+        ),
         findsOneWidget,
       );
     });
@@ -427,14 +436,14 @@ void main() {
       expect(
         find.descendant(
           of: suggestion,
-          matching: find.text('181,9 lbs meinen?'),
+          matching: find.text('181,9\u00A0lbs meinen?'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: confirm,
-          matching: find.text('1.819 lbs ist richtig'),
+          matching: find.text('1.819\u00A0lbs ist richtig'),
         ),
         findsOneWidget,
       );
@@ -544,10 +553,7 @@ void main() {
 
       // Das erste Ziel steht auf „Halten“: das gehaltene Gewicht mit Herkunft.
       expect(targetWeight(tester), '82,4');
-      expect(
-        find.text('Gewicht aus dem Check-in vom 12. Okt.'),
-        findsOneWidget,
-      );
+      expect(find.text('Gewicht vom 12. Okt. übernommen'), findsOneWidget);
       expect(startToday, findsNothing);
 
       // Für Abnehmen wird es zum Start, das Ziel bleibt leer.
@@ -580,7 +586,7 @@ void main() {
         expect(
           find.descendant(
             of: startToday,
-            matching: find.text('Ab heute mit 78,2 kg starten'),
+            matching: find.text('Ab heute mit 78,2\u00A0kg starten'),
           ),
           findsOneWidget,
         );
@@ -738,7 +744,7 @@ void main() {
       expect(startField, findsNothing);
       expect(find.text('Halten bei'), findsOneWidget);
       expect(fieldText(tester, targetField), '82,4');
-      expect(find.text('Gewicht aus dem Check-in von gestern'), findsOneWidget);
+      expect(find.text('Gewicht von gestern übernommen'), findsOneWidget);
     });
 
     testWidgets('zurück zur vorigen Art kommt das alte Ziel wieder', (
@@ -757,7 +763,7 @@ void main() {
       await chooseKind(tester, 'Halten');
       await tester.enterText(targetField, '83');
       await tester.pump();
-      expect(find.text('Gewicht aus dem Check-in von gestern'), findsNothing);
+      expect(find.text('Gewicht von gestern übernommen'), findsNothing);
       await chooseKind(tester, 'Abnehmen');
       expect(fieldText(tester, targetField), '83');
     });
@@ -854,7 +860,7 @@ void main() {
       expect(
         find.descendant(
           of: startToday,
-          matching: find.text('Ab heute mit 82,4 kg starten'),
+          matching: find.text('Ab heute mit 82,4\u00A0kg starten'),
         ),
         findsOneWidget,
       );
@@ -891,6 +897,50 @@ void main() {
       expect(goal.startWeightKg, 82.4);
       expect(goal.targetWeightKg, 82.4);
     });
+
+    // Unter und über der Stapel-Schwelle der Formularzeilen (> 1,5).
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('Hinweise und Aktionen laufen bei Textgröße $scale nicht '
+          'über', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+        final sheet = find.byType(Scrollable).last;
+
+        await openGoal(tester);
+        await chooseKind(tester, 'Aufbau');
+        expect(
+          find.byKey(const ValueKey('body-goal-direction-hint')),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(startToday, 80, scrollable: sheet);
+        expect(startToday, findsOneWidget);
+        await chooseKind(tester, 'Halten');
+        expect(summaryText(tester), 'Halten bei 82,4 kg');
+        var error = tester.takeException();
+        expect(error, isNull, reason: error?.toString());
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+
+        // Ohne Check-in von heute: die Hauptaktion bricht nur an Leerzeichen.
+        expect(find.byKey(const ValueKey('body-today-empty')), findsOneWidget);
+        await _openNew(tester);
+        await tester.enterText(_weightField, '824');
+        await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+        await tester.pumpAndSettle();
+        final confirm = find.byKey(
+          const ValueKey('body-checkin-outlier-confirm'),
+        );
+        await tester.scrollUntilVisible(
+          confirm,
+          80,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(confirm, findsOneWidget);
+        error = tester.takeException();
+        expect(error, isNull, reason: error?.toString());
+      });
+    }
   });
 
   group('Heute-Einstieg aus Widget und Kurzbefehl', () {

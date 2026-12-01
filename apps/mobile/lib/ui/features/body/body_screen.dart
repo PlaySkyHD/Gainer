@@ -33,6 +33,10 @@ const _checkInTitle = 'Check-in';
 /// Platzhalter leerer Zahlenfelder.
 const _emptyPlaceholder = 'Eintragen';
 
+/// Geschütztes Leerzeichen zwischen Zahl und Einheit: „82,4 kg“ bricht bei
+/// großer Schrift nicht zwischen Zahl und „kg“ um.
+const _nbsp = ' ';
+
 const _goalFieldKeys = {'startWeightKg', 'targetWeightKg'};
 const _checkInFieldKeys = {
   'weightKg',
@@ -1057,13 +1061,13 @@ class _BodyScreenState extends State<BodyScreen> {
     final unitLabel = _unitLabel(_unit);
     final shifted = _commaShift(value, reference);
     final typed = _checkInWeight.text;
+    // Zahl und Einheit bleiben bei großer Schrift auf einer Zeile.
+    String weight(double amount) =>
+        '${formatGermanNumber(amount, maxDecimals: 2)}$_nbsp$unitLabel';
     return _OutlierHint(
       message: message,
-      suggestion: shifted == null
-          ? null
-          : '${formatGermanNumber(shifted, maxDecimals: 2)} $unitLabel meinen?',
-      confirmLabel:
-          '${formatGermanNumber(value, maxDecimals: 2)} $unitLabel ist richtig',
+      suggestion: shifted == null ? null : '${weight(shifted)} meinen?',
+      confirmLabel: '${weight(value)} ist richtig',
       onSuggest: shifted == null || model.isSaving
           ? null
           : () {
@@ -1314,13 +1318,13 @@ class _BodyScreenState extends State<BodyScreen> {
     _targetBeforeMaintain = null;
   }
 
-  /// „Gewicht aus dem Check-in von heute“, „… von gestern“ oder
-  /// „… vom 28. Nov.“.
+  /// Herkunft des vorbelegten Haltegewichts: „Gewicht von heute
+  /// übernommen“, „… von gestern …“ oder „… vom 28. Nov. …“.
   String _checkInSource(DailyCheckIn entry) =>
       switch (WeightAge.fromDate(entry.localDate, _now()).days) {
-        0 => 'Gewicht aus dem Check-in von heute',
-        1 => 'Gewicht aus dem Check-in von gestern',
-        _ => 'Gewicht aus dem Check-in vom ${_mediumDate(entry.localDate)}',
+        0 => 'Gewicht von heute übernommen',
+        1 => 'Gewicht von gestern übernommen',
+        _ => 'Gewicht vom ${_mediumDate(entry.localDate)} übernommen',
       };
 
   /// Nach einem Wechsel der Zielart: „Ab heute mit 82,4 kg starten“ mit dem
@@ -1343,7 +1347,9 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     return GainerListRow(
       key: const ValueKey('body-goal-start-today'),
-      title: 'Ab heute mit ${_formatWeight(recent.weightKg)} starten',
+      title:
+          'Ab heute mit '
+          '${_formatWeight(recent.weightKg).replaceAll(' ', _nbsp)} starten',
       isAction: true,
       onTap: () {
         GainerHaptics.selection();
@@ -1668,7 +1674,7 @@ class _OutlierHint extends StatelessWidget {
           const SizedBox(height: GainerSpacing.s),
           // Untereinander und gleich breit: der naheliegende Weg (Komma
           // korrigieren) als ruhige Fläche, die Bestätigung als Text.
-          if (suggestion case final label?)
+          if (suggestion case final label?) ...[
             GainerPillButton(
               key: const ValueKey('body-checkin-outlier-fix'),
               label: label,
@@ -1676,6 +1682,8 @@ class _OutlierHint extends StatelessWidget {
               expand: true,
               onPressed: onSuggest,
             ),
+            const SizedBox(height: GainerSpacing.xxs),
+          ],
           GainerPillButton(
             key: const ValueKey('body-checkin-outlier-confirm'),
             label: confirmLabel,
