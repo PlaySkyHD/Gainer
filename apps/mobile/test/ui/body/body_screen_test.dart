@@ -505,6 +505,53 @@ void main() {
     },
   );
 
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('goal sheet does not overflow at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      );
+      await repository.activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 84,
+        targetWeightKg: 78,
+        startDate: '2026-10-01',
+        targetDate: null,
+      );
+      final model = BodyViewModel(repository);
+      await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('body-open-goal')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-goal-summary')), findsOneWidget);
+      for (final key in ['body-goal-kind', 'body-target-date']) {
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey(key)),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
+      }
+      final layoutError = tester.takeException();
+      expect(layoutError, isNull, reason: layoutError?.toStringDeep());
+    });
+  }
+
   testWidgets('today summary and history list the saved check-in', (
     tester,
   ) async {

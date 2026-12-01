@@ -41,7 +41,7 @@ const _defaultBedMinutes = 23 * 60;
 const _defaultWakeMinutes = 7 * 60;
 
 /// Höchste Textskalierung in Segmenten, damit keine Beschriftung abbricht.
-const _segmentMaxTextScale = 1.35;
+const _segmentMaxTextScale = 1.2;
 
 /// Schnellwahl für das Zieldatum, gezählt ab heute.
 const _targetDateWeeks = [8, 12, 16];

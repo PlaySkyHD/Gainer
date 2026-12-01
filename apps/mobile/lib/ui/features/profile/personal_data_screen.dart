@@ -138,6 +138,9 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
 
   List<Widget> _children() {
     final model = _model;
+    final stackBirthDate =
+        model.birthDateLabel != null &&
+        MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return [
       GainerGroupedSection(
         header: 'Basisdaten',
@@ -148,8 +151,12 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           GainerListRow(
             key: const ValueKey('personal-data-birth-date'),
             title: 'Geburtsdatum',
-            subtitle: model.legacyAgeHint ?? model.ageLabel,
-            value: model.birthDateLabel,
+            // Bei großer Schrift steht das Datum unter dem Titel, sonst
+            // bricht „Geburtsdatum“ mitten im Wort um.
+            subtitle: stackBirthDate
+                ? [?model.birthDateLabel, ?model.ageLabel].join(' · ')
+                : model.legacyAgeHint ?? model.ageLabel,
+            value: stackBirthDate ? null : model.birthDateLabel,
             trailing: model.isMissing(UserProfileField.birthDate)
                 ? const _MissingLabel()
                 : null,
