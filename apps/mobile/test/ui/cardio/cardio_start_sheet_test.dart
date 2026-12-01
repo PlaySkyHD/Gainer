@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_format.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_zone_fields.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -109,7 +110,8 @@ void main() {
 
   testWidgets('Zonen-Chips füllen den Bereich', (tester) async {
     await tester.runAsync(
-      () => harness.repository.preferences.write(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 190),
       ),
     );
@@ -133,8 +135,8 @@ void main() {
     expect(find.byKey(const ValueKey('cardio-zone-chip-1')), findsNothing);
     expect(
       find.text(
-        'Maximalpuls in den Cardio-Einstellungen angeben, um Zonen '
-        'vorzuschlagen',
+        'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche Daten“ '
+        'angeben, um Zonen vorzuschlagen',
       ),
       findsOneWidget,
     );

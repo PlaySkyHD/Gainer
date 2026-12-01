@@ -13,6 +13,7 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
+import '../../support/legacy_preferences.dart';
 import 'cardio_test_support.dart';
 
 void main() {
@@ -509,7 +510,8 @@ void main() {
 
     test('startet auch mit einem Maximalpuls über 230', () async {
       // Ältere Versionen erlaubten bis 250.
-      await repository.preferences.write(
+      await seedCardioPreferences(
+        repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 250),
       );
       final controller = newController();
@@ -519,7 +521,8 @@ void main() {
 
     test('ungültige Zonen nennen den Grund', () async {
       // Ruhepuls über dem Maximalpuls ergibt fallende Zonengrenzen.
-      await repository.preferences.write(
+      await seedCardioPreferences(
+        repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 100, restingHeartRate: 120),
       );
       final controller = newController();

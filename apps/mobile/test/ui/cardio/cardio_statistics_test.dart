@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -147,7 +148,8 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(
-      () => harness.repository.preferences.write(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 180),
       ),
     );
@@ -204,7 +206,8 @@ void main() {
 
   testWidgets('Textgröße 2 läuft nicht über', (tester) async {
     await tester.runAsync(
-      () => harness.repository.preferences.write(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 180),
       ),
     );

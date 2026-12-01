@@ -445,7 +445,11 @@ Future<_Opened> _openPlanningWorkout(
   Brightness brightness,
 ) async {
   _phoneSize(tester);
-  final harness = await tester.runAsync(TrainingHarness.create);
+  // Wie in der App: Das Übungsmenü verweist für die Einheit auf
+  // „Persönliche Daten“.
+  final harness = await tester.runAsync(
+    () => TrainingHarness.create(personalData: true),
+  );
   if (harness == null) throw StateError('Harness nicht erstellt.');
   final active = ActiveWorkoutController(harness.repository);
   final workoutId = await tester.runAsync(

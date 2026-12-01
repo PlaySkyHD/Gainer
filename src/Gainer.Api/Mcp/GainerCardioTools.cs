@@ -52,8 +52,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "of samples with signal) in the target zone, where with phases the zone of the phase at each sample counts and " +
         "otherwise the session's target zone (omitted without any zone or signal), HRV as RMSSD in ms from the RR " +
         "intervals (values outside 300-2000 ms and jumps above 20 % are artifacts; omitted below 30 valid differences) " +
-        "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones, the weekly cardio " +
-        "target and the maximum heart rate are stored only on the phone, so zone progress is not available.")]
+        "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones and the weekly cardio " +
+        "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
+        "come from get_profile.")]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,
         CancellationToken cancellationToken = default)

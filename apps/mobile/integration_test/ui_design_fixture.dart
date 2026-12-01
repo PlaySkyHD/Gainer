@@ -8,6 +8,8 @@ import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.da
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
+import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
@@ -22,6 +24,7 @@ import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_a
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
@@ -39,7 +42,11 @@ const _accountId = '00000000-0000-4000-8000-000000000003';
 
 /// Creates the same offline, populated account used by the native screenshot
 /// gate. Native feature ports are inert fakes; screenshots only exercise UI.
-Future<UiDesignFixture> createUiDesignFixture() async {
+/// Without [completePersonalData] the profile is empty and the one-time
+/// prompt is still due (widget tests of #424).
+Future<UiDesignFixture> createUiDesignFixture({
+  bool completePersonalData = true,
+}) async {
   final database = LocalDatabase(NativeDatabase.memory());
   final store = LocalSyncStore(database: database, accountId: _accountId);
   final api = _FixtureApi();
@@ -72,9 +79,38 @@ Future<UiDesignFixture> createUiDesignFixture() async {
     ),
   );
 
+  // Vollständige, synthetische Angaben: Die Seite zeigt Werte, und der
+  // einmalige Hinweis bleibt aus.
+  final personalData = PersonalData(
+    store: store,
+    profiles: ProfileRepository(
+      store: store,
+      ids: newUuidV4,
+      clock: DateTime.now,
+    ),
+  );
+  if (completePersonalData) {
+    await personalData.save(
+      const UserProfile(
+        birthDate: '1990-05-14',
+        heightCm: 178,
+        sex: ProfileSex.male,
+        maxHeartRateBpm: 190,
+      ),
+      {
+        UserProfileField.birthDate,
+        UserProfileField.heightCm,
+        UserProfileField.sex,
+        UserProfileField.maxHeartRateBpm,
+      },
+    );
+    await personalData.markPromptShown();
+  }
+
   final trainingLog = TrainingLogRepository(
     store: store,
     catalog: _FixtureExerciseCatalog(),
+    personalData: personalData,
   );
   final plan = await trainingLog.createPlan(
     TrainingPlanModel(
@@ -118,7 +154,11 @@ Future<UiDesignFixture> createUiDesignFixture() async {
     ),
   );
 
-  final body = BodyViewModel(bodyRepository);
+  // Wie in der App: Die Einheit des Check-ins kommt aus „Persönliche Daten“.
+  final body = BodyViewModel(
+    bodyRepository,
+    trainingPreferences: trainingLog.preferences,
+  );
   final nutrition = NutritionViewModel(
     repository: nutritionRepository,
     localDate: today,
@@ -151,7 +191,10 @@ Future<UiDesignFixture> createUiDesignFixture() async {
     trainingPreferences: trainingLog.preferences,
   );
   final activeWorkout = ActiveWorkoutController(trainingLog);
-  final cardioRepository = CardioRepository(store: store);
+  final cardioRepository = CardioRepository(
+    store: store,
+    personalData: personalData,
+  );
   final cardioNative = PigeonNativeFeaturesPlatform();
   final account = AccountScope(
     session: session,
@@ -163,6 +206,7 @@ Future<UiDesignFixture> createUiDesignFixture() async {
     syncScheduler: scheduler,
     isSessionActive: isActive,
     online: false,
+    personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
     activeWorkout: activeWorkout,

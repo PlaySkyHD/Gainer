@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
-import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../profile/personal_data_screen.dart';
 import 'active_workout_controller.dart';
 import 'exercise_picker_sheet.dart';
 import 'reorder_blocks_sheet.dart';
@@ -66,7 +66,7 @@ enum _WorkoutMenuAction {
   repeat,
   savePlan,
   reorder,
-  toggleWeightUnit,
+  weightUnit,
   toggleRir,
   toggleLiveActivityDetails,
   warmupHint,
@@ -333,11 +333,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               icon: CupertinoIcons.arrow_up_arrow_down,
               value: _WorkoutMenuAction.reorder,
             ),
-          GainerSheetAction(
-            label: 'Gewichtseinheit: ${_viewModel.weightUnit.label}',
-            icon: CupertinoIcons.arrow_2_squarepath,
-            value: _WorkoutMenuAction.toggleWeightUnit,
-          ),
+          if (_viewModel.personalData != null)
+            GainerSheetAction(
+              label: 'Gewichtseinheit: ${_viewModel.weightUnit.label}',
+              icon: CupertinoIcons.person_crop_circle,
+              value: _WorkoutMenuAction.weightUnit,
+              hint: 'Unter „Persönliche Daten“ ändern',
+            ),
           GainerSheetAction(
             label: _viewModel.showRir ? 'RIR ausblenden' : 'RIR anzeigen',
             icon: CupertinoIcons.gauge,
@@ -376,12 +378,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         );
       case _WorkoutMenuAction.reorder:
         await _reorderBlocks(workout);
-      case _WorkoutMenuAction.toggleWeightUnit:
-        await _viewModel.setWeightUnit(
-          _viewModel.weightUnit == WeightUnit.kg
-              ? WeightUnit.lbs
-              : WeightUnit.kg,
-        );
+      case _WorkoutMenuAction.weightUnit:
+        if (_viewModel.personalData case final personalData?) {
+          await openPersonalData(context, personalData, rootNavigator: true);
+        }
       case _WorkoutMenuAction.toggleRir:
         await _viewModel.setShowRir(!_viewModel.showRir);
       case _WorkoutMenuAction.toggleLiveActivityDetails:

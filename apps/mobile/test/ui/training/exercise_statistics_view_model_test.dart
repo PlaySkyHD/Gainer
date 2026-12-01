@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_view_model.dart';
 
+import '../../support/legacy_preferences.dart';
 import 'training_statistics_test_support.dart';
 import 'training_test_support.dart';
 
@@ -212,8 +213,11 @@ void main() {
 
     var notified = 0;
     model.addListener(() => notified++);
-    await harness.repository.preferences.update(
-      (current) => current.copyWith(weightUnit: WeightUnit.lbs),
+    await seedTrainingPreferences(
+      harness.repository.preferences,
+      (await harness.repository.preferences.read()).copyWith(
+        weightUnit: WeightUnit.lbs,
+      ),
     );
 
     expect(model.weightUnit, WeightUnit.lbs);

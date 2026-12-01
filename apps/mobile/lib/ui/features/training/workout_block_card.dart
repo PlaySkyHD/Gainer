@@ -6,6 +6,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../profile/personal_data_screen.dart';
 import 'exercise_editor_screen.dart';
 import 'exercise_picker_sheet.dart';
 import 'exercise_statistics_screen.dart';
@@ -25,7 +26,7 @@ enum _BlockAction {
   history,
   chart,
   records,
-  toggleWeightUnit,
+  weightUnit,
 }
 
 enum _WarmupAction { enter }
@@ -445,13 +446,15 @@ class WorkoutBlockCard extends StatelessWidget {
           value: _BlockAction.records,
         ),
       ],
-      [
-        GainerSheetAction(
-          label: 'Gewichtseinheit: ${unit.label}',
-          icon: CupertinoIcons.arrow_2_squarepath,
-          value: _BlockAction.toggleWeightUnit,
-        ),
-      ],
+      if (viewModel.personalData != null)
+        [
+          GainerSheetAction(
+            label: 'Gewichtseinheit: ${unit.label}',
+            icon: CupertinoIcons.person_crop_circle,
+            value: _BlockAction.weightUnit,
+            hint: 'Unter „Persönliche Daten“ ändern',
+          ),
+        ],
     ];
   }
 
@@ -500,10 +503,10 @@ class WorkoutBlockCard extends StatelessWidget {
         _openStatistics(context, ExerciseStatisticsTab.chart);
       case _BlockAction.records:
         _openStatistics(context, ExerciseStatisticsTab.records);
-      case _BlockAction.toggleWeightUnit:
-        await viewModel.setWeightUnit(
-          unit == WeightUnit.kg ? WeightUnit.lbs : WeightUnit.kg,
-        );
+      case _BlockAction.weightUnit:
+        if (viewModel.personalData case final personalData?) {
+          await openPersonalData(context, personalData, rootNavigator: true);
+        }
       case null:
     }
   }

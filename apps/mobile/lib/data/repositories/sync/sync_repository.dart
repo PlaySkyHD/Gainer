@@ -71,12 +71,17 @@ class SyncRunReport {
     required this.pushed,
     required this.pulledBatches,
     this.nextRetryAtUtc,
+    this.pullCompleted = false,
   });
 
   final SyncRunState state;
   final int pushed;
   final int pulledBatches;
   final DateTime? nextRetryAtUtc;
+
+  /// Der Pull lief in diesem Lauf bis zum aktuellen Serverstand durch. Erst
+  /// dann ist z. B. ein fehlendes Profil auch auf dem Server fehlend (#424).
+  final bool pullCompleted;
 }
 
 /// Sync v2 coordinator over the existing API client and durable SQLite store.
@@ -340,6 +345,7 @@ class SyncRepository implements MobileSyncActions {
         state: SyncRunState.inactiveClient,
         pushed: rounds.pushed,
         pulledBatches: rounds.pulled,
+        pullCompleted: true,
       );
     }
     return _reportAfterPull(
@@ -685,6 +691,7 @@ class SyncRepository implements MobileSyncActions {
             state: state,
             pushed: pushed,
             pulledBatches: _appliedInPull,
+            pullCompleted: true,
           );
     } on Object catch (error) {
       // Der Push hat den Lauf schon beendet; ein sonstiger Pull-Fehler
@@ -721,12 +728,18 @@ class SyncRepository implements MobileSyncActions {
         pushed: pushed,
         pulledBatches: pulled,
         nextRetryAtUtc: retryAt,
+        pullCompleted: true,
       );
     }
     final state = pushed > 0 || pulled > 0
         ? SyncRunState.synced
         : SyncRunState.idle;
-    return SyncRunReport(state: state, pushed: pushed, pulledBatches: pulled);
+    return SyncRunReport(
+      state: state,
+      pushed: pushed,
+      pulledBatches: pulled,
+      pullCompleted: true,
+    );
   }
 
   Future<void> resumeAfterAuthentication() async {

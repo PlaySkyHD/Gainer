@@ -398,8 +398,8 @@ class CardioTemplate {
       if (target is CardioZoneTarget) {
         if (zones.isEmpty) {
           throw const CardioTemplateResolutionException(
-            'Für diese Vorlage fehlen die Pulszonen. Maximalpuls oder Alter '
-            'in den Cardio-Einstellungen angeben.',
+            'Für diese Vorlage fehlen die Pulszonen. Max. Herzfrequenz oder '
+            'Geburtsdatum unter „Persönliche Daten“ angeben.',
           );
         }
         final zone = zones.firstWhere(

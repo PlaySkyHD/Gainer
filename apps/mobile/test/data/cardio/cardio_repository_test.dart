@@ -11,6 +11,8 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 
+import '../../support/legacy_preferences.dart';
+
 const accountId = '00000000-0000-4000-8000-000000000001';
 String testId(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
@@ -254,7 +256,8 @@ void main() {
     expect(prefs.warmupSeconds, 180);
     expect(prefs.alertsEnabled, isTrue);
     expect(prefs.zones, isEmpty);
-    await repository.preferences.write(
+    await seedCardioPreferences(
+      repository.preferences,
       const CardioPreferenceValues(age: 30, restingHeartRate: null),
     );
     final back = await repository.preferences.read();

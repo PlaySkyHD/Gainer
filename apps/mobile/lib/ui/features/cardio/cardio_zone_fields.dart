@@ -135,7 +135,7 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
             effect: GainerPressEffect.dim,
             semanticHint: widget.onOpenSettings == null
                 ? null
-                : 'Öffnet die Cardio-Einstellungen',
+                : 'Öffnet Persönliche Daten',
             onTap: widget.onOpenSettings,
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -143,8 +143,8 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
                 vertical: GainerSpacing.xxs,
               ),
               child: Text(
-                'Maximalpuls in den Cardio-Einstellungen angeben, um Zonen '
-                'vorzuschlagen',
+                'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche '
+                'Daten“ angeben, um Zonen vorzuschlagen',
                 key: const ValueKey('cardio-zone-hint'),
                 style: GainerTypography.label.copyWith(
                   color: widget.onOpenSettings == null

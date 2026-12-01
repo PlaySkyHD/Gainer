@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
@@ -35,7 +36,7 @@ void main() {
   late ActiveWorkoutController active;
 
   setUp(() async {
-    harness = await TrainingHarness.create();
+    harness = await TrainingHarness.create(personalData: true);
     active = ActiveWorkoutController(harness.repository);
   });
 
@@ -78,6 +79,43 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+  });
+
+  testWidgets('die Gewichtseinheit verweist auf „Persönliche Daten“', (
+    tester,
+  ) async {
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [_block('bench', 'Bankdrücken')],
+    );
+    await pumpWorkoutFromHost(tester, harness, active, id);
+
+    await openBlockMenu(tester, 'Bankdrücken');
+    expect(find.text('Unter „Persönliche Daten“ ändern'), findsOneWidget);
+    await tester.tap(find.text('Gewichtseinheit: kg'));
+    await settle(tester);
+
+    expect(find.byType(PersonalDataScreen), findsOneWidget);
+  });
+
+  testWidgets('ohne „Persönliche Daten“ fehlt der Eintrag', (tester) async {
+    active.dispose();
+    await tester.runAsync(harness.dispose);
+    harness = (await tester.runAsync(TrainingHarness.create))!;
+    active = ActiveWorkoutController(harness.repository);
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [_block('bench', 'Bankdrücken')],
+    );
+    await pumpWorkoutFromHost(tester, harness, active, id);
+
+    await openBlockMenu(tester, 'Bankdrücken');
+
+    expect(find.textContaining('Gewichtseinheit'), findsNothing);
   });
 
   testWidgets('Graphen im Menü öffnet die Statistik der Übung', (tester) async {

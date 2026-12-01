@@ -182,13 +182,11 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     }
   }
 
-  Future<void> _openSettings() async {
-    await openCardioSettings(
-      context,
-      preferences: widget.feature.repository.preferences,
-      feature: widget.feature,
-    );
-  }
+  Future<void> _openSettings() => openHeartData(
+    context,
+    preferences: widget.feature.repository.preferences,
+    feature: widget.feature,
+  );
 
   String _phasesFooter(CardioTemplate template) {
     final count = template.phases.length;
@@ -211,8 +209,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
             key: const ValueKey('cardio-start-missing-zones'),
             title: 'Zonen fehlen',
             subtitle:
-                'Diese Vorlage nutzt Pulszonen. Gib Maximalpuls oder Alter '
-                'in den Cardio-Einstellungen an, dann lässt sie sich starten.',
+                'Diese Vorlage nutzt Pulszonen. Trage unter „Persönliche '
+                'Daten“ Geburtsdatum oder maximale Herzfrequenz ein, dann '
+                'lässt sie sich starten.',
             leadingIcon: CupertinoIcons.exclamationmark_circle,
             leadingIconBackground: colors.accent,
             showChevron: true,

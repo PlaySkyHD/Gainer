@@ -1,0 +1,359 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart'
+    show WeightUnit;
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
+
+import '../../support/personal_data_support.dart';
+import '../training/training_test_support.dart';
+
+const _accountId = '00000000-0000-4000-8000-000000000424';
+final _today = DateTime(2026, 11, 30, 9);
+
+void main() {
+  late LocalDatabase database;
+  late LocalSyncStore store;
+  late PersonalData personalData;
+
+  setUp(() {
+    database = LocalDatabase(NativeDatabase.memory());
+    store = LocalSyncStore(database: database, accountId: _accountId);
+    personalData = personalDataFor(store, now: _today);
+  });
+
+  tearDown(() async {
+    await personalData.dispose();
+    await database.close();
+  });
+
+  PersonalDataState state() => personalData.state.value;
+
+  /// Speichert synthetische Werte, wie sie ein anderes Gerät gesetzt hätte.
+  Future<void> seed(WidgetTester tester, UserProfile values) async {
+    await tester.runAsync(
+      () => personalData.save(values, {
+        for (final field in UserProfileField.values)
+          if (values.valueOf(field) != null) field,
+      }),
+    );
+  }
+
+  Future<void> open(
+    WidgetTester tester, {
+    bool prompted = false,
+    VoidCallback? onShown,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+    double height = 844,
+    bool serverKnown = true,
+  }) async {
+    tester.view.physicalSize = Size(390, height);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // Wie nach dem ersten vollständigen Pull: Erst dann gilt etwas als fehlend.
+    if (serverKnown) {
+      unawaited(personalData.onSyncFinished(pulled: true));
+    }
+    await tester.pumpWidget(
+      trainingTestApp(
+        brightness: brightness,
+        textScale: textScale,
+        home: PersonalDataScreen(
+          personalData: personalData,
+          prompted: prompted,
+          onShown: onShown,
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  Finder row(String key) => find.byKey(ValueKey('personal-data-$key'));
+
+  group('Anzeige', () {
+    testWidgets('zeigt alle Angaben deutsch formatiert und beschriftet', (
+      tester,
+    ) async {
+      await seed(
+        tester,
+        const UserProfile(
+          birthDate: '1998-03-14',
+          heightCm: 180.5,
+          sex: ProfileSex.female,
+          maxHeartRateBpm: 190,
+          restingHeartRateBpm: 55,
+          weightUnit: WeightUnit.lbs,
+        ),
+      );
+      await open(tester);
+
+      expect(find.text('Persönliche Daten'), findsWidgets);
+      expect(find.text('14.03.1998 · 28 Jahre'), findsOneWidget);
+      expect(find.text('180,5 cm'), findsOneWidget);
+      expect(find.text('190 bpm'), findsOneWidget);
+      expect(find.text('55 bpm'), findsOneWidget);
+      expect(find.text('Fehlt'), findsNothing);
+      expect(find.text('Später'), findsNothing);
+      expect(
+        tester
+            .widget<CupertinoSlidingSegmentedControl<ProfileSex>>(
+              find.byType(CupertinoSlidingSegmentedControl<ProfileSex>),
+            )
+            .groupValue,
+        ProfileSex.female,
+      );
+      expect(
+        tester
+            .widget<CupertinoSlidingSegmentedControl<WeightUnit>>(
+              find.byType(CupertinoSlidingSegmentedControl<WeightUnit>),
+            )
+            .groupValue,
+        WeightUnit.lbs,
+      );
+    });
+
+    testWidgets('fehlende Pflichtangaben zeigen „Fehlt“, Herzdaten sind '
+        'optional', (tester) async {
+      await open(tester);
+
+      expect(find.text('Fehlt'), findsNWidgets(3));
+      expect(find.text('optional'), findsNWidgets(2));
+      expect(
+        find.text(
+          'Für den Kalorienrechner. Die Formeln unterscheiden nur '
+          'diese beiden.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Für Cardio-Zonen.'), findsOneWidget);
+    });
+
+    testWidgets('unbekannter Profilstand: kein „Fehlt“', (tester) async {
+      await open(tester, serverKnown: false);
+
+      expect(find.text('Fehlt'), findsNothing);
+      expect(state().missingRequired, isEmpty);
+    });
+
+    testWidgets('ohne Max-HF steht der Schätzwert aus dem Alter', (
+      tester,
+    ) async {
+      // Am 30.11.2026 23 Jahre: 208 − 0,7 × 23 = 191,9.
+      await seed(tester, const UserProfile(birthDate: '2003-03-14'));
+      await open(tester);
+
+      expect(find.text('geschätzt 192 bpm (aus dem Alter)'), findsOneWidget);
+    });
+
+    testWidgets('altes Alter 34: Hinweis und Startjahr, aber kein '
+        'Geburtsdatum', (tester) async {
+      await tester.runAsync(
+        () => store.writeSyncMetadata('cardioPreferences', {'age': 34}),
+      );
+      await open(tester);
+
+      expect(find.text('In Cardio war Alter 34 hinterlegt'), findsOneWidget);
+      expect(state().values.birthDate, isNull);
+
+      await tester.tap(row('birth-date'));
+      await settle(tester);
+      final picker = tester.widget<CupertinoDatePicker>(
+        find.byType(CupertinoDatePicker),
+      );
+      expect(picker.initialDateTime, DateTime(1992));
+      await tester.tap(find.text('Fertig'));
+      await settle(tester);
+
+      expect(state().values.birthDate, '1992-01-01');
+      expect(find.text('01.01.1992 · 34 Jahre'), findsOneWidget);
+      expect(find.text('In Cardio war Alter 34 hinterlegt'), findsNothing);
+    });
+  });
+
+  group('Bearbeiten', () {
+    testWidgets('Größe über das Sheet, deutsches Komma, Grenzen', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(row('height'));
+      await settle(tester);
+      final field = find.byKey(const ValueKey('personal-data-number-field'));
+      final save = find.byKey(const ValueKey('personal-data-number-save'));
+
+      await tester.enterText(field, '99');
+      await tester.pump();
+      expect(
+        find.text(
+          'Erlaubt sind 100 bis 250 cm mit höchstens einer Nachkommastelle.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<GainerPillButton>(save).onPressed, isNull);
+
+      await tester.enterText(field, '180,5');
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester);
+
+      expect(find.text('180,5 cm'), findsOneWidget);
+      expect(state().values.heightCm, 180.5);
+      expect(
+        state().values.initializedFields,
+        contains(UserProfileField.heightCm),
+      );
+    });
+
+    testWidgets('Geschlecht und Einheit speichern sofort', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text('weiblich'));
+      await settle(tester);
+      await tester.tap(find.text('lbs'));
+      await settle(tester);
+
+      expect(state().values.sex, ProfileSex.female);
+      expect(state().weightUnit, WeightUnit.lbs);
+      expect(find.text('Fehlt'), findsNWidgets(2));
+    });
+
+    testWidgets('leer gespeichert leert die Max-HF, das Feld bleibt leer', (
+      tester,
+    ) async {
+      await seed(tester, const UserProfile(maxHeartRateBpm: 190));
+      await open(tester);
+
+      await tester.tap(row('max-heart-rate'));
+      await settle(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('personal-data-number-field')),
+        '',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('personal-data-number-save')));
+      await settle(tester);
+
+      expect(state().values.maxHeartRateBpm, isNull);
+      expect(
+        state().values.initializedFields,
+        contains(UserProfileField.maxHeartRateBpm),
+      );
+      expect(find.text('190 bpm'), findsNothing);
+    });
+
+    testWidgets('sind alle Pflichtangaben gesetzt, verschwindet „Fehlt“ '
+        'sofort', (tester) async {
+      await seed(
+        tester,
+        const UserProfile(birthDate: '1990-05-14', heightCm: 178),
+      );
+      await open(tester);
+      expect(find.text('Fehlt'), findsOneWidget);
+
+      await tester.tap(find.text('männlich'));
+      await settle(tester);
+
+      expect(find.text('Fehlt'), findsNothing);
+      expect(state().values.missingRequired, isEmpty);
+    });
+  });
+
+  group('von selbst geöffnet', () {
+    testWidgets('„Später“ schließt die Seite, sichtbar gemeldet', (
+      tester,
+    ) async {
+      var shown = 0;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => openPersonalData(
+                context,
+                personalData,
+                prompted: true,
+                onShown: () => shown++,
+              ),
+              child: const Text('öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('öffnen'));
+      await settle(tester);
+
+      expect(find.byType(PersonalDataScreen), findsOneWidget);
+      expect(shown, 1);
+      await tester.tap(find.byKey(const ValueKey('personal-data-later')));
+      await settle(tester);
+
+      expect(find.byType(PersonalDataScreen), findsNothing);
+      expect(shown, 1);
+    });
+  });
+
+  // Die Zeilen stapeln nichts; lange Werte brechen um. Geprüft werden 2,0 und
+  // 1,3 wie bei den übrigen Listen.
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('Textgröße $scale läuft nicht über', (tester) async {
+      await tester.runAsync(
+        () => store.writeSyncMetadata('cardioPreferences', {'age': 34}),
+      );
+      await seed(tester, const UserProfile(heightCm: 180.5));
+      await open(tester, textScale: scale, prompted: true);
+
+      for (final finder in [
+        row('birth-date'),
+        find.text('In Cardio war Alter 34 hinterlegt'),
+        row('height'),
+        row('sex'),
+        row('max-heart-rate'),
+        row('resting-heart-rate'),
+        row('weight-unit'),
+      ]) {
+        await scrollIntoView(tester, finder);
+        expect(finder, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      await scrollIntoView(tester, row('height'));
+      await tester.tap(row('height'));
+      await settle(tester);
+      expect(
+        find.byKey(const ValueKey('personal-data-number-field')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Golden ${brightness.name}', (tester) async {
+      await tester.runAsync(
+        () => store.writeSyncMetadata('cardioPreferences', {'age': 34}),
+      );
+      await seed(
+        tester,
+        const UserProfile(heightCm: 180.5, restingHeartRateBpm: 55),
+      );
+      await open(tester, brightness: brightness, prompted: true, height: 900);
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(PersonalDataScreen),
+        matchesGoldenFile('goldens/personal_data_${brightness.name}.png'),
+      );
+    }, tags: ['golden']);
+  }
+}

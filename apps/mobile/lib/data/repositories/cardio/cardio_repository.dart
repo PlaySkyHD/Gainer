@@ -7,6 +7,7 @@ import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
+import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 import 'cardio_preferences.dart';
 
@@ -41,9 +42,13 @@ class CardioRepository {
     required this.store,
     CardioIdFactory? ids,
     DateTime Function()? clock,
+    PersonalData? personalData,
   }) : ids = ids ?? _newUuidV4,
        clock = clock ?? DateTime.now,
-       preferences = CardioPreferences(store: store);
+       preferences = CardioPreferences(
+         store: store,
+         personalData: personalData,
+       );
 
   final LocalSyncStore store;
   final CardioIdFactory ids;

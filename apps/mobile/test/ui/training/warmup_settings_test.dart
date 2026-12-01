@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../../support/legacy_preferences.dart';
 import 'exercise_catalog_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -299,8 +300,11 @@ void main() {
       final harness = await tester.runAsync(CatalogHarness.create);
       addTearDown(() => tester.runAsync(harness!.dispose));
       final exercise = (await tester.runAsync(() async {
-        await harness!.repository.preferences.update(
-          (v) => v.copyWith(weightUnit: WeightUnit.lbs),
+        await seedTrainingPreferences(
+          harness!.repository.preferences,
+          (await harness.repository.preferences.read()).copyWith(
+            weightUnit: WeightUnit.lbs,
+          ),
         );
         return seedOwnExercise(harness, name: 'Curl');
       }))!;

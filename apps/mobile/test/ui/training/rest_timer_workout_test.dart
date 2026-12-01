@@ -67,7 +67,7 @@ void main() {
   }
 
   setUp(() async {
-    harness = await TrainingHarness.create();
+    harness = await TrainingHarness.create(personalData: true);
     fixture = RestTimerFixture();
     active = activeWorkoutWithTimers(harness, fixture);
     activeDisposed = false;

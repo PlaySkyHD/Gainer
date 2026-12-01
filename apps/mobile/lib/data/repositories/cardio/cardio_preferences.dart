@@ -1,11 +1,20 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
+import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 
-const _preferencesKey = 'cardioPreferences';
+/// Metadaten-Schlüssel der Cardio-Einstellungen; die Übernahme (#424) liest
+/// daraus die alten Pulswerte.
+const cardioPreferencesKey = 'cardioPreferences';
+
+/// Angaben über die Person, die seit #424 aus „Persönliche Daten“ kommen. Sie
+/// bleiben gespeichert, wie sie waren, damit die Übernahme sie lesen kann,
+/// und werden nie mehr geschrieben.
+const _personalKeys = ['maxHeartRate', 'age', 'restingHeartRate'];
 
 /// Einstellungen für Cardio. Gerätezustand des Kontos, keine Sync-Mutation.
 final class CardioPreferenceValues {
@@ -37,9 +46,13 @@ final class CardioPreferenceValues {
   /// Erlaubte Intervalle der Sprachansage in Minuten; 0 = aus.
   static const voiceIntervalOptions = [0, 1, 2, 5, 10];
 
-  /// Manuell angegebener Maximalpuls; hat Vorrang vor dem Alter.
+  /// Maximalpuls aus „Persönliche Daten“; hat Vorrang vor dem Alter.
   final int? maxHeartRate;
+
+  /// Alter aus dem Geburtsdatum in „Persönliche Daten“.
   final int? age;
+
+  /// Ruhepuls aus „Persönliche Daten“.
   final int? restingHeartRate;
 
   /// Zuletzt genutzter Zielbereich, Vorbelegung im Start-Sheet.
@@ -192,26 +205,75 @@ final class CardioPreferenceValues {
 
 /// Liest und schreibt die Cardio-Einstellungen über die kontogebundenen
 /// Metadaten des lokalen Sync-Speichers (wie `TrainingPreferences`).
+///
+/// Maximalpuls, Alter und Ruhepuls kommen aus [personalData] (#424); ohne sie
+/// gelten die alten, lokal gespeicherten Werte. Geschrieben werden diese drei
+/// nie mehr.
 class CardioPreferences {
-  CardioPreferences({required this.store});
+  CardioPreferences({required this.store, this.personalData}) {
+    personalData?.state.addListener(_onPersonalData);
+  }
 
   final LocalSyncStore store;
 
+  /// „Persönliche Daten“ des Kontos; ohne Wert (Tests) nur die alten Werte.
+  final PersonalData? personalData;
+
   /// Zuletzt gelesener oder geschriebener Stand; ändert sich bei jedem
-  /// [read]/[write], damit Oberflächen sofort folgen.
+  /// [read]/[write] und mit „Persönliche Daten“, damit Oberflächen sofort
+  /// folgen.
   final ValueNotifier<CardioPreferenceValues> values = ValueNotifier(
     const CardioPreferenceValues(),
   );
 
   Future<CardioPreferenceValues> read() async {
-    final decoded = _decode(await store.readSyncMetadata(_preferencesKey));
+    await personalData?.ensureLoaded();
+    final decoded = _withPersonalData(
+      _decode(await store.readSyncMetadata(cardioPreferencesKey)),
+    );
     values.value = decoded;
     return decoded;
   }
 
   Future<void> write(CardioPreferenceValues next) async {
-    await store.writeSyncMetadata(_preferencesKey, next.toJson());
-    values.value = next;
+    final stored = await store.readSyncMetadata(cardioPreferencesKey);
+    final json = next.toJson();
+    for (final key in _personalKeys) {
+      if (stored is Map && stored[key] != null) {
+        json[key] = stored[key];
+      } else {
+        json.remove(key);
+      }
+    }
+    await store.writeSyncMetadata(cardioPreferencesKey, json);
+    values.value = _withPersonalData(next);
+  }
+
+  /// Übernimmt einen gemessenen Ruhepuls in „Persönliche Daten“.
+  Future<void> saveRestingHeartRate(int bpm) async {
+    final personal = personalData;
+    if (personal == null) {
+      throw StateError('Persönliche Daten sind nicht verfügbar.');
+    }
+    await personal.save(UserProfile(restingHeartRateBpm: bpm), {
+      UserProfileField.restingHeartRateBpm,
+    });
+  }
+
+  void _onPersonalData() {
+    final next = _withPersonalData(values.value);
+    if (next != values.value) values.value = next;
+  }
+
+  CardioPreferenceValues _withPersonalData(CardioPreferenceValues current) {
+    final personal = personalData;
+    if (personal == null) return current;
+    final state = personal.state.value;
+    return current.copyWith(
+      maxHeartRate: () => state.maxHeartRate,
+      age: () => state.ageOn(personal.clock()),
+      restingHeartRate: () => state.restingHeartRate,
+    );
   }
 
   Future<void> _queue = Future.value();
