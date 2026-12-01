@@ -11,9 +11,9 @@ metadata:
 
 Lies [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Unterstütze `--mode hybrid|agentic`, Standard hybrid. Vor jeder Implementierung vollständiges Refinement in beiden Modi verlangen; neue Fragen gemäß Modus behandeln.
 
-Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md). Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
+Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md) ausschließlich im Readiness-Modus. Fehlendes initiales Refinement ergibt in beiden Modi `blocked-needs-refinement`, ohne Klärungsschleife. Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
 
-Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Eine noch offene Hybrid-Rückfrage beendet den fachlichen Schritt nicht. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
+Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
 
 Lies [die Architektur](../architecture.md). Eingabe: explizite Issue-Liste oder Filter mit endlicher Obergrenze. Fehlt bei einem Filter die Grenze, einmalig den aktuellen Trefferbestand als feste Menge einfrieren und vor Beginn zeigen.
 

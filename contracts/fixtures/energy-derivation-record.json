@@ -7,7 +7,9 @@
     "adjustedByUser ist genau dann wahr, wenn ein übernommener Wert vom berechneten abweicht; nur dann gibt es userAdjustment und den Zusatz in reasonText.",
     "rateTargetKgPerWeek folgt der berechneten Anpassung: adjustmentKcal · 7 / 5500 beim Zunehmen, / 7700 beim Abnehmen, 0 beim Halten.",
     "Herkunft: weightKg checkIn oder manual; bodyFatPercent checkIn, suggested oder manual; dailyActivityLevel und palLevel suggested, manual oder previousTarget (aus der Herleitung des zuvor gültigen berechneten Ziels, weil es keinen Vorschlag gab); sessions suggested oder manual, je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
-    "Begrenzung einer Neuberechnung (limit.previousKcal = Hauptziel der bisherigen Zielphase, über 0 bis 20000): Weicht das berechnete Hauptziel um mehr als 200 kcal ab (Vergleich in ganzen Hundertsteln), gilt previousKcal ± 200; derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die Makros folgen wie bei einer reinen kcal-Änderung. recalculationLimit nennt maxChangeKcal, previousKcal, correctionKcal, original (berechnet) und final (begrenzt) und fehlt, wenn die Begrenzung nicht greift. Werte des Nutzers gehen den begrenzten kcal vor; adjustedByUser und userAdjustment vergleichen dann mit den begrenzten Zielen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“."
+    "Begrenzung einer Neuberechnung (limit.previousKcal = Hauptziel der bisherigen Zielphase, über 0 bis 20000): Weicht das berechnete Hauptziel um mehr als 200 kcal ab (Vergleich in ganzen Hundertsteln), gilt previousKcal ± 200; derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die Makros folgen wie bei einer reinen kcal-Änderung. recalculationLimit nennt maxChangeKcal, previousKcal, correctionKcal, original (berechnet) und final (begrenzt) und fehlt, wenn die Begrenzung nicht greift. Werte des Nutzers gehen den begrenzten kcal vor; adjustedByUser und userAdjustment vergleichen dann mit den begrenzten Zielen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“.",
+    "Gemischt (observed vorhanden): formulaResults sind die reinen Rechner-Ergebnisse, results beginnen mit den gemischten; tdeeSource ist blended, formulaTdeeKcal bleibt die Formelbasis. observed folgt auf rateTargetKgPerWeek; rateTargetKgPerWeek folgt der gemischten adjustmentKcal. Beim Lesen werden die gemischten Ergebnisse aus inputs und observed neu gerechnet.",
+    "observedAdjustmentCases (nur App): Ein Schritt „Anpassen“ nach dem Verlauf verschiebt beide Tagesziele der beim Berechnen übernommenen Ziele um die Summe aller Schritte; Eiweiß wie berechnet, Fett und Kohlenhydrate wie im Rechner. observedAdjustments hält höchstens die letzten vier Schritte (date, deltaKcal, trendKgPerWeek, expectedKgPerWeek), ältere nur earlierObservedAdjustments (count, deltaKcal). formulaResults, adjustmentKcal, rateTargetKgPerWeek und userAdjustment bleiben; reasonText endet mit „· angepasst nach Verlauf“ und der Summe."
   ],
   "cases": [
     {
@@ -2082,6 +2084,127 @@
         "adjustedByUser": false
       },
       "reasonText": "Mifflin-St Jeor 1.841 · Alltag ×1,35 + Sport 141 · −20 % (Diät, eigenes Tempo)"
+    },
+    {
+      "name": "gemischt-genau-aufbau-unveraendert",
+      "description": "Fall 4 gemischt mit 2566 kcal und Gewicht 0,69: formulaResults bleiben 2730/3138, results nennen 2713/3121 und tdeeSource blended, observed hält die Mischung fest.",
+      "energyInput": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69},
+      "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+      "inputOrigins": {"weightKg": "checkIn", "dailyActivityLevel": "manual", "palLevel": "manual", "bodyFatPercent": "suggested", "sessions": ["suggested"]},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2456, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2573, "formulaTdeeKcal": 2587, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 257, "restDayKcal": 2713, "trainingDayKcal": 3121, "proteinG": 161, "fatG": 75, "restDayCarbsG": 348, "trainingDayCarbsG": 450, "restDayProteinG": 161, "restDayFatG": 75},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "rateTargetKgPerWeek": 0.3270909090909091,
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69, "formulaTdeeKcal": 2587.398199404762, "blendedTdeeKcal": 2572.6334418154765},
+        "inputOrigins": {"weightKg": "checkIn", "bodyFatPercent": null, "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["suggested"]},
+        "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+        "adjustedByUser": false
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · Verlauf 2.566 kcal (Anteil 69 %)"
+    },
+    {
+      "name": "gemischt-genau-aufbau-nur-kcal",
+      "description": "Wie oben, der Nutzer übernimmt 3300/2800 kcal; userAdjustment vergleicht mit den gemischten Zielen.",
+      "energyInput": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69},
+      "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+      "inputOrigins": {"weightKg": "checkIn", "dailyActivityLevel": "manual", "palLevel": "manual", "bodyFatPercent": "suggested", "sessions": ["suggested"]},
+      "adjustment": {"trainingDay": {"kcal": 3300}, "restDay": {"kcal": 2800}},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2456, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2573, "formulaTdeeKcal": 2587, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 257, "restDayKcal": 2800, "trainingDayKcal": 3300, "proteinG": 161, "fatG": 78, "restDayCarbsG": 363, "trainingDayCarbsG": 488, "restDayProteinG": 161, "restDayFatG": 78},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "rateTargetKgPerWeek": 0.3270909090909091,
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69, "formulaTdeeKcal": 2587.398199404762, "blendedTdeeKcal": 2572.6334418154765},
+        "inputOrigins": {"weightKg": "checkIn", "bodyFatPercent": null, "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["suggested"]},
+        "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+        "adjustedByUser": true,
+        "userAdjustment": {"original": {"trainingDay": {"kcal": 3121, "proteinG": 161, "carbsG": 450, "fatG": 75}, "restDay": {"kcal": 2713, "proteinG": 161, "carbsG": 348, "fatG": 75}}, "final": {"trainingDay": {"kcal": 3300, "proteinG": 161, "carbsG": 488, "fatG": 78}, "restDay": {"kcal": 2800, "proteinG": 161, "carbsG": 363, "fatG": 78}}}
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · Verlauf 2.566 kcal (Anteil 69 %) · angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal"
+    }
+  ],
+  "observedAdjustmentCases": [
+    {
+      "name": "verlauf-eine-anpassung",
+      "description": "Fall 4 ohne Mischung, ein Schritt +160 nach Verlauf: beide Tagesziele +160 (3298/2890), Fett folgt dem Ruhetag-Ziel (round(0,25·2890/9) = 80), Kohlenhydrate dem Rest; formulaResults, adjustmentKcal und rateTargetKgPerWeek bleiben.",
+      "energyInput": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+      "inputOrigins": {"weightKg": "checkIn", "dailyActivityLevel": "manual", "palLevel": "manual", "bodyFatPercent": "suggested", "sessions": ["suggested"]},
+      "observedAdjustments": [{"date": "2026-12-14", "deltaKcal": 160, "trendKgPerWeek": 0.12, "expectedKgPerWeek": 0.3296363636363636}],
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2890, "trainingDayKcal": 3298, "proteinG": 161, "fatG": 80, "restDayCarbsG": 381, "trainingDayCarbsG": 483, "restDayProteinG": 161, "restDayFatG": 80},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "rateTargetKgPerWeek": 0.3296363636363636,
+        "inputOrigins": {"weightKg": "checkIn", "bodyFatPercent": null, "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["suggested"]},
+        "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+        "adjustedByUser": false,
+        "observedAdjustments": [{"date": "2026-12-14", "deltaKcal": 160, "trendKgPerWeek": 0.12, "expectedKgPerWeek": 0.3296363636363636}]
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · angepasst nach Verlauf +160"
+    },
+    {
+      "name": "verlauf-zwei-anpassungen-gleiches-zieltempo",
+      "description": "Gemischt, zwei Schritte +160 und −50 mit demselben erwarteten Tempo: Summe +110 auf die gemischten Ziele 3121/2713.",
+      "energyInput": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69},
+      "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+      "inputOrigins": {"weightKg": "checkIn", "dailyActivityLevel": "manual", "palLevel": "manual", "bodyFatPercent": "suggested", "sessions": ["suggested"]},
+      "observedAdjustments": [{"date": "2026-12-14", "deltaKcal": 160, "trendKgPerWeek": 0.12, "expectedKgPerWeek": 0.3296363636363636}, {"date": "2026-12-28", "deltaKcal": -50, "trendKgPerWeek": 0.39, "expectedKgPerWeek": 0.3296363636363636}],
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2456, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2573, "formulaTdeeKcal": 2587, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 257, "restDayKcal": 2823, "trainingDayKcal": 3231, "proteinG": 161, "fatG": 78, "restDayCarbsG": 369, "trainingDayCarbsG": 471, "restDayProteinG": 161, "restDayFatG": 78},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "rateTargetKgPerWeek": 0.3270909090909091,
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69, "formulaTdeeKcal": 2587.398199404762, "blendedTdeeKcal": 2572.6334418154765},
+        "inputOrigins": {"weightKg": "checkIn", "bodyFatPercent": null, "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["suggested"]},
+        "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+        "adjustedByUser": false,
+        "observedAdjustments": [{"date": "2026-12-14", "deltaKcal": 160, "trendKgPerWeek": 0.12, "expectedKgPerWeek": 0.3296363636363636}, {"date": "2026-12-28", "deltaKcal": -50, "trendKgPerWeek": 0.39, "expectedKgPerWeek": 0.3296363636363636}]
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · Verlauf 2.566 kcal (Anteil 69 %) · angepasst nach Verlauf +110"
+    },
+    {
+      "name": "verlauf-groesster-fall",
+      "description": "16 Einheiten, Körperfett, eigene kcal und Eiweiß beider Tage, gemischt und fünf Schritte: die letzten vier stehen einzeln, der älteste nur in earlierObservedAdjustments; die Makros folgen nach dem Verlauf wieder den Rechner-Regeln. Kompakt deutlich unter 8192 Byte.",
+      "energyInput": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 92.35, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 0.25, "minutes": 30, "intensity": "light"}, {"kind": "IndoorCycling", "perWeek": 0.5, "minutes": 45, "intensity": "moderate"}, {"kind": "Running", "perWeek": 0.75, "minutes": 60, "intensity": "high"}, {"kind": "Walking", "perWeek": 1.25, "minutes": 20, "intensity": "light"}, {"kind": "Rowing", "perWeek": 0.25, "minutes": 30, "intensity": "moderate"}, {"kind": "Elliptical", "perWeek": 0.5, "minutes": 45, "intensity": "high"}, {"kind": "SkiErgometer", "perWeek": 0.75, "minutes": 60, "intensity": "light"}, {"kind": "StairStepper", "perWeek": 1.25, "minutes": 20, "intensity": "moderate"}, {"kind": "strength", "perWeek": 0.25, "minutes": 30, "intensity": "high"}, {"kind": "IndoorCycling", "perWeek": 0.5, "minutes": 45, "intensity": "light"}, {"kind": "Running", "perWeek": 0.75, "minutes": 60, "intensity": "moderate"}, {"kind": "Walking", "perWeek": 1.25, "minutes": 20, "intensity": "high"}, {"kind": "Rowing", "perWeek": 0.25, "minutes": 30, "intensity": "light"}, {"kind": "Elliptical", "perWeek": 0.5, "minutes": 45, "intensity": "moderate"}, {"kind": "SkiErgometer", "perWeek": 0.75, "minutes": 60, "intensity": "high"}, {"kind": "StairStepper", "perWeek": 1.25, "minutes": 20, "intensity": "light"}], "goal": "gain", "rate": "moderate", "bodyFatPercent": 18.5},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 28, "observedTdeeKcal": 2999, "observedWeight": 0.8},
+      "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+      "inputOrigins": {"weightKg": "manual", "bodyFatPercent": "manual", "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual"]},
+      "adjustment": {"trainingDay": {"kcal": 3555.55, "proteinG": 190.25}, "restDay": {"kcal": 3333.33}},
+      "observedAdjustments": [{"date": "2026-12-01", "deltaKcal": 200, "trendKgPerWeek": 0.01, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-06", "deltaKcal": -200, "trendKgPerWeek": 0.62, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-11", "deltaKcal": 150, "trendKgPerWeek": 0.05, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-16", "deltaKcal": -120, "trendKgPerWeek": 0.55, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-21", "deltaKcal": 90, "trendKgPerWeek": 0.11, "expectedKgPerWeek": 0.3270909090909091}],
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 92.35, "bodyFatPercent": 18.5, "mode": "detailed", "dailyActivityLevel": "light", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 0.25, "minutes": 30, "intensity": "light"}, {"kind": "IndoorCycling", "perWeek": 0.5, "minutes": 45, "intensity": "moderate"}, {"kind": "Running", "perWeek": 0.75, "minutes": 60, "intensity": "high"}, {"kind": "Walking", "perWeek": 1.25, "minutes": 20, "intensity": "light"}, {"kind": "Rowing", "perWeek": 0.25, "minutes": 30, "intensity": "moderate"}, {"kind": "Elliptical", "perWeek": 0.5, "minutes": 45, "intensity": "high"}, {"kind": "SkiErgometer", "perWeek": 0.75, "minutes": 60, "intensity": "light"}, {"kind": "StairStepper", "perWeek": 1.25, "minutes": 20, "intensity": "moderate"}, {"kind": "strength", "perWeek": 0.25, "minutes": 30, "intensity": "high"}, {"kind": "IndoorCycling", "perWeek": 0.5, "minutes": 45, "intensity": "light"}, {"kind": "Running", "perWeek": 0.75, "minutes": 60, "intensity": "moderate"}, {"kind": "Walking", "perWeek": 1.25, "minutes": 20, "intensity": "high"}, {"kind": "Rowing", "perWeek": 0.25, "minutes": 30, "intensity": "light"}, {"kind": "Elliptical", "perWeek": 0.5, "minutes": 45, "intensity": "moderate"}, {"kind": "SkiErgometer", "perWeek": 0.75, "minutes": 60, "intensity": "high"}, {"kind": "StairStepper", "perWeek": 1.25, "minutes": 20, "intensity": "light"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1949, "comparisons": {"harrisBenedictKcal": 2087, "katchMcArdleKcal": 1996}, "factor": 1.45, "restTdeeKcal": 2826, "sportKcalPerDay": 567, "sessionNetKcal": 361, "tdeeKcal": 3393, "formulaTdeeKcal": 3393, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 339, "restDayKcal": 3165, "trainingDayKcal": 3526, "proteinG": 185, "fatG": 88, "restDayCarbsG": 408, "trainingDayCarbsG": 498},
+        "results": {"bmrKcal": 1949, "comparisons": {"harrisBenedictKcal": 2087, "katchMcArdleKcal": 1996}, "factor": 1.45, "restTdeeKcal": 2511, "sportKcalPerDay": 567, "sessionNetKcal": 361, "tdeeKcal": 3078, "formulaTdeeKcal": 3393, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 308, "restDayKcal": 3453.33, "trainingDayKcal": 3675.55, "proteinG": 185, "fatG": 96, "restDayCarbsG": 462, "trainingDayCarbsG": 517, "restDayProteinG": 185, "restDayFatG": 96},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023", "Katch-McArdle"],
+        "rateTargetKgPerWeek": 0.392,
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 28, "observedTdeeKcal": 2999, "observedWeight": 0.8, "formulaTdeeKcal": 3393.356091269841, "blendedTdeeKcal": 3077.8712182539684},
+        "inputOrigins": {"weightKg": "manual", "bodyFatPercent": "manual", "dailyActivityLevel": "manual", "palLevel": null, "sessions": ["manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual", "manual"]},
+        "bodyGoal": {"id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31"},
+        "adjustedByUser": true,
+        "userAdjustment": {"original": {"trainingDay": {"kcal": 3180, "proteinG": 185, "carbsG": 434, "fatG": 78}, "restDay": {"kcal": 2819, "proteinG": 185, "carbsG": 344, "fatG": 78}}, "final": {"trainingDay": {"kcal": 3555.55, "proteinG": 190.25, "carbsG": 489, "fatG": 93}, "restDay": {"kcal": 3333.33, "proteinG": 185, "carbsG": 439, "fatG": 93}}},
+        "observedAdjustments": [{"date": "2026-12-06", "deltaKcal": -200, "trendKgPerWeek": 0.62, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-11", "deltaKcal": 150, "trendKgPerWeek": 0.05, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-16", "deltaKcal": -120, "trendKgPerWeek": 0.55, "expectedKgPerWeek": 0.3270909090909091}, {"date": "2026-12-21", "deltaKcal": 90, "trendKgPerWeek": 0.11, "expectedKgPerWeek": 0.3270909090909091}],
+        "earlierObservedAdjustments": {"count": 1, "deltaKcal": 200}
+      },
+      "reasonText": "Mifflin-St Jeor 1.949 · Alltag ×1,45 + Sport 567 · +10 % (Aufbau, moderat) · Verlauf 2.999 kcal (Anteil 80 %) · angepasst: Trainingstag 3.555,55, Ruhetag 3.333,33 kcal, Makros · angepasst nach Verlauf +120"
     }
   ]
 }

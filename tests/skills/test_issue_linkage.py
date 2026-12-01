@@ -119,6 +119,13 @@ class LinkageTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_encoded_search_query_with_unreserved_tilde_reaches_github(self):
+        endpoint = "search/issues?q=repo%3Aacme%2Fdemo+~%2F.claude+Pfad"
+        with patch.object(github_api.subprocess, "run", return_value=
+                          subprocess.CompletedProcess([], 0, stdout='{"items": []}')) as run:
+            self.assertEqual({"items": []}, github_api.request("GET", endpoint))
+        self.assertIn(endpoint, run.call_args.args[0])
+
     def test_payload_is_stdin_data_and_cli_failure_propagates(self):
         payload = {"query": "literal $(echo nope) `nope`"}
         with patch.object(github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"data": {}}')) as run:
@@ -127,8 +134,29 @@ class TransportTests(unittest.TestCase):
         self.assertNotIn(payload["query"], run.call_args.args[0])
         self.assertEqual(60, run.call_args.kwargs["timeout"])
         with patch.object(github_api.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "gh")):
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaises(OSError):
                 github_api.request("GET", "repos/acme/demo")
+
+    def test_api_diagnostics_reach_the_cli_without_tokens_or_payloads(self):
+        error = subprocess.CalledProcessError(1, "gh", stderr="gh: Requires GitHub App (HTTP 403); token=private-test-token")
+        args = ["issue_linkage.py", "check", "--repo", REPO, "--pr", "5"]
+        with patch.dict("os.environ", {"GH_TOKEN": "private-test-token"}), \
+                patch.object(github_api.subprocess, "run", side_effect=error), \
+                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, linkage.main())
+        self.assertIn("Requires GitHub App (HTTP 403)", err.getvalue())
+        self.assertNotIn("private-test-token", err.getvalue())
+
+    def test_graphql_error_messages_remain_actionable_without_dumping_payloads(self):
+        response = {"errors": [{"message": "Permission denied for private-test-token"}],
+                    "data": {"private": "payload-must-not-be-logged"}}
+        with patch.dict("os.environ", {"GITHUB_TOKEN": "private-test-token"}), \
+                patch.object(github_api.subprocess, "run", return_value=
+                             subprocess.CompletedProcess([], 0, stdout=json.dumps(response))):
+            with self.assertRaisesRegex(ValueError, "Permission denied") as error:
+                github_api.request("POST", "graphql", {"private": "request-must-not-be-logged"})
+        self.assertNotIn("private-test-token", str(error.exception))
+        self.assertNotIn("must-not-be-logged", str(error.exception))
 
     def test_invalid_routes_and_graphql_errors_fail_closed(self):
         for endpoint in ["--help", "https://evil.invalid", "repos/a b"]:

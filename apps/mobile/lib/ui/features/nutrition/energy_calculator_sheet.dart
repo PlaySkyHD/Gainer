@@ -295,7 +295,10 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
       return [_MissingResult(model: model)];
     }
     return [
-      EnergyResultSection(derivation: derivation),
+      EnergyResultSection(
+        derivation: derivation,
+        observedWindow: model.observedWindow,
+      ),
       const SizedBox(height: GainerSpacing.l),
       _ReviewSection(
         model: model,

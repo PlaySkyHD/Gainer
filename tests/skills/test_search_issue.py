@@ -74,7 +74,8 @@ class SearchTests(unittest.TestCase):
                     searcher.search("acme/demo", ["cause"], limit=10)
 
     def test_invalid_queries_and_scope_flags_do_not_call_github(self):
-        for query in ["", "repo:other/repo cause", "is:pr", 'cause label:other']:
+        for query in ["", "repo:other/repo cause", "is:pr", 'cause label:other',
+                      '(is:pr)', '(repo:other/repo)', '(LABEL:other)', '(-state:open)', 'cause OR(is:pr)']:
             with patch.object(searcher, "request") as api:
                 with self.assertRaises(ValueError):
                     searcher.search("acme/demo", [query])

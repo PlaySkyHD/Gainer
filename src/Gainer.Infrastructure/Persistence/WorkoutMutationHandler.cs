@@ -40,8 +40,10 @@ public sealed class WorkoutMutationHandler(
         Apply(workout, values);
         context.Workouts.Add(workout);
         AddExercises(workout.Id, values.Exercises);
+        IReadOnlyList<WorkoutMobilityEntryValues> mobility = values.MobilityEntries ?? [];
+        AddMobilityEntries(workout.Id, mobility);
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(workout, values.Exercises);
+        return Capture(workout, values.Exercises, mobility);
     }
 
     public async Task<WorkoutSnapshot> SaveAsync(
@@ -63,6 +65,8 @@ public sealed class WorkoutMutationHandler(
             .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
         List<WorkoutSet> existingSets = await context.WorkoutSets
             .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
+        List<WorkoutMobilityEntry> existingMobility = await context.WorkoutMobilityEntries
+            .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
 
         await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(cancellationToken)
@@ -70,14 +74,19 @@ public sealed class WorkoutMutationHandler(
         // Removals are flushed before the stable child IDs are reused by the replacement rows.
         context.WorkoutSets.RemoveRange(existingSets);
         context.WorkoutExercises.RemoveRange(existingExercises);
+        // Without a list (older apps, assistant writes) the stored mobility entries stay as they are.
+        IReadOnlyList<WorkoutMobilityEntryValues> mobility = values.MobilityEntries
+            ?? WorkoutSnapshots.ToMobilityValues(existingMobility);
+        if (values.MobilityEntries is not null) context.WorkoutMobilityEntries.RemoveRange(existingMobility);
         await SaveOrConflictAsync(cancellationToken);
         Apply(workout, values);
         workout.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         workout.Version++;
         AddExercises(workout.Id, values.Exercises);
+        if (values.MobilityEntries is not null) AddMobilityEntries(workout.Id, values.MobilityEntries);
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return Capture(workout, values.Exercises);
+        return Capture(workout, values.Exercises, mobility);
     }
 
     public async Task<DeleteWorkoutResult> DeleteAsync(
@@ -97,8 +106,11 @@ public sealed class WorkoutMutationHandler(
             : null;
         List<WorkoutSet> sets = await context.WorkoutSets.Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
         List<WorkoutExercise> exercises = await context.WorkoutExercises.Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
+        List<WorkoutMobilityEntry> mobility = await context.WorkoutMobilityEntries
+            .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
         context.WorkoutSets.RemoveRange(sets);
         context.WorkoutExercises.RemoveRange(exercises);
+        context.WorkoutMobilityEntries.RemoveRange(mobility);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         workout.DeletedAtUtc = now;
         workout.UpdatedAtUtc = now;
@@ -115,7 +127,10 @@ public sealed class WorkoutMutationHandler(
             item => item.Id == workoutId && item.DeletedAtUtc == null,
             cancellationToken) ?? throw new WorkoutNotFoundException();
 
-    /// <summary>Own workout, own or base exercises (archived allowed for history), own or missing source plan and source workout.</summary>
+    /// <summary>
+    /// Own workout, own or base exercises (archived allowed for history), own or missing source plan and source workout,
+    /// mobility entries from the catalog.
+    /// </summary>
     private async Task EnsureReferencesAvailableAsync(Guid userId, WorkoutValues values, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -141,10 +156,25 @@ public sealed class WorkoutMutationHandler(
         {
             errors[nameof(WorkoutValues.SourceWorkoutId)] = UnavailableReferenceMessage;
         }
+        if (!await MobilityExercisesAvailableAsync(values.MobilityEntries, cancellationToken))
+        {
+            errors["MobilityEntries.MobilityExerciseId"] = UnavailableReferenceMessage;
+        }
         if (errors.Count > 0)
         {
             throw new WorkoutValidationException(errors);
         }
+    }
+
+    private async Task<bool> MobilityExercisesAvailableAsync(
+        IReadOnlyList<WorkoutMobilityEntryValues>? entries,
+        CancellationToken cancellationToken)
+    {
+        Guid[] ids = entries?.Select(item => item.MobilityExerciseId).Distinct().ToArray() ?? [];
+        if (ids.Length == 0) return true;
+        int available = await context.MobilityExercises.AsNoTracking()
+            .CountAsync(item => ids.Contains(item.Id), cancellationToken);
+        return available == ids.Length;
     }
 
     private async Task EnsureNoOtherActiveWorkoutAsync(Guid workoutId, CancellationToken cancellationToken)
@@ -192,6 +222,23 @@ public sealed class WorkoutMutationHandler(
         }
     }
 
+    private void AddMobilityEntries(Guid workoutId, IReadOnlyList<WorkoutMobilityEntryValues> entries)
+    {
+        for (int position = 0; position < entries.Count; position++)
+        {
+            WorkoutMobilityEntryValues entry = entries[position];
+            context.WorkoutMobilityEntries.Add(new WorkoutMobilityEntry
+            {
+                Id = entry.MobilityEntryId,
+                WorkoutId = workoutId,
+                MobilityExerciseId = entry.MobilityExerciseId,
+                Position = position,
+                DurationSeconds = entry.DurationSeconds,
+                PerSide = entry.PerSide,
+            });
+        }
+    }
+
     private static void Apply(Workout workout, WorkoutValues values)
     {
         workout.Title = values.Title;
@@ -203,9 +250,12 @@ public sealed class WorkoutMutationHandler(
         workout.SourceWorkoutId = values.SourceWorkoutId;
     }
 
-    private WorkoutSnapshot Capture(Workout workout, IReadOnlyList<WorkoutExerciseValues> exercises)
+    private WorkoutSnapshot Capture(
+        Workout workout,
+        IReadOnlyList<WorkoutExerciseValues> exercises,
+        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries)
     {
-        WorkoutSnapshot snapshot = WorkoutSnapshots.Create(workout, exercises);
+        WorkoutSnapshot snapshot = WorkoutSnapshots.Create(workout, exercises, mobilityEntries);
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
     }

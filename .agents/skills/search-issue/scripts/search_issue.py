@@ -17,7 +17,7 @@ def build_query(repo, query, state, labels):
         raise ValueError("Expected repository owner/name")
     if state not in {"all", "open", "closed"}:
         raise ValueError("Expected state all, open or closed")
-    if not query.strip() or re.search(r'(?:^|[\s\"])-?(?:repo|org|user|is|type|state|label):', query, re.I):
+    if not query.strip() or re.search(r'(?<![\w:])-?(?:repo|org|user|is|type|state|label):', query, re.I):
         raise ValueError("Use search terms; scope, state and labels belong in the explicit options")
     terms = [f"repo:{repo}", "is:issue", query]
     if state != "all":

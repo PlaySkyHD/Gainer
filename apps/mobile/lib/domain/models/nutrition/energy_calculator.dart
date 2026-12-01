@@ -191,7 +191,9 @@ class EnergyTargetInput {
   final double proteinGPerKg;
 }
 
-/// Nachvollziehbares Ergebnis des Rechners.
+/// Nachvollziehbares Ergebnis des Rechners. Mit einem beobachteten
+/// Gesamtumsatz ([observed]) sind [results] die gemischten Ergebnisse und
+/// [formulaResults] die reinen; ohne ihn sind beide gleich.
 class EnergyDerivation {
   const EnergyDerivation({
     required this.algorithmVersion,
@@ -199,22 +201,92 @@ class EnergyDerivation {
     required this.results,
     required this.warnings,
     required this.sources,
+    this._formulaResults,
+    this.observed,
   });
 
   final String algorithmVersion;
   final EnergyDerivationInputs inputs;
   final EnergyDerivationResults results;
   final List<String> warnings, sources;
+  final EnergyDerivationResults? _formulaResults;
+
+  /// Der beobachtete Wert, mit dem gemischt wurde; null ohne Mischung.
+  final EnergyObservedBlend? observed;
+
+  /// Die reinen Ergebnisse der Formel.
+  EnergyDerivationResults get formulaResults => _formulaResults ?? results;
 
   // Die Reihenfolge der Felder ist dieselbe wie auf dem Server.
   Map<String, Object?> toJson() => {
     'algorithmVersion': algorithmVersion,
     'inputs': inputs.toJson(),
+    if (observed != null) 'formulaResults': formulaResults.toJson(),
     'results': results.toJson(),
     'warnings': warnings,
     'sources': sources,
+    if (observed case final blend?) 'observed': blend.toJson(),
   };
 }
+
+/// Ein beobachteter Gesamtumsatz (`tdee-observed-v1`) als Eingabe des
+/// Rechners: das Fenster, aus dem er stammt, der Wert in kcal und sein
+/// Gewicht in der Mischung (0 bis 1).
+class EnergyObservedInput {
+  const EnergyObservedInput({
+    required this.windowFrom,
+    required this.windowThrough,
+    required this.completeDays,
+    required this.weighIns,
+    required this.observedTdeeKcal,
+    required this.observedWeight,
+    this.algorithmVersion = observedAlgorithmVersion,
+  });
+
+  static const observedAlgorithmVersion = 'tdee-observed-v1';
+
+  final String algorithmVersion;
+
+  /// Kalendertage als `yyyy-MM-dd`.
+  final String windowFrom, windowThrough;
+  final int completeDays, weighIns;
+  final double observedTdeeKcal, observedWeight;
+
+  Map<String, Object?> toJson() => {
+    'algorithmVersion': algorithmVersion,
+    'windowFrom': windowFrom,
+    'windowThrough': windowThrough,
+    'completeDays': completeDays,
+    'weighIns': weighIns,
+    'observedTdeeKcal': _plainNumber(observedTdeeKcal),
+    'observedWeight': _plainNumber(observedWeight),
+  };
+}
+
+/// Was die Herleitung über die Mischung festhält: der beobachtete Wert samt
+/// Fenster und die für diese Rechnung verwendeten Werte, ungerundet.
+class EnergyObservedBlend {
+  const EnergyObservedBlend({
+    required this.input,
+    required this.formulaTdeeKcal,
+    required this.blendedTdeeKcal,
+  });
+
+  final EnergyObservedInput input;
+
+  /// Reiner und gemischter Gesamtumsatz dieser Rechnung, ungerundet.
+  final double formulaTdeeKcal, blendedTdeeKcal;
+
+  Map<String, Object?> toJson() => {
+    ...input.toJson(),
+    'formulaTdeeKcal': _plainNumber(formulaTdeeKcal),
+    'blendedTdeeKcal': _plainNumber(blendedTdeeKcal),
+  };
+}
+
+/// Ganze Zahlen ohne „.0“, wie der Server sie schreibt.
+num _plainNumber(double value) =>
+    value == value.truncateToDouble() ? value.toInt() : value;
 
 /// Die in die Rechnung eingegangenen Werte; ungenutzte sind null oder leer.
 /// Im JSON stehen alle Felder nebeneinander.
@@ -474,6 +546,7 @@ class EnergyCalculationException implements Exception {
 abstract final class EnergyCalculator {
   static const algorithmVersion = 'kcal-calc-v1';
   static const _formulaSource = 'formula';
+  static const _blendedSource = 'blended';
   static const _adultAge = 18;
 
   // Alle Grenzen gelten einschließlich, nur das Gewicht muss über 0 liegen.
@@ -500,18 +573,66 @@ abstract final class EnergyCalculator {
   static const _maxLossPerWeekFraction = 0.01;
 
   /// Wirft [EnergyCalculationException] bei fehlenden oder ungültigen Werten,
-  /// unter 18 Jahren oder wenn die Makros das Ziel übersteigen.
-  static EnergyDerivation calculate(EnergyCalculatorInput input) {
+  /// unter 18 Jahren oder wenn die Makros das effektive Ziel übersteigen.
+  ///
+  /// Mit [observed] mischt der Rechner den Gesamtumsatz:
+  /// `formel · (1 − Gewicht) + beobachtet · Gewicht`. Der Ruhetag-Umsatz
+  /// verschiebt sich um denselben Betrag, die Netto-Energie einer Einheit
+  /// bleibt. Anpassung, Tagesziele und Makros folgen dem gemischten Wert;
+  /// [EnergyDerivation.formulaResults] bleiben die reinen Ergebnisse, mit
+  /// 0 g Kohlenhydraten, wenn die reine Formel keine übrig lässt.
+  static EnergyDerivation calculate(
+    EnergyCalculatorInput input, {
+    EnergyObservedInput? observed,
+  }) {
     final inputs = _normalize(input);
-    final results = _results(inputs);
+    if (observed != null && !_isValidObserved(observed)) {
+      throw const EnergyCalculationException(
+        EnergyCalculationErrors.invalidInput,
+        ['observed'],
+      );
+    }
+    return derive(inputs, observed: observed);
+  }
+
+  /// Rechnet aus bereits geprüften Eingaben, etwa denen einer gespeicherten
+  /// Herleitung, ohne Alter und Grenzen erneut zu prüfen.
+  static EnergyDerivation derive(
+    EnergyDerivationInputs inputs, {
+    EnergyObservedInput? observed,
+  }) {
+    // Die Ziele folgen der gemischten Rechnung, wenn es sie gibt: Nur sie
+    // prüft die Verlustgrenze, und zwar zuerst, und die Makros.
+    final blended = observed == null
+        ? null
+        : _results(inputs, observed: observed, effective: true);
+    final formula = _results(inputs, effective: blended == null);
+    final results = (blended ?? formula).results;
     return EnergyDerivation(
       algorithmVersion: algorithmVersion,
       inputs: inputs,
       results: results,
+      formulaResults: blended == null ? null : formula.results,
+      observed: switch ((observed, blended)) {
+        (final input?, final mixed?) => EnergyObservedBlend(
+          input: input,
+          formulaTdeeKcal: mixed.formulaTdee,
+          blendedTdeeKcal: mixed.effectiveTdee,
+        ),
+        _ => null,
+      },
       warnings: _warnings(inputs, results.total.adjustmentKcal),
       sources: _sources(inputs),
     );
   }
+
+  /// Größter beobachteter Gesamtumsatz, wie das Tageslimit einer Zielphase.
+  static const _maxObservedKcal = 20000.0;
+
+  static bool _isValidObserved(EnergyObservedInput observed) =>
+      observed.observedTdeeKcal > 0 &&
+      observed.observedTdeeKcal <= _maxObservedKcal &&
+      _isWithin(observed.observedWeight, 0, 1);
 
   /// Eine deutsche Zeile für die Begründung einer Zielphase.
   static String reasonText(EnergyDerivation derivation) {
@@ -525,8 +646,14 @@ abstract final class EnergyCalculator {
       derivation.inputs.target,
       derivation.results.total.ratePercent,
     );
+    final observed = switch (derivation.observed) {
+      final blend? =>
+        ' · Verlauf ${_german(blend.input.observedTdeeKcal.round())} kcal '
+            '(Anteil ${_german((blend.input.observedWeight * 100).round())} %)',
+      null => '',
+    };
     return 'Mifflin-St Jeor ${_german(expenditure.bmrKcal)} · $activity · '
-        '$goal';
+        '$goal$observed';
   }
 
   static String _goalText(EnergyTarget target, int ratePercent) {
@@ -691,37 +818,60 @@ abstract final class EnergyCalculator {
     if (fields.isNotEmpty) throw EnergyCalculationException(code, fields);
   }
 
-  static EnergyDerivationResults _results(EnergyDerivationInputs inputs) {
+  /// Ergebnisse der Formel, mit [observed] gemischt. Gerundet wird erst hier
+  /// bei der Ausgabe. Die [effective] Rechnung prüft die Verlustgrenze des
+  /// eigenen Tempos vor den Makros, da sie das passende Tempo nennt; die reine
+  /// Formel neben einer Mischung prüft beides nicht und begrenzt ihre
+  /// Kohlenhydrate auf 0 g.
+  static ({
+    EnergyDerivationResults results,
+    double formulaTdee,
+    double effectiveTdee,
+  })
+  _results(
+    EnergyDerivationInputs inputs, {
+    EnergyObservedInput? observed,
+    required bool effective,
+  }) {
     final person = inputs.person;
     final bmr = _mifflinStJeor(person);
     final activity = inputs.activity.mode == EnergyMode.quick
         ? _quickActivity(inputs.activity, bmr)
         : _detailedActivity(inputs.activity, person.weightKg, bmr);
+    final formulaTdee = activity.tdee;
+    final effectiveTdee = observed == null
+        ? formulaTdee
+        : (formulaTdee * (1 - observed.observedWeight)) +
+              (observed.observedTdeeKcal * observed.observedWeight);
+    final shift = effectiveTdee - formulaTdee;
     final ratePercent = _ratePercent(inputs.target);
-    final adjustment = (activity.tdee * ratePercent / 100).round();
-    _checkLossLimit(inputs, activity.tdee, adjustment);
-    final tdee = activity.tdee.round();
+    final adjustment = (effectiveTdee * ratePercent / 100).round();
+    if (effective) _checkLossLimit(inputs, effectiveTdee, adjustment);
+    final tdee = effectiveTdee.round();
     final detail = activity.detail;
-    final restDay = detail == null
-        ? null
-        : detail.restTdee.round() + adjustment;
-    final trainingDay = detail == null
+    final restTdee = detail == null ? null : detail.restTdee + shift;
+    final restDay = restTdee == null ? null : restTdee.round() + adjustment;
+    final trainingDay = restTdee == null
         ? tdee + adjustment
-        : (detail.restTdee + detail.sessionNet).round() + adjustment;
-    final macros = _macrosFor(inputs, restDay ?? trainingDay);
-    return EnergyDerivationResults(
+        : (restTdee + detail!.sessionNet).round() + adjustment;
+    final macros = _macrosFor(
+      inputs,
+      restDay ?? trainingDay,
+      effective: effective,
+    );
+    final results = EnergyDerivationResults(
       expenditure: EnergyExpenditure(
         bmrKcal: bmr.round(),
         comparisons: _comparisons(person),
         factor: activity.factor,
-        restTdeeKcal: detail?.restTdee.round(),
+        restTdeeKcal: restTdee?.round(),
         sportKcalPerDay: detail?.sportPerDay.round(),
         sessionNetKcal: detail?.sessionNet.round(),
       ),
       total: EnergyTotal(
         tdeeKcal: tdee,
-        formulaTdeeKcal: tdee,
-        tdeeSource: _formulaSource,
+        formulaTdeeKcal: formulaTdee.round(),
+        tdeeSource: observed == null ? _formulaSource : _blendedSource,
         ratePercent: ratePercent,
         adjustmentKcal: adjustment,
       ),
@@ -733,6 +883,11 @@ abstract final class EnergyCalculator {
         restDayCarbsG: restDay == null ? null : macros.carbsFor(restDay),
         trainingDayCarbsG: macros.carbsFor(trainingDay),
       ),
+    );
+    return (
+      results: results,
+      formulaTdee: formulaTdee,
+      effectiveTdee: effectiveTdee,
     );
   }
 
@@ -868,11 +1023,18 @@ abstract final class EnergyCalculator {
       math.max(0.8 * weightKg, 0.25 * lowerKcal / 9).round();
 
   /// Eiweiß und Fett gelten an beiden Tagen; Fett folgt dem niedrigeren Ziel.
-  static _Macros _macrosFor(EnergyDerivationInputs inputs, int lowerKcal) {
+  /// Nur [effective] Ziele müssen Kohlenhydrate übrig lassen, die reine Formel
+  /// neben einer Mischung nennt stattdessen 0 g.
+  static _Macros _macrosFor(
+    EnergyDerivationInputs inputs,
+    int lowerKcal, {
+    required bool effective,
+  }) {
     final weightKg = inputs.person.weightKg;
     final macros = _Macros(
       (inputs.target.proteinGPerKg * weightKg).round(),
       fatFor(weightKg, lowerKcal),
+      atLeastZero: !effective,
     );
     // Der andere Tag hat mindestens so viele kcal, das niedrigere Ziel zählt.
     if (macros.carbsFor(lowerKcal) < 0) {
@@ -921,10 +1083,13 @@ typedef _Activity = ({
 });
 
 class _Macros {
-  const _Macros(this.protein, this.fat);
+  const _Macros(this.protein, this.fat, {required this.atLeastZero});
 
   final int protein, fat;
+  final bool atLeastZero;
 
-  int carbsFor(int kilocalories) =>
-      ((kilocalories - (4 * protein) - (9 * fat)) / 4.0).floor();
+  int carbsFor(int kilocalories) {
+    final carbs = ((kilocalories - (4 * protein) - (9 * fat)) / 4.0).floor();
+    return atLeastZero ? math.max(0, carbs) : carbs;
+  }
 }

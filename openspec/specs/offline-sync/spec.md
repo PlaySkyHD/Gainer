@@ -432,7 +432,7 @@ Protokoll 6 SHALL bedeuten, dass die App fremde Änderungen zusammenführt. Es k
 
 ### Requirement: Protokoll 7 führt Trainingstypen zusammen
 
-Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmus, Trainings und eigenen Übungen zusammenführen: Planeinträge und Übungen eines Trainings je ID. Die Sätze einer Übung sowie Slots, Verschiebungen und Ausnahmen des Rhythmus MUST je als ein Wert gelten. Archiviert die fremde Seite einen Plan oder eine Übung mit wartenden eigenen Änderungen, MUST es ein Konflikt sein. Apps mit Protokoll 5 und 6 MUST weiter synchronisieren.
+Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmus, Trainings und eigenen Übungen zusammenführen: Planeinträge und Übungen eines Trainings je ID. Die Sätze einer Übung, die Mobilitätseinträge eines Trainings sowie Slots, Verschiebungen und Ausnahmen des Rhythmus MUST je als ein Wert gelten. Archiviert die fremde Seite einen Plan oder eine Übung mit wartenden eigenen Änderungen, MUST es ein Konflikt sein. Apps mit Protokoll 5 und 6 MUST weiter synchronisieren.
 
 #### Scenario: Plan von beiden Seiten geändert
 - **GIVEN** das Telefon hat den Plan „Push“ (Version 3) offline in „Push A“ umbenannt, und der Assistent hat danach die Arbeitssätze eines Eintrags geändert und einen Eintrag angehängt (Version 4)
@@ -468,6 +468,11 @@ Ab Protokoll 7 SHALL die App fremde Änderungen an Trainingsplänen, dem Rhythmu
 - **GIVEN** der Server kennt Protokoll 7
 - **WHEN** eine App mit Protokoll 6 sich registriert, zieht und sendet
 - **THEN** nimmt der Server sie wie bisher an
+
+#### Scenario: Mobilitätseinträge von beiden Seiten geändert
+- **GIVEN** das Telefon hat in einem beendeten Training die Dauer eines Mobilitätseintrags geändert, und ein zweites Gerät hat dort einen weiteren Mobilitätseintrag angehängt
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint das Training in der Konfliktliste mit lokalem und Serverstand
 
 ### Requirement: Sync-Aktionen mit sichtbarem Ergebnis
 

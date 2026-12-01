@@ -36,7 +36,7 @@ Vor dem Aufruf den Eintrag in layers.json prüfen. Nicht deklarierte Aufrufe sin
 - Ideen und Refinement: create-idea (L2) erfasst frühe Ideen über create-issue (L1); refinement (L3) führt Ideen oder Issues über refine-issue (L2) bis zum umsetzungsreifen Auftrag. Offene Fragen sind bei einer Idee erlaubt, beim Status ready nicht.
 - L4: ein Issue vollständig liefern.
 - L5: mehrere Issue-Lieferungen koordinieren.
-- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi verlangen vollständiges Refinement, agentic außerdem keine offenen Fragen und keine interaktive Umsetzungsschleife.
+- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi starten mit vollständig veröffentlichtem Refinement ohne offene materielle Fragen. Erst nach bereitem Start auftretende Fragen klärt hybrid interaktiv; agentic blockiert ohne interaktive Umsetzungsschleife.
 
 Die bestehenden Design- und OpenSpec-Skills behalten ihre fachliche Rolle. Querverweise zur Einordnung oder zum nächsten Nutzerauftrag sind keine Laufzeit-Abhängigkeiten. Die tatsächlich genutzten Aufrufe sind im Manifest erfasst. Batch-Orchestrierung liegt ausschließlich in deliver-issues und dem spezialisierten Retro-Einstieg.
 
@@ -45,6 +45,8 @@ Graphify ist als L2-Werkzeugworkflow zentral registriert. Animationsaufgaben sin
 PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) stellt einen knappen PR, babysit-pr (L2) begleitet ihn durch CI, Sonar und Konflikte, full-send (L3) liefert bis zum Merge, full-stop (L4) bis zur Merge-Bereitschaft. sol-loop und council (L1) holen Reviews anderer Anbieter; sie ergänzen code-review und ersetzen es nicht. Issue-Delivery bleibt bei deliver-issue und pr-delivery. Alle PR-Wege prüfen den aktuellen Head mit `python3 scripts/pr_wait.py <pr> --once`, bevor sie einen PR als bereit melden.
 
 ## Übergaben und Wiederaufnahme
+
+Vor Issue-Delivery gilt der gemeinsame [Design-/Readiness-Vertrag](refinement-readiness.md): Refinement veröffentlicht eine ohne alten Chat umsetzbare Lösung, Delivery validiert sie in beiden Modi und blockiert fehlende materielle Planung. Ein Todo-Status allein ersetzt diese Prüfung nicht.
 
 Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.
 

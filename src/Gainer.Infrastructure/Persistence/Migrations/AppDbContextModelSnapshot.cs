@@ -24618,6 +24618,46 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.WorkoutMobilityEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("MobilityExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("PerSide")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkoutId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MobilityExerciseId");
+
+                    b.HasIndex("UserId", "WorkoutId");
+
+                    b.HasIndex("WorkoutId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("workout_mobility_entries", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_workout_mobility_entries_duration", "\"DurationSeconds\" >= 5 AND \"DurationSeconds\" <= 1800");
+
+                            t.HasCheckConstraint("CK_workout_mobility_entries_position", "\"Position\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.WorkoutSet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25428,6 +25468,28 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.HasOne("Gainer.Core.Training.Exercise", null)
                         .WithMany()
                         .HasForeignKey("SourceExerciseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Training.Workout", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "WorkoutId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.WorkoutMobilityEntry", b =>
+                {
+                    b.HasOne("Gainer.Core.Training.MobilityExercise", null)
+                        .WithMany()
+                        .HasForeignKey("MobilityExerciseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

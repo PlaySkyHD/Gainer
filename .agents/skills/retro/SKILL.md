@@ -9,7 +9,7 @@ metadata:
 
 # Retro
 
-Before filing, use [search-issue](../search-issue/SKILL.md) with label agent-retro, state=all and several cause/component queries. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
+Before filing, use [search-issue](../search-issue/SKILL.md) with state=all and several cause/component queries across all labels. Prioritize agent-retro candidates, and include issues without that label so an already fixed cause is not filed again. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
 
 New retro issues start in Backlog: verify/set through [set-issue-status](../set-issue-status/SKILL.md) after creation. Existing duplicates keep their status. The completed domain's issue retains its evidenced lifecycle state; finishing a retro does not close an unfulfilled issue. Follow [the issue lifecycle](../issue-lifecycle.md).
 
@@ -70,7 +70,7 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
   - **Kategorie**: one of the categories above.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
-- Do not fix findings inside the pull request you just opened. Each fix is its own pull request that closes the issue with `Fixes #<n>`.
+- Do not fix findings inside the pull request you just opened. Each fix is its own pull request with a plain `Issue: #<n>` reference and a verified manual closing Development link through create-pull-request; do not preempt it with a closing body keyword. This is a later workflow recommendation, not a call from retro.
 
 ## Writing for agents
 

@@ -9,6 +9,8 @@ metadata:
 
 # Implement Issue
 
+Auch bei direktem Aufruf vor Umsetzung den veröffentlichten [Design-/Readiness-Nachweis](../refinement-readiness.md) validieren. Ein bloßes `ready` oder Todo genügt nicht. Fehlende materielle Planung ergibt in beiden Modi `blocked-needs-refinement`; keine Implementierung und kein Proposal zum Nachholen dieser Planung. Das nachfolgende OpenSpec-Proposal übernimmt das bereits geklärte Design und konkretisiert dessen Tasks.
+
 Bei Issue-Kontext vor tatsächlicher Umsetzung über [set-issue-status](../set-issue-status/SKILL.md) In progress setzen/verifizieren; fremde Zuständigkeit blockiert. Vorhandenen Delivery-Besitzbeleg übernehmen, eigenständig keine automatische Selbstzuweisung. [Issue-Lifecycle](../issue-lifecycle.md) beachten. Gespeicherten Refinement-/Explore-Kontext verwenden, keinen Explorer aus diesem Implementierungsweg starten.
 
 Übernimm den Modus aus dem Aufrufer. Bei neuen materiellen Fragen in agentic `blocked-needs-refinement` mit Evidenz zurückgeben, ohne zu raten oder den Nutzer interaktiv abzuwarten. In hybrid gezielt klären und abhängige Arbeit bis zur Antwort anhalten. Vererbe diese Regel auch an OpenSpec-Aufrufe.
