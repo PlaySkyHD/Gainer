@@ -13,6 +13,10 @@ public static class EnergyCalculator
 {
     public const string AlgorithmVersion = "kcal-calc-v1";
     private const string FormulaSource = "formula";
+    private const string BlendedSource = "blended";
+
+    /// <summary>The largest observed total expenditure, the daily limit of a target phase.</summary>
+    private const double MaxObservedKcal = 20000;
 
     /// <summary>Planned loss at most 1 % of the body weight per week.</summary>
     private const double MaxLossPerWeekFraction = 0.01;
@@ -22,21 +26,58 @@ public static class EnergyCalculator
     /// <summary>Serializer options for <see cref="EnergyDerivation"/> as JSON.</summary>
     public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
-    /// <exception cref="EnergyCalculationException">Missing or invalid input, minor, or macros above the target.</exception>
-    public static EnergyDerivation Calculate(EnergyCalculatorInput input)
+    /// <summary>
+    /// With <paramref name="observed"/> the total expenditure is blended: <c>formula · (1 − weight) + observed ·
+    /// weight</c>. The rest-day expenditure shifts by the same amount, the net energy of a session stays. Adjustment,
+    /// day targets and macros follow the blended value; <see cref="EnergyDerivation.FormulaResults"/> keep the pure
+    /// results.
+    /// </summary>
+    /// <exception cref="EnergyCalculationException">
+    /// Missing or invalid input (<c>observed</c> for an observed value not above 0 or above 20,000 kcal or a weight
+    /// outside 0 to 1), minor, or macros above the target.
+    /// </exception>
+    public static EnergyDerivation Calculate(EnergyCalculatorInput input, EnergyObservedInput? observed = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         EnergyDerivationInputs inputs = EnergyInputNormalization.Normalize(input);
-        EnergyDerivationResults results = Results(inputs);
+        if (observed is not null && !IsValid(observed))
+        {
+            throw new EnergyCalculationException(EnergyCalculationErrors.InvalidInput, ["observed"]);
+        }
+
+        // The targets follow the blended calculation when there is one: it alone checks the loss limit, and first.
+        Computed? blended = observed is null ? null : Compute(inputs, observed, checkLossLimit: true);
+        Computed formula = Compute(inputs, null, checkLossLimit: blended is null);
+        EnergyDerivationResults results = (blended ?? formula).Results;
         return new EnergyDerivation
         {
             AlgorithmVersion = AlgorithmVersion,
             Inputs = inputs,
+            FormulaResults = blended is null ? null : formula.Results,
             Results = results,
             Warnings = Warnings(inputs, results.AdjustmentKcal),
             Sources = Sources(inputs),
+            Observed = observed is null || blended is null ? null : new EnergyObservedBlend
+            {
+                AlgorithmVersion = observed.AlgorithmVersion,
+                WindowFrom = observed.WindowFrom,
+                WindowThrough = observed.WindowThrough,
+                CompleteDays = observed.CompleteDays,
+                WeighIns = observed.WeighIns,
+                ObservedTdeeKcal = observed.ObservedTdeeKcal,
+                ObservedWeight = observed.ObservedWeight,
+                FormulaTdeeKcal = blended.FormulaTdee,
+                BlendedTdeeKcal = blended.EffectiveTdee,
+            },
         };
     }
+
+    // False for NaN, so only finite numbers pass.
+    private static bool IsValid(EnergyObservedInput observed) =>
+        observed.ObservedTdeeKcal > 0
+        && observed.ObservedTdeeKcal <= MaxObservedKcal
+        && observed.ObservedWeight >= 0
+        && observed.ObservedWeight <= 1;
 
     /// <summary>One German line for the reason of a target version.</summary>
     public static string ReasonText(EnergyDerivation derivation)
@@ -47,7 +88,11 @@ public static class EnergyCalculator
         string activity = derivation.Inputs.Mode == EnergyMode.Quick
             ? $"PAL ×{factor}"
             : $"Alltag ×{factor} + Sport {German(results.SportKcalPerDay ?? 0)}";
-        return $"Mifflin-St Jeor {German(results.BmrKcal)} · {activity} · {GoalText(derivation.Inputs, results.RatePercent)}";
+        string observed = derivation.Observed is { } blend
+            ? $" · Verlauf {German(Round(blend.ObservedTdeeKcal))} kcal (Anteil {German(Round(blend.ObservedWeight * 100))} %)"
+            : "";
+        return $"Mifflin-St Jeor {German(results.BmrKcal)} · {activity} · "
+            + $"{GoalText(derivation.Inputs, results.RatePercent)}{observed}";
     }
 
     private static string GoalText(EnergyDerivationInputs inputs, int ratePercent)
@@ -67,30 +112,41 @@ public static class EnergyCalculator
 
     internal static string German(double value) => value.ToString("#,0.###", GermanNumbers);
 
-    private static EnergyDerivationResults Results(EnergyDerivationInputs inputs)
+    /// <summary>
+    /// The results of the formula, blended with <paramref name="observed"/>; rounding happens only here. With
+    /// <paramref name="checkLossLimit"/> the loss limit of an own pace is checked before the macros, as the limit names
+    /// the pace that fits.
+    /// </summary>
+    private static Computed Compute(EnergyDerivationInputs inputs, EnergyObservedInput? observed, bool checkLossLimit)
     {
         double bmr = MifflinStJeor(inputs);
         Activity activity = inputs.Mode == EnergyMode.Quick ? QuickActivity(inputs, bmr) : DetailedActivity(inputs, bmr);
+        double formulaTdee = activity.Tdee;
+        double effectiveTdee = observed is null
+            ? formulaTdee
+            : (formulaTdee * (1 - observed.ObservedWeight)) + (observed.ObservedTdeeKcal * observed.ObservedWeight);
+        double shift = effectiveTdee - formulaTdee;
         int ratePercent = RatePercent(inputs);
-        int adjustment = Round(activity.Tdee * ratePercent / 100);
-        CheckLossLimit(inputs, activity.Tdee, adjustment);
-        int tdee = Round(activity.Tdee);
-        int? restDay = activity.Detail is { } rest ? Round(rest.RestTdee) + adjustment : null;
-        int trainingDay = activity.Detail is { } training
-            ? Round(training.RestTdee + training.SessionNet) + adjustment
+        int adjustment = Round(effectiveTdee * ratePercent / 100);
+        if (checkLossLimit) CheckLossLimit(inputs, effectiveTdee, adjustment);
+        int tdee = Round(effectiveTdee);
+        double? restTdee = activity.Detail is { } rest ? rest.RestTdee + shift : null;
+        int? restDay = restTdee is { } restValue ? Round(restValue) + adjustment : null;
+        int trainingDay = restTdee is { } trainingRest
+            ? Round(trainingRest + activity.Detail!.SessionNet) + adjustment
             : tdee + adjustment;
         Macros macros = MacrosFor(inputs, restDay ?? trainingDay);
-        return new EnergyDerivationResults
+        var results = new EnergyDerivationResults
         {
             BmrKcal = Round(bmr),
             Comparisons = Comparisons(inputs),
             Factor = activity.Factor,
-            RestTdeeKcal = activity.Detail is { } detail ? Round(detail.RestTdee) : null,
+            RestTdeeKcal = restTdee is { } restOutput ? Round(restOutput) : null,
             SportKcalPerDay = activity.Detail is { } sport ? Round(sport.SportPerDay) : null,
             SessionNetKcal = activity.Detail is { } session ? Round(session.SessionNet) : null,
             TdeeKcal = tdee,
-            FormulaTdeeKcal = tdee,
-            TdeeSource = FormulaSource,
+            FormulaTdeeKcal = Round(formulaTdee),
+            TdeeSource = observed is null ? FormulaSource : BlendedSource,
             RatePercent = ratePercent,
             AdjustmentKcal = adjustment,
             RestDayKcal = restDay,
@@ -100,6 +156,7 @@ public static class EnergyCalculator
             RestDayCarbsG = restDay is { } restKcal ? macros.CarbsFor(restKcal) : null,
             TrainingDayCarbsG = macros.CarbsFor(trainingDay),
         };
+        return new Computed(results, formulaTdee, effectiveTdee);
     }
 
     private static double MifflinStJeor(EnergyDerivationInputs inputs) =>
@@ -232,6 +289,9 @@ public static class EnergyCalculator
     }
 
     private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
+
+    /// <summary>Rounded results with the unrounded pure and effective total expenditure.</summary>
+    private sealed record Computed(EnergyDerivationResults Results, double FormulaTdee, double EffectiveTdee);
 
     /// <summary>Unrounded activity; <paramref name="Detail"/> is null in the quick mode.</summary>
     private sealed record Activity(double Factor, double Tdee, SportDetail? Detail);

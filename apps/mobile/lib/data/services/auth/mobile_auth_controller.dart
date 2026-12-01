@@ -21,6 +21,7 @@ import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_review_coordinator.dart';
 import '../../repositories/insights/insights_repository.dart';
+import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
@@ -481,6 +482,17 @@ class MobileAuthController extends ChangeNotifier
     );
   }
 
+  /// Beobachteter Gesamtumsatz vom Server; offline keiner.
+  static ObservedExpenditureSource? _observedExpenditure(
+    ApiClient api, {
+    required bool online,
+  }) => online
+      ? ObservedExpenditureSource(
+          load: InsightsRepository(api).loadEnergyExpenditure,
+          clock: DateTime.now,
+        )
+      : null;
+
   Future<void> _openAccount(ApiSession session, {required bool online}) async {
     final api = _api;
     final installDb = _installationDatabase;
@@ -551,6 +563,7 @@ class MobileAuthController extends ChangeNotifier
       nutrition: nutrition,
       body: body,
       personalData: personalData,
+      observed: _observedExpenditure(api, online: online),
     );
     final bodyViewModel = BodyViewModel(
       body,

@@ -71,6 +71,19 @@ class EnergyDerivationSheet extends StatelessWidget {
                     ? 'Berechnet → übernommen.'
                     : 'Begrenzt → übernommen.',
                 before: record.proposedTargets,
+                after: record.baseTargets,
+              ),
+            ],
+            if (record.observedAdjustmentKcal != 0 ||
+                record.observedAdjustments.isNotEmpty) ...[
+              const SizedBox(height: GainerSpacing.m),
+              _ChangeSection(
+                key: const ValueKey('energy-derivation-observed-adjustment'),
+                header:
+                    'Nach Verlauf '
+                    '${EnergyDerivationRecord.signedKcal(record.observedAdjustmentKcal)} kcal',
+                footer: _observedFooter(record),
+                before: record.baseTargets,
                 after: record.targets,
               ),
             ],
@@ -83,6 +96,23 @@ class EnergyDerivationSheet extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// „2 Anpassungen, zuletzt +160 kcal bei +0,12 statt +0,33 kg/Woche.“
+String _observedFooter(EnergyDerivationRecord record) {
+  final count =
+      record.observedAdjustments.length +
+      record.earlierObservedAdjustments.count;
+  final last = record.observedAdjustments.lastOrNull;
+  final steps = count == 1 ? '1 Anpassung' : '$count Anpassungen';
+  if (last == null) return '$steps.';
+  String kg(double value) =>
+      '${value < 0 ? '−' : '+'}'
+      '${formatGermanNumber(value.abs(), maxDecimals: 2)}';
+  return '$steps, zuletzt '
+      '${EnergyDerivationRecord.signedKcal(last.deltaKcal)} kcal bei '
+      '${kg(last.trendKgPerWeek)} statt ${kg(last.expectedKgPerWeek)} '
+      'kg/Woche.';
 }
 
 /// Die gespeicherten Tagesziele, wie sie in der Zielphase stehen.
@@ -111,6 +141,7 @@ class _AdoptedSection extends StatelessWidget {
   }
 
   String? _footer() {
+    if (record.targets != record.baseTargets) return 'Nach Verlauf angepasst.';
     if (record.adjustedByUser) return 'Von dir angepasst.';
     return record.limit == null ? null : 'Schrittweise begrenzt.';
   }
