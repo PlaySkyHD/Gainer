@@ -815,6 +815,28 @@ void main() {
       expect(goal.targetWeightKg, 82);
     });
 
+    testWidgets(
+      'weg von Halten und zurück lässt das gespeicherte Ziel stehen',
+      (tester) async {
+        final setup = await _pump(
+          tester,
+          checkIns: {1: 82.4},
+          goal: BodyGoalKind.maintain,
+          goalTargetKg: 82,
+        );
+        await openGoal(tester);
+        await chooseKind(tester, 'Abnehmen');
+        await chooseKind(tester, 'Halten');
+
+        // Das gespeicherte Haltegewicht, nicht der Check-in von gestern.
+        expect(fieldText(tester, targetField), '82,0');
+        expect(find.text('Gewicht von gestern übernommen'), findsNothing);
+        final goal = await save(tester, setup);
+        expect(goal.startWeightKg, 84);
+        expect(goal.targetWeightKg, 82);
+      },
+    );
+
     testWidgets('unpassende Richtung: ruhiger Hinweis statt Differenz', (
       tester,
     ) async {

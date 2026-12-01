@@ -1298,6 +1298,9 @@ class _BodyScreenState extends State<BodyScreen> {
     final recent = _recentCheckIn(model);
     final start = _startWeight.text.trim();
     final (text, source) = switch (recent) {
+      // Zurück zum geöffneten Halten-Ziel: dessen gespeichertes Gewicht, damit
+      // nichts still umgeschrieben wird.
+      _ when _openedMaintain != null => (_openedTargetText, null),
       final entry? => (
         _editableWeight(weightForDisplay(entry.weightKg, _unit)),
         _checkInSource(entry),
