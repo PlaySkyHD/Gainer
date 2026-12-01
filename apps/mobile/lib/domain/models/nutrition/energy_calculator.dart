@@ -573,13 +573,14 @@ abstract final class EnergyCalculator {
   static const _maxLossPerWeekFraction = 0.01;
 
   /// Wirft [EnergyCalculationException] bei fehlenden oder ungültigen Werten,
-  /// unter 18 Jahren oder wenn die Makros das Ziel übersteigen.
+  /// unter 18 Jahren oder wenn die Makros das effektive Ziel übersteigen.
   ///
   /// Mit [observed] mischt der Rechner den Gesamtumsatz:
   /// `formel · (1 − Gewicht) + beobachtet · Gewicht`. Der Ruhetag-Umsatz
   /// verschiebt sich um denselben Betrag, die Netto-Energie einer Einheit
   /// bleibt. Anpassung, Tagesziele und Makros folgen dem gemischten Wert;
-  /// [EnergyDerivation.formulaResults] bleiben die reinen Ergebnisse.
+  /// [EnergyDerivation.formulaResults] bleiben die reinen Ergebnisse, mit
+  /// 0 g Kohlenhydraten, wenn die reine Formel keine übrig lässt.
   static EnergyDerivation calculate(
     EnergyCalculatorInput input, {
     EnergyObservedInput? observed,
@@ -601,11 +602,11 @@ abstract final class EnergyCalculator {
     EnergyObservedInput? observed,
   }) {
     // Die Ziele folgen der gemischten Rechnung, wenn es sie gibt: Nur sie
-    // prüft die Verlustgrenze, und zwar zuerst.
+    // prüft die Verlustgrenze, und zwar zuerst, und die Makros.
     final blended = observed == null
         ? null
-        : _results(inputs, observed: observed, checkLossLimit: true);
-    final formula = _results(inputs, checkLossLimit: blended == null);
+        : _results(inputs, observed: observed, effective: true);
+    final formula = _results(inputs, effective: blended == null);
     final results = (blended ?? formula).results;
     return EnergyDerivation(
       algorithmVersion: algorithmVersion,
@@ -818,8 +819,10 @@ abstract final class EnergyCalculator {
   }
 
   /// Ergebnisse der Formel, mit [observed] gemischt. Gerundet wird erst hier
-  /// bei der Ausgabe. Mit [checkLossLimit] wird die Verlustgrenze des eigenen
-  /// Tempos vor den Makros geprüft, da sie das passende Tempo nennt.
+  /// bei der Ausgabe. Die [effective] Rechnung prüft die Verlustgrenze des
+  /// eigenen Tempos vor den Makros, da sie das passende Tempo nennt; die reine
+  /// Formel neben einer Mischung prüft beides nicht und begrenzt ihre
+  /// Kohlenhydrate auf 0 g.
   static ({
     EnergyDerivationResults results,
     double formulaTdee,
@@ -828,7 +831,7 @@ abstract final class EnergyCalculator {
   _results(
     EnergyDerivationInputs inputs, {
     EnergyObservedInput? observed,
-    required bool checkLossLimit,
+    required bool effective,
   }) {
     final person = inputs.person;
     final bmr = _mifflinStJeor(person);
@@ -843,7 +846,7 @@ abstract final class EnergyCalculator {
     final shift = effectiveTdee - formulaTdee;
     final ratePercent = _ratePercent(inputs.target);
     final adjustment = (effectiveTdee * ratePercent / 100).round();
-    if (checkLossLimit) _checkLossLimit(inputs, effectiveTdee, adjustment);
+    if (effective) _checkLossLimit(inputs, effectiveTdee, adjustment);
     final tdee = effectiveTdee.round();
     final detail = activity.detail;
     final restTdee = detail == null ? null : detail.restTdee + shift;
@@ -851,7 +854,11 @@ abstract final class EnergyCalculator {
     final trainingDay = restTdee == null
         ? tdee + adjustment
         : (restTdee + detail!.sessionNet).round() + adjustment;
-    final macros = _macrosFor(inputs, restDay ?? trainingDay);
+    final macros = _macrosFor(
+      inputs,
+      restDay ?? trainingDay,
+      effective: effective,
+    );
     final results = EnergyDerivationResults(
       expenditure: EnergyExpenditure(
         bmrKcal: bmr.round(),
@@ -1016,11 +1023,18 @@ abstract final class EnergyCalculator {
       math.max(0.8 * weightKg, 0.25 * lowerKcal / 9).round();
 
   /// Eiweiß und Fett gelten an beiden Tagen; Fett folgt dem niedrigeren Ziel.
-  static _Macros _macrosFor(EnergyDerivationInputs inputs, int lowerKcal) {
+  /// Nur [effective] Ziele müssen Kohlenhydrate übrig lassen, die reine Formel
+  /// neben einer Mischung nennt stattdessen 0 g.
+  static _Macros _macrosFor(
+    EnergyDerivationInputs inputs,
+    int lowerKcal, {
+    required bool effective,
+  }) {
     final weightKg = inputs.person.weightKg;
     final macros = _Macros(
       (inputs.target.proteinGPerKg * weightKg).round(),
       fatFor(weightKg, lowerKcal),
+      atLeastZero: !effective,
     );
     // Der andere Tag hat mindestens so viele kcal, das niedrigere Ziel zählt.
     if (macros.carbsFor(lowerKcal) < 0) {
@@ -1069,10 +1083,13 @@ typedef _Activity = ({
 });
 
 class _Macros {
-  const _Macros(this.protein, this.fat);
+  const _Macros(this.protein, this.fat, {required this.atLeastZero});
 
   final int protein, fat;
+  final bool atLeastZero;
 
-  int carbsFor(int kilocalories) =>
-      ((kilocalories - (4 * protein) - (9 * fat)) / 4.0).floor();
+  int carbsFor(int kilocalories) {
+    final carbs = ((kilocalories - (4 * protein) - (9 * fat)) / 4.0).floor();
+    return atLeastZero ? math.max(0, carbs) : carbs;
+  }
 }
