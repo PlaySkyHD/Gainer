@@ -130,11 +130,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Puls',
           footer:
-              'Maximalpuls und Ruhepuls stehen unter „Persönliche Daten“. '
-              'Ohne Maximalpuls schätzt Gainer ihn aus dem Alter, mit Ruhepuls '
-              'rechnen die Zonen nach Karvonen. Der Maximalpuls zählt '
-              'höchstens mit ${CardioZones.maxHeartRateLimit} bpm, weil '
-              'Zielbereiche dort enden.',
+              'Aus „Persönliche Daten“, sonst aus dem Alter geschätzt; '
+              'zählt höchstens mit ${CardioZones.maxHeartRateLimit} bpm.',
           children: [
             GainerListRow(
               key: const ValueKey('cardio-settings-heart-data'),
@@ -152,9 +149,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           const SizedBox(height: GainerSpacing.l),
           GainerGroupedSection(
             header: 'Ruhe',
-            footer:
-                'Eine geführte Messung mit Pulsgurt liefert Ruhepuls und HRV '
-                'für den Check-in.',
+            footer: 'Mit Pulsgurt gemessen, für Ruhepuls und HRV im Check-in.',
             children: [
               GainerListRow(
                 key: const ValueKey('cardio-settings-hrv'),
@@ -171,11 +166,10 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         ],
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
-          header: 'Einheit',
+          header: 'Einheiten',
           footer:
-              'Vorlagen teilen eine Einheit in Phasen mit wechselndem Ziel, '
-              'z. B. 4×4. Nach dem Krafttraining bietet die Zusammenfassung '
-              'an, direkt Cardio zu starten.',
+              'Vorlagen teilen eine Einheit in Phasen mit eigenem Ziel, '
+              'z. B. 4×4.',
           children: [
             GainerListRow(
               key: const ValueKey('cardio-settings-templates'),
@@ -202,8 +196,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Wochenziel',
           footer:
-              'Minuten pro Woche im Zielbereich (30 bis 600). Die Statistik '
-              'zeigt dein Ziel als Linie.',
+              'Minuten im Zielbereich (30 bis 600), als Linie in der '
+              'Statistik.',
           children: [
             GainerTextFieldRow(
               label: 'Pro Woche',
@@ -238,8 +232,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Alarm',
           footer:
-              'Gainer meldet sich, wenn dein Puls nach der Aufwärmzeit länger '
-              'außerhalb des Zielbereichs liegt.',
+              'Meldet sich, wenn der Puls nach dem Aufwärmen länger außerhalb '
+              'des Zielbereichs liegt.',
           children: [
             GainerListRow(
               title: 'Alarm bei Verlassen des Zielbereichs',
@@ -273,12 +267,10 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Sprache',
           footer: values.voiceEnabled
-              ? 'Gainer sagt Alarme und Phasenwechsel an. Musik wird dabei '
-                    'leiser. Die Ansage erscheint zusätzlich zur '
-                    'Benachrichtigung, die dann ohne Ton bleibt.'
-              : 'Mit Sprachansagen hörst du Alarme und Phasenwechsel über '
-                    'Kopfhörer, auch bei gesperrtem Display. Dann lässt sich '
-                    'auch eine regelmäßige Ansage von Puls und Dauer wählen.',
+              ? 'Alarme und Phasenwechsel werden angesagt, Musik wird dabei '
+                    'leiser; die Mitteilung bleibt dann stumm.'
+              : 'Ansagen über Kopfhörer, auch bei gesperrtem Display; dann '
+                    'auch regelmäßig mit Puls und Dauer.',
           children: [
             GainerListRow(
               title: 'Sprachansagen',
@@ -335,8 +327,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           Padding(
             padding: EdgeInsets.all(GainerSpacing.m),
             child: _Caption(
-              'Trage unter „Persönliche Daten“ Geburtsdatum oder maximale '
-              'Herzfrequenz ein, dann zeigt Gainer hier die fünf Zonen.',
+              'Trage unter „Persönliche Daten“ Geburtsdatum oder Maximalpuls '
+              'ein, dann erscheinen hier fünf Zonen.',
             ),
           ),
         ],
@@ -344,6 +336,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     }
     return GainerGroupedSection(
       header: 'Zonen',
+      footer: 'Anteile vom Maximalpuls; mit Ruhepuls nach Karvonen.',
       children: [
         for (final zone in zones)
           GainerListRow(

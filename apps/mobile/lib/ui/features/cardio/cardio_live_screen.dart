@@ -354,19 +354,35 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             showChevron: !session.hasTemplate,
             onTap: session.hasTemplate ? null : _editZone,
           ),
-          GainerListRow(
-            title: 'Dauer',
-            value: formatCardioDuration(session.elapsed),
-          ),
-          GainerListRow(
-            title: 'Ø-Puls',
-            value: average == null ? '–' : formatAverageBpm(average),
-          ),
-          GainerListRow(
-            title: 'Max-Puls',
-            value: max == null ? '–' : formatBpm(max),
-          ),
         ],
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
+      GainerCard(
+        key: const ValueKey('cardio-live-stats'),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _LiveStat(
+                label: 'Dauer',
+                value: formatCardioDuration(session.elapsed),
+              ),
+            ),
+            Expanded(
+              child: _LiveStat(
+                label: 'Ø-Puls',
+                value: average == null ? '–' : formatAverageBpm(average),
+              ),
+            ),
+            Expanded(
+              child: _LiveStat(
+                label: 'Max-Puls',
+                value: max == null ? '–' : formatBpm(max),
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
@@ -399,6 +415,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       GainerPillButton(
         key: const ValueKey('cardio-finish'),
         label: 'Beenden',
+        icon: CupertinoIcons.stop_fill,
         expand: true,
         isLoading: _finishing,
         variant: GainerPillVariant.destructive,
@@ -590,6 +607,45 @@ class _PhaseCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Ein laufender Wert: Beschriftung oben, Zahl darunter.
+class _LiveStat extends StatelessWidget {
+  const _LiveStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      label: '$label $value',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: GainerTypography.cardTitle.copyWith(
+                color: colors.primaryText,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
