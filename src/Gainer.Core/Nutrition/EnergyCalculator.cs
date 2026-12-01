@@ -61,7 +61,7 @@ public static class EnergyCalculator
         return $"{sign}{German(Math.Abs(ratePercent))} % ({goal}, {rate})";
     }
 
-    private static string German(double value) => value.ToString("#,0.###", GermanNumbers);
+    internal static string German(double value) => value.ToString("#,0.###", GermanNumbers);
 
     private static EnergyDerivationResults Results(EnergyDerivationInputs inputs)
     {

@@ -16,9 +16,9 @@ internal static class EnergyInputNormalization
     private const double MinBodyFatPercent = 2;
     private const double MaxBodyFatPercent = 70;
     private const int MaxSessions = 16;
-    private const double MaxPerWeek = 21;
+    internal const double MaxPerWeek = 21;
     private const int MinSessionMinutes = 5;
-    private const int MaxSessionMinutes = 180;
+    internal const int MaxSessionMinutes = 180;
 
     /// <summary>Order of the checks: missing values, invalid values, age.</summary>
     public static EnergyDerivationInputs Normalize(EnergyCalculatorInput input)

@@ -52,6 +52,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<INutritionDayTemplateMutationHandler, NutritionDayTemplateMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeMutationHandler, WaterIntakeMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeQueries, WaterIntakeQueries>();
+        builder.Services.AddScoped<IActivitySuggestionQueries, ActivitySuggestionQueries>();
         builder.Services.AddScoped<IUserProfileMutationHandler, UserProfileMutationHandler>();
         builder.Services.AddScoped<IUserProfileQueries, UserProfileQueries>();
         builder.Services.AddScoped<INutritionDayTemplateQueries, NutritionDayTemplateQueries>();
