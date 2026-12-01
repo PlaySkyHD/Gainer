@@ -63,6 +63,8 @@ public sealed partial class ConnectorFlowTests
 
         Assert.Contains("after today", await ToolErrorAsync(
             mcp, EnergyExpenditureTool, new() { ["through"] = Iso(Today.AddDays(1)) }));
+        Assert.Contains("within 100 years", await ToolErrorAsync(
+            mcp, EnergyExpenditureTool, new() { ["through"] = "1900-01-01" }));
     }
 
     /// <summary>Complete diary days (breakfast and dinner) and check-in weights on the days before today.</summary>

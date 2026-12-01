@@ -24,6 +24,9 @@ public sealed class GainerNutritionTools(
     private const int MaximumNutritionDays = 31;
     private const int MaximumWaterDays = 366;
 
+    /// <summary>About 100 years, as the app's endpoint allows.</summary>
+    private const int MaximumThroughAgeDays = 36_525;
+
     [McpServerTool(Name = "get_nutrition_days", Title = "Ernährungstage", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Logged nutrition per local day: every entry (entry ID, meal, product, brand, grams, pieces, kcal and macros), " +
@@ -142,6 +145,11 @@ public sealed class GainerNutritionTools(
         if (through > today)
         {
             throw new McpException("through must not be after today.");
+        }
+
+        if (through is { } requested && today.DayNumber - requested.DayNumber > MaximumThroughAgeDays)
+        {
+            throw new McpException("through must be within 100 years of today.");
         }
 
         EnergyExpenditureResult result = await insights.EnergyExpenditureAsync(

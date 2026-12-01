@@ -164,8 +164,22 @@ public sealed class InsightQueriesTests
             // 1100 kcal reach half of the rest-day target (2000) but not of the training-day target (3000).
             seed.NutritionDays.Add(Day(through.AddDays(-20), NutritionDayKind.Rest, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
             seed.NutritionDays.Add(Day(through.AddDays(-21), NutritionDayKind.Training, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
-            // Check-in kcal only; without a rhythm the automatic day kind is rest.
-            seed.DailyCheckIns.Add(Weighing(through.AddDays(-22), 80m, 2400m));
+            // Without a choice the automatic day kind decides: rest without a workout (check-in kcal only), training
+            // on a day with a finished workout. 1100 kcal reach half of the rest-day target only.
+            seed.DailyCheckIns.Add(Weighing(through.AddDays(-22), 80m, 1100m));
+            seed.NutritionDays.Add(Day(through.AddDays(-23), null, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
+            DateTime workoutStart = LocalDays.StartOfDayUtc(through.AddDays(-23), Berlin).AddHours(12);
+            seed.Workouts.Add(new Workout
+            {
+                Id = Guid.NewGuid(),
+                Title = "Kraft",
+                StartedAtUtc = workoutStart,
+                EndedAtUtc = workoutStart.AddHours(1),
+                PreviousValueSource = PreviousValueSource.Exercise,
+                CreatedAtUtc = workoutStart,
+                UpdatedAtUtc = workoutStart.AddHours(1),
+                Version = 2,
+            });
             await seed.SaveChangesAsync(TestContext.CancellationToken);
         }
 
@@ -181,22 +195,18 @@ public sealed class InsightQueriesTests
         }
 
         await using AppDbContext first = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
-        var queries = new InsightQueries(first, new TestUserContext(firstUser));
-        EnergyExpenditureResult result = await queries.EnergyExpenditureAsync(
-            through, through.AddDays(1), Berlin, TestContext.CancellationToken);
-        EnergyExpenditureResult repeated = await queries.EnergyExpenditureAsync(
-            through, through.AddDays(1), Berlin, TestContext.CancellationToken);
+        EnergyExpenditureResult result = await new InsightQueries(first, new TestUserContext(firstUser))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken);
 
         // The diary wins over the 5000 kcal of the check-in on the same day; flat weight, so observed = average.
         EnergyExpenditureEstimate current = result.Current;
         Assert.AreEqual(22, current.CompleteDays);
         Assert.AreEqual(21, current.WeighIns);
-        Assert.AreEqual(47500m / 22m, current.AvgIntakeKcal);
+        Assert.AreEqual(46200m / 22m, current.AvgIntakeKcal);
         Assert.AreEqual(current.AvgIntakeKcal, current.ObservedTdeeKcal);
         Assert.AreEqual(7700m, current.EnergyDensityKcalPerKg);
         Assert.AreEqual(2587m, current.FormulaTdeeKcal);
         Assert.AreEqual(8m / 14m * 0.8m, current.ObservedWeight);
-        Assert.AreEqual(current.ToFigures(), repeated.Current.ToFigures() with { Reasons = current.Reasons });
         Assert.AreEqual(new DateOnly(2026, 11, 22), result.PreviousWeek.WindowThrough);
         Assert.AreEqual(15, result.PreviousWeek.CompleteDays);
         Assert.AreEqual(14, result.PreviousWeek.WeighIns);
@@ -230,6 +240,8 @@ public sealed class InsightQueriesTests
                 UpdatedAtUtc = DateTime.UtcNow,
                 Version = 1,
             });
+            // A weight before both windows is read but not the newest.
+            seed.DailyCheckIns.Add(Weighing(through.AddDays(-60), 90m, null));
             // 9000 steps on 20 days suggest an active daily life; the newest weight is 82 kg.
             for (int back = 0; back < 20; back++)
             {

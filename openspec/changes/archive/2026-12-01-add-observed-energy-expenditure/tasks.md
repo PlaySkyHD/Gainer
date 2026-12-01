@@ -1,6 +1,6 @@
 ## 1. Kern
 
-- [x] 1.1 `InsightAlgorithms.WeightTrendKgPerDay` ohne Rundung, `Weight` nutzt sie
+- [x] 1.1 `InsightAlgorithms.WeightTrend` ohne Rundung, `Weight` nutzt sie
 - [x] 1.2 `EnergyExpenditure` mit `nutrition-complete-day-v1`, `tdee-observed-v1`, Formelbasis aus Herleitung und Rundung bei der Ausgabe
 - [x] 1.3 Fixture `contracts/fixtures/observed-tdee.json` und `EnergyExpenditureTests`
 
