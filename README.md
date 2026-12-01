@@ -23,6 +23,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Cardio-Einheiten mit Pulsgurt über Bluetooth, Zielzonen, Zonenalarm und Sprachansagen
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
+- Automatischer Import von Lauf-, Geh- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health
 - Strava-Export ist implementiert, aber nicht aktiv: Die Strava-API-App braucht ein kostenpflichtiges Strava-Abo
 
 ### Ernährung

@@ -17,6 +17,8 @@ import '../../repositories/body/body_repository.dart';
 import '../../repositories/cardio/cardio_repository.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
+import '../../repositories/health/daily_activity_repository.dart';
+import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_review_coordinator.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
@@ -38,6 +40,8 @@ import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
+import '../../services/platform/health_activity_platform.dart';
+import '../../services/platform/pigeon_health_activity_platform.dart';
 import '../../services/platform/pigeon_native_features_platform.dart';
 import '../../services/platform/platform_ports.dart';
 import '../platform/pigeon_passkey_platform.dart';
@@ -100,6 +104,7 @@ class MobileAuthController extends ChangeNotifier
     ExtensionSnapshotPlatform? snapshots,
     HapticsPlatform? haptics,
     DictationPlatform? dictation,
+    HealthActivityPlatform? healthActivity,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
   }) : apiFactory = apiFactory ?? _createDefaultApi,
@@ -114,6 +119,12 @@ class MobileAuthController extends ChangeNotifier
        haptics = haptics ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
        dictation =
            dictation ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
+       // Apple Health gibt es nur auf iOS; Tests laufen ohne Import.
+       healthActivity =
+           healthActivity ??
+           (defaultTargetPlatform == TargetPlatform.iOS
+               ? PigeonHealthActivityPlatform()
+               : null),
        accountDatabaseFactory =
            accountDatabaseFactory ?? LocalDatabase.openForAccount,
        installationDatabaseFactory =
@@ -130,6 +141,9 @@ class MobileAuthController extends ChangeNotifier
   final ExtensionSnapshotPlatform snapshots;
   final HapticsPlatform haptics;
   final DictationPlatform dictation;
+
+  /// Automatischer Import aus Apple Health; null schaltet ihn ab.
+  final HealthActivityPlatform? healthActivity;
   final Future<LocalDatabase> Function(String accountId) accountDatabaseFactory;
   final Future<LocalDatabase> Function() installationDatabaseFactory;
   final MobileShellViewModel shell = MobileShellViewModel();
@@ -558,6 +572,25 @@ class MobileAuthController extends ChangeNotifier
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),
     );
+    final healthActivity = this.healthActivity;
+    final healthImport = healthActivity == null
+        ? null
+        : HealthActivityImporter(
+            platform: healthActivity,
+            store: store,
+            dailyActivity: DailyActivityRepository(
+              store: store,
+              ids: newUuidV4,
+              clock: DateTime.now,
+            ),
+            cardio: cardio,
+            authorizationFlag: InstallationHealthImportAuthorizationFlag(
+              installDb,
+            ),
+            isActive: () =>
+                identical(account, nextScope) &&
+                _sessionGeneration == generation,
+          );
     nextScope = AccountScope(
       session: session,
       generation: generation,
@@ -579,6 +612,7 @@ class MobileAuthController extends ChangeNotifier
       nutritionViewModel: nutritionViewModel,
       healthViewModel: healthViewModel,
       progressViewModel: progressViewModel,
+      healthImport: healthImport,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -600,7 +634,16 @@ class MobileAuthController extends ChangeNotifier
     account = nextScope;
     nextScope.nativeLifecycle.activate();
     unawaited(nextScope.personalData.ready);
-    unawaited(nextScope.syncScheduler.start());
+    // Der Apple-Health-Import startet nach dem ersten Sync-Versuch, damit
+    // gezogene Tage und Einheiten anderer Geräte schon lokal liegen; danach
+    // läuft er bei jeder Rückkehr in die App.
+    unawaited(
+      nextScope.syncScheduler.start().whenComplete(() {
+        if (identical(account, nextScope) && _sessionGeneration == generation) {
+          nextScope.healthImport?.activate();
+        }
+      }),
+    );
     unawaited(nextScope.cardioSession.load());
     unawaited(
       nextScope.activeWorkout.load().whenComplete(
@@ -749,6 +792,7 @@ class AccountScope {
     required this.progressViewModel,
     required this.nativeLifecycle,
     required this.trainingLiveActivity,
+    this.healthImport,
   }) {
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -788,6 +832,9 @@ class AccountScope {
   final ProgressViewModel progressViewModel;
   final NativeFeatureLifecycleCoordinator nativeLifecycle;
   final TrainingLiveActivityCoordinator trainingLiveActivity;
+
+  /// Automatischer Import aus Apple Health; null ohne Apple Health.
+  final HealthActivityImporter? healthImport;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;
@@ -884,6 +931,7 @@ class AccountScope {
     await personalData.dispose();
     _syncStatusTracker.dispose();
     await trainingLiveActivity.dispose();
+    await healthImport?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     activeWorkout.dispose();
