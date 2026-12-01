@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
@@ -787,6 +788,57 @@ void main() {
       find.descendant(of: checkIn, matching: find.text('Gewicht')),
       findsNothing,
     );
+  });
+
+  testWidgets('today shows a locally saved goal before the dashboard has it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await createCalendarHarness(tester);
+    // Das Dashboard kennt das Ziel noch nicht (vor dem nächsten Sync).
+    await tester.runAsync(
+      () => harness.body.activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 84,
+        targetWeightKg: 81,
+        startDate: '2026-09-01',
+        targetDate: null,
+      ),
+    );
+
+    await pumpCalendar(
+      tester,
+      harness,
+      overview: fakeOverview(),
+      body: harness.body,
+    );
+
+    // 81 kg liegt unter dem Verlauf: „Ziel 81 kg ↓“ steht darunter.
+    expect(find.textContaining('Ziel 81 kg'), findsOneWidget);
+  });
+
+  testWidgets('the today menu skips directly, without a second sheet', (
+    tester,
+  ) async {
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final push = await harness.plan('Push');
+      final pull = await harness.plan('Pull');
+      await harness.cycle([push.planId, pull.planId, null]);
+    });
+    await pumpCalendar(tester, harness);
+
+    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+    await settle(tester);
+    await tester.tap(find.text('Überspringen'));
+    await settle(tester);
+
+    // Kein Kontext-Sheet mit Titel „Push · …“ dazwischen.
+    expect(find.textContaining('Push · '), findsNothing);
+    expect(find.text('Push: Übersprungen'), findsOneWidget);
   });
 
   testWidgets('without targets the overview cards only show, no chevron', (

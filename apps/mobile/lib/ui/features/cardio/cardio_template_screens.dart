@@ -10,7 +10,6 @@ import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
-import '../training/duration_preset_grid.dart';
 import 'cardio_format.dart';
 
 Future<void> openCardioTemplates(
@@ -783,33 +782,23 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                       Padding(
                         key: const ValueKey('cardio-phase-duration'),
                         padding: const EdgeInsets.all(GainerSpacing.m),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            GainerDurationPicker(
-                              value: Duration(seconds: _seconds.clamp(0, 3599)),
-                              step: const Duration(seconds: 30),
-                              minimum: Duration.zero,
-                              maximum: const Duration(minutes: 59, seconds: 59),
-                              onChanged: (value) =>
-                                  setState(() => _seconds = value.inSeconds),
-                            ),
-                            const SizedBox(height: GainerSpacing.m),
-                            // Gleiche Spalten statt Umbruch 4 + 2.
-                            DurationPresetGrid(
-                              presets: const [
-                                Duration(minutes: 1),
-                                Duration(minutes: 2),
-                                Duration(minutes: 3),
-                                Duration(minutes: 4),
-                                Duration(minutes: 5),
-                                Duration(minutes: 10),
-                              ],
-                              value: Duration(seconds: _seconds.clamp(0, 3599)),
-                              onChanged: (value) =>
-                                  setState(() => _seconds = value.inSeconds),
-                            ),
+                        // Die Überschrift „Dauer“ benennt den Wert; die
+                        // Vorschläge stehen in zwei Reihen zu drei Spalten.
+                        child: GainerDurationPicker(
+                          value: Duration(seconds: _seconds.clamp(0, 3599)),
+                          step: const Duration(seconds: 30),
+                          minimum: Duration.zero,
+                          maximum: const Duration(minutes: 59, seconds: 59),
+                          presets: const [
+                            Duration(minutes: 1),
+                            Duration(minutes: 2),
+                            Duration(minutes: 3),
+                            Duration(minutes: 4),
+                            Duration(minutes: 5),
+                            Duration(minutes: 10),
                           ],
+                          onChanged: (value) =>
+                              setState(() => _seconds = value.inSeconds),
                         ),
                       ),
                     ],

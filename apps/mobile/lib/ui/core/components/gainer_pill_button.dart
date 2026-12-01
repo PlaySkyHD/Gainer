@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
@@ -77,31 +79,20 @@ class GainerPillButton extends StatelessWidget {
         disabledFill: disabledFill,
       );
     }
-    final content = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon case final symbol?) ...[
-          Icon(
-            symbol,
-            size: GainerDesign.glyph(context, 18),
-            color: contentColor,
-          ),
-          const SizedBox(width: GainerSpacing.xs),
-        ],
-        Flexible(
-          child: _PillLabel(
-            label: label,
-            // Volle Breite: ein langes Wort darf nicht mitten im Wort
-            // umbrechen. Nur hier messen; schmale Knöpfe stehen auch in
-            // Leisten, die ihre Breite vorab erfragen.
-            keepWords: expand,
-            style: GainerTypography.body.copyWith(
-              fontWeight: FontWeight.w600,
-              color: contentColor,
-            ),
-          ),
-        ),
-      ],
+    // Das Symbol steht im Text: Bricht die Beschriftung bei großer Schrift
+    // um, bleibt es am ersten Wort, statt getrennt links neben dem Block.
+    final content = _PillLabel(
+      label: label,
+      icon: icon,
+      iconSize: GainerDesign.glyph(context, 18),
+      // Volle Breite: ein langes Wort darf nicht mitten im Wort
+      // umbrechen. Nur hier messen; schmale Knöpfe stehen auch in
+      // Leisten, die ihre Breite vorab erfragen.
+      keepWords: expand,
+      style: GainerTypography.body.copyWith(
+        fontWeight: FontWeight.w600,
+        color: contentColor,
+      ),
     );
     // Der sichtbare Inhalt ist von der Semantik ausgeschlossen; das Label
     // kommt deshalb immer von hier, sonst bliebe der Button für VoiceOver
@@ -181,50 +172,149 @@ class GainerPillButton extends StatelessWidget {
   }
 }
 
-/// Beschriftung eines Knopfs. Mit [keepWords] wird sie so weit verkleinert,
-/// dass ihr längstes Wort in eine Zeile passt; umbrochen wird dann nur an
-/// Leerzeichen, nie mitten in „Weitertrainieren“.
+/// Beschriftung eines Knopfs mit optionalem Symbol davor. Das Symbol steht
+/// im Absatz vor dem ersten Wort: Bricht die Beschriftung bei großer Schrift
+/// um, bleibt es am Text, statt getrennt links neben dem ganzen Block.
+///
+/// Mit [keepWords] wird die Beschriftung so weit verkleinert, dass ihr
+/// längstes Wort (das erste samt Symbol) in eine Zeile passt; umbrochen wird
+/// dann nur an Leerzeichen, nie mitten in „Weitertrainieren“ und nie
+/// zwischen Symbol und erstem Wort. Nur ein Knopf mit voller Breite misst
+/// so; schmale Knöpfe stehen auch in Leisten, die ihre Breite vorab
+/// erfragen.
 class _PillLabel extends StatelessWidget {
   const _PillLabel({
     required this.label,
     required this.style,
     required this.keepWords,
+    this.icon,
+    this.iconSize = 18,
   });
 
   final String label;
   final TextStyle style;
   final bool keepWords;
+  final IconData? icon;
+  final double iconSize;
+
+  /// Abstand zwischen Symbol und Text bei normaler Schrift.
+  static const _gap = GainerSpacing.xs;
 
   @override
   Widget build(BuildContext context) {
-    Widget text(TextScaler scaler) => Text(
-      label,
-      textAlign: TextAlign.center,
-      textScaler: scaler,
-      style: style,
-    );
     final scaler = MediaQuery.textScalerOf(context);
+    final gap = _gap * iconSize / 18;
+    // Skalierung des Absatzes für seine Schriftgröße (iOS skaliert nicht
+    // linear); ein WidgetSpan wächst um genau diesen Faktor.
+    final fontSize = style.fontSize ?? 17;
+    final base = math.max(0.01, scaler.scale(fontSize) / fontSize);
+
+    Widget text(TextScaler effective) {
+      final symbol = icon;
+      if (symbol == null) {
+        return Text(
+          label,
+          textAlign: TextAlign.center,
+          textScaler: effective,
+          style: style,
+        );
+      }
+      return _SymbolLabelText(
+        label,
+        symbol: symbol,
+        // Ein WidgetSpan wächst mit der Skalierung des Absatzes; [iconSize]
+        // ist nach `GainerDesign.glyph` schon gedeckelt skaliert. Zurück auf
+        // die Grundgröße, damit es nicht doppelt wächst.
+        symbolSize: iconSize / base,
+        gap: gap / base,
+        textAlign: TextAlign.center,
+        textScaler: effective,
+        style: style,
+      );
+    }
+
     if (!keepWords) return text(scaler);
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth;
         if (!available.isFinite) return text(scaler);
+        final direction = Directionality.of(context);
         var widest = 0.0;
-        for (final word in label.split(RegExp(r'\s+'))) {
+        final words = label.split(RegExp(r'\s+'));
+        for (final (index, word) in words.indexed) {
           if (word.isEmpty) continue;
           final painter = TextPainter(
             text: TextSpan(text: word, style: style),
-            textDirection: Directionality.of(context),
+            textDirection: direction,
             textScaler: scaler,
             maxLines: 1,
           )..layout();
-          if (painter.width > widest) widest = painter.width;
+          // Das erste Wort steht mit dem Symbol in einer Zeile.
+          final width =
+              painter.width + (index == 0 && icon != null ? iconSize + gap : 0);
+          if (width > widest) widest = width;
           painter.dispose();
         }
         if (widest <= available) return text(scaler);
-        final factor = scaler.scale(1) * available / widest * 0.98;
-        return text(TextScaler.linear(factor));
+        // Verkleinert Text und Symbol gemeinsam.
+        final shrink = available / widest * 0.98;
+        return text(TextScaler.linear(base * shrink));
       },
+    );
+  }
+}
+
+/// Beschriftung mit einem Symbol im Absatz vor dem ersten Wort. Erbt von
+/// [Text], damit die Beschriftung `data` bleibt: Tests und Werkzeuge finden
+/// „Starten“ wie jeden anderen Text, obwohl das Symbol im selben Absatz
+/// steht.
+class _SymbolLabelText extends Text {
+  const _SymbolLabelText(
+    super.data, {
+    required this.symbol,
+    required this.symbolSize,
+    required this.gap,
+    super.style,
+    super.textAlign,
+    super.textScaler,
+  });
+
+  final IconData symbol;
+
+  /// Größe vor der Skalierung des Absatzes.
+  final double symbolSize;
+  final double gap;
+
+  /// Verbindet das Symbol mit dem ersten Wort (Unicode WORD JOINER), damit
+  /// es nie allein in einer Zeile steht.
+  static final _joiner = String.fromCharCode(0x2060);
+
+  /// Zeichnet direkt einen [RichText] statt eines zweiten [Text], damit die
+  /// Beschriftung nur einmal als Text auftaucht. Stil und Fettschrift
+  /// werden dafür wie in [Text] aufgelöst.
+  @override
+  Widget build(BuildContext context) {
+    final defaults = DefaultTextStyle.of(context);
+    var effective = defaults.style.merge(style);
+    if (MediaQuery.boldTextOf(context)) {
+      effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return RichText(
+      textAlign: textAlign ?? defaults.textAlign ?? TextAlign.start,
+      textScaler: textScaler ?? MediaQuery.textScalerOf(context),
+      text: TextSpan(
+        style: effective,
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: gap),
+              child: Icon(symbol, size: symbolSize, color: effective.color),
+            ),
+          ),
+          TextSpan(text: '$_joiner$data'),
+        ],
+      ),
     );
   }
 }

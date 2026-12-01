@@ -43,4 +43,13 @@ final overviewScenarios = <ScreenshotScenario>[
     await d.tab('Übersicht');
     await d.tapKey('training-today-actions');
   }),
+  ScreenshotScenario(
+    'overview-day-actions-sheet',
+    'Langes Drücken auf „Heute“: Kontext-Sheet mit langem Titel '
+        '(Plan · Datum), der bei großer Schrift umbricht statt „…“',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.longPressKey('training-today-card');
+    },
+  ),
 ];

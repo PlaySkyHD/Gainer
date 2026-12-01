@@ -199,38 +199,51 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
         ),
         const SizedBox(height: GainerSpacing.l),
         // Runde Knöpfe wie die Stepper der Dauerwahl. Abgelaufen lässt sich
-        // die Pause nicht mehr verlängern oder kürzen.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            GainerStepperButton(
-              key: const ValueKey('rest-timer-sheet-shorten'),
-              icon: CupertinoIcons.minus,
-              text: '−15',
-              unit: 's',
-              semanticLabel: '15 Sekunden weniger',
-              onStep: phase == RestTimerPhase.expired
-                  ? null
-                  : () => controller.adjust(-restTimerAdjustStepSeconds),
+        // die Pause nicht mehr verlängern oder kürzen. Die Stepper wachsen
+        // nur begrenzt mit der Schrift: Sie bleiben kleiner als ⏸/▶ und
+        // passen auch bei Textgröße 2 auf 320 pt neben den Knopf.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Ein Schritt je Tipp, auch beim Halten: alle 110 ms ±15 s
+                // wären zwischen zwei Sätzen nicht zu treffen.
+                GainerStepperButton(
+                  key: const ValueKey('rest-timer-sheet-shorten'),
+                  icon: CupertinoIcons.minus,
+                  text: '−15',
+                  unit: 's',
+                  repeatOnHold: false,
+                  semanticLabel: '15 Sekunden weniger',
+                  onStep: phase == RestTimerPhase.expired
+                      ? null
+                      : () => controller.adjust(-restTimerAdjustStepSeconds),
+                ),
+                const SizedBox(width: GainerSpacing.l),
+                RestTimerToggleButton(
+                  phase: phase,
+                  diameter: 80,
+                  onPressed: () =>
+                      running ? controller.stop() : controller.start(),
+                ),
+                const SizedBox(width: GainerSpacing.l),
+                GainerStepperButton(
+                  key: const ValueKey('rest-timer-sheet-extend'),
+                  icon: CupertinoIcons.plus,
+                  text: '+15',
+                  unit: 's',
+                  repeatOnHold: false,
+                  semanticLabel: '15 Sekunden mehr',
+                  onStep: phase == RestTimerPhase.expired
+                      ? null
+                      : () => controller.adjust(restTimerAdjustStepSeconds),
+                ),
+              ],
             ),
-            const SizedBox(width: GainerSpacing.l),
-            RestTimerToggleButton(
-              phase: phase,
-              diameter: 80,
-              onPressed: () => running ? controller.stop() : controller.start(),
-            ),
-            const SizedBox(width: GainerSpacing.l),
-            GainerStepperButton(
-              key: const ValueKey('rest-timer-sheet-extend'),
-              icon: CupertinoIcons.plus,
-              text: '+15',
-              unit: 's',
-              semanticLabel: '15 Sekunden mehr',
-              onStep: phase == RestTimerPhase.expired
-                  ? null
-                  : () => controller.adjust(restTimerAdjustStepSeconds),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: GainerSpacing.l),
         // Läuft die Pause, steht „Pause beenden“ dort, wo sonst die
@@ -312,6 +325,12 @@ class _ShortcutChip extends StatelessWidget {
   }
 }
 
+/// Spur des Fortschrittsrings: eine graue Fläche, gegen die der Akzentbogen
+/// in allen Paletten, auch mit „Kontrast erhöhen“, mindestens 3:1 erreicht
+/// (WCAG 1.4.11) und die sich trotzdem sichtbar vom Sheet abhebt. Die
+/// Trennlinienfarbe reichte mit „Kontrast erhöhen“ nur für 2,8:1.
+Color restTimerRingTrackColor(GainerColors colors) => colors.highlight;
+
 class _RingCountdown extends StatelessWidget {
   const _RingCountdown({required this.progress, required this.seconds});
 
@@ -334,7 +353,7 @@ class _RingCountdown extends StatelessWidget {
               size: const Size.square(_diameter),
               painter: _RingPainter(
                 progress: progress,
-                track: colors.separator,
+                track: restTimerRingTrackColor(colors),
                 color: colors.accent,
               ),
             ),
