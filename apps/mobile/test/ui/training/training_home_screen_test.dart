@@ -392,4 +392,92 @@ void main() {
       expect(diary, hasLength(1));
     });
   });
+
+  group('Karte „Heute“ im Tagebuch', () {
+    Finder todayStart() => find.byKey(const ValueKey('training-today-start'));
+
+    Future<String> seedRhythm(
+      WidgetTester tester, {
+      int todaySlotIndex = 0,
+    }) async {
+      final planId = await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        await harness.repository.schedule.saveRhythm(
+          mode: TrainingScheduleMode.cycle,
+          slots: [
+            TrainingScheduleSlot(planId: push.planId),
+            const TrainingScheduleSlot(),
+          ],
+          todaySlotIndex: todaySlotIndex,
+        );
+        return push.planId;
+      });
+      return planId!;
+    }
+
+    testWidgets('steht über dem Tagebuch und startet den Plan', (tester) async {
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Legs 2',
+          start: DateTime(2026, 10, 15, 18).toUtc(),
+          end: DateTime(2026, 10, 15, 19).toUtc(),
+        ),
+      );
+      // Das Anlegen stellt die Uhr um; heute ist wieder Samstag.
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      await seedRhythm(tester);
+      await pumpHome(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('training-today-card')),
+          matching: find.text('Heute: Ganzkörper A'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(todayStart()).dy,
+        lessThan(tester.getTopLeft(find.text('Legs 2')).dy),
+      );
+
+      await tester.tap(todayStart());
+      await settle(tester);
+
+      expect(find.text('Beenden'), findsOneWidget);
+      final active = await tester.runAsync(
+        harness.repository.readActiveWorkout,
+      );
+      expect(active?.title, 'Ganzkörper A');
+    });
+
+    testWidgets('fehlt am Ruhetag', (tester) async {
+      await seedRhythm(tester, todaySlotIndex: 1);
+      await pumpHome(tester);
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+    });
+
+    testWidgets('verschwindet nach dem Beenden', (tester) async {
+      final planId = await seedRhythm(tester);
+      await pumpHome(tester);
+      expect(todayStart(), findsOneWidget);
+
+      final workout = await tester.runAsync(
+        () => harness.repository.startFromPlan(planId),
+      );
+      await tester.runAsync(activeWorkout.load);
+      await settle(tester);
+      // Läuft ein Training, zeigt die Minileiste es; die Karte fehlt.
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+
+      harness.now = harness.now.add(const Duration(hours: 1));
+      await tester.runAsync(
+        () => harness.repository.finishWorkout(workout!.workoutId),
+      );
+      await tester.runAsync(activeWorkout.load);
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+      expect(find.text('Ganzkörper A'), findsOneWidget);
+    });
+  });
 }

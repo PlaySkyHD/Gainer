@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -10,6 +11,7 @@ import 'repeat_workout_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'training_format.dart';
 import 'training_home_view_model.dart';
+import 'training_today_card.dart';
 
 const _deleteLabel = 'Löschen';
 
@@ -23,6 +25,8 @@ class TrainingDiarySection extends StatelessWidget {
     required this.onOpen,
     required this.onStart,
     this.onOpenCardio,
+    this.onStartPlan,
+    this.onTodayActions,
     super.key,
   });
 
@@ -36,6 +40,13 @@ class TrainingDiarySection extends StatelessWidget {
   /// Öffnet die Detailansicht einer Cardio-Einheit.
   final ValueChanged<CardioSession>? onOpenCardio;
 
+  /// Startet das heute geplante Training wie aus den Plänen. Ohne Wert zeigt
+  /// das Tagebuch keine Karte „Heute“.
+  final ValueChanged<String>? onStartPlan;
+
+  /// Tagesaktionen (verschieben, auslassen) zur Karte „Heute“.
+  final ValueChanged<ScheduledTraining>? onTodayActions;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -43,9 +54,22 @@ class TrainingDiarySection extends StatelessWidget {
       builder: (context, _) {
         final colors = GainerDesign.colorsOf(context);
         final items = viewModel.items;
+        final today = viewModel.openToday;
+        final startPlan = onStartPlan;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Wer im Gym den Trainings-Tab öffnet, landet hier: Das offen
+            // geplante Training steht oben, statt nur über „+“ ein leeres.
+            if (today != null && startPlan != null) ...[
+              TrainingTodayCard(
+                projection: today,
+                onStart: startPlan,
+                onSetup: () {},
+                onActions: onTodayActions ?? (_) {},
+              ),
+              const SizedBox(height: GainerSpacing.l),
+            ],
             if (viewModel.errorMessage case final message?) ...[
               GainerCard(
                 child: Text(

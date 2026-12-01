@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -12,6 +14,8 @@ import '../cardio/cardio_live_screen.dart';
 import '../cardio/cardio_running_card.dart';
 import '../cardio/cardio_start_sheet.dart';
 import 'active_workout_controller.dart';
+import 'plan_start.dart';
+import 'schedule_day_actions.dart';
 import 'training_diary_section.dart';
 import 'training_home_view_model.dart';
 import 'training_plans_section.dart';
@@ -48,6 +52,12 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
   TrainingSegment _segment = TrainingSegment.diary;
   bool _editing = false;
 
+  /// Hält die Karte „Heute“ aktuell, wenn die App zurückkehrt; ein neuer Tag
+  /// oder ein anderswo geänderter Rhythmus zeigt sonst „Starten“ für einen
+  /// erledigten oder anderen Tag.
+  late final AppLifecycleListener _lifecycle;
+  Timer? _midnight;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +67,8 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       cardio: widget.cardio?.repository,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.loadDiary());
+    _lifecycle = AppLifecycleListener(onResume: _refreshToday);
+    _scheduleMidnight();
     // Cardio-Einheiten ändern sich auch außerhalb dieses Screens: Beenden in
     // der Live-Ansicht (auch über die Live Activity geöffnet), Löschen in der
     // Detailansicht, Sync von anderen Geräten. Das Repository wechselt nicht:
@@ -69,11 +81,51 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (mounted) _viewModel.loadDiary();
   }
 
+  void _refreshToday() {
+    if (mounted) _viewModel.refreshToday();
+  }
+
+  /// Um Mitternacht wechselt „Heute“ auf den neuen Tag.
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      _refreshToday();
+      _scheduleMidnight();
+    });
+  }
+
   @override
   void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
     widget.cardio?.repository.changes.removeListener(_onCardioChanged);
     _viewModel.dispose();
     super.dispose();
+  }
+
+  /// Startet das heute geplante Training wie die Karte in den Plänen.
+  Future<void> _startPlan(String planId) async {
+    await startPlanWorkout(
+      context,
+      repository: widget.repository,
+      activeWorkout: widget.activeWorkout,
+      planId: planId,
+    );
+    if (mounted) await _viewModel.loadDiary();
+  }
+
+  Future<void> _openTodayActions(ScheduledTraining training) async {
+    final projection = _viewModel.projection;
+    if (projection == null) return;
+    final changed = await showScheduledTrainingActions(
+      context,
+      repository: widget.repository,
+      projection: projection,
+      training: training,
+    );
+    if (changed && mounted) await _viewModel.refreshToday();
   }
 
   Future<void> _open(Workout workout) => _openById(workout.workoutId);
@@ -196,10 +248,15 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               TrainingSegment.statistics: 'Statistik',
             },
             value: _segment,
-            onChanged: (segment) => setState(() {
-              _segment = segment;
-              _editing = false;
-            }),
+            onChanged: (segment) {
+              setState(() {
+                _segment = segment;
+                _editing = false;
+              });
+              if (segment == TrainingSegment.diary && _viewModel.isTodayStale) {
+                _refreshToday();
+              }
+            },
           ),
           const SizedBox(height: GainerSpacing.m),
           if (isDiary && widget.cardio != null)
@@ -216,6 +273,8 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               onOpen: _open,
               onStart: _startWorkout,
               onOpenCardio: _openCardio,
+              onStartPlan: _startPlan,
+              onTodayActions: _openTodayActions,
             ),
             TrainingSegment.plans => TrainingPlansSection(
               repository: widget.repository,
