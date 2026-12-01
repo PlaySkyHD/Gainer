@@ -23,7 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = Path(tempfile.gettempdir()) / "gainer-skills-overview"
 # A ref name for git: letters, digits and . _ / - only, not starting with "-" (so it cannot be read as an option).
-REF = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}")
+REF = re.compile(r"\w[\w./-]{0,199}", re.ASCII)
 
 GROUP = {
     "fitness-data-principles": "basis",
