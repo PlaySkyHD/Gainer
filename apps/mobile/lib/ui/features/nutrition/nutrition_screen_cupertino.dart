@@ -180,6 +180,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Führt nach einem Eintrag im Modus „Mehrere hinzufügen“ zurück zur
   /// Seite, auf der das Lebensmittel gewählt wurde.
   VoidCallback? _afterMultipleSave;
+
+  /// Zählt geleerte Formulare „Manuell“, damit ihr Zustand neu beginnt.
+  int _manualForm = 0;
   bool _wasVisible = true;
 
   /// Erfolgreich entfernte Einträge, die die Liste sofort nicht mehr zeigt.
@@ -1265,6 +1268,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
           brandKey: const ValueKey('nutrition-entry-brand'),
           amountKey: const ValueKey('nutrition-entry-amount'),
           kcalKey: const ValueKey('nutrition-entry-kcal'),
+          // Ein geleertes Formular beginnt auch mit geschlossenem „Stück“.
+          pieceKey: ValueKey('nutrition-manual-pieces-$_manualForm'),
         ),
         const SizedBox(height: GainerSpacing.l),
         GainerPillButton(
@@ -1620,8 +1625,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
               expand: true,
               onPressed: valid ? () => _addSalt(grams, target, onDraft) : null,
             ),
-            // Der gesperrte Knopf nennt, was fehlt.
-            if (empty) _hint('Wähle eine Menge oder gib sie ein.'),
           ],
         );
       },
@@ -1727,7 +1730,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             ? null
             : () => _runEstimate(vm),
       );
-      final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+      final stacked = _largeText(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1743,9 +1746,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 Expanded(child: estimate),
               ],
             ),
-          // Der gesperrte Knopf nennt, was fehlt.
-          if (!described && !busy && vm.canSearchOnline)
-            _hint('Zum Schätzen erst beschreiben, was du gegessen hast.'),
         ],
       );
     },
@@ -3151,6 +3151,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Leert das Formular „Manuell“ für den nächsten Eintrag: alle Felder leer,
   /// Menge zurück auf 100.
   void _clearManualFields() {
+    _manualForm++;
     for (final controller in [
       _name,
       _brand,
@@ -3453,6 +3454,7 @@ List<Widget> _foodFormGroups(
   Key? brandKey,
   Key? amountKey,
   Key? kcalKey,
+  Key? pieceKey,
   ValueChanged<String>? onChanged,
 }) {
   final (
@@ -3501,6 +3503,7 @@ List<Widget> _foodFormGroups(
     ),
     const SizedBox(height: GainerSpacing.m),
     _PieceDisclosure(
+      key: pieceKey,
       amount: amount,
       pieceGrams: pieceGrams,
       pieceCount: pieceCount,

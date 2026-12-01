@@ -317,6 +317,12 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
+    // Die Anzahl erscheint mit dem Gewicht pro Stück.
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-piece-grams')),
+      '60',
+    );
+    await tester.pumpAndSettle();
 
     final field = tester.getSemantics(
       find.byKey(const ValueKey('piece-count-field')),

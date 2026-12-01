@@ -1052,6 +1052,8 @@ void main() {
     final pieceGrams = find.byKey(const ValueKey('nutrition-piece-grams'));
     await tester.ensureVisible(pieceGrams);
     await tester.enterText(pieceGrams, '50');
+    // Mit dem Gewicht erscheint die Anzahl, beginnend bei 1.
+    await tester.pump();
     final plus = find.descendant(
       of: find.byKey(const ValueKey('nutrition-piece-count')),
       matching: find.byKey(const ValueKey('piece-plus')),

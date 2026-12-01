@@ -13,7 +13,7 @@ String _foodSubtitle(NutritionFood food) => [
 ].join(' · ');
 
 /// Große Schrift: Segmente und Spalten passen nicht mehr nebeneinander.
-bool _largeText(BuildContext context, [double threshold = 1.3]) =>
+bool _largeText(BuildContext context, [double threshold = 1.15]) =>
     MediaQuery.textScalerOf(context).scale(1) > threshold;
 
 /// Tagebuchzeile: Name, darunter Menge (und Marke), kcal rechts in eigener
@@ -166,8 +166,7 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final grid =
-        actions.length > 2 && MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final grid = actions.length > 2 && _largeText(context);
     final perRow = grid ? 2 : actions.length;
     final rows = <List<_QuickAction>>[
       for (var start = 0; start < actions.length; start += perRow)
@@ -554,14 +553,18 @@ class _BigNumberField extends StatelessWidget {
 }
 
 /// „Stück“ im Formular: erst eingeblendet, wenn die Menge in Stück erfasst
-/// werden soll. Mit gespeicherten Stückangaben ist es schon offen.
-/// Ausschalten löscht Gewicht pro Stück und Anzahl; die Gramm bleiben.
+/// werden soll; mit gespeicherter Anzahl ist es schon offen. Die Anzahl
+/// erscheint erst mit gültigem Gewicht pro Stück und beginnt dann bei 1, so
+/// entsteht nie eine Anzahl ohne Gewicht. Ausschalten löscht nur die Anzahl;
+/// das Gewicht pro Stück bleibt als Angabe zum Lebensmittel. Wer Gramm
+/// tippt, gibt die Menge nicht mehr in Stück an; dann schließt es.
 class _PieceDisclosure extends StatefulWidget {
   const _PieceDisclosure({
     required this.amount,
     required this.pieceGrams,
     required this.pieceCount,
     this.onChanged,
+    super.key,
   });
 
   final TextEditingController amount;
@@ -574,30 +577,60 @@ class _PieceDisclosure extends StatefulWidget {
 }
 
 class _PieceDisclosureState extends State<_PieceDisclosure> {
-  late bool _open =
-      widget.pieceGrams.text.trim().isNotEmpty ||
-      widget.pieceCount.text.trim().isNotEmpty;
+  late bool _open = widget.pieceCount.text.trim().isNotEmpty;
+
+  bool get _weightValid => (_parse(widget.pieceGrams.text) ?? 0) > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.pieceCount.addListener(_countChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.pieceCount.removeListener(_countChanged);
+    super.dispose();
+  }
+
+  /// Gramm getippt: Die Anzahl ist weg, also auch die Angabe in Stück.
+  void _countChanged() {
+    if (_open && _weightValid && widget.pieceCount.text.trim().isEmpty) {
+      setState(() => _open = false);
+    }
+  }
 
   void _toggle(bool open) {
     setState(() => _open = open);
     if (open) {
-      if (widget.pieceCount.text.trim().isEmpty) widget.pieceCount.text = '1';
+      _startCount();
     } else {
-      widget.pieceGrams.clear();
       widget.pieceCount.clear();
     }
     widget.onChanged?.call(widget.pieceCount.text);
   }
 
+  /// Mit gültigem Gewicht beginnt die Anzahl bei 1 und die Menge folgt.
+  void _startCount() {
+    if (!_weightValid || widget.pieceCount.text.trim().isNotEmpty) return;
+    widget.pieceCount.text = '1';
+    _syncPieceAmount(widget.amount, widget.pieceGrams, widget.pieceCount);
+  }
+
   @override
   Widget build(BuildContext context) {
     void changed(String value) {
+      setState(_startCount);
       _syncPieceAmount(widget.amount, widget.pieceGrams, widget.pieceCount);
       widget.onChanged?.call(value);
     }
 
     return GainerGroupedSection(
-      footer: _open ? 'Menge = Anzahl × Gewicht pro Stück.' : null,
+      footer: _open
+          ? (_weightValid
+                ? 'Menge = Anzahl × Gewicht pro Stück.'
+                : 'Gib zuerst das Gewicht eines Stücks ein.')
+          : null,
       children: [
         GainerListRow(
           key: const ValueKey('nutrition-piece-toggle'),
@@ -614,11 +647,19 @@ class _PieceDisclosureState extends State<_PieceDisclosure> {
             fieldKey: const ValueKey('nutrition-piece-grams'),
             onChanged: changed,
           ),
-          _PieceCountRow(
-            key: const ValueKey('nutrition-piece-count'),
-            controller: widget.pieceCount,
-            onChanged: changed,
-          ),
+          if (_weightValid)
+            _PieceCountRow(
+              key: const ValueKey('nutrition-piece-count'),
+              controller: widget.pieceCount,
+              onChanged: (value) {
+                _syncPieceAmount(
+                  widget.amount,
+                  widget.pieceGrams,
+                  widget.pieceCount,
+                );
+                widget.onChanged?.call(value);
+              },
+            ),
         ],
       ],
     );

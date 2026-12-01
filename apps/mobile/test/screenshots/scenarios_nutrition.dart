@@ -80,6 +80,10 @@ final nutritionScenarios = <ScreenshotScenario>[
       await d.tapKey('nutrition-add-food');
       await d.tapKey('nutrition-mode-manual');
       await d.tapKey('nutrition-piece-toggle');
+      await d.enterText(
+        find.byKey(const ValueKey('nutrition-piece-grams')),
+        '60',
+      );
     },
   ),
   ScreenshotScenario('nutrition-recent', 'Zuletzt verwendet', (d) async {

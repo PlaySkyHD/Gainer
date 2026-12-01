@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
@@ -18,6 +19,21 @@ const _waterScales = [1.3, 1.5, 1.6, 2.0];
 
 /// `_PieceCountRow` stapelt ab `> 1.5`.
 const _entryScales = [1.3, 1.5, 1.6, 2.0];
+
+/// Kacheln, Mahlzeit-Auswahl, Suchfilter und Abschnittstitel wechseln ab
+/// `> 1.15`, Tagebuchzeilen ab `> 1.5`.
+const _sheetScales = [1.1, 1.15, 1.2, 1.3, 1.5, 2.0];
+
+/// Die Tageskarte stapelt ab `> 1.25`.
+const _dayCardScales = [1.2, 1.25, 1.3, 2.0];
+
+const _egg = NutritionFood(
+  name: 'Ei, Größe M',
+  brand: null,
+  per100Grams: NutritionTotals(kilocalories: 155),
+  source: NutritionSource(provider: 'Open Food Facts', basisGrams: 100),
+  pieceGrams: 50,
+);
 
 void main() {
   for (final scale in _waterScales) {
@@ -68,6 +84,12 @@ void main() {
       await _scrollTo(tester, 'nutrition-piece-toggle');
       await tester.tap(find.byKey(const ValueKey('nutrition-piece-toggle')));
       await tester.pumpAndSettle();
+      await _scrollTo(tester, 'nutrition-piece-grams');
+      await tester.enterText(
+        find.byKey(const ValueKey('nutrition-piece-grams')),
+        '60',
+      );
+      await tester.pumpAndSettle();
 
       for (final key in [
         'nutrition-piece-grams',
@@ -84,6 +106,94 @@ void main() {
         findsOneWidget,
       );
 
+      expect(tester.takeException(), isNull);
+    });
+  }
+  for (final scale in _sheetScales) {
+    testWidgets('add sheet and amount step at 320 pt and text scale $scale', (
+      tester,
+    ) async {
+      final viewModel = await _pumpScreen(tester, scale);
+      addTearDown(viewModel.dispose);
+      await viewModel.addFood(_egg, amountGrams: 50, pieceCount: 1);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+      await tester.pumpAndSettle();
+
+      for (final key in [
+        'nutrition-mode-search',
+        'nutrition-mode-barcode',
+        'nutrition-mode-estimate',
+        'nutrition-mode-label',
+        'nutrition-mode-manual',
+        'nutrition-add-several',
+        'nutrition-mode-meals',
+        'nutrition-mode-salt',
+      ]) {
+        await _scrollTo(tester, key);
+      }
+      expect(tester.takeException(), isNull);
+
+      // Mengenschritt in Stück, dann in Gramm.
+      // Die Zeile im Sheet, nicht der Eintrag im Tagebuch darunter.
+      final sheet = _verticalScrollable().last;
+      final egg = find.descendant(
+        of: sheet,
+        matching: find.text('Ei, Größe M'),
+      );
+      await tester.scrollUntilVisible(egg, -100, scrollable: sheet);
+      await tester.ensureVisible(egg);
+      await tester.pumpAndSettle();
+      await tester.tap(egg);
+      await tester.pumpAndSettle();
+      for (final key in [
+        'nutrition-amount-unit',
+        'piece-minus',
+        'piece-plus',
+        'nutrition-amount-add',
+      ]) {
+        await _scrollTo(tester, key);
+      }
+      final unit = find.byKey(const ValueKey('nutrition-amount-unit'));
+      await tester.scrollUntilVisible(
+        unit,
+        -100,
+        scrollable: _verticalScrollable().last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: unit, matching: find.text('Gramm')));
+      await tester.pumpAndSettle();
+      for (final key in [
+        'amount-minus',
+        'amount-plus',
+        'nutrition-amount-add',
+      ]) {
+        await _scrollTo(tester, key);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in _dayCardScales) {
+    testWidgets('day card at 320 pt and text scale $scale', (tester) async {
+      final viewModel = await _pumpScreen(tester, scale);
+      addTearDown(viewModel.dispose);
+      await viewModel.addFood(_egg, amountGrams: 50, pieceCount: 1);
+      await tester.pumpAndSettle();
+      for (final key in [
+        'nutrition-kcal-ring',
+        'nutrition-day-macros',
+        'nutrition-entry-${viewModel.snapshot!.day.entries.single.entryId}',
+      ]) {
+        final finder = find.byKey(ValueKey(key));
+        await tester.scrollUntilVisible(
+          finder,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(finder, findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
   }
