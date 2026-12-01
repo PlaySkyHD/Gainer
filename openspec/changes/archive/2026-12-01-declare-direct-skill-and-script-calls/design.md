@@ -9,6 +9,7 @@ Getrennte direkte Skill- und Skriptkanten, reproduzierbarer Export und driftfrei
 - Skripte sind eindeutige Repository-relative Einstiegspfade, keine Argumente, Globs, absoluten oder externen Pfade. Existenz und Auflösung innerhalb des Repository werden geprüft.
 - Das bestehende Prüfskript bündelt Validierung, Manifest-Erzeugung und JSON-/Mermaid-Ausgabe. Sortierte Knoten und Kanten ohne Zeitstempel ergeben identische Bytes bei identischen Metadaten.
 - layers.json bleibt als generierte kompatible Sicht erhalten. CI lehnt Abweichungen ab. Exporte enthalten ausschließlich deklarierte direkte Kanten und getrennte Knotentypen.
+- Die günstige Skill-Prüfung läuft ohne Pfadfilter für alle PRs nach main und alle main-Pushes. Damit werden auch gelöschte oder umbenannte deklarierte Skripte außerhalb des Skill-Verzeichnisses zuverlässig erkannt; neue Skriptziele brauchen keine manuelle Trigger-Erweiterung.
 
 ## Risks / Trade-offs
 Deklarationen dokumentieren mögliche direkte Aufrufe einschließlich Bedingungen/Fallbacks, keine ausgeführten Calls. Die Prüfung findet ungültige deklarierte Ziele und lokale Skill-Links, kann aber nicht jeden natürlichsprachlichen Skriptauftrag beweisen. Bei der Migration direkte Einstiegspunkte aus den bestehenden Skills manuell zuordnen.
