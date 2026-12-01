@@ -5,6 +5,7 @@ import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart' show formatGermanMediumDate;
 import '../../core/theme.dart';
 import '../training/training_format.dart';
 import 'bodyweight_missing_hint.dart';
@@ -295,7 +296,12 @@ class _WeightCard extends StatelessWidget {
           _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
           if (data.weightSeries.length > 1) ...[
             const SizedBox(height: GainerSpacing.s),
-            _WeightChart(points: data.weightSeries, unit: unit),
+            _WeightChart(
+              points: data.weightSeries,
+              unit: unit,
+              goalKg: goal?.targetWeightKg,
+              today: today,
+            ),
           ],
           _BodyCompositionLines(
             data: data.bodyComposition,
@@ -304,7 +310,8 @@ class _WeightCard extends StatelessWidget {
             todayLeanBodyMassKg: todayLeanBodyMassKg,
             unit: unit,
           ),
-          if (goal != null) ...[
+          // Mit Verlauf steht das Ziel an der Grafik.
+          if (goal != null && data.weightSeries.length <= 1) ...[
             const SizedBox(height: GainerSpacing.xs),
             Text(
               'Ziel ${formatBodyWeight(goal.targetWeightKg, unit)}',
@@ -521,10 +528,22 @@ String weightPointLabel(ApiWeightPoint point, WeightUnit unit) {
 
 /// Kurze Textalternative zum Gewichtsverlauf: Zeitraum mit erstem und
 /// letztem Wert, dazu Minimum und Maximum, statt jeden Punkt vorzulesen.
-String weightChartLabel(List<ApiWeightPoint> points, WeightUnit unit) {
-  if (points.isEmpty) return 'Gewichtsverlauf ohne Messungen';
+String weightChartLabel(
+  List<ApiWeightPoint> points,
+  WeightUnit unit, {
+  double? goalKg,
+}) {
+  final goal = goalKg == null ? '' : ' Ziel ${formatBodyWeight(goalKg, unit)}.';
+  if (points.isEmpty) {
+    return goal.isEmpty
+        ? 'Gewichtsverlauf ohne Messungen'
+        : 'Gewichtsverlauf ohne Messungen.$goal';
+  }
   if (points.length == 1) {
-    return 'Gewichtsverlauf, eine Messung: ${weightPointLabel(points.single, unit)}';
+    final single =
+        'Gewichtsverlauf, eine Messung: '
+        '${weightPointLabel(points.single, unit)}';
+    return goal.isEmpty ? single : '$single.$goal';
   }
   var min = points.first.weightKg;
   var max = min;
@@ -536,7 +555,55 @@ String weightChartLabel(List<ApiWeightPoint> points, WeightUnit unit) {
       '${weightPointLabel(points.first, unit)} bis '
       '${weightPointLabel(points.last, unit)}. Niedrigster Wert '
       '${formatBodyWeight(min, unit)}, höchster Wert '
-      '${formatBodyWeight(max, unit)}.';
+      '${formatBodyWeight(max, unit)}.$goal';
+}
+
+/// Lage des Zielgewichts zum gezeigten Verlauf.
+enum WeightGoalPosition { inRange, below, above }
+
+/// Liegt [goalKg] zwischen dem niedrigsten und höchsten Messwert, zeichnet
+/// die Grafik eine Ziellinie; sonst zeigt die Beschriftung die Richtung.
+WeightGoalPosition weightGoalPosition(
+  List<ApiWeightPoint> points,
+  double goalKg,
+) {
+  final (min, max) = _weightRange(points);
+  if (goalKg < min) return WeightGoalPosition.below;
+  if (goalKg > max) return WeightGoalPosition.above;
+  return WeightGoalPosition.inRange;
+}
+
+(double, double) _weightRange(List<ApiWeightPoint> points) {
+  var min = points.first.weightKg;
+  var max = min;
+  for (final point in points) {
+    if (point.weightKg < min) min = point.weightKg;
+    if (point.weightKg > max) max = point.weightKg;
+  }
+  return (min, max);
+}
+
+/// Zeitraum des Verlaufs aus erstem und letztem Messtag: „28. Nov. – 1. Dez.“.
+/// Ohne lesbare Daten `null`.
+String? weightChartPeriod(List<ApiWeightPoint> points, DateTime today) {
+  if (points.length < 2) return null;
+  final first = _localDay(points.first.date);
+  final last = _localDay(points.last.date);
+  if (first == null || last == null) return null;
+  return '${formatGermanMediumDate(first, today: today)} – '
+      '${formatGermanMediumDate(last, today: today)}';
+}
+
+/// Lokaler Kalendertag aus `yyyy-MM-dd`, damit das Datum in jeder Zeitzone
+/// derselbe Tag bleibt.
+DateTime? _localDay(String date) {
+  final match = _datePart.firstMatch(date);
+  if (match == null) return null;
+  return DateTime(
+    int.parse(match[1]!),
+    int.parse(match[2]!),
+    int.parse(match[3]!),
+  );
 }
 
 final _datePart = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
@@ -622,30 +689,141 @@ double Function(int index) _weightChartY(
   };
 }
 
+/// Verlauf mit Ziellinie (wenn das Ziel im gezeigten Bereich liegt) und
+/// darunter Zeitraum und Zielgewicht.
 class _WeightChart extends StatelessWidget {
-  const _WeightChart({required this.points, required this.unit});
+  const _WeightChart({
+    required this.points,
+    required this.unit,
+    required this.today,
+    this.goalKg,
+  });
   final List<ApiWeightPoint> points;
   final WeightUnit unit;
+  final DateTime today;
+  final double? goalKg;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final goal = goalKg;
+    final position = goal == null ? null : weightGoalPosition(points, goal);
+    final period = weightChartPeriod(points, today);
+    final caption = GainerTypography.label.copyWith(
+      color: colors.secondaryText,
+    );
     return Semantics(
-      label: weightChartLabel(points, unit),
-      child: SizedBox(
-        height: 80,
-        child: CustomPaint(
-          painter: _WeightChartPainter(points, colors.accent),
-          child: const SizedBox.expand(),
-        ),
+      label: weightChartLabel(points, unit, goalKg: goal),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 80,
+            child: CustomPaint(
+              key: const ValueKey('today-weight-chart'),
+              painter: _WeightChartPainter(
+                points,
+                colors.accent,
+                goalKg: position == WeightGoalPosition.inRange ? goal : null,
+                goalColor: colors.secondaryText,
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          if (period != null || goal != null) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            // Bei großer Schrift rutscht das Ziel unter den Zeitraum.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: GainerSpacing.s,
+              runSpacing: GainerSpacing.xxs,
+              children: [
+                if (period != null)
+                  Text(
+                    period,
+                    key: const ValueKey('today-weight-period'),
+                    style: caption,
+                  ),
+                if (goal != null)
+                  Row(
+                    key: const ValueKey('today-weight-goal'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (position == WeightGoalPosition.inRange) ...[
+                        CustomPaint(
+                          size: const Size(16, 2),
+                          painter: _DashPainter(colors.secondaryText),
+                        ),
+                        const SizedBox(width: GainerSpacing.xxs),
+                      ],
+                      Text(
+                        'Ziel ${formatBodyWeight(goal, unit)}'
+                        '${switch (position) {
+                          WeightGoalPosition.below => ' ↓',
+                          WeightGoalPosition.above => ' ↑',
+                          _ => '',
+                        }}',
+                        style: caption,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
+/// Kurzes gestricheltes Stück als Legende der Ziellinie.
+class _DashPainter extends CustomPainter {
+  const _DashPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    _drawDashedLine(
+      canvas,
+      Offset(0, size.height / 2),
+      Offset(size.width, size.height / 2),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter old) => old.color != color;
+}
+
+void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {
+  const dash = 4.0;
+  const gap = 3.0;
+  final length = (to - from).distance;
+  final direction = (to - from) / length;
+  for (var start = 0.0; start < length; start += dash + gap) {
+    final end = (start + dash).clamp(0, length).toDouble();
+    canvas.drawLine(from + direction * start, from + direction * end, paint);
+  }
+}
+
 class _WeightChartPainter extends CustomPainter {
-  _WeightChartPainter(this.points, this.color);
+  _WeightChartPainter(
+    this.points,
+    this.color, {
+    this.goalKg,
+    required this.goalColor,
+  });
   final List<ApiWeightPoint> points;
   final Color color;
+
+  /// Ziel im gezeigten Bereich; sonst `null` und keine Linie.
+  final double? goalKg;
+  final Color goalColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) {
@@ -664,6 +842,22 @@ class _WeightChartPainter extends CustomPainter {
       final y = size.height * fraction;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
+    if (goalKg case final goal?) {
+      // Dieselbe Skala wie die Messpunkte (siehe _weightChartY).
+      final (min, max) = _weightRange(points);
+      final range = max - min;
+      final y = range == 0
+          ? size.height / 2
+          : size.height - 12 - ((goal - min) / range) * (size.height - 24);
+      _drawDashedLine(
+        canvas,
+        Offset(0, y),
+        Offset(size.width, y),
+        Paint()
+          ..color = goalColor
+          ..strokeWidth = 1.5,
+      );
+    }
     if (positions.length > 1) {
       final path = Path()..moveTo(positions.first.dx, positions.first.dy);
       for (final position in positions.skip(1)) {
@@ -681,5 +875,8 @@ class _WeightChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WeightChartPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.color != color;
+      oldDelegate.points != points ||
+      oldDelegate.color != color ||
+      oldDelegate.goalKg != goalKg ||
+      oldDelegate.goalColor != goalColor;
 }

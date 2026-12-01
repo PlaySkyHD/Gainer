@@ -159,11 +159,12 @@ void main() {
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
     expect(find.text('Ziel 82 kg'), findsOneWidget);
-    // Zusammenfassung statt jedes einzelnen Punkts.
+    // Zusammenfassung statt jedes einzelnen Punkts, mit dem Ziel.
     expect(
       _chartLabel(
         'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
-        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg.',
+        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg. '
+        'Ziel 82 kg.',
       ),
       findsOneWidget,
     );
@@ -627,6 +628,58 @@ void main() {
     expect(_chartLabel('Gewichtsverlauf. 14.10.2026: 81,5 kg'), findsNothing);
   });
 
+  testWidgets('a goal inside the series is a dashed line with its period', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    // Standardziel 82 kg liegt zwischen 81,5 und 82 kg.
+    final api = _DashboardApi((_) async => _insights());
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    expect(
+      weightGoalPosition(_insights().weightSeries, 82),
+      WeightGoalPosition.inRange,
+    );
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
+    expect(find.text('Ziel 82 kg'), findsOneWidget);
+    expect(
+      _chartLabel(
+        'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
+        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg. '
+        'Ziel 82 kg.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a goal outside the series points to where it lies', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi(
+      (_) async => _insights(
+        activeGoal: const ApiActiveGoalInsight(
+          kind: 'cut',
+          startWeightKg: 84,
+          targetWeightKg: 78,
+          startDate: '2026-09-01',
+        ),
+      ),
+    );
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    expect(find.text('Ziel 78 kg ↓'), findsOneWidget);
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
+  });
+
   testWidgets('weight chart paints a flat series', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi(
@@ -648,7 +701,8 @@ void main() {
     expect(
       _chartLabel(
         'Gewichtsverlauf, 3 Messungen, von 10.10.2026: 80 kg bis '
-        '12.10.2026: 80 kg. Niedrigster Wert 80 kg, höchster Wert 80 kg.',
+        '12.10.2026: 80 kg. Niedrigster Wert 80 kg, höchster Wert 80 kg. '
+        'Ziel 82 kg.',
       ),
       findsOneWidget,
     );
