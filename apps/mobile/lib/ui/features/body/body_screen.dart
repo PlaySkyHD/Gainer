@@ -1173,9 +1173,9 @@ class _BodyScreenState extends State<BodyScreen> {
     return GainerListRow(
       key: const ValueKey('body-goal-start-today'),
       title: 'Ab heute starten',
+      isAction: true,
       leadingIcon: CupertinoIcons.arrow_counterclockwise,
       value: _formatWeight(recent.weightKg),
-      valueColor: GainerDesign.colorsOf(context).accent,
       onTap: () {
         GainerHaptics.selection();
         rebuild(() {

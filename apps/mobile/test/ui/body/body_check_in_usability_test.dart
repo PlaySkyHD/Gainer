@@ -239,7 +239,7 @@ void main() {
         '„Sichern“ tippen.';
 
     String? placeholder(WidgetTester tester) =>
-        tester.widget<CupertinoTextField>(_weightField).placeholder;
+        tester.widget<CupertinoTextField>(_weightField).placeholder?.trim();
 
     Future<void> enterWeightAndSave(WidgetTester tester, String text) async {
       await tester.enterText(_weightField, text);

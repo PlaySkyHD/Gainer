@@ -58,11 +58,20 @@ class GainerTextFieldRow extends StatelessWidget {
       label,
       style: GainerTypography.body.copyWith(color: colors.primaryText),
     );
+    final alignedEnd =
+        !stacked &&
+        (textAlign == TextAlign.right || textAlign == TextAlign.end);
     final field = CupertinoTextField.borderless(
       focusNode: focusNode,
       key: fieldKey,
       controller: controller,
-      placeholder: placeholder,
+      // Rechtsbündig blinkt der Cursor am rechten Rand des leeren Felds und
+      // läge sonst über dem letzten Zeichen des Platzhalters. Ein geschütztes
+      // Leerzeichen hält Abstand; ein normales ignoriert der Zeilenumbruch.
+      placeholder: switch (placeholder) {
+        final text? when alignedEnd => '$text\u00A0',
+        final text => text,
+      },
       keyboardType:
           keyboardType ?? (maxLines > 1 ? TextInputType.multiline : null),
       minLines: minLines,

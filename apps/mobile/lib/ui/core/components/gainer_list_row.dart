@@ -25,6 +25,7 @@ class GainerListRow extends StatelessWidget {
     this.onTap,
     this.enabled = true,
     this.isDestructive = false,
+    this.isAction = false,
     this.selected,
     this.onLongPress,
     this.longPressLabel = 'Optionen',
@@ -52,6 +53,9 @@ class GainerListRow extends StatelessWidget {
   /// false: Zeile blass, nicht tippbar und für VoiceOver deaktiviert, etwa
   /// „Jetzt synchronisieren“ ohne Verbindung. Den Grund erklärt `subtitle`.
   final bool enabled;
+
+  /// Aktionszeile wie in iOS-Formularen: Titel in Akzentfarbe.
+  final bool isAction;
 
   /// Rote Aktion wie „Abmelden“ oder „Verbindung trennen“.
   final bool isDestructive;
@@ -150,7 +154,10 @@ class GainerListRow extends StatelessWidget {
         Text(
           title,
           style: GainerTypography.body.copyWith(
-            color: _tinted(colors, colors.primaryText),
+            color: _tinted(
+              colors,
+              isAction ? colors.accent : colors.primaryText,
+            ),
           ),
         ),
         if (subtitle case final text?)
