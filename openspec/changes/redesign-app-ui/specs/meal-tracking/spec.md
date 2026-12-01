@@ -1,0 +1,85 @@
+## MODIFIED Requirements
+
+### Requirement: Menge in Stück
+
+Der Nutzer SHALL die Menge eines Lebensmittels mit bekanntem Stückgewicht als Anzahl eingeben können. Nach Auswahl eines Lebensmittels SHALL der Mengenschritt „Gramm | Stück“ anbieten, wenn ein Stückgewicht bekannt ist, und dann mit 1 Stück beginnen; sonst gibt es nur Gramm, beginnend mit 100 g. Die App SHALL die Grammzahl als Anzahl × Stückgewicht berechnen und den Eintrag in der Liste mit der Anzahl anzeigen. Ein Stückgewicht SHALL aus Open Food Facts, der KI-Schätzung, der manuellen Eingabe oder einem früheren Eintrag stammen können. Im manuellen Formular SHALL „In Stück angeben“ Stückgewicht und Anzahl einblenden; ausgeschaltet entfällt nur die Anzahl.
+
+#### Scenario: Vier Eier
+- **GIVEN** „Ei, gekocht“ mit 50 g pro Stück in „Zuletzt verwendet“
+- **WHEN** der Nutzer das Ei antippt, „Stück“ auf 4 stellt und „Hinzufügen“ tippt
+- **THEN** entsteht ein Eintrag mit 200 g, und die Liste zeigt ihn mit 4 Stück und 310 kcal
+
+#### Scenario: Manuell mit Stückgewicht
+- **GIVEN** das manuelle Formular
+- **WHEN** der Nutzer „In Stück angeben“ einschaltet, „Gewicht pro Stück“ 50 g und „Anzahl“ 4 eingibt
+- **THEN** steht bei „Menge“ 200 g, und beim nächsten Mal kennt „Zuletzt verwendet“ das Stückgewicht
+
+#### Scenario: Kein Stückgewicht bekannt
+- **GIVEN** ein Lebensmittel ohne Stückgewicht
+- **WHEN** der Nutzer es antippt
+- **THEN** zeigt der Mengenschritt nur Gramm, und eine Anzahl lässt sich nicht wählen
+
+### Requirement: Übernehmen schließt und setzt zurück
+
+Tippt der Nutzer einen Treffer aus Zuletzt, Suche oder Barcode an, SHALL der Mengenschritt mit großer Zahl, Minus und Plus, den Kalorien für diese Menge und „Hinzufügen“ öffnen; erst „Hinzufügen“ speichert. Ohne gültige Menge MUST „Hinzufügen“ deaktiviert sein. Nach erfolgreichem Speichern eines Treffers, eines manuellen Eintrags oder von Salz SHALL das Sheet schließen. Schlägt das Speichern fehl, MUST das Sheet offen bleiben und den Fehler zeigen. Jedes Öffnen SHALL auf der Startseite mit leerer Suche, ohne alte Treffer und mit Quelle „Alle“ beginnen.
+
+#### Scenario: Treffer übernehmen
+- **GIVEN** die Suche zeigt „Hafer Flocken“
+- **WHEN** der Nutzer den Treffer antippt und im Mengenschritt „Hinzufügen“ tippt
+- **THEN** ist der Eintrag mit 100 g in der Mahlzeit gespeichert und das Sheet geschlossen
+
+#### Scenario: Nächstes Öffnen
+- **GIVEN** der Nutzer hat zuvor „Haferflocken“ gesucht und übernommen
+- **WHEN** er das Sheet erneut öffnet und ins Suchfeld tippt
+- **THEN** ist das Suchfeld leer und es stehen keine Treffer da
+
+### Requirement: Eine Trefferliste mit Quellenfilter
+
+Die Suche SHALL Treffer aus dem Lebensmittelkatalog (BLS) und Markenprodukte (Open Food Facts) in einer Liste zeigen; jede Zeile zeigt Marke, falls vorhanden, und „kcal je 100 g“. Ein Filter „Alle · Lebensmittel · Marken“ SHALL die Liste auf eine Quelle beschränken. Die Quelle steht im Mengenschritt und beim Bearbeiten eines Eintrags. Vor der ersten Eingabe zeigt die Suche die zuletzt verwendeten Lebensmittel.
+
+#### Scenario: Nur Produkte
+- **GIVEN** Treffer aus beiden Quellen
+- **WHEN** der Nutzer den Filter „Marken“ wählt
+- **THEN** zeigt die Liste nur Produkte von Open Food Facts
+
+### Requirement: Online-Suche sichtbar starten
+
+Solange für die aktuelle Eingabe nicht online gesucht wurde und eine Online-Anbindung besteht, SHALL unter den Treffern „Auch Markenprodukte suchen“ stehen. Der Filter „Marken“ SHALL diese Suche ebenfalls starten. Ohne Online-Anbindung SHALL er „Markensuche braucht Internet.“ zeigen.
+
+#### Scenario: Produkte ergänzen
+- **GIVEN** der Nutzer hat „Banane“ eingegeben und sieht Treffer aus dem Lebensmittelkatalog
+- **WHEN** er „Auch Markenprodukte suchen“ antippt
+- **THEN** stehen die Markenprodukte in derselben Liste
+
+#### Scenario: Neue Eingabe
+- **GIVEN** Markenprodukte für „Banane“ werden angezeigt
+- **WHEN** der Nutzer „Hafer“ eingibt
+- **THEN** verschwinden die Markenprodukte, und „Auch Markenprodukte suchen“ steht wieder unter der Liste
+
+### Requirement: Mehrere hinzufügen
+
+Langes Drücken auf „Hinzufügen“ einer Mahlzeit oder auf das Plus der Ernährung SHALL „Mehrere hinzufügen“ anbieten. Die Startseite des Hinzufügen-Sheets SHALL zusätzlich einen Schalter „Mehrere hinzufügen“ zeigen, der sich wieder ausschalten lässt, und VoiceOver SHALL die Aktion an „Hinzufügen“ einer Mahlzeit finden. In diesem Modus SHALL das Sheet nach jedem erfolgreichen Eintrag offen bleiben, zur Seite zurückkehren, von der das Lebensmittel kam, die Suche leeren und den Eintrag bestätigen. „Fertig“ im Kopf SHALL das Sheet schließen.
+
+#### Scenario: Zwei Lebensmittel zum Mittagessen
+- **GIVEN** der Nutzer drückt lange auf „Hinzufügen“ beim Mittagessen und wählt „Mehrere hinzufügen“
+- **WHEN** er nacheinander „Hafer Flocken“ und „Banane roh“ über die Suche übernimmt
+- **THEN** enthält das Mittagessen beide Einträge, das Sheet ist noch offen und das Suchfeld leer
+
+#### Scenario: Fertig
+- **GIVEN** das Sheet ist im Modus „Mehrere hinzufügen“ offen
+- **WHEN** der Nutzer „Fertig“ antippt
+- **THEN** schließt das Sheet
+
+#### Scenario: Ohne langes Drücken
+- **GIVEN** das Hinzufügen-Sheet zeigt die Startseite
+- **WHEN** der Nutzer den Schalter „Mehrere hinzufügen“ einschaltet
+- **THEN** ist das Sheet im Modus „Mehrere hinzufügen“ mit „Fertig“ im Kopf
+
+### Requirement: Gegliederte Startseite
+
+Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswahl, darunter das Suchfeld, dann eine Reihe gleich breiter Schnellaktionen „Barcode“, „Schätzen“, „Etikett“ und „Manuell“, dann „Zuletzt verwendet“ mit bis zu fünf Lebensmitteln und „Alle anzeigen“ bei mehr, zuletzt ruhige Zeilen für „Gespeicherte Gerichte“ und „Salz“. Ohne Verbindung erklärt eine Zeile unter den Schnellaktionen, welche Wege fehlen. Eine Unterseite SHALL oben beginnen, auch wenn die Startseite gescrollt war.
+
+#### Scenario: Reihenfolge
+- **GIVEN** das Sheet „Hinzufügen“ ist offen
+- **WHEN** der Nutzer die Startseite ansieht
+- **THEN** steht das Suchfeld über den Schnellaktionen, „Zuletzt verwendet“ zeigt die letzten Lebensmittel direkt, und „Salz“ steht zuletzt
