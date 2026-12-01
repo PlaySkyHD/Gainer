@@ -3,7 +3,7 @@ name: pr-delivery
 description: Führe einen implementierten Issue-Branch durch PR, Review, CI und Sonar bis zum geprüften Merge. Repariere Befunde am jeweils aktuellen PR-Commit.
 metadata:
   layer: "3"
-  direct_skills: ["code-review", "create-pull-request", "gainer-review", "implement-issue", "merge-pull-request", "openspec-archive-change", "read-pull-request", "read-sonar-issues", "review-animations", "set-issue-status", "watch-pull-request"]
+  direct_skills: ["code-review", "complete-parent-issue", "create-pull-request", "gainer-review", "implement-issue", "merge-pull-request", "openspec-archive-change", "read-pull-request", "read-sonar-issues", "review-animations", "set-issue-status", "watch-pull-request"]
   direct_scripts: ["scripts/pr_wait.py"]
 ---
 
@@ -29,6 +29,7 @@ Lies [die Architektur](../architecture.md) und [die Merge-Kriterien](references/
 6. Konflikte: origin frisch holen, main im Issue-Branch integrieren, Konflikte fachlich lösen, testen und pushen. Keine Force-Pushes oder Branchschutz-Umgehung.
 7. Warte über T3 `watch_pull_request`, wenn verfügbar: Watch registrieren, Fortschritt speichern und den Turn beenden; nach Wake-up hier fortfahren. Kein paralleler eigener Watcher. Nach jedem Wake-up und vor jeder Bereit-Meldung `python3 scripts/pr_wait.py <pr> --once` ausführen und jede gemeldete Handlung (CI, Sonar, Konflikt, Rückstand, Kommentar) erledigen. Ohne T3-Watch `python3 scripts/pr_wait.py <pr> --timeout 110` nur mit unterstützter Hintergrundausführung verwenden; andernfalls Status speichern und später gezielt wiederaufnehmen, nicht endlos pollen.
 8. Erst nach sämtlichen [Merge-Kriterien](references/merge-gate.md) `gh pr merge <n> --merge --match-head-commit <sha>` oder gleichwertiges API mit erwarteter Head-SHA ausführen. Kein `--admin`, kein Merge bei ausstehenden, unbekannten oder roten Belegen. Merge-SHA und geschlossenen Issue-Zustand anschließend über GitHub bestätigen.
+9. Bei vollständig erledigtem Issue über [complete-parent-issue](../complete-parent-issue/SKILL.md) den nativen Parent fachlich prüfen und bei belegter Erfüllung abschließen. Read-only und engere Auftragsgrenzen unverändert weitergeben. Die deduplizierte Vorfahren-Queue umfasst höchstens zehn Parents einschließlich des ersten; bei `candidate`, `not-ready` oder Blocker stoppen. Bereits geschlossene Parents nicht ändern; deren nächsten Parent nur prüfen, wenn der Scope und die Kind-Erfüllung weiterhin belegt sind. Keine neue Implementierung, kein ganzer Backlog-Scan. Parent-Ergebnisse und vorgemerkte fachliche Abschluss-IDs an den Retro-Aufrufer zurückgeben. Kind-Abschluss und Parent-Ergebnis getrennt berichten: ein blockierter Parent macht den belegten Kind-Merge samt erfüllter Kind-Akzeptanz nicht rückgängig und verhindert dessen `delivered` nach eigener Retro nicht; niemals den blockierten Parent als erledigt darstellen.
 
 Speichere bei Warten/Blockade den Wiederaufnahmepunkt gemäß Architektur. Fehlende Credentials, Rechte, externe Freigaben oder ein wiederholt identischer Fehler ohne neue Diagnose sind `blocked`, niemals ein grüner Abschluss. Vor Handback T3-Verknüpfungen mit `list_thread_pull_requests` prüfen und `unwatch_pull_request` ausführen. Ergebnis: PR-URL, geprüfte Head-SHA, Merge-SHA, Checks/Sonar/Review-Belege und Umwege.
 

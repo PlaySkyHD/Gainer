@@ -3,7 +3,7 @@ name: deliver-issues
 description: Liefere eine begrenzte Menge GitHub-Issues durch wiederholtes deliver-issue. Auch für agent-retro-Backlogs; neue Retro-Issues bleiben außerhalb der laufenden Auswahl.
 metadata:
   layer: "5"
-  direct_skills: ["deliver-issue", "read-issue", "refine-issue", "retro"]
+  direct_skills: ["complete-parent-issue", "deliver-issue", "read-issue", "refine-issue", "retro"]
   direct_scripts: []
 ---
 
@@ -12,6 +12,8 @@ metadata:
 Lies [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Unterstütze `--mode hybrid|agentic`, Standard hybrid. Vor jeder Implementierung vollständiges Refinement in beiden Modi verlangen; neue Fragen gemäß Modus behandeln.
 
 Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md) ausschließlich im Readiness-Modus. Fehlendes initiales Refinement ergibt in beiden Modi `blocked-needs-refinement`, ohne Klärungsschleife. Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
+
+Bei belegtem `already-done` vor Überspringen über [complete-parent-issue](../complete-parent-issue/SKILL.md) den nativen Parent prüfen. Dieselbe begrenzte Vorfahren-Queue wie pr-delivery verwenden, Ergebnisse und Abschluss-IDs deduplizieren. Kein noch offenes Kind allein wegen eines Statuslabels als erledigt behandeln.
 
 Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
 

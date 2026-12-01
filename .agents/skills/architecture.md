@@ -50,6 +50,8 @@ Vor Issue-Delivery gilt der gemeinsame [Design-/Readiness-Vertrag](refinement-re
 
 Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.
 
+complete-parent-issue (L2) prüft nach erledigten Kindern den gesamten Parent-Scope über die bestehenden L1-Adapter und schließt nur bei vollständiger Erfüllung. PR-Delivery und die bereits-erledigt-Wege der Delivery-Einstiege binden ihn ein. Geschlossene Kinder allein lösen keine automatische Schließung aus; Vorfahren werden begrenzt und einzeln geprüft, ohne zusätzliche GitHub Action oder neue Implementierung.
+
 code-review (L1) führt das unabhängige Claude-Review für Implementierungs- und PR-Workflows aus; gainer-review (L1) liefert ergänzende Projektregeln. Das Laden der Regeln allein ist keine unabhängige Review-Ausführung. Der aktuelle Reviewer/Head und die Abdeckung müssen nachgewiesen werden.
 
 Die tatsächlich bedingten Aufrufe für Graph-Navigation und Motion-Arbeit stehen in [specialist-routing.md](specialist-routing.md). Sie sind Teil von Refinement, Implementierung und PR-Abschluss; das Manifest allein bedeutet noch keinen ausgeführten Spezialaufruf. Pro Lauf die Auswahl mit Scope und Belegen ausweisen.

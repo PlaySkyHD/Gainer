@@ -46,6 +46,15 @@
       "calls": [],
       "scripts": []
     },
+    "complete-parent-issue": {
+      "layer": 2,
+      "calls": [
+        "link-issue-relations",
+        "read-issue",
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
     "council": {
       "layer": 1,
       "calls": [],
@@ -76,6 +85,7 @@
       "layer": 4,
       "calls": [
         "claim-issue",
+        "complete-parent-issue",
         "graphify",
         "implement-animation-plan",
         "implement-issue",
@@ -92,6 +102,7 @@
     "deliver-issues": {
       "layer": 5,
       "calls": [
+        "complete-parent-issue",
         "deliver-issue",
         "read-issue",
         "refine-issue",
@@ -102,6 +113,7 @@
     "deliver-retro-issues": {
       "layer": 5,
       "calls": [
+        "complete-parent-issue",
         "deliver-issue",
         "read-issue",
         "refine-issue",
@@ -280,6 +292,7 @@
       "layer": 3,
       "calls": [
         "code-review",
+        "complete-parent-issue",
         "create-pull-request",
         "gainer-review",
         "implement-issue",
@@ -373,6 +386,7 @@
         "babysit-pr",
         "code-review",
         "codebase-design",
+        "complete-parent-issue",
         "council",
         "create-idea",
         "create-issue",
