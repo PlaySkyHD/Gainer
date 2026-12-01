@@ -65,14 +65,60 @@ public sealed record EnergyCalculatorInput
 
 // The declaration order of the following properties is the JSON field order, the same as in the app.
 
-/// <summary>Traceable result of the energy calculator.</summary>
+/// <summary>
+/// Traceable result of the energy calculator. Blended with an observed total expenditure (<see cref="Observed"/>),
+/// <see cref="Results"/> are the blended results and <see cref="FormulaResults"/> the pure ones; without it
+/// <see cref="FormulaResults"/> and <see cref="Observed"/> are null and left out of the JSON.
+/// </summary>
 public sealed record EnergyDerivation
 {
     public required string AlgorithmVersion { get; init; }
     public required EnergyDerivationInputs Inputs { get; init; }
+
+    /// <summary>The pure formula results; null without blending, then they equal <see cref="Results"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnergyDerivationResults? FormulaResults { get; init; }
     public required EnergyDerivationResults Results { get; init; }
     public required IReadOnlyList<string> Warnings { get; init; }
     public required IReadOnlyList<string> Sources { get; init; }
+
+    /// <summary>The observed value that was blended in; null without blending.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnergyObservedBlend? Observed { get; init; }
+}
+
+/// <summary>
+/// An observed total expenditure (<c>tdee-observed-v1</c>) as input of the calculator: the window it comes from
+/// (calendar days as <c>yyyy-MM-dd</c>), the value in kcal and its weight in the blend (0 to 1).
+/// </summary>
+public sealed record EnergyObservedInput
+{
+    public const string ObservedAlgorithmVersion = "tdee-observed-v1";
+
+    public string AlgorithmVersion { get; init; } = ObservedAlgorithmVersion;
+    public required string WindowFrom { get; init; }
+    public required string WindowThrough { get; init; }
+    public required int CompleteDays { get; init; }
+    public required int WeighIns { get; init; }
+    public required double ObservedTdeeKcal { get; init; }
+    public required double ObservedWeight { get; init; }
+}
+
+/// <summary>
+/// What a derivation keeps of a blend: the observed input with its window and the pure and blended total expenditure
+/// of this calculation, unrounded.
+/// </summary>
+public sealed record EnergyObservedBlend
+{
+    public required string AlgorithmVersion { get; init; }
+    public required string WindowFrom { get; init; }
+    public required string WindowThrough { get; init; }
+    public required int CompleteDays { get; init; }
+    public required int WeighIns { get; init; }
+    public required double ObservedTdeeKcal { get; init; }
+    public required double ObservedWeight { get; init; }
+    public required double FormulaTdeeKcal { get; init; }
+    public required double BlendedTdeeKcal { get; init; }
 }
 
 /// <summary>The inputs that went into the calculation; unused ones are null or empty.</summary>

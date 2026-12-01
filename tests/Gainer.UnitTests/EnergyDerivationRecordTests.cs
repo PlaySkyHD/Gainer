@@ -90,6 +90,40 @@ public sealed class EnergyDerivationRecordTests
         Assert.IsNotNull(draft.Derivation);
     }
 
+    /// <summary>
+    /// The app builds the adjustments after the observed course alone; the server stores them unchanged with a target
+    /// version, so each expected derivation must fit its size limit.
+    /// </summary>
+    [TestMethod]
+    public void EveryObservedAdjustmentCaseFitsTheLimitOfATargetVersion()
+    {
+        using JsonDocument fixture = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", FileName)));
+        JsonElement[] cases = fixture.RootElement.GetProperty("observedAdjustmentCases").EnumerateArray().ToArray();
+
+        Assert.IsNotEmpty(cases);
+        foreach (JsonElement item in cases)
+        {
+            JsonElement derivation = item.GetProperty("expected");
+            Assert.IsLessThanOrEqualTo(
+                NutritionLimits.MaxTargetDerivationBytes,
+                Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(derivation)),
+                item.GetProperty("name").GetString());
+            // The write rule of a target version (compact JSON size as the app counts it) accepts it.
+            NutritionTargetVersionDraft draft = NutritionTargetVersionDraft.Create(
+                Guid.NewGuid(),
+                new DateOnly(2026, 12, 14),
+                new NutritionMacroTargets(3000m, 160m, 350m, 80m),
+                new NutritionTargetOptions(
+                    NutritionTargetOrigin.Calculated,
+                    EnergyCalculator.AlgorithmVersion,
+                    "Verlauf",
+                    BodyGoalId: Guid.NewGuid(),
+                    Derivation: derivation));
+            Assert.IsNotNull(draft.Derivation);
+        }
+    }
+
     [TestMethod]
     [DataRow(double.NaN)]
     [DataRow(double.PositiveInfinity)]
@@ -151,7 +185,8 @@ public sealed class EnergyDerivationRecordTests
     {
         JsonElement origins = item.GetProperty("inputOrigins");
         return new EnergyDerivationRecordRequest(
-            EnergyCalculator.Calculate(EnergyCalculatorTests.ToInput(item.GetProperty("energyInput"))),
+            EnergyCalculator.Calculate(
+                EnergyCalculatorTests.ToInput(item.GetProperty("energyInput")), EnergyCalculatorTests.ToObserved(item)),
             item.GetProperty("bodyGoal").Deserialize<EnergyBodyGoalSnapshot>(EnergyCalculator.JsonOptions)!,
             new EnergyInputOrigins(
                 Origin(origins, "weightKg")!.Value,

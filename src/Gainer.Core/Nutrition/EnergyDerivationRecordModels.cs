@@ -101,11 +101,12 @@ public sealed record EnergyDerivationRecord
     public required string AlgorithmVersion { get; init; }
     public required EnergyDerivationInputs Inputs { get; init; }
 
-    /// <summary>The pure calculator results; user changes never touch them.</summary>
+    /// <summary>The pure formula results; neither blending nor user changes touch them.</summary>
     public required EnergyDerivationResults FormulaResults { get; init; }
 
     /// <summary>
-    /// The fields of <see cref="FormulaResults"/> with the adopted kcal and grams. <c>proteinG</c> and <c>fatG</c>
+    /// The fields of the calculator results (blended ones with <see cref="Observed"/>, otherwise those of
+    /// <see cref="FormulaResults"/>) with the adopted kcal and grams. <c>proteinG</c> and <c>fatG</c>
     /// belong to the main target; <c>restDayProteinG</c> and <c>restDayFatG</c> follow at the end and are null without
     /// a rest day. <c>formulaTdeeKcal</c> stays the formula value.
     /// </summary>
@@ -113,8 +114,12 @@ public sealed record EnergyDerivationRecord
     public required IReadOnlyList<string> Warnings { get; init; }
     public required IReadOnlyList<string> Sources { get; init; }
 
-    /// <summary>Weekly weight change the calculated adjustment aims at; signed, 0 to maintain.</summary>
+    /// <summary>Weekly weight change the calculated (blended) adjustment aims at; signed, 0 to maintain.</summary>
     public required double RateTargetKgPerWeek { get; init; }
+
+    /// <summary>The observed total expenditure the results were blended with; left out without blending.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnergyObservedBlend? Observed { get; init; }
     public required EnergyInputOrigins InputOrigins { get; init; }
     public required EnergyBodyGoalSnapshot BodyGoal { get; init; }
 

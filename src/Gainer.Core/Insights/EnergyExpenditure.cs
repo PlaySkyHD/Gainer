@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Core.Nutrition;
 
@@ -122,6 +123,9 @@ public static class EnergyExpenditure
     /// <summary>Complete days beyond the minimum until the observed value reaches its full weight.</summary>
     public const int BlendRampDays = 14;
 
+    /// <summary>The weight of the observed value once the ramp is complete.</summary>
+    public const double MaxObservedWeight = 0.8;
+
     public static DateOnly WindowStart(DateOnly through) => through.AddDays(1 - WindowDays);
 
     public static EnergyExpenditureResult Calculate(EnergyExpenditureInput current, EnergyExpenditureInput previousWeek) =>
@@ -170,10 +174,44 @@ public static class EnergyExpenditure
             reasons);
     }
 
+    /// <summary>
+    /// The weight of the observed value by the number of complete days, as <see cref="Blend"/> uses it with a formula
+    /// value, in double like the app's <c>ObservedExpenditures.weightFor</c>. The calculator blends with it when the
+    /// estimate had no formula value (weight 1), because the calculator has its own formula.
+    /// </summary>
+    public static double ObservedWeightFor(int completeDays) =>
+        Math.Clamp((completeDays - MinCompleteDays) / (double)BlendRampDays, 0.0, 1.0) * MaxObservedWeight;
+
+    /// <summary>
+    /// What the calculator blends with a window, as the app does (<c>ObservedExpenditures.blendInput</c>): null without
+    /// an observed value or with another algorithm version. Without a formula value of the server (weight 1) the weight
+    /// follows <see cref="ObservedWeightFor"/>, because the calculator has its own formula.
+    /// </summary>
+    public static EnergyObservedInput? BlendInput(EnergyExpenditureFigures window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (window.ObservedTdeeKcal is not { } observed || window.AlgorithmVersion != AlgorithmVersion) return null;
+        double? weight = window.FormulaTdeeKcal is null ? ObservedWeightFor(window.CompleteDays) : (double?)window.ObservedWeight;
+        return weight is { } used
+            ? new EnergyObservedInput
+            {
+                AlgorithmVersion = window.AlgorithmVersion,
+                WindowFrom = Iso(window.WindowFrom),
+                WindowThrough = Iso(window.WindowThrough),
+                CompleteDays = window.CompleteDays,
+                WeighIns = window.WeighIns,
+                ObservedTdeeKcal = observed,
+                ObservedWeight = used,
+            }
+            : null;
+    }
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     /// <summary>Without an observed value nothing is blended; without a formula value the observed one applies.</summary>
     private static (decimal? Weight, decimal? Blended) Blend(decimal? observed, decimal? formula, int completeDays)
     {
-        const decimal maxObservedWeight = 0.8m;
+        const decimal maxObservedWeight = (decimal)MaxObservedWeight;
         if (observed is not { } value) return (null, null);
         if (formula is not { } basis) return (1m, value);
         decimal ramp = Math.Clamp((decimal)(completeDays - MinCompleteDays) / BlendRampDays, 0m, 1m);

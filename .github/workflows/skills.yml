@@ -11,6 +11,7 @@ on:
       - scripts/github_api.py
       - tests/skills/**
       - .github/workflows/skills.yml
+      - .github/workflows/issue-linkage.yml
   pull_request:
     branches: [main]
     paths:
@@ -21,6 +22,7 @@ on:
       - scripts/github_api.py
       - tests/skills/**
       - .github/workflows/skills.yml
+      - .github/workflows/issue-linkage.yml
 
 permissions:
   contents: read

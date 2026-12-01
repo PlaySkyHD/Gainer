@@ -8,6 +8,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/rate_miss_hint.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
@@ -473,11 +474,18 @@ class _NutritionScreenState extends State<NutritionScreen> {
       // Der Hinweis gehört zum heutigen Ziel und steht unter der Karte, nicht
       // in ihr: Die Karte gibt als Ganzes beim Drücken nach.
       if (hint != null && calculator != null && showsToday)
-        _RecalculationHintSection(
-          hint: hint,
-          onOpen: () => _recalculateFromHint(calculator, hint),
-          onDismiss: _dismissRecalculationHint,
-        ),
+        if (hint.rateMiss case final miss?)
+          _RateMissHintSection(
+            hint: miss,
+            onApply: _applyRateMissHint,
+            onDismiss: _dismissRecalculationHint,
+          )
+        else
+          _RecalculationHintSection(
+            hint: hint,
+            onOpen: () => _recalculateFromHint(calculator, hint),
+            onDismiss: _dismissRecalculationHint,
+          ),
       if (vm.preferences.waterEnabled) _waterCard(context, vm),
       if (snapshot.suggestedTemplate case final template?)
         _templateSuggestion(vm, template),
@@ -744,6 +752,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
       recalculation: hint,
     );
     if (adopted && mounted) _reload();
+  }
+
+  Future<void> _applyRateMissHint() async {
+    final delta = await widget.viewModel.applyRateMissHint();
+    if (delta == null || !mounted) return;
+    unawaited(
+      showGainerConfirmation(
+        context,
+        'Ziel um ${EnergyDerivationRecord.signedKcal(delta)} kcal angepasst.',
+      ),
+    );
   }
 
   Future<void> _dismissRecalculationHint() async {
@@ -3972,6 +3991,52 @@ class _RecalculationHintSection extends StatelessWidget {
           leadingIcon: CupertinoIcons.arrow_2_circlepath,
           showChevron: true,
           onTap: onOpen,
+        ),
+        GainerListRow(
+          key: const ValueKey('nutrition-recalculation-dismiss'),
+          title: 'Ausblenden',
+          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
+          leadingIcon: CupertinoIcons.eye_slash,
+          onTap: onDismiss,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Hinweis „Rate verfehlt“ unter der Ziel-Karte: Grund und Frage, darunter
+/// „Anpassen“ (neue Zielphase ab heute) und „Ausblenden“. Eigene Zeilen statt
+/// Knöpfen in einer Zeile, damit bei großer Schrift nichts gequetscht wird.
+class _RateMissHintSection extends StatelessWidget {
+  const _RateMissHintSection({
+    required this.hint,
+    required this.onApply,
+    required this.onDismiss,
+  });
+
+  final RateMissHint hint;
+  final VoidCallback onApply;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: GainerSpacing.s),
+    child: GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('nutrition-rate-miss-hint'),
+          title: RateMissHints.question(hint),
+          subtitle: RateMissHints.reason(hint),
+          leadingIcon: CupertinoIcons.graph_square,
+        ),
+        GainerListRow(
+          key: const ValueKey('nutrition-rate-miss-apply'),
+          title: 'Anpassen',
+          subtitle:
+              'Ab heute '
+              '${EnergyDerivationRecord.signedKcal(hint.deltaKcal)} kcal je Tag',
+          leadingIcon: CupertinoIcons.checkmark_circle,
+          onTap: onApply,
         ),
         GainerListRow(
           key: const ValueKey('nutrition-recalculation-dismiss'),
