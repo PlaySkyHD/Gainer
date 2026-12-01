@@ -394,7 +394,7 @@ class _Summary {
               target: goal,
               complete: complete,
             ),
-          ].join(' ');
+          ].join(', ');
     final left = formatGermanNumber(remaining.abs(), maxDecimals: 0);
     return [
       'Ernährung: ${calendarKcal(eaten, null)} gegessen',

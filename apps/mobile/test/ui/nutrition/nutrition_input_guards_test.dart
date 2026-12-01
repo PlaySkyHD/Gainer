@@ -434,7 +434,9 @@ void main() {
     Future<void> openRecent(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('kcal je 100 g'));
+      await tester.tap(
+        find.byKey(const ValueKey('nutrition-recent-Haferflocken')),
+      );
       await tester.pumpAndSettle();
     }
 

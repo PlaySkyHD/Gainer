@@ -1114,10 +1114,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    // Zuletzt verwendet steht auf der Startseite; mit Stückgewicht beginnt
-    // der Mengenschritt bei 1 Stück.
+    // Zuletzt verwendet steht auf der Startseite mit der gewohnten Menge;
+    // war sie in Stück, beginnt der Mengenschritt in Stück.
     expect(find.text('Zuletzt verwendet'), findsOneWidget);
-    expect(find.textContaining('1 Stück = 50 g'), findsOneWidget);
+    expect(find.text('1 Stück · 78 kcal'), findsOneWidget);
     // Der Eintrag steht auch im Tagebuch unter dem Sheet.
     await tester.tap(find.text('Ei, Größe M').last);
     await tester.pumpAndSettle();
@@ -1282,7 +1282,12 @@ void main() {
       await resume(tester);
 
       expect(harness.viewModel.localDate, '2026-10-13');
-      expect(find.text('Joghurt'), findsNothing);
+      expect(
+        find.byKey(ValueKey('nutrition-entry-${harness.entryIds.single}')),
+        findsNothing,
+      );
+      // Gestern taucht nur noch als Vorschlag „Wie gestern“ auf.
+      expect(find.text('Wie gestern'), findsOneWidget);
       expect(find.text('Heute'), findsOneWidget);
     });
 

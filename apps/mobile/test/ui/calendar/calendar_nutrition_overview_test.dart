@@ -45,6 +45,9 @@ const _underTarget = CalendarNutrition(
   saltGrams: 3.44,
   fiberGrams: 18,
   target: _target,
+  proteinComplete: true,
+  carbohydrateComplete: true,
+  fatComplete: true,
 );
 
 /// Einzelne Karte auf Seitenhintergrund, wie in der Tagesansicht eingerückt.
@@ -138,7 +141,8 @@ void main() {
     expect(
       _label(tester),
       'Ernährung: 0 kcal gegessen, 2.724 kcal übrig, Ziel 2.724 kcal, '
-      'Protein 0 von 180 g, Kohlenhydrate 0 von 332 g, Fett 0 von 80 g, '
+      'Protein 0 von 180 g, noch 180 g, Kohlenhydrate 0 von 332 g, '
+      'noch 332 g, Fett 0 von 80 g, noch 80 g, '
       'Ballaststoffe 0 von 30 g, Salz 0 von 6 g',
     );
   });
@@ -160,12 +164,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Verbrannt'), findsNothing);
+    // Rest aus ganzen Gramm, passend zu „82 / 180 g“.
+    expect(find.text('noch 98 g'), findsOneWidget);
+    expect(find.text('noch 212 g'), findsOneWidget);
+    expect(find.text('noch 38 g'), findsOneWidget);
     expect(
       _label(tester),
       'Ernährung: 1.240 kcal gegessen, 1.484 kcal übrig, Ziel 2.724 kcal, '
-      'Protein 82 von 180 g, Kohlenhydrate 120 von 332 g, Fett 42 von 80 g, '
+      'Protein 82 von 180 g, noch 98 g, Kohlenhydrate 120 von 332 g, '
+      'noch 212 g, Fett 42 von 80 g, noch 38 g, '
       'Ballaststoffe 18 von 30 g, Salz 3,4 von 6 g',
     );
+  });
+
+  testWidgets('a macro over target says how much, a macro with a missing '
+      'value says no remainder', (tester) async {
+    await _pumpCard(
+      tester,
+      const CalendarNutrition(
+        kilocalories: 1900,
+        proteinGrams: 105,
+        carbohydrateGrams: 120,
+        fatGrams: 95,
+        target: _target,
+        // Ein Eintrag ohne Protein: 105 g sind nur eine Teilsumme.
+        proteinComplete: false,
+        carbohydrateComplete: true,
+        fatComplete: true,
+      ),
+    );
+
+    expect(find.text('105 / 180 g'), findsOneWidget);
+    expect(find.textContaining('noch 75'), findsNothing);
+    expect(find.text('15 g über Ziel'), findsOneWidget);
+    expect(find.text('noch 212 g'), findsOneWidget);
   });
 
   testWidgets('over target shows the excess as „zu viel“ in warning colour', (

@@ -4095,6 +4095,9 @@ String _previousTitle(String fromDate, String today) {
   return 'Wie am $weekday';
 }
 
+/// Mindestbreite der Zeile „Wie gestern“ für die Pille neben dem Text.
+const _copyRowInlineWidth = 300.0;
+
 /// Vorschlag in einer leeren Mahlzeit: dieselben Lebensmittel wie an einem
 /// Vortag mit ihren Kalorien. Nur die Pille „Übernehmen“ trägt ein; die Zeile
 /// selbst reagiert nicht, damit Scrollen oder ein Streiftipp nichts einträgt.
@@ -4117,7 +4120,7 @@ class _CopyMealRow extends StatelessWidget {
     final names = entries.map((entry) => entry.productName).join(', ');
     final kcal =
         '${_fmtKcal(entries.fold<double>(0, (sum, e) => sum + e.totals.kilocalories))} kcal';
-    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     final subtitleStyle = GainerTypography.label.copyWith(
       color: colors.secondaryText,
     );
@@ -4130,19 +4133,40 @@ class _CopyMealRow extends StatelessWidget {
             title,
             style: GainerTypography.body.copyWith(color: colors.primaryText),
           ),
-          // Nur die Namen kürzen, die Kalorien bleiben immer lesbar.
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  names,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: subtitleStyle,
-                ),
-              ),
-              Text(' · $kcal', style: subtitleStyle),
-            ],
+          // Nur die Namen kürzen, die Kalorien bleiben immer lesbar; ist
+          // daneben kein Platz, stehen sie in eigener Zeile.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final namesText = Text(
+                names,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: subtitleStyle,
+              );
+              final painter = TextPainter(
+                text: TextSpan(text: ' · $kcal', style: subtitleStyle),
+                textScaler: MediaQuery.textScalerOf(context),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              final kcalWidth = painter.width;
+              painter.dispose();
+              if (kcalWidth > constraints.maxWidth * 0.6) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    namesText,
+                    Text(kcal, style: subtitleStyle),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Flexible(child: namesText),
+                  Text(' · $kcal', style: subtitleStyle),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -4151,6 +4175,7 @@ class _CopyMealRow extends StatelessWidget {
       key: const ValueKey('nutrition-copy-meal'),
       label: _applyLabel,
       variant: GainerPillVariant.tonal,
+      compact: true,
       onPressed: onCopy == null ? null : () => onCopy!(title),
     );
     final icon = Icon(
@@ -4168,25 +4193,30 @@ class _CopyMealRow extends StatelessWidget {
             horizontal: GainerSpacing.m,
             vertical: 11,
           ),
-          child: stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    texts,
-                    const SizedBox(height: GainerSpacing.xs),
-                    pill,
-                  ],
-                )
-              : Row(
-                  children: [
-                    ExcludeSemantics(child: icon),
-                    const SizedBox(width: GainerSpacing.s),
-                    Expanded(child: texts),
-                    const SizedBox(width: GainerSpacing.xs),
-                    pill,
-                  ],
-                ),
+          // Bei großer Schrift oder schmaler Karte steht die Pille unter dem
+          // Text, damit Namen und Kalorien Platz behalten.
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                largeText || constraints.maxWidth < _copyRowInlineWidth
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      texts,
+                      const SizedBox(height: GainerSpacing.xs),
+                      pill,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      ExcludeSemantics(child: icon),
+                      const SizedBox(width: GainerSpacing.s),
+                      Expanded(child: texts),
+                      const SizedBox(width: GainerSpacing.xs),
+                      pill,
+                    ],
+                  ),
+          ),
         ),
       ),
     );
