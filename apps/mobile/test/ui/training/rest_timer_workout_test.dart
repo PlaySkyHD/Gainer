@@ -153,7 +153,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(RestTimerSheet),
-        matching: _labelled('Timer schließen'),
+        matching: _labelled('Minimieren'),
       ),
     );
     await settle(tester);
@@ -161,6 +161,41 @@ void main() {
     expect(find.byType(RestTimerSheet), findsNothing);
     expect(_hasFocus(tester, 0), isTrue);
     expect(_text(tester, 0), '82,5');
+    // Minimieren lässt die Pause laufen.
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    await active.restTimer!.close();
+    await settle(tester);
+  });
+
+  testWidgets('„+15 s“ in der Leiste verlängert und behält Fokus und Eingabe', (
+    tester,
+  ) async {
+    final id = await seedActive(
+      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+    );
+    await pumpWorkout(tester, id);
+    final timer = await startTimer(90);
+    await settle(tester);
+
+    _showKeyboard(tester);
+    await tester.tap(_field(0));
+    await settle(tester);
+    await tester.enterText(_field(0), '82,5');
+    await settle(tester);
+    // Leiste über der Zahlentastatur, Zahlenleiste darunter.
+    expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
+
+    await tester.tap(_labelled('15 Sekunden mehr'));
+    await settle(tester);
+
+    expect(timer.remainingSeconds, 105);
+    expect(timer.phase, RestTimerPhase.running);
+    expect(find.byType(RestTimerSheet), findsNothing);
+    expect(_hasFocus(tester, 0), isTrue);
+    expect(_text(tester, 0), '82,5');
+    expect(tester.takeException(), isNull);
+    await timer.close();
+    await settle(tester);
   });
 
   testWidgets('Timer ohne sichtbare Tastatur: nach Schließen kein Fokus', (
@@ -182,13 +217,15 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(RestTimerSheet),
-        matching: _labelled('Timer schließen'),
+        matching: _labelled('Minimieren'),
       ),
     );
     await settle(tester);
 
     expect(find.byType(RestTimerSheet), findsNothing);
     expect(_hasFocus(tester, 0), isFalse);
+    await active.restTimer!.close();
+    await settle(tester);
   });
 
   /// Sperren und über die Live Activity zurückkehren. iOS blendet die Tastatur

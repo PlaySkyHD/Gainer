@@ -35,6 +35,11 @@ class ActiveWorkoutController extends ChangeNotifier {
   Workout? _active;
   RestTimerController? _restTimer;
 
+  /// Letzte Scrollposition des Trainingsscreens je Training, nur im Speicher.
+  /// Minimieren verwirft den Screen; beim Wiederöffnen steht die Liste dann
+  /// wieder dort, wo sie war.
+  final Map<String, double> _scrollOffsets = {};
+
   /// Abmelden oder Kontowechsel kann den Controller während eines `await`
   /// entsorgen; [notifyListeners] ignoriert danach jede Meldung.
   bool _disposed = false;
@@ -50,6 +55,16 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Fehler des letzten Ladevorgangs; null, wenn er geklappt hat.
   Object? lastLoadError;
 
+  /// Gemerkte Scrollposition des Trainingsscreens; null ohne Wert.
+  double? scrollOffsetFor(String workoutId) => _scrollOffsets[workoutId];
+
+  /// Merkt die Scrollposition, solange das Training aktiv ist. Ein beendetes
+  /// oder gelöschtes Training merkt sich nichts.
+  void rememberScrollOffset(String workoutId, double offset) {
+    if (_active?.workoutId != workoutId) return;
+    _scrollOffsets[workoutId] = offset;
+  }
+
   /// Liest den Stand aus dem lokalen Speicher. Wird nach jeder Änderung
   /// eines Trainings und nach Synchronisation aufgerufen.
   /// Schlägt das Lesen fehl, bleibt der letzte bekannte Stand erhalten. Der
@@ -60,6 +75,8 @@ class ActiveWorkoutController extends ChangeNotifier {
       lastLoadError = null;
       if (_disposed || _sameAs(workout)) return;
       _active = workout;
+      // Endet, verschwindet oder wechselt das Training, verfällt die Position.
+      _scrollOffsets.removeWhere((id, _) => id != workout?.workoutId);
       _syncRestTimer();
       notifyListeners();
     } catch (error, stackTrace) {

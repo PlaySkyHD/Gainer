@@ -19,6 +19,11 @@ enum WorkoutFinishOutcome { finished, failed }
 
 const _maxTitleLength = 160;
 
+/// So lange nach dem Erfassen öffnet ein Tipp auf den Haken den Satz nicht
+/// wieder. Ein Doppeltipp mit verschwitzten Fingern soll nicht erfassen und
+/// sofort wieder öffnen.
+const reopenSetGuard = Duration(milliseconds: 500);
+
 /// Zustand eines Trainings im Trainingsscreen. Jede Änderung wird sofort
 /// lokal angezeigt und über [TrainingLogRepository.saveWorkout] gespeichert.
 /// Schlägt das Speichern fehl, bleibt die Änderung in der Ansicht erhalten und
@@ -54,6 +59,10 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Wird gerufen, sobald ein Satz durch eine Eingabe vollständig wird. Die
   /// Ansicht gibt darüber Haptik und VoiceOver-Ansage.
   void Function(String blockId, String setId)? onSetRecorded;
+
+  /// Zeitpunkt, zu dem ein Satz zuletzt vollständig wurde, je Satz-ID. Nur im
+  /// Speicher, für [wasJustRecorded].
+  final Map<String, DateTime> _recordedAt = {};
 
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
@@ -392,8 +401,9 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Ersetzt die Übung eines Blocks. Satzwerte und Blocknotiz bleiben; Vorwerte
-  /// beziehen sich danach auf die neue Übung.
-  Future<void> replaceExercise(String blockId, CatalogExercise exercise) =>
+  /// beziehen sich danach auf die neue Übung. Liefert true, wenn der Tausch
+  /// gespeichert ist.
+  Future<bool> replaceExercise(String blockId, CatalogExercise exercise) =>
       _editBlock(
         blockId,
         (block) => block.copyWith(
@@ -485,6 +495,22 @@ class WorkoutViewModel extends ChangeNotifier {
         repetitions: () => set.repetitions ?? previous.repetitions,
       ),
     );
+  }
+
+  /// Leert Gewicht und Wiederholungen des Satzes, etwa um einen versehentlich
+  /// erfassten Satz wieder zu öffnen. Alles andere bleibt. Liefert true, wenn
+  /// das Leeren gespeichert ist.
+  Future<bool> clearSetValues(String blockId, String setId) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWith(weightKg: () => null, repetitions: () => null),
+  );
+
+  /// Ob der Satz vor weniger als [reopenSetGuard] vollständig wurde.
+  bool wasJustRecorded(String setId) {
+    final recordedAt = _recordedAt[setId];
+    return recordedAt != null &&
+        repository.nowUtc().difference(recordedAt) < reopenSetGuard;
   }
 
   /// Neuer leerer Satz am Ende. Er übernimmt den Typ des letzten Satzes.
@@ -580,6 +606,7 @@ class WorkoutViewModel extends ChangeNotifier {
       ),
     );
     if (!wasRecorded && isSetRecorded(updated, block.exerciseTypeSnapshot)) {
+      _recordedAt[setId] = repository.nowUtc();
       onSetRecorded?.call(blockId, setId);
       // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
       // ein Satz vollständig ist; Teileingaben tun das nicht.
@@ -621,9 +648,36 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Anzahl der Sätze mit fehlenden Pflichtwerten. Die Ansicht fragt nur bei
   /// Werten größer null nach, bevor sie beendet.
-  int get missingValueCount {
+  int get missingValueCount => missingValues.count;
+
+  /// Sätze mit fehlenden Pflichtwerten, je Übung in Trainingsreihenfolge.
+  /// Anzahl und Übungen stammen aus demselben Stand, damit der Fehlwerte-Dialog
+  /// sich nicht widerspricht.
+  MissingValueSummary get missingValues {
     final current = _workout;
-    return current == null ? 0 : missingValueSets(current).length;
+    if (current == null) return const MissingValueSummary(count: 0, blocks: []);
+    final missing = missingValueSets(current);
+    final byBlock = <int, List<int>>{};
+    for (final entry in missing) {
+      byBlock.putIfAbsent(entry.blockIndex, () => []).add(entry.setIndex);
+    }
+    return MissingValueSummary(
+      count: missing.length,
+      blocks: [
+        for (final MapEntry(key: blockIndex, value: setIndexes)
+            in byBlock.entries)
+          _missingBlock(current.exercises[blockIndex], setIndexes),
+      ],
+    );
+  }
+
+  MissingValueBlock _missingBlock(WorkoutBlock block, List<int> setIndexes) {
+    final labels = setLabels(block.sets);
+    return MissingValueBlock(
+      exerciseName: block.exerciseNameSnapshot,
+      setLabels: [for (final index in setIndexes) labels[index]],
+      setCount: block.sets.length,
+    );
   }
 
   /// Beendet das Training. Mit [applyPreviousValues] füllen Vorwerte die leeren
@@ -721,4 +775,29 @@ class WorkoutViewModel extends ChangeNotifier {
     _preferences.weightUnit.removeListener(_onWeightUnit);
     super.dispose();
   }
+}
+
+/// Fehlende Werte beim Beenden: Zahl der Sätze und die betroffenen Übungen.
+class MissingValueSummary {
+  const MissingValueSummary({required this.count, required this.blocks});
+
+  final int count;
+  final List<MissingValueBlock> blocks;
+}
+
+/// Eine Übung mit unvollständigen Sätzen und deren Satzlabels („W“, „1“, „D“).
+class MissingValueBlock {
+  const MissingValueBlock({
+    required this.exerciseName,
+    required this.setLabels,
+    required this.setCount,
+  });
+
+  final String exerciseName;
+  final List<String> setLabels;
+
+  /// Alle Sätze der Übung, auch vollständige.
+  final int setCount;
+
+  bool get allMissing => setLabels.length == setCount;
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import 'scenarios_training_u.dart';
 import 'screenshot_harness.dart';
 
 /// Startet das Training aus dem Plan über die Heute-Karte der Übersicht.
@@ -10,6 +11,9 @@ Future<void> _startPlanWorkout(ScreenshotDriver d) async {
 
 /// Zusätzliche Zustände der Redesign-Runde 2 im Bereich Training.
 final trainingR2Scenarios = <ScreenshotScenario>[
+  // Usability-Runde Gym, eigene Datei; hier eingehängt, damit die Liste in
+  // screenshot_scenarios.dart unverändert bleibt.
+  ...trainingUsabilityScenarios,
   ScreenshotScenario(
     'training-active-rest',
     'Laufendes Training mit laufender Pause',

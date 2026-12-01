@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/warmup.dart';
@@ -255,7 +257,15 @@ class WorkoutBlockCard extends StatelessWidget {
               block.sets[index],
               index < previous.length ? previous[index] : null,
             )
-            ? () => _applyPrevious(context, index, labels[index])
+            ? () => _applyPrevious(context, block.sets[index].setId)
+            : null,
+        onReopen:
+            _canReopen(
+              block.sets[index],
+              index < previous.length ? previous[index] : null,
+              block.exerciseTypeSnapshot,
+            )
+            ? () => _reopen(context, block.sets[index].setId)
             : null,
         onNotesTap: () => _editSetNotes(context, block.sets[index]),
         menuSections: _setMenu(context, index, labels[index]),
@@ -272,37 +282,95 @@ class WorkoutBlockCard extends StatelessWidget {
         (set.repetitions == null && previous.repetitions != null);
   }
 
+  /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau die
+  /// Vorwerte drinstehen, verglichen auf den gespeicherten kg-Werten, und
+  /// weder RIR noch Notiz gesetzt sind. Eigene Werte bleiben so geschützt.
+  static bool _canReopen(
+    LoggedSet set,
+    LoggedSet? previous,
+    ExerciseKind kind,
+  ) {
+    if (previous == null || !isSetRecorded(set, kind)) return false;
+    return set.weightKg == previous.weightKg &&
+        set.repetitions == previous.repetitions &&
+        set.rir == null &&
+        (set.notes?.trim().isEmpty ?? true);
+  }
+
+  /// Hat ein Feld des Satzes den Fokus, wird es zuerst verlassen, damit sein
+  /// Text gespeichert ist; sonst schriebe es beim späteren Verlassen seinen
+  /// alten Stand über die Änderung. Die Tastatur bleibt danach zu. Liefert
+  /// den aktuellen Satz mit seinem Vorwert oder null, wenn es ihn nicht mehr
+  /// gibt.
+  Future<({LoggedSet set, LoggedSet? previous, String label})?> _settledSet(
+    String setId,
+  ) async {
+    if (fieldFocus.hasFocusIn(setId)) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    // [block] ist ein Stand von vor dem Verlassen; gelesen wird der aktuelle.
+    for (final current
+        in viewModel.workout?.exercises ?? const <WorkoutBlock>[]) {
+      if (current.workoutExerciseId != block.workoutExerciseId) continue;
+      final index = current.sets.indexWhere((set) => set.setId == setId);
+      if (index < 0) return null;
+      final previous =
+          viewModel.previousValues[current.workoutExerciseId] ?? const [];
+      return (
+        set: current.sets[index],
+        previous: index < previous.length ? previous[index] : null,
+        label: setLabels(current.sets)[index],
+      );
+    }
+    return null;
+  }
+
   /// Bestätigt die Übernahme nur, wenn sie gespeichert ist. Macht sie den
   /// Satz vollständig, genügt die Ansage „Satz … erfasst“ des Screens.
-  Future<void> _applyPrevious(
-    BuildContext context,
-    int index,
-    String label,
-  ) async {
-    final set = block.sets[index];
+  Future<void> _applyPrevious(BuildContext context, String setId) async {
+    final settled = await _settledSet(setId);
+    if (settled == null || !_canApplyPrevious(settled.set, settled.previous)) {
+      return;
+    }
     final type = block.exerciseTypeSnapshot;
-    final wasRecorded = isSetRecorded(set, type);
+    final wasRecorded = isSetRecorded(settled.set, type);
     final applied = await viewModel.applyPreviousValues(
       block.workoutExerciseId,
-      set.setId,
+      setId,
     );
     if (!applied || !context.mounted) return;
-    if (!wasRecorded && _isRecordedNow(set.setId, type)) return;
+    final now = await _settledSet(setId);
+    if (!context.mounted) return;
+    if (!wasRecorded && now != null && isSetRecorded(now.set, type)) return;
     await showGainerConfirmation(
       context,
-      'Vorwert für Satz $label übernommen',
+      'Vorwert für Satz ${settled.label} übernommen',
       showHud: false,
     );
   }
 
-  bool _isRecordedNow(String setId, ExerciseKind type) {
-    for (final current in viewModel.workout?.exercises ?? const []) {
-      if (current.workoutExerciseId != block.workoutExerciseId) continue;
-      for (final set in current.sets) {
-        if (set.setId == setId) return isSetRecorded(set, type);
-      }
+  /// Öffnet einen versehentlich erfassten Satz wieder; die Vorwerte stehen
+  /// danach wieder blass in den Feldern. Direkt nach dem Erfassen zählt der
+  /// Tipp nicht, damit ein Doppeltipp den Satz nicht gleich wieder öffnet.
+  Future<void> _reopen(BuildContext context, String setId) async {
+    if (viewModel.wasJustRecorded(setId)) return;
+    final settled = await _settledSet(setId);
+    if (settled == null ||
+        !_canReopen(
+          settled.set,
+          settled.previous,
+          block.exerciseTypeSnapshot,
+        )) {
+      return;
     }
-    return false;
+    final cleared = await viewModel.clearSetValues(
+      block.workoutExerciseId,
+      setId,
+    );
+    if (!cleared || !context.mounted) return;
+    unawaited(GainerHaptics.selection());
+    await gainerAnnounce(context, 'Satz ${settled.label} wieder offen');
   }
 
   Future<void> _showWarmupMenu(BuildContext context) async {
@@ -481,19 +549,26 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 
-  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz.
+  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz. Die
+  /// Auswahl bietet die Übung selbst nicht an und zeigt passende Alternativen
+  /// zuerst. Erfasste Werte bleiben.
   Future<void> _replaceExercise(BuildContext context) async {
     final result = await showExercisePicker(
       context,
       repository: viewModel.repository,
       allowSuperset: false,
       title: 'Übung ersetzen',
+      excludedExerciseId: block.sourceExerciseId,
+      replacingExerciseId: block.sourceExerciseId,
     );
     if (result == null || result.exercises.isEmpty || !context.mounted) return;
-    await viewModel.replaceExercise(
+    final exercise = result.exercises.first;
+    final replaced = await viewModel.replaceExercise(
       block.workoutExerciseId,
-      result.exercises.first,
+      exercise,
     );
+    if (!replaced || !context.mounted) return;
+    await showGainerConfirmation(context, 'Ersetzt durch ${exercise.name}');
   }
 
   Future<void> _confirmDelete(BuildContext context) async {

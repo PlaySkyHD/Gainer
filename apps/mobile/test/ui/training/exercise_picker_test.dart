@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscle_regions.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -25,6 +26,7 @@ void main() {
     WidgetTester tester, {
     bool allowSuperset = true,
     String? excludedExerciseId,
+    String? replacingExerciseId,
     double textScale = 1,
   }) async {
     usePhoneSize(tester);
@@ -41,6 +43,7 @@ void main() {
                   repository: harness.repository,
                   allowSuperset: allowSuperset,
                   excludedExerciseId: excludedExerciseId,
+                  replacingExerciseId: replacingExerciseId,
                 );
                 results.add(result);
               },
@@ -418,4 +421,211 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('Ersetzen schlägt Alternativen vor', () {
+    Future<CatalogExercise> create(
+      String name, {
+      List<Muscle> primary = const [],
+      List<Muscle> secondary = const [],
+      String? equipment,
+    }) => harness.repository.createCustomExercise(
+      CatalogExercise(
+        id: harness.repository.newId(),
+        name: name,
+        exerciseType: ExerciseKind.strength,
+        primaryMuscles: primary,
+        secondaryMuscles: secondary,
+        equipment: equipment,
+        isBase: false,
+      ),
+    );
+
+    Future<void> logged(List<CatalogExercise> exercises) => harness.seedWorkout(
+      title: 'Push',
+      start: DateTime.utc(2026, 10, 15, 18),
+      end: DateTime.utc(2026, 10, 15, 19),
+      blocks: [
+        for (final exercise in exercises)
+          WorkoutBlock(
+            workoutExerciseId: harness.repository.newId(),
+            sourceExerciseId: exercise.id,
+            exerciseNameSnapshot: exercise.name,
+            exerciseTypeSnapshot: ExerciseKind.strength,
+            sets: [
+              LoggedSet(
+                setId: harness.repository.newId(),
+                weightKg: 60,
+                repetitions: 8,
+              ),
+            ],
+          ),
+      ],
+    );
+
+    /// Bankdrücken mit Trainingshistorie: Kurzhantel-Bankdrücken und
+    /// Schrägbankdrücken trainiert, Butterfly nie.
+    Future<CatalogExercise> seedBench(
+      WidgetTester tester, {
+      bool withHistory = true,
+    }) async {
+      final bench = (await tester.runAsync(() async {
+        final bench = await create(
+          'Bankdrücken',
+          primary: const [Muscle.chest],
+          secondary: const [Muscle.triceps, Muscle.frontDelts],
+          equipment: 'Langhantel',
+        );
+        final dumbbell = await create(
+          'Kurzhantel-Bankdrücken',
+          primary: const [Muscle.chest],
+          secondary: const [Muscle.triceps, Muscle.frontDelts],
+          equipment: 'Kurzhantel',
+        );
+        final incline = await create(
+          'Schrägbankdrücken',
+          primary: const [Muscle.chest, Muscle.frontDelts],
+          secondary: const [Muscle.triceps],
+          equipment: 'Langhantel',
+        );
+        await create(
+          'Butterfly',
+          primary: const [Muscle.chest],
+          equipment: 'Maschine',
+        );
+        final squat = await create(
+          'Kniebeuge',
+          primary: const [Muscle.quads],
+          equipment: 'Langhantel',
+        );
+        if (withHistory) await logged([bench, dumbbell, incline, squat]);
+        return bench;
+      }))!;
+      return bench;
+    }
+
+    Finder section(String title) => find.text(title);
+
+    testWidgets(
+      'zeigt trainierte Alternativen mit Gerät, ohne die Übung selbst',
+      (tester) async {
+        final bench = await seedBench(tester);
+        await pumpPicker(
+          tester,
+          allowSuperset: false,
+          excludedExerciseId: bench.id,
+          replacingExerciseId: bench.id,
+        );
+
+        expect(section('Alternativen'), findsOneWidget);
+        expect(
+          tester.getTopLeft(section('Alternativen')).dy,
+          lessThan(tester.getTopLeft(section('Zuletzt verwendet')).dy),
+        );
+        expect(pickerRow('Kurzhantel-Bankdrücken'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: pickerRow('Kurzhantel-Bankdrücken'),
+            matching: find.text('Kurzhantel'),
+          ),
+          findsOneWidget,
+        );
+        expect(pickerRow('Schrägbankdrücken'), findsOneWidget);
+        // Nie trainiert: keine Alternative, nur über die Regionen erreichbar.
+        expect(pickerRow('Butterfly'), findsNothing);
+        // Die ersetzte Übung steht nirgends, auch nicht unter „Zuletzt
+        // verwendet“; Alternativen stehen dort nicht doppelt.
+        expect(pickerRow('Bankdrücken'), findsNothing);
+        expect(pickerRow('Kniebeuge'), findsOneWidget);
+      },
+    );
+
+    testWidgets('fehlt beim Hinzufügen und beim Suchen', (tester) async {
+      final bench = await seedBench(tester);
+      await pumpPicker(tester);
+      expect(section('Alternativen'), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+
+      await pumpPicker(
+        tester,
+        excludedExerciseId: bench.id,
+        replacingExerciseId: bench.id,
+      );
+      await search(tester, 'bank');
+
+      expect(section('Alternativen'), findsNothing);
+      expect(pickerRow('Kurzhantel-Bankdrücken'), findsOneWidget);
+    });
+
+    testWidgets('fehlt ohne Trainingshistorie', (tester) async {
+      final bench = await seedBench(tester, withHistory: false);
+      await pumpPicker(
+        tester,
+        excludedExerciseId: bench.id,
+        replacingExerciseId: bench.id,
+      );
+
+      expect(section('Alternativen'), findsNothing);
+    });
+
+    testWidgets('nur leer angelegte Übung zählt nicht als trainiert', (
+      tester,
+    ) async {
+      final bench = (await tester.runAsync(() async {
+        final bench = await create(
+          'Bankdrücken',
+          primary: const [Muscle.chest],
+          equipment: 'Langhantel',
+        );
+        final dumbbell = await create(
+          'Kurzhantel-Bankdrücken',
+          primary: const [Muscle.chest],
+          equipment: 'Kurzhantel',
+        );
+        await harness.seedWorkout(
+          title: 'Push',
+          start: DateTime.utc(2026, 10, 15, 18),
+          end: DateTime.utc(2026, 10, 15, 19),
+          blocks: [
+            WorkoutBlock(
+              workoutExerciseId: harness.repository.newId(),
+              sourceExerciseId: dumbbell.id,
+              exerciseNameSnapshot: dumbbell.name,
+              exerciseTypeSnapshot: ExerciseKind.strength,
+              sets: [LoggedSet(setId: harness.repository.newId())],
+            ),
+          ],
+        );
+        return bench;
+      }))!;
+      await pumpPicker(
+        tester,
+        excludedExerciseId: bench.id,
+        replacingExerciseId: bench.id,
+      );
+
+      expect(find.text('Alternativen'), findsNothing);
+    });
+
+    testWidgets('fehlt, wenn die Übung keine Muskeln hat', (tester) async {
+      final target = (await tester.runAsync(() async {
+        final target = await create('Eigene Presse');
+        final other = await create(
+          'Kurzhantel-Bankdrücken',
+          primary: const [Muscle.chest],
+          equipment: 'Kurzhantel',
+        );
+        await logged([target, other]);
+        return target;
+      }))!;
+      await pumpPicker(
+        tester,
+        excludedExerciseId: target.id,
+        replacingExerciseId: target.id,
+      );
+
+      expect(section('Alternativen'), findsNothing);
+      expect(section('Zuletzt verwendet'), findsOneWidget);
+    });
+  });
 }

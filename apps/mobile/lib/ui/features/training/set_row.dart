@@ -8,16 +8,32 @@ import '../../core/theme.dart';
 /// Zahlenfelder einer Satzzeile.
 enum SetField { weight, repetitions, rir }
 
+/// Fokusknoten eines Zahlenfelds. [selectOnNextFocus] markiert beim nächsten
+/// Fokusgewinn einmal den ganzen Inhalt, etwa nach „Weiter“ in der Leiste.
+/// Ein Fokus, den iOS beim Zurückkehren in die App wiederherstellt, markiert
+/// nichts.
+class SetFieldFocusNode extends FocusNode {
+  bool selectOnNextFocus = false;
+}
+
 /// Fokusknoten aller Zahlenfelder der Seite. Die Leiste über der Tastatur
 /// springt in Lesereihenfolge von Feld zu Feld, nicht über die Traversierung
 /// des Widgetbaums.
 class SetFieldFocus {
-  final Map<String, FocusNode> _nodes = {};
+  final Map<String, SetFieldFocusNode> _nodes = {};
 
-  FocusNode node(String setId, SetField field) =>
-      _nodes.putIfAbsent('$setId:${field.name}', FocusNode.new);
+  SetFieldFocusNode node(String setId, SetField field) =>
+      _nodes.putIfAbsent('$setId:${field.name}', SetFieldFocusNode.new);
+
+  /// Ob ein Zahlenfeld des Satzes [setId] den Fokus hat.
+  bool hasFocusIn(String setId) {
+    final focused = FocusManager.instance.primaryFocus;
+    return focused != null &&
+        SetField.values.any((field) => identical(node(setId, field), focused));
+  }
 
   /// Verschiebt den Fokus vom aktuell fokussierten Feld zum Nachbarn in [order].
+  /// Das Ziel markiert seinen Inhalt, damit eine Ziffer ihn ersetzt.
   /// Liefert false, wenn kein Feld aus [order] den Fokus hat oder es keinen
   /// Nachbarn gibt.
   bool move(Iterable<(String, SetField)> order, {required bool forward}) {
@@ -27,6 +43,9 @@ class SetFieldFocus {
     if (index < 0) return false;
     final target = index + (forward ? 1 : -1);
     if (target < 0 || target >= nodes.length) return false;
+    // Nur ein gebautes Feld bekommt den Fokus; sonst bliebe die Markierung
+    // liegen und griffe bei einem späteren, ungefragten Fokus.
+    nodes[target].selectOnNextFocus = nodes[target].context != null;
     nodes[target].requestFocus();
     return true;
   }
@@ -134,6 +153,7 @@ class SetRow extends StatelessWidget {
     required this.onLabelTap,
     required this.onNotesTap,
     required this.menuSections,
+    this.onReopen,
     this.previous,
     this.recorded = false,
     this.onEditingChanged,
@@ -160,6 +180,10 @@ class SetRow extends StatelessWidget {
   /// Übernimmt den Vorwert. null, wenn es nichts zu übernehmen gibt: Dann ist
   /// der Status nur Anzeige.
   final VoidCallback? onLabelTap;
+
+  /// Öffnet einen erfassten Satz wieder, solange nur die Vorwerte drinstehen.
+  /// null: Der Haken ist nur Anzeige. [onLabelTap] hat Vorrang.
+  final VoidCallback? onReopen;
   final VoidCallback onNotesTap;
 
   /// Einträge des Satzmenüs, das als Pull-down an der Satznummer aufgeht.
@@ -247,6 +271,7 @@ class SetRow extends StatelessWidget {
           colors: colors,
           recorded: recorded,
           onTap: onLabelTap,
+          onReopen: onReopen,
         ),
       ],
     );
@@ -411,24 +436,28 @@ class _SetNumber extends StatelessWidget {
 
 /// Status eines Satzes rechts in der Zeile: gefüllter Haken, wenn alle
 /// Pflichtwerte stehen, sonst ein leerer Kreis. Gibt es einen Vorwert, der
-/// leere Felder füllen würde, übernimmt ein Tipp ihn; ohne Vorwert ist der
-/// Status nur Anzeige.
+/// leere Felder füllen würde, übernimmt ein Tipp ihn. Ein erfasster Satz mit
+/// genau den Vorwerten öffnet sich per Tipp wieder; sonst ist der Status nur
+/// Anzeige.
 class _SetStatus extends StatelessWidget {
   const _SetStatus({
     required this.label,
     required this.colors,
     required this.recorded,
     required this.onTap,
+    required this.onReopen,
   });
 
   final String label;
   final GainerColors colors;
   final bool recorded;
   final VoidCallback? onTap;
+  final VoidCallback? onReopen;
 
   @override
   Widget build(BuildContext context) {
     final tap = onTap;
+    final reopen = onReopen;
     final icon = SizedBox(
       width: SetGrid.sideWidth,
       height: _fieldHeight,
@@ -445,6 +474,14 @@ class _SetStatus extends StatelessWidget {
       ),
     );
     final state = recorded ? ', erfasst' : '';
+    if (tap == null && reopen != null) {
+      return GainerPressable(
+        onTap: reopen,
+        semanticLabel: 'Satz $label$state, wieder öffnen',
+        effect: GainerPressEffect.dim,
+        child: icon,
+      );
+    }
     if (tap == null) {
       return Semantics(
         label: 'Satz $label$state',
@@ -555,6 +592,10 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   String? _error;
   bool _focused = false;
 
+  /// Ob das Feld schon beim Aufsetzen des Fingers den Fokus hatte. Erst nach
+  /// dem Tipp ist das nicht mehr ablesbar: Dann hat das Feld ihn schon.
+  bool _focusedAtPointerDown = false;
+
   FocusNode get _focus => widget.focusNode;
 
   @override
@@ -600,9 +641,36 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
     widget.onCommit(result.value);
   }
 
+  /// Ein Tipp in ein Feld ohne Fokus markiert den Inhalt: Eine Ziffer ersetzt
+  /// dann den Wert, statt aus „8“ eine „87“ zu machen. Ein Tipp in das schon
+  /// fokussierte Feld setzt wie gewohnt den Cursor.
+  void _handleTap() {
+    if (!_focusedAtPointerDown) _selectAllAfterFrame();
+  }
+
+  /// Markiert nach dem Frame, damit die Cursorplatzierung des Tipps sie nicht
+  /// gleich wieder aufhebt.
+  void _selectAllAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final text = _controller.text;
+      if (!mounted || !_focus.hasFocus || text.isEmpty) return;
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.length,
+      );
+    });
+  }
+
   void _handleFocusChanged() {
     widget.onFocusChanged(_focus.hasFocus);
     if (_focused != _focus.hasFocus) setState(() => _focused = _focus.hasFocus);
+    // Nur ein Sprung über „Weiter“ oder „Zurück“ markiert; ein von iOS
+    // wiederhergestellter Fokus lässt Cursor und Auswahl, wie sie waren.
+    final node = _focus;
+    if (node is SetFieldFocusNode && node.selectOnNextFocus) {
+      node.selectOnNextFocus = false;
+      if (node.hasFocus) _selectAllAfterFrame();
+    }
     if (_focus.hasFocus) return;
     final result = widget.parse(_controller.text, committing: true);
     if (result.error != null) {
@@ -628,27 +696,31 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
           value: showsPlaceholder ? 'Vorwert $placeholder' : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _fieldHeight),
-            child: CupertinoTextField(
-              controller: _controller,
-              focusNode: _focus,
-              keyboardType: widget.keyboard,
-              placeholder: placeholder,
-              textAlign: TextAlign.center,
-              // Vorwert: normale Schrift in Sekundärfarbe; eigener Wert:
-              // halbfett in Primärfarbe. Der Unterschied liegt nicht nur in
-              // der Farbe.
-              placeholderStyle: GainerTypography.value.copyWith(
-                color: colors.secondaryText,
+            child: Listener(
+              onPointerDown: (_) => _focusedAtPointerDown = _focus.hasFocus,
+              child: CupertinoTextField(
+                controller: _controller,
+                focusNode: _focus,
+                onTap: _handleTap,
+                keyboardType: widget.keyboard,
+                placeholder: placeholder,
+                textAlign: TextAlign.center,
+                // Vorwert: normale Schrift in Sekundärfarbe; eigener Wert:
+                // halbfett in Primärfarbe. Der Unterschied liegt nicht nur in
+                // der Farbe.
+                placeholderStyle: GainerTypography.value.copyWith(
+                  color: colors.secondaryText,
+                ),
+                style: GainerTypography.value.copyWith(
+                  color: colors.primaryText,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                textAlignVertical: TextAlignVertical.center,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                decoration: _box(colors, error: error != null),
+                onChanged: _handleChanged,
               ),
-              style: GainerTypography.value.copyWith(
-                color: colors.primaryText,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              textAlignVertical: TextAlignVertical.center,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              decoration: _box(colors, error: error != null),
-              onChanged: _handleChanged,
             ),
           ),
         ),
