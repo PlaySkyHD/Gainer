@@ -8,7 +8,8 @@ import '../../../domain/models/nutrition/water_intake.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
-import 'local_conflict_recovery.dart' show waterIntakeAggregateType;
+import 'local_conflict_recovery.dart'
+    show dailyActivityAggregateType, waterIntakeAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 
 const dailyCheckInAggregateType = 'daily-check-in';
@@ -26,6 +27,8 @@ const Map<String, _DayMerge> _dayMerges = {
   dailyCheckInAggregateType: _mergedWorkingCopy,
   nutritionDayAggregateType: _mergedNutritionDay,
   waterIntakeAggregateType: _mergedWaterDay,
+  // Lokal gelesene Werte gelten, fehlende (null) übernimmt der Servertag.
+  dailyActivityAggregateType: _mergedWorkingCopy,
 };
 
 /// True, wenn der Server für [aggregateType] ein Aggregat je Tag erlaubt und
