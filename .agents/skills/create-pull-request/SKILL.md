@@ -17,6 +17,8 @@ Sofort `link_pull_request` mit voller URL aufrufen, falls T3 es anbietet; Fehler
 
 Nach T3-Registrierung auch bei wiederverwendeten PRs das konkrete beauftragte Issue manuell verknüpfen und verifizieren:
 
+Verwende im initialen Body einen normalen Verweis wie `Issue: #123`. Im Live-Test hat eine bereits automatisch erkannte `Fixes #123`-Referenz verhindert, dass die Mutation anschließend als manuelle Zuordnung sichtbar wurde. Bei einem bestehenden PR mit schließendem Body-Keyword für das Ziel-Issue diesen Verweis zuerst durch einen normalen Issue-Verweis ersetzen, dann den Helfer erneut ausführen und die manuelle Verifikation abwarten. Die manuelle Verknüpfung übernimmt das Schließen weiterhin selbst.
+
 ```bash
 python3 .agents/skills/create-pull-request/scripts/issue_linkage.py link --repo <owner/repo> --pr <pr> --issue <issue>
 ```
