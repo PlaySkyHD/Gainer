@@ -575,7 +575,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   String _previewDayLabel(int index, LocalDay date) => switch (index) {
     0 => 'Heute',
     1 => 'Morgen',
-    _ => scheduleDateLabel(date),
+    _ => scheduleDateLabel(date, today: _today),
   };
 
   Widget _preview(TrainingSchedule schedule, GainerColors colors) {

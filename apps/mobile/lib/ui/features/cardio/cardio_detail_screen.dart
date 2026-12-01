@@ -9,9 +9,9 @@ import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
-import '../training/training_format.dart';
 import '../training/workout_text_sheet.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
@@ -184,7 +184,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       context,
       title: 'Einheit löschen?',
       message:
-          '„${session.activityType.label}“ vom ${formatShortDate(local)} '
+          '„${session.activityType.label}“ vom ${formatGermanDate(local)} '
           'verschwindet sofort aus dem Tagebuch und wird beim nächsten Sync '
           'entfernt.',
     );
@@ -363,8 +363,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
                 const SizedBox(width: GainerSpacing.xxs),
                 Expanded(
                   child: Text(
-                    '${formatWeekdayShort(local)}, ${formatShortDate(local)} · '
-                    '${formatClockTime(local)} Uhr'
+                    '${formatGermanDateTime(local)}'
                     '${session.templateName == null ? '' : ' · ${session.templateName}'}',
                     style: GainerTypography.label.copyWith(
                       color: colors.secondaryText,

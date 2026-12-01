@@ -708,7 +708,7 @@ void main() {
     expect(find.text('77,2 kg'), findsNWidgets(2));
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
-    expect(find.text(_prettyDay(today, today: _fixedNow)), findsOneWidget);
+    expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
     expect(find.text('Verlauf'), findsOneWidget);
   });
 
@@ -1313,10 +1313,13 @@ Future<void> _saveCalculatedTarget(
 String _localDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-/// Datum wie in Verlauf und Sheets: „14. Okt.“, Jahr nur außerhalb des
-/// laufenden Jahres.
+/// Datum wie in Sheets: „14. Okt.“, Jahr nur außerhalb des laufenden Jahres.
 String _prettyDay(DateTime date, {DateTime? today}) =>
-    formatGermanMediumDate(date, today: today);
+    formatGermanDate(date, today: today);
+
+/// Datum im Verlauf mit Wochentag: „Mi., 14. Okt.“.
+String _historyDay(DateTime date, {DateTime? today}) =>
+    formatGermanWeekdayDate(date, today: today);
 
 /// Kopfzeile einer Datumszeile; ihre Mitte liegt bei offener Auswahl im
 /// Kalender.

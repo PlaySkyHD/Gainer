@@ -6,6 +6,7 @@ import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../training/rest_timer_format.dart';
 
@@ -166,10 +167,7 @@ String formatTemplatePhase(
     '${phase.name} ${formatPhaseDuration(phase.durationSeconds)} · '
     '${formatTemplateTarget(phase.target, zones)}';
 
-/// Gesamtdauer einer Vorlage: „30 min“, „1 h 5 min“.
-String formatTemplateTotal(int seconds) {
-  final minutes = (seconds / 60).round();
-  if (minutes < 60) return '$minutes min';
-  final rest = minutes % 60;
-  return rest == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h $rest min';
-}
+/// Gesamtdauer einer Vorlage als Zeitspanne nach [formatGermanSpan]:
+/// „30 min“, „1 h 5 min“.
+String formatTemplateTotal(int seconds) =>
+    formatGermanSpan(Duration(seconds: seconds));

@@ -28,7 +28,7 @@ String personalDataMissingText(List<UserProfileField> missing) =>
 /// `YYYY-MM-DD` → „14. März 1998“, immer mit Jahr.
 String formatBirthDate(String isoDate) => switch (DateTime.tryParse(isoDate)) {
   // Ein Bezugsjahr weit vor jedem Geburtsdatum erzwingt die Jahreszahl.
-  final date? => formatGermanMediumDate(date, today: DateTime(1)),
+  final date? => formatGermanDate(date, today: DateTime(1)),
   null => isoDate,
 };
 

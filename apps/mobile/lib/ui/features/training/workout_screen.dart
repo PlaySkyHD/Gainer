@@ -687,9 +687,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           startedAtUtc: workout.startedAtUtc,
           now: widget.repository.nowUtc,
         ),
-        // Datumsregel: mit Wochentag das kurze Format („Do. 15.10.“).
+        // Datumsregel: mit Wochentag („Do., 15. Okt.“).
         final workout => Text(
-          formatGermanShortDate(workout.startedAtUtc.toLocal()),
+          formatGermanWeekdayDate(
+            workout.startedAtUtc,
+            today: widget.repository.nowUtc(),
+          ),
         ),
       },
       onTitleTap: workout == null ? null : () => _editTitle(workout),

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 
 /// Anzeige-Format: deutsches Komma, Tausenderpunkt, keine Nullen am Ende.
@@ -32,25 +33,9 @@ String _kcal(double value) => formatNutritionNumber(value);
 String _grams(double? value) =>
     value == null ? 'nicht erfasst' : '${formatNutritionNumber(value)} g';
 
-const _months = [
-  'Jan.',
-  'Feb.',
-  'März',
-  'Apr.',
-  'Mai',
-  'Juni',
-  'Juli',
-  'Aug.',
-  'Sept.',
-  'Okt.',
-  'Nov.',
-  'Dez.',
-];
-
-String _shortDate(String localDate) {
-  final date = DateTime.parse(localDate);
-  return '${date.day}. ${_months[date.month - 1]}';
-}
+/// Achsenbeschriftung nach der Datumsregel: „1. Dez.“.
+String _shortDate(String localDate) =>
+    formatGermanDate(DateTime.parse(localDate));
 
 /// Kompakte Zeile unter der Tageskarte: „Ø 7 Tage 2.140 kcal · Protein 150 g“.
 ///

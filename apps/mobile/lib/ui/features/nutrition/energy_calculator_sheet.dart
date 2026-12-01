@@ -847,8 +847,8 @@ class _ReviewSection extends StatelessWidget {
 
 const _decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
 
-/// `YYYY-MM-DD` → „30.11.“.
+/// `YYYY-MM-DD` → „30. Nov.“ nach der Datumsregel.
 String _shortDate(String isoDate) {
   final date = DateTime.tryParse(isoDate);
-  return date == null ? isoDate : formatGermanMediumDate(date);
+  return date == null ? isoDate : formatGermanDate(date);
 }

@@ -441,7 +441,8 @@ class _SyncScreenState extends State<SyncScreen> {
           title: 'Wechselcode einfügen',
           subtitle: switch (_parsedTransferBundle) {
             final bundle? =>
-              'Erkannt: Gerät ${bundle.sourceClientId} · gültig bis ${formatGermanDateTime(bundle.expiresAtUtc)}',
+              'Erkannt: Gerät ${bundle.sourceClientId} · gültig bis '
+                  '${formatGermanDateTime(bundle.expiresAtUtc, relative: false)}',
             null => null,
           },
           leadingIcon: CupertinoIcons.doc_on_clipboard,
@@ -684,10 +685,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   String _shortId(String id) => id.length > 8 ? id.substring(0, 8) : id;
 
-  String _formatDate(DateTime value) {
-    final local = value.toLocal();
-    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
-  }
+  String _formatDate(DateTime value) => formatGermanDate(value);
 
   String _conflictReason(LocalConflictRecord conflict) =>
       switch (conflict.code) {

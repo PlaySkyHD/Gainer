@@ -68,7 +68,7 @@ void main() {
       expect(find.text('Stark gemacht!'), findsOneWidget);
       expect(find.text('Dein 1. Training · 1. diese Woche'), findsOneWidget);
       expect(find.text('Push'), findsOneWidget);
-      expect(find.textContaining('· 60 min'), findsOneWidget);
+      expect(find.textContaining('· 1 h'), findsOneWidget);
       expect(find.text('120 kg'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
       expect(find.text('6'), findsOneWidget);

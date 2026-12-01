@@ -2,9 +2,9 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_progress_charts.dart';
-import '../training/training_format.dart';
 
 /// Ruhepuls und HRV der letzten 30 Tage als eine kompakte Gruppe im Körper-Tab:
 /// Liniendiagramm mit den letzten Werten und, wenn möglich, dem Einstieg in die
@@ -124,12 +124,17 @@ class RestingHistoryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: Text(formatShortDate(from), style: labelStyle)),
+              Flexible(
+                child: Text(
+                  formatGermanDate(from, today: today),
+                  style: labelStyle,
+                ),
+              ),
               Flexible(
                 child: Text(
                   latest.entry.isPending
                       ? 'wartet auf Check-in'
-                      : 'zuletzt ${formatShortDate(latest.date)}',
+                      : 'zuletzt ${formatGermanDate(latest.date, today: today)}',
                   textAlign: TextAlign.right,
                   style: labelStyle,
                 ),

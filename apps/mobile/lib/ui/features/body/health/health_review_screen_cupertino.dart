@@ -250,7 +250,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
               vm.weightUnit.value,
             ),
             subtitle:
-                '${_localTime(sample.measuredAtUtc)} · ${sample.sourceName}',
+                '${_localTime(sample.measuredAtUtc, _now())} · '
+                '${sample.sourceName}',
             trailing: CupertinoSwitch(
               value: vm.selectedProbeIds.contains(sample.uuid),
               onChanged: (value) => vm.selectSample(sample.uuid, value),
@@ -292,7 +293,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           _dataRow(
             context,
             _status(result.status),
-            '${formatBodyWeight(result.sample.weightKilograms, vm.weightUnit.value)} · ${_localTime(result.sample.measuredAtUtc)}',
+            '${formatBodyWeight(result.sample.weightKilograms, vm.weightUnit.value)} · ${_localTime(result.sample.measuredAtUtc, _now())}',
           ),
       ],
     ),
@@ -316,8 +317,11 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
             hint: 'Workout nach Apple Health exportieren',
             child: GainerListRow(
               title: workout.value.title,
-              subtitle:
-                  '${_localTime(workout.value.startedAtUtc)} · ${_localTime(workout.value.endedAtUtc!)}',
+              subtitle: _timeSpan(
+                workout.value.startedAtUtc,
+                workout.value.endedAtUtc!,
+                _now(),
+              ),
               leadingIcon: CupertinoIcons.arrow_up_doc,
               // Der Ladezustand steht an der angetippten Zeile.
               trailing: _exportingId == workout.id
@@ -448,7 +452,23 @@ Widget _dataRow(BuildContext context, String title, String detail) {
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
-String _localTime(DateTime value) => formatGermanDateTime(value);
+/// Messzeit nach der Datumsregel: „Heute, 07:12“, „So., 22. Nov., 18:00“.
+String _localTime(DateTime value, DateTime today) =>
+    formatGermanDateTime(value, today: today);
+
+/// Zeitraum eines Workouts: am selben Tag „So., 22. Nov., 18:00–18:52“,
+/// sonst beide Zeitpunkte mit Tag.
+String _timeSpan(DateTime startUtc, DateTime endUtc, DateTime today) {
+  final start = startUtc.toLocal();
+  final end = endUtc.toLocal();
+  final sameDay =
+      start.year == end.year &&
+      start.month == end.month &&
+      start.day == end.day;
+  return sameDay
+      ? '${_localTime(start, today)}–${formatGermanTime(end)}'
+      : '${_localTime(start, today)} – ${_localTime(end, today)}';
+}
 
 String _status(HealthImportReviewStatus status) => switch (status) {
   HealthImportReviewStatus.imported => 'In Gainer übernommen',
