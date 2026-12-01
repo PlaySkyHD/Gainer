@@ -5,13 +5,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
+import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
 import '../feedback_test_support.dart';
@@ -621,6 +625,106 @@ void main() {
       expect(saveCheckIn, findsNothing);
     });
   });
+
+  group('Gewichtsverlauf nach dem Sync', () {
+    late ValueNotifier<SyncStatus> sync;
+    late ValueNotifier<bool> visible;
+    late _CountingProgress overview;
+
+    Future<void> pumpTab(WidgetTester tester) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final model = BodyViewModel(
+        BodyRepository(
+          store: LocalSyncStore(database: database, accountId: _account),
+          clock: () => _now,
+        ),
+      );
+      addTearDown(model.dispose);
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: Uri.parse('http://127.0.0.1:5099'),
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      addTearDown(api.close);
+      overview = _CountingProgress(InsightsRepository(api));
+      addTearDown(overview.dispose);
+      sync = ValueNotifier(const SyncStatus());
+      addTearDown(sync.dispose);
+      visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(
+            viewModel: model,
+            overview: overview,
+            clock: () => _now,
+            visibility: visible,
+            isVisible: () => visible.value,
+            syncStatus: sync,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Erstes Laden beim Öffnen des Tabs.
+      expect(overview.loads, 1);
+    }
+
+    testWidgets('nur ein neuer Sync mit dem Server lädt den Verlauf', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+
+      // Ein lokal gesicherter Check-in ändert nur die wartenden Änderungen.
+      sync.value = const SyncStatus(pendingCount: 1);
+      await tester.pump();
+      expect(overview.loads, 1);
+
+      sync.value = SyncStatus(lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6));
+      await tester.pump();
+      expect(overview.loads, 2);
+
+      // Derselbe Stand noch einmal: nichts.
+      sync.value = SyncStatus(
+        lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6),
+        pendingCount: 0,
+        conflictCount: 1,
+      );
+      await tester.pump();
+      expect(overview.loads, 2);
+    });
+
+    testWidgets('verdeckt lädt der Tab erst beim nächsten Anzeigen', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      visible.value = false;
+      sync.value = SyncStatus(lastSyncedAtUtc: DateTime.utc(2026, 10, 14, 6));
+      await tester.pump();
+      expect(overview.loads, 1);
+
+      visible.value = true;
+      await tester.pump();
+      expect(overview.loads, 2);
+
+      // Erneutes Anzeigen ohne neuen Sync lädt nicht.
+      visible.value = false;
+      visible.value = true;
+      await tester.pump();
+      expect(overview.loads, 2);
+    });
+  });
+}
+
+/// Zählt Ladeaufrufe des Dashboards, ohne den Server zu fragen.
+class _CountingProgress extends ProgressViewModel {
+  _CountingProgress(super.repository);
+
+  int loads = 0;
+
+  @override
+  Future<void> load() async => loads++;
 }
 
 /// Liest erst, wenn [gate] erfüllt ist; ein fehlgeschlagenes Tor wirft.

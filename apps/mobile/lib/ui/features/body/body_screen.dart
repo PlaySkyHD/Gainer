@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
@@ -67,6 +69,9 @@ class BodyScreen extends StatefulWidget {
     this.cardio,
     this.overview,
     this.clock,
+    this.visibility,
+    this.isVisible,
+    this.syncStatus,
     super.key,
   });
 
@@ -81,6 +86,15 @@ class BodyScreen extends StatefulWidget {
 
   /// Uhr für „heute“; Tests setzen einen festen Tag. Standard: [DateTime.now].
   final DateTime Function()? clock;
+
+  /// Meldet Tab-Wechsel; zusammen mit [isVisible] holt der Tab einen
+  /// verpassten Sync nach, sobald er wieder sichtbar ist.
+  final Listenable? visibility;
+  final bool Function()? isVisible;
+
+  /// Sync-Stand des Kontos. Erreicht ein Sync den Server, lädt der Tab den
+  /// Gewichtsverlauf neu, damit ein gerade gesicherter Check-in darin steht.
+  final ValueListenable<SyncStatus>? syncStatus;
 
   @override
   State<BodyScreen> createState() => _BodyScreenState();
@@ -151,6 +165,9 @@ class _BodyScreenState extends State<BodyScreen> {
     super.initState();
     widget.viewModel.addListener(_onCheckInRequest);
     _checkInWeight.addListener(_onCheckInWeightChanged);
+    widget.visibility?.addListener(_onVisibility);
+    widget.syncStatus?.addListener(_onSyncStatus);
+    _syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.viewModel.load();
       final overview = widget.overview;
@@ -212,8 +229,53 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   @override
+  void didUpdateWidget(BodyScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.visibility, widget.visibility)) {
+      oldWidget.visibility?.removeListener(_onVisibility);
+      widget.visibility?.addListener(_onVisibility);
+    }
+    if (!identical(oldWidget.syncStatus, widget.syncStatus)) {
+      oldWidget.syncStatus?.removeListener(_onSyncStatus);
+      widget.syncStatus?.addListener(_onSyncStatus);
+      _syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
+      _overviewReloadPending = false;
+    }
+  }
+
+  /// Letzter Server-Sync, nach dem dieser Tab den Verlauf geladen hat.
+  DateTime? _syncedAt;
+
+  /// Ein Sync kam, während der Tab verdeckt war; beim Anzeigen nachladen.
+  bool _overviewReloadPending = false;
+
+  bool get _visible => widget.isVisible?.call() ?? true;
+
+  /// Nur ein Sync, der den Server erreicht hat, bringt einen neuen Verlauf;
+  /// wartende lokale Änderungen allein laden nichts.
+  void _onSyncStatus() {
+    final syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
+    if (syncedAt == null || syncedAt == _syncedAt) return;
+    _syncedAt = syncedAt;
+    if (_visible) {
+      _overviewReloadPending = false;
+      unawaited(widget.overview?.load());
+    } else {
+      _overviewReloadPending = true;
+    }
+  }
+
+  void _onVisibility() {
+    if (!_overviewReloadPending || !_visible) return;
+    _overviewReloadPending = false;
+    unawaited(widget.overview?.load());
+  }
+
+  @override
   void dispose() {
     widget.viewModel.removeListener(_onCheckInRequest);
+    widget.visibility?.removeListener(_onVisibility);
+    widget.syncStatus?.removeListener(_onSyncStatus);
     for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
       controller.dispose();
     }
