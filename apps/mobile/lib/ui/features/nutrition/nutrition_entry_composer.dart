@@ -12,6 +12,73 @@ String _foodSubtitle(NutritionFood food) => [
   if (food.pieceGrams case final grams?) '1 Stück = ${_fmtGrams(grams)} g',
 ].join(' · ');
 
+/// Große Schrift: Segmente und Spalten passen nicht mehr nebeneinander.
+bool _largeText(BuildContext context, [double threshold = 1.3]) =>
+    MediaQuery.textScalerOf(context).scale(1) > threshold;
+
+/// Tagebuchzeile: Name, darunter Menge (und Marke), kcal rechts in eigener
+/// Spalte. Bei sehr großer Schrift wandert kcal in den Untertitel, damit der
+/// Name nicht mitten im Wort bricht.
+GainerListRow _entryListRow(
+  BuildContext context, {
+  required String title,
+  required double amountGrams,
+  required double? pieceCount,
+  required String? brand,
+  required double kilocalories,
+  Key? key,
+}) {
+  final kcal = '${_fmtKcal(kilocalories)} kcal';
+  final subtitle = _entrySubtitle(amountGrams, pieceCount, brand);
+  if (_largeText(context, 1.5)) {
+    return GainerListRow(key: key, title: title, subtitle: '$subtitle · $kcal');
+  }
+  return GainerListRow(key: key, title: title, subtitle: subtitle, value: kcal);
+}
+
+/// Filter der Suche: Segment, bei großer Schrift Auswahl-Chips, die
+/// umbrechen dürfen.
+class _SourceFilter extends StatelessWidget {
+  const _SourceFilter({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  static const _labels = {
+    FoodSourceFilter.all: 'Alle',
+    FoodSourceFilter.bls: 'Lebensmittel',
+    FoodSourceFilter.openFoodFacts: 'Marken',
+  };
+
+  final FoodSourceFilter value;
+  final ValueChanged<FoodSourceFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_largeText(context)) {
+      return GainerSegmentedControl<FoodSourceFilter>(
+        options: _labels,
+        value: value,
+        onChanged: onChanged,
+      );
+    }
+    return Wrap(
+      spacing: GainerSpacing.xs,
+      runSpacing: GainerSpacing.xs,
+      children: [
+        for (final entry in _labels.entries)
+          GainerChoiceChip(
+            label: entry.value,
+            selected: entry.key == value,
+            expand: false,
+            onTap: () => onChanged(entry.key),
+          ),
+      ],
+    );
+  }
+}
+
 /// „A“, „A und B“, „A, B und C“.
 String _joinGerman(List<String> items) => items.length < 2
     ? items.join()
@@ -57,7 +124,7 @@ class _FoodSearchField extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final field = CupertinoSearchTextField(
       controller: controller,
-      placeholder: placeholder,
+      placeholder: _largeText(context) ? 'Suchen' : placeholder,
       autofocus: autofocus,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
@@ -197,40 +264,44 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final label = actionLabel;
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
+      ),
+    );
+    final action = label == null
+        ? null
+        : CupertinoButton(
+            key: actionKey,
+            padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+            minimumSize: const Size(44, 36),
+            onPressed: onAction,
+            child: Text(
+              label,
+              style: GainerTypography.body.copyWith(color: colors.accent),
+            ),
+          );
+    // Bei großer Schrift steht der Textknopf unter dem Titel, damit keiner
+    // mitten im Wort bricht.
+    final stacked = _largeText(context);
     return Padding(
       padding: const EdgeInsets.only(
         left: GainerSpacing.xxs,
         bottom: GainerSpacing.xxs,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [heading, ?action],
+            )
+          : Row(
+              children: [
+                Expanded(child: heading),
+                ?action,
+              ],
             ),
-          ),
-          if (label != null)
-            CupertinoButton(
-              key: actionKey,
-              padding: const EdgeInsets.symmetric(
-                horizontal: GainerSpacing.xxs,
-              ),
-              minimumSize: const Size(44, 36),
-              onPressed: onAction,
-              child: Text(
-                label,
-                style: GainerTypography.body.copyWith(color: colors.accent),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

@@ -853,7 +853,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                   // zeigen nur ihr Werkzeug.
                   if (target is DayMealTarget &&
                       mode == _NutritionEntryMode.choices)
-                    _mealSegment(vm),
+                    _mealSegment(context, vm),
                   Expanded(
                     child: _entryPage(
                       context,
@@ -1047,20 +1047,39 @@ class _NutritionScreenState extends State<NutritionScreen> {
     );
   }
 
-  Widget _mealSegment(NutritionViewModel vm) => Padding(
+  /// Mahlzeit als Segment; bei großer Schrift passen vier Segmente nicht,
+  /// dann eine Zeile mit Auswahl.
+  Widget _mealSegment(BuildContext context, NutritionViewModel vm) => Padding(
     padding: const EdgeInsets.fromLTRB(
       GainerSpacing.m,
       GainerSpacing.s,
       GainerSpacing.m,
       0,
     ),
-    child: GainerSegmentedControl<NutritionMeal>(
-      options: {
-        for (final meal in NutritionMeal.values) meal: _mealShortName(meal),
-      },
-      value: vm.selectedMeal,
-      onChanged: vm.selectMeal,
-    ),
+    child: _largeText(context)
+        ? GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('nutrition-entry-meal'),
+                // Eine Zeile Text, die an Wortgrenzen umbricht.
+                title: 'Mahlzeit: ${_mealName(vm.selectedMeal)}',
+                leadingIcon: _mealIcon(vm.selectedMeal),
+                showChevron: true,
+                onTap: () async {
+                  final meal = await _chooseMealValue();
+                  if (meal != null) vm.selectMeal(meal);
+                },
+              ),
+            ],
+          )
+        : GainerSegmentedControl<NutritionMeal>(
+            options: {
+              for (final meal in NutritionMeal.values)
+                meal: _mealShortName(meal),
+            },
+            value: vm.selectedMeal,
+            onChanged: vm.selectMeal,
+          ),
   );
 
   /// Startseite: Suche zuerst, darunter Schnellaktionen, zuletzt verwendete
@@ -1362,6 +1381,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     if (meals.isEmpty) return [_hint('Noch keine gespeicherten Gerichte.')];
     return [
       GainerGroupedSection(
+        footer: 'Bearbeiten im Menü „…“ unter „Gerichte und Vorlagen“.',
         children: [
           // Im Hinzufügen-Sheet übernimmt ein Tipp das Gericht; Bearbeiten
           // und Archivieren gibt es unter „Gerichte und Vorlagen“.
@@ -1370,6 +1390,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               key: ValueKey('reusable-meal-${meal.value.name}'),
               title: meal.value.name,
               subtitle: _reusableMealSummary(meal.value),
+              showChevron: true,
               onTap: () => _addReusableMeal(meal.id, meal.value),
             ),
         ],
@@ -1429,13 +1450,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
         source == FoodSourceFilter.openFoodFacts && !vm.canSearchOnline;
     return [
       const SizedBox(height: GainerSpacing.s),
-      GainerSegmentedControl<FoodSourceFilter>(
+      _SourceFilter(
         key: const ValueKey('nutrition-search-source'),
-        options: const {
-          FoodSourceFilter.all: 'Alle',
-          FoodSourceFilter.bls: 'Lebensmittel',
-          FoodSourceFilter.openFoodFacts: 'Marken',
-        },
         value: source,
         onChanged: (value) => _selectSearchSource(vm, value, query),
       ),
@@ -2214,15 +2230,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
             case null:
           }
         },
-        child: GainerListRow(
+        child: _entryListRow(
+          context,
           key: ValueKey('day-template-entry-${entry.entryId}'),
           title: entry.productName,
-          subtitle: _entrySubtitle(
-            entry.amountGrams,
-            entry.pieceCount,
-            entry.brand,
-          ),
-          value: '${_fmtKcal(entry.totals.kilocalories)} kcal',
+          amountGrams: entry.amountGrams,
+          pieceCount: entry.pieceCount,
+          brand: entry.brand,
+          kilocalories: entry.totals.kilocalories,
         ),
       ),
     );
@@ -2678,15 +2693,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
           confirmRemove: confirmRemove,
           remove: remove,
         ),
-        child: GainerListRow(
+        child: _entryListRow(
+          context,
           key: ValueKey('meal-component-${component.componentId}'),
           title: component.name,
-          subtitle: _entrySubtitle(
-            component.amountGrams,
-            component.pieceCount,
-            component.brand,
-          ),
-          value: '${_fmtKcal(component.totals.kilocalories)} kcal',
+          amountGrams: component.amountGrams,
+          pieceCount: component.pieceCount,
+          brand: component.brand,
+          kilocalories: component.totals.kilocalories,
         ),
       ),
     );
@@ -4250,15 +4264,14 @@ class _MealSection extends StatelessWidget {
     child: _ContextRow(
       onTap: () => onEdit(entry),
       onLongPress: () => _showEntryActions(context, ordered, entry),
-      child: GainerListRow(
+      child: _entryListRow(
+        context,
         key: ValueKey('nutrition-entry-${entry.entryId}'),
         title: entry.productName,
-        subtitle: _entrySubtitle(
-          entry.amountGrams,
-          entry.pieceCount,
-          entry.brand,
-        ),
-        value: '${_fmtKcal(entry.totals.kilocalories)} kcal',
+        amountGrams: entry.amountGrams,
+        pieceCount: entry.pieceCount,
+        brand: entry.brand,
+        kilocalories: entry.totals.kilocalories,
       ),
     ),
   );

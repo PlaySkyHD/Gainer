@@ -92,6 +92,8 @@ final nutritionScenarios = <ScreenshotScenario>[
   ) async {
     await d.tab('Essen');
     await d.tapKey('nutrition-add-food');
+    // Bei großer Schrift steht die Zeile weiter unten.
+    await d.scrollToKey('nutrition-mode-meals');
     await d.tapKey('nutrition-mode-meals');
   }),
   ScreenshotScenario('nutrition-manual', 'Manuell erfassen', (d) async {
@@ -109,6 +111,8 @@ final nutritionScenarios = <ScreenshotScenario>[
   ScreenshotScenario('nutrition-salt', 'Salz hinzufügen', (d) async {
     await d.tab('Essen');
     await d.tapKey('nutrition-add-food');
+    // Bei großer Schrift steht die Zeile weiter unten.
+    await d.scrollToKey('nutrition-mode-salt');
     await d.tapKey('nutrition-mode-salt');
   }),
   ScreenshotScenario('nutrition-entry', 'Eintrag bearbeiten', (d) async {
