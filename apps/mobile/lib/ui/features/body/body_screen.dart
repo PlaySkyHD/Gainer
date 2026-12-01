@@ -606,13 +606,13 @@ class _BodyScreenState extends State<BodyScreen> {
     final entries = snapshot.checkIns;
     final goals = snapshot.goalHistory;
     if (entries.isEmpty && goals.isEmpty) {
+      // Die Zeile sagt selbst, was hier erscheint; keine Fußnote dazu.
       return GainerGroupedSection(
-        footer: isLoading
-            ? null
-            : 'Hier erscheinen deine gespeicherten Check-ins.',
         children: [
           GainerListRow(
-            title: isLoading ? 'Verlauf wird geladen …' : 'Noch keine Einträge',
+            title: isLoading
+                ? 'Verlauf wird geladen …'
+                : 'Noch keine Check-ins',
           ),
         ],
       );
@@ -1419,9 +1419,10 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerListRow(
           key: const ValueKey('body-checkin-sleep-duration'),
           title: 'Dauer',
-          // Ein Wert ohne Zu-Bett- und Aufstehzeit (etwa aus Apple Health
-          // oder einem früheren Check-in) nennt seine Herkunft.
-          subtitle: storedOnly ? 'Ohne Uhrzeiten gespeichert' : null,
+          // Ein Check-in speichert nur die Dauer: Ohne neu eingetragene
+          // Zu-Bett- und Aufstehzeit beschreibt die Zeile den Wert, statt
+          // wie eine Systemmeldung zu klingen.
+          subtitle: storedOnly ? 'ohne Uhrzeiten' : null,
           value: duration == null ? '–' : formatSleepDuration(duration),
         ),
       ],
@@ -1456,11 +1457,10 @@ class _BodyScreenState extends State<BodyScreen> {
     final steps =
         model.checkInHealth?.steps ??
         _checkInFor(model, _dateOnly(_checkInDate))?.steps;
+    // Die Herkunft nennt die Zeile selbst („Keine Daten aus Apple Health“).
     return GainerGroupedSection(
       header: 'Schritte',
-      footer:
-          errorText ??
-          (steps == null ? 'Kommen automatisch aus Apple Health.' : null),
+      footer: errorText,
       children: [
         steps == null
             ? const GainerListRow(

@@ -185,7 +185,9 @@ void main() {
     await _open(tester, h);
 
     expect(_inSleep('7 h 18 min'), findsOneWidget);
-    expect(_inSleep('Ohne Uhrzeiten gespeichert'), findsOneWidget);
+    // Beschreibt den Wert, keine Systemmeldung wie „… gespeichert“.
+    expect(_inSleep('ohne Uhrzeiten'), findsOneWidget);
+    expect(find.textContaining('gespeichert'), findsNothing);
     expect(_inSleep('Eintragen'), findsNWidgets(2));
   });
 
@@ -241,6 +243,8 @@ void main() {
     await _open(tester, h);
 
     expect(find.text('Keine Daten aus Apple Health'), findsOneWidget);
+    // Die Zeile nennt die Herkunft schon; keine doppelte Fußnote.
+    expect(find.textContaining('Kommen automatisch'), findsNothing);
     expect(_inSleep('Eintragen'), findsNWidgets(2));
     expect(find.text('Gewicht aus Apple Health'), findsNothing);
 
