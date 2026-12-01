@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $FlutterSdkRoot,
-    [ValidateSet('All', 'Toolchain', 'FlutterChecks', 'FlutterTests', 'IosBuild', 'SimulatorBoot', 'NativeTests', 'UiCapture')]
+    [ValidateSet('All', 'Toolchain', 'FlutterChecks', 'FlutterTests', 'IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')]
     [string] $Phase = 'All',
     [string] $RepositoryRoot,
     [switch] $BuildIosSimulator
@@ -405,35 +405,6 @@ function Invoke-BootstatusRetry {
     if ($second.ExitCode -ne 0) { throw "simctl bootstatus failed on retry with exit code $($second.ExitCode)." }
 }
 
-# Final exact Booted inventory check, with one fresh inventory client if the first one timed out cleanly.
-function Get-BootedSimulatorAfterBootstatus {
-    param([Parameter(Mandatory)] $Boot)
-    $remaining = Get-BootPhaseRemainingSeconds $Boot.Clock $Boot.InternalBudgetSeconds
-    # Reserve enough time for one fresh inventory client if this first readiness
-    # query times out, including bounded process termination/output-drain time.
-    $finalRetryReserve = (2 * $Boot.ProcessCleanupReserve) + $Boot.MinimumInventoryRetrySeconds
-    $finalInventoryTimeout = [Math]::Min($Boot.InventoryTimeoutSeconds, $remaining - $finalRetryReserve)
-    if ($finalInventoryTimeout -lt $Boot.MinimumInventoryRetrySeconds) { throw 'Insufficient internal simulator boot phase budget remains for readiness and one bounded inventory retry.' }
-    $ready = Get-VerifiedSimulatorInventoryEntry $Boot.XcrunPath $Boot.SimulatorId $finalInventoryTimeout 'simctl final readiness inventory attempt=1' $Boot.ExecutablePrefixArguments $Boot.RuntimeIdentifier $Boot.SimulatorName -RequireBooted -ReturnConfirmedTimeout
-    Assert-BootPhaseWithinBudget $Boot.Clock $Boot.InternalBudgetSeconds 'Internal simulator boot phase deadline was exceeded while checking final readiness.'
-    if ($ready -and $ready.PSObject.Properties['InventoryTimedOut']) {
-        Assert-OwnedSimulatorRecord $Boot.StatePath $Boot.RunToken $Boot.SimulatorId $Boot.SimulatorName $Boot.RuntimeIdentifier
-        $remaining = Get-BootPhaseRemainingSeconds $Boot.Clock $Boot.InternalBudgetSeconds
-        $inventoryRetryTimeout = [Math]::Min($Boot.InventoryTimeoutSeconds, $remaining - $Boot.ProcessCleanupReserve)
-        if ($inventoryRetryTimeout -lt $Boot.MinimumInventoryRetrySeconds) {
-            throw 'Insufficient internal simulator boot phase budget remains for the one permitted fresh readiness inventory client.'
-        }
-        Assert-OwnedSimulatorRecord $Boot.StatePath $Boot.RunToken $Boot.SimulatorId $Boot.SimulatorName $Boot.RuntimeIdentifier
-        Write-Information "SIMULATOR INVENTORY RETRY utc=$([DateTime]::UtcNow.ToString('o')) udid=$($Boot.SimulatorId) timeout_seconds=$inventoryRetryTimeout reason=first_client_timed_out_terminated_and_drained" -InformationAction Continue
-        $ready = Get-VerifiedSimulatorInventoryEntry $Boot.XcrunPath $Boot.SimulatorId $inventoryRetryTimeout 'simctl final readiness inventory attempt=2' $Boot.ExecutablePrefixArguments $Boot.RuntimeIdentifier $Boot.SimulatorName -RequireBooted
-        Assert-BootPhaseWithinBudget $Boot.Clock $Boot.InternalBudgetSeconds 'Internal simulator boot phase deadline was exceeded after the one permitted readiness inventory retry.'
-    }
-    if (-not $ready -or $ready.RuntimeIdentifier -ne $Boot.RuntimeIdentifier -or $ready.Device.name -ne $Boot.SimulatorName -or $ready.Device.state -ne 'Booted') {
-        throw "Simulator $($Boot.SimulatorId) did not pass bootstatus and exact Booted inventory verification."
-    }
-    return $ready
-}
-
 function Invoke-CiSimulatorBootStatus {
     param(
         [Parameter(Mandatory)][string] $XcrunPath,
@@ -448,8 +419,7 @@ function Invoke-CiSimulatorBootStatus {
         [int] $InventoryTimeoutSeconds = 60,
         [string[]] $ExecutablePrefixArguments = @(),
         [int] $MinimumRetrySeconds = 10,
-        [int] $MinimumFirstAttemptSeconds = 30,
-        [int] $MinimumInventoryRetrySeconds = 10
+        [int] $MinimumFirstAttemptSeconds = 30
     )
     $phaseClock = [System.Diagnostics.Stopwatch]::StartNew()
     # Each timed-out client may use up to 5s to confirm process-tree termination
@@ -476,7 +446,6 @@ function Invoke-CiSimulatorBootStatus {
         InventoryTimeoutSeconds = $InventoryTimeoutSeconds
         RetryMaximumSeconds = $RetryMaximumSeconds
         MinimumRetrySeconds = $MinimumRetrySeconds
-        MinimumInventoryRetrySeconds = $MinimumInventoryRetrySeconds
         MinimumInventoryTimeout = $minimumInventoryTimeout
         ProcessCleanupReserve = $processCleanupReserve
         InventoryMinimumWorstCase = $inventoryMinimumWorstCase
@@ -490,9 +459,10 @@ function Invoke-CiSimulatorBootStatus {
     else {
         Invoke-BootstatusRetry $boot
     }
-    $ready = Get-BootedSimulatorAfterBootstatus $boot
-    Write-Information "SIMULATOR BOOTSTATUS VERIFIED utc=$([DateTime]::UtcNow.ToString('o')) udid=$SimulatorId state=$($ready.Device.state)" -InformationAction Continue
-    return $ready.Device
+    # The exact Booted inventory check runs in the SimulatorReady phase after the app build. Right after
+    # the first boot of a new simulator CoreSimulator answered `simctl list` only after up to 90 s; three
+    # minutes later in under 1 s (measured on macos-15).
+    Write-Information "SIMULATOR BOOTSTATUS COMPLETED utc=$([DateTime]::UtcNow.ToString('o')) udid=$SimulatorId" -InformationAction Continue
 }
 
 function Get-RuntimeMetadataVersion {
@@ -857,19 +827,50 @@ function Invoke-SimulatorBootPhase {
     Write-Information "SIMULATOR BOOTSTATUS START utc=$([DateTime]::UtcNow.ToString('o')) udid=$simulatorId" -InformationAction Continue
     if ($isGitHubActions) {
         $availableBootBudget = 270 - [int][Math]::Ceiling($script:PhaseTimer.Elapsed.TotalSeconds)
-        $deviceAfterBoot = Invoke-CiSimulatorBootStatus '/usr/bin/xcrun' $runToken $simulatorStatePath $simulatorId $simulatorName $selected.RuntimeIdentifier -InternalBudgetSeconds $availableBootBudget
+        Invoke-CiSimulatorBootStatus '/usr/bin/xcrun' $runToken $simulatorStatePath $simulatorId $simulatorName $selected.RuntimeIdentifier -InternalBudgetSeconds $availableBootBudget
+        # SimulatorReady confirms the Booted state from the inventory once CoreSimulator has settled.
+        $simulatorState.state = 'BootstatusCompleted'
     }
     else {
         Invoke-Checked '/usr/bin/xcrun' @('simctl', 'bootstatus', $simulatorId, '-b')
         $deviceAfterBoot = Get-LocalSimulatorDeviceAfterBoot $simulatorId
+        if (-not $deviceAfterBoot -or $deviceAfterBoot.state -ne 'Booted') {
+            throw "Simulator $simulatorId did not reach Booted state after bootstatus."
+        }
+        $simulatorState.state = $deviceAfterBoot.state
     }
-    if (-not $deviceAfterBoot -or $deviceAfterBoot.state -ne 'Booted') {
-        throw "Simulator $simulatorId did not reach Booted state after bootstatus."
-    }
-    $simulatorState.state = $deviceAfterBoot.state
     $simulatorState.recordedAtUtc = [DateTime]::UtcNow.ToString('o')
     $simulatorState | ConvertTo-Json | Set-Content -LiteralPath $simulatorStatePath -Encoding utf8
-    Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$simulatorName runtimeMajor=$($selected.RuntimeMajor) runtime=$($selected.RuntimeIdentifier) udid=$simulatorId owned=$simulatorOwned state=$($deviceAfterBoot.state)" -InformationAction Continue
+    Write-Information "SIMULATOR BOOTED utc=$([DateTime]::UtcNow.ToString('o')) name=$simulatorName runtimeMajor=$($selected.RuntimeMajor) runtime=$($selected.RuntimeIdentifier) udid=$simulatorId owned=$simulatorOwned state=$($simulatorState.state)" -InformationAction Continue
+}
+
+function Invoke-SimulatorReadyPhase {
+    Assert-PinnedFlutter
+    Assert-IosBuildPrerequisites
+    if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
+        throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot first."
+    }
+    $simulatorState = Get-Content -LiteralPath $simulatorStatePath -Raw | ConvertFrom-Json
+    if ($simulatorState.runToken -ne $runToken) {
+        throw "Simulator boot record is stale for this workflow run (expected token '$runToken')."
+    }
+    if ($simulatorState.state -eq 'Booted') {
+        Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) udid=$($simulatorState.simulatorId) source=boot-phase" -InformationAction Continue
+        return
+    }
+    if ($simulatorState.state -ne 'BootstatusCompleted') {
+        throw "Simulator boot did not complete (state '$($simulatorState.state)')."
+    }
+    Assert-OwnedSimulatorRecord $simulatorStatePath $runToken ([string]$simulatorState.simulatorId) ([string]$simulatorState.simulatorName) ([string]$simulatorState.runtimeIdentifier)
+    # One query, no second attempt: a hang here is a failure, not something to retry.
+    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 60 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
+    if (-not $ready) {
+        throw "Simulator $($simulatorState.simulatorId) is missing from the simulator inventory."
+    }
+    $simulatorState.state = 'Booted'
+    $simulatorState.recordedAtUtc = [DateTime]::UtcNow.ToString('o')
+    $simulatorState | ConvertTo-Json | Set-Content -LiteralPath $simulatorStatePath -Encoding utf8
+    Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$($simulatorState.simulatorName) runtime=$($simulatorState.runtimeIdentifier) udid=$($simulatorState.simulatorId) state=Booted" -InformationAction Continue
 }
 
 function Invoke-NativeTestsPhase {
@@ -1138,6 +1139,7 @@ $phaseMap = [ordered]@{
     FlutterTests = { Invoke-FlutterTestsPhase }
     IosBuild = { Invoke-IosBuildPhase }
     SimulatorBoot = { Invoke-SimulatorBootPhase }
+    SimulatorReady = { Invoke-SimulatorReadyPhase }
     NativeTests = { Invoke-NativeTestsPhase }
     UiCapture = { Invoke-UiCapturePhase }
 }
@@ -1147,7 +1149,7 @@ if ($Phase -eq 'All') {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
-        foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'NativeTests', 'UiCapture')) {
+        foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
             Invoke-Phase $phaseName $phaseMap[$phaseName]
         }
     }

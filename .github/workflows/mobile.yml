@@ -240,6 +240,14 @@ jobs:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
 
+      # Checks the booted simulator in the inventory once CoreSimulator has settled after the boot.
+      - name: Verify the iOS Simulator is ready
+        timeout-minutes: 3
+        shell: pwsh
+        env:
+          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
+        run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
+
       - name: Run complete native XCTest suite
         timeout-minutes: 12
         shell: pwsh
