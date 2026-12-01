@@ -74,7 +74,7 @@ public sealed class EnergyExpenditureTests
         Assert.IsNull(result.PreviousWeek.ObservedTdeeKcal);
         Assert.IsNull(result.PreviousWeek.BlendedTdeeKcal);
         Assert.AreEqual(2300m, result.PreviousWeek.FormulaTdeeKcal);
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { EnergyExpenditureReasons.NotEnoughCompleteDays },
             result.PreviousWeek.Reasons.ToArray());
     }

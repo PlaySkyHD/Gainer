@@ -269,7 +269,7 @@ public sealed class InsightQueriesTests
             Goal = EnergyGoal.Maintain,
         }).Results.TdeeKcal;
         Assert.AreEqual(expected, result.Current.FormulaTdeeKcal);
-        CollectionAssert.AreEqual(new[] { EnergyExpenditureReasons.NotEnoughCompleteDays }, result.Current.Reasons.ToArray());
+        Assert.AreSequenceEqual(new[] { EnergyExpenditureReasons.NotEnoughCompleteDays }, result.Current.Reasons.ToArray());
         Assert.IsNull(result.Current.BlendedTdeeKcal);
 
         await using AppDbContext second = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);

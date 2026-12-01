@@ -142,7 +142,8 @@ public static class EnergyExpenditure
             .ToArray();
         (int weighIns, decimal? kgPerDay) = InsightAlgorithms.WeightTrend(input.Weights, from, input.Through);
         decimal? average = complete.Length == 0 ? null : complete.Sum() / complete.Length;
-        decimal? density = kgPerDay is { } slope ? (slope > 0 ? gainDensity : lossDensity) : null;
+        decimal? density = null;
+        if (kgPerDay is { } slope) density = slope > 0 ? gainDensity : lossDensity;
         var reasons = new List<string>();
         if (complete.Length < MinCompleteDays) reasons.Add(EnergyExpenditureReasons.NotEnoughCompleteDays);
         if (weighIns < MinWeighIns) reasons.Add(EnergyExpenditureReasons.NotEnoughWeighIns);
