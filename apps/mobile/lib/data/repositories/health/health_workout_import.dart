@@ -111,6 +111,31 @@ abstract final class HealthWorkoutImport {
     int intervalSeconds = sampleIntervalSeconds,
   }) {
     if (points.isEmpty || duration <= Duration.zero) return const [];
+    final means = _bucketMeans(points, duration, intervalSeconds);
+    final maxCarriedBuckets = maxCarriedGap.inSeconds ~/ intervalSeconds;
+    final result = List<int>.filled(means.length, 0);
+    int? lastValue;
+    var lastIndex = -1;
+    for (var index = 0; index < means.length; index++) {
+      final mean = means[index];
+      if (mean != null) {
+        final value = mean >= 25 && mean <= 250 ? mean : 0;
+        result[index] = value;
+        lastValue = value == 0 ? null : value;
+        lastIndex = index;
+      } else if (lastValue != null && index - lastIndex <= maxCarriedBuckets) {
+        result[index] = lastValue;
+      }
+    }
+    return result.any((bpm) => bpm > 0) ? result : const [];
+  }
+
+  /// Gerundeter Mittelwert je Intervall ab Beginn; null ohne Probe.
+  static List<int?> _bucketMeans(
+    List<HealthHeartRatePoint> points,
+    Duration duration,
+    int intervalSeconds,
+  ) {
     final intervalMicros = intervalSeconds * Duration.microsecondsPerSecond;
     final count = duration.inMicroseconds ~/ intervalMicros + 1;
     final sums = List<double>.filled(count, 0);
@@ -123,22 +148,10 @@ abstract final class HealthWorkoutImport {
       sums[index] += point.bpm;
       counts[index]++;
     }
-    final maxCarriedBuckets = maxCarriedGap.inSeconds ~/ intervalSeconds;
-    final result = List<int>.filled(count, 0);
-    int? lastValue;
-    var lastIndex = -1;
-    for (var index = 0; index < count; index++) {
-      if (counts[index] > 0) {
-        final mean = (sums[index] / counts[index]).round();
-        final value = mean >= 25 && mean <= 250 ? mean : 0;
-        result[index] = value;
-        lastValue = value == 0 ? null : value;
-        lastIndex = index;
-      } else if (lastValue != null && index - lastIndex <= maxCarriedBuckets) {
-        result[index] = lastValue;
-      }
-    }
-    return result.any((bpm) => bpm > 0) ? result : const [];
+    return [
+      for (var index = 0; index < count; index++)
+        counts[index] == 0 ? null : (sums[index] / counts[index]).round(),
+    ];
   }
 
   /// Cardio-Einheit aus dem Workout; null, wenn App oder Server sie ablehnen

@@ -671,21 +671,14 @@ class EnergyDerivationRecord {
     final usesBodyFat = inputs.person.bodyFatPercent != null;
     final usesDaily = inputs.activity.dailyActivityLevel != null;
     final usesPal = inputs.activity.palLevel != null;
-    bool fits(bool used, EnergyValueOrigin? origin) =>
-        !used || (origin != null && _isSuggestedOrManual(origin));
-    bool fitsLevel(bool used, EnergyValueOrigin? origin) =>
-        fits(used, origin) ||
-        (used && origin == EnergyValueOrigin.previousTarget);
     _requireValid([
-      if (given.weightKg != EnergyValueOrigin.checkIn &&
-          given.weightKg != EnergyValueOrigin.manual)
-        'inputOrigins.weightKg',
-      if (!fits(usesBodyFat, given.bodyFatPercent) &&
-          !(usesBodyFat && given.bodyFatPercent == EnergyValueOrigin.checkIn))
+      if (!_weightOrigins.contains(given.weightKg)) 'inputOrigins.weightKg',
+      if (!_fits(usesBodyFat, given.bodyFatPercent, _bodyFatOrigins))
         'inputOrigins.bodyFatPercent',
-      if (!fitsLevel(usesDaily, given.dailyActivityLevel))
+      if (!_fits(usesDaily, given.dailyActivityLevel, _levelOrigins))
         'inputOrigins.dailyActivityLevel',
-      if (!fitsLevel(usesPal, given.palLevel)) 'inputOrigins.palLevel',
+      if (!_fits(usesPal, given.palLevel, _levelOrigins))
+        'inputOrigins.palLevel',
       if (given.sessions.length != inputs.activity.sessions.length ||
           !given.sessions.every(_isSuggestedOrManual))
         'inputOrigins.sessions',
@@ -698,6 +691,28 @@ class EnergyDerivationRecord {
       sessions: List.unmodifiable(given.sessions),
     );
   }
+
+  /// Erlaubte Herkunft je Wert; ein ungenutzter Wert braucht keine.
+  static const _weightOrigins = {
+    EnergyValueOrigin.checkIn,
+    EnergyValueOrigin.manual,
+  };
+  static const _bodyFatOrigins = {
+    EnergyValueOrigin.checkIn,
+    EnergyValueOrigin.suggested,
+    EnergyValueOrigin.manual,
+  };
+  static const _levelOrigins = {
+    EnergyValueOrigin.suggested,
+    EnergyValueOrigin.manual,
+    EnergyValueOrigin.previousTarget,
+  };
+
+  static bool _fits(
+    bool used,
+    EnergyValueOrigin? origin,
+    Set<EnergyValueOrigin> allowed,
+  ) => !used || allowed.contains(origin);
 
   static bool _isSuggestedOrManual(EnergyValueOrigin origin) =>
       origin == EnergyValueOrigin.suggested ||

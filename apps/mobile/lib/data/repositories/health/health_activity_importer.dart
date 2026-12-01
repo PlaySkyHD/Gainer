@@ -235,21 +235,39 @@ class HealthActivityImporter {
       anchor: await _readAnchor(),
       sinceUtc: now.toUtc().subtract(const Duration(days: lookbackDays)),
     );
-    final candidates = <({HealthWorkout workout, CardioSession session})>[];
-    for (final workout in batch.workouts) {
-      if (HealthWorkoutImport.isFromGainer(workout)) {
-        counts.skippedOwn++;
-        continue;
-      }
-      final type = HealthWorkoutImport.activityTypeOf(workout);
-      if (type == null) {
-        counts.skippedByType++;
-        continue;
-      }
-      if (await _isKnown(workout.uuid)) {
+    final candidates = await _candidates(batch.workouts, counts, now);
+    final accepted = await _withoutOverlaps(candidates, counts, now);
+    accepted.sort((a, b) => a.startedAtUtc.compareTo(b.startedAtUtc));
+    for (final session in accepted) {
+      if (!_canRun) return;
+      try {
+        await cardio.saveFinished(session);
+        counts.imported++;
+      } on CardioSessionExistsException {
         counts.skippedKnown++;
-        continue;
       }
+      await store.writeSyncMetadata(importedKey(session.sessionId), true);
+    }
+    // Erst nach dem gespeicherten Stapel: Ein Abbruch liest ihn erneut.
+    if (!_canRun) return;
+    final anchor = batch.anchor;
+    if (anchor != null) {
+      await store.writeSyncMetadata(anchorKey, base64Encode(anchor));
+    }
+    counts.workoutsRead = true;
+  }
+
+  /// Workouts, die Gainer übernehmen kann, mit ihrer Einheit; Übersprungene
+  /// zählen in [counts].
+  Future<List<_Candidate>> _candidates(
+    List<HealthWorkout> workouts,
+    _Counts counts,
+    DateTime now,
+  ) async {
+    final candidates = <_Candidate>[];
+    for (final workout in workouts) {
+      final type = await _importableType(workout, counts);
+      if (type == null) continue;
       final session = HealthWorkoutImport.sessionFrom(workout, type, now: now);
       if (session == null) {
         counts.skippedInvalid++;
@@ -257,8 +275,37 @@ class HealthActivityImporter {
       }
       candidates.add((workout: workout, session: session));
     }
+    return candidates;
+  }
 
-    // Vorhandene Einheiten und eine laufende Aufzeichnung gehen vor.
+  /// Die Sportart eines neuen, fremden Workouts; sonst null und gezählt.
+  Future<CardioActivityType?> _importableType(
+    HealthWorkout workout,
+    _Counts counts,
+  ) async {
+    if (HealthWorkoutImport.isFromGainer(workout)) {
+      counts.skippedOwn++;
+      return null;
+    }
+    final type = HealthWorkoutImport.activityTypeOf(workout);
+    if (type == null) {
+      counts.skippedByType++;
+      return null;
+    }
+    if (await _isKnown(workout.uuid)) {
+      counts.skippedKnown++;
+      return null;
+    }
+    return type;
+  }
+
+  /// Vorhandene Einheiten und eine laufende Aufzeichnung gehen vor; von sich
+  /// überschneidenden neuen Workouts bleibt das bevorzugte.
+  Future<List<CardioSession>> _withoutOverlaps(
+    List<_Candidate> candidates,
+    _Counts counts,
+    DateTime now,
+  ) async {
     final taken = <(DateTime, DateTime)>[
       for (final session in await cardio.readSessions())
         (session.startedAtUtc, session.endedAtUtc),
@@ -286,25 +333,7 @@ class HealthActivityImporter {
       taken.add((session.startedAtUtc, session.endedAtUtc));
       accepted.add(session);
     }
-
-    accepted.sort((a, b) => a.startedAtUtc.compareTo(b.startedAtUtc));
-    for (final session in accepted) {
-      if (!_canRun) return;
-      try {
-        await cardio.saveFinished(session);
-        counts.imported++;
-      } on CardioSessionExistsException {
-        counts.skippedKnown++;
-      }
-      await store.writeSyncMetadata(importedKey(session.sessionId), true);
-    }
-    // Erst nach dem gespeicherten Stapel: Ein Abbruch liest ihn erneut.
-    if (!_canRun) return;
-    final anchor = batch.anchor;
-    if (anchor != null) {
-      await store.writeSyncMetadata(anchorKey, base64Encode(anchor));
-    }
-    counts.workoutsRead = true;
+    return accepted;
   }
 
   Future<Uint8List?> _readAnchor() async {
@@ -348,3 +377,5 @@ class _Counts {
     workoutsRead: workoutsRead,
   );
 }
+
+typedef _Candidate = ({HealthWorkout workout, CardioSession session});

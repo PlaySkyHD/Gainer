@@ -458,6 +458,29 @@ class MobileAuthController extends ChangeNotifier
     }
   }
 
+  /// Automatischer Import aus Apple Health; null ohne Apple Health.
+  HealthActivityImporter? _healthImporter({
+    required LocalSyncStore store,
+    required CardioRepository cardio,
+    required LocalDatabase installDb,
+    required bool Function() isActive,
+  }) {
+    final platform = healthActivity;
+    if (platform == null) return null;
+    return HealthActivityImporter(
+      platform: platform,
+      store: store,
+      dailyActivity: DailyActivityRepository(
+        store: store,
+        ids: newUuidV4,
+        clock: DateTime.now,
+      ),
+      cardio: cardio,
+      authorizationFlag: InstallationHealthImportAuthorizationFlag(installDb),
+      isActive: isActive,
+    );
+  }
+
   Future<void> _openAccount(ApiSession session, {required bool online}) async {
     final api = _api;
     final installDb = _installationDatabase;
@@ -572,25 +595,13 @@ class MobileAuthController extends ChangeNotifier
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),
     );
-    final healthActivity = this.healthActivity;
-    final healthImport = healthActivity == null
-        ? null
-        : HealthActivityImporter(
-            platform: healthActivity,
-            store: store,
-            dailyActivity: DailyActivityRepository(
-              store: store,
-              ids: newUuidV4,
-              clock: DateTime.now,
-            ),
-            cardio: cardio,
-            authorizationFlag: InstallationHealthImportAuthorizationFlag(
-              installDb,
-            ),
-            isActive: () =>
-                identical(account, nextScope) &&
-                _sessionGeneration == generation,
-          );
+    final healthImport = _healthImporter(
+      store: store,
+      cardio: cardio,
+      installDb: installDb,
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
     nextScope = AccountScope(
       session: session,
       generation: generation,

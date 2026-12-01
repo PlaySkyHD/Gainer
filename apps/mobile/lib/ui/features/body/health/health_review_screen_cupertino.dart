@@ -141,29 +141,45 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           if (widget.activityImport case final importer?)
             ..._activityImportChildren(context, importer),
           _rangeSection(vm),
-          if (review == null) ...[
-            const SizedBox(height: GainerSpacing.m),
-            GainerPillButton(
-              label: 'Health-Proben laden',
-              expand: true,
-              onPressed: vm.isLoading ? null : () => _prepare(vm),
-            ),
-          ],
-          if (review != null) ..._reviewChildren(context, vm, review),
-          if (vm.lastResults.isNotEmpty) ..._importStatusChildren(context, vm),
-          if (vm.errorMessage != null)
-            _notice(context, vm.errorMessage!, isError: true),
-          ..._workoutExportChildren(context, vm),
-          // Beim Export zeigt die Zeile den Ladezustand selbst.
-          if (vm.isLoading && _exportingId == null)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Center(child: CupertinoActivityIndicator()),
-            ),
+          ..._weightReviewChildren(context, vm, review),
+          ..._statusChildren(context, vm),
         ],
       );
     },
   );
+
+  /// Laden oder die geladene Prüfung der Gewichtsproben.
+  List<Widget> _weightReviewChildren(
+    BuildContext context,
+    HealthReviewViewModel vm,
+    HealthWeightReview? review,
+  ) => review == null
+      ? [
+          const SizedBox(height: GainerSpacing.m),
+          GainerPillButton(
+            label: 'Health-Proben laden',
+            expand: true,
+            onPressed: vm.isLoading ? null : () => _prepare(vm),
+          ),
+        ]
+      : _reviewChildren(context, vm, review);
+
+  /// Ergebnisse, Fehler, Workout-Export und Ladezustand.
+  List<Widget> _statusChildren(
+    BuildContext context,
+    HealthReviewViewModel vm,
+  ) => [
+    if (vm.lastResults.isNotEmpty) ..._importStatusChildren(context, vm),
+    if (vm.errorMessage != null)
+      _notice(context, vm.errorMessage!, isError: true),
+    ..._workoutExportChildren(context, vm),
+    // Beim Export zeigt die Zeile den Ladezustand selbst.
+    if (vm.isLoading && _exportingId == null)
+      const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(child: CupertinoActivityIndicator()),
+      ),
+  ];
 
   List<Widget> _toolbar(HealthReviewViewModel vm, HealthWeightReview? review) =>
       [
