@@ -3714,7 +3714,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         GainerGroupedSection(
           header:
               'Erkannt${draft.servingMassGrams == null ? '' : ' · ${_fmtGrams(draft.servingMassGrams!)} g pro Portion'}',
-          footer: 'Werte pro 100 g. Prüfe alle Werte. Der Scan allein speichert nichts.',
+          footer: 'Werte pro 100 g. Der Scan allein speichert nichts.',
           children: [
             GainerListRow(title: 'Gelesen', value: _labelBasis(draft.basis)),
             GainerListRow(

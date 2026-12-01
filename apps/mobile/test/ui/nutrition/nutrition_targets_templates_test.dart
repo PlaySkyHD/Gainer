@@ -766,6 +766,8 @@ void main() {
       );
       await tester.tap(row);
       await tester.pumpAndSettle();
+      // Ein Wort im Kopf, damit es neben „Sichern“ auch groß ganz passt.
+      expect(find.text('Tagesvorlage'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('template-name')),
         'Ruhetag',

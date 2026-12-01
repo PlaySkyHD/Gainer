@@ -137,6 +137,30 @@ void main() {
       );
     });
 
+    testWidgets('two fast taps add once and leave no error', (tester) async {
+      final vm = await _pump(tester, seed: _seedHistory);
+      await tester.tap(find.byKey(const ValueKey('meal-add-snacks')));
+      await tester.pumpAndSettle();
+      final several = find.byKey(const ValueKey('nutrition-add-several'));
+      await tester.ensureVisible(several);
+      await tester.pumpAndSettle();
+      await tester.tap(several);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_quickAdd('Skyr natur'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_quickAdd('Skyr natur'));
+      await tester.tap(_quickAdd('Skyr natur'));
+      await tester.pumpAndSettle();
+
+      expect(
+        vm.snapshot!.day.entries.where((e) => e.productName == 'Skyr natur'),
+        hasLength(1),
+      );
+      expect(vm.errorMessage, isNull);
+      expect(find.byType(GainerErrorText), findsNothing);
+    });
+
     testWidgets('VoiceOver names food, amount and meal; the target is at '
         'least 44 pt', (tester) async {
       final handle = tester.ensureSemantics();
