@@ -9,11 +9,16 @@ class _DayCard extends StatelessWidget {
   const _DayCard({
     required this.totals,
     required this.target,
+    this.complete = _MacroCompleteness.none,
     required this.onManage,
     required this.onDayKind,
   });
 
   final NutritionTotals totals;
+
+  /// Welche Makros alle Einträge des Tages kennen; nur dann steht der Rest
+  /// („noch 60 g“) unter dem Balken.
+  final _MacroCompleteness complete;
   NutritionDayTarget? get _goal => target?.target;
   final NutritionDayTargetResult? target;
   final VoidCallback onManage;
@@ -46,7 +51,9 @@ class _DayCard extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final column = (constraints.maxWidth - 2 * GainerSpacing.s) / 3;
-            final stacked = column < _macroColumnWidth * scale;
+            final stacked =
+                column < _macroColumnWidth * scale ||
+                !_captionsFit(context, _macros(colors, goal), column);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -126,15 +133,22 @@ class _DayCard extends StatelessWidget {
     GainerColors colors,
     NutritionDayTarget? goal,
   ) => [
-    for (final (name, consumed, target, color) in [
-      ('Protein', totals.proteinGrams, goal?.proteinGrams, colors.protein),
+    for (final (name, consumed, target, color, known) in [
+      (
+        'Protein',
+        totals.proteinGrams,
+        goal?.proteinGrams,
+        colors.protein,
+        complete.protein,
+      ),
       (
         'Kohlenhydrate',
         totals.carbohydrateGrams,
         goal?.carbohydrateGrams,
         colors.carbohydrate,
+        complete.carbohydrate,
       ),
-      ('Fett', totals.fatGrams, goal?.fatGrams, colors.fat),
+      ('Fett', totals.fatGrams, goal?.fatGrams, colors.fat, complete.fat),
     ])
       GainerMacroValue(
         name: name,
@@ -143,9 +157,38 @@ class _DayCard extends StatelessWidget {
         target: consumed == null || target == null || target <= 0
             ? null
             : consumed / target,
-        exceeded: consumed != null && target != null && consumed > target,
+        exceeded: macroOverTarget(consumed: consumed, target: target),
+        remaining: macroRemainingCaption(
+          consumed: consumed,
+          target: target,
+          complete: known,
+        ),
       ),
   ];
+
+  /// Ob jeder Rest („123 g über Ziel“) einzeilig in eine Spalte passt; die
+  /// feste Spaltenbreite misst nur den längsten Namen.
+  static bool _captionsFit(
+    BuildContext context,
+    List<GainerMacroValue> macros,
+    double column,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    for (final macro in macros) {
+      final text = macro.remaining;
+      if (text == null) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: GainerTypography.caption),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      if (width > column) return false;
+    }
+    return true;
+  }
 
   /// Ballaststoffe (Mindestziel) und Salz (Obergrenze, mit Zehntel) als
   /// ruhige Nebenzeile.
@@ -230,7 +273,10 @@ class _StackedMacro extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final fraction = macro.target;
     return Semantics(
-      label: '${macro.name} ${macro.value}',
+      label: [
+        '${macro.name} ${macro.value.replaceAll(' / ', ' von ')}',
+        ?macro.remaining,
+      ].join(', '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,13 +316,53 @@ class _StackedMacro extends StatelessWidget {
               consumed: fraction,
               target: 1,
               height: 4,
-              color: macro.color,
+              warnWhenExceeded: false,
+              color: macro.exceeded ? colors.warning : macro.color,
+            ),
+          ],
+          if (macro.remaining case final text?) ...[
+            const SizedBox(height: 2),
+            Text(
+              text,
+              key: ValueKey('nutrition-macro-remaining-${macro.name}'),
+              style: GainerTypography.caption.copyWith(
+                color: colors.secondaryText,
+              ),
             ),
           ],
         ],
       ),
     );
   }
+}
+
+/// Ob alle Einträge eines Tages Protein, Kohlenhydrate und Fett kennen.
+/// Fehlt der Wert bei einem Eintrag, wäre die Tagessumme nur eine Teilsumme.
+class _MacroCompleteness {
+  const _MacroCompleteness({
+    required this.protein,
+    required this.carbohydrate,
+    required this.fat,
+  });
+
+  static const none = _MacroCompleteness(
+    protein: false,
+    carbohydrate: false,
+    fat: false,
+  );
+
+  factory _MacroCompleteness.of(List<NutritionEntry> entries) =>
+      _MacroCompleteness(
+        protein: entries.every((e) => e.per100Grams.proteinGrams != null),
+        carbohydrate: entries.every(
+          (e) => e.per100Grams.carbohydrateGrams != null,
+        ),
+        fat: entries.every((e) => e.per100Grams.fatGrams != null),
+      );
+
+  final bool protein;
+  final bool carbohydrate;
+  final bool fat;
 }
 
 /// Große Zahl mit kleiner Beschriftung darunter.

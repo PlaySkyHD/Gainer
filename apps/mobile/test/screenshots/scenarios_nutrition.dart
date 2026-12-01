@@ -68,8 +68,13 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Menge in Stück für ein zuletzt verwendetes Lebensmittel',
     (d) async {
       await d.tab('Essen');
-      await d.tapKey('nutrition-add-food');
-      await d.tapText('Hühnerei');
+      // Über das Frühstück, damit Hühnerei unabhängig von der Uhrzeit unter
+      // „Zuletzt verwendet“ steht; gestern in Gramm erfasst, also auf Stück
+      // umschalten.
+      await d.scrollToKey('meal-add-breakfast');
+      await d.tapKey('meal-add-breakfast');
+      await d.tapKey('nutrition-recent-Hühnerei');
+      await d.tapText('Stück');
     },
   ),
   ScreenshotScenario(
@@ -165,7 +170,7 @@ final nutritionScenarios = <ScreenshotScenario>[
       // „Hinzufügen“ unter dem Mittagessen wählt die Mahlzeit vor.
       await d.scrollToKey('meal-add-lunch');
       await d.tapKey('meal-add-lunch');
-      await d.tapText('Lachsfilet');
+      await d.tapKey('nutrition-recent-Brokkoli');
     },
   ),
   ScreenshotScenario(
@@ -204,6 +209,52 @@ final nutritionScenarios = <ScreenshotScenario>[
       await d.scrollToKey('energy-sources');
       await d.tapKey('energy-sources');
       await d.scrollToKey('energy-sources-list');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-u-copy-meal',
+    'Leeres Abendessen heute mit „Wie gestern“ (Lachsfilet)',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-dinner');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-u-copy-meal-done',
+    'Abendessen nach „Übernehmen“: Einträge in der Karte, Bestätigung',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-dinner');
+      await d.tapKey('nutrition-copy-meal');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-u-add-snacks',
+    'Hinzufügen für Snacks: Snacks zuerst, mit gewohnter Menge und kcal',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-snacks');
+      await d.tapKey('meal-add-snacks');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-u-amount-recent',
+    'Mengenschritt aus „Zuletzt verwendet“: 250 g vorbelegt, mit Protein',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-snacks');
+      await d.tapKey('meal-add-snacks');
+      await d.tapKey('nutrition-recent-Skyr natur');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-u-amount-manual',
+    'Manuell erfasstes Lebensmittel erneut: gewohnte Menge, ohne Quelle',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('meal-add-breakfast');
+      await d.tapKey('meal-add-breakfast');
+      await d.tapKey('nutrition-recent-Haferflocken mit Joghurt');
     },
   ),
 ];
