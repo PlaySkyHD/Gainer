@@ -97,39 +97,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, foreign.Version);
     }
 
-    [TestMethod]
-    public async Task CalculatorTakesBodyFatFromACheckInOfTheLast30Days()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        Guid other = await CreateUserAsync(app, "other@example.test");
-        await SeedBodyCompositionAsync(other, Today, 99m, 25m, null);
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
-        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-        await SeedProfileAsync(owner, AdultProfile(Today.AddYears(-30)));
-        await SeedBodyGoalAsync(owner, BodyGoalKind.Maintain);
-        Dictionary<string, object?> quick = new() { ["mode"] = "quick", ["palLevel"] = "moderate" };
-
-        // 31 days old is too old; the other user's body fat is never used.
-        await SeedBodyCompositionAsync(owner, Today.AddDays(-31), 80m, 20m, null);
-        await SeedBodyCompositionAsync(owner, Today.AddDays(-1), 80m, null, null);
-        await AssertPreviewBodyFatAsync(mcp, quick, null, null);
-
-        // Exactly 30 days old counts and comes from the check-in.
-        await SeedBodyCompositionAsync(owner, Today.AddDays(-30), 80m, 15m, null);
-        await AssertPreviewBodyFatAsync(mcp, quick, 15, Today.AddDays(-30));
-
-        // The newest value wins, also when the weight is given.
-        await SeedBodyCompositionAsync(owner, Today, 80m, 18.5m, null);
-        await AssertPreviewBodyFatAsync(mcp, new(quick) { ["weightKg"] = 81 }, 18.5, Today);
-        await AssertMatchesOutputSchemaAsync(mcp, Preview, quick);
-    }
-
     private async Task AssertMatchesOutputSchemaAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
     {
         McpClientTool definition = (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken))
@@ -142,29 +109,6 @@ public sealed partial class ConnectorFlowTests
         var errors = new List<string>();
         OutputSchemaChecker.Check(schema, schema, content.RootElement, tool, errors);
         Assert.IsEmpty(errors, string.Join("\n", errors));
-    }
-
-    private async Task AssertPreviewBodyFatAsync(
-        McpClient mcp, Dictionary<string, object?> arguments, double? bodyFatPercent, DateOnly? checkInDate)
-    {
-        using JsonDocument preview = await JsonAsync(mcp, Preview, arguments);
-        JsonElement derivation = preview.RootElement.GetProperty("derivation");
-        JsonElement origin = derivation.GetProperty("inputOrigins").GetProperty("bodyFatPercent");
-        JsonElement katchMcArdle = derivation.GetProperty("formulaResults").GetProperty("comparisons").GetProperty("katchMcArdleKcal");
-        if (bodyFatPercent is { } expected)
-        {
-            Assert.AreEqual(expected, derivation.GetProperty("inputs").GetProperty("bodyFatPercent").GetDouble());
-            Assert.AreEqual("checkIn", origin.GetString());
-            Assert.AreEqual(JsonValueKind.Number, katchMcArdle.ValueKind);
-            Assert.AreEqual(Iso(checkInDate!.Value), preview.RootElement.GetProperty("bodyFatCheckInDate").GetString());
-        }
-        else
-        {
-            Assert.IsTrue(IsEmpty(derivation.GetProperty("inputs"), "bodyFatPercent"));
-            Assert.AreEqual(JsonValueKind.Null, origin.ValueKind);
-            Assert.AreEqual(JsonValueKind.Null, katchMcArdle.ValueKind);
-            Assert.IsTrue(IsEmpty(preview.RootElement, "bodyFatCheckInDate"));
-        }
     }
 
     private async Task SeedBodyCompositionAsync(

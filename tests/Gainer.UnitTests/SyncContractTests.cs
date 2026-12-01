@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 9];
+    private static readonly int[] ExpectedProtocolWindow = [2, 10];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -84,6 +84,7 @@ public sealed class SyncContractTests
                 nameof(ResourceKind.CardioSession),
                 nameof(ResourceKind.TrainingSchedule), nameof(ResourceKind.NutritionDayTemplate),
                 nameof(ResourceKind.WaterIntakeDay), nameof(ResourceKind.UserProfile),
+                nameof(ResourceKind.DailyActivityDay),
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.PreviousVersion).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
@@ -92,20 +93,29 @@ public sealed class SyncContractTests
                 nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession),
                 nameof(ResourceKind.TrainingSchedule), nameof(ResourceKind.NutritionDayTemplate),
                 nameof(ResourceKind.WaterIntakeDay), nameof(ResourceKind.UserProfile),
+                nameof(ResourceKind.DailyActivityDay),
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.TrainingContractVersion).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
             new[]
             {
                 nameof(ResourceKind.CustomExercise), nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession),
+                nameof(ResourceKind.DailyActivityDay),
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.CategoriesRemovedVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession) },
+            new[] { nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay) },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.UserProfileVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.CardioSession) },
-            SyncResourceProtocol.TypesNewerThan(SyncProtocol.CardioActivityTypesVersion - 1).ToArray());
+            new[] { nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.CardioActivityTypesVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.DailyActivityDay) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.DailyActivityVersion - 1).ToArray());
+        Assert.IsFalse(SyncResourceProtocol.Supports(
+            SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.DailyActivityDay)));
+        Assert.IsTrue(SyncResourceProtocol.Supports(
+            SyncProtocol.DailyActivityVersion, nameof(ResourceKind.DailyActivityDay)));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.UserProfileVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsTrue(SyncResourceProtocol.Supports(
             SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.CardioSession)));
@@ -140,14 +150,14 @@ public sealed class SyncContractTests
                 SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion,
                 SyncProtocol.CategoriesRemovedVersion, SyncProtocol.ForeignMergeVersion,
                 SyncProtocol.TrainingMergeVersion, SyncProtocol.UserProfileVersion,
-                SyncProtocol.CardioActivityTypesVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.CardioActivityTypesVersion, SyncProtocol.DailyActivityVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
                 SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree,
                 SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.ProtocolSix,
                 SyncResourceProtocol.ProtocolSeven, SyncResourceProtocol.ProtocolEight,
-                SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.ProtocolTen, SyncResourceProtocol.CurrentVersion,
             });
     }
 

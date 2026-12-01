@@ -2,7 +2,7 @@
   "rules": [
     "Hinweis zur Neuberechnung eines berechneten Kalorienziels (RecalculationHints in C# und Dart). Nur für die heute gültige Zielphase mit origin Calculated, lesbarer Herleitung und aktivem Körperziel; sonst null.",
     "target.derivationCase nennt den Fall aus energy-derivation-record.json, dessen expected die gespeicherte Herleitung ist; target.derivation steht für eine fremde Herleitung.",
-    "Reihenfolge, der erste zutreffende Grund zählt: bodyGoal (ID, Art, Start- und Zielgewicht auf Hundertstel, Start- und Zieldatum weichen vom Snapshot ab; gilt sofort), dann erst ab 14 Tagen nach effectiveFrom: weight, expenditure, dailyActivity, step, age.",
+    "Reihenfolge, der erste zutreffende Grund zählt: bodyGoal (Art, Zielgewicht auf Hundertstel oder Zieldatum weichen vom Snapshot ab; ID, Startgewicht und Startdatum zählen nicht, ein gleich neu angelegtes Ziel ist keine Änderung; gilt sofort), dann erst ab 14 Tagen nach effectiveFrom: weight, expenditure, dailyActivity, step, age.",
     "weight: Ø der Check-in-Gewichte von today−6 bis today (je Tag der erste Wert) gegenüber inputs.weightKg; Änderung in ganzen Hundertsteln ≥ 2 kg oder ≥ 2,5 % des gespeicherten Gewichts. Ohne Werte entfällt der Auslöser. weightChangeKg = Ø − gespeichert, auf Hundertstel.",
     "Neuberechnung für expenditure und dailyActivity: persönliche Daten aus person, Gewicht des neuesten Check-ins bis today (ohne Check-in das gespeicherte), ohne Körperfett, Modus, Aktivitätsstufe, Rate und Eiweiß wie gespeichert. Eine vorgeschlagene Alltagsstufe folgt suggestion.dailyActivityLevel, eine manuelle bleibt. Manuelle Einheiten bleiben; eine vorgeschlagene Einheit folgt der Einheit ihrer Art in suggestion.sessions (je Art die erste) und entfällt ohne sie. Arten, die die Herleitung nicht als Vorschlag enthält (gelöscht oder neu), kommen nicht hinzu. Ohne suggestion bleibt alles gespeichert.",
     "expenditure: neuer tdeeKcal gegenüber formulaResults.tdeeKcal, Änderung ≥ 75 kcal oder ≥ 3 %. Geht die Rechnung nicht (fehlende Angaben), entfällt der Auslöser. dailyActivity: die neue Alltagsstufe weicht von inputs.dailyActivityLevel ab.",
@@ -55,11 +55,44 @@
       "expected": null
     },
     {
-      "name": "anderes-koerperziel-in-der-ruhezeit",
-      "description": "Andere ID am fünften Tag: gilt sofort.",
+      "name": "gleiches-koerperziel-neu-angelegt",
+      "description": "Gleiches Ziel mit neuer ID am fünften Tag: keine Änderung, kein Hinweis.",
       "today": "2026-12-05",
       "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
       "activeGoal": { "id": "5d1e2f30-0000-4000-8000-000000000001", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "gleiches-koerperziel-neuer-start",
+      "description": "Gleiche Art, gleiches Zielgewicht und Zieldatum, neue ID mit neuem Startgewicht und Startdatum: kein Hinweis.",
+      "today": "2026-12-05",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "5d1e2f30-0000-4000-8000-000000000002", "kind": "bulk", "startWeightKg": 81.2, "targetWeightKg": 85, "startDate": "2026-12-04", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "andere-art-in-der-ruhezeit",
+      "description": "Neues Ziel mit anderer Art am fünften Tag: gilt sofort.",
+      "today": "2026-12-05",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "5d1e2f30-0000-4000-8000-000000000003", "kind": "maintain", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "bodyGoal", "ageDays": 5, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "anderes-zieldatum-in-der-ruhezeit",
+      "description": "Gleiche ID, Zieldatum 2027-05-31 statt 2027-03-31: gilt sofort.",
+      "today": "2026-12-05",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-05-31" },
       "weights": [],
       "suggestion": null,
       "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
@@ -295,6 +328,17 @@
       "suggestion": null,
       "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
       "expected": { "reason": "weight", "ageDays": 30, "weightChangeKg": 2.5, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "eigenes-tempo-gesamtumsatz",
+      "description": "Zielphase mit eigenem Tempo −20 %: die Neuberechnung übernimmt customRatePercent; fünf statt drei Crosstrainer-Einheiten heben den Gesamtumsatz von 2627 auf 2749 kcal. Die Alltagsstufe aus dem vorherigen Ziel (previousTarget) folgt dem Vorschlag nicht.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 2290, "derivationCase": "genau-diaet-eigenes-tempo-mit-einheit" },
+      "activeGoal": { "id": "7a2b9c40-1d3e-4f50-8a61-b72c83d94e05", "kind": "cut", "startWeightKg": 80.5, "targetWeightKg": 76, "startDate": "2026-11-03", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 81.4 }],
+      "suggestion": { "dailyActivityLevel": "active", "sessions": [{ "kind": "Elliptical", "perWeek": 5, "minutes": 45, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 181 },
+      "expected": { "reason": "expenditure", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": 122, "dailyActivityLevel": null }
     }
   ]
 }

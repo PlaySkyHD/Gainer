@@ -84,6 +84,9 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final strava = widget.feature.strava;
     if (strava == null) return;
     try {
+      // Aus Apple Health importierte Einheiten gehen nicht an Strava.
+      final session = await _repository.readSession(widget.sessionId);
+      if (session == null || session.isImportedFromHealth) return;
       final serverVersion = await _repository.serverVersionOf(widget.sessionId);
       if (serverVersion == null || serverVersion < 1) return;
       final status = await strava.status();
@@ -481,8 +484,8 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           ),
         ),
       const SizedBox(height: GainerSpacing.l),
-      _health(),
-      if (_stravaAvailable) ...[
+      _health(session),
+      if (_stravaAvailable && !session.isImportedFromHealth) ...[
         const SizedBox(height: GainerSpacing.l),
         _stravaSection(),
       ],
@@ -569,7 +572,21 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     );
   }
 
-  Widget _health() {
+  Widget _health(CardioSession session) {
+    // Importierte Einheiten stammen aus Apple Health und gehen nicht zurück.
+    if (session.isImportedFromHealth) {
+      return GainerGroupedSection(
+        header: 'Apple Health',
+        children: [
+          GainerListRow(
+            key: const ValueKey('cardio-imported-from-health'),
+            title: 'Aus Apple Health importiert',
+            subtitle: session.sourceName,
+            leadingIcon: CupertinoIcons.heart,
+          ),
+        ],
+      );
+    }
     final colors = GainerDesign.colorsOf(context);
     final failed =
         _exportError != null || (_export.failed && !_export.exported);

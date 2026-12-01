@@ -43,7 +43,7 @@ Fehlen Profilangaben, MUST der Rechner statt eines Ergebnisses „Profil vervoll
 
 ### Requirement: Körperfett aus der Waage im Rechner
 
-Körperfett SHALL aus dem neuesten Check-in mit Körperfett vorbelegt sein, wenn er höchstens 30 Tage alt ist und der Wert zwischen 2 und 70 % liegt; sonst bleibt das Feld leer. Die Fußnote MUST den Check-in nennen. Eine geänderte oder geleerte Eingabe gilt. `preview_nutrition_targets` MUST dieselbe Regel anwenden.
+Im Rechner der App SHALL Körperfett aus dem neuesten Check-in der letzten 90 Tage (heute eingeschlossen) vorbelegt sein, wie in `preview_nutrition_targets`; sonst bleibt das Feld leer. Die Fußnote MUST den Check-in nennen. Eine geänderte oder geleerte Eingabe gilt.
 
 #### Scenario: Körperfett aus der Waage vorbelegt
 
@@ -53,6 +53,6 @@ Körperfett SHALL aus dem neuesten Check-in mit Körperfett vorbelegt sein, wenn
 
 #### Scenario: Alter Waagenwert
 
-- **GIVEN** der neueste Check-in mit Körperfett ist 31 Tage alt
+- **GIVEN** der neueste Check-in mit Körperfett ist 90 Tage alt
 - **WHEN** der Rechner öffnet
 - **THEN** bleibt das Feld Körperfett leer

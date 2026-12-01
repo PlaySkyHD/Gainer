@@ -95,8 +95,10 @@ public sealed class StravaExportProcessor(
         var queued = new List<(StravaExportKind Kind, Guid Id)>();
         if (connection.CardioExportSinceUtc is { } cardioSince)
         {
+            // Imported sessions reach Strava from the recording watch or app; uploading them again would duplicate them.
             Guid[] ids = await context.CardioSessions
                 .Where(item => item.EndedAtUtc >= cardioSince && item.UpdatedAtUtc <= settledBefore)
+                .Where(item => item.Source != CardioSessionSources.HealthKit)
                 .Where(item => !context.StravaExports.Any(export =>
                     export.Kind == StravaExportKind.Cardio && export.ResourceId == item.Id && export.AthleteId == athleteId))
                 .OrderBy(item => item.EndedAtUtc)
@@ -255,7 +257,10 @@ public sealed class StravaExportProcessor(
         {
             CardioSession? session = await context.CardioSessions.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == export.ResourceId, cancellationToken);
-            return session is null ? null : StravaActivityContent.ForCardio(session);
+            // An entry queued before the session turned out to be imported is dropped like a deleted session.
+            return session is null || session.Source == CardioSessionSources.HealthKit
+                ? null
+                : StravaActivityContent.ForCardio(session);
         }
 
         Workout? workout = await context.Workouts.AsNoTracking()

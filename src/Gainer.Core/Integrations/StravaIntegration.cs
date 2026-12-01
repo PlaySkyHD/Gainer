@@ -64,6 +64,9 @@ public sealed class StravaIntegrationException(string code, string message, int 
     public const string ResourceNotFound = "strava_resource_not_found";
     public const string ResourceNotFinished = "strava_resource_not_finished";
 
+    /// <summary>The cardio session was imported from Apple Health; its recording device already sends it to Strava.</summary>
+    public const string ResourceImported = "strava_resource_imported";
+
     public string Code { get; } = code;
     public int StatusCode { get; } = statusCode;
 }

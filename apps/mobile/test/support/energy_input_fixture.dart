@@ -35,6 +35,7 @@ EnergyCalculatorInput energyInputFromFixture(Map<String, Object?> json) {
     target: EnergyTargetInput(
       goal: named(EnergyGoal.values, 'goal'),
       rate: named(EnergyRate.values, 'rate'),
+      customRatePercent: (json['customRatePercent'] as num?)?.toInt(),
       proteinGPerKg:
           number('proteinGPerKg') ?? EnergyTargetInput.defaultProteinGPerKg,
     ),

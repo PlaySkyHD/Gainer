@@ -20,9 +20,12 @@ internal static class EnergyInputNormalization
     private const int MinSessionMinutes = 5;
     internal const int MaxSessionMinutes = 180;
 
-    /// <summary>Whether the calculator accepts this body fat percentage (2 to 70 inclusive).</summary>
-    public static bool IsValidBodyFatPercent(double bodyFatPercent) =>
-        bodyFatPercent is >= MinBodyFatPercent and <= MaxBodyFatPercent;
+    /// <summary>
+    /// Limits of an own pace in whole percent of the total expenditure. Gaining allows at most the fast step (+15 %);
+    /// losing is also limited to 1 % of the body weight per week in <see cref="EnergyCalculator"/>.
+    /// </summary>
+    internal const int MaxCustomLossPercent = 40;
+    internal const int MaxCustomGainPercent = 15;
 
     /// <summary>Order of the checks: missing values, invalid values, age.</summary>
     public static EnergyDerivationInputs Normalize(EnergyCalculatorInput input)
@@ -46,6 +49,7 @@ internal static class EnergyInputNormalization
             Sessions = detailed ? [.. input.Sessions.Where(session => session.PerWeek > 0)] : [],
             Goal = input.Goal!.Value,
             Rate = input.Goal == EnergyGoal.Maintain ? null : input.Rate,
+            CustomRatePercent = input.Goal == EnergyGoal.Maintain ? null : input.CustomRatePercent,
             ProteinGPerKg = input.ProteinGPerKg,
         };
     }
@@ -67,7 +71,8 @@ internal static class EnergyInputNormalization
         ("palLevel", input.Mode == EnergyMode.Quick && input.PalLevel is null),
         ("dailyActivityLevel", input.Mode == EnergyMode.Detailed && input.DailyActivityLevel is null),
         ("goal", input.Goal is null),
-        ("rate", input.Goal is EnergyGoal.Lose or EnergyGoal.Gain && input.Rate is null));
+        ("rate", input.Goal is EnergyGoal.Lose or EnergyGoal.Gain
+            && input.Rate is null && input.CustomRatePercent is null));
 
     // The comparisons are negated so that NaN counts as invalid. Enum values only count where the mode or goal uses
     // them, like the missing-value checks.
@@ -82,9 +87,22 @@ internal static class EnergyInputNormalization
         ("heightCm", !(input.HeightCm is >= MinHeightCm and <= MaxHeightCm)),
         ("weightKg", !(input.WeightKg is > 0 and <= MaxWeightKg)),
         ("bodyFatPercent",
-            input.BodyFatPercent is { } bodyFat && !IsValidBodyFatPercent(bodyFat)),
+            input.BodyFatPercent is { } bodyFat && !(bodyFat is >= MinBodyFatPercent and <= MaxBodyFatPercent)),
         ("sessions", input.Mode == EnergyMode.Detailed && !AreValid(input.Sessions)),
+        ("customRatePercent", !IsValidCustomRate(input)),
         ("proteinGPerKg", !(input.ProteinGPerKg is >= 1.6 and <= 2.2)));
+
+    /// <summary>An own pace only without a rate and within the limits of its direction; ignored to maintain.</summary>
+    private static bool IsValidCustomRate(EnergyCalculatorInput input)
+    {
+        if (input.CustomRatePercent is not { } percent || input.Goal is not (EnergyGoal.Lose or EnergyGoal.Gain))
+        {
+            return true;
+        }
+
+        int max = input.Goal == EnergyGoal.Lose ? MaxCustomLossPercent : MaxCustomGainPercent;
+        return input.Rate is null && percent is >= 1 && percent <= max;
+    }
 
     private static bool IsUndefined<TEnum>(TEnum? value)
         where TEnum : struct, Enum => value is { } defined && !Enum.IsDefined(defined);

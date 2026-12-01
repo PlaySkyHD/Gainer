@@ -7,7 +7,7 @@ import '../../../data/models/api/sync_api_models.dart'
     show CompleteSyncHandoverResponse;
 import '../../../data/models/local/local_mutation.dart';
 import '../../../data/repositories/sync/local_conflict_recovery.dart'
-    show waterIntakeAggregateType;
+    show dailyActivityAggregateType, waterIntakeAggregateType;
 import '../../../data/repositories/sync/sync_repository.dart';
 import '../../../data/services/local/pending_handover_secret_store.dart';
 import '../../core/components/components.dart';
@@ -933,6 +933,7 @@ class _SyncScreenState extends State<SyncScreen> {
     'nutrition-day' => 'Ernährung',
     'cardio-session' => 'Cardio',
     waterIntakeAggregateType => 'Wasser',
+    dailyActivityAggregateType => 'Aktivität',
     'body-goal' => 'Körperziel',
     _ => 'Eintrag',
   };

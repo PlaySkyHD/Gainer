@@ -631,13 +631,14 @@ void main() {
       await finishConfirmation(tester);
     });
 
-    testWidgets('ein Wert älter als 30 Tage wird nicht vorgefüllt', (
+    testWidgets('ein Wert älter als 90 Tage wird nicht vorgefüllt', (
       tester,
     ) async {
       _size(tester);
+      // Heute ist der 30.11.; der 2.9. liegt genau 90 Tage zurück.
       final harness = await withBodyFat(
         tester,
-        localDate: '2026-10-30',
+        localDate: '2026-09-01',
         percent: 18.5,
       );
       await _open(tester, harness);

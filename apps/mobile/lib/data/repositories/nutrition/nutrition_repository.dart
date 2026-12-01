@@ -14,6 +14,7 @@ import '../../models/local/local_mutation.dart';
 import '../../services/platform/platform_ports.dart';
 import '../cardio/cardio_repository.dart' show cardioSessionAggregateType;
 import '../sync/day_adoption.dart' show dailyCheckInAggregateType;
+import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
 import 'day_row_selection.dart';
@@ -305,14 +306,24 @@ class NutritionRepository {
   );
 
   /// Aktivitätsvorschläge für den Bedarfsrechner aus den lokalen Check-ins,
-  /// Trainings und Cardio-Einheiten, also auch ohne Netz. [onDate] ist ohne
-  /// Angabe heute.
+  /// der Tagesaktivität aus Apple Health, Trainings und Cardio-Einheiten, also
+  /// auch ohne Netz. [onDate] ist ohne Angabe heute.
+  ///
+  /// Check-in und Tagesaktivität liefern je eine Schrittzeile pro Tag; die
+  /// Vorschlagsregel nimmt je Tag die höhere. Die aktive Energie der
+  /// Tagesaktivität fließt nicht ein.
   Future<ActivitySuggestion> readActivitySuggestion({LocalDay? onDate}) async {
     final checkIns = onePerLocalDate(
       await store.readAggregates(dailyCheckInAggregateType),
     );
+    final activityDays = onePerLocalDate(
+      await store.readAggregates(dailyActivityAggregateType),
+    );
     return ActivitySuggestions.suggest(
-      stepDays: [for (final row in checkIns) ?_stepDay(row.workingCopy)],
+      stepDays: [
+        for (final row in [...checkIns, ...activityDays])
+          ?_stepDay(row.workingCopy),
+      ],
       activities: [
         ...await _recordedActivities(
           _workoutType,
@@ -335,9 +346,10 @@ class NutritionRepository {
     if (workingCopy is! Map<String, dynamic>) return null;
     final localDate = workingCopy['localDate'];
     if (localDate is! String) return null;
+    final steps = workingCopy['steps'];
     return ActivityStepDay(
       localDate: LocalDay.parse(localDate),
-      steps: workingCopy['steps'] as int?,
+      steps: steps is num ? steps.toInt() : null,
     );
   }
 

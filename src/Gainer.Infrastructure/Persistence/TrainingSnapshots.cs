@@ -42,5 +42,7 @@ internal static class TrainingSnapshots
         session.RecoveryStartBpm,
         session.RecoveryEndBpm,
         session.TemplateName,
-        session.Phases?.ToArray());
+        session.Phases?.ToArray(),
+        session.Source,
+        session.SourceName);
 }

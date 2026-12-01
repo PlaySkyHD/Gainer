@@ -78,6 +78,15 @@ public static class CardioSessionValidation
 
         List<CardioPhaseValues>? phases = NormalizePhases(session.Phases, errors);
 
+        if (session.Source is not null && !CardioSessionSources.IsKnown(session.Source))
+        {
+            errors[nameof(CardioSessionValues.Source)] = "The source is unknown.";
+        }
+        string? sourceName = WorkoutValidation.NormalizeText(session.SourceName);
+        ValidateMaximumLength(
+            sourceName, CardioSessionSources.MaximumSourceNameLength, nameof(CardioSessionValues.SourceName),
+            $"The source name cannot exceed {CardioSessionSources.MaximumSourceNameLength} characters.", errors);
+
         if (errors.Count > 0)
         {
             throw new CardioSessionValidationException(errors);
@@ -99,7 +108,9 @@ public static class CardioSessionValidation
             session.RecoveryStartBpm,
             session.RecoveryEndBpm,
             templateName,
-            phases);
+            phases,
+            session.Source,
+            sourceName);
     }
 
     private static void ValidateDuration(TimeSpan duration, Dictionary<string, string> errors)

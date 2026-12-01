@@ -12,7 +12,11 @@ public sealed record CardioPhaseValues(
     int? LowBpm,
     int? HighBpm);
 
-/// <summary>Complete editable state of a cardio session; the client builds it and the server validates it.</summary>
+/// <summary>
+/// Complete editable state of a cardio session; the client builds it and the server validates it. <see cref="Source"/>
+/// is null for a session recorded in Gainer and <see cref="CardioSessionSources.HealthKit"/> for one imported from Apple
+/// Health; a save without a source keeps the stored source and source name.
+/// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
     string ActivityType,
@@ -30,7 +34,9 @@ public sealed record CardioSessionValues(
     int? RecoveryStartBpm = null,
     int? RecoveryEndBpm = null,
     string? TemplateName = null,
-    IReadOnlyList<CardioPhaseValues>? Phases = null);
+    IReadOnlyList<CardioPhaseValues>? Phases = null,
+    string? Source = null,
+    string? SourceName = null);
 
 public sealed record SaveCardioSessionMutation : ITypedMutation
 {
@@ -112,7 +118,9 @@ public sealed record CardioSessionSnapshot(
     int? RecoveryStartBpm = null,
     int? RecoveryEndBpm = null,
     string? TemplateName = null,
-    IReadOnlyList<CardioPhaseValues>? Phases = null) : IResourceSnapshot
+    IReadOnlyList<CardioPhaseValues>? Phases = null,
+    string? Source = null,
+    string? SourceName = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.CardioSession, SessionId);
 }

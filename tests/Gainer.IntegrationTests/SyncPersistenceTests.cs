@@ -380,6 +380,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.NutritionDayTemplate)] = "saveNutritionDayTemplate",
         [nameof(ResourceKind.WaterIntakeDay)] = "setWaterIntake",
         [nameof(ResourceKind.UserProfile)] = "saveUserProfile",
+        [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
     };
 
     public static IEnumerable<object[]> TypesNewerThanProtocolThree =>

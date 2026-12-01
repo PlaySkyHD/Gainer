@@ -4,7 +4,10 @@ import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
-    show userProfileAggregateType, waterIntakeAggregateType;
+    show
+        dailyActivityAggregateType,
+        userProfileAggregateType,
+        waterIntakeAggregateType;
 import 'user_profile_sync.dart';
 
 const _bodyGoalType = 'body-goal';
@@ -19,6 +22,7 @@ const _nutritionTargetScheduleType = 'nutrition-target-schedule';
 const _nutritionDayTemplateType = 'nutrition-day-template';
 const _cardioSessionType = 'cardio-session';
 const _waterIntakeDayType = waterIntakeAggregateType;
+const _dailyActivityDayType = dailyActivityAggregateType;
 
 /// Pure translation between PWA-shaped local aggregates and the Sync v2
 /// backend DTOs. Keep transport orchestration out of this codec.
@@ -37,6 +41,7 @@ class SyncPayloadCodec {
         'NutritionDayTemplate' => _nutritionDayTemplateType,
         'CardioSession' => _cardioSessionType,
         'WaterIntakeDay' => _waterIntakeDayType,
+        'DailyActivityDay' => _dailyActivityDayType,
         'UserProfile' => userProfileAggregateType,
         _ => null,
       };
@@ -75,6 +80,9 @@ class SyncPayloadCodec {
       case _waterIntakeDayType:
         // Immer die Summe des Tages; die Basisversion schützt vor Überschreiben.
         return 'setWaterIntake';
+      case _dailyActivityDayType:
+        // Immer die Werte des ganzen Tages; null heißt „keine Daten“.
+        return 'setDailyActivity';
       case userProfileAggregateType:
         return 'saveUserProfile';
       default:
@@ -170,6 +178,14 @@ class SyncPayloadCodec {
           'localDate': body['localDate'],
           'baseVersion': baseVersion,
           'amountMl': body['amountMl'],
+        };
+      case _dailyActivityDayType:
+        return {
+          'dailyActivityDayId': mutation.aggregateId,
+          'localDate': body['localDate'],
+          'baseVersion': baseVersion,
+          'steps': body['steps'],
+          'activeEnergyKcal': body['activeEnergyKcal'],
         };
       case userProfileAggregateType:
         return userProfileServerPayload(
@@ -472,6 +488,9 @@ class SyncPayloadCodec {
         'recoveryEndBpm': body['recoveryEndBpm'],
         'templateName': body['templateName'],
         'phases': body['phases'],
+        // Herkunft: fehlt bei in Gainer aufgezeichneten Einheiten.
+        'source': body['source'],
+        'sourceName': body['sourceName'],
       }),
     };
   }
@@ -697,6 +716,7 @@ class SyncPayloadCodec {
       'reusableMealId',
       'nutritionTargetScheduleId',
       'waterIntakeDayId',
+      'dailyActivityDayId',
     ]) {
       snapshot.remove(key);
     }

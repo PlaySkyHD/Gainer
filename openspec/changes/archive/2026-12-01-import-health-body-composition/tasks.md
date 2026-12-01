@@ -12,8 +12,7 @@
 
 ## 3. Bedarfsrechner
 
-- [x] 3.1 App und `CalculatedTargetPlanner`: Körperfett aus dem neuesten Check-in der letzten 30 Tage, Herkunft `checkIn`
-- [x] 3.2 Herleitung (Dart, C#, Fixture) erlaubt `checkIn` für Körperfett
+- [x] 3.1 App-Rechner: Körperfett aus dem neuesten Check-in der letzten 90 Tage, Herkunft `checkIn` (Server, Herleitung und Fixture aus #465)
 
 ## 4. Prüfung
 

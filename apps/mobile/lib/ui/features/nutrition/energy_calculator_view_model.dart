@@ -286,14 +286,12 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   double? _bodyFatPercent;
   bool _bodyFatEdited = false;
 
-  /// Neuester Check-in mit Körperfett (Waage über Apple Health), höchstens
-  /// [bodyFatMaxAgeDays] Tage alt; sein Wert gilt, solange der Nutzer keinen
-  /// einträgt. Null, wenn der Wert außerhalb der Grenzen des Rechners liegt.
+  /// Neuester Check-in mit Körperfett der letzten [bodyFatDays] Tage (heute
+  /// eingeschlossen); sein Wert gilt, solange der Nutzer keinen einträgt.
   DailyCheckIn? bodyFatCheckIn;
 
-  /// Wie `CalculatedTargetPlanner` auf dem Server: Ältere Waagenwerte gelten
-  /// nicht mehr als aktueller Stand.
-  static const bodyFatMaxAgeDays = 30;
+  /// Wie `CalculatedTargetPlanner.BodyFatDays` auf dem Server.
+  static const bodyFatDays = 90;
 
   /// Profilangaben, mit denen zuletzt gerechnet wurde.
   (ProfileSex?, String?, double?)? _calculatedProfile;
@@ -439,21 +437,17 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     _changeInput();
   }
 
-  /// Der neueste Check-in mit Körperfett bis heute, nicht älter als
-  /// [bodyFatMaxAgeDays]; [checkIns] ist neuester zuerst sortiert.
+  /// Der neueste Check-in mit Körperfett von heute und den
+  /// [bodyFatDays] − 1 Tagen davor; [checkIns] ist neuester zuerst sortiert.
+  /// Gespeichertes Körperfett liegt immer in den Grenzen des Rechners.
   DailyCheckIn? _recentBodyFat(Iterable<DailyCheckIn> checkIns) {
     final day = LocalDay.of(today);
-    final first = day.addDays(-bodyFatMaxAgeDays).toIso();
+    final first = day.addDays(1 - bodyFatDays).toIso();
     final last = day.toIso();
     for (final item in checkIns) {
       if (item.bodyFatPercent == null) continue;
       if (item.localDate.compareTo(last) > 0) continue;
-      if (item.localDate.compareTo(first) < 0) return null;
-      final value = item.bodyFatPercent!;
-      return value >= EnergyCalculator.minBodyFatPercent &&
-              value <= EnergyCalculator.maxBodyFatPercent
-          ? item
-          : null;
+      return item.localDate.compareTo(first) < 0 ? null : item;
     }
     return null;
   }
