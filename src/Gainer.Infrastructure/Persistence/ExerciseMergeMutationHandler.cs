@@ -77,6 +77,9 @@ public sealed class ExerciseMergeMutationHandler(
         List<WorkoutSet> sets = await context.WorkoutSets
             .Where(item => workoutIds.Contains(item.WorkoutId))
             .ToListAsync(cancellationToken);
+        List<WorkoutMobilityEntry> mobility = await context.WorkoutMobilityEntries.AsNoTracking()
+            .Where(item => workoutIds.Contains(item.WorkoutId))
+            .ToListAsync(cancellationToken);
 
         foreach (WorkoutExercise block in blocks)
         {
@@ -89,7 +92,8 @@ public sealed class ExerciseMergeMutationHandler(
             IReadOnlyList<WorkoutExerciseValues> values = WorkoutSnapshots.ToExerciseValues(
                 exercises.Where(item => item.WorkoutId == workout.Id).ToList(),
                 sets.Where(item => item.WorkoutId == workout.Id).ToList());
-            changeCollector?.CaptureUpsert(WorkoutSnapshots.Create(workout, values));
+            changeCollector?.CaptureUpsert(WorkoutSnapshots.Create(
+                workout, values, WorkoutSnapshots.ToMobilityValues(mobility.Where(item => item.WorkoutId == workout.Id))));
         }
         return workouts.Count;
     }
