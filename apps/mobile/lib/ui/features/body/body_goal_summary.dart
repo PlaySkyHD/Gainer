@@ -43,12 +43,12 @@ String? goalDirectionHint(BodyGoalKind kind, double? start, double? target) {
   // Auf die gezeigte Nachkommastelle gerundet, damit „84 → 84 kg“ als gleich
   // gilt, auch wenn die Eingaben sich in der zweiten Stelle unterscheiden.
   final delta = ((target - start) * 10).round();
-  if (delta == 0) return 'Ziel gleich Start – dafür „Halten“ wählen';
+  if (delta == 0) return 'Ziel gleich Start: dafür „Halten“ wählen';
   return switch (kind) {
     BodyGoalKind.bulk when delta < 0 =>
-      'Ziel liegt unter dem Start – passt nicht zu Aufbau',
+      'Aufbau braucht ein Ziel über dem Start',
     BodyGoalKind.cut when delta > 0 =>
-      'Ziel liegt über dem Start – passt nicht zu Abnehmen',
+      'Abnehmen braucht ein Ziel unter dem Start',
     _ => null,
   };
 }
@@ -200,24 +200,28 @@ class _DirectionHint extends StatelessWidget {
       color: color,
       fontWeight: FontWeight.w600,
     );
-    return Row(
-      key: const ValueKey('body-goal-direction-hint'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Das Symbol wächst mit der Schrift und steht auf der ersten Zeile.
-        Padding(
-          padding: const EdgeInsets.only(right: GainerSpacing.xxs, top: 1),
-          child: Icon(
-            CupertinoIcons.exclamationmark_triangle_fill,
-            size: MediaQuery.textScalerOf(context).scale(15),
-            color: color,
+    // Das Symbol steht im Text: Bricht er bei großer Schrift um, bleibt es
+    // am Anfang der ersten Zeile, und beides bleibt gemeinsam zentriert.
+    return Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: GainerSpacing.xxs),
+              child: Icon(
+                CupertinoIcons.exclamationmark_triangle_fill,
+                size: MediaQuery.textScalerOf(context).scale(15),
+                color: color,
+              ),
+            ),
           ),
-        ),
-        Flexible(
-          child: Text(text, textAlign: TextAlign.center, style: style),
-        ),
-      ],
+          TextSpan(text: text),
+        ],
+      ),
+      key: const ValueKey('body-goal-direction-hint'),
+      textAlign: TextAlign.center,
+      style: style,
     );
   }
 }

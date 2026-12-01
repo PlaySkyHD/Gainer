@@ -1665,27 +1665,23 @@ class _OutlierHint extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: GainerSpacing.xs),
-          Wrap(
-            spacing: GainerSpacing.xs,
-            runSpacing: GainerSpacing.xs,
-            children: [
-              if (suggestion case final label?)
-                GainerPillButton(
-                  key: const ValueKey('body-checkin-outlier-fix'),
-                  label: label,
-                  variant: GainerPillVariant.tonal,
-                  compact: true,
-                  onPressed: onSuggest,
-                ),
-              GainerPillButton(
-                key: const ValueKey('body-checkin-outlier-confirm'),
-                label: confirmLabel,
-                variant: GainerPillVariant.plain,
-                compact: true,
-                onPressed: onConfirm,
-              ),
-            ],
+          const SizedBox(height: GainerSpacing.s),
+          // Untereinander und gleich breit: der naheliegende Weg (Komma
+          // korrigieren) als ruhige Fläche, die Bestätigung als Text.
+          if (suggestion case final label?)
+            GainerPillButton(
+              key: const ValueKey('body-checkin-outlier-fix'),
+              label: label,
+              variant: GainerPillVariant.tonal,
+              expand: true,
+              onPressed: onSuggest,
+            ),
+          GainerPillButton(
+            key: const ValueKey('body-checkin-outlier-confirm'),
+            label: confirmLabel,
+            variant: GainerPillVariant.plain,
+            expand: true,
+            onPressed: onConfirm,
           ),
         ],
       ),

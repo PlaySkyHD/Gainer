@@ -925,13 +925,15 @@ class _WeightChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = color.withValues(alpha: .14)
       ..strokeWidth = 1;
-    for (final fraction in [0.2, 0.5, 0.8]) {
-      final y = size.height * fraction;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
     // Dieselbe Skala wie die Messpunkte und die Beschriftung.
     final goal = goalKg;
     final y = goal == null ? null : weightChartGoalY(points, goal, size.height);
+    for (final fraction in [0.2, 0.5, 0.8]) {
+      final gridY = size.height * fraction;
+      // Eine Gitterlinie dicht an der Ziellinie sähe wie eine zweite aus.
+      if (y != null && (gridY - y).abs() < 10) continue;
+      canvas.drawLine(Offset(0, gridY), Offset(size.width, gridY), gridPaint);
+    }
     if (y != null) {
       _drawDashedLine(
         canvas,

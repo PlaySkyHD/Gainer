@@ -816,9 +816,15 @@ void main() {
       await openGoal(tester);
       await chooseKind(tester, 'Aufbau');
 
+      final hint = find.byKey(const ValueKey('body-goal-direction-hint'));
+      String hintText() =>
+          tester.widget<Text>(hint).textSpan!.toPlainText().trim();
+
+      expect(hintText(), endsWith('Aufbau braucht ein Ziel über dem Start'));
+      // Warnfarbe, kein Fehlerrot.
       expect(
-        find.text('Ziel liegt unter dem Start – passt nicht zu Aufbau'),
-        findsOneWidget,
+        tester.widget<Text>(hint).style?.color,
+        GainerColors.light.warning,
       );
       expect(find.text('−6 kg'), findsNothing);
       // Der Server nimmt das Ziel an; Sichern bleibt möglich.
@@ -827,19 +833,13 @@ void main() {
       await chooseKind(tester, 'Abnehmen');
       await tester.enterText(targetField, '86');
       await tester.pump();
-      expect(
-        find.text('Ziel liegt über dem Start – passt nicht zu Abnehmen'),
-        findsOneWidget,
-      );
+      expect(hintText(), endsWith('Abnehmen braucht ein Ziel unter dem Start'));
       await tester.enterText(targetField, '84');
       await tester.pump();
-      expect(
-        find.text('Ziel gleich Start – dafür „Halten“ wählen'),
-        findsOneWidget,
-      );
+      expect(hintText(), endsWith('Ziel gleich Start: dafür „Halten“ wählen'));
       await tester.enterText(targetField, '80');
       await tester.pump();
-      expect(find.textContaining('passt nicht'), findsNothing);
+      expect(hint, findsNothing);
       expect(find.text('−4 kg'), findsOneWidget);
     });
 
