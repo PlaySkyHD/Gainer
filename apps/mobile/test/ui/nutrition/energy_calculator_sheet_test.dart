@@ -15,10 +15,12 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_labels.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_derivation_sheet.dart';
@@ -222,12 +224,50 @@ void _size(WidgetTester tester, {double height = 844}) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-/// Öffnet den Rechner wie aus dem Körperziel heraus.
+/// Hinweis zur Neuberechnung; der Rechner nutzt nur, dass es einen gibt.
+const _hint = RecalculationHint(
+  reason: RecalculationReason.age,
+  targetVersionId: 'aktuelle-zielphase',
+  previousKcal: 2788,
+  ageDays: 30,
+  goalKey: 'koerperziel',
+);
+
+/// Speichert Fall 4 als heutige berechnete Zielphase mit dem Hauptziel
+/// [kilocalories]; Bezug der Begrenzung einer Neuberechnung.
+Future<void> _saveCurrent(
+  WidgetTester tester,
+  _Harness harness, {
+  required double kilocalories,
+}) => tester.runAsync(
+  () => harness.nutrition.saveCalculatedTargets(
+    training: NutritionDayTarget(
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: kilocalories,
+      proteinGrams: 161,
+      carbohydrateGrams: 400,
+      fatGrams: 76,
+    ),
+    restDay: const NutritionDayTarget(
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: 2400,
+      proteinGrams: 161,
+      carbohydrateGrams: 300,
+      fatGrams: 76,
+    ),
+    saltGrams: null,
+    fiberGrams: null,
+    calculation: _savedCase4(),
+  ),
+);
+
+/// Öffnet den Rechner wie aus dem Körperziel heraus, mit [recalculation]
+/// wie aus dem Hinweis zur Neuberechnung.
 Future<void> _open(
   WidgetTester tester,
   _Harness harness, {
   double textScale = 1,
-  EnergyTargetAdjustment? initialAdjustment,
+  RecalculationHint? recalculation,
 }) async {
   await tester.pumpWidget(
     trainingTestApp(
@@ -240,7 +280,7 @@ Future<void> _open(
               onPressed: () => showEnergyCalculatorSheet(
                 context,
                 feature: harness.feature,
-                initialAdjustment: initialAdjustment,
+                recalculation: recalculation,
               ).then((value) => harness.adopted = value),
               child: const Text('öffnen'),
             ),
@@ -845,32 +885,12 @@ void main() {
       await finishConfirmation(tester);
     });
 
-    testWidgets('eine wartende Vorbelegung gilt auch nach dem Vervollständigen '
-        'des Profils', (tester) async {
+    testWidgets('die Begrenzung gilt auch nach dem Vervollständigen des '
+        'Profils', (tester) async {
       _size(tester);
       final harness = await _setUp(tester, profile: null);
-      await tester.runAsync(
-        () => harness.nutrition.saveCalculatedTargets(
-          training: const NutritionDayTarget(
-            inputMode: NutritionTargetInputMode.grams,
-            kilocalories: 3000,
-            proteinGrams: 160,
-            carbohydrateGrams: 400,
-            fatGrams: 80,
-          ),
-          restDay: null,
-          saltGrams: null,
-          fiberGrams: null,
-          calculation: _savedCase4(),
-        ),
-      );
-      await _open(
-        tester,
-        harness,
-        initialAdjustment: const EnergyTargetAdjustment(
-          trainingDay: EnergyDayAdjustment(kilocalories: 3200),
-        ),
-      );
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await _open(tester, harness, recalculation: _hint);
 
       await _saveOnProfilePage(
         tester,
@@ -886,7 +906,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3200',
+        '2988',
       );
     });
 
@@ -932,54 +952,136 @@ void main() {
       expect(record.inputOrigins.palLevel, EnergyValueOrigin.manual);
       await finishConfirmation(tester);
     });
+  });
 
-    testWidgets(
-      'ein vorbelegter Übernahmewert erscheint und wird gespeichert',
-      (tester) async {
-        _size(tester);
-        final harness = await _setUp(tester);
-        await tester.runAsync(
-          () => harness.nutrition.saveCalculatedTargets(
-            training: const NutritionDayTarget(
-              inputMode: NutritionTargetInputMode.grams,
-              kilocalories: 3000,
-              proteinGrams: 160,
-              carbohydrateGrams: 400,
-              fatGrams: 80,
-            ),
-            restDay: null,
-            saltGrams: null,
-            fiberGrams: null,
-            calculation: _savedCase4(),
-          ),
-        );
-        await _open(
-          tester,
-          harness,
-          initialAdjustment: const EnergyTargetAdjustment(
-            trainingDay: EnergyDayAdjustment(kilocalories: 3200),
-            restDay: EnergyDayAdjustment(kilocalories: 2792),
-          ),
-        );
+  group('Neuberechnung aus dem Hinweis', () {
+    testWidgets('+350 kcal: Vorschlag +200 an beiden Tagen, gespeichert als '
+        'Begrenzung', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await _open(tester, harness, recalculation: _hint);
 
-        await _show(tester, find.byKey(const ValueKey('energy-adopt')));
-        expect(
-          await _textOf(tester, 'energy-review-training-kilocalories'),
-          '3200',
-        );
-        expect(
-          await _textOf(tester, 'energy-review-rest-kilocalories'),
-          '2792',
-        );
-        await _adopt(tester);
+      // Berechnet 3.138 und 2.730 kcal, bisher 2.788: Korrektur −150.
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '2988',
+      );
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2580');
+      expect(await _textOf(tester, 'energy-review-rest-fatG'), '72');
+      await _expectRow(
+        tester,
+        'energy-limit',
+        'Berechnet: Trainingstag 3.138 kcal, Ruhetag 2.730 kcal',
+      );
+      expect(find.text(EnergyLabels.limitExplanation), findsOne);
+      await _adopt(tester);
 
-        final saved = (await harness.current(tester))!;
-        expect(saved.kilocalories, 3200);
-        expect(saved.restDay?.kilocalories, 2792);
-        expect(saved.derivation?['adjustedByUser'], isTrue);
-        await finishConfirmation(tester);
-      },
-    );
+      final saved = (await harness.current(tester))!;
+      expect(saved.kilocalories, 2988);
+      expect(saved.restDay?.kilocalories, 2580);
+      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+      expect(record.adjustedByUser, isFalse);
+      expect(record.limit?.correctionKcal, -150);
+      expect(saved.reason, contains('begrenzt auf ±200 kcal'));
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('+150 kcal: keine Begrenzung', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2988);
+      await _open(tester, harness, recalculation: _hint);
+
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '3138',
+      );
+      expect(find.byKey(const ValueKey('energy-limit')), findsNothing);
+    });
+
+    testWidgets('„Vollen Wert übernehmen“ trägt die berechneten kcal ein', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await _open(tester, harness, recalculation: _hint);
+
+      await _tap(tester, 'energy-limit-full');
+
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '3138',
+      );
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2730');
+      expect(await _textOf(tester, 'energy-review-rest-fatG'), '76');
+      expect(find.byKey(const ValueKey('energy-limit-full')), findsNothing);
+      await _adopt(tester);
+
+      final saved = (await harness.current(tester))!;
+      expect(saved.kilocalories, 3138);
+      expect(saved.restDay?.kilocalories, 2730);
+      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+      expect(record.limit, isNotNull);
+      expect(record.adjustedByUser, isTrue);
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('ein Richtungswechsel des Körperziels wird nicht begrenzt', (
+      tester,
+    ) async {
+      _size(tester);
+      // Gespeichert ist Aufbau mit 3.138 kcal, das Körperziel ist jetzt Diät.
+      final harness = await _setUp(tester, goal: BodyGoalKind.cut);
+      await _saveCurrent(tester, harness, kilocalories: 3138);
+      await _open(tester, harness, recalculation: _hint);
+
+      final kilocalories = await _textOf(
+        tester,
+        'energy-review-training-kilocalories',
+      );
+      expect(double.parse(kilocalories), lessThan(3138 - 200));
+      expect(find.byKey(const ValueKey('energy-limit')), findsNothing);
+    });
+
+    testWidgets('eine geänderte Eingabe wird erneut begrenzt', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await _open(tester, harness, recalculation: _hint);
+
+      await _tap(tester, 'energy-daily-light');
+
+      expect(
+        await _textOf(tester, 'energy-review-training-kilocalories'),
+        '2988',
+      );
+    });
+
+    testWidgets('übernommene Vorschläge folgen den aktuellen, eigene Angaben '
+        'bleiben', (tester) async {
+      _size(tester);
+      // Drei Trainings pro Woche statt der gespeicherten zwei.
+      final harness = await _setUp(
+        tester,
+        workoutDays: const [2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27],
+      );
+      await _saveCurrent(tester, harness, kilocalories: 3138);
+      await _open(tester, harness, recalculation: _hint);
+
+      // Die Einheit war ein Vorschlag und folgt dem aktuellen.
+      await _expectRow(
+        tester,
+        'energy-session-0',
+        '3× pro Woche · 75 min · Moderat\n'
+            '12 Krafttrainings in 4 Wochen, Ø 75 min',
+      );
+      // Die Alltagsstufe war eine eigene Angabe und bleibt.
+      final sedentary = find.byKey(const ValueKey('energy-daily-sedentary'));
+      await _show(tester, sedentary);
+      expect(tester.widget<GainerListRow>(sedentary).selected, isTrue);
+    });
   });
 
   testWidgets('unverändert gesicherte Einheit bleibt ein Vorschlag und '
@@ -1144,6 +1246,61 @@ void main() {
   }
 
   for (final scale in const [1.3, 2.0]) {
+    testWidgets('Textgröße $scale: Begrenzung läuft nicht über', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await _open(tester, harness, textScale: scale, recalculation: _hint);
+
+      for (final key in const [
+        'energy-limit',
+        'energy-limit-full',
+        'energy-review-training-kilocalories',
+        'energy-review-rest-fatG',
+        'energy-adopt',
+      ]) {
+        await _show(tester, find.byKey(ValueKey(key)));
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+        expect(tester.takeException(), isNull, reason: key);
+      }
+    });
+
+    testWidgets('Textgröße $scale: Begrenzung und Anpassung in der '
+        'Herleitung laufen nicht über', (tester) async {
+      _size(tester);
+      final record = EnergyDerivationRecord.fromJson(
+        _fixtureCase('neuberechnung-begrenzt-volle-uebernahme')['expected']!
+            as Map<String, Object?>,
+      );
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: scale,
+          home: GainerSheetFrame(
+            heightFactor: 0.92,
+            child: EnergyDerivationSheet(record: record),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = find
+          .descendant(
+            of: find.byKey(const ValueKey('energy-derivation-list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      for (final finder in [
+        find.byKey(const ValueKey('energy-derivation-limit')),
+        find.text('Begrenzt → übernommen.'),
+        find.byKey(const ValueKey('energy-derivation-adjustment')),
+      ]) {
+        await tester.scrollUntilVisible(finder, 120, scrollable: list);
+        expect(finder, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('Textgröße $scale: Herleitung und Einheit laufen nicht über', (
       tester,
     ) async {
@@ -1241,6 +1398,54 @@ void main() {
       );
     }, tags: ['golden']);
   }
+
+  testWidgets('Rechner-Sheet mit Begrenzung light', (tester) async {
+    _size(tester, height: 2600);
+    final harness = await _setUp(tester);
+    await _saveCurrent(tester, harness, kilocalories: 2788);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: GainerSheetFrame(
+          heightFactor: 0.98,
+          child: EnergyCalculatorSheet(
+            feature: harness.feature,
+            recalculation: _hint,
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('energy-limit')), findsOne);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile('goldens/energy_calculator_sheet_limit_light.png'),
+    );
+  }, tags: ['golden']);
+
+  testWidgets('Herleitungs-Sheet mit Begrenzung light', (tester) async {
+    _size(tester, height: 2400);
+    final record = EnergyDerivationRecord.fromJson(
+      _fixtureCase('neuberechnung-begrenzt-volle-uebernahme')['expected']!
+          as Map<String, Object?>,
+    );
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: GainerSheetFrame(
+          heightFactor: 0.98,
+          child: EnergyDerivationSheet(record: record),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile('goldens/energy_derivation_sheet_limit_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('Herleitungs-Sheet light', (tester) async {
     _size(tester, height: 2200);

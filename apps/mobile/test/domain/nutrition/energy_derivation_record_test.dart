@@ -156,7 +156,8 @@ void main() {
 Map<String, Object?> _roundTrip(EnergyDerivationRecord record) =>
     jsonDecode(jsonEncode(record.toJson())) as Map<String, Object?>;
 
-/// 16 Einheiten, Körperfett, schnelle Diät und eine Anpassung beider Tage.
+/// 16 Einheiten, Körperfett, schnelle Diät, eine Begrenzung und eine
+/// Anpassung beider Tage.
 EnergyDerivationRecord _largestRecord({
   EnergyTargetAdjustment adjustment = const EnergyTargetAdjustment(
     trainingDay: EnergyDayAdjustment(
@@ -219,6 +220,7 @@ EnergyDerivationRecord _largestRecord({
       sessions: List.filled(16, EnergyValueOrigin.suggested),
     ),
     adjustment: adjustment,
+    limit: const EnergyRecalculationLimit(previousKcal: 4444.44),
   );
 }
 
@@ -251,6 +253,7 @@ EnergyDerivationRecord _create(Map<String, Object?> testCase) {
   final goal = object('bodyGoal');
   final origins = object('inputOrigins');
   final adjustment = testCase['adjustment'] as Map<String, Object?>?;
+  final limit = testCase['limit'] as Map<String, Object?>?;
   EnergyValueOrigin? origin(String key) => origins[key] == null
       ? null
       : EnergyValueOrigin.values.byName(origins[key]! as String);
@@ -282,6 +285,11 @@ EnergyDerivationRecord _create(Map<String, Object?> testCase) {
         : EnergyTargetAdjustment(
             trainingDay: _day(adjustment['trainingDay']),
             restDay: _day(adjustment['restDay']),
+          ),
+    limit: limit == null
+        ? null
+        : EnergyRecalculationLimit(
+            previousKcal: (limit['previousKcal']! as num).toDouble(),
           ),
   );
 }

@@ -17,6 +17,7 @@ public sealed class GainerNutritionTools(
     INutritionDayTemplateQueries dayTemplates,
     ITrainingScheduleQueries schedules,
     CalculatedTargetPlanner planner,
+    RecalculationHintReader recalculation,
     TimeProvider timeProvider)
 {
     private const int MaximumNutritionDays = 31;
@@ -125,12 +126,24 @@ public sealed class GainerNutritionTools(
     [Description("All versions of the nutrition target schedule, oldest first: kcal, protein, carbohydrates and fat " +
         "in grams (and percent when entered so), fiber, salt, the separate rest-day target and the dates each version " +
         "applies. Which of the two targets applies on a day is in get_nutrition_days (AppliedTarget). Origin " +
-        "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it.")]
-    public async Task<NutritionTargetsResult> GetNutritionTargets(CancellationToken cancellationToken = default) =>
-        new(((await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [])
+        "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it. " +
+        "RecalculationHint is set when the app suggests recalculating today's calculated target, with the first " +
+        "reason: BodyGoal (the active body goal differs from the one calculated for), Weight (7-day average at least " +
+        "2 kg or 2.5 % from the calculation), Expenditure (recalculated total expenditure at least 75 kcal or 3 % " +
+        "off), DailyActivity (suggested daily activity level changed), Step (the target was limited to ±200 kcal " +
+        "and the next step is due) or Age (28 days or older); none in the first 14 days except BodyGoal. The app may " +
+        "hide it on the device. Recalculate only when the user asks.")]
+    public async Task<NutritionTargetsResult> GetNutritionTargets(CancellationToken cancellationToken = default)
+    {
+        NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        return new NutritionTargetsResult((schedule?.Versions ?? [])
             .OrderBy(version => version.EffectiveFrom)
             .Select(Target)
-            .ToList());
+            .ToList())
+        {
+            RecalculationHint = await recalculation.ReadAsync(schedule, cancellationToken),
+        };
+    }
 
     [McpServerTool(Name = "preview_nutrition_targets", Title = "Kalorienziel berechnen (Vorschau)", ReadOnly = true,
         Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -299,7 +312,11 @@ public sealed record NutritionAveragesResult(
 
 public sealed record NutritionAverageDayResult(DateOnly Date, decimal? Kilocalories, decimal? TargetKilocalories, bool? WithinTarget);
 
-public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult> Versions);
+public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult> Versions)
+{
+    /// <summary>Why the app suggests recalculating today's calculated target; null without a suggestion.</summary>
+    public RecalculationHintResult? RecalculationHint { get; init; }
+}
 
 /// <summary>
 /// A calculated target that is not saved: it would apply from <paramref name="EffectiveFrom"/> with this reason and

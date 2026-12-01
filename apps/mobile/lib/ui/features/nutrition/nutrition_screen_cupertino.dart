@@ -8,6 +8,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
@@ -459,6 +460,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
       for (final entry in snapshot.day.entries)
         if (!_removedEntryIds.contains(entry.entryId)) entry,
     ];
+    final hint = vm.recalculationHint;
+    final calculator = vm.energyCalculator;
+    final showsToday = vm.localDate == _dateString(vm.repository.clock());
     return [
       _DayCard(
         totals: snapshot.day.totals,
@@ -466,6 +470,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
       ),
+      // Der Hinweis gehört zum heutigen Ziel und steht unter der Karte, nicht
+      // in ihr: Die Karte gibt als Ganzes beim Drücken nach.
+      if (hint != null && calculator != null && showsToday)
+        _RecalculationHintSection(
+          hint: hint,
+          onOpen: () => _recalculateFromHint(calculator, hint),
+          onDismiss: _dismissRecalculationHint,
+        ),
       if (vm.preferences.waterEnabled) _waterCard(context, vm),
       if (snapshot.suggestedTemplate case final template?)
         _templateSuggestion(vm, template),
@@ -717,6 +729,31 @@ class _NutritionScreenState extends State<NutritionScreen> {
       feature: calculator,
     );
     if (adopted && mounted) _reload();
+  }
+
+  /// Der Rechner als Neuberechnung: aktuelle Vorschläge, große Sprünge
+  /// begrenzt. Nach der Übernahme prüft das Neuladen den Hinweis neu.
+  Future<void> _recalculateFromHint(
+    EnergyCalculatorFeature calculator,
+    RecalculationHint hint,
+  ) async {
+    widget.viewModel.dismissActionError();
+    final adopted = await showEnergyCalculatorSheet(
+      context,
+      feature: calculator,
+      recalculation: hint,
+    );
+    if (adopted && mounted) _reload();
+  }
+
+  Future<void> _dismissRecalculationHint() async {
+    if (!await widget.viewModel.dismissRecalculationHint() || !mounted) return;
+    unawaited(
+      showGainerConfirmation(
+        context,
+        'Hinweis für ${RecalculationHints.snoozeDays} Tage ausgeblendet.',
+      ),
+    );
   }
 
   /// Gespeicherte Herleitung einer berechneten Zielphase, nur lesend.
@@ -3849,6 +3886,45 @@ class _TargetsSummary extends StatelessWidget {
             ],
     );
   }
+}
+
+/// Hinweis zur Neuberechnung unter der Ziel-Karte: Antippen öffnet den
+/// Rechner, „Ausblenden“ schiebt ihn auf. Zwei Zeilen statt eines Knopfs in
+/// der Zeile, damit bei großer Schrift nichts gequetscht wird.
+class _RecalculationHintSection extends StatelessWidget {
+  const _RecalculationHintSection({
+    required this.hint,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final RecalculationHint hint;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: GainerSpacing.s),
+    child: GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('nutrition-recalculation-hint'),
+          title: EnergyLabels.recalculationQuestion,
+          subtitle: EnergyLabels.recalculationReason(hint),
+          leadingIcon: CupertinoIcons.arrow_2_circlepath,
+          showChevron: true,
+          onTap: onOpen,
+        ),
+        GainerListRow(
+          key: const ValueKey('nutrition-recalculation-dismiss'),
+          title: 'Ausblenden',
+          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
+          leadingIcon: CupertinoIcons.eye_slash,
+          onTap: onDismiss,
+        ),
+      ],
+    ),
+  );
 }
 
 class _DayCard extends StatelessWidget {

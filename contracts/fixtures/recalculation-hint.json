@@ -1,0 +1,300 @@
+{
+  "rules": [
+    "Hinweis zur Neuberechnung eines berechneten Kalorienziels (RecalculationHints in C# und Dart). Nur für die heute gültige Zielphase mit origin Calculated, lesbarer Herleitung und aktivem Körperziel; sonst null.",
+    "target.derivationCase nennt den Fall aus energy-derivation-record.json, dessen expected die gespeicherte Herleitung ist; target.derivation steht für eine fremde Herleitung.",
+    "Reihenfolge, der erste zutreffende Grund zählt: bodyGoal (ID, Art, Start- und Zielgewicht auf Hundertstel, Start- und Zieldatum weichen vom Snapshot ab; gilt sofort), dann erst ab 14 Tagen nach effectiveFrom: weight, expenditure, dailyActivity, step, age.",
+    "weight: Ø der Check-in-Gewichte von today−6 bis today (je Tag der erste Wert) gegenüber inputs.weightKg; Änderung in ganzen Hundertsteln ≥ 2 kg oder ≥ 2,5 % des gespeicherten Gewichts. Ohne Werte entfällt der Auslöser. weightChangeKg = Ø − gespeichert, auf Hundertstel.",
+    "Neuberechnung für expenditure und dailyActivity: persönliche Daten aus person, Gewicht des neuesten Check-ins bis today (ohne Check-in das gespeicherte), ohne Körperfett, Modus, Aktivitätsstufe, Rate und Eiweiß wie gespeichert. Eine vorgeschlagene Alltagsstufe folgt suggestion.dailyActivityLevel, eine manuelle bleibt. Manuelle Einheiten bleiben; eine vorgeschlagene Einheit folgt der Einheit ihrer Art in suggestion.sessions (je Art die erste) und entfällt ohne sie. Arten, die die Herleitung nicht als Vorschlag enthält (gelöscht oder neu), kommen nicht hinzu. Ohne suggestion bleibt alles gespeichert.",
+    "expenditure: neuer tdeeKcal gegenüber formulaResults.tdeeKcal, Änderung ≥ 75 kcal oder ≥ 3 %. Geht die Rechnung nicht (fehlende Angaben), entfällt der Auslöser. dailyActivity: die neue Alltagsstufe weicht von inputs.dailyActivityLevel ab.",
+    "step: recalculationLimit vorhanden und das übernommene Hauptziel ist nicht das berechnete (original.trainingDay.kcal). age: mindestens 28 Tage seit effectiveFrom.",
+    "Aufschieben gilt nur auf dem Gerät und ist nicht Teil dieser Fixture."
+  ],
+  "cases": [
+    {
+      "name": "ohne-ausloeser",
+      "description": "20 Tage alt, Gewicht und Vorschläge wie bei der Berechnung.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "manuelles-ziel",
+      "description": "Ein manuelles Ziel bekommt nie einen Hinweis, auch mit anderem Körperziel und nach 28 Tagen.",
+      "today": "2026-12-30",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Manual", "kilocalories": 3138, "derivation": null },
+      "activeGoal": { "id": "5d1e2f30-0000-4000-8000-000000000001", "kind": "cut", "startWeightKg": 80.5, "targetWeightKg": 75, "startDate": "2026-12-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-29", "weightKg": 75 }],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "ohne-aktives-koerperziel",
+      "description": "Ohne aktives Körperziel gibt es keinen Rechner-Link, also keinen Hinweis.",
+      "today": "2026-12-30",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": null,
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "unlesbare-herleitung",
+      "description": "Eine fremde Herleitung ergibt keinen Hinweis.",
+      "today": "2026-12-30",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivation": { "algorithmVersion": "kcal-calc-v0" } },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "anderes-koerperziel-in-der-ruhezeit",
+      "description": "Andere ID am fünften Tag: gilt sofort.",
+      "today": "2026-12-05",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "5d1e2f30-0000-4000-8000-000000000001", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "bodyGoal", "ageDays": 5, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "koerperziel-unter-gleicher-id-geaendert",
+      "description": "Gleiche ID, Zielgewicht 87 statt 85.",
+      "today": "2026-12-01",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 87, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "bodyGoal", "ageDays": 1, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "koerperziel-vor-gewicht",
+      "description": "Körperziel und Gewicht geändert: genannt wird das Körperziel.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 76 }],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "bodyGoal", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "ruhezeit-unterdrueckt-gewicht",
+      "description": "Am 13. Tag zählt eine große Gewichtsänderung noch nicht.",
+      "today": "2026-12-13",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-12", "weightKg": 76 }],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "gewicht-ab-dem-14-tag",
+      "description": "Am 14. Tag gilt die Gewichtsänderung: 76 − 80,47 = −4,47 kg.",
+      "today": "2026-12-14",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-12", "weightKg": 76 }],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "weight", "ageDays": 14, "weightChangeKg": -4.47, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "gewicht-knapp-unter-der-grenze",
+      "description": "Ø 78,48 gegenüber 80,47: −1,99 kg, unter 2 kg und unter 2,5 % (2,01 kg).",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 78.48 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "gewicht-knapp-ueber-der-grenze",
+      "description": "Ø aus 78 (14.12.) und 78,94 (20.12.) = 78,47: −2,00 kg. Der Wert vom 13.12. liegt vor dem 7-Tage-Fenster, der zweite Wert vom 20.12. zählt nicht.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [
+        { "localDate": "2026-12-20", "weightKg": 78.94 },
+        { "localDate": "2026-12-20", "weightKg": 90 },
+        { "localDate": "2026-12-14", "weightKg": 78 },
+        { "localDate": "2026-12-13", "weightKg": 60 }
+      ],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "weight", "ageDays": 20, "weightChangeKg": -2, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "gewicht-ohne-werte-im-fenster",
+      "description": "Nur ein Wert vor dem Fenster: kein Gewichtsauslöser. Der Gesamtumsatz rechnet mit dem neuesten Check-in (79 kg) und ändert sich zu wenig.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-13", "weightKg": 79 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "gesamtumsatz-ueber-der-grenze",
+      "description": "Vorgeschlagenes Krafttraining jetzt 4× statt 2× pro Woche: Gesamtumsatz 2.704 statt 2.587 (+117).",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 4, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "expenditure", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": 117, "dailyActivityLevel": null }
+    },
+    {
+      "name": "gesamtumsatz-unter-der-grenze",
+      "description": "3× statt 2× pro Woche: 2.646 statt 2.587 (+59), unter 75 kcal und unter 3 % (77,6).",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 3, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "manuelle-einheit-bleibt",
+      "description": "Die gespeicherte Einheit ist manuell: Der Vorschlag für Krafttraining (4×) ersetzt sie nicht, der Gesamtumsatz bleibt.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-2", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3300, "derivationCase": "genau-aufbau-nur-kcal" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 4, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "geloeschte-oder-neue-art-kommt-nicht-hinzu",
+      "description": "Die Herleitung enthält kein vorgeschlagenes Laufen (gelöscht oder neu): Der Vorschlag 3 × 60 min Laufen kommt nicht hinzu, das eigene Krafttraining bleibt, der Gesamtumsatz bleibt.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-2", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3300, "derivationCase": "genau-aufbau-nur-kcal" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": {
+        "dailyActivityLevel": "sedentary",
+        "sessions": [
+          { "kind": "strength", "perWeek": 4, "minutes": 75, "intensity": "moderate" },
+          { "kind": "Running", "perWeek": 3, "minutes": 60, "intensity": "moderate" }
+        ]
+      },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "vorgeschlagene-einheit-entfaellt",
+      "description": "Die übernommene Krafteinheit fehlt im aktuellen Vorschlag: Sie entfällt, der Gesamtumsatz sinkt auf 2.471 kcal (−116).",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "expenditure", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": -116, "dailyActivityLevel": null }
+    },
+    {
+      "name": "manuelle-alltagsstufe-bleibt",
+      "description": "Die gespeicherte Alltagsstufe ist manuell: Der Vorschlag „light“ ändert nichts.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "light", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "vorgeschlagene-alltagsstufe-aendert-den-gesamtumsatz",
+      "description": "Vorgeschlagene Alltagsstufe jetzt „light“: Der Gesamtumsatz (2.770, +183) wird vor der Stufe genannt.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-2", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3300, "derivationCase": "genau-aufbau-nur-kcal" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "light", "sessions": [] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "expenditure", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": 183, "dailyActivityLevel": null }
+    },
+    {
+      "name": "alltagsstufe-ohne-vollstaendiges-profil",
+      "description": "Ohne Geburtsdatum geht die Rechnung nicht, der Gesamtumsatz entfällt; genannt wird die neue Alltagsstufe.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-2", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3300, "derivationCase": "genau-aufbau-nur-kcal" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": null },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "light", "sessions": [] },
+      "person": { "sex": "male", "birthDate": null, "heightCm": 180.9 },
+      "expected": { "reason": "dailyActivity", "ageDays": 20, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": "light" }
+    },
+    {
+      "name": "begrenzte-zielphase-naechster-schritt",
+      "description": "Die Zielphase wurde auf 2.988 statt 3.138 kcal begrenzt; ab dem 14. Tag steht der nächste Schritt an.",
+      "today": "2026-12-14",
+      "target": { "targetVersionId": "t-3", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 2988, "derivationCase": "neuberechnung-begrenzt-zwei-tagesarten" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-13", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "step", "ageDays": 14, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "volle-uebernahme-kein-schritt",
+      "description": "Der Nutzer hat trotz Begrenzung die vollen Werte übernommen: kein weiterer Schritt.",
+      "today": "2026-12-20",
+      "target": { "targetVersionId": "t-4", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "neuberechnung-begrenzt-volle-uebernahme" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-19", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "routine-knapp-davor",
+      "description": "27 Tage: noch keine Routine-Prüfung.",
+      "today": "2026-12-27",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-26", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": null
+    },
+    {
+      "name": "routine-nach-28-tagen",
+      "description": "28 Tage: Routine-Prüfung, auch ohne geänderte Daten.",
+      "today": "2026-12-28",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-27", "weightKg": 80.47 }],
+      "suggestion": { "dailyActivityLevel": "sedentary", "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }] },
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "age", "ageDays": 28, "weightChangeKg": null, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    },
+    {
+      "name": "gewicht-vor-routine",
+      "description": "Nach 30 Tagen und +2,5 kg wird das Gewicht genannt.",
+      "today": "2026-12-30",
+      "target": { "targetVersionId": "t-1", "effectiveFrom": "2026-11-30", "origin": "Calculated", "kilocalories": 3138, "derivationCase": "genau-aufbau-unveraendert" },
+      "activeGoal": { "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21", "kind": "bulk", "startWeightKg": 80.5, "targetWeightKg": 85, "startDate": "2026-11-01", "targetDate": "2027-03-31" },
+      "weights": [{ "localDate": "2026-12-29", "weightKg": 82.97 }],
+      "suggestion": null,
+      "person": { "sex": "male", "birthDate": "2004-03-10", "heightCm": 180.9 },
+      "expected": { "reason": "weight", "ageDays": 30, "weightChangeKg": 2.5, "expenditureChangeKcal": null, "dailyActivityLevel": null }
+    }
+  ]
+}

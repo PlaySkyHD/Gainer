@@ -9,6 +9,8 @@ import '../../../domain/models/nutrition/activity_suggestions.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
+import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import 'energy_calculator_labels.dart';
 
@@ -35,6 +37,78 @@ class EnergyCalculatorFeature {
       return false;
     }
   }
+
+  LocalDay get _today => LocalDay.of(nutrition.clock().toLocal());
+
+  /// Der Vorschlag, das heutige Kalorienziel neu zu berechnen; null ohne
+  /// Anlass, wenn er ausgeblendet ist oder etwas nicht lesbar ist.
+  Future<RecalculationHint?> readRecalculationHint() async {
+    try {
+      await personalData.ensureLoaded();
+      final snapshot = await body.read();
+      final target = await nutrition.currentTargets();
+      final goal = snapshot.activeGoal;
+      // Die Vorschläge lesen alle Trainings, also erst, wenn es einen Anlass
+      // geben kann.
+      if (target == null || !target.isCalculated || goal == null) return null;
+      final state = RecalculationState(
+        today: _today,
+        target: target,
+        activeGoal: RecalculationHints.goalSnapshot(goal.id, goal.value),
+        weights: [
+          for (final item in snapshot.checkIns)
+            RecalculationWeight(
+              localDate: item.value.localDate,
+              weightKg: item.value.weightKg,
+            ),
+        ],
+        suggestion: await _suggestion(),
+        person: energyPersonOf(personalData.state.value.values),
+      );
+      return RecalculationHints.visible(
+        state,
+        accountId: nutrition.store.accountId,
+        snooze: await nutrition.preferences.readRecalculationSnooze(),
+      );
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('Neuberechnung: ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  /// „Ausblenden“: 14 Tage für dieses Konto und diese Zielphase.
+  Future<void> snoozeRecalculation(RecalculationHint hint) =>
+      nutrition.preferences.saveRecalculationSnooze(
+        RecalculationHints.snooze(
+          hint,
+          accountId: nutrition.store.accountId,
+          today: _today,
+        ),
+      );
+
+  /// Ohne lesbare Vorschläge bleiben die gespeicherten Werte.
+  Future<ActivitySuggestion?> _suggestion() async {
+    try {
+      return await nutrition.readActivitySuggestion();
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('Vorschläge: ${error.runtimeType}');
+      return null;
+    }
+  }
+}
+
+/// Persönliche Daten für den Rechner.
+RecalculationPerson energyPersonOf(UserProfile profile) {
+  final birthDate = profile.birthDate;
+  return RecalculationPerson(
+    sex: switch (profile.sex) {
+      ProfileSex.male => EnergySex.male,
+      ProfileSex.female => EnergySex.female,
+      null => null,
+    },
+    birthDate: birthDate == null ? null : DateTime.parse(birthDate),
+    heightCm: profile.heightCm,
+  );
 }
 
 /// Gleiche Art, Häufigkeit, Dauer und Intensität.
@@ -90,6 +164,33 @@ class EnergyCalculatorChoices {
         for (final session in suggestion?.sessions ?? const <EnergySession>[])
           EnergySessionChoice(session, EnergyValueOrigin.suggested),
       ]),
+    );
+  }
+
+  /// Startwerte einer Neuberechnung: eigene Angaben wie gespeichert, zuvor
+  /// übernommene Vorschläge durch die aktuellen ersetzt (wie der Hinweis
+  /// rechnet).
+  static EnergyCalculatorChoices refreshed(
+    EnergyDerivationRecord saved,
+    ActivitySuggestion? suggestion,
+  ) {
+    final activity = RecalculationHints.activity(saved, suggestion);
+    final rate = activity.rate ?? EnergyRate.moderate;
+    if (activity.mode == EnergyMode.quick) {
+      return suggested(suggestion).copyWith(
+        mode: EnergyMode.quick,
+        palLevel: activity.palLevel,
+        rate: rate,
+      );
+    }
+    return EnergyCalculatorChoices(
+      dailyActivityLevel: activity.dailyActivityLevel,
+      dailyActivityOrigin: activity.dailyActivityOrigin,
+      sessions: List.unmodifiable([
+        for (final item in activity.sessions)
+          EnergySessionChoice(item.session, item.origin),
+      ]),
+      rate: rate,
     );
   }
 
@@ -149,20 +250,22 @@ enum EnergyReviewValue { kilocalories, proteinG, carbsG, fatG }
 
 /// Bedarfsrechner: liest Profil, Körperziel, Gewicht und Vorschläge, rechnet
 /// bei jeder Änderung neu und übernimmt das Ergebnis als Zielphase.
-/// [initialAdjustment] belegt den Übernahme-Teil der ersten vollständigen
-/// Rechnung vor, etwa mit einem Vorschlag zur Neuberechnung; ändert der
-/// Nutzer vorher eine Eingabe, entfällt sie.
+///
+/// Mit [recalculation] ist es eine Neuberechnung aus dem Hinweis: Eigene
+/// Angaben bleiben, zuvor übernommene Vorschläge folgen den aktuellen, und
+/// jede Rechnung in derselben Richtung wird auf ±200 kcal um das heutige
+/// Hauptziel begrenzt.
 class EnergyCalculatorViewModel extends ChangeNotifier {
-  EnergyCalculatorViewModel(
-    this.feature, {
-    EnergyTargetAdjustment? initialAdjustment,
-  }) : _pendingAdjustment = initialAdjustment {
+  EnergyCalculatorViewModel(this.feature, {this.recalculation}) {
     feature.personalData.state.addListener(_onProfile);
   }
 
   final EnergyCalculatorFeature feature;
-  EnergyTargetAdjustment? _pendingAdjustment;
+  final RecalculationHint? recalculation;
   bool _disposed = false;
+
+  /// Begrenzung jeder Rechnung; nur bei einer Neuberechnung.
+  EnergyRecalculationLimit? _limit;
 
   bool isLoading = true;
   String? loadError;
@@ -242,10 +345,10 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       saved = (current?.isCalculated ?? false)
           ? EnergyDerivationRecord.tryParse(current!.derivation)
           : null;
-      choices = EnergyCalculatorChoices.initial(
-        saved: saved,
-        suggestion: loadedSuggestion,
-      );
+      choices = _initialChoices(saved, loadedSuggestion);
+      _limit = recalculation == null || current == null
+          ? null
+          : EnergyRecalculationLimit(previousKcal: current.kilocalories);
       _recalculate();
     } on Object catch (error) {
       if (kDebugMode) debugPrint('Bedarfsrechner: ${error.runtimeType}');
@@ -254,6 +357,46 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       isLoading = false;
       _notify();
     }
+  }
+
+  EnergyCalculatorChoices _initialChoices(
+    EnergyDerivationRecord? saved,
+    ActivitySuggestion? suggestion,
+  ) {
+    if (recalculation != null && saved != null) {
+      return EnergyCalculatorChoices.refreshed(saved, suggestion);
+    }
+    return EnergyCalculatorChoices.initial(
+      saved: saved,
+      suggestion: suggestion,
+    );
+  }
+
+  /// Statt der Begrenzung die berechneten kcal beider Tage; Fett und
+  /// Kohlenhydrate folgen ihnen. Die Herleitung vermerkt die Begrenzung und
+  /// die volle Übernahme als Anpassung.
+  void adoptFullValue() {
+    final limit = record?.limit;
+    if (limit == null) return;
+    final original = limit.original;
+    _edits[(EnergyReviewDay.trainingDay, EnergyReviewValue.kilocalories)] =
+        original.trainingDay.kilocalories;
+    if (original.restDay case final rest?) {
+      _edits[(EnergyReviewDay.restDay, EnergyReviewValue.kilocalories)] =
+          rest.kilocalories;
+    }
+    saveError = null;
+    _buildRecord();
+    _notify();
+  }
+
+  /// Ist die Begrenzung aktiv und das Hauptziel noch nicht das berechnete?
+  bool get canAdoptFullValue {
+    final current = record;
+    final limit = current?.limit;
+    return limit != null &&
+        current!.targets.trainingDay.kilocalories !=
+            limit.original.trainingDay.kilocalories;
   }
 
   /// Eingegebenes Gewicht in der Kontoeinheit; gilt nur für diese Rechnung.
@@ -384,7 +527,7 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       (profile.sex, profile.birthDate, profile.heightCm);
 
   /// Nur geänderte Angaben der Rechnung verwerfen Anpassungen; Einheit oder
-  /// Sync-Stand tun das nicht. Eine wartende Vorbelegung bleibt.
+  /// Sync-Stand tun das nicht.
   void _onProfile() {
     if (_disposed || isLoading) return;
     if (_profileInputs != _calculatedProfile) _discardAdjustments();
@@ -398,9 +541,8 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   }
 
   /// Jede geänderte Eingabe ergibt eine neue Rechnung; angepasste Werte der
-  /// alten gelten nicht mehr.
+  /// alten gelten nicht mehr, die Begrenzung gilt für die neue.
   void _changeInput() {
-    _pendingAdjustment = null;
     _discardAdjustments();
     _recalculate();
     _notify();
@@ -420,21 +562,16 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       derivation = null;
       calculationError = error;
     }
-    _applyPendingAdjustment();
     _buildRecord();
   }
 
   EnergyCalculatorInput get _input {
-    final birthDate = profile.birthDate;
+    final person = energyPersonOf(profile);
     final kind = goal?.value.kind;
     return EnergyCalculatorInput(
       person: EnergyPersonInput(
-        sex: switch (profile.sex) {
-          ProfileSex.male => EnergySex.male,
-          ProfileSex.female => EnergySex.female,
-          null => null,
-        },
-        birthDate: birthDate == null ? null : DateTime.parse(birthDate),
+        sex: person.sex,
+        birthDate: person.birthDate,
         onDate: today,
         heightCm: profile.heightCm,
         weightKg: weightKg,
@@ -453,26 +590,6 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     );
   }
 
-  void _applyPendingAdjustment() {
-    final pending = _pendingAdjustment;
-    if (pending == null || derivation == null) return;
-    _pendingAdjustment = null;
-    for (final (day, values) in [
-      (EnergyReviewDay.trainingDay, pending.trainingDay),
-      (EnergyReviewDay.restDay, pending.restDay),
-    ]) {
-      if (values == null) continue;
-      for (final (value, number) in [
-        (EnergyReviewValue.kilocalories, values.kilocalories),
-        (EnergyReviewValue.proteinG, values.proteinG),
-        (EnergyReviewValue.carbsG, values.carbsG),
-        (EnergyReviewValue.fatG, values.fatG),
-      ]) {
-        if (number != null) _edits[(day, value)] = number;
-      }
-    }
-  }
-
   void _buildRecord() {
     final result = derivation;
     final active = goal;
@@ -484,9 +601,10 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     try {
       record = EnergyDerivationRecord.create(
         derivation: result,
-        bodyGoal: _snapshot(active),
+        bodyGoal: RecalculationHints.goalSnapshot(active.id, active.value),
         origins: _origins(),
         adjustment: _adjustment(),
+        limit: _limitFor(result),
       );
       reviewError = null;
     } on EnergyCalculationException catch (error) {
@@ -495,16 +613,15 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     }
   }
 
-  static EnergyBodyGoalSnapshot _snapshot(
-    ({String id, BodyGoal value}) active,
-  ) => EnergyBodyGoalSnapshot(
-    id: active.id,
-    kind: active.value.kind,
-    startWeightKg: active.value.startWeightKg,
-    targetWeightKg: active.value.targetWeightKg,
-    startDate: active.value.startDate,
-    targetDate: active.value.targetDate,
-  );
+  /// Die Begrenzung gilt nur bei gleicher Richtung: Wechselt das Körperziel
+  /// etwa von Aufbau zu Diät, ist das neue Ziel kein großer Sprung, sondern
+  /// ein anderes Ziel, und begrenzt bliebe ein Überschuss trotz Diät.
+  EnergyRecalculationLimit? _limitFor(EnergyDerivation result) {
+    final previous = saved?.formula.inputs.target.goal;
+    return previous == null || previous == result.inputs.target.goal
+        ? _limit
+        : null;
+  }
 
   /// Herkunft passend zu den Eingaben, die der Rechner nutzt: Einheiten ohne
   /// Häufigkeit und Werte des anderen Modus fallen weg.
