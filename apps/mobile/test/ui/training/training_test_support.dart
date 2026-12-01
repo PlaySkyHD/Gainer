@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
+import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/muscle_suggestion_service.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -46,6 +47,7 @@ class TrainingHarness {
     DateTime? now,
     MuscleSuggestionService? muscleSuggestions,
     bool personalData = false,
+    MobilityCatalogProvider? mobilityCatalog,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -64,6 +66,7 @@ class TrainingHarness {
       clock: () => clock.value,
       muscleSuggestions: muscleSuggestions,
       personalData: personal,
+      mobilityCatalog: mobilityCatalog,
     );
     return TrainingHarness._(database, store, repository, clock);
   }

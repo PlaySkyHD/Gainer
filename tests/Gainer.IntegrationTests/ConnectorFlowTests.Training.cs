@@ -294,6 +294,7 @@ public sealed partial class ConnectorFlowTests
         }
 
         Guid[] setsBefore = await SetIdsAsync(owner, kept);
+        Guid mobilityEntry = await AddMobilityEntryAsync(owner, logged);
         await ConfirmAndWriteAsync(mcp, "update_workout", new()
         {
             ["workoutId"] = logged,
@@ -306,6 +307,9 @@ public sealed partial class ConnectorFlowTests
         Assert.AreSequenceEqual(setsBefore, await SetIdsAsync(owner, kept));
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
         {
+            // The write tools cannot change the block "Dehnen & Mobilität" and keep it as it is.
+            Assert.AreEqual(mobilityEntry, (await context.WorkoutMobilityEntries
+                .SingleAsync(item => item.WorkoutId == logged, TestContext.CancellationToken)).Id);
             Assert.AreEqual(1, await context.WorkoutExercises.CountAsync(item => item.WorkoutId == logged, TestContext.CancellationToken));
             Assert.AreSequenceEqual(LoggedSetTypes, await context.WorkoutSets.Where(item => item.WorkoutExerciseId == kept)
                 .OrderBy(item => item.Position).Select(item => WorkoutSetTypes.ToStorageValue(item.SetType))
@@ -322,6 +326,23 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(foreign.IsError);
             Assert.DoesNotContain("Fremd", Text(foreign));
         }
+    }
+
+    private async Task<Guid> AddMobilityEntryAsync(Guid owner, Guid workoutId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+        Guid catalogId = await context.MobilityExercises.OrderBy(item => item.Name).Select(item => item.Id)
+            .FirstAsync(TestContext.CancellationToken);
+        var entry = new WorkoutMobilityEntry
+        {
+            Id = Guid.NewGuid(),
+            WorkoutId = workoutId,
+            MobilityExerciseId = catalogId,
+            DurationSeconds = 30,
+        };
+        context.WorkoutMobilityEntries.Add(entry);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+        return entry.Id;
     }
 
     /// <summary>Own exercises: create, duplicate name, change with confirmation, archive, merge and the recording guard.</summary>
