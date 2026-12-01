@@ -16,4 +16,15 @@ final contrastScenarios = <ScreenshotScenario>[
       await d.tapText('Superset');
     },
   ),
+  ScreenshotScenario(
+    'contrast-averages-chart',
+    'Kalorien je Tag über 30 Tage: Zielstriche und Tage ohne Eintrag',
+    (d) async {
+      await d.tab('Essen');
+      await d.scrollToKey('nutrition-averages-entry');
+      await d.tapKey('nutrition-averages-entry');
+      await d.tapText('30 Tage');
+      await d.scrollToKey('nutrition-averages-chart');
+    },
+  ),
 ];
