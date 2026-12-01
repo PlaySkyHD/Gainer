@@ -26,6 +26,8 @@ Future<void> showNutritionTargetsEditor(
   required bool hasSchedule,
   required NutritionTargetsSave onSave,
   VoidCallback? onSetUpSchedule,
+  VoidCallback? onRecalculate,
+  bool hasBodyGoal = false,
 }) => showGainerSheet<void>(
   context: context,
   heightFactor: 0.92,
@@ -34,6 +36,8 @@ Future<void> showNutritionTargetsEditor(
     hasSchedule: hasSchedule,
     onSetUpSchedule: onSetUpSchedule,
     onSave: onSave,
+    onRecalculate: onRecalculate,
+    hasBodyGoal: hasBodyGoal,
   ),
 );
 
@@ -44,12 +48,21 @@ class NutritionTargetsEditor extends StatefulWidget {
     required this.hasSchedule,
     this.onSetUpSchedule,
     this.onSave,
+    this.onRecalculate,
+    this.hasBodyGoal = false,
     super.key,
   });
 
   final NutritionTargetVersion? current;
   final bool hasSchedule;
   final VoidCallback? onSetUpSchedule;
+
+  /// Öffnet den Bedarfsrechner am Körperziel; der Editor schließt vorher.
+  /// Ohne entfällt die Zeile „Aus Körperziel neu berechnen“.
+  final VoidCallback? onRecalculate;
+
+  /// Ohne aktives Körperziel ist die Zeile deaktiviert und erklärt warum.
+  final bool hasBodyGoal;
 
   /// Speichert die Eingaben. Ohne [onSave] schließt das Sheet mit den
   /// Eingaben als Ergebnis.
@@ -228,6 +241,10 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                   key: const ValueKey('nutrition-targets-save-error'),
                   padding: const EdgeInsets.only(bottom: GainerSpacing.s),
                 ),
+              if (widget.onRecalculate case final recalculate?) ...[
+                _recalculateSection(recalculate),
+                const SizedBox(height: GainerSpacing.l),
+              ],
               ..._targetGroup(
                 title: _restEnabled ? 'Trainingstag' : 'Ziel pro Tag',
                 fields: _training,
@@ -310,6 +327,27 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Derselbe Rechner wie am Körperziel; ohne Körperziel nicht möglich.
+  Widget _recalculateSection(VoidCallback recalculate) {
+    final enabled = widget.hasBodyGoal;
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('nutrition-targets-recalculate'),
+          title: 'Aus Körperziel neu berechnen',
+          subtitle: enabled ? null : 'Lege zuerst ein Körperziel an.',
+          leadingIcon: CupertinoIcons.flame,
+          showChevron: enabled,
+          enabled: enabled,
+          onTap: () {
+            Navigator.of(context).pop();
+            recalculate();
+          },
         ),
       ],
     );

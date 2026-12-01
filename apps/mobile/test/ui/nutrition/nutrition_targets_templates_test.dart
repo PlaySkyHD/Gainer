@@ -3,14 +3,22 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_derivation_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
+
+import '../../support/contract_fixture.dart';
+import '../../support/personal_data_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000007';
 
@@ -44,6 +52,8 @@ Future<_Harness> _pump(
     carbohydrateGrams: 220,
     fatGrams: 65,
   ),
+  bool calculator = false,
+  BodyGoalKind? bodyGoal,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -111,9 +121,35 @@ Future<_Harness> _pump(
       ),
     );
   }
+  final body = BodyRepository(
+    store: store,
+    clock: () => DateTime.utc(2026, 10, 12, 10),
+  );
+  if (bodyGoal != null) {
+    await tester.runAsync(
+      () => body.activateGoal(
+        kind: bodyGoal,
+        startWeightKg: 80,
+        targetWeightKg: 85,
+        startDate: '2026-10-01',
+        targetDate: null,
+      ),
+    );
+  }
+  EnergyCalculatorFeature? feature;
+  if (calculator) {
+    final personalData = personalDataFor(store, now: DateTime(2026, 10, 12));
+    addTearDown(personalData.dispose);
+    feature = EnergyCalculatorFeature(
+      nutrition: repository,
+      body: body,
+      personalData: personalData,
+    );
+  }
   final viewModel = NutritionViewModel(
     repository: repository,
     localDate: localDate,
+    energyCalculator: feature,
   );
   await tester.pumpWidget(
     CupertinoApp(home: NutritionScreen(viewModel: viewModel)),
@@ -416,6 +452,128 @@ void main() {
         );
       },
     );
+
+    testWidgets('ohne Körperziel ist „Aus Körperziel neu berechnen“ aus', (
+      tester,
+    ) async {
+      await _pump(tester, calculator: true);
+      await _openMenu(tester, 'Ziele');
+
+      final row = find.byKey(const ValueKey('nutrition-targets-recalculate'));
+      expect(row, findsOneWidget);
+      expect(tester.widget<GainerListRow>(row).enabled, isFalse);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Lege zuerst ein Körperziel an.'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(EnergyCalculatorSheet), findsNothing);
+      expect(find.byKey(const ValueKey('nutrition-targets-save')), findsOne);
+    });
+
+    testWidgets('mit Körperziel öffnet die Zeile denselben Rechner', (
+      tester,
+    ) async {
+      await _pump(tester, calculator: true, bodyGoal: BodyGoalKind.cut);
+      await _openMenu(tester, 'Ziele');
+
+      final row = find.byKey(const ValueKey('nutrition-targets-recalculate'));
+      expect(tester.widget<GainerListRow>(row).enabled, isTrue);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('nutrition-targets-save')),
+        findsNothing,
+      );
+      expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+      expect(find.text('Kalorienziel'), findsOneWidget);
+    });
+
+    testWidgets('ohne Rechner gibt es keine Zeile zum Neuberechnen', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _openMenu(tester, 'Ziele');
+
+      expect(
+        find.byKey(const ValueKey('nutrition-targets-recalculate')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('berechnete Zielphase: „Berechnet · Körperziel Aufbau“ öffnet '
+        'die Herleitung', (tester) async {
+      final testCase = loadFixtureCases('energy-derivation-record.json')
+          .singleWhere((item) => item['name'] == 'genau-aufbau-unveraendert');
+      await _pump(
+        tester,
+        calculation: NutritionTargetCalculation(
+          algorithmVersion: 'kcal-calc-v1',
+          reason: testCase['reasonText']! as String,
+          derivation: testCase['expected']! as Map<String, Object?>,
+          bodyGoalId: '3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21',
+        ),
+        calculatedTraining: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 3138,
+          proteinGrams: 161,
+          carbohydrateGrams: 452,
+          fatGrams: 76,
+        ),
+        rest: const NutritionDayTarget(
+          inputMode: NutritionTargetInputMode.grams,
+          kilocalories: 2730,
+          proteinGrams: 161,
+          carbohydrateGrams: 350,
+          fatGrams: 76,
+        ),
+      );
+      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      final row = find.byKey(const ValueKey('nutrition-targets-calculated'));
+      await tester.scrollUntilVisible(
+        row,
+        240,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .last,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Berechnet · Körperziel Aufbau'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EnergyDerivationSheet), findsOneWidget);
+      expect(find.text('Herleitung'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('energy-derivation-training-day')),
+          matching: find.text('3.138 kcal'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('energy-derivation-rest-day')),
+          matching: find.text('2.730 kcal'),
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('a manual target has no calculation hint', (tester) async {
       await _pump(tester, withTargets: true);

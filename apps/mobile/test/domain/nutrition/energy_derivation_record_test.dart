@@ -29,6 +29,69 @@ void main() {
     test('Fall ${testCase['name']}', () => _verify(testCase));
   }
 
+  group('gespeicherte Herleitung lesen', () {
+    // Die erwarteten Objekte schreibt auch der Server, also gilt das Lesen
+    // auch für Zielphasen, die über MCP übernommen wurden.
+    for (final testCase in cases.where((item) => item['expected'] != null)) {
+      test('Fall ${testCase['name']} ergibt dasselbe JSON', () {
+        final expected = testCase['expected']! as Map<String, Object?>;
+
+        final record = EnergyDerivationRecord.fromJson(expected);
+
+        expect(_roundTrip(record), equals(expected));
+        expect(record.reason, testCase['reasonText']);
+        expect(record.targets, _create(testCase).targets);
+      });
+    }
+
+    test('was create baut, liest sich unverändert zurück', () {
+      final record = _largestRecord();
+
+      final read = EnergyDerivationRecord.fromJson(_roundTrip(record));
+
+      expect(_roundTrip(read), _roundTrip(record));
+      expect(read.targets, record.targets);
+      expect(read.calculatedTargets, record.calculatedTargets);
+      expect(read.adjustedByUser, isTrue);
+      expect(read.inputOrigins.sessions, hasLength(16));
+    });
+
+    test('fremde oder unvollständige Herleitungen ergeben null', () {
+      final valid = cases.first['expected']! as Map<String, Object?>;
+      Map<String, Object?> without(String key) => Map.of(valid)..remove(key);
+      Map<String, Object?> withInputs(String key, Object? value) => {
+        ...valid,
+        'inputs': {...valid['inputs']! as Map<String, Object?>, key: value},
+      };
+
+      expect(EnergyDerivationRecord.tryParse(null), isNull);
+      expect(
+        EnergyDerivationRecord.tryParse({
+          'algorithmVersion': 'kcal-calc-v1',
+          'inputs': <String, Object?>{},
+          'results': {'tdeeKcal': 2587},
+        }),
+        isNull,
+      );
+      expect(EnergyDerivationRecord.tryParse(without('bodyGoal')), isNull);
+      expect(EnergyDerivationRecord.tryParse(without('inputOrigins')), isNull);
+      expect(
+        EnergyDerivationRecord.tryParse(withInputs('mode', 'unknown')),
+        isNull,
+      );
+      expect(
+        EnergyDerivationRecord.tryParse(withInputs('ageYears', 22.5)),
+        isNull,
+      );
+      expect(
+        EnergyDerivationRecord.tryParse(withInputs('sessions', const [])),
+        isNull,
+        reason: 'Die Herkunft nennt eine Einheit mehr.',
+      );
+      expect(EnergyDerivationRecord.tryParse(valid), isNotNull);
+    });
+  });
+
   test('jede Richtung eines Körperziels hat ihr Rechner-Ziel', () {
     expect(
       [
@@ -88,6 +151,10 @@ void main() {
     }
   });
 }
+
+/// Wie gespeichert und wieder gelesen: kompaktes JSON.
+Map<String, Object?> _roundTrip(EnergyDerivationRecord record) =>
+    jsonDecode(jsonEncode(record.toJson())) as Map<String, Object?>;
 
 /// 16 Einheiten, Körperfett, schnelle Diät und eine Anpassung beider Tage.
 EnergyDerivationRecord _largestRecord({

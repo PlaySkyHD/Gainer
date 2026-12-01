@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -13,8 +14,11 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
@@ -883,6 +887,95 @@ void main() {
     expect(haptics, contains(hapticConfirm));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+  });
+
+  group('Bedarfsrechner am Körperziel', () {
+    Future<void> pumpWithCalculator(
+      WidgetTester tester, {
+      required bool goal,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final store = LocalSyncStore(database: database, accountId: accountId);
+      final repository = BodyRepository(store: store, clock: () => _fixedNow);
+      if (goal) {
+        await repository.activateGoal(
+          kind: BodyGoalKind.bulk,
+          startWeightKg: 80,
+          targetWeightKg: 85,
+          startDate: '2026-10-01',
+          targetDate: null,
+        );
+      }
+      final personalData = personalDataFor(store, now: _fixedNow);
+      addTearDown(personalData.dispose);
+      final model = BodyViewModel(
+        repository,
+        energyCalculator: EnergyCalculatorFeature(
+          nutrition: NutritionRepository(store: store, clock: () => _fixedNow),
+          body: repository,
+          personalData: personalData,
+        ),
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ohne aktives Körperziel gibt es keine Zeile', (tester) async {
+      await pumpWithCalculator(tester, goal: false);
+
+      expect(find.text('Körperziel festlegen'), findsOneWidget);
+      expect(find.byKey(const ValueKey('body-calculate-energy')), findsNothing);
+    });
+
+    testWidgets('die Zeile „Kalorienziel berechnen“ öffnet den Rechner', (
+      tester,
+    ) async {
+      await pumpWithCalculator(tester, goal: true);
+
+      await tester.tap(find.byKey(const ValueKey('body-calculate-energy')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+      // Ohne persönliche Daten führt der Rechner zuerst dorthin.
+      expect(find.text('Profil vervollständigen'), findsOneWidget);
+    });
+
+    testWidgets('nach dem Sichern des Körperziels: „Kalorienziel berechnen?“', (
+      tester,
+    ) async {
+      await pumpWithCalculator(tester, goal: true);
+
+      Future<void> saveGoal() async {
+        await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('body-save-goal')));
+        await tester.pumpAndSettle();
+        expect(find.text('Kalorienziel berechnen?'), findsOneWidget);
+      }
+
+      await saveGoal();
+      await tester.tap(find.byKey(const ValueKey('energy-offer-later')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kalorienziel berechnen?'), findsNothing);
+      expect(find.byType(EnergyCalculatorSheet), findsNothing);
+
+      await saveGoal();
+      await tester.tap(find.byKey(const ValueKey('energy-offer-calculate')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
   });
 }
 

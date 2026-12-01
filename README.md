@@ -38,6 +38,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Mengen in Gramm oder Stück (z. B. 4 Eier); das Stückgewicht merkt sich die App
 - Kalorien, Eiweiß, Kohlenhydrate, Fett und **Salz**; eigenes Salz („eine Prise“) als eigener Eintrag
 - Gespeicherte Gerichte, Zielphasen mit Makros in Gramm oder Prozent und eine Salzgrenze (Standard 6 g)
+- Kalorienbedarf am Körperziel berechnen (Mifflin-St Jeor, Alltag und Training aus Schritten und Trainings): Ziele für Trainings- und Ruhetag, vor der Übernahme anpassbar, mit nachlesbarer Herleitung
 - Durchschnitte über 7 und 30 Tage
 
 ### Check-in und Fortschritt
