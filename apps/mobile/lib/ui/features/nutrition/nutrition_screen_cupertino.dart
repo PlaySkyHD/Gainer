@@ -1009,6 +1009,47 @@ class _NutritionScreenState extends State<NutritionScreen> {
     final ValueChanged<_FoodChoice>? onQuickAdd = target is DayMealTarget
         ? (food) => unawaited(_quickAdd(food))
         : null;
+    // Was unter die Kopfzeile scrollt, blendet am oberen Rand aus, statt
+    // angeschnitten unter der Mahlzeitwahl zu stehen. Ungescrollt liegt dort
+    // nur der Innenabstand.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0x00000000), Color(0xFF000000)],
+        stops: [
+          0,
+          bounds.height <= 0 ? 1 : math.min(1, GainerSpacing.s / bounds.height),
+        ],
+      ).createShader(bounds),
+      child: _entryList(
+        context,
+        sheetContext,
+        vm,
+        target,
+        mode,
+        onSelectMode: onSelectMode,
+        onPick: onPick,
+        onQuickAdd: onQuickAdd,
+        onMultiple: onMultiple,
+        onUnitChanged: onUnitChanged,
+      ),
+    );
+  }
+
+  Widget _entryList(
+    BuildContext context,
+    BuildContext sheetContext,
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    _NutritionEntryMode mode, {
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+    required ValueChanged<_FoodChoice> onPick,
+    required ValueChanged<_FoodChoice>? onQuickAdd,
+    required ValueChanged<bool>? onMultiple,
+    required ValueChanged<bool> onUnitChanged,
+  }) {
     return ListView(
       // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
       key: ValueKey('nutrition-entry-page-${mode.name}'),
@@ -1614,6 +1655,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 child: largeText
                     ? Icon(
                         CupertinoIcons.pencil,
+                        // Wächst mit der Schrift, damit der Stift neben
+                        // großem Text nicht verschwindet.
+                        size:
+                            22 *
+                            MediaQuery.textScalerOf(context)
+                                .scale(1)
+                                .clamp(1.0, 1.6),
                         color: colors.accent,
                         semanticLabel: 'Bearbeiten',
                       )
@@ -4148,7 +4196,8 @@ class _AddGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Icon(
     CupertinoIcons.add_circled,
-    size: 22,
+    // Wächst mit der Schrift wie ein SF Symbol im Text.
+    size: 22 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
     color: GainerDesign.colorsOf(context).accent,
   );
 }

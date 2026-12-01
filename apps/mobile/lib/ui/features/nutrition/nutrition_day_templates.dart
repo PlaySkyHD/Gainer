@@ -97,8 +97,9 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GainerSheetHeader(
-          // Kurz, damit der einzeilige Titel auch bei großer Schrift passt.
-          title: 'Vorlage speichern',
+          // Ein Wort, damit der einzeilige Titel auch bei großer Schrift neben
+          // „Sichern“ ganz passt; „speichern“ sagt der Knopf.
+          title: 'Tagesvorlage',
           trailing: _mode == _SaveMode.create
               ? GainerPillButton(
                   key: const ValueKey('template-save'),

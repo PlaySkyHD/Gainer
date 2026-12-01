@@ -279,7 +279,11 @@ final nutritionScenarios = <ScreenshotScenario>[
       await d.scrollToKey('meal-add-snacks');
       await d.longPressKey('meal-add-snacks');
       await d.tapText('Mehrere hinzufügen');
-      await d.tapKey('nutrition-recent-add-Banane');
+      // Direkt tippen: Das Sheet steht oben, ohne vorheriges Scrollen.
+      await d.tester.tap(
+        find.byKey(const ValueKey('nutrition-recent-add-Banane')),
+      );
+      await d.settle();
     },
   ),
   ScreenshotScenario(

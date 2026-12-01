@@ -232,7 +232,8 @@ class _FoodSearchField extends StatelessWidget {
     super.key,
   });
 
-  static const placeholder = 'Lebensmittel, Produkt oder Marke';
+  /// Kurz genug, dass er neben dem Barcode-Knopf ganz zu lesen ist.
+  static const placeholder = 'Lebensmittel oder Marke';
 
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
@@ -413,6 +414,22 @@ class _QuickActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = action.onTap != null;
+    // Das Symbol wächst mit der Schrift (gedeckelt), damit es neben großem
+    // Text nicht verloren wirkt und die Kacheln nicht zu hoch werden.
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.25);
+    final icon = Icon(
+      action.icon,
+      size: 24 * scale,
+      color: enabled ? colors.accent : colors.placeholderText,
+    );
+    final label = Text(
+      action.label,
+      textAlign: TextAlign.center,
+      style: GainerTypography.label.copyWith(
+        fontWeight: FontWeight.w600,
+        color: enabled ? colors.primaryText : colors.placeholderText,
+      ),
+    );
     return GainerPressable(
       key: action.key,
       onTap: action.onTap,
@@ -431,24 +448,7 @@ class _QuickActionTile extends StatelessWidget {
           ),
           // Symbole stehen oben auf einer Linie, auch wenn eine Beschriftung
           // zweizeilig umbricht.
-          child: Column(
-            children: [
-              Icon(
-                action.icon,
-                size: 24,
-                color: enabled ? colors.accent : colors.placeholderText,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                action.label,
-                textAlign: TextAlign.center,
-                style: GainerTypography.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: enabled ? colors.primaryText : colors.placeholderText,
-                ),
-              ),
-            ],
-          ),
+          child: Column(children: [icon, const SizedBox(height: 6), label]),
         ),
       ),
     );

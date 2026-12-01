@@ -709,7 +709,7 @@ void main() {
       await tester.tap(find.text('Tag als Vorlage speichern'));
       await tester.pumpAndSettle();
       // Die Aktion ist deaktiviert; das Menü bleibt offen.
-      expect(find.text('Vorlage speichern'), findsNothing);
+      expect(find.text('Tagesvorlage'), findsNothing);
       expect(find.text('Tag als Vorlage speichern'), findsOneWidget);
     });
 
@@ -737,7 +737,7 @@ void main() {
       expect(find.textContaining('Im Menü'), findsNothing);
       await tester.tap(row);
       await tester.pumpAndSettle();
-      expect(find.text('Vorlage speichern'), findsNothing);
+      expect(find.text('Tagesvorlage'), findsNothing);
 
       // Ein anderer Tag mit Eintrag: die Zeile nennt das Datum.
       await tester.runAsync(
