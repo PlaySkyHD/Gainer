@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import 'scenarios_contrast.dart';
 import 'scenarios_training_u.dart';
 import 'screenshot_harness.dart';
 
@@ -14,6 +15,8 @@ final trainingR2Scenarios = <ScreenshotScenario>[
   // Usability-Runde Gym, eigene Datei; hier eingehängt, damit die Liste in
   // screenshot_scenarios.dart unverändert bleibt.
   ...trainingUsabilityScenarios,
+  // Kontrast-Nacharbeit (Runde 3b), ebenfalls eigene Datei.
+  ...contrastScenarios,
   ScreenshotScenario(
     'training-active-rest',
     'Laufendes Training mit laufender Pause',
