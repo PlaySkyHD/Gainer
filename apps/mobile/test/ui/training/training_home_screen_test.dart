@@ -130,6 +130,52 @@ void main() {
     expect(find.text('Noch keine Trainings'), findsOneWidget);
   });
 
+  testWidgets('Leiste ist in allen Segmenten gleich, „Bearbeiten“ nur an '
+      'einer Stelle und nur bei bearbeitbarem Inhalt', (tester) async {
+    await tester.runAsync(() async {
+      await harness.seedWorkout(
+        title: 'Push',
+        start: DateTime(2026, 10, 14, 18).toUtc(),
+        end: DateTime(2026, 10, 14, 19).toUtc(),
+      );
+      await seedPlan(harness, name: 'Ganzkörper A');
+    });
+    await pumpHome(tester);
+    Finder add() => find.byIcon(CupertinoIcons.add);
+
+    // Tagebuch: Bearbeiten links, Plus rechts.
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-edit-toggle')), findsOneWidget);
+    expect(add(), findsOneWidget);
+    final editLeft = tester.getTopLeft(find.text('Bearbeiten'));
+    final addRight = tester.getTopLeft(add());
+
+    // Pläne: dieselben Knöpfe an derselben Stelle, kein zweites Bearbeiten
+    // über der Liste.
+    await tester.tap(find.text('Pläne'));
+    await settle(tester);
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('training-plans-edit-toggle')),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(find.text('Bearbeiten')), editLeft);
+    expect(tester.getTopLeft(add()), addRight);
+    await tester.tap(find.text('Bearbeiten'));
+    await settle(tester);
+    expect(find.byIcon(CupertinoIcons.archivebox), findsOneWidget);
+    expect(find.text('Fertig'), findsOneWidget);
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(find.byIcon(CupertinoIcons.archivebox), findsNothing);
+
+    // Statistik: nichts zu bearbeiten, Plus bleibt an seinem Platz.
+    await tester.tap(find.text('Statistik'));
+    await settle(tester);
+    expect(find.text('Bearbeiten'), findsNothing);
+    expect(tester.getTopLeft(add()), addRight);
+  });
+
   testWidgets('+ startet ein leeres Training', (tester) async {
     await pumpHome(tester);
 
