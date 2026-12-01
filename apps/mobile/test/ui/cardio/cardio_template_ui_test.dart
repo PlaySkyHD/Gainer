@@ -245,6 +245,18 @@ void main() {
 
       expect(find.text('Neue Vorlage'), findsOneWidget);
       expect(button(tester, 'cardio-template-save').onPressed, isNull);
+      // Kein roter Pflichthinweis, bevor der Name bearbeitet wurde.
+      expect(find.text('Der Name fehlt.'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        'I',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        '',
+      );
+      await tester.pump();
       expect(find.text('Der Name fehlt.'), findsOneWidget);
 
       await tester.enterText(
@@ -271,9 +283,20 @@ void main() {
         );
       }, height: 1200);
 
+      // Zurück verwirft die neue Phase, ohne das Sheet zu schließen.
+      await tester.tap(find.byKey(const ValueKey('cardio-template-add-phase')));
+      await pumpUi(tester);
+      await tester.tap(find.bySemanticsLabel('Zurück'));
+      await pumpUi(tester);
+      await pumpUi(tester);
+      expect(find.text('Neue Phase'), findsNothing);
+      expect(find.text('Kopie'), findsOneWidget);
+
       await tester.tap(find.byKey(const ValueKey('cardio-template-add-phase')));
       await pumpUi(tester);
       expect(find.text('Neue Phase'), findsOneWidget);
+      // Die Phase ist eine Seite im selben Sheet, kein zweites Sheet.
+      expect(find.byType(GainerSheetFrame), findsOneWidget);
 
       // bpm-Ziel mit ungültigem Bereich.
       await tester.tap(find.text('bpm'));
@@ -297,8 +320,11 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('cardio-phase-error')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('cardio-phase-save')));
+      // Die Phase gleitet als Seite im selben Sheet zurück zur Vorlage.
+      await pumpUi(tester);
       await pumpUi(tester);
 
+      expect(find.text('Neue Phase'), findsNothing);
       expect(find.text('Erholung'), findsOneWidget);
       expect(find.text('5:00 · 150–160 bpm'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cardio-template-save')));

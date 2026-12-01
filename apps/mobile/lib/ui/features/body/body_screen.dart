@@ -379,9 +379,13 @@ class _BodyScreenState extends State<BodyScreen> {
           widget.viewModel.weightUnit.value,
         ))
           GainerListRow(title: line.label, value: line.value),
+      // Alte Check-ins konnten die gegessenen Kalorien selbst erfassen. Der
+      // Wert ist nicht die Summe aus dem Essen-Tab und sagt das auch.
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
-          title: 'Kalorien',
+          key: const ValueKey('body-today-legacy-calories'),
+          title: 'Kalorien gegessen',
+          subtitle: 'Check-in-Wert, nicht aus Essen',
           value: '${formatGermanNumber(calories, maxDecimals: 0)} kcal',
         ),
       if (entry.steps case final steps?)
@@ -481,24 +485,6 @@ class _BodyScreenState extends State<BodyScreen> {
     _startDate = DateTime.tryParse(value?.startDate ?? '') ?? _now();
     _targetDate = DateTime.tryParse(value?.targetDate ?? '');
     await _showEditor(model, goal: true);
-  }
-
-  void _changeUnit(BodyWeightUnit next) {
-    if (next == _unit) {
-      return;
-    }
-    for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
-      final value = _parseEditableDouble(controller);
-      if (value == null) {
-        continue;
-      }
-      final kilograms = weightToKilograms(value, _unit);
-      controller.text = _editableWeight(weightForDisplay(kilograms, next));
-    }
-    _composition.changeUnit(
-      (value) => weightForDisplay(weightToKilograms(value, _unit), next),
-    );
-    _unit = next;
   }
 
   /// Öffnet den Check-in für [day], ohne Angabe für heute.
@@ -803,11 +789,10 @@ class _BodyScreenState extends State<BodyScreen> {
           ),
         ),
         const SizedBox(height: GainerSpacing.l),
-        _GoalWeightHeader(
-          unit: _unit,
-          onChanged: (value) => rebuild(() => _changeUnit(value)),
-        ),
+        // Die Einheit kommt aus „Persönliche Daten“; hier gibt es keine
+        // zweite Auswahl.
         GainerGroupedSection(
+          header: 'Gewicht',
           children: [
             _numberRow(
               'Startgewicht',
@@ -940,7 +925,9 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerListRow(
           key: const ValueKey('body-checkin-sleep-duration'),
           title: 'Dauer',
-          subtitle: storedOnly ? 'Gespeichert' : null,
+          // Ein Wert ohne Zu-Bett- und Aufstehzeit (etwa aus Apple Health
+          // oder einem früheren Check-in) nennt seine Herkunft.
+          subtitle: storedOnly ? 'Ohne Uhrzeiten gespeichert' : null,
           value: duration == null ? '–' : formatSleepDuration(duration),
         ),
       ],
@@ -1102,60 +1089,6 @@ Widget _numberRow(
   errorText: errorText,
   fieldKey: fieldKey,
 );
-
-/// Überschrift „Gewicht“ über Start- und Zielgewicht mit einer kleinen
-/// kg/lbs-Auswahl. Sie gilt nur für die Eingabe in diesem Sheet; die
-/// Kontoeinheit steht unter „Persönliche Daten“.
-class _GoalWeightHeader extends StatelessWidget {
-  const _GoalWeightHeader({required this.unit, required this.onChanged});
-
-  final BodyWeightUnit unit;
-  final ValueChanged<BodyWeightUnit> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        0,
-        0,
-        GainerSpacing.xs,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Text(
-              'Gewicht',
-              style: GainerTypography.label.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 112,
-            child: Semantics(
-              label: 'Eingabeeinheit',
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: _segmentMaxTextScale,
-                child: GainerSegmentedControl<BodyWeightUnit>(
-                  key: const ValueKey('body-goal-weight-unit'),
-                  value: unit,
-                  options: const {
-                    BodyWeightUnit.kilograms: 'kg',
-                    BodyWeightUnit.pounds: 'lbs',
-                  },
-                  onChanged: onChanged,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.message, super.key});

@@ -394,6 +394,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final model = _viewModel;
         return GainerScaffold(
           title: 'Übersicht',
+          // Eingeklappt steht neben der Tages-Pille kein zweiter Titel.
+          collapsedTitle: false,
           onRefresh: _reloadAll,
           leading: GainerDayNavigator(
             pillKey: const ValueKey('calendar-date-pill'),

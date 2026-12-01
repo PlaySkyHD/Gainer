@@ -84,7 +84,7 @@ class SyncViewModel extends ChangeNotifier {
         pending.frozenRevision! < 0 ||
         pending.frozenRevision! > _maxJavaScriptSafeInteger ||
         !pending.expiresAtUtc!.isAfter(DateTime.now().toUtc())) {
-      reportInputError('Übergabedaten sind auf diesem Gerät nicht verfügbar.');
+      reportInputError('Der Wechselcode ist auf diesem Gerät nicht verfügbar.');
       return null;
     }
     return jsonEncode({
@@ -502,7 +502,7 @@ class SyncViewModel extends ChangeNotifier {
         _pruneSelection();
       } catch (_) {}
       if (!_canUpdate) return null;
-      errorMessage = failureMessage?.call() ?? 'Aktion fehlgeschlagen. Prüfe Verbindung, Übergabedaten und Sync-Status.';
+      errorMessage = failureMessage?.call() ?? 'Aktion fehlgeschlagen. Prüfe Verbindung, Wechselcode und Sync-Status.';
       messageCount++;
       return null;
     } finally {

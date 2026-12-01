@@ -362,22 +362,54 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
 
   bool _saving = false;
 
+  /// Ob der Name schon bearbeitet wurde. Vorher sagt der deaktivierte
+  /// Sichern-Knopf genug; „Der Name fehlt.“ wäre ein Hinweis auf Vorrat.
+  bool _nameEdited = false;
+
   /// Grund, warum das letzte Sichern nicht gespeichert hat.
   String? _saveError;
+
+  /// Seiten innerhalb des Sheets: die Vorlage und darüber eine Phase. So
+  /// liegt nie ein zweites Sheet über dem ersten.
+  final _pages = GlobalKey<NavigatorState>();
+
+  /// Die Vorlagenseite ist eine eigene Route und baut über diesen Zähler
+  /// neu, wenn sich Name, Phasen oder der Sichern-Zustand ändern.
+  final _revision = ValueNotifier<int>(0);
+
+  void _update(VoidCallback change) {
+    change();
+    _revision.value++;
+  }
 
   @override
   void dispose() {
     _name.dispose();
+    _revision.dispose();
     super.dispose();
   }
+
+  /// Schließt das ganze Sheet; [context] liegt außerhalb der inneren Seiten.
+  void _close([CardioTemplate? result]) => Navigator.of(context).pop(result);
+
+  /// Öffnet eine Phase als Seite im selben Sheet.
+  Future<CardioTemplatePhase?> _pushPhase(
+    CardioTemplatePhase phase, {
+    bool isNew = false,
+  }) => _pages.currentState!.push<CardioTemplatePhase>(
+    CupertinoPageRoute(
+      builder: (_) =>
+          CardioPhaseEditor(phase: phase, zones: widget.zones, isNew: isNew),
+    ),
+  );
 
   Future<void> _submit(CardioTemplate draft) async {
     final onSave = widget.onSave;
     if (onSave == null) {
-      Navigator.of(context).pop(draft);
+      _close(draft);
       return;
     }
-    setState(() {
+    _update(() {
       _saving = true;
       _saveError = null;
     });
@@ -389,10 +421,10 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
     }
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(draft);
+      _close(draft);
       return;
     }
-    setState(() {
+    _update(() {
       _saving = false;
       _saveError = error;
     });
@@ -405,30 +437,22 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
   );
 
   Future<void> _editPhase(int index) async {
-    final edited = await showGainerSheet<CardioTemplatePhase>(
-      context: context,
-      builder: (_) =>
-          CardioPhaseEditor(phase: _phases[index], zones: widget.zones),
-    );
+    final edited = await _pushPhase(_phases[index]);
     if (edited == null || !mounted) return;
-    setState(() => _phases = [..._phases]..[index] = edited);
+    _update(() => _phases = [..._phases]..[index] = edited);
   }
 
   Future<void> _addPhase() async {
-    final edited = await showGainerSheet<CardioTemplatePhase>(
-      context: context,
-      builder: (_) => CardioPhaseEditor(
-        phase: CardioTemplatePhase(
-          name: _phases.isEmpty ? 'Belastung' : 'Erholung',
-          durationSeconds: 300,
-          target: const CardioZoneTarget(2),
-        ),
-        zones: widget.zones,
-        isNew: true,
+    final edited = await _pushPhase(
+      CardioTemplatePhase(
+        name: _phases.isEmpty ? 'Belastung' : 'Erholung',
+        durationSeconds: 300,
+        target: const CardioZoneTarget(2),
       ),
+      isNew: true,
     );
     if (edited == null || !mounted) return;
-    setState(() => _phases = [..._phases, edited]);
+    _update(() => _phases = [..._phases, edited]);
   }
 
   Future<void> _phaseActions(int index) async {
@@ -465,7 +489,7 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
       ],
     );
     if (action == null || !mounted) return;
-    setState(() {
+    _update(() {
       final next = [..._phases];
       switch (action) {
         case _PhaseAction.moveUp:
@@ -483,10 +507,26 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
 
   @override
   Widget build(BuildContext context) {
+    return Navigator(
+      key: _pages,
+      onGenerateRoute: (_) => PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => _SheetPage(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _revision,
+            builder: (pageContext, _, _) => _templatePage(pageContext),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _templatePage(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final draft = _draft;
     final invalid = draft.validate();
-    final error = invalid ?? _saveError;
+    final untouchedName = !_nameEdited && _name.text.trim().isEmpty;
+    final error = (untouchedName ? null : invalid) ?? _saveError;
     final summary =
         '${_phases.length} ${_phases.length == 1 ? 'Phase' : 'Phasen'} · '
         '${formatTemplateTotal(draft.totalSeconds)}';
@@ -496,6 +536,19 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
       children: [
         GainerSheetHeader(
           title: widget.template == null ? 'Neue Vorlage' : 'Vorlage',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Schließen',
+            onPressed: _close,
+          ),
+          trailing: GainerPillButton(
+            key: const ValueKey('cardio-template-save'),
+            label: 'Sichern',
+            isLoading: _saving,
+            onPressed: invalid == null && !_saving
+                ? () => _submit(draft)
+                : null,
+          ),
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -516,7 +569,7 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                           CardioTemplate.maxNameLength,
                         ),
                       ],
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => _update(() => _nameEdited = true),
                     ),
                   ],
                 ),
@@ -524,8 +577,8 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                 GainerGroupedSection(
                   header: 'Phasen',
                   footer:
-                      '$summary. Tippe auf eine Phase zum Ändern, halte sie '
-                      'gedrückt zum Verschieben, Duplizieren oder Löschen.',
+                      '$summary. Halte eine Phase gedrückt zum Verschieben '
+                      'oder Löschen.',
                   children: [
                     for (var i = 0; i < _phases.length; i++)
                       GainerPressable(
@@ -570,16 +623,6 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                     ),
                   ),
                 ],
-                const SizedBox(height: GainerSpacing.l),
-                GainerPillButton(
-                  key: const ValueKey('cardio-template-save'),
-                  label: 'Sichern',
-                  expand: true,
-                  isLoading: _saving,
-                  onPressed: invalid == null && !_saving
-                      ? () => _submit(draft)
-                      : null,
-                ),
               ],
             ),
           ),
@@ -676,7 +719,6 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final error = _error;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
     final digits = [
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(3),
@@ -684,14 +726,34 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
     final zone = widget.zones
         .where((entry) => entry.number == _zoneNumber)
         .firstOrNull;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
+    void accept() => Navigator.of(context).pop(
+      CardioTemplatePhase(
+        name: _name.text.trim(),
+        durationSeconds: _seconds,
+        target: _target!,
+      ),
+    );
+    return _SheetPage(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GainerSheetHeader(title: widget.isNew ? 'Neue Phase' : 'Phase'),
-          Flexible(
+          // Seite im Vorlagen-Sheet: zurück zur Vorlage statt Schließen.
+          GainerSheetHeader(
+            title: widget.isNew ? 'Neue Phase' : 'Phase',
+            leading: GainerToolbarButton(
+              icon: CupertinoIcons.chevron_back,
+              semanticLabel: 'Zurück',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            trailing: GainerPillButton(
+              key: const ValueKey('cardio-phase-save'),
+              // Kurz, damit der Titel im Kopf Platz behält.
+              label: 'Fertig',
+              onPressed: error != null ? null : accept,
+            ),
+          ),
+          Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(GainerSpacing.m),
               child: Column(
@@ -812,21 +874,6 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: GainerSpacing.l),
-                  GainerPillButton(
-                    key: const ValueKey('cardio-phase-save'),
-                    label: 'Übernehmen',
-                    expand: true,
-                    onPressed: error != null
-                        ? null
-                        : () => Navigator.of(context).pop(
-                            CardioTemplatePhase(
-                              name: _name.text.trim(),
-                              durationSeconds: _seconds,
-                              target: _target!,
-                            ),
-                          ),
-                  ),
                 ],
               ),
             ),
@@ -835,6 +882,20 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
       ),
     );
   }
+}
+
+/// Deckende Seite im Vorlagen-Sheet, damit beim Wechsel zur Phase nichts
+/// durchscheint.
+class _SheetPage extends StatelessWidget {
+  const _SheetPage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: GainerDesign.colorsOf(context).background,
+    child: child,
+  );
 }
 
 class _Caption extends StatelessWidget {

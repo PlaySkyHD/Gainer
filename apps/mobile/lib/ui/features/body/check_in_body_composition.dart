@@ -84,12 +84,6 @@ class CheckInBodyComposition {
     return changed;
   }
 
-  /// Rechnet die Eingaben in die neue Einheit um (nur die fettfreie Masse).
-  void changeUnit(double Function(double value) convert) {
-    final value = _parse(leanMass);
-    if (value != null) leanMass.text = editableNumber(convert(value));
-  }
-
   bool get bodyFatFromHealth =>
       _healthBodyFatText != null && bodyFat.text == _healthBodyFatText;
 
