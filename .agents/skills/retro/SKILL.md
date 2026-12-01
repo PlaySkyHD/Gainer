@@ -66,7 +66,7 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
   - **Kategorie**: one of the categories above.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
-- Do not fix findings inside the pull request you just opened. Each fix is its own pull request that closes the issue with `Fixes #<n>`.
+- Do not fix findings inside the pull request you just opened. Each fix is its own pull request with a plain `Issue: #<n>` reference and a verified manual closing Development link through create-pull-request; do not preempt it with a closing body keyword. This is a later workflow recommendation, not a call from retro.
 
 ## Writing for agents
 
