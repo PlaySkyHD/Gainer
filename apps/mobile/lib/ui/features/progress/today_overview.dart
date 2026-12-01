@@ -7,7 +7,8 @@ import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
-import '../../core/german_date_time.dart' show formatGermanMediumDate;
+import '../../core/german_date_time.dart'
+    show formatGermanDate, formatGermanLongDate;
 import '../../core/theme.dart';
 import '../training/training_format.dart';
 import 'bodyweight_missing_hint.dart';
@@ -542,10 +543,18 @@ class _Notice extends StatelessWidget {
   );
 }
 
-/// Sprechbarer Text je Messpunkt, z. B. „20.10.2026: 80,5 kg“.
-String weightPointLabel(ApiWeightPoint point, WeightUnit unit) {
+/// Sprechbarer Text je Messpunkt mit ausgeschriebenem Datum, z. B.
+/// „Dienstag, 20. Oktober: 80,5 kg“ (außerhalb des Jahres von [today] mit
+/// Jahr).
+String weightPointLabel(
+  ApiWeightPoint point,
+  WeightUnit unit, {
+  DateTime? today,
+}) {
   final day = _calendarDay(point.date);
-  final date = day == null ? point.date : formatGermanDate(day);
+  final date = day == null
+      ? point.date
+      : formatGermanLongDate(day, today: today);
   return '$date: ${formatBodyWeight(point.weightKg, unit)}';
 }
 
@@ -555,6 +564,7 @@ String weightChartLabel(
   List<ApiWeightPoint> points,
   WeightUnit unit, {
   double? goalKg,
+  DateTime? today,
 }) {
   final goal = goalKg == null ? '' : ' Ziel ${formatBodyWeight(goalKg, unit)}.';
   if (points.isEmpty) {
@@ -565,7 +575,7 @@ String weightChartLabel(
   if (points.length == 1) {
     final single =
         'Gewichtsverlauf, eine Messung: '
-        '${weightPointLabel(points.single, unit)}';
+        '${weightPointLabel(points.single, unit, today: today)}';
     return goal.isEmpty ? single : '$single.$goal';
   }
   var min = points.first.weightKg;
@@ -575,8 +585,8 @@ String weightChartLabel(
     if (point.weightKg > max) max = point.weightKg;
   }
   return 'Gewichtsverlauf, ${points.length} Messungen, von '
-      '${weightPointLabel(points.first, unit)} bis '
-      '${weightPointLabel(points.last, unit)}. Niedrigster Wert '
+      '${weightPointLabel(points.first, unit, today: today)} bis '
+      '${weightPointLabel(points.last, unit, today: today)}. Niedrigster Wert '
       '${formatBodyWeight(min, unit)}, höchster Wert '
       '${formatBodyWeight(max, unit)}.$goal';
 }
@@ -652,8 +662,8 @@ String? weightChartPeriod(List<ApiWeightPoint> points, DateTime today) {
   final first = _localDay(points.first.date);
   final last = _localDay(points.last.date);
   if (first == null || last == null) return null;
-  return '${formatGermanMediumDate(first, today: today)} – '
-      '${formatGermanMediumDate(last, today: today)}';
+  return '${formatGermanDate(first, today: today)} – '
+      '${formatGermanDate(last, today: today)}';
 }
 
 /// Lokaler Kalendertag aus `yyyy-MM-dd`, damit das Datum in jeder Zeitzone
@@ -773,7 +783,7 @@ class _WeightChart extends StatelessWidget {
       color: colors.secondaryText,
     );
     return Semantics(
-      label: weightChartLabel(points, unit, goalKg: goal),
+      label: weightChartLabel(points, unit, goalKg: goal, today: today),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

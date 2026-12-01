@@ -708,8 +708,41 @@ void main() {
     expect(find.text('77,2 kg'), findsNWidgets(2));
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
-    expect(find.text(_prettyDay(today, today: _fixedNow)), findsOneWidget);
+    expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
+    // Der Verlauf ist eine Liste: Wochentag zum Datum („Mi., 14. Okt.“).
+    expect(find.text('Mi., 14. Okt.'), findsOneWidget);
     expect(find.text('Verlauf'), findsOneWidget);
+  });
+
+  testWidgets('goal sheet names today as start date like other date rows', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final model = BodyViewModel(
+      BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      ),
+    );
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+    await tester.pumpAndSettle();
+    await _chooseGoalKind(tester, 'Abnehmen');
+
+    // Wie Check-in-Datum und Startzeit: heute heißt „Heute“, nicht „14. Okt.“.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('body-start-date')),
+        matching: find.text('Heute'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('goal sheet saves a target date picked in the date row', (
@@ -1313,10 +1346,13 @@ Future<void> _saveCalculatedTarget(
 String _localDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-/// Datum wie in Verlauf und Sheets: „14. Okt.“, Jahr nur außerhalb des
-/// laufenden Jahres.
+/// Datum wie in Sheets: „14. Okt.“, Jahr nur außerhalb des laufenden Jahres.
 String _prettyDay(DateTime date, {DateTime? today}) =>
-    formatGermanMediumDate(date, today: today);
+    formatGermanDate(date, today: today);
+
+/// Datum im Verlauf mit Wochentag: „Mi., 14. Okt.“.
+String _historyDay(DateTime date, {DateTime? today}) =>
+    formatGermanWeekdayDate(date, today: today);
 
 /// Kopfzeile einer Datumszeile; ihre Mitte liegt bei offener Auswahl im
 /// Kalender.

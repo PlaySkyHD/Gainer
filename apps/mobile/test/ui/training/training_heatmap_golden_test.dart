@@ -72,7 +72,7 @@ void main() {
             Offset((cell.week + 0.5) * step, (cell.weekday + 0.5) * step),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Di, 13. Okt. · 73 min'), findsOneWidget);
+      expect(find.text('Di., 13. Okt. · 1 h 13 min'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
       await expectLater(

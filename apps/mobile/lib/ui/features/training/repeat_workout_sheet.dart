@@ -3,9 +3,9 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
-import 'training_format.dart';
 import 'workout_screen.dart';
 
 /// Sheet „Training wiederholen“: wählt die Vorwertquelle und startet ein neues
@@ -104,7 +104,7 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
       (
         PreviousValueSource.workout,
         'Wiederholtes Training',
-        'Werte vom ${formatShortDate(source.startedAtUtc.toLocal())}',
+        'Werte vom ${formatGermanDate(source.startedAtUtc)}',
       ),
       if (source.sourcePlanId != null)
         (

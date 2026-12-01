@@ -2,7 +2,7 @@ import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
-import 'rest_timer_format.dart';
+import '../../core/german_date_time.dart';
 
 /// Volumen in der Kontoeinheit mit Tausenderpunkt, z. B. „12.345 kg“.
 String formatStatisticsVolume(double kg, WeightUnit unit) =>
@@ -11,75 +11,23 @@ String formatStatisticsVolume(double kg, WeightUnit unit) =>
 /// Ganzzahl mit Tausenderpunkt, z. B. „1.234“.
 String formatCount(int value) => formatGermanNumber(value.toDouble());
 
-const _shortMonths = [
-  'Jan.',
-  'Feb.',
-  'März',
-  'Apr.',
-  'Mai',
-  'Juni',
-  'Juli',
-  'Aug.',
-  'Sept.',
-  'Okt.',
-  'Nov.',
-  'Dez.',
-];
-
-const _months = [
-  'Januar',
-  'Februar',
-  'März',
-  'April',
-  'Mai',
-  'Juni',
-  'Juli',
-  'August',
-  'September',
-  'Oktober',
-  'November',
-  'Dezember',
-];
-
 const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-/// Datum wie im Trainingskopf: „16. Okt.“.
-String formatShortDate(DateTime local) =>
-    '${local.day}. ${formatMonthShort(local.month)}';
-
-/// Datum numerisch deutsch: „20.10.2026“.
-String formatGermanDate(DateTime day) =>
-    '${day.day.toString().padLeft(2, '0')}.'
-    '${day.month.toString().padLeft(2, '0')}.'
-    '${day.year.toString().padLeft(4, '0')}';
-
-/// Kurzer Wochentag wie im Datums-Badge: „Do“.
+/// Kurzer Wochentag ohne Punkt wie im Datums-Badge des Tagebuchs und in
+/// Kalenderspalten: „Do“. Datumsangaben laufen über `german_date_time.dart`.
 String formatWeekdayShort(DateTime local) => _weekdays[local.weekday - 1];
-
-String formatMonthTitle(DateTime local) =>
-    '${formatMonthName(local.month)} ${local.year}';
-
-/// Ausgeschriebener Monat: 10 → „Oktober“.
-String formatMonthName(int month) => _months[month - 1];
-
-/// Abgekürzter Monat im Datum: 10 → „Okt.“, 3 → „März“.
-String formatMonthShort(int month) => _shortMonths[month - 1];
 
 /// Monat in drei Buchstaben ohne Punkt für knappe Beschriftungen wie
 /// Achsen: 10 → „Okt“, 3 → „Mär“.
-String formatMonthLabel(int month) => formatMonthName(month).substring(0, 3);
+String formatMonthLabel(int month) => germanMonthName(month).substring(0, 3);
 
-String formatClockTime(DateTime local) =>
-    '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+/// Dauer als Zeitspanne in Worten nach [formatGermanSpan], auf die Minute
+/// gerundet: „52 min“, „2 h 9 min“ (80 s → „1 min“, 100 s → „2 min“).
+String formatDurationMinutes(Duration duration) => formatGermanSpan(duration);
 
-/// Dauer auf die nächste ganze Minute gerundet: „129 min“ (80 s → „1 min“,
-/// 100 s → „2 min“).
-String formatDurationMinutes(Duration duration) =>
-    '${(duration.inSeconds + 30) ~/ 60} min';
-
-/// Verstrichene Zeit nach [formatClockDuration]: „0:00“, „52:09“, ab einer
-/// Stunde „1:02:03“.
-String formatElapsed(Duration elapsed) => formatClockDuration(elapsed);
+/// Verstrichene Zeit als Uhr-Dauer nach [formatGermanClockDuration]: „0:00“,
+/// „52:09“, ab einer Stunde „1:02:03“.
+String formatElapsed(Duration elapsed) => formatGermanClockDuration(elapsed);
 
 String formatTrainingCount(int count) =>
     count == 1 ? '1 Training' : '$count Trainings';

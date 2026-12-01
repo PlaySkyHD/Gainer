@@ -88,8 +88,8 @@ void main() {
     expect(find.text('Verlauf'), findsOneWidget);
     // Drei beendete Trainings à 60 min; gelöschte und laufende zählen nicht.
     expect(find.text('Ø 0,2 pro Woche'), findsOneWidget);
-    expect(find.text('Ø 60 min'), findsOneWidget);
-    expect(find.text('3:00 h'), findsOneWidget);
+    expect(find.text('Ø 1 h'), findsOneWidget);
+    expect(find.text('3 h'), findsOneWidget);
     expect(find.text('3.550 kg'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('38'), findsOneWidget);

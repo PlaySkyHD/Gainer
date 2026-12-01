@@ -6,9 +6,9 @@ import '../../../domain/models/cardio/cardio_progress.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../training/contrast_tones.dart';
-import '../training/training_format.dart';
 import 'cardio_format.dart';
 import 'cardio_progress_charts.dart';
 
@@ -379,7 +379,7 @@ class _WeeksCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  formatShortDate(weeks.first.start),
+                  formatGermanDate(weeks.first.start),
                   style: labelStyle,
                 ),
               ),

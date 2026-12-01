@@ -6,6 +6,7 @@ import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'contrast_tones.dart';
 import 'exercise_links_widgets.dart';
@@ -357,8 +358,8 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
               title: 'Einheiten',
               value: sessions.isEmpty
                   ? '0'
-                  : '${sessions.length} · ${formatShortDate(sessions.first.day.toDateTime())}'
-                        ' – ${formatShortDate(sessions.last.day.toDateTime())}',
+                  : '${sessions.length} · ${formatGermanDate(sessions.first.day.toDateTime())}'
+                        ' – ${formatGermanDate(sessions.last.day.toDateTime())}',
             ),
             GainerListRow(
               title: 'Bestes 1RM',
@@ -413,7 +414,7 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
             children: [
               for (final session in sessions.reversed)
                 GainerListRow(
-                  title: formatShortDate(session.day.toDateTime()),
+                  title: formatGermanWeekdayDate(session.day.toDateTime()),
                   subtitle:
                       '${session.workingSets} Sätze · Top '
                       '${_weight(session.topWeightKg)} × '

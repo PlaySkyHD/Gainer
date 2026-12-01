@@ -755,12 +755,14 @@ void main() {
           ),
         ),
       );
+      // Der 13. ist morgen (Uhr: 12. Oktober); weiter entfernte Tage zeigen
+      // Wochentag und Datum („Do., 15. Okt.“).
       await harness.viewModel.selectDate('2026-10-13');
       await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: row,
-          matching: find.text('Di. 13.10. als Vorlage speichern'),
+          matching: find.text('Morgen als Vorlage speichern'),
         ),
         findsOneWidget,
       );

@@ -7,6 +7,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 
 import '../feedback_test_support.dart';
@@ -62,7 +63,11 @@ void main() {
     await openDetail(tester, session.sessionId);
 
     expect(find.text('Rad-Ergometer'), findsWidgets);
-    expect(find.text('So, 18. Okt. · 10:15 Uhr'), findsOneWidget);
+    // Datum mit Uhrzeit nach der Datumsregel („So., 18. Okt., 10:15“).
+    expect(
+      find.text(formatGermanDateTime(DateTime(2026, 10, 18, 10, 15))),
+      findsOneWidget,
+    );
     expect(find.text('Dauer'), findsOneWidget);
     // Beschriftete Uhr-Dauer ohne Einheit.
     expect(

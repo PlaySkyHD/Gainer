@@ -416,7 +416,7 @@ class _BodyScreenState extends State<BodyScreen> {
         title: EnergyLabels.bodyGoal(goal.kind),
         subtitle: target == null
             ? null
-            : 'Bis ${formatGermanMediumDate(target, today: _now())}',
+            : 'Bis ${formatGermanDate(target, today: _now())}',
         value: _goalWeights(goal),
         leadingIcon: CupertinoIcons.scope,
         showChevron: true,
@@ -629,8 +629,7 @@ class _BodyScreenState extends State<BodyScreen> {
           GainerListRow(
             title: 'Ziel: ${EnergyLabels.bodyGoal(item.value.kind)}',
             subtitle: switch (DateTime.tryParse(item.value.startDate)) {
-              final start? =>
-                'Ab ${formatGermanMediumDate(start, today: today)}',
+              final start? => 'Ab ${formatGermanDate(start, today: today)}',
               null => null,
             },
             value: _goalWeights(item.value),
@@ -640,7 +639,7 @@ class _BodyScreenState extends State<BodyScreen> {
         for (final item in entries.take(10))
           GainerListRow(
             key: ValueKey('body-history-${item.value.localDate}'),
-            title: _mediumDate(item.value.localDate),
+            title: _mediumDate(item.value.localDate, weekday: true),
             value: _historyValue(item.value),
             showChevron: true,
             // Öffnet den Check-in dieses Tages zum Ansehen und Ändern.
@@ -1227,7 +1226,7 @@ class _BodyScreenState extends State<BodyScreen> {
               key: const ValueKey('body-start-date'),
               title: 'Startdatum',
               value: _startDate,
-              format: _mediumDateTime,
+              format: (date) => formatGermanRelativeDate(date, today: _now()),
               // Der Start liegt vor einem gesetzten Zieldatum.
               maximum: target?.subtract(const Duration(days: 1)),
               onChanged: (picked) => rebuild(() {
@@ -1246,7 +1245,7 @@ class _BodyScreenState extends State<BodyScreen> {
               value: target,
               placeholder: 'Optional',
               anchor: _suggestedTargetDate(today),
-              format: _mediumDateTime,
+              format: (date) => formatGermanRelativeDate(date, today: _now()),
               minimum: earliestTarget,
               shortcuts: [
                 for (final weeks in _targetDateWeeks)
@@ -1579,14 +1578,17 @@ class _BodyScreenState extends State<BodyScreen> {
   DateTime _dayOf(DateTime value) =>
       DateTime(value.year, value.month, value.day);
 
-  /// Datum mittel („1. Dez.“), Jahr nur außerhalb des laufenden Jahres.
-  String _mediumDateTime(DateTime date) =>
-      formatGermanMediumDate(date, today: _now());
-
-  String _mediumDate(String date) => switch (DateTime.tryParse(date)) {
-    final parsed? => _mediumDateTime(parsed),
-    null => date,
-  };
+  /// Datum ohne Wochentag („1. Dez.“), Jahr nur außerhalb des laufenden
+  /// Jahres; mit [weekday] für Listen („Di., 1. Dez.“).
+  String _mediumDate(String date, {bool weekday = false}) =>
+      switch (DateTime.tryParse(date)) {
+        final parsed? when weekday => formatGermanWeekdayDate(
+          parsed,
+          today: _now(),
+        ),
+        final parsed? => formatGermanDate(parsed, today: _now()),
+        null => date,
+      };
 
   String _editableWeight(double value) {
     final text = value.toStringAsFixed(6);

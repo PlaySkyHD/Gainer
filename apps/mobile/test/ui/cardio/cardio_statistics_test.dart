@@ -98,7 +98,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Spec: Diese Woche 95 / 150 min · 3 Einheiten · 1:42 h', (
+  testWidgets('Spec: Diese Woche 95 / 150 min · 3 Einheiten · 1 h 42 min', (
     tester,
   ) async {
     await seed(
@@ -123,7 +123,7 @@ void main() {
 
     expect(find.text('Diese Woche 95 / 150 min'), findsOneWidget);
     expect(
-      find.text('3 Einheiten · 1:42 h · Minuten im Zielbereich'),
+      find.text('3 Einheiten · 1 h 42 min · Minuten im Zielbereich'),
       findsOneWidget,
     );
     // Ohne Zonen gibt es den Umschalter nicht.

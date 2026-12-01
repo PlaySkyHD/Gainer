@@ -166,7 +166,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           GainerSpacing.s,
         ),
         child: Text(
-          'Gültig bis ${formatGermanDateTime(expires)}',
+          'Gültig bis ${formatGermanDateTime(expires, relative: false)}',
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ),

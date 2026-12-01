@@ -71,8 +71,9 @@ void main() {
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20T23:30:00-02:00', weightKg: 80),
           WeightUnit.kg,
+          today: _today(),
         ),
-        '20.10.2026: 80 kg',
+        'Dienstag, 20. Oktober: 80 kg',
       );
     });
 
@@ -126,8 +127,18 @@ void main() {
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20', weightKg: 80.5),
           WeightUnit.kg,
+          today: _today(),
         ),
-        '20.10.2026: 80,5 kg',
+        'Dienstag, 20. Oktober: 80,5 kg',
+      );
+      // VoiceOver nennt das Jahr nur außerhalb des laufenden Jahres.
+      expect(
+        weightPointLabel(
+          const ApiWeightPoint(date: '2025-10-20', weightKg: 80.5),
+          WeightUnit.kg,
+          today: _today(),
+        ),
+        'Montag, 20. Oktober 2025: 80,5 kg',
       );
     });
   });
@@ -184,8 +195,9 @@ void main() {
     // Zusammenfassung statt jedes einzelnen Punkts, mit dem Ziel.
     expect(
       _chartLabel(
-        'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
-        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg. '
+        'Gewichtsverlauf, 2 Messungen, von Montag, 12. Oktober: 82 kg bis '
+        'Mittwoch, 14. Oktober: 81,5 kg. Niedrigster Wert 81,5 kg, höchster '
+        'Wert 82 kg. '
         'Ziel 82 kg.',
       ),
       findsOneWidget,
@@ -666,7 +678,10 @@ void main() {
 
     expect(_rich('81,5 kg'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
-    expect(_chartLabel('Gewichtsverlauf. 14.10.2026: 81,5 kg'), findsNothing);
+    expect(
+      _chartLabel('Gewichtsverlauf. Mittwoch, 14. Oktober: 81,5 kg'),
+      findsNothing,
+    );
   });
 
   testWidgets('a goal inside the series is a dashed line with its period', (
@@ -689,8 +704,9 @@ void main() {
     expect(find.text('Ziel 82 kg'), findsOneWidget);
     expect(
       _chartLabel(
-        'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
-        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg. '
+        'Gewichtsverlauf, 2 Messungen, von Montag, 12. Oktober: 82 kg bis '
+        'Mittwoch, 14. Oktober: 81,5 kg. Niedrigster Wert 81,5 kg, höchster '
+        'Wert 82 kg. '
         'Ziel 82 kg.',
       ),
       findsOneWidget,
@@ -773,8 +789,9 @@ void main() {
 
     expect(
       _chartLabel(
-        'Gewichtsverlauf, 3 Messungen, von 10.10.2026: 80 kg bis '
-        '12.10.2026: 80 kg. Niedrigster Wert 80 kg, höchster Wert 80 kg. '
+        'Gewichtsverlauf, 3 Messungen, von Samstag, 10. Oktober: 80 kg bis '
+        'Montag, 12. Oktober: 80 kg. Niedrigster Wert 80 kg, höchster Wert '
+        '80 kg. '
         'Ziel 82 kg.',
       ),
       findsOneWidget,

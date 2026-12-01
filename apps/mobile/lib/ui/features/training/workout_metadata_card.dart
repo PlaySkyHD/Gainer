@@ -4,31 +4,28 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
-import 'training_format.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
-/// Datum mit Uhrzeit wie „Do. 15.10., 17:41“ (Wochentag mit kurzem Datum).
-String formatWorkoutDateTime(DateTime local) =>
-    '${formatGermanShortDate(local)}, ${formatClockTime(local)}';
+/// Startzeit nach der Datumsregel: „Heute, 17:41“, „Gestern, 17:41“, sonst
+/// „Do., 15. Okt., 17:41“.
+String formatWorkoutStart(DateTime local, {required DateTime now}) =>
+    formatGermanDateTime(local, today: now);
 
-/// Startzeit knapp: „Heute, 17:41“, „Gestern, 17:41“, sonst
-/// „Do. 15.10., 17:41“.
-String formatWorkoutStart(DateTime local, {required DateTime now}) {
-  final relative = formatGermanRelativeDate(local, today: now);
-  if (relative == 'Heute' || relative == 'Gestern') {
-    return '$relative, ${formatClockTime(local)}';
-  }
-  return formatWorkoutDateTime(local);
-}
-
-/// Endzeit knapp: am Tag des Starts nur die Uhrzeit, sonst mit Datum.
-String formatWorkoutEnd(DateTime endLocal, {required DateTime startLocal}) {
+/// Endzeit knapp: am Tag des Starts nur die Uhrzeit, sonst wie die Startzeit
+/// mit Tag („Heute, 00:40“, „Fr., 16. Okt., 00:40“).
+String formatWorkoutEnd(
+  DateTime endLocal, {
+  required DateTime startLocal,
+  required DateTime now,
+}) {
   final sameDay =
       endLocal.year == startLocal.year &&
       endLocal.month == startLocal.month &&
       endLocal.day == startLocal.day;
-  return sameDay ? formatClockTime(endLocal) : formatWorkoutDateTime(endLocal);
+  return sameDay
+      ? formatGermanTime(endLocal)
+      : formatGermanDateTime(endLocal, today: now);
 }
 
 /// Karte oberhalb der Übungen: Start- und Endzeit (nach dem Beenden) sowie
@@ -73,7 +70,11 @@ class WorkoutMetadataCard extends StatelessWidget {
         if (endedAt != null)
           timeRow(
             'Endzeit',
-            formatWorkoutEnd(endedAt.toLocal(), startLocal: startLocal),
+            formatWorkoutEnd(
+              endedAt.toLocal(),
+              startLocal: startLocal,
+              now: now,
+            ),
             () => _editEnd(context),
           ),
         GainerListRow(
@@ -261,9 +262,7 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
                       value: _value,
                       mode: GainerDateMode.time,
                       minuteStep: 1,
-                      format: (value) =>
-                          '${value.hour.toString().padLeft(2, '0')}:'
-                          '${value.minute.toString().padLeft(2, '0')}',
+                      format: formatGermanTime,
                       onChanged: _changed,
                     ),
                   ],

@@ -4,6 +4,7 @@ import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_format.dart';
 import 'repeat_workout_sheet.dart';
@@ -88,7 +89,9 @@ class TrainingDiarySection extends StatelessWidget {
             else
               for (final month in groupDiaryByMonth(items)) ...[
                 GainerSectionHeader(
-                  title: formatMonthTitle(DateTime(month.year, month.month)),
+                  title: formatGermanMonthYear(
+                    DateTime(month.year, month.month),
+                  ),
                   trailing: formatTrainingCount(month.items.length),
                 ),
                 const SizedBox(height: GainerSpacing.xs),
@@ -312,7 +315,7 @@ class _DiaryRow extends StatelessWidget {
           ? null
           : [
               workout.title,
-              formatShortDate(local),
+              formatGermanLongDate(local),
               duration,
               for (final block in workout.exercises) _blockLine(block),
             ].join(', '),
@@ -430,7 +433,7 @@ class _CardioRow extends StatelessWidget {
           ? null
           : [
               _title,
-              formatShortDate(local),
+              formatGermanLongDate(local),
               formatDurationMinutes(session.duration),
               ?summary,
             ].join(', '),

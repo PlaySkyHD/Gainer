@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
 import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
@@ -40,8 +41,15 @@ ApiConnectorSession _claude() => ApiConnectorSession(
   canWrite: true,
 );
 
-const _claudeSubtitle =
-    'Verbunden am 01.11.2026 · zuletzt genutzt 02.11.2026 · darf eintragen';
+/// Untertitel nach der Datumsregel, z. B. „Verbunden am 1. Nov. · zuletzt
+/// genutzt 2. Nov. · darf eintragen“ (Jahr nur außerhalb des laufenden).
+String _subtitle(ApiConnectorSession connector) =>
+    'Verbunden am ${formatGermanDate(connector.createdAt)} · '
+    'zuletzt genutzt ${formatGermanDate(connector.lastUsedAt)}'
+    '${connector.canWrite ? ' · darf eintragen' : ''}';
+
+final _claudeSubtitle = _subtitle(_claude());
+final _chatGptSubtitle = _subtitle(_chatGpt());
 
 void main() {
   testWidgets('lists connected apps with German dates', (tester) async {
@@ -52,10 +60,9 @@ void main() {
 
     expect(find.text('Verbundene Apps'), findsWidgets);
     expect(find.text('ChatGPT'), findsOneWidget);
-    expect(
-      find.text('Verbunden am 20.11.2026 · zuletzt genutzt 26.11.2026'),
-      findsOneWidget,
-    );
+    expect(find.text(_chatGptSubtitle), findsOneWidget);
+    // Datum ohne Wochentag, nicht mehr numerisch.
+    expect(find.textContaining('20.11.2026'), findsNothing);
     expect(find.text('Kein Assistent verbunden'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -68,10 +75,7 @@ void main() {
     await _pumpScreen(tester, controller);
 
     expect(find.text(_claudeSubtitle), findsOneWidget);
-    expect(
-      find.text('Verbunden am 20.11.2026 · zuletzt genutzt 26.11.2026'),
-      findsOneWidget,
-    );
+    expect(find.text(_chatGptSubtitle), findsOneWidget);
     expect(find.textContaining('darf eintragen'), findsOneWidget);
   });
 

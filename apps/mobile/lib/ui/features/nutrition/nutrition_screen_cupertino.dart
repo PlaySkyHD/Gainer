@@ -2434,7 +2434,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
           key: const ValueKey('day-template-save'),
           title: isToday
               ? 'Heute als Vorlage speichern'
-              : '${formatGermanShortDate(day)} als Vorlage speichern',
+              : '${formatGermanRelativeDate(day, today: today, weekday: true)} '
+                    'als Vorlage speichern',
           subtitle: hasEntries ? null : 'Der Tag hat noch keine Einträge.',
           leadingIcon: CupertinoIcons.add,
           enabled: hasEntries,
