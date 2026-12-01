@@ -79,6 +79,17 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   final ValueNotifier<bool> _editingNumber = ValueNotifier(false);
   final SetFieldFocus _fieldFocus = SetFieldFocus();
 
+  /// Liste des Trainings. Ihre Position merkt sich [ActiveWorkoutController],
+  /// denn Minimieren verwirft diesen Screen.
+  final ScrollController _scroll = ScrollController();
+
+  /// Je Übungsgruppe (Einzelübung oder Superset) ein Schlüssel, um beim
+  /// Öffnen zur ersten unvollständigen Übung zu springen.
+  final Map<int, GlobalKey> _groupKeys = {};
+
+  /// Hat der Nutzer selbst gescrollt, rührt das Öffnen die Position nicht an.
+  bool _userScrolled = false;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +100,94 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     _viewModel.onSetRecorded = _onSetRecorded;
     WidgetsBinding.instance.addObserver(this);
-    _viewModel.load();
+    _scroll.addListener(_rememberOffset);
+    _viewModel.load().then((_) => _restorePosition());
+  }
+
+  /// Merkt die Position laufend: Beim Verwerfen des Screens hängt die Liste
+  /// schon nicht mehr am Controller.
+  void _rememberOffset() {
+    if (!_scroll.hasClients || !(_viewModel.workout?.isActive ?? false)) return;
+    widget.activeWorkout.rememberScrollOffset(widget.workoutId, _scroll.offset);
+  }
+
+  bool _restoreCancelled() =>
+      !mounted ||
+      _userScrolled ||
+      _numericFocusCount > 0 ||
+      !_scroll.hasClients;
+
+  /// Beim Öffnen eines laufenden Trainings steht die Liste wieder dort, wo
+  /// sie beim Minimieren war. Ohne gemerkte Position (Kaltstart, Öffnen über
+  /// die Live Activity) springt sie zur ersten unvollständigen Übung, sofern
+  /// schon ein Satz erfasst ist. Ein frischer Start, ein beendetes Training
+  /// und jede eigene Bewegung oder Eingabe bleiben unberührt.
+  Future<void> _restorePosition() async {
+    final workout = _viewModel.workout;
+    if (!mounted || workout == null || !workout.isActive) return;
+    // Erst nach dem Frame mit allen Zusatzdaten (Vorwerte, Hinweise) messen.
+    await WidgetsBinding.instance.endOfFrame;
+    final saved = widget.activeWorkout.scrollOffsetFor(workout.workoutId);
+    if (saved != null) {
+      await _jumpTo(saved);
+    } else {
+      await _revealFirstOpenGroup(workout);
+    }
+  }
+
+  /// Die Liste baut Kinder erst nahe dem Bild; ihre Länge wächst daher beim
+  /// Springen. Gesprungen wird, bis die Position erreicht ist oder die Liste
+  /// nicht länger wird.
+  Future<void> _jumpTo(double offset) async {
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (_restoreCancelled()) return;
+      final position = _scroll.position;
+      final target = offset.clamp(0.0, position.maxScrollExtent);
+      _scroll.jumpTo(target);
+      if (target >= offset) return;
+      final extent = position.maxScrollExtent;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_scroll.hasClients || _scroll.position.maxScrollExtent <= extent) {
+        return;
+      }
+    }
+  }
+
+  /// Springt zur Gruppe der ersten unvollständigen Übung, wie die Live
+  /// Activity sie nennt. Liegt sie außerhalb des Bildes, ist sie noch nicht
+  /// gebaut: Erst seitenweise vorspringen, bis sie existiert, dann sie mit
+  /// etwas Abstand oben ins Bild holen.
+  Future<void> _revealFirstOpenGroup(Workout workout) async {
+    final blocks = workout.exercises;
+    final anyRecorded = blocks.any(
+      (block) => block.sets.any(
+        (set) => isSetRecorded(set, block.exerciseTypeSnapshot),
+      ),
+    );
+    final open = blocks.indexWhere((block) => !isBlockComplete(block));
+    if (!anyRecorded || open < 0) return;
+    final groups = supersetGroups(blocks);
+    final group = groups.indexWhere(
+      (group) => group.blockIndexes.contains(open),
+    );
+    if (group < 0) return;
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (_restoreCancelled()) return;
+      final target = _groupKeys[group]?.currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(target, alignment: 0.1);
+        return;
+      }
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(
+        (position.pixels + position.viewportDimension).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   /// Ein Satz ist vollständig: spürbar und für VoiceOver angesagt. Sichtbar
@@ -145,6 +243,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scroll.dispose();
     _viewModel.dispose();
     _editingNumber.dispose();
     _fieldFocus.dispose();
@@ -369,21 +468,26 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       listenable: _viewModel,
       builder: (context, _) {
         final workout = _viewModel.workout;
-        return CupertinoPageScaffold(
-          backgroundColor: colors.background,
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                _header(workout),
-                Expanded(child: _contentList(workout)),
-                if (_viewModel.errorMessage case final message?)
-                  _notice(message, workout),
-                ListenableBuilder(
-                  listenable: widget.activeWorkout,
-                  builder: (context, _) => _bottomBar(_viewModel.workout),
-                ),
-              ],
+        // Die eigene Liste bleibt die primäre: Ein Tipp auf die Statusleiste
+        // scrollt sie nach oben.
+        return PrimaryScrollController(
+          controller: _scroll,
+          child: CupertinoPageScaffold(
+            backgroundColor: colors.background,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _header(workout),
+                  Expanded(child: _contentList(workout)),
+                  if (_viewModel.errorMessage case final message?)
+                    _notice(message, workout),
+                  ListenableBuilder(
+                    listenable: widget.activeWorkout,
+                    builder: (context, _) => _bottomBar(_viewModel.workout),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -479,19 +583,27 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   Widget _contentList(Workout? workout) {
-    return ListView(
-      // Ohne Pausenleiste endet die Liste über dem Home-Indikator.
-      padding: EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        GainerSpacing.xs,
-        GainerSpacing.m,
-        GainerSpacing.l + MediaQuery.paddingOf(context).bottom,
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (notification) {
+        // Nur ein Ziehen mit dem Finger zählt; eigene Sprünge haben keins.
+        if (notification.dragDetails != null) _userScrolled = true;
+        return false;
+      },
+      child: ListView(
+        controller: _scroll,
+        // Ohne Pausenleiste endet die Liste über dem Home-Indikator.
+        padding: EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          GainerSpacing.xs,
+          GainerSpacing.m,
+          GainerSpacing.l + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          if (workout == null && _viewModel.isLoading)
+            const Center(child: CupertinoActivityIndicator()),
+          if (workout != null) ..._content(workout),
+        ],
       ),
-      children: [
-        if (workout == null && _viewModel.isLoading)
-          const Center(child: CupertinoActivityIndicator()),
-        if (workout != null) ..._content(workout),
-      ],
     );
   }
 
@@ -657,8 +769,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   List<Widget> _blocks(Workout workout) {
     final accent = GainerDesign.colorsOf(context).accent;
     return [
-      for (final group in supersetGroups(workout.exercises))
+      for (final (index, group) in supersetGroups(workout.exercises).indexed)
         Padding(
+          key: _groupKeys.putIfAbsent(index, GlobalKey.new),
           padding: const EdgeInsets.only(bottom: GainerSpacing.s),
           child: group.isSuperset
               ? _supersetBlock(workout, group, accent)

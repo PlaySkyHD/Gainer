@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import 'training_test_support.dart';
+import 'workout_flow_test_support.dart' as flow;
 
 /// Shell-Ausschnitt: Trainings-Tab, ein zweiter Tab und die Trainingsleiste darüber.
 Widget _shell(
@@ -505,6 +506,124 @@ void main() {
       expect(set.repetitions, isNull);
       expect(_text(tester, 0), '');
       await finishConfirmation(tester);
+    });
+  });
+
+  group('Position beim Wiederöffnen', () {
+    /// Sechs Übungen mit je fünf Sätzen; die ersten [complete] sind erfasst.
+    List<WorkoutBlock> sixExercises({int complete = 0}) => [
+      for (var b = 1; b <= 6; b++)
+        WorkoutBlock(
+          workoutExerciseId: 'block-$b',
+          sourceExerciseId: 'source-$b',
+          exerciseNameSnapshot: 'Übung $b',
+          exerciseTypeSnapshot: ExerciseKind.strength,
+          sets: [
+            for (var s = 0; s < 5; s++)
+              b <= complete
+                  ? LoggedSet(setId: 'set-$b-$s', weightKg: 50, repetitions: 10)
+                  : LoggedSet(setId: 'set-$b-$s'),
+          ],
+        ),
+    ];
+
+    double offset(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(WorkoutScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    Future<void> reopen(WidgetTester tester) async {
+      await tester.tap(find.text('Öffnen'));
+      await settle(tester);
+    }
+
+    testWidgets('Wiederöffnen nach Minimieren behält die Position', (
+      tester,
+    ) async {
+      final id = await flow.startActiveWorkout(
+        tester,
+        harness,
+        activeWorkout,
+        blocks: sixExercises(),
+      );
+      await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
+      expect(find.text('Übung 5'), findsNothing);
+
+      await tester.drag(
+        find.byType(ListView),
+        const Offset(0, -1500),
+        warnIfMissed: false,
+      );
+      await settle(tester);
+      final before = offset(tester);
+      expect(before, greaterThan(1000));
+      expect(find.text('Übung 5').hitTestable(), findsOneWidget);
+
+      await tester.tap(_labelled('Minimieren'));
+      await settle(tester);
+      expect(find.byType(WorkoutScreen), findsNothing);
+      await reopen(tester);
+
+      expect(offset(tester), moreOrLessEquals(before, epsilon: 1));
+      expect(find.text('Übung 5').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Kaltstart mit erfassten Sätzen zeigt die erste offene Übung', (
+      tester,
+    ) async {
+      final id = await flow.startActiveWorkout(
+        tester,
+        harness,
+        activeWorkout,
+        blocks: sixExercises(complete: 4),
+      );
+      await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
+
+      expect(find.text('Übung 5').hitTestable(), findsOneWidget);
+      // Die offene Übung steht oben im Bild, nicht erst am unteren Rand.
+      final top = tester.getTopLeft(find.text('Übung 5')).dy;
+      expect(top, lessThan(300));
+      expect(find.text('Übung 1').hitTestable(), findsNothing);
+    });
+
+    testWidgets('frischer Start ohne erfassten Satz bleibt oben', (
+      tester,
+    ) async {
+      final id = await flow.startActiveWorkout(
+        tester,
+        harness,
+        activeWorkout,
+        blocks: sixExercises(),
+      );
+      await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
+
+      expect(offset(tester), 0);
+      expect(find.text('Übung 1').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('beendetes Training vergisst die Position', (tester) async {
+      final id = await flow.startActiveWorkout(
+        tester,
+        harness,
+        activeWorkout,
+        blocks: sixExercises(complete: 6),
+      );
+      activeWorkout.rememberScrollOffset(id, 800);
+      expect(activeWorkout.scrollOffsetFor(id), 800);
+
+      await tester.runAsync(() => harness.repository.finishWorkout(id));
+      await tester.runAsync(activeWorkout.load);
+
+      expect(activeWorkout.scrollOffsetFor(id), isNull);
+      activeWorkout.rememberScrollOffset(id, 400);
+      expect(activeWorkout.scrollOffsetFor(id), isNull);
     });
   });
 }
