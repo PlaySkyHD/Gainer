@@ -18,6 +18,12 @@ public sealed class ActivitySuggestionQueries(AppDbContext context) : IActivityS
             .Where(item => item.LocalDate >= from && item.LocalDate < onDate && item.Steps != null)
             .Select(item => new ActivityStepDay(item.LocalDate, item.Steps))
             .ToListAsync(cancellationToken);
+        // Apple Health steps arrive per day, also on days without a weighed check-in. A day with both a check-in and
+        // an activity row counts once: the suggestion takes the highest steps of a day. Active energy stays unused.
+        stepDays.AddRange(await context.DailyActivityDays.AsNoTracking()
+            .Where(item => item.LocalDate >= from && item.LocalDate < onDate && item.Steps != null)
+            .Select(item => new ActivityStepDay(item.LocalDate, item.Steps))
+            .ToListAsync(cancellationToken));
 
         DateTime fromUtc = LocalDays.StartOfDayUtc(from, timeZone);
         DateTime beforeUtc = LocalDays.StartOfDayUtc(onDate, timeZone);
