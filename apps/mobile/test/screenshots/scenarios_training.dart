@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
@@ -82,6 +82,21 @@ final trainingScenarios = <ScreenshotScenario>[
       await _startPlanWorkout(d);
       await d.tapSemantics('Satz 1, Vorwert übernehmen');
       await d.tapSemantics('Satz 2, Vorwert übernehmen');
+      // Notiz zu Satz 3 der letzten Übung über das Satzmenü.
+      await d.tap(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Satzmenü' &&
+              widget.properties.hint == 'Satz 3',
+        ),
+      );
+      await d.tapText('Notiz hinzufügen');
+      await d.enterText(
+        find.byType(CupertinoTextField),
+        'Letzte Wdh. mit Hilfe',
+      );
+      await d.tapText('Fertig');
     },
   ),
   ScreenshotScenario('training-active-menu', 'Laufendes Training: Menü', (
