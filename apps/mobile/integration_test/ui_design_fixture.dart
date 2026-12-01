@@ -2,11 +2,14 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/api_nutrition_online_provider.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
@@ -34,18 +37,24 @@ import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+
+import 'ui_screenshot_seed.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000003';
 
 /// Creates the same offline, populated account used by the native screenshot
 /// gate. Native feature ports are inert fakes; screenshots only exercise UI.
 /// Without [completePersonalData] the profile is empty and the one-time
-/// prompt is still due (widget tests of #424).
+/// prompt is still due (widget tests of #424). [richData] adds a realistic
+/// history (weights, meals, targets, finished workouts) for the screenshot
+/// tool; existing flows keep the sparse default.
 Future<UiDesignFixture> createUiDesignFixture({
   bool completePersonalData = true,
+  bool richData = false,
 }) async {
   final database = LocalDatabase(NativeDatabase.memory());
   final store = LocalSyncStore(database: database, accountId: _accountId);
@@ -109,7 +118,7 @@ Future<UiDesignFixture> createUiDesignFixture({
 
   final trainingLog = TrainingLogRepository(
     store: store,
-    catalog: _FixtureExerciseCatalog(),
+    catalog: _FixtureExerciseCatalog(rich: richData),
     personalData: personalData,
   );
   final plan = await trainingLog.createPlan(
@@ -133,7 +142,28 @@ Future<UiDesignFixture> createUiDesignFixture({
       const TrainingScheduleSlot.rest(),
     ],
   );
-  final nutritionRepository = NutritionRepository(store: store);
+  // Mit richData wie in der App: Online-Suche, BLS-Katalog und Rechner.
+  final nutritionRepository = richData
+      ? NutritionRepository(
+          store: store,
+          online: ApiNutritionOnlineProvider(api),
+          capture: native,
+          scheduleProjection: trainingLog.readScheduleProjection,
+          localFoods: BlsFoodCatalog(),
+        )
+      : NutritionRepository(store: store);
+  if (richData) {
+    // Katalog vorab laden: Im Widget-Test läuft die Suche in simulierter
+    // Zeit, das Asset käme dort nie an.
+    await nutritionRepository.searchLocalFoods('Hafer');
+  }
+  final energyCalculator = richData
+      ? EnergyCalculatorFeature(
+          nutrition: nutritionRepository,
+          body: bodyRepository,
+          personalData: personalData,
+        )
+      : null;
   final today = _date(DateTime.now());
   await nutritionRepository.saveEntry(
     today,
@@ -154,14 +184,27 @@ Future<UiDesignFixture> createUiDesignFixture({
     ),
   );
 
+  if (richData) {
+    await seedRichScreenshotData(
+      store: store,
+      body: bodyRepository,
+      nutrition: nutritionRepository,
+      personalData: personalData,
+      catalog: _FixtureExerciseCatalog(rich: true),
+      planId: plan.planId,
+    );
+  }
+
   // Wie in der App: Die Einheit des Check-ins kommt aus „Persönliche Daten“.
   final body = BodyViewModel(
     bodyRepository,
     trainingPreferences: trainingLog.preferences,
+    energyCalculator: energyCalculator,
   );
   final nutrition = NutritionViewModel(
     repository: nutritionRepository,
     localDate: today,
+    energyCalculator: energyCalculator,
   );
   final progress = ProgressViewModel(InsightsRepository(api, store: store));
   final sync = SyncRepository(
@@ -205,7 +248,7 @@ Future<UiDesignFixture> createUiDesignFixture({
     sync: sync,
     syncScheduler: scheduler,
     isSessionActive: isActive,
-    online: false,
+    online: richData,
     personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
@@ -213,7 +256,9 @@ Future<UiDesignFixture> createUiDesignFixture({
     cardio: cardioRepository,
     cardioSession: CardioSessionController(
       repository: cardioRepository,
-      platform: cardioNative,
+      // Ohne Gerät antwortet der Pigeon-Kanal nicht; die Screenshots zeigen
+      // stattdessen einen verbundenen Brustgurt.
+      platform: richData ? _FixtureHeartRate() : cardioNative,
       notifications: native,
       trainingPreferences: trainingLog.preferences,
       autoPoll: false,
@@ -288,6 +333,16 @@ class _FixtureApi extends ApiClient {
           apiOrigin: Uri.parse('https://api.gainer.example'),
         ),
       );
+
+  @override
+  Future<ApiStravaStatus> getStravaStatus() async => const ApiStravaStatus(
+    configured: true,
+    connected: false,
+    needsReconnect: false,
+    athleteName: null,
+    exportCardio: true,
+    exportStrength: false,
+  );
 
   @override
   Future<ApiDashboardInsights> getDashboardInsights({
@@ -400,19 +455,24 @@ class _FixtureApi extends ApiClient {
 }
 
 class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
+  _FixtureExerciseCatalog({this.rich = false});
+
+  final bool rich;
+
   @override
   bool get lastLoadWasStale => false;
 
   @override
-  Future<BaseCatalog> loadBaseCatalog() async => const BaseCatalog(
+  Future<BaseCatalog> loadBaseCatalog() async => BaseCatalog(
     exercises: [
-      CatalogExercise(
+      if (rich) ...richScreenshotExercises,
+      const CatalogExercise(
         id: '00000000-0000-4000-8000-000000000004',
         name: 'Kniebeuge',
         exerciseType: ExerciseKind.strength,
         isBase: true,
       ),
-      CatalogExercise(
+      const CatalogExercise(
         id: '00000000-0000-4000-8000-000000000005',
         name: 'Rudern',
         exerciseType: ExerciseKind.strength,
@@ -420,6 +480,39 @@ class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
       ),
     ],
   );
+}
+
+class _FixtureHeartRate implements HeartRatePlatform {
+  @override
+  Future<HeartRateStatus> readStatus(int afterSequence) async =>
+      const HeartRateStatus(
+        bluetoothState: HeartRateBluetoothState.poweredOn,
+        connectionState: HeartRateConnectionState.connected,
+        sensorId: 'fixture-strap',
+        sensorName: 'Brustgurt',
+        batteryPercent: 80,
+        latestBpm: 132,
+      );
+
+  @override
+  Future<List<HeartRateSensor>> scan(Duration duration) async => const [
+    HeartRateSensor(id: 'fixture-strap', name: 'Brustgurt', isConnected: true),
+  ];
+
+  @override
+  Future<bool> connect(String sensorId) async => true;
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Future<void> startMonitoring(HeartRateMonitoringConfig config) async {}
+
+  @override
+  Future<void> updateMonitoring(HeartRateMonitoringConfig config) async {}
+
+  @override
+  Future<void> stopMonitoring(String sessionId) async {}
 }
 
 class _FixtureNativeFeatures
