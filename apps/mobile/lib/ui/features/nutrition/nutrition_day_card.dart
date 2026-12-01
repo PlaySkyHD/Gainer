@@ -273,7 +273,10 @@ class _StackedMacro extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final fraction = macro.target;
     return Semantics(
-      label: [macro.name, macro.value, ?macro.remaining].join(' '),
+      label: [
+        '${macro.name} ${macro.value.replaceAll(' / ', ' von ')}',
+        ?macro.remaining,
+      ].join(', '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

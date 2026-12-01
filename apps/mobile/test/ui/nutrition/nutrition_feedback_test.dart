@@ -516,6 +516,35 @@ void main() {
     expect(find.textContaining('40012345678901'), findsNothing);
   });
 
+  testWidgets('Barcode: ein Fehler nach der Kachel bleibt auf der '
+      'Barcode-Seite mit „Erneut scannen“ und „Manuell erfassen“', (
+    tester,
+  ) async {
+    final capture = _Capture();
+    final vm = await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    capture.barcode = 'kein-barcode';
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+
+    expect(vm.errorMessage, isNotNull);
+    expect(find.byType(GainerErrorText), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('nutrition-barcode-retry')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('nutrition-barcode-manual')),
+      findsOneWidget,
+    );
+    // Kein Rücksprung zur Startseite und keine Erfolgs- oder Warnhaptik.
+    expect(find.byKey(const ValueKey('nutrition-mode-barcode')), findsNothing);
+    expect(haptics, isNot(contains('HapticFeedbackType.successNotification')));
+    expect(haptics, isNot(contains('HapticFeedbackType.warningNotification')));
+  });
+
   testWidgets('Barcode: „Mehrere hinzufügen“ startet die Kamera nach dem '
       'Speichern nicht erneut', (tester) async {
     final capture = _Capture();
