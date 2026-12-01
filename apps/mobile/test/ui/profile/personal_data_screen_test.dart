@@ -130,8 +130,8 @@ void main() {
       expect(find.text('Optional'), findsNWidgets(2));
       expect(
         find.text(
-          'Für den Kalorienrechner; seine Formeln kennen nur diese zwei '
-          'Geschlechter.',
+          'Nur für den Kalorienrechner, dessen Formeln mit diesen zwei '
+          'Werten rechnen.',
         ),
         findsOneWidget,
       );

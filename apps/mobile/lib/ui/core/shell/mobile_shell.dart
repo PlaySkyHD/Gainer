@@ -55,6 +55,8 @@ Future<void> openSyncScreen(BuildContext context, AccountScope account) async {
         isWriter: status.writerKnown ? status.isWriter : null,
         onBecameWriter: account.markThisDeviceWriter,
         isScopeActive: account.isSessionActive,
+        synchronize: account.synchronize,
+        syncStatus: account.syncStatus,
       ),
     ),
   );
@@ -391,7 +393,7 @@ class _MoreScreen extends StatelessWidget {
       header: 'Daten & Sync',
       trailingRows: [
         GainerListRow(
-          title: 'Sync & Gerätewechsel',
+          title: 'Sync & Gerät',
           leadingIcon: CupertinoIcons.arrow_2_squarepath,
           showChevron: true,
           onTap: () => openSyncScreen(context, account),

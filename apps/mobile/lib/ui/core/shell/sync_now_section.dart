@@ -27,7 +27,7 @@ Future<bool> confirmTakeOverWriting(BuildContext context) async {
 String syncFailureMessage(Object error) {
   if (error is ApiException) {
     return switch (error.code) {
-      'handover_required' => 'Für dieses Konto ist eine Übergabe vom bisherigen Gerät nötig: dort unter Sync & Gerätewechsel „Dieses Gerät ablösen“ wählen.',
+      'handover_required' => 'Für dieses Konto ist eine Übergabe vom bisherigen Gerät nötig: dort unter „Sync & Gerät“ „Dieses Gerät ablösen“ wählen.',
       'handover_in_progress' => 'Gerade läuft eine Geräteübergabe. Schließe sie ab oder brich sie auf dem bisherigen Gerät ab.',
       _ =>
         'Synchronisierung nicht möglich. Lokale Änderungen bleiben erhalten.',
@@ -121,7 +121,7 @@ class SyncNowSection extends StatefulWidget {
 
   final bool online;
 
-  /// Weitere Zeilen der Gruppe, etwa der Weg zu „Sync & Gerätewechsel“.
+  /// Weitere Zeilen der Gruppe, etwa der Weg zu „Sync & Gerät“.
   final List<Widget> trailingRows;
   final Future<SyncRunReport> Function({bool takeOverWriting}) synchronize;
 

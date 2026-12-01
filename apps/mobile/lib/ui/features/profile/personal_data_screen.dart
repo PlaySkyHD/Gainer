@@ -145,8 +145,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       GainerGroupedSection(
         header: 'Basisdaten',
         footer:
-            'Für den Kalorienrechner; seine Formeln kennen nur diese zwei '
-            'Geschlechter.',
+            'Nur für den Kalorienrechner, dessen Formeln mit diesen zwei '
+            'Werten rechnen.',
         children: [
           GainerListRow(
             key: const ValueKey('personal-data-birth-date'),

@@ -160,7 +160,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('body-checkin-bedtime')));
     await tester.pumpAndSettle();
     expect(find.byType(GainerTimeOfDayPicker), findsOneWidget);
-    expect(_inSleep('Eintragen'), findsNWidgets(2));
+    // Die offene Zeile nennt den Vorschlag, die andere bleibt leer.
+    expect(_inSleep('Vorschlag 23:00'), findsOneWidget);
+    expect(_inSleep('Eintragen'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('gainer-time-hour-22')));
     await tester.pumpAndSettle();
@@ -183,7 +185,7 @@ void main() {
     await _open(tester, h);
 
     expect(_inSleep('7 h 18 min'), findsOneWidget);
-    expect(_inSleep('Gespeichert'), findsOneWidget);
+    expect(_inSleep('Ohne Uhrzeiten gespeichert'), findsOneWidget);
     expect(_inSleep('Eintragen'), findsNWidgets(2));
   });
 

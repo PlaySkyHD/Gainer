@@ -264,19 +264,9 @@ void main() {
           .controller!;
       expect(fieldController('body-start-weight').text, '82,0');
       expect(fieldController('body-target-weight').text, '76,0');
-      final unitSegment = find.byKey(const ValueKey('body-goal-weight-unit'));
-      await tester.tap(
-        find.descendant(of: unitSegment, matching: find.text('lbs')),
-      );
-      await tester.pumpAndSettle();
-      expect(fieldController('body-start-weight').text, '180,779055');
-      expect(fieldController('body-target-weight').text, '167,551319');
-      await tester.tap(
-        find.descendant(of: unitSegment, matching: find.text('kg')),
-      );
-      await tester.pumpAndSettle();
-      expect(fieldController('body-start-weight').text, '82,0');
-      expect(fieldController('body-target-weight').text, '76,0');
+      // Kein eigener kg/lbs-Umschalter: das Ziel gilt in der Kontoeinheit.
+      expect(find.byKey(const ValueKey('body-goal-weight-unit')), findsNothing);
+      expect(find.text('lbs'), findsNothing);
       await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
       await tester.pumpAndSettle();
     },
@@ -948,6 +938,16 @@ void main() {
     // Der Check-in-Editor startet in der Kontoeinheit.
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
     await tester.pumpAndSettle();
+    expect(find.text('lbs'), findsWidgets);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
+    await tester.pumpAndSettle();
+
+    // Das Körperziel nutzt dieselbe Einheit ohne eigenen Umschalter.
+    await tester.ensureVisible(find.byKey(const ValueKey('body-open-goal')));
+    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('body-goal-weight-unit')), findsNothing);
+    expect(find.text('kg'), findsNothing);
     expect(find.text('lbs'), findsWidgets);
   });
 
