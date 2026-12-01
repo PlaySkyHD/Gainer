@@ -141,17 +141,13 @@ void main() {
       expect(result, [105, 120, 131, 131]);
     });
 
-    test('füllt Lücken bis 30 s mit dem vorigen Wert, längere mit 0', () {
+    test('füllt Lücken bis zwei Intervalle mit dem vorigen Wert, sonst 0', () {
       final result = HealthWorkoutImport.resampleHeartRate([
         _hr(0, 100),
-        _hr(35, 110),
-        _hr(100, 120),
-      ], const Duration(seconds: 100));
-      expect(result.sublist(0, 7), [100, 100, 100, 100, 100, 100, 100]);
-      expect(result[7], 110);
-      expect(result.sublist(8, 14), List.filled(6, 110));
-      expect(result.sublist(14, 20), List.filled(6, 0));
-      expect(result[20], 120);
+        _hr(15, 110),
+        _hr(50, 120),
+      ], const Duration(seconds: 50));
+      expect(result, [100, 100, 100, 110, 110, 110, 0, 0, 0, 0, 120]);
     });
 
     test('ungültige Werte werden 0 und füllen nichts', () {

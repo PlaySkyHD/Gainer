@@ -11,9 +11,9 @@ abstract final class HealthWorkoutImport {
   static const sampleIntervalSeconds =
       CardioSession.defaultSampleIntervalSeconds;
 
-  /// Kürzere Lücken in der Pulsreihe füllt der vorige Wert; längere bleiben 0
-  /// („kein Signal“).
-  static const maxCarriedGap = Duration(seconds: 30);
+  /// Lücken von höchstens zwei Intervallen füllt der vorige Wert; längere
+  /// bleiben 0 („kein Signal“), damit keine Werte erfunden werden.
+  static const maxCarriedGap = Duration(seconds: 10);
 
   /// Längste Einheit, die Server und App annehmen.
   static const maxDuration = Duration(hours: 24);

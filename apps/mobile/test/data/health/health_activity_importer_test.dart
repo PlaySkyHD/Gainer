@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
@@ -650,6 +651,28 @@ void main() {
       expect(identical(results.first, results.last), isTrue);
       expect(health.workoutRequests, hasLength(1));
       expect(results.first.imported, 1);
+    });
+
+    test('läuft beim Aktivieren und bei jeder Rückkehr in die App', () async {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      importer.activate();
+      await pumpEventQueue();
+      expect(health.workoutRequests, hasLength(1));
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await pumpEventQueue();
+      expect(health.workoutRequests, hasLength(1));
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect(health.workoutRequests, hasLength(2));
+      // Der Anker des ersten Laufs gilt beim zweiten.
+      expect(health.workoutRequests.last.anchor, isNotNull);
     });
 
     test('ein inaktives Konto importiert nichts', () async {
