@@ -385,7 +385,7 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerListRow(
           key: const ValueKey('body-today-legacy-calories'),
           title: 'Kalorien gegessen',
-          subtitle: 'Im Check-in erfasst, nicht aus „Essen“',
+          subtitle: 'Check-in-Wert, nicht aus Essen',
           value: '${formatGermanNumber(calories, maxDecimals: 0)} kcal',
         ),
       if (entry.steps case final steps?)

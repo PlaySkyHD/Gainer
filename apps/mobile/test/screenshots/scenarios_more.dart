@@ -13,10 +13,10 @@ final moreScenarios = <ScreenshotScenario>[
     await d.tab('Mehr');
     await d.tapKey('more-account-card');
   }),
-  ScreenshotScenario('sync', 'Sync & Gerätewechsel', (d) async {
+  ScreenshotScenario('sync', 'Sync & Gerät', (d) async {
     await d.tab('Mehr');
-    await d.scrollToText('Sync & Gerätewechsel');
-    await d.tapText('Sync & Gerätewechsel');
+    await d.scrollToText('Sync & Gerät');
+    await d.tapText('Sync & Gerät');
   }),
   ScreenshotScenario('cardio-settings', 'Cardio-Einstellungen', (d) async {
     await d.tab('Mehr');

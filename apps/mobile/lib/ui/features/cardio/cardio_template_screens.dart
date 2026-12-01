@@ -743,7 +743,8 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
             ),
             trailing: GainerPillButton(
               key: const ValueKey('cardio-phase-save'),
-              label: 'Übernehmen',
+              // Kurz, damit der Titel im Kopf Platz behält.
+              label: 'Fertig',
               onPressed: error != null ? null : accept,
             ),
           ),
