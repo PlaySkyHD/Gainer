@@ -1,5 +1,6 @@
 using Gainer.Core.Integrations;
 using Gainer.Core.Security;
+using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -225,8 +226,19 @@ public sealed class StravaIntegrationService(
         bool finished;
         if (kind == StravaExportKind.Cardio)
         {
-            exists = await context.CardioSessions.AnyAsync(item => item.Id == resourceId, cancellationToken);
+            var session = await context.CardioSessions
+                .Where(item => item.Id == resourceId)
+                .Select(item => new { item.Source })
+                .SingleOrDefaultAsync(cancellationToken);
+            exists = session is not null;
             finished = exists;
+            if (session?.Source == CardioSessionSources.HealthKit)
+            {
+                throw new StravaIntegrationException(
+                    StravaIntegrationException.ResourceImported,
+                    "The session was imported from Apple Health; its recording device already sends it to Strava.",
+                    409);
+            }
         }
         else
         {

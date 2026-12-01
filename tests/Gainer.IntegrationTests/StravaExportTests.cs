@@ -234,6 +234,53 @@ public sealed class StravaExportTests
     }
 
     [TestMethod]
+    public async Task SessionsImportedFromAppleHealthAreNeverExported()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        Guid recorded = await AddCardioAsync(db, user, Connected.AddDays(1));
+        Guid imported = await AddCardioAsync(db, user, Connected.AddDays(2), source: CardioSessionSources.HealthKit);
+        // Queued before the session turned out to be imported (e.g. an older app re-saved it meanwhile).
+        Guid queuedImport = await AddCardioAsync(db, user, Connected.AddDays(3), source: CardioSessionSources.HealthKit);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user))
+        {
+            context.StravaExports.Add(new StravaExport
+            {
+                Id = Guid.NewGuid(),
+                Kind = StravaExportKind.Cardio,
+                ResourceId = queuedImport,
+                AthleteId = Athlete,
+                Status = StravaExportStatus.Pending,
+                NextAttemptAtUtc = time.Now,
+                CreatedAtUtc = time.Now,
+                UpdatedAtUtc = time.Now,
+            });
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        strava.Upload = _ => new StravaUploadState(1, 55, null, null);
+
+        await RunAsync(db, user);
+
+        Assert.AreEqual($"gainer-cardio-{recorded:N}", strava.Uploads.Single().ExternalId);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user))
+        {
+            StravaExport export = await context.StravaExports.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(recorded, export.ResourceId);
+
+            StravaIntegrationService service = Service(context, user);
+            StravaIntegrationException manual = await Assert.ThrowsExactlyAsync<StravaIntegrationException>(() =>
+                service.RequestExportAsync(StravaExportKind.Cardio, imported, TestContext.CancellationToken));
+            Assert.AreEqual(StravaIntegrationException.ResourceImported, manual.Code);
+            Assert.AreEqual(409, manual.StatusCode);
+            Assert.IsNull(await service.GetExportAsync(StravaExportKind.Cardio, imported, TestContext.CancellationToken));
+        }
+
+        time.Advance(TimeSpan.FromMinutes(10));
+        await RunAsync(db, user);
+        Assert.HasCount(1, strava.Uploads);
+    }
+
+    [TestMethod]
     public async Task CallbackStoresTheConnectionOfTheStateOwnerOnlyOnce()
     {
         (string db, Guid first, Guid second) = await CreateDatabaseAsync();
@@ -548,7 +595,11 @@ public sealed class StravaExportTests
     }
 
     private static async Task<Guid> AddCardioAsync(
-        string db, Guid user, DateTime endedAtUtc, string activityType = CardioActivityTypes.IndoorCycling)
+        string db,
+        Guid user,
+        DateTime endedAtUtc,
+        string activityType = CardioActivityTypes.IndoorCycling,
+        string? source = null)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
         var session = new CardioSession
@@ -559,6 +610,8 @@ public sealed class StravaExportTests
             EndedAtUtc = endedAtUtc,
             SampleIntervalSeconds = 5,
             HeartRateBpm = [120, 130],
+            Source = source,
+            SourceName = source is null ? null : "Apple Watch",
             CreatedAtUtc = endedAtUtc,
             UpdatedAtUtc = endedAtUtc,
             Version = 1,
