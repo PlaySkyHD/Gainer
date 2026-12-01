@@ -45,12 +45,10 @@ public static class EnergyCalculator
             throw new EnergyCalculationException(EnergyCalculationErrors.InvalidInput, ["observed"]);
         }
 
-        Computed formula = Compute(inputs, null);
-        Computed? blended = observed is null ? null : Compute(inputs, observed);
-        Computed effective = blended ?? formula;
-        // The limit applies to the adjustment the targets aim at, blended when the derivation is.
-        CheckLossLimit(inputs, effective.EffectiveTdee, effective.Results.AdjustmentKcal);
-        EnergyDerivationResults results = effective.Results;
+        // The targets follow the blended calculation when there is one: it alone checks the loss limit, and first.
+        Computed? blended = observed is null ? null : Compute(inputs, observed, checkLossLimit: true);
+        Computed formula = Compute(inputs, null, checkLossLimit: blended is null);
+        EnergyDerivationResults results = (blended ?? formula).Results;
         return new EnergyDerivation
         {
             AlgorithmVersion = AlgorithmVersion,
@@ -114,8 +112,12 @@ public static class EnergyCalculator
 
     internal static string German(double value) => value.ToString("#,0.###", GermanNumbers);
 
-    /// <summary>The results of the formula, blended with <paramref name="observed"/>; rounding happens only here.</summary>
-    private static Computed Compute(EnergyDerivationInputs inputs, EnergyObservedInput? observed)
+    /// <summary>
+    /// The results of the formula, blended with <paramref name="observed"/>; rounding happens only here. With
+    /// <paramref name="checkLossLimit"/> the loss limit of an own pace is checked before the macros, as the limit names
+    /// the pace that fits.
+    /// </summary>
+    private static Computed Compute(EnergyDerivationInputs inputs, EnergyObservedInput? observed, bool checkLossLimit)
     {
         double bmr = MifflinStJeor(inputs);
         Activity activity = inputs.Mode == EnergyMode.Quick ? QuickActivity(inputs, bmr) : DetailedActivity(inputs, bmr);
@@ -126,6 +128,7 @@ public static class EnergyCalculator
         double shift = effectiveTdee - formulaTdee;
         int ratePercent = RatePercent(inputs);
         int adjustment = Round(effectiveTdee * ratePercent / 100);
+        if (checkLossLimit) CheckLossLimit(inputs, effectiveTdee, adjustment);
         int tdee = Round(effectiveTdee);
         double? restTdee = activity.Detail is { } rest ? rest.RestTdee + shift : null;
         int? restDay = restTdee is { } restValue ? Round(restValue) + adjustment : null;

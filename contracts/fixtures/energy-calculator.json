@@ -824,6 +824,12 @@
       "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · −15 % (Diät, moderat) · Verlauf 2.300 kcal (Anteil 100 %)"
     },
     {
+      "name": "eigenes-tempo-grenze-vor-makros",
+      "description": "Genau-Modus mit viel Sport: −40 % verletzen die Grenze und ließen am Ruhetag keine Kohlenhydrate; geprüft wird zuerst die Grenze, also rateAboveLimit: höchstens −25 % passen (Gesamtumsatz 2968, 742 kcal, 0,67 kg je Woche).",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 70, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 7, "minutes": 120, "intensity": "high"}], "goal": "lose", "customRatePercent": 40, "proteinGPerKg": 2.2},
+      "expectedError": {"code": "rateAboveLimit", "fields": ["customRatePercent"], "maxCustomRatePercent": 25}
+    },
+    {
       "name": "gemischt-eigenes-tempo-grenze",
       "description": "Die Grenze von 1 % je Woche gilt für die gemischte Anpassung: Gesamtumsatz 2300 (Gewicht 1), −40 % wären 920 kcal > 880; höchstens −38 % passen (874 kcal). Mit der Formel (2759) wären es −31 %.",
       "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "lose", "customRatePercent": 40},

@@ -600,19 +600,13 @@ abstract final class EnergyCalculator {
     EnergyDerivationInputs inputs, {
     EnergyObservedInput? observed,
   }) {
-    final formula = _results(inputs);
+    // Die Ziele folgen der gemischten Rechnung, wenn es sie gibt: Nur sie
+    // prüft die Verlustgrenze, und zwar zuerst.
     final blended = observed == null
         ? null
-        : _results(inputs, observed: observed);
-    final effective = blended ?? formula;
-    // Die Grenze gilt für die Anpassung, auf die die Ziele zielen, gemischt,
-    // wenn die Herleitung gemischt ist.
-    _checkLossLimit(
-      inputs,
-      effective.effectiveTdee,
-      effective.results.total.adjustmentKcal,
-    );
-    final results = effective.results;
+        : _results(inputs, observed: observed, checkLossLimit: true);
+    final formula = _results(inputs, checkLossLimit: blended == null);
+    final results = (blended ?? formula).results;
     return EnergyDerivation(
       algorithmVersion: algorithmVersion,
       inputs: inputs,
@@ -824,13 +818,18 @@ abstract final class EnergyCalculator {
   }
 
   /// Ergebnisse der Formel, mit [observed] gemischt. Gerundet wird erst hier
-  /// bei der Ausgabe.
+  /// bei der Ausgabe. Mit [checkLossLimit] wird die Verlustgrenze des eigenen
+  /// Tempos vor den Makros geprüft, da sie das passende Tempo nennt.
   static ({
     EnergyDerivationResults results,
     double formulaTdee,
     double effectiveTdee,
   })
-  _results(EnergyDerivationInputs inputs, {EnergyObservedInput? observed}) {
+  _results(
+    EnergyDerivationInputs inputs, {
+    EnergyObservedInput? observed,
+    required bool checkLossLimit,
+  }) {
     final person = inputs.person;
     final bmr = _mifflinStJeor(person);
     final activity = inputs.activity.mode == EnergyMode.quick
@@ -844,6 +843,7 @@ abstract final class EnergyCalculator {
     final shift = effectiveTdee - formulaTdee;
     final ratePercent = _ratePercent(inputs.target);
     final adjustment = (effectiveTdee * ratePercent / 100).round();
+    if (checkLossLimit) _checkLossLimit(inputs, effectiveTdee, adjustment);
     final tdee = effectiveTdee.round();
     final detail = activity.detail;
     final restTdee = detail == null ? null : detail.restTdee + shift;

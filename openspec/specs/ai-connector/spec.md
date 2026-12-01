@@ -594,15 +594,6 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **THEN** nennt sie 2.730 und 3.138 kcal, das eigene Körperziel und „8 Krafttrainings in 4 Wochen, Ø 75 min“, ohne Daten von B
 - **AND** ohne genug Ernährungstage nennt `observedExpenditure` den Grund `notEnoughCompleteDays`
 
-### Requirement: Beobachteter Gesamtumsatz in der MCP-Vorschau
-
-`preview_nutrition_targets` und `apply_calculated_nutrition_targets` MUST den Gesamtumsatz mit dem beobachteten Wert der 28 Tage bis gestern mischen wie die App; `observedExpenditure` MUST nennen, ob und mit welchem Gewicht gemischt wurde oder warum nicht.
-
-#### Scenario: Gemischte Vorschau
-- **GIVEN** Nutzer A mit genug vollständigen Tagen und Wiegungen für einen beobachteten Wert
-- **WHEN** die Vorschau berechnet und danach übernommen wird
-- **THEN** sind die Ziele dieselben, die die App mit derselben Schätzung rechnet, `formulaResults` bleiben die reine Formel, und die gespeicherte Herleitung gleicht der Vorschau
-
 #### Scenario: Herkunft überschriebener Einheiten
 - **GIVEN** `sessions` mit der vorgeschlagenen und einer zusätzlichen Einheit
 - **WHEN** die Vorschau berechnet wird
@@ -617,6 +608,15 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **GIVEN** ein heute gültiges berechnetes Ziel mit Alltagsstufe `sedentary` und zu wenige Schritttage
 - **WHEN** die Vorschau ohne `dailyActivityLevel` aufgerufen wird
 - **THEN** rechnet sie mit `sedentary` und der Herkunft `previousTarget`
+
+### Requirement: Beobachteter Gesamtumsatz in der MCP-Vorschau
+
+`preview_nutrition_targets` und `apply_calculated_nutrition_targets` MUST den Gesamtumsatz mit dem beobachteten Wert der 28 Tage bis gestern mischen wie die App; `observedExpenditure` MUST nennen, ob und mit welchem Gewicht gemischt wurde oder warum nicht.
+
+#### Scenario: Gemischte Vorschau
+- **GIVEN** Nutzer A mit genug vollständigen Tagen und Wiegungen für einen beobachteten Wert
+- **WHEN** die Vorschau berechnet und danach übernommen wird
+- **THEN** sind die Ziele dieselben, die die App mit derselben Schätzung rechnet, `formulaResults` bleiben die reine Formel, und die gespeicherte Herleitung gleicht der Vorschau
 
 ### Requirement: Berechnetes Ziel über MCP übernehmen
 

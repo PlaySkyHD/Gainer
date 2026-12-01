@@ -482,6 +482,17 @@ class MobileAuthController extends ChangeNotifier
     );
   }
 
+  /// Beobachteter Gesamtumsatz vom Server; offline keiner.
+  static ObservedExpenditureSource? _observedExpenditure(
+    ApiClient api, {
+    required bool online,
+  }) => online
+      ? ObservedExpenditureSource(
+          load: InsightsRepository(api).loadEnergyExpenditure,
+          clock: DateTime.now,
+        )
+      : null;
+
   Future<void> _openAccount(ApiSession session, {required bool online}) async {
     final api = _api;
     final installDb = _installationDatabase;
@@ -552,12 +563,7 @@ class MobileAuthController extends ChangeNotifier
       nutrition: nutrition,
       body: body,
       personalData: personalData,
-      observed: online
-          ? ObservedExpenditureSource(
-              load: InsightsRepository(api).loadEnergyExpenditure,
-              clock: DateTime.now,
-            )
-          : null,
+      observed: _observedExpenditure(api, online: online),
     );
     final bodyViewModel = BodyViewModel(
       body,
