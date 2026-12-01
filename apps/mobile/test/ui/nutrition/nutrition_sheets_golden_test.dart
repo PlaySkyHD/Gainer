@@ -99,6 +99,9 @@ void main() {
         ReusableMeal(
           name: 'Reisbowl',
           description: null,
+          preparationNotes:
+              'Hähnchen 190 °C Heißluft, 26 Min., nach der Hälfte wenden.\n'
+              'Reis nach Packung kochen.',
           standardPortion: 1,
           components: [
             ReusableMealComponent(
@@ -132,6 +135,51 @@ void main() {
       await expectLater(
         find.byType(CupertinoApp),
         matchesGoldenFile('goldens/nutrition_meal_editor_${variant.name}.png'),
+      );
+      harness.dispose();
+    }, tags: ['golden']);
+
+    testWidgets('meal add sheet with preparation ${variant.name}', (
+      tester,
+    ) async {
+      final harness = await _pump(tester, variant.brightness);
+      await harness.repository.saveReusableMeal(
+        ReusableMeal(
+          name: 'Reisbowl',
+          description: null,
+          preparationNotes:
+              'Hähnchen 190 °C Heißluft, 26 Min., nach der Hälfte wenden.\n'
+              'Reis nach Packung kochen.',
+          standardPortion: 1,
+          components: [
+            ReusableMealComponent(
+              componentId: '00000000-0000-4000-8000-000000000073',
+              position: 0,
+              name: 'Reis',
+              brand: null,
+              amountGrams: 200,
+              per100Grams: const NutritionTotals(kilocalories: 130),
+              source: null,
+            ),
+          ],
+        ),
+      );
+      await harness.viewModel.load();
+      await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+      await tester.pumpAndSettle();
+      await tester.longPress(
+        find.byKey(const ValueKey('reusable-meal-Reisbowl')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Übernehmen'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(CupertinoApp),
+        matchesGoldenFile(
+          'goldens/nutrition_meal_add_sheet_${variant.name}.png',
+        ),
       );
       harness.dispose();
     }, tags: ['golden']);

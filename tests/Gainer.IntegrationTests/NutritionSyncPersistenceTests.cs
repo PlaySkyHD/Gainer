@@ -135,6 +135,7 @@ public sealed class NutritionSyncPersistenceTests
                 baseVersion = 0,
                 name = "Rice bowl",
                 description = (string?)null,
+                preparationNotes = (string?)"190 °C\n26 Min.",
                 standardPortion = 1m,
                 components = new[]
                 {
@@ -167,6 +168,7 @@ public sealed class NutritionSyncPersistenceTests
             Assert.AreEqual(1, await owner.ReusableMeals.CountAsync(TestContext.CancellationToken));
             Assert.AreEqual(1, await owner.ReusableMealComponents.CountAsync(TestContext.CancellationToken));
             Assert.AreEqual(1m, (await owner.ReusableMealComponents.SingleAsync(TestContext.CancellationToken)).SaltGrams);
+            Assert.AreEqual("190 °C\n26 Min.", (await owner.ReusableMeals.SingleAsync(TestContext.CancellationToken)).PreparationNotes);
         }
         await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
         {

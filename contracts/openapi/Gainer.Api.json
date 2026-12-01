@@ -5946,6 +5946,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "preparationNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

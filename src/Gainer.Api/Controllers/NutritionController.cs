@@ -303,7 +303,8 @@ public sealed class NutritionController(
             item.Portion?.PieceCount)).ToArray(),
         meal.CreatedAtUtc,
         meal.UpdatedAtUtc,
-        meal.Version);
+        meal.Version,
+        meal.PreparationNotes);
 
     private static NutritionTargetVersionResponse TargetVersion(NutritionTargetVersionDraft target) => new(
         target.TargetVersionId,

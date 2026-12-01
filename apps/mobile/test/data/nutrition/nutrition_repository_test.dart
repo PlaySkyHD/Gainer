@@ -162,6 +162,129 @@ void main() {
     },
   );
 
+  group('reusable meal preparation notes', () {
+    ReusableMealComponent component() => ReusableMealComponent(
+      componentId: testId(60),
+      position: 0,
+      name: 'Hähnchen',
+      brand: null,
+      amountGrams: 200,
+      per100Grams: const NutritionTotals(kilocalories: 165),
+      source: null,
+    );
+
+    test('are saved with line breaks, duplicated, cleared and not copied '
+        'to the diary', () async {
+      final id = await repository.saveReusableMeal(
+        ReusableMeal(
+          name: 'Airfryer-Hähnchen',
+          description: null,
+          preparationNotes:
+              '  190 °C Heißluft\n26 Min., nach der Hälfte wenden  ',
+          standardPortion: 1,
+          components: [component()],
+        ),
+      );
+      var meal = (await repository.read('2026-10-12')).meals.single.value;
+      expect(
+        meal.preparationNotes,
+        '190 °C Heißluft\n26 Min., nach der Hälfte wenden',
+      );
+      final outbox = await repository.store.readOutbox(
+        aggregateType: 'reusable-meal',
+      );
+      expect(
+        outbox.single.body,
+        containsPair('preparationNotes', meal.preparationNotes),
+      );
+
+      final copyId = await repository.duplicateReusableMeal(id, name: 'Kopie');
+      final copy = ReusableMeal.fromJson(
+        (await repository.read('2026-10-12')).meals
+            .firstWhere((entry) => entry.id == copyId)
+            .value
+            .toJson(),
+      );
+      expect(copy.preparationNotes, meal.preparationNotes);
+
+      await repository.copyReusableMealToDay(
+        mealId: id,
+        localDate: '2026-10-12',
+        meal: NutritionMeal.dinner,
+      );
+      final entry = (await repository.read('2026-10-12')).day.entries.single;
+      expect(entry.toJson().toString(), isNot(contains('Heißluft')));
+
+      await repository.saveReusableMeal(
+        ReusableMeal(
+          name: 'Airfryer-Hähnchen',
+          description: null,
+          preparationNotes: '   ',
+          standardPortion: 1,
+          components: [component()],
+        ),
+        id: id,
+      );
+      meal = (await repository.read('2026-10-12')).meals
+          .firstWhere((entry) => entry.id == id)
+          .value;
+      expect(meal.preparationNotes, isNull);
+    });
+
+    test('are empty when a meal is created from a day', () async {
+      await repository.saveEntry(
+        '2026-10-12',
+        NutritionEntry(
+          entryId: testId(50),
+          meal: NutritionMeal.lunch,
+          position: 0,
+          productName: 'Reis',
+          brand: null,
+          amountGrams: 100,
+          per100Grams: const NutritionTotals(kilocalories: 130),
+          source: null,
+        ),
+      );
+      await repository.createReusableMealFromDay(
+        localDate: '2026-10-12',
+        meal: NutritionMeal.lunch,
+        name: 'Reis',
+      );
+      expect(
+        (await repository.read('2026-10-12'))
+            .meals
+            .single
+            .value
+            .preparationNotes,
+        isNull,
+      );
+    });
+
+    test('accept 4000 characters and reject 4001 with a field error', () {
+      ReusableMeal withNotes(int length) => ReusableMeal(
+        name: 'Gericht',
+        description: null,
+        preparationNotes: 'a' * length,
+        standardPortion: 1,
+        components: [component()],
+      );
+      expect(withNotes(4000).preparationNotes, hasLength(4000));
+      expect(
+        () => withNotes(4001),
+        throwsA(
+          isA<NutritionValidationException>().having(
+            (error) => error.fields,
+            'errors',
+            containsPair(
+              'preparationNotes',
+              'Zubereitung: maximal 4.000 Zeichen.',
+            ),
+          ),
+        ),
+      );
+    });
+  });
+
   test('archived reusable meal is read-only and cannot be copied', () async {
     final id = await repository.saveReusableMeal(
       ReusableMeal(

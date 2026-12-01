@@ -35,6 +35,36 @@ public sealed class SmartNutritionDomainTests
     }
 
     [TestMethod]
+    public void ReusableMealDraftNormalizesPreparationNotesAndKeepsLineBreaks()
+    {
+        ReusableMealComponentDraft component = ReusableMealComponentDraft.Create(
+            Guid.NewGuid(), 0, "Reis", 100m, new NutritionPer100Grams(130m, 2m, 28m, 0m));
+
+        Assert.AreEqual(
+            "190 °C\n26 Min.",
+            ReusableMealDraft.Create("Bowl", null, 1m, [component], "  190 °C\n26 Min.  ").PreparationNotes);
+        Assert.IsNull(ReusableMealDraft.Create("Bowl", null, 1m, [component], " \n\t ").PreparationNotes);
+        Assert.IsNull(ReusableMealDraft.Create("Bowl", null, 1m, [component]).PreparationNotes);
+    }
+
+    [TestMethod]
+    public void ReusableMealDraftAcceptsPreparationNotesUpToTheLimitAndRejectsMore()
+    {
+        ReusableMealComponentDraft component = ReusableMealComponentDraft.Create(
+            Guid.NewGuid(), 0, "Reis", 100m, new NutritionPer100Grams(130m, 2m, 28m, 0m));
+        int limit = NutritionLimits.MaxReusableMealPreparationNotesLength;
+
+        Assert.AreEqual(4000, limit);
+        Assert.AreEqual(limit, ReusableMealDraft.Create("Bowl", null, 1m, [component], new string('x', limit)).PreparationNotes!.Length);
+        // Surrounding whitespace does not count towards the limit.
+        Assert.AreEqual(limit, ReusableMealDraft.Create("Bowl", null, 1m, [component], " " + new string('x', limit) + " ").PreparationNotes!.Length);
+
+        NutritionValidationException invalid = Assert.Throws<NutritionValidationException>(() =>
+            ReusableMealDraft.Create("Bowl", null, 1m, [component], new string('x', limit + 1)));
+        Assert.IsTrue(invalid.Errors.ContainsKey("PreparationNotes"));
+    }
+
+    [TestMethod]
     public void ReusableMealDraftRejectsDuplicatePositionsAndEmptyComponents()
     {
         ReusableMealComponentDraft component = ReusableMealComponentDraft.Create(

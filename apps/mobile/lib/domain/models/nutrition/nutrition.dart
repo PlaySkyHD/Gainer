@@ -487,16 +487,25 @@ class ReusableMeal {
     this.status = 'Active',
     this.createdAtUtc,
     this.updatedAtUtc,
+    String? preparationNotes,
   }) : name = name.trim(),
        description = description?.trim().isEmpty == true
            ? null
            : description?.trim(),
+       preparationNotes = preparationNotes?.trim().isEmpty == true
+           ? null
+           : preparationNotes?.trim(),
        components = List.unmodifiable(
          [...components]..sort((a, b) => a.position.compareTo(b.position)),
        ) {
     if (this.name.isEmpty || this.name.length > 120) {
       throw const NutritionValidationException({
         'name': 'Name erforderlich (maximal 120 Zeichen).',
+      });
+    }
+    if ((this.preparationNotes?.length ?? 0) > maxPreparationNotesLength) {
+      throw const NutritionValidationException({
+        'preparationNotes': 'Zubereitung: maximal 4.000 Zeichen.',
       });
     }
     if (!standardPortion.isFinite ||
@@ -526,8 +535,14 @@ class ReusableMeal {
     }
   }
 
+  /// Längste Zubereitung eines Gerichts (Zeichen); der Server prüft dasselbe.
+  static const maxPreparationNotesLength = 4000;
+
   final String name;
   final String? description;
+
+  /// Mehrzeilige Zubereitung; `null`, wenn leer. Wird nicht in Einträge kopiert.
+  final String? preparationNotes;
   final double standardPortion;
   final List<ReusableMealComponent> components;
   final String status;
@@ -537,6 +552,7 @@ class ReusableMeal {
   factory ReusableMeal.fromJson(Map<String, dynamic> json) => ReusableMeal(
     name: _requiredString(json, 'name'),
     description: json['description'] as String?,
+    preparationNotes: json['preparationNotes'] as String?,
     standardPortion: _number(json, 'standardPortion'),
     components: _objectList(
       json['components'],
@@ -550,6 +566,7 @@ class ReusableMeal {
   Map<String, Object?> toJson() => {
     'name': name,
     'description': description,
+    'preparationNotes': preparationNotes,
     'standardPortion': standardPortion,
     'status': status,
     'components': [for (final item in components) item.toJson()],
@@ -560,6 +577,7 @@ class ReusableMeal {
   ReusableMeal archived() => ReusableMeal(
     name: name,
     description: description,
+    preparationNotes: preparationNotes,
     standardPortion: standardPortion,
     components: components,
     status: 'Archived',

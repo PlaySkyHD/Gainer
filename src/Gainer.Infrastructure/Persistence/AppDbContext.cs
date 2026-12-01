@@ -854,6 +854,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             meal.HasAlternateKey(item => new { item.UserId, item.Id });
             meal.Property(item => item.Name).HasMaxLength(NutritionLimits.MaxReusableMealNameLength).IsRequired();
             meal.Property(item => item.Description).HasMaxLength(NutritionLimits.MaxReusableMealDescriptionLength);
+            meal.Property(item => item.PreparationNotes).HasMaxLength(NutritionLimits.MaxReusableMealPreparationNotesLength);
             meal.Property(item => item.StandardPortion).HasPrecision(8, 2);
             meal.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
             meal.Property(item => item.Version).IsConcurrencyToken();

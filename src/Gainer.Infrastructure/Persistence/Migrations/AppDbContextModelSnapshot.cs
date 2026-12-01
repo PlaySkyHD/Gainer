@@ -879,6 +879,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("PreparationNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<decimal>("StandardPortion")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
