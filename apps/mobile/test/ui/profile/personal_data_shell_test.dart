@@ -114,7 +114,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Fehlt'), findsNothing);
-    await tester.pageBack();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
     await settle(tester);
 
     expect(find.text('Angaben fehlen'), findsNothing);
@@ -144,7 +144,7 @@ void main() {
     await settle(tester);
     await tester.tap(unit);
     await settle(tester);
-    await tester.pageBack();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
     await settle(tester);
     await openTab(tester, 'Check-in');
 

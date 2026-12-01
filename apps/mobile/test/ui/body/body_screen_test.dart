@@ -15,6 +15,7 @@ import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
@@ -229,8 +230,8 @@ void main() {
       await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Gewicht reduzieren'), findsOneWidget);
-      expect(find.text('82 kg  →  76 kg'), findsOneWidget);
+      expect(find.text('Abnehmen'), findsOneWidget);
+      expect(find.text('82 → 76 kg'), findsOneWidget);
       expect(find.byKey(const ValueKey('body-save-goal')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
       await tester.pumpAndSettle();
@@ -240,10 +241,8 @@ void main() {
       // Feldfehler stehen nur an der Zeile, nicht als roher Text auf dem Screen.
       expect(model.errorMessage, isNull);
       expect(model.fieldErrors, contains('weightKg'));
-      expect(
-        find.textContaining('Das Gewicht muss positiv sein'),
-        findsOneWidget,
-      );
+      // Ein leeres Gewicht erklärt die Zeile erst nach dem Sichern.
+      expect(find.text('Gewicht ist erforderlich.'), findsOneWidget);
       expect(
         find.textContaining('BodyTrackingValidationException'),
         findsNothing,
@@ -291,24 +290,8 @@ void main() {
       final priorDate = today.subtract(const Duration(days: 1));
       String dateOnly(DateTime date) =>
           '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      String prettyDate(DateTime date) {
-        const months = [
-          'Jan',
-          'Feb',
-          'Mär',
-          'Apr',
-          'Mai',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Okt',
-          'Nov',
-          'Dez',
-        ];
-        return '${date.day}. ${months[date.month - 1]} ${date.year}';
-      }
-
+      String prettyDate(DateTime date) =>
+          formatGermanRelativeDate(date, today: _fixedNow);
       await repository.saveCheckIn(
         DailyCheckInInput(
           localDate: dateOnly(priorDate),
@@ -336,14 +319,15 @@ void main() {
         of: dateRow,
         matching: find.text(prettyDate(priorDate)),
       );
-      await tester.tap(dateRow);
+      final calendar = find.byType(GainerCalendar);
+      await tester.tap(_rowHeader('body-checkin-date'));
       await tester.pumpAndSettle();
-      final picker = find.byType(CupertinoDatePicker);
-      tester.widget<CupertinoDatePicker>(picker).onDateTimeChanged(priorDate);
-      await tester.tap(find.text('Fertig'));
+      tester.widget<GainerCalendar>(calendar).onChanged(priorDate);
       await tester.pumpAndSettle();
       expect(dateRowValue, findsOneWidget);
-      expect(find.byType(CupertinoTextField), findsNWidgets(3));
+      // Ein gewählter Tag klappt den Kalender wieder zu.
+      expect(calendar, findsNothing);
+      expect(find.byType(CupertinoTextField), findsOneWidget);
       expect(
         tester
             .widget<CupertinoTextField>(
@@ -354,11 +338,10 @@ void main() {
         '77,2',
       );
 
-      await tester.tap(dateRow);
+      await tester.tap(_rowHeader('body-checkin-date'));
       await tester.pumpAndSettle();
       final emptyDate = priorDate.subtract(const Duration(days: 1));
-      tester.widget<CupertinoDatePicker>(picker).onDateTimeChanged(emptyDate);
-      await tester.tap(find.text('Fertig'));
+      tester.widget<GainerCalendar>(calendar).onChanged(emptyDate);
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -377,10 +360,13 @@ void main() {
         isEmpty,
       );
 
-      await tester.tap(dateRow);
+      // Auf- und wieder zuklappen, ohne einen Tag zu wählen, behält ihn.
+      await tester.tap(_rowHeader('body-checkin-date'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
+      expect(calendar, findsOneWidget);
+      await tester.tap(_rowHeader('body-checkin-date'));
       await tester.pumpAndSettle();
+      expect(calendar, findsNothing);
       expect(
         find.descendant(
           of: dateRow,
@@ -549,11 +535,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Heute-Zeile und Verlaufszeile zeigen dasselbe Gewicht.
+    // Gewichtskarte oben und Verlaufszeile zeigen dasselbe Gewicht.
     expect(find.text('77,2 kg'), findsNWidgets(2));
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
-    expect(find.text(_prettyDay(today)), findsOneWidget);
+    expect(find.text(_prettyDay(today, today: _fixedNow)), findsOneWidget);
     expect(find.text('Verlauf'), findsOneWidget);
   });
 
@@ -579,16 +565,28 @@ void main() {
       find.byKey(const ValueKey('body-target-weight')),
       '76',
     );
-    expect(find.text('Kein Datum'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('body-target-date')));
+    expect(find.text('Optional'), findsOneWidget);
+    // Das erste Antippen übernimmt „In 12 Wochen“, ohne zweites Sheet.
+    await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
-    final target = DateTime.now().add(const Duration(days: 60));
-    tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(target);
-    await tester.tap(find.text('Fertig'));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    expect(
+      find.text(_prettyDay(today.add(const Duration(days: 84)))),
+      findsOneWidget,
+    );
+    expect(find.text('12 Wochen'), findsOneWidget);
+    expect(find.byType(GainerSheetFrame), findsOneWidget);
+    // Das zweite klappt den Kalender mit Schnellwahl auf.
+    await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('gainer-date-shortcut-In 8 Wochen')),
+    );
+    await tester.pumpAndSettle();
+    final target = today.add(const Duration(days: 56));
     expect(find.text(_prettyDay(target)), findsOneWidget);
+    expect(find.text('8 Wochen'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('body-save-goal')));
     await tester.pumpAndSettle();
@@ -667,13 +665,9 @@ void main() {
       find.byKey(const ValueKey('body-target-weight')),
       '76',
     );
-    final target = DateTime.now().add(const Duration(days: 60));
-    await tester.tap(find.byKey(const ValueKey('body-target-date')));
-    await tester.pumpAndSettle();
-    tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(target);
-    await tester.tap(find.text('Fertig'));
+    final now = DateTime.now();
+    final target = DateTime(now.year, now.month, now.day + 84);
+    await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
     expect(find.text(_prettyDay(target)), findsOneWidget);
 
@@ -683,7 +677,7 @@ void main() {
     expect(tester.widget<GainerListRow>(remove).isDestructive, isTrue);
     await tester.tap(remove);
     await tester.pumpAndSettle();
-    expect(find.text('Kein Datum'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
     expect(remove, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('body-save-goal')));
@@ -754,7 +748,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text('18. Okt 2026'),
+        matching: find.text(formatGermanRelativeDate(DateTime(2026, 10, 18))),
       ),
       findsOneWidget,
     );
@@ -777,7 +771,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text('17. Okt 2026'),
+        matching: find.text(formatGermanRelativeDate(DateTime(2026, 10, 17))),
       ),
       findsOneWidget,
     );
@@ -1140,23 +1134,20 @@ Future<void> _saveCalculatedTarget(
 String _localDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-String _prettyDay(DateTime date) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mär',
-    'Apr',
-    'Mai',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Dez',
-  ];
-  return '${date.day}. ${months[date.month - 1]} ${date.year}';
-}
+/// Datum wie in Verlauf und Sheets: „14. Okt.“, Jahr nur außerhalb des
+/// laufenden Jahres.
+String _prettyDay(DateTime date, {DateTime? today}) =>
+    formatGermanMediumDate(date, today: today);
+
+/// Kopfzeile einer Datumszeile; ihre Mitte liegt bei offener Auswahl im
+/// Kalender.
+Finder _rowHeader(String key) => find
+    .descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(GainerListRow),
+      matchRoot: true,
+    )
+    .first;
 
 class _PendingBodyRepository extends BodyRepository {
   _PendingBodyRepository({required super.store, required this.pendingRead});

@@ -72,10 +72,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       GainerGroupedSection(
         header: 'Automatisch übernehmen',
         footer:
-            'Schritte, aktive Energie und Workouts deiner Uhr kommen beim '
-            'Öffnen der App aus Apple Health. Cardio-Einheiten erscheinen im '
-            'Cardio-Tagebuch, einmal je Workout, auch wenn Strava sie hat. '
-            'Aktive Energie fließt nicht ins Kalorienziel.',
+            'Schritte, aktive Energie und Workouts beim Öffnen der App. '
+            'Aktive Energie zählt nicht zum Kalorienziel.',
         children: [
           GainerListRow(
             key: const ValueKey('health-activity-import'),
@@ -157,7 +155,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       ? [
           const SizedBox(height: GainerSpacing.m),
           GainerPillButton(
-            label: 'Health-Proben laden',
+            key: const ValueKey('health-load'),
+            label: 'Gewichte laden',
             expand: true,
             onPressed: vm.isLoading ? null : () => _prepare(vm),
           ),
@@ -186,7 +185,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         if (review != null) ...[
           GainerToolbarButton(
             icon: CupertinoIcons.arrow_clockwise,
-            semanticLabel: 'Health-Proben neu laden',
+            semanticLabel: 'Gewichte neu laden',
             onPressed: vm.isLoading ? null : () => _prepare(vm),
           ),
           GainerToolbarButton(
@@ -199,13 +198,13 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
 
   Widget _rangeSection(HealthReviewViewModel vm) => GainerGroupedSection(
     header: 'Gewicht übernehmen',
-    footer: 'Health-Daten werden nur nach deiner Aktion geprüft. Leere Ergebnisse sagen nicht aus, ob der Zugriff verweigert wurde.',
+    footer: 'Gainer liest Apple Health erst, wenn du die Gewichte lädst.',
     children: [
       GainerDateRow(
         key: const ValueKey('health-from'),
         title: 'Von',
         value: _from,
-        format: _displayDate,
+        format: (date) => formatGermanRelativeDate(date, today: _now()),
         maximum: _to,
         onChanged: vm.isLoading
             ? null
@@ -215,7 +214,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         key: const ValueKey('health-to'),
         title: 'Bis',
         value: _to,
-        format: _displayDate,
+        format: (date) => formatGermanRelativeDate(date, today: _now()),
         minimum: _from,
         maximum: _now(),
         onChanged: vm.isLoading
@@ -233,13 +232,15 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
       header: 'Gefundene Werte',
-      footer: 'Prüfe Gewicht, Messzeit und Quelle. Erst bestätigte Einträge werden an den Gainer-Sync vorgemerkt.',
+      footer:
+          'Prüfe Gewicht, Messzeit und Quelle. Erst bestätigte Werte werden '
+          'synchronisiert.',
       children: [
         if (review.samples.isEmpty)
           _dataRow(
             context,
             'Keine Werte im Zeitraum gefunden.',
-            'Das bedeutet nicht automatisch, dass der Zugriff verweigert wurde.',
+            'Das heißt nicht, dass der Zugriff verweigert wurde.',
           ),
         for (final sample in review.samples)
           GainerListRow(
@@ -302,15 +303,13 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   ) => [
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      header: 'Abgeschlossene Workouts exportieren',
-      footer: 'Nur serverbestätigte eigene Workouts werden angeboten. Es werden keine geschätzten Kalorien oder Pulswerte ergänzt.',
+      header: 'Workouts nach Apple Health',
+      footer:
+          'Nur synchronisierte, abgeschlossene Workouts, ohne geschätzte '
+          'Kalorien oder Pulswerte.',
       children: [
         if (vm.completedWorkouts.isEmpty)
-          _dataRow(
-            context,
-            'Keine serverbestätigten abgeschlossenen Workouts verfügbar.',
-            '',
-          ),
+          _dataRow(context, 'Noch keine abgeschlossenen Workouts', ''),
         for (final workout in vm.completedWorkouts)
           Semantics(
             hint: 'Workout nach Apple Health exportieren',
@@ -447,10 +446,6 @@ Widget _dataRow(BuildContext context, String title, String detail) {
 
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
-String _displayDate(DateTime value) {
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${two(value.day)}.${two(value.month)}.${value.year}';
-}
 
 String _localTime(DateTime value) => formatGermanDateTime(value);
 

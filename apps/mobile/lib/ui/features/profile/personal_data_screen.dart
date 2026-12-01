@@ -142,13 +142,13 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       GainerGroupedSection(
         header: 'Basisdaten',
         footer:
-            'Für den Kalorienrechner. Die Formeln unterscheiden nur diese '
-            'beiden.',
+            'Für den Kalorienrechner; seine Formeln kennen nur diese zwei '
+            'Geschlechter.',
         children: [
           GainerListRow(
             key: const ValueKey('personal-data-birth-date'),
             title: 'Geburtsdatum',
-            subtitle: model.legacyAgeHint,
+            subtitle: model.legacyAgeHint ?? model.ageLabel,
             value: model.birthDateLabel,
             trailing: model.isMissing(UserProfileField.birthDate)
                 ? const _MissingLabel()
@@ -190,14 +190,14 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
             subtitle: model.maxHeartRateEstimate,
             value:
                 model.maxHeartRateLabel ??
-                (model.maxHeartRateEstimate == null ? 'optional' : null),
+                (model.maxHeartRateEstimate == null ? 'Optional' : null),
             showChevron: true,
             onTap: () => _editNumber(PersonalDataNumberField.maxHeartRate),
           ),
           GainerListRow(
             key: const ValueKey('personal-data-resting-heart-rate'),
             title: 'Ruhepuls',
-            value: model.restingHeartRateLabel ?? 'optional',
+            value: model.restingHeartRateLabel ?? 'Optional',
             showChevron: true,
             onTap: () => _editNumber(PersonalDataNumberField.restingHeartRate),
           ),
@@ -206,6 +206,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         header: 'Einheiten',
+        footer: 'Gilt für alle Gewichte in der App.',
         children: [
           _SegmentRow<WeightUnit>(
             key: const ValueKey('personal-data-weight-unit'),
@@ -448,7 +449,7 @@ class _PersonalDataNumberSheetState extends State<PersonalDataNumberSheet> {
                       unit: field.unit,
                       controller: _controller,
                       fieldKey: const ValueKey('personal-data-number-field'),
-                      placeholder: 'optional',
+                      placeholder: 'Optional',
                       keyboardType: TextInputType.numberWithOptions(
                         decimal: field.decimals > 0,
                       ),

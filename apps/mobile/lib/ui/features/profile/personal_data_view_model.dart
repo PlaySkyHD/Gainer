@@ -8,6 +8,7 @@ import '../../../data/repositories/profile/profile_repository.dart'
 import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
+import '../../core/german_date_time.dart';
 
 /// Kurzname eines Pflichtfelds, z. B. für „Persönliche Daten fehlen: Größe“.
 String personalDataFieldLabel(UserProfileField field) => switch (field) {
@@ -24,11 +25,12 @@ String personalDataMissingText(List<UserProfileField> missing) =>
     'Persönliche Daten fehlen: '
     '${missing.map(personalDataFieldLabel).join(', ')}';
 
-/// `YYYY-MM-DD` → „14.03.1998“.
-String formatBirthDate(String isoDate) {
-  final parts = isoDate.split('-');
-  return '${parts[2]}.${parts[1]}.${parts[0]}';
-}
+/// `YYYY-MM-DD` → „14. März 1998“, immer mit Jahr.
+String formatBirthDate(String isoDate) => switch (DateTime.tryParse(isoDate)) {
+  // Ein Bezugsjahr weit vor jedem Geburtsdatum erzwingt die Jahreszahl.
+  final date? => formatGermanMediumDate(date, today: DateTime(1)),
+  null => isoDate,
+};
 
 /// Stand und Änderungen der Seite „Persönliche Daten“. Jede Änderung wird
 /// sofort über das Profil gespeichert, offline lokal; der Sync übernimmt den
@@ -54,14 +56,18 @@ class PersonalDataViewModel extends ChangeNotifier {
   bool isMissing(UserProfileField field) =>
       state.missingRequired.contains(field);
 
-  /// „14.03.1998 · 28 Jahre“; `null` ohne Geburtsdatum.
-  String? get birthDateLabel {
-    final birth = profile.birthDate;
-    if (birth == null) return null;
+  /// „14. März 1998“; `null` ohne Geburtsdatum.
+  String? get birthDateLabel => switch (profile.birthDate) {
+    final birth? => formatBirthDate(birth),
+    null => null,
+  };
+
+  /// „28 Jahre“ unter dem Geburtsdatum; `null` ohne Geburtsdatum.
+  String? get ageLabel {
+    if (profile.birthDate == null) return null;
     final age = profile.ageOn(today);
-    if (age == null) return formatBirthDate(birth);
-    final unit = age == 1 ? 'Jahr' : 'Jahre';
-    return '${formatBirthDate(birth)} · $age $unit';
+    if (age == null) return null;
+    return age == 1 ? '1 Jahr' : '$age Jahre';
   }
 
   /// „In Cardio war Alter 34 hinterlegt“, solange das Geburtsdatum fehlt.
