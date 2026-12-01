@@ -26,6 +26,8 @@ final class GainerColors {
     required this.disabledText,
     required this.destructiveFill,
     required this.onDestructiveFill,
+    required this.warningFill,
+    required this.onWarningFill,
   });
 
   final Color background;
@@ -75,6 +77,11 @@ final class GainerColors {
   final Color destructiveFill;
   final Color onDestructiveFill;
 
+  /// Orange Fläche mit Symbol, etwa „Anhalten“ im Pausentimer wie in der
+  /// iOS-Uhr; [onWarningFill] erreicht darauf mindestens 4,5:1.
+  final Color warningFill;
+  final Color onWarningFill;
+
   static const dark = GainerColors(
     background: Color(0xFF000000),
     surface: Color(0xFF1C1C1E),
@@ -98,6 +105,8 @@ final class GainerColors {
     disabledText: Color(0xFF636366),
     destructiveFill: Color(0xFFC4302B),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFFFFA400),
+    onWarningFill: Color(0xFF2A1600),
   );
 
   /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
@@ -125,6 +134,8 @@ final class GainerColors {
     disabledText: Color(0xFF6E6E73),
     destructiveFill: Color(0xFFC4302B),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFFFFA400),
+    onWarningFill: Color(0xFF2A1600),
   );
 
   static const light = GainerColors(
@@ -150,6 +161,8 @@ final class GainerColors {
     disabledText: Color(0xFFAEAEB2),
     destructiveFill: Color(0xFFCF1754),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFFF5891F),
+    onWarningFill: Color(0xFF2A1600),
   );
 
   /// „Kontrast erhöhen“ (iOS-Bedienungshilfen): Fließtext mindestens 7:1,
@@ -177,6 +190,8 @@ final class GainerColors {
     disabledText: Color(0xFF8E8E93),
     destructiveFill: Color(0xFF9A113E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFF704300),
+    onWarningFill: Color(0xFFFFFFFF),
   );
 
   static const darkHighContrast = GainerColors(
@@ -202,6 +217,8 @@ final class GainerColors {
     disabledText: Color(0xFF8E8E93),
     destructiveFill: Color(0xFFB3261E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFFFFB340),
+    onWarningFill: Color(0xFF2A1600),
   );
 
   static const darkElevatedHighContrast = GainerColors(
@@ -227,6 +244,8 @@ final class GainerColors {
     disabledText: Color(0xFF8E8E93),
     destructiveFill: Color(0xFFB3261E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    warningFill: Color(0xFFFFB340),
+    onWarningFill: Color(0xFF2A1600),
   );
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.

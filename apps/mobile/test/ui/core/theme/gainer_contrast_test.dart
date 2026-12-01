@@ -82,8 +82,11 @@ void main() {
           contrast(c.onDestructiveFill, c.destructiveFill),
           greaterThanOrEqualTo(4.5),
         );
-        // Anhalten-Knopf des Pausentimers: Symbol auf Warnfläche.
-        expect(contrast(c.onAccent, c.warning), greaterThanOrEqualTo(3));
+        // Anhalten-Knopf des Pausentimers: Symbol auf oranger Fläche.
+        expect(
+          contrast(c.onWarningFill, c.warningFill),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('Warnung und Rot sind auch farblich klar getrennt', () {
