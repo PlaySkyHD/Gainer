@@ -303,7 +303,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   Widget build(BuildContext context) {
     final session = _session;
     return GainerScaffold(
-      title: 'Rad-Ergometer',
+      title: session?.activityType.label ?? 'Cardio',
       trailing: [
         if (session != null)
           GainerToolbarButton(
@@ -348,13 +348,27 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${formatWeekdayShort(local)}, ${formatShortDate(local)} · '
-              '${formatClockTime(local)} Uhr'
-              '${session.templateName == null ? '' : ' · ${session.templateName}'}',
-              style: GainerTypography.label.copyWith(
-                color: colors.secondaryText,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  cardioActivityIcon(session.activityType),
+                  key: const ValueKey('cardio-detail-activity-icon'),
+                  size: 16,
+                  color: colors.secondaryText,
+                ),
+                const SizedBox(width: GainerSpacing.xxs),
+                Expanded(
+                  child: Text(
+                    '${formatWeekdayShort(local)}, ${formatShortDate(local)} · '
+                    '${formatClockTime(local)} Uhr'
+                    '${session.templateName == null ? '' : ' · ${session.templateName}'}',
+                    style: GainerTypography.label.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: GainerSpacing.s),
             if (hasSignal)
@@ -404,7 +418,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       ],
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
-        header: 'Ergometer',
+        header: 'Werte',
         children: [
           GainerListRow(
             key: const ValueKey('cardio-edit-ergometer'),
@@ -413,12 +427,15 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
             showChevron: true,
             onTap: _editErgometer,
           ),
-          GainerListRow(
-            title: 'Ø-Leistung',
-            value: _valueOrDash(session.averagePowerWatts, 'W'),
-            showChevron: true,
-            onTap: _editErgometer,
-          ),
+          // Leistung nur bei Geräten, die sie anzeigen; der Server lehnt sie
+          // sonst ab.
+          if (session.activityType.hasPower)
+            GainerListRow(
+              title: 'Ø-Leistung',
+              value: _valueOrDash(session.averagePowerWatts, 'W'),
+              showChevron: true,
+              onTap: _editErgometer,
+            ),
           GainerListRow(
             title: 'Energie',
             value: _valueOrDash(session.energyKcal, 'kcal'),
@@ -597,7 +614,8 @@ class _Ergometer {
   final double? energyKcal;
 }
 
-/// Sheet für Distanz, Ø-Leistung und Energie. Leere Felder löschen den Wert.
+/// Sheet für Distanz, Ø-Leistung (nur bei Arten mit Leistung) und Energie.
+/// Leere Felder löschen den Wert.
 class _ErgometerSheet extends StatefulWidget {
   const _ErgometerSheet({required this.session});
 
@@ -649,7 +667,8 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
 
   void _submit() {
     final distance = _parse(_distance.text, maxDistanceKm);
-    final power = _parse(_power.text, maxPowerWatts);
+    final hasPower = widget.session.activityType.hasPower;
+    final power = hasPower ? _parse(_power.text, maxPowerWatts) : (true, null);
     final energy = _parse(_energy.text, maxEnergyKcal);
     setState(() {
       _errors.clear();
@@ -671,13 +690,14 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
     const decimal = TextInputType.numberWithOptions(decimal: true);
+    final type = widget.session.activityType;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const GainerSheetHeader(title: 'Ergometer-Werte'),
+          const GainerSheetHeader(title: 'Werte'),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(GainerSpacing.m),
@@ -685,7 +705,9 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   GainerGroupedSection(
-                    footer: 'Trage die Werte vom Display des Ergometers ein.',
+                    footer: type.isIndoor
+                        ? 'Trage die Werte vom Display des Geräts ein.'
+                        : 'Trage die Werte von deiner Uhr oder App ein.',
                     children: [
                       GainerTextFieldRow(
                         label: 'Distanz',
@@ -695,14 +717,15 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
                         keyboardType: decimal,
                         errorText: _errors['distance'],
                       ),
-                      GainerTextFieldRow(
-                        label: 'Ø-Leistung',
-                        unit: 'W',
-                        controller: _power,
-                        fieldKey: const ValueKey('cardio-field-power'),
-                        keyboardType: decimal,
-                        errorText: _errors['power'],
-                      ),
+                      if (type.hasPower)
+                        GainerTextFieldRow(
+                          label: 'Ø-Leistung',
+                          unit: 'W',
+                          controller: _power,
+                          fieldKey: const ValueKey('cardio-field-power'),
+                          keyboardType: decimal,
+                          errorText: _errors['power'],
+                        ),
                       GainerTextFieldRow(
                         label: 'Energie',
                         unit: 'kcal',

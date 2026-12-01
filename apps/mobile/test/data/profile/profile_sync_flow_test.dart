@@ -278,7 +278,7 @@ void main() {
 
       expect(report.pushed, 1);
       final sent = mutations.single;
-      expect(sent['protocolVersion'], 8);
+      expect(sent['protocolVersion'], greaterThanOrEqualTo(8));
       expect(sent['operation'], 'saveUserProfile');
       expect(sent['resources'], [
         {

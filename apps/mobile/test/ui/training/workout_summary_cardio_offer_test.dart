@@ -82,7 +82,10 @@ void main() {
 
     expect(card, findsOneWidget);
     expect(find.text('Cardio anhängen'), findsOneWidget);
-    expect(find.text('Zielbereich 120–140 bpm'), findsOneWidget);
+    expect(
+      find.text('Rad-Ergometer · Zielbereich 120–140 bpm'),
+      findsOneWidget,
+    );
     expect(find.text('Starten'), findsOneWidget);
     expect(find.text('Anpassen'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -101,7 +104,7 @@ void main() {
       tester
           .widget<Text>(find.byKey(const ValueKey('cardio-offer-target')))
           .data,
-      'Zone 2 – 30 min',
+      'Rad-Ergometer · Zone 2 – 30 min',
     );
     expect(pill(tester, 'cardio-offer-start').onPressed, isNotNull);
   });
@@ -141,13 +144,17 @@ void main() {
         maxHeartRate: 190,
         lastTemplateId: CardioTemplate.zone2Id,
         warmupSeconds: 60,
+        lastActivityType: CardioActivityType.rowing,
       ),
     );
+    expect(find.text('Rudergerät · Zone 2 – 30 min'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('cardio-offer-start')));
     await pumpUi(tester);
 
     final draft = cardio.controller.active!;
+    expect(draft.activityType, CardioActivityType.rowing);
+    expect(cardio.platform.started.single.title, 'Rudergerät');
     expect(draft.templateName, 'Zone 2 – 30 min');
     expect(draft.warmupSeconds, 60);
     expect(cardio.platform.started.single.phases, hasLength(1));

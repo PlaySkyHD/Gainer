@@ -448,23 +448,56 @@ final class NativeHealthKit {
     }
   }
 
-  /// Eigener Dialog für Cardio: Workout, Puls, Distanz (Rad) und aktive Energie schreiben.
+  /// Eigener Dialog für Cardio: Workout (alle Sportarten), Puls, Distanz (Rad, Gehen/Laufen) und
+  /// aktive Energie schreiben.
   func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
     guard isAvailable(),
       let heartRate = HKObjectType.quantityType(forIdentifier: .heartRate),
-      let distance = HKObjectType.quantityType(forIdentifier: .distanceCycling),
+      let cycling = HKObjectType.quantityType(forIdentifier: .distanceCycling),
+      let walkingRunning = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
       let energy = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)
     else { throw NativeHealthKitError.unavailable }
-    let share: Set<HKSampleType> = [HKObjectType.workoutType(), heartRate, distance, energy]
+    let share: Set<HKSampleType> = [HKObjectType.workoutType(), heartRate, cycling, walkingRunning, energy]
     try await store.requestAuthorization(toShare: share, read: [])
     return .requestCompleted
   }
 
-  /// Schreibt eine Rad-Ergometer-Einheit als Indoor-Radtraining mit Pulsproben. Distanz und
-  /// Energie fließen nur ein, wenn sie eingetragen sind. Fehlt die Erlaubnis für einen
-  /// einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis gibt es einen Fehler.
+  /// Workout-Art je Sportart der Cardio-Einheit (Wire-Name aus dem Sync-Vertrag). `distance` ist der
+  /// Probentyp für die Distanz; nil, wo iOS 17 keinen passenden Typ hat (dann trägt nur das Workout
+  /// die Gesamtdistanz).
+  struct CardioWorkoutKind: Equatable {
+    let activityType: HKWorkoutActivityType
+    let indoor: Bool
+    let distance: HKQuantityTypeIdentifier?
+  }
+
+  static func cardioWorkoutKind(for activityType: String) -> CardioWorkoutKind? {
+    switch activityType {
+    case "IndoorCycling":
+      return CardioWorkoutKind(activityType: .cycling, indoor: true, distance: .distanceCycling)
+    case "Running":
+      return CardioWorkoutKind(activityType: .running, indoor: false, distance: .distanceWalkingRunning)
+    case "Walking":
+      return CardioWorkoutKind(activityType: .walking, indoor: false, distance: .distanceWalkingRunning)
+    case "Rowing":
+      return CardioWorkoutKind(activityType: .rowing, indoor: true, distance: nil)
+    case "Elliptical":
+      return CardioWorkoutKind(activityType: .elliptical, indoor: true, distance: nil)
+    case "SkiErgometer":
+      return CardioWorkoutKind(activityType: .crossCountrySkiing, indoor: true, distance: nil)
+    case "StairStepper":
+      return CardioWorkoutKind(activityType: .stairClimbing, indoor: true, distance: nil)
+    default:
+      return nil
+    }
+  }
+
+  /// Schreibt eine Cardio-Einheit als Workout ihrer Sportart mit Pulsproben; Geräte gelten als
+  /// Indoor-Workout. Distanz und Energie fließen nur ein, wenn sie eingetragen sind. Fehlt die
+  /// Erlaubnis für einen einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis
+  /// gibt es einen Fehler.
   func exportCardioSession(_ export: NativeCardioExport) async throws -> NativeWorkoutExportResult {
-    guard isAvailable(), export.syncVersion > 0, export.activityType == "IndoorCycling",
+    guard isAvailable(), export.syncVersion > 0, let kind = Self.cardioWorkoutKind(for: export.activityType),
       (1...60).contains(export.sampleIntervalSeconds),
       export.heartRateBpm.count <= 24 * 60 * 60 / export.sampleIntervalSeconds + 1,
       Self.validWorkoutInterval(startedAt: export.startedAt, completedAt: export.completedAt, now: now()),
@@ -512,8 +545,8 @@ final class NativeHealthKit {
           ))
       }
     }
-    if let distanceKm = export.distanceKm, distanceKm > 0,
-      let distanceType = HKObjectType.quantityType(forIdentifier: .distanceCycling), canShare(distanceType)
+    if let distanceKm = export.distanceKm, distanceKm > 0, let distanceIdentifier = kind.distance,
+      let distanceType = HKObjectType.quantityType(forIdentifier: distanceIdentifier), canShare(distanceType)
     {
       samples.append(
         HKQuantitySample(
@@ -536,11 +569,13 @@ final class NativeHealthKit {
     }
 
     var metadata = Self.syncMetadata(identifier: syncIdentifier, version: export.syncVersion)
-    metadata[HKMetadataKeyIndoorWorkout] = NSNumber(value: true)
+    if kind.indoor {
+      metadata[HKMetadataKeyIndoorWorkout] = NSNumber(value: true)
+    }
     let distance = export.distanceKm.flatMap { $0 > 0 ? HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: $0) : nil }
     let energy = export.energyKcal.flatMap { $0 > 0 ? HKQuantity(unit: .kilocalorie(), doubleValue: $0) : nil }
     let workout = HKWorkout(
-      activityType: .cycling,
+      activityType: kind.activityType,
       start: export.startedAt,
       end: export.completedAt,
       duration: export.completedAt.timeIntervalSince(export.startedAt),

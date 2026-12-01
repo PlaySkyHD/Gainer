@@ -222,6 +222,17 @@ void main() {
       () => repository.updateDetails(id, notes: 'x' * 2001),
       throwsArgumentError,
     );
+
+    final runningId = repository.newSessionId();
+    await repository.saveFinished(
+      finished(runningId).copyWith(activityType: CardioActivityType.running),
+    );
+    expect(
+      () => repository.updateDetails(runningId, averagePowerWatts: 150),
+      throwsArgumentError,
+    );
+    final running = await repository.updateDetails(runningId, distanceKm: 5);
+    expect(running.distanceKm, 5);
   });
 
   test('deleting a not yet synced session drops the queued create', () async {
@@ -293,6 +304,15 @@ void main() {
       expect(clean.averagePowerWatts, 200);
       expect(clean.energyKcal, isNull);
       expect(clean.notes, hasLength(2000));
+      // Ohne Leistung (Laufen) entfällt die Ø-Leistung, Distanz bleibt.
+      final running = CardioRepository.sanitize(
+        dirty.copyWith(
+          activityType: CardioActivityType.running,
+          distanceKm: () => 5.2,
+        ),
+      );
+      expect(running.averagePowerWatts, isNull);
+      expect(running.distanceKm, 5.2);
     });
 
     test('limits RR count, duration and end after start', () {

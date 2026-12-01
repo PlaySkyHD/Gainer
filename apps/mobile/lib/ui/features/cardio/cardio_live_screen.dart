@@ -226,7 +226,11 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       builder: (context, _) {
         _closeWhenDone(context, session);
         return GainerScaffold(
-          title: 'Rad-Ergometer',
+          // Sportart der laufenden Einheit, in der Erholung die der beendeten.
+          title:
+              session.active?.activityType.label ??
+              session.recovery?.config.title ??
+              'Cardio',
           leading: GainerToolbarButton(
             icon: CupertinoIcons.chevron_down,
             semanticLabel: 'Minimieren',
@@ -537,7 +541,7 @@ class _PhaseCard extends StatelessWidget {
             ),
             const SizedBox(height: GainerSpacing.xxs),
             Text(
-              'Vorlage beendet – du kannst beenden oder weiterfahren.',
+              'Vorlage beendet – du kannst beenden oder weitermachen.',
               style: GainerTypography.label.copyWith(
                 color: colors.secondaryText,
               ),

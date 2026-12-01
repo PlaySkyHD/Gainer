@@ -457,9 +457,12 @@ public sealed partial class ConnectorFlowTests
             ["from"] = Today.AddDays(-45).ToString("yyyy-MM-dd"),
         }))
         {
-            Guid[] ids = longer.RootElement.GetProperty("sessions").EnumerateArray()
-                .Select(item => item.GetProperty("sessionId").GetGuid()).ToArray();
+            JsonElement[] sessions = longer.RootElement.GetProperty("sessions").EnumerateArray().ToArray();
+            Guid[] ids = sessions.Select(item => item.GetProperty("sessionId").GetGuid()).ToArray();
             Assert.AreSequenceEqual(new[] { own.CardioSessionId, own.OldCardioSessionId }, ids);
+            Assert.AreEqual("Rad-Ergometer", sessions[0].GetProperty("activityLabel").GetString());
+            Assert.AreEqual("Rowing", sessions[1].GetProperty("activityType").GetString());
+            Assert.AreEqual("Rudergerät", sessions[1].GetProperty("activityLabel").GetString());
         }
 
         using (JsonDocument detail = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own.CardioSessionId }))
@@ -468,6 +471,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(ExpectedHeartRate, root.GetProperty("heartRateBpm").EnumerateArray().Select(item => item.GetInt32()).ToArray());
             Assert.AreSequenceEqual(ExpectedRrIntervals, root.GetProperty("rrIntervalsMs").EnumerateArray().Select(item => item.GetInt32()).ToArray());
             Assert.AreEqual(5, root.GetProperty("sampleIntervalSeconds").GetInt32());
+            Assert.AreEqual("Rad-Ergometer", root.GetProperty("activityLabel").GetString());
             Assert.AreEqual(110, root.GetProperty("targetZone").GetProperty("lowBpm").GetInt32());
             Assert.AreEqual("Warm-up", root.GetProperty("phases")[0].GetProperty("name").GetString());
             Assert.AreEqual(150, root.GetProperty("recoveryStartBpm").GetInt32());
@@ -689,7 +693,7 @@ public sealed partial class ConnectorFlowTests
         DateTime cardioStart = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-1), Gainer.Core.Insights.LocalDays.Default).AddHours(17);
         context.CardioSessions.AddRange(
             Cardio(seed.CardioSessionId, cardioStart, $"Intervalle {label}", now),
-            Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now));
+            Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now, CardioActivityTypes.Rowing));
         context.WaterIntakeDays.AddRange(
             Water(Today, waterTodayMl, now),
             Water(Today.AddDays(-3), 2000, now));
@@ -746,29 +750,32 @@ public sealed partial class ConnectorFlowTests
             SupersetId = supersetId,
         };
 
-    private static CardioSession Cardio(Guid id, DateTime startedAtUtc, string? templateName, DateTime now) => new()
-    {
-        Id = id,
-        StartedAtUtc = startedAtUtc,
-        EndedAtUtc = startedAtUtc.AddMinutes(30),
-        TargetZoneLowBpm = 110,
-        TargetZoneHighBpm = 140,
-        SampleIntervalSeconds = 5,
-        HeartRateBpm = [0, 120, 130, 140],
-        RrIntervalsMs = [500, 510],
-        SensorName = "Gurt",
-        DistanceKm = 12.5m,
-        AveragePowerWatts = 180m,
-        EnergyKcal = 300m,
-        Notes = "Locker",
-        RecoveryStartBpm = 150,
-        RecoveryEndBpm = 120,
-        TemplateName = templateName,
-        Phases = templateName is null ? null : [new CardioPhaseValues(0, 600, "Warm-up", 100, 120)],
-        CreatedAtUtc = now,
-        UpdatedAtUtc = now,
-        Version = 1,
-    };
+    private static CardioSession Cardio(
+        Guid id, DateTime startedAtUtc, string? templateName, DateTime now,
+        string activityType = CardioActivityTypes.IndoorCycling) => new()
+        {
+            Id = id,
+            ActivityType = activityType,
+            StartedAtUtc = startedAtUtc,
+            EndedAtUtc = startedAtUtc.AddMinutes(30),
+            TargetZoneLowBpm = 110,
+            TargetZoneHighBpm = 140,
+            SampleIntervalSeconds = 5,
+            HeartRateBpm = [0, 120, 130, 140],
+            RrIntervalsMs = [500, 510],
+            SensorName = "Gurt",
+            DistanceKm = 12.5m,
+            AveragePowerWatts = 180m,
+            EnergyKcal = 300m,
+            Notes = "Locker",
+            RecoveryStartBpm = 150,
+            RecoveryEndBpm = 120,
+            TemplateName = templateName,
+            Phases = templateName is null ? null : [new CardioPhaseValues(0, 600, "Warm-up", 100, 120)],
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            Version = 1,
+        };
 
     private static WaterIntakeDay Water(DateOnly date, int amountMl, DateTime now) => new()
     {

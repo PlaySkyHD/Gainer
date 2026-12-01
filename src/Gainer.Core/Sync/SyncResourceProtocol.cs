@@ -10,7 +10,8 @@ namespace Gainer.Core.Sync;
 /// <remarks>
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
-/// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c> and <c>CurrentVersion</c>.
+/// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c> and
+/// <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -53,8 +54,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolEight = 8;
 
+    /// <summary>
+    /// Cardio sessions of every activity type (running, rowing and more). Protocol-8 apps know only indoor cycling and
+    /// fail on any other type, so cardio sessions need this version.
+    /// </summary>
+    public const int ProtocolNine = 9;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolEight;
+    public const int CurrentVersion = ProtocolNine;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -66,7 +73,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
         [nameof(ResourceKind.Workout)] = ProtocolThree,
-        [nameof(ResourceKind.CardioSession)] = ProtocolFour,
+        [nameof(ResourceKind.CardioSession)] = ProtocolNine,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolFour,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,

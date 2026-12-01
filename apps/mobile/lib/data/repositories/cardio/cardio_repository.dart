@@ -136,7 +136,8 @@ class CardioRepository {
   /// mit `validation_failed` ablehnt: Pulswerte außerhalb 25–250 werden 0, RR-
   /// Werte außerhalb 200–3000 ms entfallen (höchstens 40 000), die Pulsreihe
   /// hat höchstens `ceil(Dauer / Intervall) + 1` Werte, Ende liegt nach Start
-  /// und höchstens 24 h danach, ungültige Zonen und Ergometerwerte entfallen,
+  /// und höchstens 24 h danach, ungültige Zonen und Ergometerwerte entfallen
+  /// (Ø-Leistung auch bei Sportarten ohne Leistung),
   /// Gurtname, Vorlagenname und Notiz werden gekürzt; ungültige Phasenlisten
   /// (mehr als 30, überlappend, Dauer, Zone, über 4 h) entfallen ganz.
   static CardioSession sanitize(CardioSession session, {DateTime? now}) {
@@ -175,10 +176,9 @@ class CardioRepository {
       ].take(_maxRrValues).toList(),
       sensorName: _trimmedOrNull(session.sensorName, 100),
       distanceKm: _withinOrNull(session.distanceKm, maxDistanceKm),
-      averagePowerWatts: _withinOrNull(
-        session.averagePowerWatts,
-        maxPowerWatts,
-      ),
+      averagePowerWatts: session.activityType.hasPower
+          ? _withinOrNull(session.averagePowerWatts, maxPowerWatts)
+          : null,
       energyKcal: _withinOrNull(session.energyKcal, maxEnergyKcal),
       notes: _trimmedOrNull(session.notes, 2000),
       recoveryStartBpm: _validRecovery(session)
@@ -224,7 +224,8 @@ class CardioRepository {
   }
 
   /// Ersetzt Ergometerwerte und Notiz (Operation `update`). `null` löscht den
-  /// Wert. Leere Notizen entfallen.
+  /// Wert. Leere Notizen entfallen. Eine Ø-Leistung bei einer Sportart ohne
+  /// Leistung lehnt der Server ab, deshalb hier schon ein [ArgumentError].
   Future<CardioSession> updateDetails(
     String id, {
     double? distanceKm,
@@ -251,6 +252,13 @@ class CardioRepository {
           'Werte müssen zwischen 0 und $max liegen.',
         );
       }
+    }
+    if (averagePowerWatts != null && !current.activityType.hasPower) {
+      throw ArgumentError.value(
+        averagePowerWatts,
+        'averagePowerWatts',
+        'Diese Sportart hat keine Leistung.',
+      );
     }
     if (note != null && note.length > 2000) {
       throw ArgumentError.value(notes, 'notes', 'Höchstens 2000 Zeichen.');

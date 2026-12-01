@@ -330,6 +330,7 @@ class CardioSessionController extends ChangeNotifier {
   /// hat dann keinen festen Zielbereich. Fehlen Zonen, wirft der Aufruf
   /// [CardioTemplateResolutionException], ohne etwas zu starten.
   Future<CardioDraft> start({
+    CardioActivityType activityType = CardioActivityType.indoorCycling,
     CardioTemplate? template,
     CardioTargetZone? zone,
     int warmupSeconds = 180,
@@ -340,6 +341,7 @@ class CardioSessionController extends ChangeNotifier {
     // Ein zweiter Start, solange der erste noch speichert (Doppeltipp),
     // bekommt dieselbe Einheit statt einen zweiten Entwurf.
     return _starting ??= _startNow(
+      activityType: activityType,
       template: template,
       zone: zone,
       warmupSeconds: warmupSeconds,
@@ -350,6 +352,7 @@ class CardioSessionController extends ChangeNotifier {
   Future<CardioDraft>? _starting;
 
   Future<CardioDraft> _startNow({
+    required CardioActivityType activityType,
     CardioTemplate? template,
     CardioTargetZone? zone,
     required int warmupSeconds,
@@ -364,6 +367,7 @@ class CardioSessionController extends ChangeNotifier {
     if (_recovery != null) await skipRecovery();
     final draft = CardioDraft(
       sessionId: repository.newSessionId(),
+      activityType: activityType,
       startedAtUtc: _roundToSecond(_clock()),
       targetZone: template == null ? zone : null,
       templateName: template?.name.trim(),
@@ -393,6 +397,7 @@ class CardioSessionController extends ChangeNotifier {
     if (sensor != null) await _connectQuietly(sensor.id);
     unawaited(
       _rememberStart(
+        activityType: activityType,
         zone: template == null ? zone : null,
         templateId: template?.id,
         warmupSeconds: draft.warmupSeconds,
@@ -436,6 +441,7 @@ class CardioSessionController extends ChangeNotifier {
     final prefs = await repository.preferences.read();
     final template = prefs.lastTemplate;
     return start(
+      activityType: prefs.lastActivityType,
       template: template,
       zone: template == null ? prefs.lastZone : null,
       warmupSeconds: prefs.warmupSeconds,
@@ -952,6 +958,7 @@ class CardioSessionController extends ChangeNotifier {
   /// Eine freie Einheit löscht die gemerkte Vorlage, eine Vorlage lässt den
   /// letzten Zielbereich unverändert.
   Future<void> _rememberStart({
+    CardioActivityType? activityType,
     CardioTargetZone? zone,
     String? templateId,
     required int warmupSeconds,
@@ -963,6 +970,7 @@ class CardioSessionController extends ChangeNotifier {
           lastZoneHigh: zone?.highBpm,
           warmupSeconds: warmupSeconds,
           lastTemplateId: () => templateId,
+          lastActivityType: activityType,
         ),
       );
     } on Object {

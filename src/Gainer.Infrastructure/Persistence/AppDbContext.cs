@@ -577,7 +577,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.ToTable("cardio_sessions", DatabaseSchemas.Training, table =>
             {
                 table.HasCheckConstraint("CK_cardio_sessions_end_after_start", "\"EndedAtUtc\" > \"StartedAtUtc\"");
-                table.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling')");
+                table.HasCheckConstraint(
+                    "CK_cardio_sessions_activity_type",
+                    $"\"ActivityType\" IN ({string.Join(", ", CardioActivityTypes.Known.Select(type => $"'{type}'"))})");
                 table.HasCheckConstraint(
                     "CK_cardio_sessions_target_zone",
                     "(\"TargetZoneLowBpm\" IS NULL AND \"TargetZoneHighBpm\" IS NULL) OR (\"TargetZoneLowBpm\" >= 40 AND \"TargetZoneHighBpm\" <= 230 AND \"TargetZoneLowBpm\" < \"TargetZoneHighBpm\")");

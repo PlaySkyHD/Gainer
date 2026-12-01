@@ -254,7 +254,7 @@ class CalendarDayView extends StatelessWidget {
           GainerListRow(
             title: session.activityType.label,
             subtitle: _cardioSummary(session),
-            leadingIcon: CupertinoIcons.heart,
+            leadingIcon: cardioActivityIcon(session.activityType),
             showChevron: onOpenCardio != null,
             onTap: onOpenCardio == null ? null : () => onOpenCardio!(session),
           ),

@@ -322,7 +322,7 @@ Jede Konfliktzeile SHALL den Namen der Ressource und einen deutschen Grund zeige
 
 ### Requirement: Neue Ressourcen nur für Apps, die sie kennen
 
-Jeder Ressourcentyp SHALL ein Mindestprotokoll haben. Ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten. Ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, MUST er mit `upgrade_required` antworten. Das Nutzerprofil (`UserProfile`) MUST Protokoll 8 verlangen.
+Jeder Ressourcentyp SHALL ein Mindestprotokoll haben. Ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten. Ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, MUST er mit `upgrade_required` antworten. Das Nutzerprofil (`UserProfile`) MUST Protokoll 8, Cardio-Einheiten (`CardioSession`) Protokoll 9 verlangen.
 
 #### Scenario: Alte App nach dem ersten Wasser
 
@@ -347,6 +347,12 @@ Jeder Ressourcentyp SHALL ein Mindestprotokoll haben. Ein Pull ohne `protocolVer
 - **GIVEN** ein Gerät des Kontos mit Protokoll 8 hat das Profil gespeichert
 - **WHEN** eine App mit Protokoll 7 desselben Kontos abruft oder sich registriert
 - **THEN** antworten Pull und Registrierung mit `upgrade_required`, und eine App mit Protokoll 8 erhält das Profil
+
+#### Scenario: App mit Protokoll 8 nach einer Cardio-Einheit
+
+- **GIVEN** ein Gerät des Kontos mit Protokoll 9 hat eine Laufeinheit gespeichert
+- **WHEN** eine App mit Protokoll 8 desselben Kontos abruft, sich registriert oder eine Cardio-Einheit sendet
+- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll 9 erhält die Einheit
 
 ### Requirement: Update nötig ohne Datenverlust
 
