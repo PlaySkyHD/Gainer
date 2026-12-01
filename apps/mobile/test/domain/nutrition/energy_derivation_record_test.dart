@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -28,6 +29,110 @@ void main() {
   for (final testCase in cases) {
     test('Fall ${testCase['name']}', () => _verify(testCase));
   }
+
+  group('Anpassung nach dem Verlauf', () {
+    final fixture = jsonDecode(
+      File('../../contracts/fixtures/energy-derivation-record.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>;
+    final adjustmentCases = [
+      for (final item in fixture['observedAdjustmentCases']! as List<Object?>)
+        item! as Map<String, Object?>,
+    ];
+
+    EnergyDerivationRecord adjusted(Map<String, Object?> testCase) {
+      var record = _create(testCase);
+      for (final step in fixtureList(testCase['observedAdjustments'])) {
+        final json = step! as Map<String, Object?>;
+        record = record.withObservedAdjustment(
+          EnergyObservedAdjustment(
+            date: json['date']! as String,
+            deltaKcal: json['deltaKcal']! as int,
+            trendKgPerWeek: (json['trendKgPerWeek']! as num).toDouble(),
+            expectedKgPerWeek: (json['expectedKgPerWeek']! as num).toDouble(),
+          ),
+        );
+      }
+      return record;
+    }
+
+    for (final testCase in adjustmentCases) {
+      test('Fall ${testCase['name']}', () {
+        final record = adjusted(testCase);
+        final actual = _roundTrip(record);
+
+        expect(actual, equals(testCase['expected']));
+        expectSameFieldOrder(actual, testCase['expected'], 'record');
+        expect(record.reason, testCase['reasonText']);
+        expect(record.reason.length, lessThanOrEqualTo(500));
+        expect(
+          utf8.encode(jsonEncode(actual)).length,
+          lessThanOrEqualTo(NutritionTargetVersion.maxDerivationBytes),
+        );
+
+        final read = EnergyDerivationRecord.fromJson(actual);
+        expect(_roundTrip(read), equals(actual));
+        expect(read.targets, record.targets);
+        expect(read.baseTargets, record.baseTargets);
+        expect(read.reason, record.reason);
+      });
+    }
+
+    test('Formelbasis, Anpassung und Zieltempo bleiben', () {
+      final testCase = adjustmentCases.firstWhere(
+        (item) => item['name'] == 'verlauf-eine-anpassung',
+      );
+      final before = _create(testCase);
+      final after = adjusted(testCase);
+
+      expect(
+        after.formula.formulaResults.toJson(),
+        before.formula.formulaResults.toJson(),
+      );
+      expect(
+        after.formula.results.total.adjustmentKcal,
+        before.formula.results.total.adjustmentKcal,
+      );
+      expect(after.rateTargetKgPerWeek, before.rateTargetKgPerWeek);
+      expect(after.targets.trainingDay.kilocalories, 3138 + 160);
+      expect(after.targets.restDay!.kilocalories, 2730 + 160);
+      expect(after.adjustedByUser, isFalse);
+    });
+
+    test('ein fünfter Schritt fasst den ältesten zusammen', () {
+      final record = adjusted(
+        adjustmentCases.firstWhere(
+          (item) => item['name'] == 'verlauf-groesster-fall',
+        ),
+      );
+
+      expect(record.observedAdjustments, hasLength(4));
+      expect(record.earlierObservedAdjustments.count, 1);
+      expect(record.earlierObservedAdjustments.deltaKcal, 200);
+      expect(record.observedAdjustmentKcal, 200 - 200 + 150 - 120 + 90);
+      expect(record.adjustedByUser, isTrue);
+    });
+
+    test('Ziele außerhalb der Regeln einer Zielphase werden abgelehnt', () {
+      final base = _create(
+        adjustmentCases.firstWhere(
+          (item) => item['name'] == 'verlauf-eine-anpassung',
+        ),
+      );
+
+      expect(
+        () => base.withObservedAdjustment(
+          const EnergyObservedAdjustment(
+            date: '2026-12-14',
+            deltaKcal: -3000,
+            trendKgPerWeek: 1,
+            expectedKgPerWeek: 0.33,
+          ),
+        ),
+        throwsA(isA<EnergyCalculationException>()),
+      );
+    });
+  });
 
   group('gespeicherte Herleitung lesen', () {
     // Die erwarteten Objekte schreibt auch der Server, also gilt das Lesen
@@ -261,6 +366,7 @@ EnergyDerivationRecord _create(Map<String, Object?> testCase) {
   return EnergyDerivationRecord.create(
     derivation: EnergyCalculator.calculate(
       energyInputFromFixture(object('energyInput')),
+      observed: energyObservedFromFixture(testCase['observed']),
     ),
     bodyGoal: EnergyBodyGoalSnapshot(
       id: goal['id']! as String,

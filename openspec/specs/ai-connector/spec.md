@@ -586,12 +586,13 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 
 ### Requirement: Vorschau berechneter Ziele über MCP
 
-`preview_nutrition_targets` MUST ohne zu speichern wie die App aus Profil, neuestem Check-in, aktivem Körperziel und Aktivitätsvorschlägen rechnen (Genau, moderat, 2,0 g/kg; Tage in Europe/Berlin) und Herleitung, Begründung und Vorschlags-Herleitung liefern. Jedes Argument überschreibt einen Wert; `apply_calculated_nutrition_targets` nimmt dieselben. Ohne Vorschlag gilt die Stufe des aktuellen berechneten Ziels (`previousTarget`). Alle fehlenden Angaben MUST in einem Tool-Fehler mit Weg stehen.
+`preview_nutrition_targets` MUST ohne zu speichern wie die App aus Profil, neuestem Check-in, aktivem Körperziel und Aktivitätsvorschlägen rechnen (Genau, moderat, 2,0 g/kg; Europe/Berlin) und Herleitung, Begründung, Vorschlags-Herleitung und `observedExpenditure` liefern. Jedes Argument überschreibt einen Wert; `apply_calculated_nutrition_targets` nimmt dieselben; ohne Vorschlag gilt die Stufe des aktuellen berechneten Ziels. Alle fehlenden Angaben MUST in einem Tool-Fehler mit Weg stehen.
 
 #### Scenario: Vorschau mit vollständigen Daten
 - **GIVEN** Nutzer A mit den Daten aus Fall 4 des Rechners und acht Krafttrainings von 75 Minuten in 28 Tagen, Nutzer B mit eigenen Daten
 - **WHEN** die verbundene App von Nutzer A die Vorschau mit Alltagsstufe `sedentary` aufruft
 - **THEN** nennt sie 2.730 und 3.138 kcal, das eigene Körperziel und „8 Krafttrainings in 4 Wochen, Ø 75 min“, ohne Daten von B
+- **AND** ohne genug Ernährungstage nennt `observedExpenditure` den Grund `notEnoughCompleteDays`
 
 #### Scenario: Herkunft überschriebener Einheiten
 - **GIVEN** `sessions` mit der vorgeschlagenen und einer zusätzlichen Einheit
@@ -607,6 +608,15 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. E
 - **GIVEN** ein heute gültiges berechnetes Ziel mit Alltagsstufe `sedentary` und zu wenige Schritttage
 - **WHEN** die Vorschau ohne `dailyActivityLevel` aufgerufen wird
 - **THEN** rechnet sie mit `sedentary` und der Herkunft `previousTarget`
+
+### Requirement: Beobachteter Gesamtumsatz in der MCP-Vorschau
+
+`preview_nutrition_targets` und `apply_calculated_nutrition_targets` MUST den Gesamtumsatz mit dem beobachteten Wert der 28 Tage bis gestern mischen wie die App; `observedExpenditure` MUST nennen, ob und mit welchem Gewicht gemischt wurde oder warum nicht.
+
+#### Scenario: Gemischte Vorschau
+- **GIVEN** Nutzer A mit genug vollständigen Tagen und Wiegungen für einen beobachteten Wert
+- **WHEN** die Vorschau berechnet und danach übernommen wird
+- **THEN** sind die Ziele dieselben, die die App mit derselben Schätzung rechnet, `formulaResults` bleiben die reine Formel, und die gespeicherte Herleitung gleicht der Vorschau
 
 ### Requirement: Berechnetes Ziel über MCP übernehmen
 

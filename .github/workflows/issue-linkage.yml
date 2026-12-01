@@ -1,0 +1,42 @@
+name: PR issue linkage
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request to recheck after a manual Development-link change
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: issue-linkage-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  linkage:
+    name: Verify issue linkage metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Never checkout or run the PR head with this write-capable token.
+      - name: Check out trusted default-branch code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Verify and publish Issue linkage on the actual PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: >-
+          python3 .agents/skills/create-pull-request/scripts/issue_linkage.py check
+          --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --publish

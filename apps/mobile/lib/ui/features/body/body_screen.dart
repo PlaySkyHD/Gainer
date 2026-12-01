@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -199,6 +200,12 @@ class _BodyScreenState extends State<BodyScreen> {
       ),
       if (goal.targetDate case final date?)
         GainerListRow(title: 'Zieldatum', value: _prettyDate(date)),
+      if (model.observedExpenditureKcal case final kilocalories?)
+        GainerListRow(
+          key: const ValueKey('body-observed-expenditure'),
+          title: 'Verbrauch (beobachtet)',
+          value: ObservedExpenditures.roundedKcalText(kilocalories),
+        ),
       if (model.energyCalculator case final feature?)
         _calculatorRow(model, feature),
     ];

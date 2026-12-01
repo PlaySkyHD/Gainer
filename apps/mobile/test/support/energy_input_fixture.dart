@@ -48,3 +48,17 @@ EnergySession _session(Map<String, Object?> json) => EnergySession(
   minutes: json['minutes']! as int,
   intensity: EnergyIntensity.values.byName(json['intensity']! as String),
 );
+
+/// Beobachteter Gesamtumsatz eines Fixture-Falls (`observed`), sonst null.
+EnergyObservedInput? energyObservedFromFixture(Object? json) {
+  if (json is! Map<String, Object?>) return null;
+  return EnergyObservedInput(
+    algorithmVersion: json['algorithmVersion']! as String,
+    windowFrom: json['windowFrom']! as String,
+    windowThrough: json['windowThrough']! as String,
+    completeDays: json['completeDays']! as int,
+    weighIns: json['weighIns']! as int,
+    observedTdeeKcal: (json['observedTdeeKcal']! as num).toDouble(),
+    observedWeight: (json['observedWeight']! as num).toDouble(),
+  );
+}

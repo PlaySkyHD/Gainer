@@ -10,8 +10,9 @@
     "inputs enthält nur genutzte Werte: im Schnell-Modus dailyActivityLevel null und sessions leer, im Genau-Modus palLevel null, bei maintain rate null.",
     "ratePercent ist vorzeichenbehaftet (lose negativ). Die Raten-Warnungen rechnen mit der gerundeten adjustmentKcal.",
     "Statt rate darf customRatePercent stehen (ganze Prozent des Gesamtumsatzes als Betrag, die Richtung kommt aus goal): lose 1 bis 40, gain 1 bis 15 (höchstens die Stufe fast); rate und customRatePercent zusammen sind ungültig (invalidInput customRatePercent), bei maintain wird customRatePercent ignoriert. In inputs steht customRatePercent nach rate und nur, wenn gesetzt; rate ist dann null. fastRate gilt auch ab customRatePercent 20 (lose) bzw. 15 (gain).",
-    "Grenze beim Abnehmen mit customRatePercent: |adjustmentKcal| · 7 / 7700 darf 1 % von weightKg nicht überschreiten, sonst rateAboveLimit (fields [customRatePercent]) mit maxCustomRatePercent, dem höchsten ganzen Prozentwert, der die Grenze mit derselben Rundung einhält (0, wenn keiner passt). Geprüft nach ageBelow18 und vor macrosExceedEnergy. Die festen Stufen behalten nur die Warnung cutAboveOnePercentPerWeek.",
-    "reasonText ist deutsch formatiert (Tausenderpunkt, Komma, typografisches Minus) und höchstens 500 Zeichen lang."
+    "Grenze beim Abnehmen mit customRatePercent: |adjustmentKcal| · 7 / 7700 darf 1 % von weightKg nicht überschreiten, sonst rateAboveLimit (fields [customRatePercent]) mit maxCustomRatePercent, dem höchsten ganzen Prozentwert, der die Grenze mit derselben Rundung einhält (0, wenn keiner passt). Geprüft nach ageBelow18 und vor macrosExceedEnergy. Die festen Stufen behalten nur die Warnung cutAboveOnePercentPerWeek. Mit observed gilt die Grenze für die gemischte Anpassung und den gemischten Gesamtumsatz.",
+    "reasonText ist deutsch formatiert (Tausenderpunkt, Komma, typografisches Minus) und höchstens 500 Zeichen lang.",
+    "Mit observed (tdee-observed-v1: observedTdeeKcal über 0 bis 20000, observedWeight 0 bis 1, sonst invalidInput mit Feld observed) gilt effektiv = Formel · (1 − Gewicht) + beobachtet · Gewicht, ungerundet. Der Ruhetag-Umsatz verschiebt sich um effektiv − Formel, die Netto-Energie einer Einheit bleibt. adjustmentKcal = round(effektiv · ratePercent / 100); Tagesziele, Makros und Warnungen folgen dem effektiven Wert. results nennt tdeeSource blended und die effektiven Werte, formulaResults die reinen, observed das Fenster, den beobachteten Wert, das Gewicht sowie den ungerundeten Formel- und Mischwert. reasonText endet dann mit „· Verlauf … kcal (Anteil … %)“."
   ],
   "met": {
     "strength": [3.5, 5.0, 6.0],
@@ -773,6 +774,97 @@
         "sources": ["Mifflin 1990"]
       },
       "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · ±0 % (Halten)"
+    },
+    {
+      "name": "gemischt-genau-aufbau",
+      "description": "Fall 4 mit beobachtetem Gesamtumsatz 2566 und Gewicht 0,69: 2587,4 · 0,31 + 2566 · 0,69 = 2572,6, Verschiebung −14,8. Ruhetag-Umsatz 2470,9 − 14,8 = 2456,2; Anpassung round(2572,6 · 0,10) = 257; Ruhetag 2456 + 257 = 2713, Trainingstag round(2456,2 + 407,9) + 257 = 3121. Die Netto-Energie der Einheit bleibt.",
+      "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2456, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2573, "formulaTdeeKcal": 2587, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 257, "restDayKcal": 2713, "trainingDayKcal": 3121, "proteinG": 161, "fatG": 75, "restDayCarbsG": 348, "trainingDayCarbsG": 450},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2566, "observedWeight": 0.69, "formulaTdeeKcal": 2587.398199404762, "blendedTdeeKcal": 2572.6334418154765}
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · Verlauf 2.566 kcal (Anteil 69 %)"
+    },
+    {
+      "name": "gemischt-schnell-halten-halbe-gewichtung",
+      "description": "Schnell-Modus Halten, Formel 2759, beobachtet 2459, Gewicht 0,5: Gesamtumsatz und einziges Ziel 2609.",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "maintain", "rate": "fast"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 22, "weighIns": 20, "observedTdeeKcal": 2459, "observedWeight": 0.5},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180.0, "weightKg": 80.0, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 2759, "proteinG": 160, "fatG": 77, "restDayCarbsG": null, "trainingDayCarbsG": 356},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2609, "formulaTdeeKcal": 2759, "tdeeSource": "blended", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 2609, "proteinG": 160, "fatG": 72, "restDayCarbsG": null, "trainingDayCarbsG": 330},
+        "warnings": [],
+        "sources": ["Mifflin 1990"],
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 22, "weighIns": 20, "observedTdeeKcal": 2459, "observedWeight": 0.5, "formulaTdeeKcal": 2759, "blendedTdeeKcal": 2609}
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · ±0 % (Halten) · Verlauf 2.459 kcal (Anteil 50 %)"
+    },
+    {
+      "name": "gemischt-schnell-diaet-voll-beobachtet",
+      "description": "Gewicht 1 (der Server hatte keinen Formelwert): Gesamtumsatz 2300, Anpassung round(2300·−0,15) = −345, Ziel 1955. formulaTdeeKcal bleibt 2759.",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "lose", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 30, "observedTdeeKcal": 2300, "observedWeight": 1},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180.0, "weightKg": 80.0, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "lose", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": -15, "adjustmentKcal": -414, "restDayKcal": null, "trainingDayKcal": 2345, "proteinG": 160, "fatG": 65, "restDayCarbsG": null, "trainingDayCarbsG": 280},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2300, "formulaTdeeKcal": 2759, "tdeeSource": "blended", "ratePercent": -15, "adjustmentKcal": -345, "restDayKcal": null, "trainingDayKcal": 1955, "proteinG": 160, "fatG": 64, "restDayCarbsG": null, "trainingDayCarbsG": 184},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "Helms 2014", "Garthe 2011"],
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 30, "observedTdeeKcal": 2300, "observedWeight": 1, "formulaTdeeKcal": 2759, "blendedTdeeKcal": 2300}
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · −15 % (Diät, moderat) · Verlauf 2.300 kcal (Anteil 100 %)"
+    },
+    {
+      "name": "eigenes-tempo-grenze-vor-makros",
+      "description": "Genau-Modus mit viel Sport: −40 % verletzen die Grenze und ließen am Ruhetag keine Kohlenhydrate; geprüft wird zuerst die Grenze, also rateAboveLimit: höchstens −25 % passen (Gesamtumsatz 2968, 742 kcal, 0,67 kg je Woche).",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 70, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 7, "minutes": 120, "intensity": "high"}], "goal": "lose", "customRatePercent": 40, "proteinGPerKg": 2.2},
+      "expectedError": {"code": "rateAboveLimit", "fields": ["customRatePercent"], "maxCustomRatePercent": 25}
+    },
+    {
+      "name": "gemischt-eigenes-tempo-grenze",
+      "description": "Die Grenze von 1 % je Woche gilt für die gemischte Anpassung: Gesamtumsatz 2300 (Gewicht 1), −40 % wären 920 kcal > 880; höchstens −38 % passen (874 kcal). Mit der Formel (2759) wären es −31 %.",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "lose", "customRatePercent": 40},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 40, "weighIns": 30, "observedTdeeKcal": 2300, "observedWeight": 1},
+      "expectedError": {"code": "rateAboveLimit", "fields": ["customRatePercent"], "maxCustomRatePercent": 38}
+    },
+    {
+      "name": "gemischt-gewicht-null",
+      "description": "Gewicht 0: tdeeSource ist blended, alle Zahlen bleiben die der Formel.",
+      "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 14, "weighIns": 8, "observedTdeeKcal": 2400, "observedWeight": 0},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2.0, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "formulaResults": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "blended", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 14, "weighIns": 8, "observedTdeeKcal": 2400, "observedWeight": 0, "formulaTdeeKcal": 2587.398199404762, "blendedTdeeKcal": 2587.398199404762}
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · Verlauf 2.400 kcal (Anteil 0 %)"
+    },
+    {
+      "name": "gemischt-gewicht-ueber-eins",
+      "description": "Ein Gewicht über 1 ist ungültig.",
+      "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2400, "observedWeight": 1.5},
+      "expectedError": {"code": "invalidInput", "fields": ["observed"]}
+    },
+    {
+      "name": "gemischt-beobachtet-null",
+      "description": "Ein beobachteter Wert von 0 ist ungültig.",
+      "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 0, "observedWeight": 0.5},
+      "expectedError": {"code": "invalidInput", "fields": ["observed"]}
     }
   ]
 }

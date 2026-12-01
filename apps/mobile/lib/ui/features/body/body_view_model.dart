@@ -86,10 +86,26 @@ class BodyViewModel extends ChangeNotifier {
     if (_disposed) return;
     snapshot = loaded;
     unawaited(refreshRecalculationHint());
+    unawaited(refreshObservedExpenditure());
     // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
     // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
     bodyCompositionSync = _syncBodyComposition();
   });
+
+  /// Beobachteter Gesamtumsatz für die Körperziel-Karte; null offline, bei
+  /// Fehlern oder ohne beobachteten Wert.
+  int? observedExpenditureKcal;
+
+  Future<void> refreshObservedExpenditure() async {
+    final calculator = energyCalculator;
+    if (calculator == null) return;
+    final observed = await calculator.readObservedExpenditure();
+    if (_disposed) return;
+    final kilocalories = observed?.current.observedTdeeKcal;
+    if (kilocalories == observedExpenditureKcal) return;
+    observedExpenditureKcal = kilocalories;
+    _notify();
+  }
 
   /// Der zuletzt gestartete Abgleich der Waagenwerte; Tests warten darauf.
   @visibleForTesting

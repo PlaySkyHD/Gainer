@@ -2,6 +2,8 @@
 
 Alle Belege gelten für dieselbe aktuelle PR-Head-SHA. Unmittelbar vor Merge Remote-Head erneut lesen und den Merge an diese SHA binden.
 
+- Echte manuelle Development-Verknüpfung zum passenden Issue vorhanden und Issue linkage am aktuellen Head erfolgreich. Nach Link-Änderungen den Check neu anstoßen und die Zuordnung vor Merge erneut lesen; ein älterer grüner Check allein beweist den aktuellen Link-Stand nicht. Nur die im Check belegte Dependabot-Ausnahme ist zulässig.
+
 - Akzeptanzkriterien vollständig umgesetzt; OpenSpec im selben PR archiviert und Hauptspecs strikt validiert.
 - Vollständiger Diff einschließlich generierter Dateien und finalem Spec-Sync geprüft. Keine abgeschnittene Review-Abdeckung.
 - Unabhängiges Claude-Review über code-review am aktuellen Head abgeschlossen; Provider/Modell, Task-ID, Head-SHA und vollständige Abdeckung dokumentiert. gainer-review allein erfüllt diese Bedingung nicht. Bei Motion-Änderungen zusätzlich review-animations am aktuellen Head abgeschlossen und dessen Befunde erledigt.
