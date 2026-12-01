@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_progress_bar.dart';
 
 /// Ein Makro der Zusammenfassung: Name mit Farbpunkt, Wert „105 / 165 g“
 /// und darunter ein schmaler Balken zum Ziel.
@@ -14,6 +15,7 @@ class GainerMacroValue {
     required this.value,
     this.target,
     this.exceeded = false,
+    this.remaining,
   });
 
   final String name;
@@ -25,6 +27,9 @@ class GainerMacroValue {
   /// Anteil am Ziel (0 bis 1); ohne Ziel entfällt der Balken.
   final double? target;
   final bool exceeded;
+
+  /// Kurzer Rest unter dem Balken, etwa „noch 60 g“ oder „12 g über Ziel“.
+  final String? remaining;
 }
 
 /// Ernährung eines Tages in einer Form für Übersicht und Essen: Ring mit
@@ -177,7 +182,7 @@ class _Macro extends StatelessWidget {
   Widget build(BuildContext context) {
     final fraction = macro.target;
     return Semantics(
-      label: '${macro.name} ${macro.value}',
+      label: [macro.name, macro.value, ?macro.remaining].join(' '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,23 +224,20 @@ class _Macro extends StatelessWidget {
           ),
           if (fraction != null) ...[
             const SizedBox(height: GainerSpacing.xxs),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: SizedBox(
-                height: 4,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(color: colors.elevatedSurface),
-                    ),
-                    FractionallySizedBox(
-                      widthFactor: fraction.clamp(0, 1).toDouble(),
-                      child: ColoredBox(
-                        color: macro.exceeded ? colors.warning : macro.color,
-                      ),
-                    ),
-                  ],
-                ),
+            GainerProgressBar(
+              consumed: fraction,
+              target: 1,
+              height: 4,
+              warnWhenExceeded: false,
+              color: macro.exceeded ? colors.warning : macro.color,
+            ),
+          ],
+          if (macro.remaining case final text?) ...[
+            const SizedBox(height: 2),
+            Text(
+              text,
+              style: GainerTypography.caption.copyWith(
+                color: macro.exceeded ? colors.warning : colors.secondaryText,
               ),
             ),
           ],
