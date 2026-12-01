@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -321,6 +322,7 @@ Future<void> pumpCalendar(
   ValueChanged<String>? onOpenNutritionDay,
   ValueChanged<String>? onOpenCheckInDay,
   HealthStepsSync? steps,
+  HealthBodyCompositionSync? bodyComposition,
   Listenable? visibility,
   bool Function()? isVisible,
   Listenable? refresh,
@@ -340,6 +342,7 @@ Future<void> pumpCalendar(
     onOpenNutritionDay: onOpenNutritionDay,
     onOpenCheckInDay: onOpenCheckInDay,
     steps: steps,
+    bodyComposition: bodyComposition,
     visibility: visibility,
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,

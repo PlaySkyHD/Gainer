@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
+import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/profile/personal_data.dart';
@@ -44,6 +45,7 @@ class CalendarScreen extends StatefulWidget {
     this.onOpenNutritionDay,
     this.onOpenCheckInDay,
     this.steps,
+    this.bodyComposition,
     this.visibility,
     this.isVisible,
     this.takeRequestedDay,
@@ -77,6 +79,9 @@ class CalendarScreen extends StatefulWidget {
 
   /// Schritte aus Apple Health: heute live, vergangene Tage nachgezogen.
   final HealthStepsSync? steps;
+
+  /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
+  final HealthBodyCompositionSync? bodyComposition;
 
   /// Meldet Tab-Wechsel; zusammen mit [isVisible] lädt der Kalender neu,
   /// sobald der Tab wieder sichtbar wird.
@@ -171,6 +176,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     readStatisticsWeightUnit(widget.training.preferences),
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
+    _refreshBodyComposition(),
   ]);
 
   /// Liest die Schritte von heute live und zieht vergangene Check-ins nach;
@@ -181,6 +187,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final today = await steps.today();
     if (mounted && today != _todaySteps) setState(() => _todaySteps = today);
     if (await steps.syncRecent() > 0 && mounted) await _viewModel.load();
+  }
+
+  /// Zieht neue Waagenwerte aus Apple Health in die Check-ins; hat sich dabei
+  /// etwas geändert, lädt der Kalender die Tage neu.
+  Future<void> _refreshBodyComposition() async {
+    final sync = widget.bodyComposition;
+    if (sync == null) return;
+    if (await sync.syncRecent() > 0 && mounted) await _viewModel.load();
   }
 
   /// Zeigt einen angefragten Tag erst nach dem nächsten Bild. Ein Tab-Wechsel

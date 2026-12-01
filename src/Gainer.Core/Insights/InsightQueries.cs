@@ -13,7 +13,8 @@ public sealed record DashboardInsightSnapshot(
     WeightInsights Weight,
     NutritionInsights Nutrition,
     TrainingInsights Training,
-    int WorkoutsLast7Days);
+    int WorkoutsLast7Days,
+    BodyCompositionInsights? BodyComposition = null);
 
 public sealed record ExerciseProgressPoint(
     Guid WorkoutId,

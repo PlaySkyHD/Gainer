@@ -1,6 +1,18 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/training/training_schedule.dart';
 import '../../services/platform/platform_ports.dart';
+
+/// Körperfett (Prozent) und fettfreie Masse (kg) eines Tages aus Apple
+/// Health: die jüngste Messung je Größe (null ohne Messung) und alle
+/// gemessenen Werte des Tages. Letztere zeigen, ob ein gespeicherter Wert aus
+/// Health stammt oder eingegeben wurde.
+typedef DailyBodyComposition = ({
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
+  Set<double> bodyFatValues,
+  Set<double> leanBodyMassValues,
+});
 
 /// Health-Werte für einen Check-in-Tag. Leere Werte heißen „keine Daten oder
 /// kein Zugriff“; HealthKit verrät keine Lese-Berechtigung.
@@ -110,6 +122,80 @@ class CheckInHealthCoordinator {
       return null;
     }
   }
+
+  /// Körperfett und fettfreie Masse je Kalendertag (lokal, `JJJJ-MM-TT`) von
+  /// [fromLocalDate] bis [toLocalDate], heute bis jetzt. Wie beim Gewicht gilt
+  /// je Tag und Messgröße die jüngste Probe; unplausible Werte (wie im
+  /// Formular) zählen nicht. Werte sind auf zwei Nachkommastellen gerundet, wie
+  /// der Server sie speichert. Fragt keine Berechtigung an (die fragt der
+  /// Check-in); ohne Zugriff oder Daten leer, bei Fehlern null. Wirft nie.
+  Future<Map<String, DailyBodyComposition>?> readBodyComposition({
+    required String fromLocalDate,
+    required String toLocalDate,
+  }) async {
+    final window = _capped(
+      LocalDay.parse(fromLocalDate).toDateTime(),
+      LocalDay.parse(toLocalDate).addDays(1).toDateTime(),
+    );
+    if (window == null) return const {};
+    try {
+      if (!await platform.isAvailable()) return const {};
+      final fat = _byDay(
+        await platform.readBodyFatPercentSamples(
+          fromUtc: window.from,
+          toUtc: window.to,
+        ),
+        window,
+        (value) => value >= 2 && value <= 70,
+      );
+      final lean = _byDay(
+        await platform.readLeanBodyMassSamples(
+          fromUtc: window.from,
+          toUtc: window.to,
+        ),
+        window,
+        (value) => value > 0,
+      );
+      return {
+        for (final day in {...fat.keys, ...lean.keys})
+          day: (
+            bodyFatPercent: fat[day]?.latest,
+            leanBodyMassKg: lean[day]?.latest,
+            bodyFatValues: fat[day]?.values ?? const {},
+            leanBodyMassValues: lean[day]?.values ?? const {},
+          ),
+      };
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  /// Jüngster Wert und alle Werte je lokalem Tag, auf zwei Stellen gerundet.
+  static Map<String, ({double latest, Set<double> values})> _byDay(
+    List<BodyCompositionSample> samples,
+    ({DateTime from, DateTime to}) window,
+    bool Function(double value) isPlausible,
+  ) {
+    final valid = [
+      for (final sample in samples)
+        if (sample.value.isFinite &&
+            isPlausible(_twoDecimals(sample.value)) &&
+            !sample.measuredAtUtc.isBefore(window.from) &&
+            sample.measuredAtUtc.isBefore(window.to))
+          sample,
+    ]..sort((a, b) => a.measuredAtUtc.compareTo(b.measuredAtUtc));
+    final result = <String, ({double latest, Set<double> values})>{};
+    for (final sample in valid) {
+      final day = LocalDay.of(sample.measuredAtUtc.toLocal()).toIso();
+      final value = _twoDecimals(sample.value);
+      result[day] = (latest: value, values: {...?result[day]?.values, value});
+    }
+    return result;
+  }
+
+  static double _twoDecimals(double value) =>
+      (value * 100).roundToDouble() / 100;
 
   /// Fragt die Berechtigung an und liest die Tageswerte; wirft nie.
   Future<CheckInHealthSnapshot> load(String localDate) async {

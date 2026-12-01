@@ -696,6 +696,12 @@ Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/550
 - **WHEN** die Herleitung gebaut wird
 - **THEN** gibt es `invalidInput` für `bodyGoal`
 
+#### Scenario: Körperfett aus der Waage
+
+- **GIVEN** eine Rechnung mit Körperfett aus dem Check-in
+- **WHEN** die Herleitung gebaut wird
+- **THEN** hat Körperfett die Herkunft `checkIn` und die Herleitung ist gültig
+
 #### Scenario: Vorheriges Ziel nur für Stufen
 
 - **GIVEN** `previousTarget` als Herkunft von Gewicht, Körperfett und einer Einheit
@@ -749,6 +755,22 @@ Fehlen Profilangaben, MUST der Rechner statt eines Ergebnisses „Profil vervoll
 - **GIVEN** der Nutzer ist 16 Jahre alt
 - **WHEN** alle anderen Angaben vorliegen
 - **THEN** steht ein Hinweis auf das Mindestalter 18 statt eines Ergebnisses
+
+### Requirement: Körperfett aus der Waage im Rechner
+
+Im Rechner der App SHALL Körperfett aus dem neuesten Check-in der letzten 90 Tage (heute eingeschlossen) vorbelegt sein, wie in `preview_nutrition_targets`; sonst bleibt das Feld leer. Die Fußnote MUST den Check-in nennen. Eine geänderte oder geleerte Eingabe gilt.
+
+#### Scenario: Körperfett aus der Waage vorbelegt
+
+- **GIVEN** der Check-in vom 29.11. hat 80,47 kg und 18,5 % Körperfett
+- **WHEN** der Rechner am 30.11. öffnet
+- **THEN** steht 18,5 im Feld Körperfett und die Fußnote lautet „Gewicht und Körperfett aus dem Check-in vom 29.11.“
+
+#### Scenario: Alter Waagenwert
+
+- **GIVEN** der neueste Check-in mit Körperfett ist 90 Tage alt
+- **WHEN** der Rechner öffnet
+- **THEN** bleibt das Feld Körperfett leer
 
 ### Requirement: Berechnetes Ziel übernehmen
 

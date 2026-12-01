@@ -29,6 +29,7 @@ class FakeHealthPlatform implements HealthPlatform {
   final List<({DateTime from, DateTime to})> bodyMassReads = [];
   final List<({DateTime from, DateTime to})> stepReads = [];
   final List<({DateTime from, DateTime to})> sleepReads = [];
+  final List<({DateTime from, DateTime to})> bodyCompositionReads = [];
   final List<({double kg, DateTime at, String id})> bodyMassWrites = [];
   final List<({double percent, DateTime at, String id})> bodyFatWrites = [];
   final List<({double kg, DateTime at, String id})> leanBodyMassWrites = [];
@@ -57,6 +58,7 @@ class FakeHealthPlatform implements HealthPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   }) async {
+    bodyCompositionReads.add((from: fromUtc, to: toUtc));
     await bodyCompositionGate;
     if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
     return bodyFat;
@@ -166,3 +168,43 @@ class FakeHealthPlatform implements HealthPlatform {
     syncVersion: 1,
   );
 }
+
+/// Eine Körperfett- oder Fettfreie-Masse-Probe für [FakeHealthBodyComposition].
+typedef TaggedBodyCompositionSample = ({
+  bool isBodyFat,
+  BodyCompositionSample sample,
+});
+
+/// Setzt Körperfett- und Fettfreie-Masse-Proben aus einer gemeinsamen Liste.
+extension FakeHealthBodyComposition on FakeHealthPlatform {
+  set bodyComposition(List<TaggedBodyCompositionSample> items) {
+    bodyFat = [
+      for (final item in items)
+        if (item.isBodyFat) item.sample,
+    ];
+    leanBodyMass = [
+      for (final item in items)
+        if (!item.isBodyFat) item.sample,
+    ];
+  }
+}
+
+/// Körperfett-Probe einer Waage zum lokalen Zeitpunkt [at].
+TaggedBodyCompositionSample scaleBodyFat(DateTime at, double percent) => (
+  isBodyFat: true,
+  sample: BodyCompositionSample(
+    measuredAtUtc: at.toUtc(),
+    value: percent,
+    sourceName: 'RENPHO Health',
+  ),
+);
+
+/// Fettfreie-Masse-Probe einer Waage zum lokalen Zeitpunkt [at].
+TaggedBodyCompositionSample scaleLeanBodyMass(DateTime at, double kg) => (
+  isBodyFat: false,
+  sample: BodyCompositionSample(
+    measuredAtUtc: at.toUtc(),
+    value: kg,
+    sourceName: 'RENPHO Health',
+  ),
+);

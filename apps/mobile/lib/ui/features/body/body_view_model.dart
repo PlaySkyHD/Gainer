@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
+import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
@@ -34,6 +35,16 @@ class BodyViewModel extends ChangeNotifier {
 
   /// Apple-Health-Anbindung des Check-ins; ohne sie bleibt der Check-in manuell.
   final CheckInHealthCoordinator? health;
+
+  /// Übernimmt Körperfett und fettfreie Masse aus Apple Health in die Check-ins.
+  late final HealthBodyCompositionSync? _bodyComposition = switch (health) {
+    final coordinator? => HealthBodyCompositionSync(
+      health: coordinator,
+      body: repository,
+      clock: repository.clock,
+    ),
+    null => null,
+  };
 
   /// Health-Werte des gerade geöffneten Check-in-Tags.
   CheckInHealthSnapshot? checkInHealth;
@@ -75,7 +86,23 @@ class BodyViewModel extends ChangeNotifier {
     if (_disposed) return;
     snapshot = loaded;
     unawaited(refreshRecalculationHint());
+    // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
+    // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
+    bodyCompositionSync = _syncBodyComposition();
   });
+
+  /// Der zuletzt gestartete Abgleich der Waagenwerte; Tests warten darauf.
+  @visibleForTesting
+  Future<void>? bodyCompositionSync;
+
+  Future<void> _syncBodyComposition() async {
+    final sync = _bodyComposition;
+    if (sync == null || await sync.syncRecent() == 0 || _disposed) return;
+    final loaded = await repository.read();
+    if (_disposed) return;
+    snapshot = loaded;
+    _notify();
+  }
 
   /// Vorschlag, das Kalorienziel neu zu berechnen; derselbe wie unter Essen.
   RecalculationHint? recalculationHint;
@@ -179,7 +206,17 @@ class BodyViewModel extends ChangeNotifier {
         wake: wake,
       );
     }
+    if (_disposed) return;
+    await _syncBodyCompositionDay(localDate);
   }, saving: true);
+
+  /// Eine Waagenmessung des Tages kommt mit dem Check-in an, auch wenn das
+  /// Formular sie nicht vorbelegt hatte (Messung erst danach).
+  Future<void> _syncBodyCompositionDay(String localDate) async {
+    if (!(await _bodyComposition?.syncDay(localDate) ?? false)) return;
+    final updated = await repository.read();
+    if (!_disposed) snapshot = updated;
+  }
 
   Future<void> _run(
     Future<void> Function() action, {

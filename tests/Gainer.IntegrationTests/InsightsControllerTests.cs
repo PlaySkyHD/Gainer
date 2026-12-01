@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Insights;
 using Gainer.Core.Insights;
@@ -8,6 +9,8 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class InsightsControllerTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -73,6 +76,41 @@ public sealed class InsightsControllerTests
 
         Assert.IsInstanceOfType<OkObjectResult>(result.Result);
         Assert.AreEqual(requested, queries.Through);
+    }
+
+    [TestMethod]
+    public async Task DashboardReturnsBodyCompositionUnderTheNamesTheAppReads()
+    {
+        var queries = new RecordingInsights
+        {
+            BodyComposition = new BodyCompositionInsights(
+                new BodyCompositionValue(new DateOnly(2026, 8, 17), 23.8m, -0.7m),
+                null,
+                [new BodyCompositionPoint(new DateOnly(2026, 8, 17), 23.8m, null)]),
+        };
+        var controller = new InsightsController(queries, new FixedTimeProvider(new DateTimeOffset(2026, 8, 17, 12, 0, 0, TimeSpan.Zero)));
+
+        ActionResult<DashboardInsightsResponse> result = await controller.Dashboard(
+            timeZone: "UTC", cancellationToken: TestContext.CancellationToken);
+
+        var ok = Assert.IsInstanceOfType<OkObjectResult>(result.Result);
+        using JsonDocument json = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value, WebJson));
+        JsonElement composition = json.RootElement.GetProperty("bodyComposition");
+        JsonElement bodyFat = composition.GetProperty("bodyFatPercent");
+        Assert.AreEqual("2026-08-17", bodyFat.GetProperty("date").GetString());
+        Assert.AreEqual(23.8m, bodyFat.GetProperty("latest").GetDecimal());
+        Assert.AreEqual(-0.7m, bodyFat.GetProperty("changeInPeriod").GetDecimal());
+        Assert.AreEqual(JsonValueKind.Null, composition.GetProperty("leanBodyMassKg").ValueKind);
+        JsonElement point = composition.GetProperty("series").EnumerateArray().Single();
+        Assert.AreEqual("2026-08-17", point.GetProperty("date").GetString());
+        Assert.AreEqual(23.8m, point.GetProperty("bodyFatPercent").GetDecimal());
+        Assert.AreEqual(JsonValueKind.Null, point.GetProperty("leanBodyMassKg").ValueKind);
+
+        queries.BodyComposition = null;
+        ActionResult<DashboardInsightsResponse> empty = await controller.Dashboard(
+            timeZone: "UTC", cancellationToken: TestContext.CancellationToken);
+        Assert.IsNull(Assert.IsInstanceOfType<DashboardInsightsResponse>(
+            Assert.IsInstanceOfType<OkObjectResult>(empty.Result).Value).BodyComposition);
     }
 
     [TestMethod]
@@ -150,6 +188,8 @@ public sealed class InsightsControllerTests
     {
         public DateOnly? Through { get; private set; }
 
+        public BodyCompositionInsights? BodyComposition { get; set; }
+
         public Task<DashboardInsightSnapshot> DashboardAsync(
             DateOnly through, int days, TimeZoneInfo timeZone, CancellationToken cancellationToken = default)
         {
@@ -160,7 +200,7 @@ public sealed class InsightsControllerTests
                 InsightAlgorithms.Weight([], through.AddDays(-6), through),
                 InsightAlgorithms.Weight([], from, through),
                 InsightAlgorithms.Nutrition([], from, through),
-                InsightAlgorithms.Training([], 0), 0));
+                InsightAlgorithms.Training([], 0), 0, BodyComposition));
         }
 
         public DateOnly? Today { get; private set; }
