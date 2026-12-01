@@ -301,7 +301,7 @@ class EnergyTarget {
   Map<String, Object?> toJson() => {
     'goal': goal.name,
     'rate': rate?.name,
-    if (customRatePercent case final percent?) 'customRatePercent': percent,
+    'customRatePercent': ?customRatePercent,
     'proteinGPerKg': proteinGPerKg,
   };
 }

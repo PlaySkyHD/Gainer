@@ -163,17 +163,33 @@ class HealthActivityImporter {
     await _running;
   }
 
+  /// Fragt den Lesezugriff an und übernimmt danach sofort. Nur nach einer
+  /// Nutzeraktion aufrufen (Health-Berechtigungen nur auf Wunsch); HealthKit
+  /// zeigt den Dialog nur für noch nicht entschiedene Typen.
+  Future<HealthActivityImportResult> requestAccessAndRun() async {
+    if (!_canRun) return const HealthActivityImportResult();
+    try {
+      final available = await platform.requestAuthorization();
+      await authorizationFlag.markRequested();
+      if (!available) return const HealthActivityImportResult();
+    } on Object {
+      // Ohne beantworteten Dialog nichts lesen; der Nutzer kann es erneut tun.
+      return const HealthActivityImportResult();
+    }
+    return run();
+  }
+
+  /// Ob der Nutzer den Import schon einmal erlaubt hat (Dialog beantwortet).
+  Future<bool> get accessRequested => authorizationFlag.wasRequested();
+
   Future<HealthActivityImportResult> _run() async {
     final counts = _Counts();
     if (!_canRun) return counts.result();
     try {
-      if (!await authorizationFlag.wasRequested()) {
-        final available = await platform.requestAuthorization();
-        await authorizationFlag.markRequested();
-        if (!available) return counts.result();
-      }
+      // Automatische Läufe fragen nie selbst an: Erst nach der Freigabe durch
+      // den Nutzer gibt es etwas zu lesen.
+      if (!await authorizationFlag.wasRequested()) return counts.result();
     } on Object {
-      // Ohne beantworteten Dialog nichts lesen; der nächste Lauf fragt erneut.
       return counts.result();
     }
     try {

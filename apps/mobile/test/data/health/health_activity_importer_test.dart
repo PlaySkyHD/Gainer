@@ -66,7 +66,9 @@ void main() {
       clock: () => now,
     );
     health = FakeHealthActivityPlatform();
-    flag = MemoryHealthImportAuthorizationFlag();
+    // Die meisten Fälle gehen von einem Nutzer aus, der den Import schon
+    // freigegeben hat; die Gruppe „Berechtigung“ prüft den Weg dorthin.
+    flag = MemoryHealthImportAuthorizationFlag()..requested = true;
     importer = newImporter();
   });
 
@@ -121,29 +123,52 @@ void main() {
   }
 
   group('Berechtigung', () {
-    test('fragt höchstens einmal je Installation', () async {
-      await importer.run();
+    test(
+      'automatische Läufe fragen nie an und lesen ohne Freigabe nichts',
+      () async {
+        flag.requested = false;
+        final result = await importer.run();
+        expect(health.authorizationRequests, 0);
+        expect(result.workoutsRead, isFalse);
+        expect(health.dailyRequests, isEmpty);
+        expect(health.workoutRequests, isEmpty);
+      },
+    );
+
+    test('erst die Nutzeraktion fragt an und übernimmt sofort', () async {
+      flag.requested = false;
+      health.days[today] = (steps: 8400, activeEnergyKcal: 512.5);
+      await importer.requestAccessAndRun();
+      expect(health.authorizationRequests, 1);
+      expect(flag.requested, isTrue);
+      expect(health.dailyRequests, hasLength(1));
+      expect(await activityOutbox(), hasLength(1));
+
+      // Danach laufen Start und Rückkehr ohne weitere Anfrage.
       await importer.run();
       await newImporter().run();
       expect(health.authorizationRequests, 1);
-      expect(flag.requested, isTrue);
+      expect(health.dailyRequests, hasLength(3));
     });
 
     test('ohne Apple Health wird nichts gelesen', () async {
+      flag.requested = false;
       health.available = false;
-      final result = await importer.run();
+      final result = await importer.requestAccessAndRun();
       expect(result.workoutsRead, isFalse);
       expect(health.dailyRequests, isEmpty);
       expect(health.workoutRequests, isEmpty);
     });
 
-    test('ein Fehler beim Anfragen fragt beim nächsten Lauf erneut', () async {
+    test('ein Fehler beim Anfragen gibt nichts frei', () async {
+      flag.requested = false;
       health.authorizationError = StateError('sheet');
-      await importer.run();
+      await importer.requestAccessAndRun();
       expect(flag.requested, isFalse);
+      await importer.run();
       expect(health.dailyRequests, isEmpty);
       health.authorizationError = null;
-      await importer.run();
+      await importer.requestAccessAndRun();
       expect(health.authorizationRequests, 2);
       expect(health.dailyRequests, hasLength(1));
     });

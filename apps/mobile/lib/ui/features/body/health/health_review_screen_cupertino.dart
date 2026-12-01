@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../../data/repositories/health/health_activity_importer.dart';
 import '../../../../data/repositories/health/health_review_coordinator.dart';
 import '../../../../data/services/platform/platform_ports.dart';
 import '../../../../domain/models/body/body_weight_format.dart';
@@ -10,8 +11,17 @@ import '../../../core/theme.dart';
 import 'health_review_view_model.dart';
 
 class HealthReviewScreen extends StatefulWidget {
-  const HealthReviewScreen({super.key, required this.viewModel, this.clock});
+  const HealthReviewScreen({
+    super.key,
+    required this.viewModel,
+    this.clock,
+    this.activityImport,
+  });
   final HealthReviewViewModel viewModel;
+
+  /// Automatischer Import von Tagesaktivität und Workouts; null ohne Apple
+  /// Health (andere Plattformen, Tests).
+  final HealthActivityImporter? activityImport;
 
   /// Uhr für „heute“; Tests setzen einen festen Tag. Standard: [DateTime.now].
   final DateTime Function()? clock;
@@ -27,6 +37,11 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   /// Workout, das gerade nach Apple Health exportiert wird.
   String? _exportingId;
 
+  /// Null, solange unbekannt; danach, ob der Import schon freigegeben wurde.
+  bool? _importAllowed;
+  bool _importing = false;
+  HealthActivityImportResult? _importResult;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -38,10 +53,69 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     _from = LocalDay.of(today).addDays(-6).toDateTime();
     _to = today;
     widget.viewModel.load();
+    widget.activityImport?.accessRequested.then((allowed) {
+      if (mounted) setState(() => _importAllowed = allowed);
+    }, onError: (Object _) {});
   }
 
   void _prepare(HealthReviewViewModel vm) =>
       vm.prepareReview(fromLocalDate: _date(_from), toLocalDate: _date(_to));
+
+  /// Freigabe des automatischen Imports: Der Dialog erscheint nur nach diesem
+  /// Tippen; danach übernimmt die App bei jedem Öffnen von selbst.
+  List<Widget> _activityImportChildren(
+    BuildContext context,
+    HealthActivityImporter importer,
+  ) {
+    final result = _importResult;
+    return [
+      GainerGroupedSection(
+        header: 'Automatisch übernehmen',
+        footer:
+            'Schritte, aktive Energie und Workouts deiner Uhr kommen beim '
+            'Öffnen der App aus Apple Health. Cardio-Einheiten erscheinen im '
+            'Cardio-Tagebuch, einmal je Workout, auch wenn Strava sie hat. '
+            'Aktive Energie fließt nicht ins Kalorienziel.',
+        children: [
+          GainerListRow(
+            key: const ValueKey('health-activity-import'),
+            title: _importAllowed == true
+                ? 'Jetzt übernehmen'
+                : 'Zugriff erlauben und übernehmen',
+            leadingIcon: CupertinoIcons.heart,
+            trailing: _importing ? const CupertinoActivityIndicator() : null,
+            onTap: _importing ? null : () => _runActivityImport(importer),
+          ),
+        ],
+      ),
+      if (result != null)
+        _notice(
+          context,
+          'Übernommen: ${result.daysSaved} '
+          '${result.daysSaved == 1 ? 'Tag' : 'Tage'} Aktivität, '
+          '${result.imported} '
+          '${result.imported == 1 ? 'Cardio-Einheit' : 'Cardio-Einheiten'}.',
+        ),
+      const SizedBox(height: GainerSpacing.m),
+    ];
+  }
+
+  Future<void> _runActivityImport(HealthActivityImporter importer) async {
+    setState(() => _importing = true);
+    try {
+      final result = _importAllowed == true
+          ? await importer.run()
+          : await importer.requestAccessAndRun();
+      final allowed = await importer.accessRequested;
+      if (!mounted) return;
+      setState(() {
+        _importResult = result;
+        _importAllowed = allowed;
+      });
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -56,6 +130,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         title: 'Apple Health',
         trailing: _toolbar(vm, review),
         children: [
+          if (widget.activityImport case final importer?)
+            ..._activityImportChildren(context, importer),
           _rangeSection(vm),
           if (review == null) ...[
             const SizedBox(height: GainerSpacing.m),
