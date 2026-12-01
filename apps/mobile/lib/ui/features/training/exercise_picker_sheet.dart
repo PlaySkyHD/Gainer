@@ -49,6 +49,9 @@ enum _PickerMode { normal, superset }
 
 const _recentLimit = 5;
 
+/// Vorschlag beim Ersetzen mit dem Grund, warum er passt.
+typedef _Alternative = ({CatalogExercise exercise, String reason});
+
 class _PickerData {
   _PickerData({
     required this.exercises,
@@ -60,8 +63,9 @@ class _PickerData {
   final List<CatalogExercise> recent;
 
   /// Beim Ersetzen: schon trainierte Übungen mit ähnlichen Muskeln, in der
-  /// Rangfolge von `get_exercise_alternatives`. Sonst leer.
-  final List<CatalogExercise> alternatives;
+  /// Rangfolge von `get_exercise_alternatives`, je mit gemeinsamem
+  /// Hauptmuskel und Gerät als Grund. Sonst leer.
+  final List<_Alternative> alternatives;
 
   /// Regionen je Übung, einmal beim Laden berechnet.
   final ExerciseRegionIndex regions;
@@ -126,7 +130,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       ];
       final diary = await widget.repository.readDiary();
       final alternatives = await _alternatives(exercises, diary);
-      final recent = _recentExercises(exercises, diary, skip: alternatives);
+      final recent = _recentExercises(
+        exercises,
+        diary,
+        skip: [for (final alternative in alternatives) alternative.exercise],
+      );
       if (!mounted) return;
       setState(() {
         _data = _PickerData(
@@ -169,7 +177,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   /// `get_exercise_alternatives`. Nur schon trainierte Übungen, damit gleich
   /// Vorwerte da sind und der große Katalog keine zufällig wirkende Auswahl
   /// liefert. Ohne Muskelzuordnung der Übung bleibt die Liste leer.
-  Future<List<CatalogExercise>> _alternatives(
+  Future<List<_Alternative>> _alternatives(
     List<CatalogExercise> exercises,
     List<Workout> diary,
   ) async {
@@ -201,8 +209,28 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       for (final exercise in exercises) exercise.id: exercise,
     };
     return [
-      for (final alternative in ranked) ?selectable[alternative.exerciseId],
+      for (final alternative in ranked)
+        if (selectable[alternative.exerciseId] case final exercise?)
+          (
+            exercise: exercise,
+            reason: _alternativeReason(alternative, exercise),
+          ),
     ];
+  }
+
+  /// Warum eine Alternative passt, aus der vorhandenen Muskelzuordnung:
+  /// gemeinsamer Hauptmuskel und Gerät, etwa „Brust · Kurzhantel“. Ohne
+  /// gemeinsamen Hauptmuskel ein gemeinsamer anderer Muskel.
+  static String _alternativeReason(
+    ExerciseAlternative alternative,
+    CatalogExercise exercise,
+  ) {
+    final muscle =
+        alternative.sharedPrimaryMuscles.firstOrNull ??
+        alternative.sharedOtherMuscles.firstOrNull ??
+        exercise.primaryMuscles.firstOrNull;
+    final equipment = exercise.equipment?.trim() ?? '';
+    return [?muscle?.label, if (equipment.isNotEmpty) equipment].join(' · ');
   }
 
   List<CatalogExercise> _visibleExercises(_PickerData data) {
@@ -301,8 +329,28 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
+        // Die Art der Auswahl steht vor der Liste, wie ein Filter; unten
+        // bleibt nur die Bestätigung des Supersets.
+        if (widget.allowSuperset)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xxs,
+              GainerSpacing.m,
+              GainerSpacing.xs,
+            ),
+            child: GainerSegmentedControl<_PickerMode>(
+              options: const {
+                _PickerMode.normal: 'Normal',
+                _PickerMode.superset: 'Superset',
+              },
+              value: _mode,
+              onChanged: _setMode,
+            ),
+          ),
         Expanded(child: _buildBody(colors)),
-        if (widget.allowSuperset) _buildFooter(),
+        if (widget.allowSuperset && _mode == _PickerMode.superset)
+          _buildFooter(),
       ],
     );
   }
@@ -332,8 +380,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     return _list([
       if (data.alternatives.isNotEmpty) ...[
         _sectionHeader(colors, 'Alternativen'),
-        for (final exercise in data.alternatives)
-          _exerciseRow(exercise, showEquipment: true),
+        for (final alternative in data.alternatives)
+          _exerciseRow(alternative.exercise, reason: alternative.reason),
       ],
       if (data.recent.isNotEmpty) ...[
         _sectionHeader(colors, 'Zuletzt verwendet'),
@@ -392,15 +440,14 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
   }
 
-  /// [showEquipment]: Untertitel ist das Gerät, damit eine Alternative ohne
-  /// das belegte Gerät auffällt.
-  Widget _exerciseRow(CatalogExercise exercise, {bool showEquipment = false}) {
+  /// [reason]: Untertitel einer Alternative, warum sie passt
+  /// („Brust · Kurzhantel“); so fällt auch eine ohne das belegte Gerät auf.
+  Widget _exerciseRow(CatalogExercise exercise, {String? reason}) {
     final index = _selected.indexWhere((item) => item.id == exercise.id);
-    final equipment = exercise.equipment?.trim() ?? '';
     return GainerListRow(
       title: exercise.name,
-      subtitle: showEquipment && equipment.isNotEmpty
-          ? equipment
+      subtitle: reason != null && reason.isNotEmpty
+          ? reason
           : _kindLabel(exercise.exerciseType),
       trailing: _mode == _PickerMode.superset
           ? _SelectionMark(selected: index >= 0)
@@ -441,8 +488,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     ),
   );
 
+  /// Im Superset-Modus unten die Bestätigung, erst ab zwei Übungen aktiv.
   Widget _buildFooter() {
-    final showSuperset = _mode == _PickerMode.superset;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.m,
@@ -450,26 +497,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         GainerSpacing.m,
         GainerSpacing.s,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GainerSegmentedControl<_PickerMode>(
-            options: const {
-              _PickerMode.normal: 'Normal',
-              _PickerMode.superset: 'Superset',
-            },
-            value: _mode,
-            onChanged: _setMode,
-          ),
-          if (showSuperset) ...[
-            const SizedBox(height: GainerSpacing.s),
-            GainerPillButton(
-              label: 'Als Superset hinzufügen',
-              expand: true,
-              onPressed: _selected.length >= 2 ? _confirmSuperset : null,
-            ),
-          ],
-        ],
+      child: GainerPillButton(
+        label: 'Als Superset hinzufügen',
+        expand: true,
+        onPressed: _selected.length >= 2 ? _confirmSuperset : null,
       ),
     );
   }

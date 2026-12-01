@@ -181,6 +181,19 @@ void main() {
     ]);
   });
 
+  testWidgets('„Normal | Superset“ steht unter dem Suchfeld, nicht unten', (
+    tester,
+  ) async {
+    await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
+    await pumpPicker(tester);
+
+    final search = tester.getRect(find.byType(CupertinoSearchTextField));
+    final mode = tester.getRect(find.text('Superset'));
+    final regions = tester.getRect(find.text('Regionen'));
+    expect(mode.top, greaterThan(search.bottom));
+    expect(mode.bottom, lessThan(regions.top));
+  });
+
   testWidgets('Supersatz-Bestätigung ist erst ab zwei Übungen aktiv', (
     tester,
   ) async {
@@ -522,14 +535,23 @@ void main() {
           lessThan(tester.getTopLeft(section('Zuletzt verwendet')).dy),
         );
         expect(pickerRow('Kurzhantel-Bankdrücken'), findsOneWidget);
+        // Der Untertitel sagt, warum sie passt: gemeinsamer Hauptmuskel und
+        // Gerät.
         expect(
           find.descendant(
             of: pickerRow('Kurzhantel-Bankdrücken'),
-            matching: find.text('Kurzhantel'),
+            matching: find.text('Brust · Kurzhantel'),
           ),
           findsOneWidget,
         );
         expect(pickerRow('Schrägbankdrücken'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: pickerRow('Schrägbankdrücken'),
+            matching: find.text('Brust · Langhantel'),
+          ),
+          findsOneWidget,
+        );
         // Nie trainiert: keine Alternative, nur über die Regionen erreichbar.
         expect(pickerRow('Butterfly'), findsNothing);
         // Die ersetzte Übung steht nirgends, auch nicht unter „Zuletzt

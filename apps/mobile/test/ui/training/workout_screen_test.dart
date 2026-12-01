@@ -685,8 +685,10 @@ void main() {
     await tester.tap(find.text('Ersetzen'));
     await settle(tester);
 
+    // Der Kopf nennt die ersetzte Übung.
+    expect(find.text('Bankdrücken ersetzen'), findsOneWidget);
     expect(find.text('Alternativen'), findsOneWidget);
-    expect(find.text('Kurzhantel'), findsOneWidget);
+    expect(find.text('Brust · Kurzhantel'), findsOneWidget);
     await tester.tap(find.text('Kurzhantel-Bankdrücken'));
     await settle(tester);
 
