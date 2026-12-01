@@ -51,16 +51,22 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("quick", schema);
         Assert.Contains("perWeek", schema);
 
-        // Each missing input names where it comes from; the other user's data fill none of them.
-        string noProfile = await ToolErrorAsync(mcp, Preview, []);
-        Assert.Contains("birthDate, heightCm, sex", noProfile);
-        Assert.Contains("Persönliche Daten", noProfile);
+        // One error names every missing input and where it comes from; the other user's data fill none of them.
+        string nothing = await ToolErrorAsync(mcp, Preview, []);
+        Assert.Contains("birthDate, heightCm, sex", nothing);
+        Assert.Contains("Persönliche Daten", nothing);
+        Assert.Contains("no active body goal", nothing);
+        Assert.Contains("check-in", nothing);
+        Assert.Contains("dailyActivityLevel is required", nothing);
         await SeedProfileAsync(owner, AdultProfile(Today.AddYears(-22)));
-        Assert.Contains("no active body goal", await ToolErrorAsync(mcp, Preview, []));
+        string noGoal = await ToolErrorAsync(mcp, Preview, []);
+        Assert.Contains("no active body goal", noGoal);
+        Assert.DoesNotContain("Persönliche Daten", noGoal);
         await SeedBodyGoalAsync(owner, BodyGoalKind.Bulk);
         string noWeight = await ToolErrorAsync(mcp, Preview, []);
         Assert.Contains("check-in", noWeight);
         Assert.DoesNotContain("Persönliche Daten", noWeight);
+        Assert.DoesNotContain("body goal", noWeight);
         await SeedCheckInAsync(owner, Today.AddDays(-1), 80.47m);
         await SeedStrengthSessionsAsync(owner, 8);
         // One step day suggests no daily activity, and the quick mode needs its level.
@@ -202,6 +208,115 @@ public sealed partial class ConnectorFlowTests
             Assert.DoesNotContain("as the start", calculated);
         }
     }
+
+    /// <summary>
+    /// The coaching session: an own pace with body fat and compared paces in one call, the loss limit, the daily level
+    /// of the current target as fallback, and no body-goal hint for a goal created again unchanged.
+    /// </summary>
+    [TestMethod]
+    public async Task AssistantComparesOwnPacesAndReusesTheStoredDailyLevel()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedCalculatorDataAsync(other, BodyGoalKind.Cut, 99m, workouts: 0);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        await SeedProfileAsync(owner, AdultProfile(Today.AddYears(-22)));
+        (await WriteAsync(mcp, "set_body_goal", CutGoal())).Dispose();
+        await SeedCheckInAsync(owner, Today.AddDays(-1), 81.5m);
+
+        Dictionary<string, object?> ownPace = Sedentary(("ratePercent", 25), ("bodyFatPercent", 23));
+        using (JsonDocument preview = await JsonAsync(mcp, Preview, new(ownPace)
+        {
+            ["scenarios"] = new object[] { new { rate = "fast" }, new { ratePercent = 40 } },
+        }))
+        {
+            JsonElement root = preview.RootElement;
+            JsonElement inputs = root.GetProperty("derivation").GetProperty("inputs");
+            Assert.AreEqual(25, inputs.GetProperty("customRatePercent").GetInt32());
+            Assert.IsTrue(IsEmpty(inputs, "rate"));
+            Assert.AreEqual(23, inputs.GetProperty("bodyFatPercent").GetDouble());
+            Assert.AreEqual("manual", root.GetProperty("derivation").GetProperty("inputOrigins")
+                .GetProperty("bodyFatPercent").GetString());
+            Assert.IsGreaterThan(0, root.GetProperty("derivation").GetProperty("formulaResults")
+                .GetProperty("comparisons").GetProperty("katchMcArdleKcal").GetInt32());
+
+            JsonElement pace = root.GetProperty("pace");
+            Assert.AreEqual(-25, pace.GetProperty("ratePercent").GetInt32());
+            Assert.IsLessThan(0, pace.GetProperty("adjustmentKcal").GetInt32());
+            double percent = pace.GetProperty("percentBodyWeightPerWeek").GetDouble();
+            Assert.IsTrue(percent is < 0 and >= -1, $"{percent}");
+            JsonElement projection = root.GetProperty("goalProjection");
+            Assert.AreEqual(-5.5, projection.GetProperty("remainingKg").GetDouble());
+            Assert.IsLessThan(projection.GetProperty("maxWeeks").GetInt32(), projection.GetProperty("minWeeks").GetInt32());
+            Assert.AreEqual(62.8, root.GetProperty("leanMass").GetProperty("leanMassKg").GetDouble());
+
+            JsonElement[] scenarios = [.. root.GetProperty("scenarios").EnumerateArray()];
+            Assert.HasCount(2, scenarios);
+            Assert.AreEqual("Fast", scenarios[0].GetProperty("rate").GetString());
+            Assert.AreEqual(-20, scenarios[0].GetProperty("pace").GetProperty("ratePercent").GetInt32());
+            Assert.Contains("fastRate", Strings(scenarios[0].GetProperty("warnings")));
+            Assert.IsTrue(IsEmpty(scenarios[0], "error"));
+            Assert.Contains("1 % of the body weight", scenarios[1].GetProperty("error").GetString()!);
+            Assert.IsTrue(IsEmpty(scenarios[1], "targets"));
+        }
+
+        // The limit is in the calculator, not in the prompt; rate and ratePercent exclude each other.
+        string tooFast = await ToolErrorAsync(mcp, Preview, Sedentary(("ratePercent", 40)));
+        Assert.Contains("at most ratePercent 3", tooFast);
+        Assert.Contains("either rate or ratePercent", await ToolErrorAsync(
+            mcp, Preview, Sedentary(("rate", "slow"), ("ratePercent", 10))));
+        Assert.Contains("1 to 15 to gain", await ToolErrorAsync(
+            mcp, Preview, Sedentary(("ratePercent", 0))));
+
+        await ConfirmAndWriteAsync(mcp, Apply, ownPace);
+        JsonElement stored = (await TargetScheduleAsync(owner))!.Versions.Single().Derivation!.Value;
+        Assert.AreEqual(25, stored.GetProperty("inputs").GetProperty("customRatePercent").GetInt32());
+        Assert.AreEqual("manual", stored.GetProperty("inputOrigins").GetProperty("dailyActivityLevel").GetString());
+        Assert.Contains("eigenes Tempo", (await TargetScheduleAsync(owner))!.Versions.Single().Reason!);
+
+        // One step day suggests nothing: the daily level of the current target applies and says so.
+        using (JsonDocument again = await JsonAsync(mcp, Preview, []))
+        {
+            JsonElement derivation = again.RootElement.GetProperty("derivation");
+            Assert.AreEqual("sedentary", derivation.GetProperty("inputs").GetProperty("dailyActivityLevel").GetString());
+            Assert.AreEqual("previousTarget",
+                derivation.GetProperty("inputOrigins").GetProperty("dailyActivityLevel").GetString());
+            Assert.AreEqual(-15, derivation.GetProperty("results").GetProperty("ratePercent").GetInt32());
+        }
+
+        // The same goal created again gets a new ID but is no change, so there is no body-goal hint.
+        await ConfirmAndWriteAsync(mcp, "set_body_goal", CutGoal());
+        Assert.AreNotEqual(
+            stored.GetProperty("bodyGoal").GetProperty("id").GetGuid(), await ActiveGoalIdAsync(owner));
+        using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
+        {
+            Assert.IsTrue(IsEmpty(targets.RootElement, "recalculationHint"), targets.RootElement.GetRawText());
+        }
+
+        await ConfirmAndWriteAsync(mcp, "set_body_goal", new(CutGoal()) { ["targetWeightKg"] = 74m });
+        using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
+        {
+            Assert.AreEqual("BodyGoal",
+                targets.RootElement.GetProperty("recalculationHint").GetProperty("reason").GetString());
+        }
+
+        Assert.IsNull(await TargetScheduleAsync(other));
+    }
+
+    private Dictionary<string, object?> CutGoal() => new()
+    {
+        ["kind"] = "Cut",
+        ["targetWeightKg"] = 76m,
+        ["startWeightKg"] = 80.5m,
+        ["startDate"] = Iso(Today.AddDays(-28)),
+    };
 
     private async Task AssertFixtureFourPreviewAsync(McpClient mcp, Guid ownGoal)
     {

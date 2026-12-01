@@ -298,10 +298,13 @@ public sealed class GainerNutritionLibraryWriteTools(
         [Description(CalculationArguments.RateHelp)] EnergyRate? rate = null,
         [Description(CalculationArguments.ProteinHelp)] double? proteinGPerKg = null,
         [Description(CalculationArguments.WeightHelp)] double? weightKg = null,
+        [Description(CalculationArguments.RatePercentHelp)] int? ratePercent = null,
+        [Description(CalculationArguments.BodyFatHelp)] double? bodyFatPercent = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        var arguments = new CalculationArguments(mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg);
+        var arguments = new CalculationArguments(
+            mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg, ratePercent, bodyFatPercent);
         CalculatedTargetPlan plan = await planner.PlanAsync(arguments, cancellationToken);
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
         NutritionTargetWrites.RequireReplaceable(
