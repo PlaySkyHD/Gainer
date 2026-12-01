@@ -7,6 +7,8 @@ metadata:
 
 # Deliver Issue
 
+Harte Startvoraussetzung ist ein bereits veröffentlichtes, vollständig refinetes Issue einschließlich [abgeschlossener Designphase und Agent-Übergabe](../refinement-readiness.md). In hybrid wie agentic vor Claim und Worktree validieren. Fehlen materielle Belege, mit `blocked-needs-refinement` und konkretem Refinement-Auftrag stoppen; Delivery holt das initiale Refinement nicht selbst nach. Aktuelle Kommentare und materielle Abweichungen zur Zielbasis bei der Bewertung berücksichtigen.
+
 Verwende den im Issue gespeicherten Refinement-/Explore-Kontext; in diesem Ablauf keinen OpenSpec Explorer starten, auch nicht im Readiness-Preflight. Fehlender wesentlicher Kontext führt zurück zu refinement. Native offene Voraussetzungen vor Start lesen; blocked-by-dependency verhindert Implementierung. Sub-Issues nur bei ausdrücklichem Umfang liefern, nicht implizit die ganze Hierarchie.
 
 Unmittelbar nach Issue-Lesen Assignees und laufende Arbeit prüfen. Erst nach ready und vor Worktree/Implementierung über [claim-issue](../claim-issue/SKILL.md) frisch prüfen, lokal reservieren und bei freiem Issue dem authentifizierten Nutzer zuweisen. Fremde Arbeit blockiert, kein automatisches Übernehmen. Unmittelbar vor tatsächlicher Umsetzung über [set-issue-status](../set-issue-status/SKILL.md) In progress setzen. Bei endgültigem Abschluss/Abbruch nur die eigene lokale Reservierung freigeben; CI-Warten hält den Lauf offen. [Issue-Lifecycle](../issue-lifecycle.md) bei jeder Wiederaufnahme und Statuspflege beachten.

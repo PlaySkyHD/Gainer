@@ -7,6 +7,8 @@ metadata:
 
 # Refine Issue
 
+Prüfe [Design und Readiness-Nachweis](../refinement-readiness.md). Im schreibenden Refinement Lösung und Umsetzungs-/Prüfplan ausarbeiten beziehungsweise fehlende materielle Entscheidungen klären. Im Delivery-Readiness-Modus ausschließlich den veröffentlichten Nachweis validieren: fehlt das Design oder die eigenständig verständliche Übergabe, in beiden Modi `blocked-needs-refinement` mit den Lücken zurückgeben. Keine Hybrid-Klärungsschleife, Exploration oder Designphase innerhalb dieses Preflights beginnen. Todo oder Labels ersetzen die Evidenz nicht.
+
 Dieser L2-Baustein prüft den Arbeitsauftrag; OpenSpec Explore gehört ausschließlich zum vorgelagerten refinement. Übergebenen beziehungsweise im Issue gespeicherten Explore-Kontext verwenden. Im Delivery-Preflight nur Bereitschaft validieren: fehlt wesentlicher Kontext, zurück ins Refinement verweisen, keinen Explorer starten.
 
 Abhängigkeiten und Parent/Sub-Issues über [link-issue-relations](../link-issue-relations/SKILL.md) lesen. Bei autorisiertem Refinement echte Voraussetzungen als blocked_by und fachliche Zerlegung als Sub-Issues speichern; reine Readiness-Prüfung verändert nichts. Neue benötigte Folge-Issues über [create-issue](../create-issue/SKILL.md) mit begrenztem Scope anlegen, Duplikate wiederverwenden und verknüpfen. Folge-Issues samt offenen Fragen als endliche Refinement-Queue an den höheren Aufrufer zurückgeben; kein rekursiver Aufruf dieses L2-Skills aus sich selbst.

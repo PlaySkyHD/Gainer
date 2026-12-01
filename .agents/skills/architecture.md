@@ -24,6 +24,8 @@ PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) ste
 
 ## Übergaben und Wiederaufnahme
 
+Vor Issue-Delivery gilt der gemeinsame [Design-/Readiness-Vertrag](refinement-readiness.md): Refinement veröffentlicht eine ohne alten Chat umsetzbare Lösung, Delivery validiert sie in beiden Modi und blockiert fehlende materielle Planung. Ein Todo-Status allein ersetzt diese Prüfung nicht.
+
 Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.
 
 code-review (L1) führt das unabhängige Claude-Review für Implementierungs- und PR-Workflows aus; gainer-review (L1) liefert ergänzende Projektregeln. Das Laden der Regeln allein ist keine unabhängige Review-Ausführung. Der aktuelle Reviewer/Head und die Abdeckung müssen nachgewiesen werden.

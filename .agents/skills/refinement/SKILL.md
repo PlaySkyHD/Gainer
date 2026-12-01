@@ -7,6 +7,8 @@ metadata:
 
 # Refinement
 
+Die [Designphase und den Readiness-Nachweis](../refinement-readiness.md) verbindlich abschließen. Nach Explore und Klärung die fachliche und technische Lösung samt Umsetzung und Prüfzuordnung ausarbeiten; bei UI-Aufgaben auch Ablauf, relevante Zustände und Gestaltungsentscheidungen. Dieses Design vor `ready` mit dem konsolidierten Auftrag veröffentlichen und rücklesen. Die Übergabe muss einem Agenten in einer neuen Session ohne alten Chat die Umsetzung ermöglichen.
+
 Vor Scope-/Lösungsfestlegung intern [openspec-explore](../openspec-explore/SKILL.md) für Kontext aus bestehenden Specs, Repository und verwandten Issues verwenden. Explore untersucht, implementiert nicht und erzeugt keinen Delivery-Start. Relevante Erkenntnisse, Quellen, Entscheidungen und verbleibende Unsicherheit im Issue speichern; diese Evidenz an refine-issue und die spätere Delivery übergeben. So muss deliver-issue keinen Explorer erneut ausführen.
 
 Native Voraussetzungen und Parent/Sub-Issues über [link-issue-relations](../link-issue-relations/SKILL.md) mit belegter Richtung pflegen. Die durch refine-issue erkannten neuen Folge-Issues gehören zur Refinement-Arbeit: die einmal vereinbarte endliche Auswahl in einer Queue nachhalten, jedes enthaltene Issue mit demselben L2-Baustein einzeln refinen und speichern. Weitere neu entdeckte Zweige als Vorschlag zurückgeben, statt den Auftrag unbegrenzt zu erweitern. Ein explizit nur auf das Hauptissue beschränkter Auftrag hat Vorrang. Pro Issue eigene Bereitschaft, offene Fragen und Abschluss-ID samt vorgemerkter Retro; keine automatische Umsetzung.
