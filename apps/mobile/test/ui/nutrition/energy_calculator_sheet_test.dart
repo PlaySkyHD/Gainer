@@ -599,7 +599,7 @@ void main() {
 
       expect(await _textOf(tester, 'energy-body-fat'), '18,5');
       final footer = find.textContaining(
-        'Gewicht und Körperfett aus dem Check-in vom 29.11.',
+        'Gewicht und Körperfett aus dem Check-in vom 29. Nov.',
       );
       await _show(tester, footer);
       expect(footer, findsOne);
@@ -1217,7 +1217,9 @@ void main() {
         '3300',
       );
       expect(await _textOf(tester, 'energy-weight'), '177,41');
-      final footer = find.textContaining('Gewicht aus dem Check-in vom 29.11.');
+      final footer = find.textContaining(
+        'Gewicht aus dem Check-in vom 29. Nov.',
+      );
       await _show(tester, footer);
       expect(footer, findsOne);
       await _expectRow(tester, 'energy-result-rest-day', '2.730 kcal');
