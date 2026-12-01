@@ -33,6 +33,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.AveragePowerWatts,
                 item.EnergyKcal,
                 item.Notes,
+                item.Source,
+                item.SourceName,
             })
             .ToListAsync(cancellationToken);
         return sessions
@@ -47,7 +49,9 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.DistanceKm,
                 item.AveragePowerWatts,
                 item.EnergyKcal,
-                item.Notes))
+                item.Notes,
+                item.Source,
+                item.SourceName))
             .ToList();
     }
 

@@ -102,20 +102,30 @@ public sealed class SyncMutationProcessor(
         catch (Exception exception) when (exception is DailyCheckInConflictException or CustomExerciseConflictException or
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
-            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException)
+            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
         catch (Exception exception) when (exception is DailyCheckInNotFoundException or CustomExerciseNotFoundException or
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
-            WaterIntakeNotFoundException or UserProfileNotFoundException)
+            WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
         catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException)
         {
             throw new SyncMutationValidationException("invalid_payload", "The nutrition or profile payload is invalid.");
+        }
+        catch (DailyActivityValidationException)
+        {
+            throw new SyncMutationValidationException("invalid_payload", "The daily activity payload is invalid.");
+        }
+        catch (DailyActivityDayExistsException)
+        {
+            throw new SyncMutationValidationException(
+                "daily_activity_day_exists",
+                "Another daily activity id already holds this local date.");
         }
         catch (WaterIntakeDayExistsException)
         {
