@@ -22,6 +22,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How are my weight, body fat, lean body mass, sleep and recovery? How active was I (steps, active energy)? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_body_goals` for the goal |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type; `source` `healthKit` marks a workout imported from Apple Health (`sourceName`, e.g. the watch) |
 | What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
+| How much do I really burn? | `get_energy_expenditure` (observed from intake and weight trend, 28 days) | `get_nutrition_averages` for the intake, `list_check_ins` for the weights |
 | Calculate my calorie target; what would a new calculation give? How fast, and how long to my target weight? (only when asked) | `preview_nutrition_targets` (saves nothing; `scenarios` compares several paces in one call) | `get_nutrition_targets` to compare with the current target |
 | What do you know about me? | `get_user_memory` | |
 
@@ -63,6 +64,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | correct or remove a logged food | `update_nutrition_entry`, `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
 | mark a day as training or rest day | `set_day_kind` | when replacing the user's choice |
 | keep a day or meal for later | `save_day_template`, `save_saved_meal` | when changing an existing one |
+| note how a saved meal is prepared (e.g. oven temperature and time) | `save_saved_meal` with `preparationNotes` (read via `list_saved_meals`; omitted keeps the text, empty clears it) | when changing an existing one |
 | remove a template or meal | `delete_day_template`, `archive_saved_meal` | yes |
 | change their calorie and macro target | `set_nutrition_targets` | yes |
 | take over a calculated calorie target they asked for | `apply_calculated_nutrition_targets` (same arguments as `preview_nutrition_targets`) | yes |

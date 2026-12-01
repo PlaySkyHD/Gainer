@@ -303,7 +303,7 @@ public sealed class SyncMutationExecutor(
                             new NutritionItemDetails(
                                 item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))).ToArray();
                     ReusableMealDraft values = ReusableMealDraft.Create(
-                        payload.Name, payload.Description, payload.StandardPortion, components);
+                        payload.Name, payload.Description, payload.StandardPortion, components, payload.PreparationNotes);
                     ReusableMealSnapshot snapshot = await new ReusableMealMutationHandler(context, userContext, timeProvider, collector)
                         .SaveAsync(SaveReusableMealMutation.Create(
                             Metadata(mutationId, content), payload.ReusableMealId, payload.BaseVersion, values), cancellationToken);
@@ -641,7 +641,8 @@ public sealed class SyncMutationExecutor(
         string Name,
         string? Description,
         decimal StandardPortion,
-        IReadOnlyList<ReusableMealComponentPayload> Components);
+        IReadOnlyList<ReusableMealComponentPayload> Components,
+        string? PreparationNotes = null);
     private sealed record ArchiveReusableMealPayload(Guid ReusableMealId, long BaseVersion);
     private sealed record ReusableMealComponentPayload(
         Guid ComponentId,

@@ -570,6 +570,10 @@ class SyncPayloadCodec {
       'baseVersion': baseVersion,
       'name': body['name'],
       'description': body['description'],
+      // Neues optionales Feld nur senden, wenn gesetzt (alte Server kennen es
+      // nicht).
+      if (body['preparationNotes'] != null)
+        'preparationNotes': body['preparationNotes'],
       'standardPortion': body['standardPortion'],
       'components': _mappedList(body['components'], (component) {
         final per100 = _mapValue(component['per100Grams']);

@@ -14,6 +14,7 @@ public sealed class ReusableMeal : UserOwnedEntity
     public Guid Id { get; init; }
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string? PreparationNotes { get; set; }
     public decimal StandardPortion { get; set; }
     public ReusableMealStatus Status { get; set; }
     public DateTime CreatedAtUtc { get; init; }
@@ -109,24 +110,29 @@ public sealed record ReusableMealDraft(
     string Name,
     string? Description,
     decimal StandardPortion,
-    IReadOnlyList<ReusableMealComponentDraft> Components)
+    IReadOnlyList<ReusableMealComponentDraft> Components,
+    string? PreparationNotes = null)
 {
     public static ReusableMealDraft Create(
         string? name,
         string? description,
         decimal standardPortion,
-        IEnumerable<ReusableMealComponentDraft> components)
+        IEnumerable<ReusableMealComponentDraft> components,
+        string? preparationNotes = null)
     {
         ArgumentNullException.ThrowIfNull(components);
         // A missing name in a sync payload is a validation error, not a server fault.
         string normalizedName = name?.Trim() ?? string.Empty;
         string? normalizedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        string? normalizedNotes = string.IsNullOrWhiteSpace(preparationNotes) ? null : preparationNotes.Trim();
         ReusableMealComponentDraft[] ordered = components.OrderBy(item => item.Position).ToArray();
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (normalizedName.Length is 0 or > NutritionLimits.MaxReusableMealNameLength)
             errors[nameof(Name)] = $"Name must contain 1 to {NutritionLimits.MaxReusableMealNameLength} characters.";
         if (normalizedDescription?.Length > NutritionLimits.MaxReusableMealDescriptionLength)
             errors[nameof(Description)] = "Description is too long.";
+        if (normalizedNotes?.Length > NutritionLimits.MaxReusableMealPreparationNotesLength)
+            errors[nameof(PreparationNotes)] = "PreparationNotes is too long.";
         if (standardPortion is < NutritionLimits.MinPortionFactor or > NutritionLimits.MaxPortionFactor)
             errors[nameof(StandardPortion)] = "StandardPortion is outside the allowed range.";
         if (ordered.Length is 0 or > NutritionLimits.MaxReusableMealComponents)
@@ -135,7 +141,7 @@ public sealed record ReusableMealDraft(
                  ordered.Select(item => item.Position).Distinct().Count() != ordered.Length)
             errors[nameof(Components)] = "Component identifiers and positions must be unique.";
         if (errors.Count > 0) throw new NutritionValidationException(errors);
-        return new ReusableMealDraft(normalizedName, normalizedDescription, standardPortion, ordered);
+        return new ReusableMealDraft(normalizedName, normalizedDescription, standardPortion, ordered, normalizedNotes);
     }
 }
 
@@ -148,7 +154,8 @@ public sealed record ReusableMealSnapshot(
     IReadOnlyList<ReusableMealComponentDraft> Components,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    long Version) : IResourceSnapshot
+    long Version,
+    string? PreparationNotes = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.ReusableMeal, ReusableMealId);
 }

@@ -698,6 +698,7 @@ class NutritionRepository {
     final value = ReusableMeal(
       name: input.name,
       description: input.description,
+      preparationNotes: input.preparationNotes,
       standardPortion: input.standardPortion,
       components: input.components,
       status: 'Active',
@@ -749,6 +750,7 @@ class NutritionRepository {
       ReusableMeal(
         name: name,
         description: source.description,
+        preparationNotes: source.preparationNotes,
         standardPortion: source.standardPortion,
         components: [
           for (var index = 0; index < source.components.length; index++)
