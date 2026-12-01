@@ -219,8 +219,9 @@ class _QuickActionTile extends StatelessWidget {
             horizontal: GainerSpacing.xxs,
             vertical: GainerSpacing.s,
           ),
+          // Symbole stehen oben auf einer Linie, auch wenn eine Beschriftung
+          // zweizeilig umbricht.
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 action.icon,
@@ -447,12 +448,16 @@ class _AmountStep extends StatelessWidget {
                               ? 'Anzahl in Stück'
                               : 'Menge in Gramm',
                         ),
+                        // In Stück steht die Menge in Gramm gleich mit
+                        // dabei; so bleibt der Schritt in beiden Einheiten
+                        // gleich aufgebaut.
                         Text(
                           inPieces
-                              ? (pieces.text.trim() == '1'
+                              ? (amount == null
                                     ? 'Stück'
-                                    : 'Stück · je ${_fmtGrams(pieceGrams!)} g')
+                                    : 'Stück · ${_fmtGrams(amount)} g')
                               : 'Gramm',
+                          key: const ValueKey('nutrition-amount-unit-label'),
                           textAlign: TextAlign.center,
                           style: GainerTypography.label.copyWith(
                             color: colors.secondaryText,
@@ -481,11 +486,6 @@ class _AmountStep extends StatelessWidget {
                   value: kcal == null ? '–' : '${_fmtKcal(kcal)} kcal',
                   valueColor: colors.primaryText,
                 ),
-                if (inPieces)
-                  GainerListRow(
-                    title: 'Menge',
-                    value: amount == null ? '–' : '${_fmtGrams(amount)} g',
-                  ),
               ],
             ),
             const SizedBox(height: GainerSpacing.l),

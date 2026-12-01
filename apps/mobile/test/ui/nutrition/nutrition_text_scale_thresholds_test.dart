@@ -99,10 +99,12 @@ void main() {
       ]) {
         await _scrollTo(tester, key);
       }
-      // Die Einheit bleibt bei der Zahl: daneben oder gestapelt in der
-      // Beschriftung.
+      // Die Einheit steht im Feld bei der Zahl, in jeder Schriftgröße.
       expect(
-        scale > 1.5 ? find.text('Anzahl in Stk') : find.text('Stk'),
+        find.descendant(
+          of: find.byKey(const ValueKey('piece-count-field')),
+          matching: find.text('Stk'),
+        ),
         findsOneWidget,
       );
 
