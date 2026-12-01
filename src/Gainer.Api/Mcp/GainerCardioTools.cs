@@ -18,7 +18,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper) with its German label, name of the " +
         "guided template (null for free sessions), start, end, duration in minutes, average and maximum heart rate " +
         "in bpm (from the recorded series, null without signal), distance in km, average power in watts, energy in " +
-        "kcal and note. Defaults to the last 30 days; at most 366 days. Use get_cardio_session for the series.")]
+        "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, with " +
+        "sourceName naming the recording app or device (e.g. Apple Watch, Garmin Connect). Defaults to the last 30 " +
+        "days; at most 366 days. Use get_cardio_session for the series.")]
     public async Task<CardioSessionListResult> ListCardioSessions(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,
@@ -40,13 +42,16 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 item.DistanceKm,
                 item.AveragePowerWatts,
                 item.EnergyKcal,
-                item.Notes))
+                item.Notes,
+                item.Source,
+                item.SourceName))
             .ToList());
     }
 
     [McpServerTool(Name = "get_cardio_session", Title = "Cardio-Einheit", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("One cardio session in full: the fields of list_cardio_sessions plus the target heart rate zone, " +
+    [Description("One cardio session in full: the fields of list_cardio_sessions (including source and sourceName) " +
+        "plus the target heart rate zone, " +
         "the heart rate series in bpm (one value per sampleIntervalSeconds from the start; 0 means no signal), the " +
         "RR intervals in ms as recorded, the sensor name, the planned phases of a guided session (offset and " +
         "duration in seconds, name, zone) and the recovery heart rate at the end and one minute later. Metrics as on " +
@@ -89,6 +94,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 .ToList(),
             session.RecoveryStartBpm,
             session.RecoveryEndBpm,
+            session.Source,
+            session.SourceName,
             new CardioMetricsResult(
                 (int)analysis.ActiveDuration.TotalSeconds,
                 TrainingStatistics.RoundForOutput(analysis.AverageBpm),
@@ -120,7 +127,9 @@ public sealed record CardioSessionListItemResult(
     decimal? DistanceKm,
     decimal? AveragePowerWatts,
     decimal? EnergyKcal,
-    string? Notes);
+    string? Notes,
+    string? Source,
+    string? SourceName);
 
 public sealed record CardioSessionResult(
     Guid SessionId,
@@ -144,6 +153,8 @@ public sealed record CardioSessionResult(
     IReadOnlyList<CardioPhaseResult> Phases,
     int? RecoveryStartBpm,
     int? RecoveryEndBpm,
+    string? Source,
+    string? SourceName,
     CardioMetricsResult Metrics);
 
 public sealed record CardioMetricsResult(

@@ -12,7 +12,9 @@ public sealed record CardioSessionSummary(
     decimal? DistanceKm,
     decimal? AveragePowerWatts,
     decimal? EnergyKcal,
-    string? Notes);
+    string? Notes,
+    string? Source = null,
+    string? SourceName = null);
 
 /// <summary>Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped.</summary>
 public static class CardioHeartRate

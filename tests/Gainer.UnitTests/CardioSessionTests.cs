@@ -244,6 +244,31 @@ public sealed class CardioSessionTests
         AssertInvalid(Valid() with { Phases = [new(0, 60, "A", 140, 140)] }, key);
     }
 
+    [TestMethod]
+    public void SourceIsKnownOrEmptyAndSourceNameIsTrimmedAndBounded()
+    {
+        CardioSessionValues imported = CardioSessionValidation.Normalize(Valid() with
+        {
+            Source = CardioSessionSources.HealthKit,
+            SourceName = "  Apple Watch  ",
+        });
+        Assert.AreEqual("healthKit", imported.Source);
+        Assert.AreEqual("Apple Watch", imported.SourceName);
+
+        CardioSessionValues recorded = CardioSessionValidation.Normalize(Valid());
+        Assert.IsNull(recorded.Source);
+        Assert.IsNull(recorded.SourceName);
+
+        AssertInvalid(Valid() with { Source = "strava" }, nameof(CardioSessionValues.Source));
+        AssertInvalid(Valid() with { Source = "HealthKit" }, nameof(CardioSessionValues.Source));
+        AssertInvalid(Valid() with { Source = string.Empty }, nameof(CardioSessionValues.Source));
+        AssertInvalid(
+            Valid() with { Source = CardioSessionSources.HealthKit, SourceName = new string('x', 101) },
+            nameof(CardioSessionValues.SourceName));
+        Assert.AreEqual(100, CardioSessionValidation.Normalize(
+            Valid() with { Source = CardioSessionSources.HealthKit, SourceName = new string('x', 100) }).SourceName!.Length);
+    }
+
     private static CardioSessionValues Valid() => new(
         Guid.NewGuid(),
         CardioActivityTypes.IndoorCycling,

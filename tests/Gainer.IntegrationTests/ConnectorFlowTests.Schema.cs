@@ -25,6 +25,8 @@ public sealed partial class ConnectorFlowTests
         // Plans and a rhythm, so today has a planned day whose optional fields (slot, archived plan) stay empty.
         await SeedStageFourAsync(owner, "Eigen");
         await SeedCheckInAsync(other, Today.AddDays(-1), 90m);
+        // Apple Health activity without a check-in: list_check_ins returns a day without weight.
+        await SeedActivityAsync(owner, Today.AddDays(-1), 6_000, null);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);

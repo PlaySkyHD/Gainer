@@ -313,6 +313,77 @@ public sealed class PostgreSqlMigrationTests
     }
 
     [TestMethod]
+    public async Task AddDailyActivityAndCardioSourceKeepsRecordedSessionsWithoutASource()
+    {
+        const string previousMigration = "20261201094151_AddUserMemory";
+        Guid userId = Guid.NewGuid();
+        Guid recordedId = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@user, 'source@example.test', 'SOURCE@EXAMPLE.TEST', 'source@example.test', 'SOURCE@EXAMPLE.TEST', FALSE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO training.cardio_sessions ("Id", "UserId", "ActivityType", "StartedAtUtc", "EndedAtUtc", "SampleIntervalSeconds", "HeartRateBpm", "RrIntervalsMs", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (@recorded, @user, 'Running', '2026-11-18T08:00:00Z', '2026-11-18T08:30:00Z', 5, '{120,125}', '{}', '2026-11-18T08:00:00Z', '2026-11-18T08:00:00Z', 2);
+                """, ("user", userId), ("recorded", recordedId));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        DateTime start = new(2026, 11, 19, 8, 0, 0, DateTimeKind.Utc);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(recordedId, stored.Id);
+            Assert.IsNull(stored.Source);
+            Assert.IsNull(stored.SourceName);
+            Assert.AreEqual(2, stored.Version);
+            CardioSession imported = CardioRow(Guid.NewGuid(), CardioActivityTypes.Walking, start, null);
+            imported.Source = CardioSessionSources.HealthKit;
+            imported.SourceName = "Apple Watch";
+            context.CardioSessions.Add(imported);
+            context.DailyActivityDays.Add(new Gainer.Core.BodyTracking.DailyActivityDay
+            {
+                Id = Guid.NewGuid(),
+                LocalDate = new DateOnly(2026, 11, 19),
+                Steps = 8_000,
+                CreatedAtUtc = start,
+                UpdatedAtUtc = start,
+                Version = 1,
+            });
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            CardioSession unknown = CardioRow(Guid.NewGuid(), CardioActivityTypes.Walking, start.AddDays(1), null);
+            unknown.Source = "strava";
+            context.CardioSessions.Add(unknown);
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            context.DailyActivityDays.Add(new Gainer.Core.BodyTracking.DailyActivityDay
+            {
+                Id = Guid.NewGuid(),
+                LocalDate = new DateOnly(2026, 11, 20),
+                Steps = 200_001,
+                CreatedAtUtc = start,
+                UpdatedAtUtc = start,
+                Version = 1,
+            });
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
     public async Task AddCardioActivityTypesKeepsIndoorCyclingSessionsAndAcceptsTheNewTypes()
     {
         const string previousMigration = "20261201061458_AddMobilityCatalog";
@@ -335,15 +406,18 @@ public sealed class PostgreSqlMigrationTests
             });
             await previous.SaveChangesAsync(TestContext.CancellationToken);
         }
-        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        // SQL instead of the current model, which has columns added by later migrations.
+        await using (NpgsqlConnection connection = new(ConnectionString))
         {
-            previous.CardioSessions.Add(CardioRow(cyclingId, CardioActivityTypes.IndoorCycling, start, 165m));
-            await previous.SaveChangesAsync(TestContext.CancellationToken);
-        }
-        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
-        {
-            previous.CardioSessions.Add(CardioRow(Guid.NewGuid(), CardioActivityTypes.Running, start.AddDays(1), null));
-            await Assert.ThrowsAsync<DbUpdateException>(() => previous.SaveChangesAsync(TestContext.CancellationToken));
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO training.cardio_sessions ("Id", "UserId", "ActivityType", "StartedAtUtc", "EndedAtUtc", "SampleIntervalSeconds", "HeartRateBpm", "RrIntervalsMs", "AveragePowerWatts", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (@cycling, @user, 'IndoorCycling', '2026-10-18T08:00:00Z', '2026-10-18T08:30:00Z', 5, '{120,125}', '{}', 165, '2026-10-18T08:00:00Z', '2026-10-18T08:00:00Z', 3);
+                """, ("cycling", cyclingId), ("user", userId));
+            _ = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connection, """
+                INSERT INTO training.cardio_sessions ("Id", "UserId", "ActivityType", "StartedAtUtc", "EndedAtUtc", "SampleIntervalSeconds", "HeartRateBpm", "RrIntervalsMs", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (gen_random_uuid(), @user, 'Running', '2026-10-19T08:00:00Z', '2026-10-19T08:30:00Z', 5, '{120,125}', '{}', '2026-10-19T08:00:00Z', '2026-10-19T08:00:00Z', 3);
+                """, ("user", userId)));
         }
 
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))

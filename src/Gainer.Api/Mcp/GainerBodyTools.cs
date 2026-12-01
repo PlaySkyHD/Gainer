@@ -5,9 +5,16 @@ using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>Personal data, body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV).</summary>
+/// <summary>
+/// Personal data, body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV) with the daily
+/// activity totals from Apple Health.
+/// </summary>
 [McpServerToolType]
-public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueries profiles, TimeProvider timeProvider)
+public sealed class GainerBodyTools(
+    IBodyTrackingQueries body,
+    IDailyActivityQueries activity,
+    IUserProfileQueries profiles,
+    TimeProvider timeProvider)
 {
     private const int MaximumCheckInDays = 366;
 
@@ -34,28 +41,48 @@ public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueri
     [McpServerTool(Name = "list_check_ins", Title = "Check-ins", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Daily check-ins in a range of local days, oldest first: body weight in kg, logged calories and macros, " +
-        "steps, sleep minutes, resting heart rate (bpm) and resting HRV (RMSSD in ms). Days without a check-in are " +
-        "missing, not zero. Defaults to the last 30 days; at most 366 days.")]
+        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms) and active energy in kcal. Steps " +
+        "and active energy come from Apple Health per day, also on days without a weight; such days have weightKg " +
+        "null. When a check-in and Apple Health both have steps, the higher value counts. Active energy is a " +
+        "wearable estimate and is not used in the calorie targets. Days with neither a check-in nor Apple Health " +
+        "data are missing, not zero; a null value means no data. Defaults to the last 30 days; at most 366 days.")]
     public async Task<CheckInListResult> ListCheckIns(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,
         CancellationToken cancellationToken = default)
     {
         (DateOnly start, DateOnly end) = McpDates.Range(timeProvider, from, through, 30, MaximumCheckInDays);
-        IReadOnlyList<DailyCheckInSnapshot> items = await body.GetCheckInsBetweenAsync(start, end, cancellationToken);
-        return new CheckInListResult(start, end, items
-            .Select(item => new CheckInResult(
-                item.LocalDate,
-                item.Values.WeightKg,
-                item.Values.CaloriesKcal,
-                item.Values.ProteinGrams,
-                item.Values.CarbohydrateGrams,
-                item.Values.FatGrams,
-                item.Values.Steps,
-                item.Values.SleepMinutes,
-                item.Values.RestingHeartRateBpm,
-                item.Values.RestingHrvMs))
+        IReadOnlyList<DailyCheckInSnapshot> checkIns = await body.GetCheckInsBetweenAsync(start, end, cancellationToken);
+        IReadOnlyList<DailyActivityDaySnapshot> activityDays = await activity.GetDaysAsync(start, end, cancellationToken);
+        Dictionary<DateOnly, DailyCheckInSnapshot> checkInsByDay = checkIns.ToDictionary(item => item.LocalDate);
+        Dictionary<DateOnly, DailyActivityDaySnapshot> activityByDay = activityDays.ToDictionary(item => item.LocalDate);
+        return new CheckInListResult(start, end, checkInsByDay.Keys
+            .Union(activityByDay.Keys)
+            .Order()
+            .Select(day => Day(day, checkInsByDay.GetValueOrDefault(day), activityByDay.GetValueOrDefault(day)))
             .ToList());
+    }
+
+    private static CheckInResult Day(DateOnly day, DailyCheckInSnapshot? checkIn, DailyActivityDaySnapshot? activity)
+    {
+        DailyCheckInValues? values = checkIn?.Values;
+        int? steps = (values?.Steps, activity?.Steps) switch
+        {
+            ({ } logged, { } imported) => Math.Max(logged, imported),
+            (var logged, var imported) => logged ?? imported,
+        };
+        return new CheckInResult(
+            day,
+            values?.WeightKg,
+            values?.CaloriesKcal,
+            values?.ProteinGrams,
+            values?.CarbohydrateGrams,
+            values?.FatGrams,
+            steps,
+            values?.SleepMinutes,
+            values?.RestingHeartRateBpm,
+            values?.RestingHrvMs,
+            activity?.ActiveEnergyKcal);
     }
 }
 
@@ -99,9 +126,13 @@ public sealed record BodyGoalResult(
 
 public sealed record CheckInListResult(DateOnly From, DateOnly Through, IReadOnlyList<CheckInResult> CheckIns);
 
+/// <summary>
+/// One local day: the check-in values (null without a check-in) and the Apple Health totals. Steps are the higher of
+/// both sources.
+/// </summary>
 public sealed record CheckInResult(
     DateOnly Date,
-    decimal WeightKg,
+    decimal? WeightKg,
     decimal? CaloriesKcal,
     decimal? ProteinGrams,
     decimal? CarbohydrateGrams,
@@ -109,4 +140,5 @@ public sealed record CheckInResult(
     int? Steps,
     int? SleepMinutes,
     int? RestingHeartRateBpm,
-    int? RestingHrvMs);
+    int? RestingHrvMs,
+    int? ActiveEnergyKcal);
