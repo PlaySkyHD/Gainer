@@ -525,6 +525,32 @@ void main() {
       expect((await repository.read()).checkIns, isEmpty);
     });
 
+    test(
+      'Gewichtsimport verwirft eine fettfreie Masse ab dem neuen Gewicht',
+      () async {
+        await save(fat: 15, lean: 68);
+        await repository.importHealthWeight(
+          probeId: 'p-lean',
+          localDate: '2026-10-12',
+          weightKg: 65,
+          replaceExistingCheckIn: true,
+          sessionGuard: () => true,
+        );
+        expect((await stored()).weightKg, 65);
+        expect((await stored()).bodyFatPercent, 15);
+        expect((await stored()).leanBodyMassKg, isNull);
+        await save(weight: 70, lean: 60);
+        await repository.importHealthWeight(
+          probeId: 'p-keep',
+          localDate: '2026-10-12',
+          weightKg: 69,
+          replaceExistingCheckIn: true,
+          sessionGuard: () => true,
+        );
+        expect((await stored()).leanBodyMassKg, 60);
+      },
+    );
+
     test('Gewichtsimport und Ruhewerte behalten beide Werte', () async {
       await save(fat: 15, lean: 68);
       await repository.recordRestingMeasurement(

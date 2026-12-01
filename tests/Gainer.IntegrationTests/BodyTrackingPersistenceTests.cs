@@ -246,7 +246,7 @@ public sealed class BodyTrackingPersistenceTests
             Assert.AreEqual(2m, stored.BodyFatPercent);
             Assert.AreEqual(79.99m, stored.LeanBodyMassKg);
         }
-        (decimal? fat, decimal? lean)[] invalid = [(1.9m, null), (70.1m, null), (null, 0m), (null, 80m), (null, 81m)];
+        (decimal? fat, decimal? lean)[] invalid = [(1.9m, null), (70.1m, null), (null, 0m), (null, 0.004m), (null, 80m), (null, 81m)];
         foreach ((decimal? fat, decimal? lean) in invalid)
         {
             await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);

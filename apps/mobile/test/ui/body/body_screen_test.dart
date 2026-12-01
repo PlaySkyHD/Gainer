@@ -823,6 +823,43 @@ void main() {
     expect(find.text('lbs'), findsWidgets);
   });
 
+  testWidgets('fettfreie Masse folgt der Kontoeinheit lbs', (tester) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: accountId);
+    final repository = BodyRepository(store: store, clock: () => _fixedNow);
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_fixedNow),
+        weightKg: 80,
+        leanBodyMassKg: 68,
+      ),
+    );
+    final preferences = TrainingPreferences(store: store);
+    await seedTrainingPreferences(
+      preferences,
+      const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+    );
+    final model = BodyViewModel(repository, trainingPreferences: preferences);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('149,9 lbs'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+    final lean = find.byKey(const ValueKey('body-checkin-lean-mass'));
+    expect(tester.widget<CupertinoTextField>(lean).controller!.text, '149,91');
+    // Speichern ohne Änderung lässt die fettfreie Masse in kg stehen.
+    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+    await tester.pumpAndSettle();
+    final saved = (await repository.read()).checkIns.single.value;
+    expect(saved.leanBodyMassKg, closeTo(68, 0.01));
+  });
+
   testWidgets('Verlaufszeile öffnet den Check-in dieses Tages', (tester) async {
     final database = LocalDatabase(NativeDatabase.memory());
     addTearDown(database.close);

@@ -605,7 +605,7 @@ class BodyRepository {
       restingHeartRateBpm: (previous?['restingHeartRateBpm'] as num?)?.toInt(),
       restingHrvMs: (previous?['restingHrvMs'] as num?)?.toInt(),
       bodyFatPercent: (previous?['bodyFatPercent'] as num?)?.toDouble(),
-      leanBodyMassKg: (previous?['leanBodyMassKg'] as num?)?.toDouble(),
+      leanBodyMassKg: _leanBelowWeight(previous?['leanBodyMassKg'], weightKg),
       createdAtUtc:
           previous?['createdAtUtc'] as String? ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
@@ -691,6 +691,13 @@ List<LocalResourceExpectation> _checkInExpectations(
       value: localDate,
     ),
 ];
+
+/// Übernommene fettfreie Masse nur, solange sie unter dem neuen Gewicht liegt;
+/// sonst gehört sie zu einer anderen Messung und verfällt.
+double? _leanBelowWeight(Object? stored, double weightKg) {
+  final lean = (stored as num?)?.toDouble();
+  return lean != null && lean < weightKg ? lean : null;
+}
 
 DailyCheckIn _copyCheckIn(
   DailyCheckIn prior, {

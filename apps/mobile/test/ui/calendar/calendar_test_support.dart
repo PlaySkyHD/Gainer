@@ -125,6 +125,8 @@ class CalendarHarness {
     double weightKg = 82.4,
     int? steps,
     int? sleepMinutes,
+    double? bodyFatPercent,
+    double? leanBodyMassKg,
   }) async {
     await body.saveCheckIn(
       DailyCheckInInput(
@@ -136,6 +138,8 @@ class CalendarHarness {
         fatGrams: null,
         steps: steps,
         sleepMinutes: sleepMinutes,
+        bodyFatPercent: bodyFatPercent,
+        leanBodyMassKg: leanBodyMassKg,
       ),
     );
   }

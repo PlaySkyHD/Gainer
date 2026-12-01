@@ -110,7 +110,8 @@ public sealed class DailyCheckInMutationHandler(
             errors[nameof(values.BodyFatPercent)] =
                 $"Body fat must be between {BodyTrackingLimits.MinBodyFatPercent} and {BodyTrackingLimits.MaxBodyFatPercent} percent.";
         }
-        if (values.LeanBodyMassKg is { } lean && (lean <= 0 || lean >= values.WeightKg))
+        if (values.LeanBodyMassKg is { } lean &&
+            (Math.Round(lean, 2, MidpointRounding.AwayFromZero) <= 0 || lean >= values.WeightKg))
         {
             errors[nameof(values.LeanBodyMassKg)] = "Lean body mass must be positive and below the weight.";
         }
