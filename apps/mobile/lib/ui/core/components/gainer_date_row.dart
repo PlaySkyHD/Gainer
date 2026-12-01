@@ -246,16 +246,60 @@ class GainerDateRow extends StatefulWidget {
 }
 
 class _GainerDateRowState extends State<GainerDateRow> {
+  /// Immer nur eine aufgeklappte Auswahl: Öffnen schließt die vorige.
+  static _GainerDateRowState? _current;
+
+  final _pickerKey = GlobalKey();
   var _open = false;
 
   void _toggle() {
     GainerHaptics.selection();
-    setState(() => _open = !_open);
+    final opening = !_open;
+    if (opening) {
+      final previous = _current;
+      if (previous != null && previous != this && previous.mounted) {
+        previous._close();
+      }
+      _current = this;
+    } else if (_current == this) {
+      _current = null;
+    }
+    setState(() => _open = opening);
+    if (opening) {
+      // Die Auswahl kann unter dem Rand aufgehen; nach dem Aufklappen
+      // vollständig ins Bild holen.
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      Future<void>.delayed(const Duration(milliseconds: 240), () {
+        final target = _pickerKey.currentContext;
+        if (!mounted || target == null || !target.mounted) return;
+        Scrollable.ensureVisible(
+          target,
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      });
+    }
+  }
+
+  void _close() {
+    if (_open) setState(() => _open = false);
+  }
+
+  @override
+  void dispose() {
+    if (_current == this) _current = null;
+    super.dispose();
   }
 
   void _pickDay(DateTime day) {
     widget.onChanged?.call(_withTime(day, widget.value));
-    if (widget.mode == GainerDateMode.date) setState(() => _open = false);
+    if (widget.mode == GainerDateMode.date) {
+      setState(() => _open = false);
+      if (_current == this) _current = null;
+    }
   }
 
   @override
@@ -285,6 +329,7 @@ class _GainerDateRowState extends State<GainerDateRow> {
           alignment: Alignment.topCenter,
           child: open
               ? Padding(
+                  key: _pickerKey,
                   padding: const EdgeInsets.fromLTRB(
                     GainerSpacing.s,
                     0,

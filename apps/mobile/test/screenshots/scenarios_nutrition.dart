@@ -99,4 +99,12 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.scrollToKey('nutrition-averages-entry');
     await d.tapKey('nutrition-averages-entry');
   }),
+  ScreenshotScenario(
+    'nutrition-day-picker',
+    'Tag im Ernährungstagebuch wählen',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-date-pill');
+    },
+  ),
 ];

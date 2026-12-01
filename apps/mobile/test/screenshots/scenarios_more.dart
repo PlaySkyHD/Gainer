@@ -32,4 +32,33 @@ final moreScenarios = <ScreenshotScenario>[
     await d.scrollToText('Strava');
     await d.tapText('Strava');
   }),
+  ScreenshotScenario(
+    'personal-data-birthdate',
+    'Geburtsdatum wählen (Kalender)',
+    (d) async {
+      await d.tab('Mehr');
+      await d.tapKey('more-account-card');
+      await d.tapKey('personal-data-birth-date');
+    },
+  ),
+  ScreenshotScenario(
+    'personal-data-birthdate-years',
+    'Geburtsdatum: Sprung zu Jahr',
+    (d) async {
+      await d.tab('Mehr');
+      await d.tapKey('more-account-card');
+      await d.tapKey('personal-data-birth-date');
+      await d.tapKey('gainer-calendar-title');
+    },
+  ),
+  ScreenshotScenario('cardio-phase-editor', 'Cardio-Vorlage: Phase mit Dauer', (
+    d,
+  ) async {
+    await d.tab('Mehr');
+    await d.scrollToText('Cardio');
+    await d.tapText('Cardio');
+    await d.tapKey('cardio-settings-templates');
+    await d.tapSemantics('Neue Vorlage');
+    await d.tapKey('cardio-template-add-phase');
+  }),
 ];

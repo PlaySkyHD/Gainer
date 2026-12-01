@@ -80,4 +80,31 @@ final trainingScenarios = <ScreenshotScenario>[
     await d.tapSemantics('Cardio starten');
     await d.tapKey('cardio-start');
   }),
+  ScreenshotScenario('training-rest-timer', 'Pausentimer im Training', (
+    d,
+  ) async {
+    await d.tab('Übersicht');
+    await d.tapKey('training-today-start');
+    await d.tapSemantics('Timer');
+  }),
+  ScreenshotScenario(
+    'training-rest-timer-add',
+    'Pausentimer: Dauer für neuen Shortcut wählen',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapKey('training-today-start');
+      await d.tapSemantics('Timer');
+      await d.tapSemantics('Shortcut hinzufügen');
+    },
+  ),
+  ScreenshotScenario(
+    'training-workout-time',
+    'Startzeit des Trainings ändern',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapKey('training-today-start');
+      await d.tapText('Startzeit');
+      await d.tapKey('workout-time-clock');
+    },
+  ),
 ];

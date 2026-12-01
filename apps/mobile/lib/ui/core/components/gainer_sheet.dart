@@ -174,32 +174,37 @@ class GainerSheetHeader extends StatelessWidget {
         GainerSpacing.xs,
         GainerSpacing.xxs,
       ),
-      child: SizedBox(
-        height: 52,
-        child: NavigationToolbar(
-          leading:
-              leading ??
-              GainerToolbarButton(
-                icon: CupertinoIcons.xmark,
-                semanticLabel: 'Schließen',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-          middle: Semantics(
-            header: true,
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
+      // Wie eine Navigationsleiste wächst der Kopf nur begrenzt mit der
+      // Schriftgröße; Titel und Aktion bleiben in der festen Höhe lesbar.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: SizedBox(
+          height: 52,
+          child: NavigationToolbar(
+            leading:
+                leading ??
+                GainerToolbarButton(
+                  icon: CupertinoIcons.xmark,
+                  semanticLabel: 'Schließen',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+            middle: Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GainerTypography.cardTitle.copyWith(
+                  color: colors.primaryText,
+                ),
               ),
             ),
+            trailing: trailing == null
+                ? null
+                : GainerHeaderActionScope(child: trailing!),
+            middleSpacing: GainerSpacing.xs,
           ),
-          trailing: trailing == null
-              ? null
-              : GainerHeaderActionScope(child: trailing!),
-          middleSpacing: GainerSpacing.xs,
         ),
       ),
     );

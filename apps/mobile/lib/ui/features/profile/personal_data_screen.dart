@@ -87,6 +87,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       initial: _model.birthDatePickerStart,
       minimum: _model.birthDateMinimum,
       maximum: _model.birthDateMaximum,
+      // Heute oder gestern ergeben als Geburtsdatum keinen Sinn.
+      shortcuts: const [],
     );
     if (picked == null) return;
     await _report(await _model.saveBirthDate(picked));

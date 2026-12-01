@@ -86,12 +86,11 @@ Future<void> runUiDesignCaptureFlow(
   await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('body-save-goal')), findsOneWidget);
   await capture('sheet-goal');
+  // Das Startdatum klappt einen Kalender direkt im Sheet auf.
   await tester.tap(find.byKey(const ValueKey('body-start-date')));
   await tester.pumpAndSettle();
-  expect(find.text('Fertig'), findsOneWidget);
+  expect(find.byKey(const ValueKey('gainer-calendar-title')), findsOneWidget);
   await capture('date-picker');
-  await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
-  await tester.pumpAndSettle();
   await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
   await tester.pumpAndSettle();
 
