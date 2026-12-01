@@ -80,8 +80,8 @@ public sealed partial class ConnectorFlowTests
         Guid other = await CreateUserAsync(app, "other@example.test");
         Guid ownMeal = await SeedMealAsync(owner, "Overnight Oats");
         Guid foreignMeal = await SeedMealAsync(other, "Fremdgericht");
-        await SeedOwnDataAsync(owner, "Skyr", "Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
-        await SeedOwnDataAsync(other, "Fremdes Müsli", "Fremde Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Bulk);
+        await SeedOwnDataAsync(owner, "Skyr", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
+        await SeedOwnDataAsync(other, "Fremdes Müsli", Gainer.Core.BodyTracking.BodyGoalKind.Bulk);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);
@@ -288,7 +288,7 @@ public sealed partial class ConnectorFlowTests
         Guid other = await CreateUserAsync(app, "other@example.test");
         await SeedCheckInAsync(other, Today, 99m);
         await SeedCheckInAsync(owner, Today.AddDays(-100), 90m);
-        await SeedOwnDataAsync(owner, "Skyr", "Notiz", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
+        await SeedOwnDataAsync(owner, "Skyr", Gainer.Core.BodyTracking.BodyGoalKind.Cut);
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);

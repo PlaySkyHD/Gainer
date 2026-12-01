@@ -48,7 +48,7 @@ Einträge der Kategorien `availability`, `experience`, `supplements`, `goal` und
 
 ### Requirement: Nutzergedächtnis und Konto
 
-Das Nutzergedächtnis MUST NOT im Sync-Feed liegen und MUST mit dem Konto gelöscht werden. Es ist vom Coach-Gedächtnis getrennt.
+Das Nutzergedächtnis MUST NOT im Sync-Feed liegen und MUST mit dem Konto gelöscht werden.
 
 #### Scenario: Konto gelöscht
 - **GIVEN** Nutzer A und Nutzer B haben Einträge
@@ -122,7 +122,7 @@ Auf Wunsch des Nutzers DARF ein Assistent Kalorien- und Makroziele als gekennzei
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte, Coach-Notizen, Nutzergedächtnis und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training

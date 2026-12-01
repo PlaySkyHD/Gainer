@@ -19,7 +19,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 void main() {
   group('ApiClient', () {
-    test('loads server-computed progress insights and submits read-only coach questions', () async {
+    test('loads server-computed progress insights', () async {
       final requests = <String>[];
       final server = await _TestApiServer.start((request) async {
         requests.add('${request.method} ${request.uri.path}');
@@ -81,25 +81,6 @@ void main() {
             'workoutsLast7Days': 2,
           });
         }
-        if (request.uri.path == '/api/v1/coach/responses') {
-          final body = jsonDecode(
-            await utf8.decoder.bind(request).join(),
-          ) as Map<String, dynamic>;
-          expect(body, {'question': 'How consistent was my training?'});
-          return _json(request, {
-            'summary': 'You completed two workouts.',
-            'observations': [
-              {
-                'text': 'Training was recorded on two days.',
-                'factIds': ['workout-count'],
-              },
-            ],
-            'facts': [],
-            'dataGaps': [],
-            'suggestions': ['Continue your routine.'],
-            'asOfRevision': 12,
-          });
-        }
         request.response.statusCode = HttpStatus.notFound;
         await request.response.close();
       });
@@ -111,11 +92,8 @@ void main() {
       );
       try {
         final dashboard = await api.getDashboardInsights(days: 30);
-        final answer = await api.askCoach('How consistent was my training?');
         expect(dashboard.training.workoutCount, 2);
         expect(dashboard.nutrition.caloriesKcal.value, 2100);
-        expect(answer.observations, ['Training was recorded on two days.']);
-        expect(answer.suggestions, ['Continue your routine.']);
         expect(requests, contains('GET /api/v1/insights/dashboard'));
       } finally {
         api.close();

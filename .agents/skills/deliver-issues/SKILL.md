@@ -1,0 +1,27 @@
+---
+name: deliver-issues
+description: Liefere eine begrenzte Menge GitHub-Issues durch wiederholtes deliver-issue. Auch für agent-retro-Backlogs; neue Retro-Issues bleiben außerhalb der laufenden Auswahl.
+metadata:
+  layer: "5"
+---
+
+# Deliver Issues
+
+Lies [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Unterstütze `--mode hybrid|agentic`, Standard hybrid. Vor jeder Implementierung vollständiges Refinement in beiden Modi verlangen; neue Fragen gemäß Modus behandeln.
+
+Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md). Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
+
+Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Eine noch offene Hybrid-Rückfrage beendet den fachlichen Schritt nicht. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
+
+Lies [die Architektur](../architecture.md). Eingabe: explizite Issue-Liste oder Filter mit endlicher Obergrenze. Fehlt bei einem Filter die Grenze, einmalig den aktuellen Trefferbestand als feste Menge einfrieren und vor Beginn zeigen.
+
+Bestimme Abhängigkeiten und Reihenfolge. Arbeite standardmäßig seriell: rufe je Issue [deliver-issue](../deliver-issue/SKILL.md) auf, einschließlich dessen Retro. Jeder Lauf holt origin/main nach vorherigen Merges neu. Ein bereits blockiertes Issue wird nicht blind erneut gestartet. Unabhängige Issues können danach weitergehen; abhängige bleiben mit Grund blockiert.
+
+Parallelisierung nur auf ausdrücklichen Nutzerauftrag, mit disjunkten Dateibereichen und eigenen Worktrees. Delegiere dabei ausschließlich denselben L4-Vertrag. Nutze den Live-Modellkatalog des verfügbaren Orchestrators; keine fest verdrahteten Providernamen. Halte Task-IDs und Status fest. Bei T3-Reviews ist jede neue Review-Runde ein neuer delegierter Task mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden. Kein automatischer Wechsel in einen neuen Top-Level-Thread.
+
+Jeder delegierte Auftrag enthält Issue/Repository, aktuellen refinementsfähigen Stand, Modus, abgegrenzten Dateibereich, Lessons-/Navigationsregeln, Basis-/Branchvorgabe, passende Checks und erwartete Übergabe. Für agent-retro die vorgeschlagene Änderung zuvor gegen die tatsächliche Ursache prüfen. Reports enthalten Branch/Head, Diff-Scope, Prüfbelege, Review-Abdeckung und Umwege; „fertig“ ohne diese Belege reicht nicht.
+
+Gemeinsame Bausteine und abhängige Issues zuerst liefern, danach abhängige Branches auf dem neuen origin/main beginnen. Nach jedem Merge verbleibende PRs auf Konflikte prüfen; Konflikte im eigenen Issue-Branch lösen und Qualitätsbelege erneuern. Bei T3-Watch auf Ereignisse warten, keine eigene Polling-Schleife daneben starten. Übergaben enthalten Issue, Worktree/Branch, OpenSpec-Change, PR/Head, Review/Sonar/Checks, Merge und noch offene fachliche Retros. Auf main nichts implementieren oder direkt pushen.
+
+Neue Retro-Issues während dieses Batches nicht hinzufügen; das verhindert eine unbegrenzte Selbstverbesserungsschleife. Bereits gemergte Issues beim Wiederanlauf überspringen, ausstehende Retro separat abschließen. Abschluss je Issue: PR/Merge, Qualitätsbelege, Retro oder konkreter Blocker. Eine zusätzliche Batch-Retro nur auf Wunsch, ohne doppelte Findings.
+

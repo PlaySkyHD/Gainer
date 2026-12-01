@@ -1,3 +1,3 @@
 # graphify
-- **graphify** (`.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
+- **graphify** (`.agents/skills/graphify/SKILL.md`, L2) - query, update or build the project knowledge graph. Trigger: `/graphify`; Claude uses the relative alias.
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.

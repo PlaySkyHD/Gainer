@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
-using Gainer.Core.Coach;
 using Gainer.Core.Memory;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
@@ -82,9 +81,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<StravaExport> StravaExports => Set<StravaExport>();
 
-    /// <summary>Notes the user confirmed for the coach.</summary>
-    public DbSet<CoachMemory> CoachMemories => Set<CoachMemory>();
-
     /// <summary>Facts about the user that connected assistants keep with the user's consent.</summary>
     public DbSet<UserMemoryEntry> UserMemoryEntries => Set<UserMemoryEntry>();
 
@@ -143,35 +139,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureTraining(builder);
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
-        ConfigureCoach(builder);
         ConfigureMemory(builder);
         ApplyStorageConventions(builder.Model);
         ApplyUserQueryFilters(builder);
-    }
-
-    private static void ConfigureCoach(ModelBuilder modelBuilder)
-    {
-        modelBuilder.Entity<CoachMemory>(memory =>
-        {
-            memory.ToTable("coach_memories", DatabaseSchemas.Ai, table =>
-            {
-                table.HasCheckConstraint(
-                    "CK_coach_memories_category",
-                    "\"Category\" IN ('Goal', 'Preference', 'Intolerance', 'Injury', 'Other')");
-                table.HasCheckConstraint(
-                    "CK_coach_memories_text",
-                    $"length(trim(\"Text\")) > 0 AND length(\"Text\") <= {CoachMemoryRules.MaxTextLength}");
-            });
-            memory.HasKey(item => item.Id);
-            memory.Property(item => item.Id).ValueGeneratedNever();
-            memory.Property(item => item.Category).HasConversion<string>().HasMaxLength(16);
-            memory.Property(item => item.Text).HasMaxLength(CoachMemoryRules.MaxTextLength).IsRequired();
-            memory.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
-            memory.HasOne<AppUser>()
-                .WithMany()
-                .HasForeignKey(item => item.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
     }
 
     private static void ConfigureMemory(ModelBuilder modelBuilder)

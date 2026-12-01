@@ -1,6 +1,5 @@
 using System.Data;
 using System.Text.Json;
-using Gainer.Core.Coach;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -11,8 +10,8 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>
 /// Takes the newest change of every resource from the user-scoped change feed and drops
 /// tombstones. Ordering uses the batch revision, not the resource version, because a hard
-/// deleted resource recreated under the same id starts again at version 1. The coach memory
-/// and the user memory are not part of the change feed and are read from their own tables.
+/// deleted resource recreated under the same id starts again at version 1. The user memory is not part of the
+/// change feed and is read from its own table.
 /// </summary>
 public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataExport
 {
@@ -35,14 +34,8 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 orderby item.ResourceType, item.ResourceId
                 select new { item.ResourceType, item.ResourceId, item.ResourceVersion, item.SnapshotJson })
             .ToListAsync(cancellationToken);
-        // Same snapshot as the resources; the query filter keeps it to the current user.
-        List<CoachMemoryItem> memories = await context.CoachMemories.AsNoTracking()
-            .OrderByDescending(item => item.CreatedAtUtc)
-            .ThenBy(item => item.Id)
-            .Select(item => new CoachMemoryItem(
-                item.Id, item.Category, item.Text, item.CreatedAtUtc, item.UpdatedAtUtc, item.Version))
-            .ToListAsync(cancellationToken);
-        // The review flag only matters to assistants; the export keeps the stored facts.
+        // Same snapshot as the resources; the query filter keeps it to the current user. The review flag only
+        // matters to assistants; the export keeps the stored facts.
         List<UserMemoryItem> userMemories = await context.UserMemoryEntries.AsNoTracking()
             .OrderBy(item => item.CreatedAtUtc)
             .ThenBy(item => item.Id)
@@ -57,7 +50,6 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 item.ResourceId,
                 item.ResourceVersion,
                 JsonDocument.Parse(item.SnapshotJson!).RootElement.Clone())).ToList(),
-            memories,
             userMemories);
     }
 }

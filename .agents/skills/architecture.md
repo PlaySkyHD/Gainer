@@ -1,0 +1,45 @@
+# Skill-Architektur
+
+Quelle für Skills ist `.agents/skills`; `.claude/skills` enthält nur relative Symlinks. Ordner bleiben flach, damit beide Agents sie entdecken. Die Schicht ist `metadata.layer`; der Aufrufgraph steht in [layers.json](layers.json).
+
+## Abhängigkeitsregel
+
+Ein Skill auf Ln darf nur registrierte Skills auf Lm mit m < n aufrufen. L1 ruft keine Skills auf. Keine Geschwisteraufrufe, Rücksprünge oder Zyklen. Das gilt auch für indirekte Aufrufe, Unteragenten, automatische Skill-Auswahl und das Laden eines anderen SKILL.md als Verhaltensanweisung. CLI, Tools, Skripte und eigene Referenzdateien sind keine Skills. Ein unverbindlicher Hinweis, welchen Skill der Nutzer später starten kann, ist kein Aufruf.
+
+Vor dem Aufruf den Eintrag in layers.json prüfen. Nicht deklarierte Aufrufe sind verboten. Ein unbekannter/externer Skill muss vor der Integration auf Abhängigkeiten geprüft und mit Schicht registriert werden; kein blinder Aufruf aus dynamischen CLI-Instructions. Bei unerlaubter Abhängigkeit die Verantwortung korrekt verschieben, nicht den Aufruf als Inline-Arbeit tarnen. Direkte Nutzung durch den Nutzer ist auf jeder Schicht möglich.
+
+- L1: spezialisierte Fähigkeiten, etwa Issue lesen/erstellen, Worktree, Review, OpenSpec-Artefakte/Apply/Verify und Design-Referenzen.
+- L2: zusammengesetzte Verfahren, etwa Refinement, Implementierung, OpenSpec-Archiv/Sync und TDD.
+- L3: Abschluss und Rückkopplung, etwa PR-Delivery, Retro und OpenSpec-Onboarding.
+- Ideen und Refinement: create-idea (L2) erfasst frühe Ideen über create-issue (L1); refinement (L3) führt Ideen oder Issues über refine-issue (L2) bis zum umsetzungsreifen Auftrag. Offene Fragen sind bei einer Idee erlaubt, beim Status ready nicht.
+- L4: ein Issue vollständig liefern.
+- L5: mehrere Issue-Lieferungen koordinieren.
+- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi verlangen vollständiges Refinement, agentic außerdem keine offenen Fragen und keine interaktive Umsetzungsschleife.
+
+Die bestehenden Design- und OpenSpec-Skills behalten ihre fachliche Rolle. Querverweise zur Einordnung oder zum nächsten Nutzerauftrag sind keine Laufzeit-Abhängigkeiten. Die tatsächlich genutzten Aufrufe sind im Manifest erfasst. Batch-Orchestrierung liegt ausschließlich in deliver-issues und dem spezialisierten Retro-Einstieg.
+
+Graphify ist als L2-Werkzeugworkflow zentral registriert. Animationsaufgaben sind in audit-animations (L1), improve-animations (L2, ausschließlich Audit-Koordination) und implement-animation-plan (L3, ausgewählte Umsetzung) getrennt. TDD (L2) verwendet vorhandenes Refinement statt einer zusätzlichen Pflichtbestätigung für jede Testgrenze und beachtet hybrid/agentic.
+
+## Übergaben und Wiederaufnahme
+
+Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.
+
+code-review (L1) führt das unabhängige Claude-Review für Implementierungs- und PR-Workflows aus; gainer-review (L1) liefert ergänzende Projektregeln. Das Laden der Regeln allein ist keine unabhängige Review-Ausführung. Der aktuelle Reviewer/Head und die Abdeckung müssen nachgewiesen werden.
+
+Die tatsächlich bedingten Aufrufe für Graph-Navigation und Motion-Arbeit stehen in [specialist-routing.md](specialist-routing.md). Sie sind Teil von Refinement, Implementierung und PR-Abschluss; das Manifest allein bedeutet noch keinen ausgeführten Spezialaufruf. Pro Lauf die Auswahl mit Scope und Belegen ausweisen.
+
+Nach eigenständig beauftragten fachlichen Skills gilt [der Abschlussvertrag mit Retro](domain-completion.md). Der Top-Level-Agent verwendet dafür run-with-retro (L5); niedrigere Skills geben Abschlussdatensätze zurück und rufen niemals die L3-Retro nach oben oder zur Seite auf. Eine fertige Idee wird als GitHub-Issue gespeichert und empfiehlt Refinement. Erfolgreiches Refinement empfiehlt passende Issue-Delivery in einer neuen Session; nur empfehlen und Übergabe liefern, keine neue Session automatisch starten.
+
+Alle aufgerufenen Skills beachten den geerbten Modus gemäß [Batch-Vertrag](batch-delivery.md), auch wenn ein älterer Einzel-Skill bei fehlenden Angaben allgemein eine Rückfrage empfiehlt. Agentic gibt materielle Fragen als `blocked-needs-refinement` zurück; hybrid kann sie interaktiv klären. Ein Hook darf die Abhängigkeitsrichtung nicht durch einen automatischen Aufruf nach oben umgehen.
+
+Untere Skills kehren zum Aufrufer zurück. Dessen ursprünglicher Nutzerauftrag bleibt erhalten. Ein Proposal-Aufruf bearbeitet nur Planung; ein bereits beauftragter Delivery-Lauf führt anschließend die Implementierung aus. Keine neue Bestätigung für bereits autorisierte Schritte. Bei direkten Einzelaufrufen bleibt deren enger Scope erhalten.
+
+Führe pro Issue einen kleinen Laufdatensatz: Repository/Issue-URL, Issue-Änderungszeit, Phase/Status, Worktree/Branch, origin/main-Basis-SHA, Change/Archivpfad, PR-URL, aktueller Head-SHA, Review-Abdeckung/Befunde, Check- und Sonar-Belege mit SHA, Merge-SHA, Umwege, Retro-URLs, nächster Schritt und Blocker. Speichere ihn bei Warten oder Übergabe als lokale Datei im Git-Common-Dir unter `agent-delivery/<issue>.json` (absoluten Pfad über `git rev-parse --path-format=absolute --git-common-dir` bestimmen), nicht im Produkt-Diff. Keine Tokens oder privaten Inhalte speichern.
+
+Zustände: `read → prepared → refined → implemented → reviewed → pr-open → waiting/fixing → green → merged → retro-done → delivered`; alternativ `needs-input`, `blocked`, `already-done`. Belege gelten ausschließlich für ihren Head-SHA. Vor Wiederaufnahme Zustand und Remote prüfen, keine doppelten PRs, Issues, Worktrees oder Merges. Bei einem wiederholt identischen Fehler ohne neue Diagnose oder einer externen Sperre Ursache und benötigte Eingabe berichten. Keine grüne Behauptung ohne Beleg.
+
+Skill-Aufruf allein erteilt keine pauschalen Rechte für andere Projekte, Live-Deployments oder Nachrichten. Der explizite Delivery-Auftrag umfasst den beschriebenen PR/Merge und belegte Retro-Issues, sofern der Nutzer ihn nicht einschränkt. TestFlight/Deployment ist ein gesonderter Auftrag.
+
+## Pflege und Prüfung
+
+Neue/angepasste Skills samt Aufrufen in layers.json registrieren, Schicht im Frontmatter pflegen und Claude-Symlink anlegen. Prüfen mit `python3 scripts/check_skill_layers.py`; Verhaltensprüfungen der Helfer mit `python3 -m unittest discover -s tests/skills -p 'test_*.py'`. Die CI führt beides aus. Die statische Prüfung erkennt deklarierte Kanten und lokale SKILL.md-Links, kann jedoch frei formulierte oder dynamisch erfundene Aufrufe nicht technisch zur Laufzeit verhindern.

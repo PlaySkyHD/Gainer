@@ -1,0 +1,10 @@
+[run]
+relative_files = True
+include =
+    .agents/skills/*/scripts/*.py
+    scripts/check_skill_layers.py
+    tests/skills/*.py
+
+[report]
+show_missing = True
+fail_under = 80

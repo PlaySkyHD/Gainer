@@ -1,9 +1,15 @@
 ---
 name: gainer-review
 description: Review rules of the Gainer repo. Use when reviewing a diff, branch or pull request in this repository, before writing review findings.
+metadata:
+  layer: "1"
 ---
 
+**Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
+
 # Gainer Review
+
+Dieser Skill liefert die Repository-Regeln. Das unabhängige Claude-Code-Review wird vom höheren Workflow über dessen separaten code-review-Einstieg ausgeführt; dieser L1-Skill ruft ihn nicht selbst auf und ersetzt ihn nicht.
 
 1. Read `.agents/instructions/code-review.instructions.md`. It defines what counts as a finding, the severity model, the output and the OpenSpec checks.
 2. Read the instructions that match the changed files: `backend.instructions.md` for `src/` and `tests/`, `mobile.instructions.md` for `apps/mobile/`, and always `security.instructions.md`.

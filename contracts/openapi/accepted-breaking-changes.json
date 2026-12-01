@@ -1,5 +1,19 @@
 {
   "baseRef": null,
-  "reason": "No accepted breaking changes. Add exact findings here only for an intentional, coordinated contract break and empty the list again after merge.",
-  "accepted": []
+  "reason": "remove-ai-coach: the AI coach and its memory are removed entirely. The coach endpoints, their schemas and the coachMemories section of the account export go away. The app ships the matching change and is the only client; older app versions show their error state for the coach only. Empty this list again after merge.",
+  "accepted": [
+    "Removed path: /api/v1/coach/responses",
+    "Removed path: /api/v1/coach/memories",
+    "Removed path: /api/v1/coach/memories/{id}",
+    "Removed property: AccountExportResponse.coachMemories",
+    "Removed schema: CoachFactResponse",
+    "Removed schema: CoachMemoryListResponse",
+    "Removed schema: CoachMemoryRequest",
+    "Removed schema: CoachMemoryResponse",
+    "Removed schema: CoachMemorySuggestionResponse",
+    "Removed schema: CoachMemoryUpdateRequest",
+    "Removed schema: CoachObservationResponse",
+    "Removed schema: CoachResponse",
+    "Removed schema: CoachResponseRequest"
+  ]
 }
