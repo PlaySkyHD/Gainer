@@ -330,6 +330,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # signed-ipa below is skipped through its job condition outside main, so a dispatch from a
+  # feature branch would otherwise end green without uploading anything. This job makes that
+  # run fail at once. It reads no secrets and uses no environment.
+  dispatch-guard:
+    name: Signed IPA / TestFlight dispatch only from main
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject signed IPA / TestFlight dispatch outside main
+        run: |
+          echo '::error::Signed IPA / TestFlight upload runs only from main; dispatch with --ref main.'
+          exit 1
+
   signed-ipa:
     name: Manually requested signed IPA / TestFlight upload
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}

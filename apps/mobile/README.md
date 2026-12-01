@@ -113,7 +113,8 @@ define, and missing or mismatched signing data
 fails before archiving. Runner and widget share the marketing version from
 `pubspec.yaml` and a default build number from the workflow run and attempt.
 The `ios-beta` environment currently requires manual review by `PlaySkyHD` and
-is limited to `main`. Signed-IPA-only mode creates an Actions artifact that is
+is limited to `main`. Dispatching either signed mode from another branch fails
+right away in the `dispatch-guard` job; use `--ref main`. Signed-IPA-only mode creates an Actions artifact that is
 not a private distribution channel: repository readers may be able to download
 the signed IPA. Never put secrets, provisioning profiles or certificates in
 the artifact, and do not request an IPA-artifact build until its audience and
