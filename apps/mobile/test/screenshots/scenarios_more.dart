@@ -52,14 +52,27 @@ final moreScenarios = <ScreenshotScenario>[
       await d.tapKey('gainer-calendar-title');
     },
   ),
-  ScreenshotScenario('cardio-phase-editor', 'Cardio-Vorlage: Phase mit Dauer', (
-    d,
-  ) async {
-    await d.tab('Mehr');
-    await d.scrollToText('Cardio');
-    await d.tapText('Cardio');
-    await d.tapKey('cardio-settings-templates');
-    await d.tapSemantics('Neue Vorlage');
-    await d.tapKey('cardio-template-add-phase');
-  }),
+  ScreenshotScenario(
+    'cardio-template-editor',
+    'Cardio-Vorlage: Name und Phasen, Sichern im Kopf',
+    (d) async {
+      await d.tab('Mehr');
+      await d.scrollToText('Cardio');
+      await d.tapText('Cardio');
+      await d.tapKey('cardio-settings-templates');
+      await d.tapSemantics('Neue Vorlage');
+    },
+  ),
+  ScreenshotScenario(
+    'cardio-phase-editor',
+    'Cardio-Vorlage: Phase im selben Sheet',
+    (d) async {
+      await d.tab('Mehr');
+      await d.scrollToText('Cardio');
+      await d.tapText('Cardio');
+      await d.tapKey('cardio-settings-templates');
+      await d.tapSemantics('Neue Vorlage');
+      await d.tapKey('cardio-template-add-phase');
+    },
+  ),
 ];

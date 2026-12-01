@@ -362,6 +362,10 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
 
   bool _saving = false;
 
+  /// Ob der Name schon bearbeitet wurde. Vorher sagt der deaktivierte
+  /// Sichern-Knopf genug; „Der Name fehlt.“ wäre ein Hinweis auf Vorrat.
+  bool _nameEdited = false;
+
   /// Grund, warum das letzte Sichern nicht gespeichert hat.
   String? _saveError;
 
@@ -521,7 +525,8 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
     final colors = GainerDesign.colorsOf(context);
     final draft = _draft;
     final invalid = draft.validate();
-    final error = invalid ?? _saveError;
+    final untouchedName = !_nameEdited && _name.text.trim().isEmpty;
+    final error = (untouchedName ? null : invalid) ?? _saveError;
     final summary =
         '${_phases.length} ${_phases.length == 1 ? 'Phase' : 'Phasen'} · '
         '${formatTemplateTotal(draft.totalSeconds)}';
@@ -564,7 +569,7 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                           CardioTemplate.maxNameLength,
                         ),
                       ],
-                      onChanged: (_) => _update(() {}),
+                      onChanged: (_) => _update(() => _nameEdited = true),
                     ),
                   ],
                 ),

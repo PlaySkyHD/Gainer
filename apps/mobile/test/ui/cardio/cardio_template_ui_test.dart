@@ -245,6 +245,18 @@ void main() {
 
       expect(find.text('Neue Vorlage'), findsOneWidget);
       expect(button(tester, 'cardio-template-save').onPressed, isNull);
+      // Kein roter Pflichthinweis, bevor der Name bearbeitet wurde.
+      expect(find.text('Der Name fehlt.'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        'I',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        '',
+      );
+      await tester.pump();
       expect(find.text('Der Name fehlt.'), findsOneWidget);
 
       await tester.enterText(
