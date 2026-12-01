@@ -16,12 +16,17 @@ Inhalte SHALL in gruppierten Karten auf dem Hintergrund liegen: Karten und grupp
 
 ### Requirement: Sheets und Kontextmenüs
 
-Kontextaktionen SHALL in einem gerundeten Bottom-Sheet mit dem Standard-Kopf erscheinen: Schließen links, Titel mittig. Die häufigsten Aktionen stehen als Reihe gleich breiter Icon-Text-Buttons oben; weitere Aktionen folgen in gruppierten Karten mit Icon rechts. Destruktive Aktionen MUST rot und als Zeile in einer eigenen Gruppe am Ende stehen, nie als Kachel in der oberen Reihe.
+Kleine Menüs an einem Toolbar-Knopf („…“, „+“) SHALL als iOS-Pull-down-Menü direkt am Knopf erscheinen, destruktive Einträge rot am Ende. Umfangreichere Kontextaktionen SHALL in einem gerundeten Bottom-Sheet mit dem Standard-Kopf erscheinen: Schließen links, Titel mittig. Die häufigsten Aktionen stehen als Reihe gleich breiter Icon-Text-Buttons oben; weitere Aktionen folgen in gruppierten Karten mit Icon rechts. Destruktive Aktionen MUST rot und als Zeile in einer eigenen Gruppe am Ende stehen, nie als Kachel in der oberen Reihe.
 
 #### Scenario: Übungsmenü
 - **GIVEN** ein Übungsblock im Training
 - **WHEN** der Nutzer dessen Menü öffnet
 - **THEN** zeigt ein Sheet mit dem Übungsnamen oben die Reihe „Verschieben“ und „Ersetzen“, darunter Gruppen für Notiz, Verlauf, Graphen, Rekorde und Gewichtseinheit und am Ende „Löschen“ in Rot
+
+#### Scenario: Pull-down am Plus
+- **GIVEN** der Trainings-Tab
+- **WHEN** der Nutzer „+“ tippt
+- **THEN** öffnet direkt am Knopf ein Menü mit „Leeres Training starten“ und „Cardio starten“, ohne Sheet
 
 #### Scenario: Sheet schließen
 - **GIVEN** ein offenes Kontext-Sheet
@@ -30,7 +35,7 @@ Kontextaktionen SHALL in einem gerundeten Bottom-Sheet mit dem Standard-Kopf ers
 
 ### Requirement: Sheets mit Griff
 
-Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: runder Schließen-Knopf links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als kompakte Kapsel rechts. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
+Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: runder Schließen-Knopf links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als kompakte Kapsel rechts, beide auf demselben 16-pt-Rand wie der Inhalt. Eine deaktivierte Abschlussaktion bleibt als blasse Akzentfläche erkennbar. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
 
 #### Scenario: Sheet wegwischen
 - **GIVEN** ein offenes Sheet außerhalb des Trainings
@@ -44,7 +49,7 @@ Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per
 
 ### Requirement: Datumsauswahl
 
-Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster sowie Minus und Plus gewählt, Dauern über Minus, Plus und Vorschläge. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
+Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
 
 #### Scenario: Zeitraum für Apple Health
 - **GIVEN** die Apple-Health-Prüfung
