@@ -111,10 +111,18 @@ class SyncNowSection extends StatefulWidget {
     required this.synchronize,
     this.status,
     this.clock = DateTime.now,
+    this.trailingRows = const [],
+    this.header = 'Synchronisierung',
     super.key,
   });
 
+  /// Überschrift der Gruppe.
+  final String header;
+
   final bool online;
+
+  /// Weitere Zeilen der Gruppe, etwa der Weg zu „Sync & Gerätewechsel“.
+  final List<Widget> trailingRows;
   final Future<SyncRunReport> Function({bool takeOverWriting}) synchronize;
 
   /// Zustand für die Fußnote; ohne Angabe entfällt sie.
@@ -200,7 +208,7 @@ class _SyncNowSectionState extends State<SyncNowSection> {
       ?statusLine,
     ].join('\n');
     return GainerGroupedSection(
-      header: 'Synchronisierung',
+      header: widget.header,
       footer: footer.isEmpty ? null : footer,
       children: [
         GainerListRow(
@@ -218,6 +226,7 @@ class _SyncNowSectionState extends State<SyncNowSection> {
             enabled: enabled,
             onTap: _confirmTakeOver,
           ),
+        ...widget.trailingRows,
       ],
     );
   }

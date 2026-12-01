@@ -15,6 +15,7 @@ final moreScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario('sync', 'Sync & Gerätewechsel', (d) async {
     await d.tab('Mehr');
+    await d.scrollToText('Sync & Gerätewechsel');
     await d.tapText('Sync & Gerätewechsel');
   }),
   ScreenshotScenario('cardio-settings', 'Cardio-Einstellungen', (d) async {
