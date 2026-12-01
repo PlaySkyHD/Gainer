@@ -1,0 +1,617 @@
+{
+  "rules": [
+    "kcal-calc-v1 ist eine reine Funktion; Server (EnergyCalculator.cs) und App (energy_calculator.dart) liefern für jede Eingabe dieselbe derivation mit denselben Feldnamen in derselben Reihenfolge.",
+    "Prüfreihenfolge: fehlende Pflichtwerte (missingInput mit Feldnamen), ungültige Werte (invalidInput mit Feldnamen), Alter unter 18 (ageBelow18), negative Kohlenhydrate (macrosExceedEnergy).",
+    "Pflicht sind sex, birthDate, onDate, heightCm, weightKg, mode, goal; im Schnell-Modus palLevel, im Genau-Modus dailyActivityLevel; außer bei maintain auch rate. sessions darf leer sein.",
+    "Erlaubt sind nur endliche Zahlen: heightCm 100 bis 250, weightKg über 0 bis 1000 (BodyTrackingLimits.MaxWeightKg), bodyFatPercent 2 bis 70, proteinGPerKg 1,6 bis 2,2; birthDate nicht nach onDate. Werte außerhalb werden abgelehnt, nicht gekürzt.",
+    "Im Genau-Modus höchstens 16 Einträge in sessions; je Einheit ein bekanntes kind und eine bekannte intensity, perWeek 0 bis 21 mit höchstens zwei Nachkommastellen, minutes 5 bis 180. Die gleiche Art darf mehrfach vorkommen. Gültige Einträge mit perWeek 0 werden ignoriert. Der Schnell-Modus prüft sessions nicht.",
+    "Gerundet werden nur die ausgegebenen kcal und Gramm: halbe Werte weg von null. Kohlenhydrate: floor aus den gerundeten Gramm für Eiweiß und Fett.",
+    "Schnell-Modus: das einzige Ziel steht in trainingDayKcal und trainingDayCarbsG; restTdeeKcal, sportKcalPerDay, sessionNetKcal, restDayKcal und restDayCarbsG sind null. Genau-Modus ohne Einheiten oder nur mit perWeek 0: Sport je Tag und typische Einheit 0, Ruhetag = Trainingstag.",
+    "inputs enthält nur genutzte Werte: im Schnell-Modus dailyActivityLevel null und sessions leer, im Genau-Modus palLevel null, bei maintain rate null.",
+    "ratePercent ist vorzeichenbehaftet (lose negativ). Die Raten-Warnungen rechnen mit der gerundeten adjustmentKcal.",
+    "reasonText ist deutsch formatiert (Tausenderpunkt, Komma, typografisches Minus) und höchstens 500 Zeichen lang."
+  ],
+  "met": {
+    "strength": [3.5, 5.0, 6.0],
+    "IndoorCycling": [4.0, 6.8, 10.3],
+    "Running": [8.5, 9.3, 11.8],
+    "Walking": [3.0, 3.8, 4.8],
+    "Rowing": [5.0, 7.3, 11.0],
+    "Elliptical": [5.0, 7.0, 9.0],
+    "SkiErgometer": [5.0, 7.3, 11.0],
+    "StairStepper": [5.0, 7.0, 9.0]
+  },
+  "cases": [
+    {
+      "name": "schnell-halten",
+      "description": "Fall 1: Mifflin 1780, Harris-Benedict 1858, Gesamtumsatz 1780 x 1,55 = 2759. rate wird bei maintain ignoriert.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "maintain",
+        "rate": "fast"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 2759, "proteinG": 160, "fatG": 77, "restDayCarbsG": null, "trainingDayCarbsG": 356},
+        "warnings": [],
+        "sources": ["Mifflin 1990"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · ±0 % (Halten)"
+    },
+    {
+      "name": "schnell-diaet-moderat",
+      "description": "Fall 2: 2759 x 15 % = 413,85, Anpassung -414, Ziel 2345.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "lose",
+        "rate": "moderate"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "lose", "rate": "moderate", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": -15, "adjustmentKcal": -414, "restDayKcal": null, "trainingDayKcal": 2345, "proteinG": 160, "fatG": 65, "restDayCarbsG": null, "trainingDayCarbsG": 280},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · −15 % (Diät, moderat)"
+    },
+    {
+      "name": "schnell-frau-sitzend",
+      "description": "Fall 3: Mifflin 1320,25, Gesamtumsatz 1584,3.",
+      "input": {
+        "sex": "female",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 165,
+        "weightKg": 60,
+        "mode": "quick",
+        "palLevel": "sedentary",
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 30, "heightCm": 165, "weightKg": 60, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "sedentary", "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1320, "comparisons": {"harrisBenedictKcal": 1395, "katchMcArdleKcal": null}, "factor": 1.2, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 1584, "formulaTdeeKcal": 1584, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 1584, "proteinG": 120, "fatG": 48, "restDayCarbsG": null, "trainingDayCarbsG": 168},
+        "warnings": [],
+        "sources": ["Mifflin 1990"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.320 · PAL ×1,2 · ±0 % (Halten)"
+    },
+    {
+      "name": "genau-kraft-aufbau",
+      "description": "Fall 4: Genau-Modus mit 2 x 75 min Kraft moderat. Netto je Einheit 408, Sport je Tag 116, Ruhetag 2730, Trainingstag 3138.",
+      "input": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "mode": "detailed",
+        "palLevel": "extreme",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}],
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat)"
+    },
+    {
+      "name": "genau-mit-koerperfett",
+      "description": "Fall 5: wie Fall 4 mit 15 % Körperfett; Katch-McArdle 370 + 21,6 x 68,3995 = 1847,4 ändert das Ergebnis nicht.",
+      "input": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "bodyFatPercent": 15,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}],
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 22, "heightCm": 180.9, "weightKg": 80.47, "bodyFatPercent": 15, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1830, "comparisons": {"harrisBenedictKcal": 1924, "katchMcArdleKcal": 1847}, "factor": 1.35, "restTdeeKcal": 2471, "sportKcalPerDay": 116, "sessionNetKcal": 408, "tdeeKcal": 2587, "formulaTdeeKcal": 2587, "tdeeSource": "formula", "ratePercent": 10, "adjustmentKcal": 259, "restDayKcal": 2730, "trainingDayKcal": 3138, "proteinG": 161, "fatG": 76, "restDayCarbsG": 350, "trainingDayCarbsG": 452},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023", "Katch-McArdle"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat)"
+    },
+    {
+      "name": "unter-18",
+      "description": "Fall 6: wie Fall 4 mit 17 Jahren.",
+      "input": {
+        "sex": "male",
+        "birthDate": "2009-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}],
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "expectedError": {"code": "ageBelow18", "fields": []}
+    },
+    {
+      "name": "schnell-aufbau-schnell",
+      "description": "Fall 7: 2759 x 15 % = 413,85, Anpassung +414; 414 x 7 / 5500 = 0,527 kg je Woche liegt über 0,4 kg.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "gain",
+        "rate": "fast"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "moderate", "sessions": [], "goal": "gain", "rate": "fast", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2759, "formulaTdeeKcal": 2759, "tdeeSource": "formula", "ratePercent": 15, "adjustmentKcal": 414, "restDayKcal": null, "trainingDayKcal": 3173, "proteinG": 160, "fatG": 88, "restDayCarbsG": null, "trainingDayCarbsG": 435},
+        "warnings": ["fastRate", "gainAboveHalfPercentPerWeek"],
+        "sources": ["Mifflin 1990", "Iraki 2019", "Helms 2023"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · +15 % (Aufbau, schnell)"
+    },
+    {
+      "name": "rundung-halbe-weg-von-null",
+      "description": "Exakter Mittelwert: Mifflin 700 + 1125 - 150 + 5 = 1680, mal 1,375 = 2310, mal -15 / 100 = -346,5. Weg von null ergibt -347 (zur geraden Zahl wäre -346). Alle Zwischenwerte sind binär exakt.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 70,
+        "mode": "quick",
+        "palLevel": "light",
+        "goal": "lose",
+        "rate": "moderate"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 70, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "light", "sessions": [], "goal": "lose", "rate": "moderate", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1680, "comparisons": {"harrisBenedictKcal": 1721, "katchMcArdleKcal": null}, "factor": 1.375, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2310, "formulaTdeeKcal": 2310, "tdeeSource": "formula", "ratePercent": -15, "adjustmentKcal": -347, "restDayKcal": null, "trainingDayKcal": 1963, "proteinG": 140, "fatG": 56, "restDayCarbsG": null, "trainingDayCarbsG": 224},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.680 · PAL ×1,375 · −15 % (Diät, moderat)"
+    },
+    {
+      "name": "genau-gemischt-diaet",
+      "description": "Gemischtes Training mit gewichtetem Ø: Netto je Einheit 335,33 (Laufen) und 154,99 (Kraft); je Woche 3 x 335,33 + 1,5 x 154,99 = 1238,46, je Tag 176,92, typische Einheit 275,21. Fett folgt 25 % des Ruhetag-Ziels.",
+      "input": {
+        "sex": "female",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 165,
+        "weightKg": 60,
+        "mode": "detailed",
+        "dailyActivityLevel": "active",
+        "sessions": [
+          {"kind": "Running", "perWeek": 3, "minutes": 40, "intensity": "moderate"},
+          {"kind": "strength", "perWeek": 1.5, "minutes": 60, "intensity": "light"}
+        ],
+        "goal": "lose",
+        "rate": "slow"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 30, "heightCm": 165, "weightKg": 60, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "active", "palLevel": null, "sessions": [{"kind": "Running", "perWeek": 3, "minutes": 40, "intensity": "moderate"}, {"kind": "strength", "perWeek": 1.5, "minutes": 60, "intensity": "light"}], "goal": "lose", "rate": "slow", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1320, "comparisons": {"harrisBenedictKcal": 1395, "katchMcArdleKcal": null}, "factor": 1.55, "restTdeeKcal": 2046, "sportKcalPerDay": 177, "sessionNetKcal": 275, "tdeeKcal": 2223, "formulaTdeeKcal": 2223, "tdeeSource": "formula", "ratePercent": -10, "adjustmentKcal": -222, "restDayKcal": 1824, "trainingDayKcal": 2100, "proteinG": 120, "fatG": 51, "restDayCarbsG": 221, "trainingDayCarbsG": 290},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.320 · Alltag ×1,55 + Sport 177 · −10 % (Diät, langsam)"
+    },
+    {
+      "name": "genau-ohne-einheiten",
+      "description": "Ohne Einheiten ist der Trainingstag gleich dem Ruhetag: 1780 x 1,45 = 2581.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "detailed",
+        "dailyActivityLevel": "light",
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "light", "palLevel": null, "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1780, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.45, "restTdeeKcal": 2581, "sportKcalPerDay": 0, "sessionNetKcal": 0, "tdeeKcal": 2581, "formulaTdeeKcal": 2581, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 2581, "trainingDayKcal": 2581, "proteinG": 160, "fatG": 72, "restDayCarbsG": 323, "trainingDayCarbsG": 323},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · Alltag ×1,45 + Sport 0 · ±0 % (Halten)"
+    },
+    {
+      "name": "schnelle-diaet-ueber-einem-prozent",
+      "description": "18. Geburtstag am Stichtag. 3199,125 x 20 % = 639,825, Anpassung -640; 640 x 7 / 7700 = 0,582 kg je Woche liegt über 0,55 kg.",
+      "input": {
+        "sex": "male",
+        "birthDate": "2008-11-30",
+        "onDate": "2026-11-30",
+        "heightCm": 195,
+        "weightKg": 55,
+        "mode": "quick",
+        "palLevel": "extreme",
+        "goal": "lose",
+        "rate": "fast"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 18, "heightCm": 195, "weightKg": 55, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "extreme", "sessions": [], "goal": "lose", "rate": "fast", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1684, "comparisons": {"harrisBenedictKcal": 1673, "katchMcArdleKcal": null}, "factor": 1.9, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 3199, "formulaTdeeKcal": 3199, "tdeeSource": "formula", "ratePercent": -20, "adjustmentKcal": -640, "restDayKcal": null, "trainingDayKcal": 2559, "proteinG": 110, "fatG": 71, "restDayCarbsG": null, "trainingDayCarbsG": 370},
+        "warnings": ["fastRate", "cutAboveOnePercentPerWeek"],
+        "sources": ["Mifflin 1990", "Helms 2014", "Garthe 2011"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.684 · PAL ×1,9 · −20 % (Diät, schnell)"
+    },
+    {
+      "name": "schnell-sehr-aktiv-aufbau-langsam",
+      "description": "1680 x 1,725 = 2898; 2898 x 5 % = 144,9, Anpassung +145.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 70,
+        "mode": "quick",
+        "palLevel": "very",
+        "goal": "gain",
+        "rate": "slow"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 180, "weightKg": 70, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "very", "sessions": [], "goal": "gain", "rate": "slow", "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1680, "comparisons": {"harrisBenedictKcal": 1721, "katchMcArdleKcal": null}, "factor": 1.725, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 2898, "formulaTdeeKcal": 2898, "tdeeSource": "formula", "ratePercent": 5, "adjustmentKcal": 145, "restDayKcal": null, "trainingDayKcal": 3043, "proteinG": 140, "fatG": 85, "restDayCarbsG": null, "trainingDayCarbsG": 429},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "Iraki 2019", "Helms 2023"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.680 · PAL ×1,725 · +5 % (Aufbau, langsam)"
+    },
+    {
+      "name": "genau-sehr-aktiv-fett-auf-der-mitte",
+      "description": "Netto je Einheit (10,3 x 60 - 1320,25/24) x 0,5 = 281,49. Zweiter exakter Mittelwert: Fett 0,25 x 2178 / 9 = 60,5 ergibt 61 (zur geraden Zahl wäre 60).",
+      "input": {
+        "sex": "female",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 165,
+        "weightKg": 60,
+        "mode": "detailed",
+        "dailyActivityLevel": "veryActive",
+        "sessions": [{"kind": "IndoorCycling", "perWeek": 2, "minutes": 30, "intensity": "high"}],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 30, "heightCm": 165, "weightKg": 60, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "veryActive", "palLevel": null, "sessions": [{"kind": "IndoorCycling", "perWeek": 2, "minutes": 30, "intensity": "high"}], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1320, "comparisons": {"harrisBenedictKcal": 1395, "katchMcArdleKcal": null}, "factor": 1.65, "restTdeeKcal": 2178, "sportKcalPerDay": 80, "sessionNetKcal": 281, "tdeeKcal": 2259, "formulaTdeeKcal": 2259, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 2178, "trainingDayKcal": 2460, "proteinG": 120, "fatG": 61, "restDayCarbsG": 287, "trainingDayCarbsG": 357},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.320 · Alltag ×1,65 + Sport 80 · ±0 % (Halten)"
+    },
+    {
+      "name": "pflichtwerte-fehlen",
+      "description": "Schnell-Modus ohne Gewicht und Aktivitätsstufe, Diät ohne Rate.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "mode": "quick",
+        "goal": "lose"
+      },
+      "expectedError": {"code": "missingInput", "fields": ["weightKg", "palLevel", "rate"]}
+    },
+    {
+      "name": "alles-fehlt",
+      "description": "Ohne Modus wird keine Aktivitätsstufe verlangt.",
+      "input": {},
+      "expectedError": {"code": "missingInput", "fields": ["sex", "birthDate", "onDate", "heightCm", "weightKg", "mode", "goal"]}
+    },
+    {
+      "name": "alltagsstufe-fehlt",
+      "description": "Genau-Modus verlangt die Alltagsstufe.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "detailed",
+        "palLevel": "moderate",
+        "goal": "maintain"
+      },
+      "expectedError": {"code": "missingInput", "fields": ["dailyActivityLevel"]}
+    },
+    {
+      "name": "ungueltige-werte",
+      "description": "Werte außerhalb des erlaubten Bereichs, unbekannte Art der Einheit.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 0,
+        "weightKg": 1001,
+        "bodyFatPercent": 100,
+        "mode": "detailed",
+        "dailyActivityLevel": "light",
+        "sessions": [{"kind": "Yoga", "perWeek": 1, "minutes": 60, "intensity": "light"}],
+        "goal": "maintain",
+        "proteinGPerKg": 2.3
+      },
+      "expectedError": {"code": "invalidInput", "fields": ["heightCm", "weightKg", "bodyFatPercent", "sessions", "proteinGPerKg"]}
+    },
+    {
+      "name": "makros-ueber-dem-ziel",
+      "description": "Ziel 2702 kcal; 550 g Eiweiß und 200 g Fett brauchen 4000 kcal.",
+      "input": {
+        "sex": "female",
+        "birthDate": "1946-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 140,
+        "weightKg": 250,
+        "mode": "quick",
+        "palLevel": "sedentary",
+        "goal": "lose",
+        "rate": "fast",
+        "proteinGPerKg": 2.2
+      },
+      "expectedError": {"code": "macrosExceedEnergy", "fields": []}
+    },
+    {
+      "name": "grenzen-unten-genau",
+      "description": "Untere Grenzen: 100 cm, 2 % Körperfett, 5 Minuten; perWeek mit zwei Nachkommastellen (1,15 x 100 ist binär nicht exakt 115). Die Einheit mit perWeek 0 steht nicht in inputs.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 100,
+        "weightKg": 40,
+        "bodyFatPercent": 2,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [
+          {"kind": "strength", "perWeek": 1.15, "minutes": 5, "intensity": "light"},
+          {"kind": "Walking", "perWeek": 0, "minutes": 60, "intensity": "light"}
+        ],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 100, "weightKg": 40, "bodyFatPercent": 2, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 1.15, "minutes": 5, "intensity": "light"}], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 880, "comparisons": {"harrisBenedictKcal": 910, "katchMcArdleKcal": 1217}, "factor": 1.35, "restTdeeKcal": 1188, "sportKcalPerDay": 1, "sessionNetKcal": 9, "tdeeKcal": 1189, "formulaTdeeKcal": 1189, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 1188, "trainingDayKcal": 1197, "proteinG": 80, "fatG": 33, "restDayCarbsG": 142, "trainingDayCarbsG": 145},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Katch-McArdle"]
+      },
+      "reasonText": "Mifflin-St Jeor 880 · Alltag ×1,35 + Sport 1 · ±0 % (Halten)"
+    },
+    {
+      "name": "gewicht-knapp-ueber-null",
+      "description": "Gewicht knapp über 0. Der Schnell-Modus ignoriert die Einheiten, auch ungültige.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 100,
+        "weightKg": 0.1,
+        "mode": "quick",
+        "palLevel": "sedentary",
+        "sessions": [{"kind": "Yoga", "perWeek": 99, "minutes": 1, "intensity": "light"}],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 100, "weightKg": 0.1, "bodyFatPercent": null, "mode": "quick", "dailyActivityLevel": null, "palLevel": "sedentary", "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 481, "comparisons": {"harrisBenedictKcal": 364, "katchMcArdleKcal": null}, "factor": 1.2, "restTdeeKcal": null, "sportKcalPerDay": null, "sessionNetKcal": null, "tdeeKcal": 577, "formulaTdeeKcal": 577, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": null, "trainingDayKcal": 577, "proteinG": 0, "fatG": 16, "restDayCarbsG": null, "trainingDayCarbsG": 108},
+        "warnings": [],
+        "sources": ["Mifflin 1990"]
+      },
+      "reasonText": "Mifflin-St Jeor 481 · PAL ×1,2 · ±0 % (Halten)"
+    },
+    {
+      "name": "grenzen-oben-genau",
+      "description": "Obere Grenzen: 250 cm, 1000 kg, 70 % Körperfett, perWeek 21, 180 Minuten und 16 Einträge derselben Art. Die 14 Einträge mit perWeek 0 stehen nicht in inputs.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 250,
+        "weightKg": 1000,
+        "bodyFatPercent": 70,
+        "mode": "detailed",
+        "dailyActivityLevel": "veryActive",
+        "sessions": [
+          {"kind": "strength", "perWeek": 21, "minutes": 180, "intensity": "high"},
+          {"kind": "strength", "perWeek": 0.5, "minutes": 180, "intensity": "high"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 5, "intensity": "light"}
+        ],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 30, "heightCm": 250, "weightKg": 1000, "bodyFatPercent": 70, "mode": "detailed", "dailyActivityLevel": "veryActive", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 21, "minutes": 180, "intensity": "high"}, {"kind": "strength", "perWeek": 0.5, "minutes": 180, "intensity": "high"}], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 11418, "comparisons": {"harrisBenedictKcal": 14812, "katchMcArdleKcal": 6850}, "factor": 1.65, "restTdeeKcal": 18839, "sportKcalPerDay": 50902, "sessionNetKcal": 16573, "tdeeKcal": 69741, "formulaTdeeKcal": 69741, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 18839, "trainingDayKcal": 35412, "proteinG": 2000, "fatG": 800, "restDayCarbsG": 909, "trainingDayCarbsG": 5053},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Katch-McArdle"]
+      },
+      "reasonText": "Mifflin-St Jeor 11.418 · Alltag ×1,65 + Sport 50.902 · ±0 % (Halten)"
+    },
+    {
+      "name": "genau-nur-ohne-haeufigkeit",
+      "description": "Leerer Trainingsfall: nur Einheiten mit perWeek 0. Sport und typische Einheit sind 0, beide Tagesziele gleich: 1320,25 x 1,45 = 1914,36.",
+      "input": {
+        "sex": "female",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 165,
+        "weightKg": 60,
+        "mode": "detailed",
+        "dailyActivityLevel": "light",
+        "sessions": [
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "moderate"},
+          {"kind": "Walking", "perWeek": 0, "minutes": 30, "intensity": "light"}
+        ],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 30, "heightCm": 165, "weightKg": 60, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "light", "palLevel": null, "sessions": [], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1320, "comparisons": {"harrisBenedictKcal": 1395, "katchMcArdleKcal": null}, "factor": 1.45, "restTdeeKcal": 1914, "sportKcalPerDay": 0, "sessionNetKcal": 0, "tdeeKcal": 1914, "formulaTdeeKcal": 1914, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 1914, "trainingDayKcal": 1914, "proteinG": 120, "fatG": 53, "restDayCarbsG": 239, "trainingDayCarbsG": 239},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.320 · Alltag ×1,45 + Sport 0 · ±0 % (Halten)"
+    },
+    {
+      "name": "groesse-unter-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 99, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["heightCm"]}
+    },
+    {
+      "name": "groesse-ueber-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 251, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["heightCm"]}
+    },
+    {
+      "name": "gewicht-null",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 0, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["weightKg"]}
+    },
+    {
+      "name": "gewicht-ueber-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 1000.1, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["weightKg"]}
+    },
+    {
+      "name": "koerperfett-unter-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "bodyFatPercent": 1.9, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["bodyFatPercent"]}
+    },
+    {
+      "name": "koerperfett-ueber-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "bodyFatPercent": 70.1, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["bodyFatPercent"]}
+    },
+    {
+      "name": "geburtsdatum-nach-dem-stichtag",
+      "input": {"sex": "male", "birthDate": "2026-12-01", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["birthDate"]}
+    },
+    {
+      "name": "geburt-am-stichtag",
+      "description": "Noch nicht in der Zukunft, deshalb zählt erst das Alter.",
+      "input": {"sex": "male", "birthDate": "2026-11-30", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "quick", "palLevel": "moderate", "goal": "maintain"},
+      "expectedError": {"code": "ageBelow18", "fields": []}
+    },
+    {
+      "name": "minuten-unter-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 1, "minutes": 4, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "minuten-ueber-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 1, "minutes": 181, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "haeufigkeit-negativ",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": -0.01, "minutes": 60, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "haeufigkeit-ueber-der-grenze",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 21.01, "minutes": 60, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "haeufigkeit-mit-drei-nachkommastellen",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 1.234, "minutes": 60, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "einheit-ohne-haeufigkeit-wird-geprueft",
+      "description": "perWeek 0 wird erst nach der Prüfung ignoriert.",
+      "input": {"sex": "male", "birthDate": "1996-01-15", "onDate": "2026-11-30", "heightCm": 180, "weightKg": 80, "mode": "detailed", "dailyActivityLevel": "light", "sessions": [{"kind": "strength", "perWeek": 0, "minutes": 181, "intensity": "light"}], "goal": "maintain"},
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    },
+    {
+      "name": "zu-viele-einheiten",
+      "description": "17 Einträge; auch Einträge mit perWeek 0 zählen für die Höchstzahl.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "detailed",
+        "dailyActivityLevel": "light",
+        "sessions": [
+          {"kind": "strength", "perWeek": 1, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"},
+          {"kind": "strength", "perWeek": 0, "minutes": 60, "intensity": "light"}
+        ],
+        "goal": "maintain"
+      },
+      "expectedError": {"code": "invalidInput", "fields": ["sessions"]}
+    }
+  ]
+}
