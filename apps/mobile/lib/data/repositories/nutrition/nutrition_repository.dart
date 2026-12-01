@@ -3,13 +3,17 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/nutrition/activity_suggestions.dart';
 import '../../../domain/models/nutrition/day_target.dart';
+import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/platform/platform_ports.dart';
+import '../cardio/cardio_repository.dart' show cardioSessionAggregateType;
+import '../sync/day_adoption.dart' show dailyCheckInAggregateType;
 import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
 import 'day_row_selection.dart';
@@ -33,6 +37,7 @@ const _nutritionDayType = 'nutrition-day';
 const _reusableMealType = 'reusable-meal';
 const _nutritionTargetScheduleType = 'nutrition-target-schedule';
 const _dayTemplateType = 'nutrition-day-template';
+const _workoutType = 'workout';
 
 /// Liest die Rhythmus-Vorschau aus den lokalen Trainingsdaten.
 typedef ScheduleProjectionReader =
@@ -298,6 +303,71 @@ class NutritionRepository {
   late final NutritionPreferences preferences = NutritionPreferences(
     store: store,
   );
+
+  /// Aktivitätsvorschläge für den Bedarfsrechner aus den lokalen Check-ins,
+  /// Trainings und Cardio-Einheiten, also auch ohne Netz. [onDate] ist ohne
+  /// Angabe heute.
+  Future<ActivitySuggestion> readActivitySuggestion({LocalDay? onDate}) async {
+    final checkIns = onePerLocalDate(
+      await store.readAggregates(dailyCheckInAggregateType),
+    );
+    return ActivitySuggestions.suggest(
+      stepDays: [for (final row in checkIns) ?_stepDay(row.workingCopy)],
+      activities: [
+        ...await _recordedActivities(
+          _workoutType,
+          (_) => EnergyActivityKinds.strength,
+        ),
+        // Die gespeicherte Sportart unverändert, auch eine, die diese
+        // App-Version noch nicht kennt.
+        ...await _recordedActivities(
+          cardioSessionAggregateType,
+          (json) => json['activityType'] as String?,
+        ),
+      ],
+      onDate: onDate ?? LocalDay.of(clock().toLocal()),
+    );
+  }
+
+  /// Ein Tag mit Schrittwert; Zeilen ohne lesbares Datum zählen nicht, damit
+  /// eine einzelne kaputte Zeile nicht den ganzen Vorschlag verhindert.
+  static ActivityStepDay? _stepDay(Object? workingCopy) {
+    if (workingCopy is! Map<String, dynamic>) return null;
+    final localDate = workingCopy['localDate'];
+    if (localDate is! String) return null;
+    return ActivityStepDay(
+      localDate: LocalDay.parse(localDate),
+      steps: workingCopy['steps'] as int?,
+    );
+  }
+
+  /// Nicht gelöschte Einheiten eines Typs; sie gehören zum lokalen Tag, an dem
+  /// sie begonnen haben. Zeilen ohne lesbaren Beginn oder Art zählen nicht.
+  Future<List<RecordedActivity>> _recordedActivities(
+    String aggregateType,
+    String? Function(Map<String, dynamic> json) kindOf,
+  ) async {
+    final result = <RecordedActivity>[];
+    for (final row in await store.readAggregates(aggregateType)) {
+      final json = row.workingCopy;
+      if (json is! Map<String, dynamic> || json['deletedAtUtc'] != null) {
+        continue;
+      }
+      final started = DateTime.tryParse(json['startedAtUtc'] as String? ?? '');
+      final kind = kindOf(json);
+      if (started == null || kind == null) continue;
+      final ended = DateTime.tryParse(json['endedAtUtc'] as String? ?? '');
+      result.add(
+        RecordedActivity(
+          kind: kind,
+          startedAtUtc: started.toUtc(),
+          endedAtUtc: ended?.toUtc(),
+          localDate: localDayOfUtc(started.toUtc()),
+        ),
+      );
+    }
+    return result;
+  }
 
   Future<NutritionSnapshot> read(String localDate) async {
     if (!isValidLocalDate(localDate)) {
