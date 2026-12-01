@@ -323,8 +323,10 @@ function Get-VerifiedSimulatorInventoryEntry {
         [switch] $RequireBooted,
         [switch] $ReturnConfirmedTimeout
     )
-    $inventoryArguments = @($ExecutablePrefixArguments) + @('simctl', 'list', 'devices', '--json')
-    $commandLabel = "$Label command=xcrun simctl list devices --json"
+    # Query only this simulator. Right after the first boot of a new device CoreSimulator stays busy for
+    # minutes; listing every device then took over 90 s, listing one device about 20 s (measured on macos-15).
+    $inventoryArguments = @($ExecutablePrefixArguments) + @('simctl', 'list', 'devices', $SimulatorId, '--json')
+    $commandLabel = "$Label command=xcrun simctl list devices $SimulatorId --json"
     $query = Invoke-ManagedProcess $XcrunPath $inventoryArguments $TimeoutSeconds $commandLabel -SuppressOutputPreview
     if ($query.TimedOut -and $ReturnConfirmedTimeout -and $query.TerminationConfirmed -and $query.OutputDrained) {
         return [pscustomobject]@{ InventoryTimedOut = $true }
@@ -955,6 +957,7 @@ function Get-OwnedBootedSimulatorState {
 
 function Get-UiCaptureSimulatorInventory {
     param(
+        [Parameter(Mandatory)][string] $SimulatorId,
         [Parameter(Mandatory)][System.Diagnostics.Stopwatch] $PhaseClock,
         [Parameter(Mandatory)][int] $PhaseBudgetSeconds
     )
@@ -962,7 +965,7 @@ function Get-UiCaptureSimulatorInventory {
     for ($attempt = 1; $attempt -le 2 -and $null -eq $inventory; $attempt++) {
         $remaining = [int][Math]::Floor($PhaseBudgetSeconds - $PhaseClock.Elapsed.TotalSeconds - 20)
         if ($remaining -lt 12) { throw 'UI capture ownership check exceeded its reserved phase budget.' }
-        $result = Invoke-ManagedProcess '/usr/bin/xcrun' @('simctl', 'list', 'devices', '--json') `
+        $result = Invoke-ManagedProcess '/usr/bin/xcrun' @('simctl', 'list', 'devices', $SimulatorId, '--json') `
             ([Math]::Min(25, $remaining)) "UI capture simulator inventory attempt $attempt" -SuppressOutputPreview
         if ($result.TimedOut) {
             if (-not $result.TerminationConfirmed -or -not $result.OutputDrained -or $attempt -eq 2) {
@@ -1099,7 +1102,7 @@ function Invoke-UiCapturePhase {
     $phaseClock = [System.Diagnostics.Stopwatch]::StartNew()
     $phaseBudgetSeconds = 690
     $simulatorState = Get-OwnedBootedSimulatorState
-    $inventory = Get-UiCaptureSimulatorInventory $phaseClock $phaseBudgetSeconds
+    $inventory = Get-UiCaptureSimulatorInventory ([string]$simulatorState.simulatorId) $phaseClock $phaseBudgetSeconds
     if (-not (Test-OwnedSimulatorBooted $inventory $simulatorState)) {
         throw 'The exact workflow-owned simulator is unavailable or not Booted; refusing UI capture.'
     }
