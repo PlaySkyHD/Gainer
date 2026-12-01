@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
+import 'package:gainer_mobile/domain/models/training/unknown_wire_value_exception.dart';
 
 const _accountId = '11111111-1111-4111-8111-111111111111';
 const _aggregateId = '22222222-2222-4222-8222-222222222222';
@@ -23,6 +24,98 @@ LocalMutation _mutation(
 );
 
 void main() {
+  group('user profile', () {
+    const values = {
+      'birthDate': '1990-05-17',
+      'heightCm': 180.5,
+      'sex': 'Male',
+      'maxHeartRateBpm': 190,
+      'restingHeartRateBpm': null,
+      'weightUnit': 'Lb',
+    };
+
+    test('sends only the six values, the named fields and the mode', () {
+      final mutation = _mutation(
+        'user-profile',
+        LocalMutationOperation.update,
+        null,
+      );
+      final body = <String, dynamic>{
+        'values': {
+          ...values,
+          'initializedFields': ['sex'],
+          'extra': 1,
+        },
+        'explicitFields': ['heightCm', 'restingHeartRateBpm'],
+        'fillMissingOnly': false,
+        'initializedFields': ['sex'],
+      };
+
+      expect(
+        SyncPayloadCodec.serverOperation(mutation, body),
+        'saveUserProfile',
+      );
+      expect(SyncPayloadCodec.serverPayload(mutation, body, 3), {
+        'userProfileId': _aggregateId,
+        'baseVersion': 3,
+        'values': values,
+        'explicitFields': ['heightCm', 'restingHeartRateBpm'],
+        'fillMissingOnly': false,
+      });
+    });
+
+    test('a fill keeps its mode and a change without fields names none', () {
+      final mutation = _mutation(
+        'user-profile',
+        LocalMutationOperation.create,
+        null,
+      );
+      final fill =
+          SyncPayloadCodec.serverPayload(mutation, {
+                'values': values,
+                'explicitFields': ['heightCm'],
+                'fillMissingOnly': true,
+              }, 0)!
+              as Map<String, Object?>;
+      expect(fill['fillMissingOnly'], isTrue);
+      expect(fill.containsKey('explicitFields'), isFalse);
+
+      // A body that lost its mode (e.g. a generic merge) sends no field list;
+      // the server rejects it instead of overwriting every field.
+      final lost =
+          SyncPayloadCodec.serverPayload(mutation, {...values}, 2)!
+              as Map<String, Object?>;
+      expect(lost.containsKey('explicitFields'), isFalse);
+      expect(lost['fillMissingOnly'], isFalse);
+    });
+
+    test('flattens the snapshot and needs an update for unknown values', () {
+      expect(
+        SyncPayloadCodec.normalizeSnapshot('UserProfile', {
+          'userProfileId': _aggregateId,
+          'values': values,
+          'initializedFields': ['heightCm', 'sex'],
+          'createdAtUtc': '2026-11-30T09:00:00Z',
+          'updatedAtUtc': '2026-11-30T09:05:00Z',
+          'version': 4,
+        }),
+        {
+          ...values,
+          'initializedFields': ['heightCm', 'sex'],
+          'createdAtUtc': '2026-11-30T09:00:00Z',
+          'updatedAtUtc': '2026-11-30T09:05:00Z',
+        },
+      );
+      expect(
+        () => SyncPayloadCodec.normalizeSnapshot('UserProfile', {
+          'values': {...values, 'sex': 'Other'},
+          'initializedFields': <String>[],
+        }),
+        throwsA(isA<UnknownWireValueException>()),
+      );
+    });
+  });
+
   test('maps every backend resource name to its local aggregate type', () {
     expect(
       [
@@ -35,6 +128,7 @@ void main() {
         'NutritionDay',
         'ReusableMeal',
         'NutritionTargetSchedule',
+        'UserProfile',
       ].map(SyncPayloadCodec.aggregateTypeForResource).toList(),
       [
         'body-goal',
@@ -46,6 +140,7 @@ void main() {
         'nutrition-day',
         'reusable-meal',
         'nutrition-target-schedule',
+        'user-profile',
       ],
     );
     expect(

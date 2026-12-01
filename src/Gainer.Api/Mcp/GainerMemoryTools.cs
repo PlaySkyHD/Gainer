@@ -37,15 +37,16 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
 
     [McpServerTool(Name = "save_user_memory", Title = "Im Gedächtnis speichern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saves one durable fact about the user (one fact per entry, at most 300 characters, in the user's " +
-        "words, without diagnoses) or, with entryId, replaces the category and text of an existing entry (for an " +
-        "outdated fact; the same text with entryId confirms a fact marked reviewDue). Save only what the user told you and agreed to keep; never passwords or needless sensitive " +
-        "details, and medication only when the user wants it kept. Do not save states that change from day to day " +
-        "(today's pain, this week's sleep) and nothing that the Gainer app already stores (weight, workouts, nutrition, " +
-        "body goal). A text that an entry already has is not saved twice. A new entry needs no confirmation; replacing " +
-        "an entry needs the user's confirmation: the first call changes nothing and returns a summary and a " +
-        "confirmationToken (unless the client asks the user itself); show the summary, and only after the user agrees " +
-        "call again with the same arguments and the token.")]
+    [Description("Saves one durable fact about the user (one fact per entry, at most 300 characters, in the user's words, " +
+        "without diagnoses) or, with entryId, replaces the category and text of an existing entry (for an outdated " +
+        "fact; the same text with entryId confirms a fact marked reviewDue). Save only what the user told you and " +
+        "agreed to keep; never passwords or needless sensitive details, and medication only when the user wants it " +
+        "kept. Do not save states that change from day to day (today's pain, this week's sleep) and nothing that the " +
+        "Gainer app already stores (weight, workouts, nutrition, body goal, and age, height, sex or heart rates from " +
+        "get_profile). A text that an entry already has is not saved twice. A new entry needs no confirmation; " +
+        "replacing an entry needs the user's confirmation: the first call changes nothing and returns a summary and a " +
+        "confirmationToken (unless the client asks the user itself); show the summary, and only after the user " +
+        "agrees call again with the same arguments and the token.")]
     public async Task<WriteResult<UserMemoryEntryResult>> SaveUserMemory(
         RequestContext<CallToolRequestParams> request,
         [Description("health, equipment, availability, experience, exercisePreference, sport, nutrition, supplements, " +

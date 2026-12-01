@@ -10,7 +10,7 @@ namespace Gainer.Core.Sync;
 /// <remarks>
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
-/// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c> and <c>CurrentVersion</c>.
+/// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -47,8 +47,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolSeven = 7;
 
+    /// <summary>
+    /// The user profile (personal data such as birth date, height and sex). Protocol-7 apps do not know the resource
+    /// and would stop pulling at it; connector writes of the profile need an active writer on this version.
+    /// </summary>
+    public const int ProtocolEight = 8;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolSeven;
+    public const int CurrentVersion = ProtocolEight;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -64,6 +70,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolFour,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,
+        [nameof(ResourceKind.UserProfile)] = ProtocolEight,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>

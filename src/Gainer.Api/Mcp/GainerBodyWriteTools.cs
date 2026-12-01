@@ -4,19 +4,25 @@ using Gainer.Core.BodyTracking;
 using Gainer.Core.Connectors;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Security;
+using Gainer.Core.Sync;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>Water, check-ins, the body goal and the Strava export settings for assistants with write permission.</summary>
+/// <summary>
+/// Water, check-ins, the body goal, the personal data and the Strava export settings for assistants with write
+/// permission.
+/// </summary>
 [McpServerToolType]
 public sealed class GainerBodyWriteTools(
     IConnectorWriter writer,
     IWaterIntakeQueries water,
     IBodyTrackingQueries body,
+    IUserProfileQueries profiles,
     IStravaIntegrationService strava,
     ConnectorConfirmations confirmations,
     ConnectorWriteDeduplicator deduplicator,
@@ -185,6 +191,63 @@ public sealed class GainerBodyWriteTools(
             BodyGoalSnapshot saved = await session.ActivateBodyGoalAsync(Guid.NewGuid(), plan, expected, token);
             return new WriteResult<GoalResult>(WriteStatus.Done, $"Ziel {Kind(saved.Kind)} gesetzt.",
                 Result: new GoalResult(saved.Kind.ToString(), saved.StartWeightKg, saved.TargetWeightKg, saved.TargetDate));
+        }, cancellationToken));
+    }
+
+    [McpServerTool(Name = "set_profile", Title = "Persönliche Daten speichern", ReadOnly = false, Destructive = true,
+        Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Saves the user's personal data: birth date, height in cm (100 to 250, one decimal), sex for the " +
+        "calorie formulas (Male or Female), maximum heart rate (100 to 250 bpm), resting heart rate (30 to 120 bpm) " +
+        "and the weight unit the app shows (Kg or Lb). Only the given values change; clear lists fields to empty " +
+        "(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit)." + ConfirmHint +
+        " Filling an empty field needs no confirmation; changing or clearing a stored value does.")]
+    public async Task<WriteResult<ProfileResult>> SetProfile(
+        RequestContext<CallToolRequestParams> request,
+        [Description("Birth date (YYYY-MM-DD).")] DateOnly? birthDate = null,
+        [Description("Height in cm.")] decimal? heightCm = null,
+        [Description("Male or Female, for the calorie formulas.")] ProfileSex? sex = null,
+        [Description("Maximum heart rate in bpm.")] int? maxHeartRateBpm = null,
+        [Description("Resting heart rate in bpm.")] int? restingHeartRateBpm = null,
+        [Description("Kg or Lb.")] ProfileWeightUnit? weightUnit = null,
+        [Description("Fields to clear.")] IReadOnlyList<string>? clear = null,
+        [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        var requested = new UserProfileValues(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit);
+        UserProfileFields named = UserProfileFieldRules.Present(requested) | ProfileWrites.Cleared(requested, clear);
+        ProfileWrites.RequireValid(requested, timeProvider.GetUtcNow().UtcDateTime);
+        UserProfileSnapshot? stored = await profiles.GetAsync(cancellationToken);
+        UserProfileValues current = stored?.Values ?? new UserProfileValues();
+        UserProfileFields changed = ProfileWrites.Changed(named, stored, requested);
+        if (changed == UserProfileFields.None)
+        {
+            return new WriteResult<ProfileResult>(WriteStatus.Unchanged, "Die persönlichen Daten waren schon so.",
+                Result: ProfileResult.From(stored, McpDates.Today(timeProvider)));
+        }
+
+        // Only a stored value that changes or is cleared needs the user's agreement; marking a field alone does not.
+        UserProfileFields differing = changed & UserProfileFieldRules.Differing(current, requested);
+        UserProfileFields overwritten = differing & UserProfileFieldRules.Present(current);
+        long version = stored?.Version ?? 0;
+        if (overwritten != UserProfileFields.None &&
+            confirmations.Check<ProfileResult>(request, UserId(), ProfileWrites.Operation(version, changed, requested),
+                ProfileWrites.Question(differing, current, requested), confirmationToken) is { } pending)
+        {
+            return pending;
+        }
+
+        return await McpWrites.RunAsync(() => writer.WriteAsync(SyncResourceProtocol.ProtocolEight, async (session, token) =>
+        {
+            UserProfileSnapshot? latest = await profiles.GetAsync(token);
+            if ((latest?.Version ?? 0) != version)
+            {
+                throw new McpException("The personal data changed in the meantime, for example on the phone; read them again and call again without a token.");
+            }
+
+            UserProfileSnapshot saved = await session.SaveUserProfileAsync(new UserProfileChange(
+                latest?.UserProfileId ?? UserProfileIdentity.For(UserId()), version, requested, changed), token);
+            return new WriteResult<ProfileResult>(WriteStatus.Done, "Persönliche Daten gespeichert.",
+                Result: ProfileResult.From(saved, McpDates.Today(timeProvider)));
         }, cancellationToken));
     }
 

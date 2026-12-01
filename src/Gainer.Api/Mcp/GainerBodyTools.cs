@@ -1,14 +1,24 @@
 using System.ComponentModel;
 using Gainer.Core.BodyTracking;
+using Gainer.Core.Profile;
 using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>Body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV).</summary>
+/// <summary>Personal data, body goals and daily check-ins (weight, steps, sleep, resting heart rate, HRV).</summary>
 [McpServerToolType]
-public sealed class GainerBodyTools(IBodyTrackingQueries body, TimeProvider timeProvider)
+public sealed class GainerBodyTools(IBodyTrackingQueries body, IUserProfileQueries profiles, TimeProvider timeProvider)
 {
     private const int MaximumCheckInDays = 366;
+
+    [McpServerTool(Name = "get_profile", Title = "Persönliche Daten", ReadOnly = true, Idempotent = true,
+        OpenWorld = false, UseStructuredContent = true)]
+    [Description("The user's personal data as stored in Gainer: birth date and the age it gives today, height in cm, " +
+        "sex for the calorie formulas (Male or Female), maximum and resting heart rate in bpm and the weight unit the " +
+        "app shows (Kg or Lb). Every value may be empty; empty means not entered, never estimate it. " +
+        "missingForCalculator lists the values the calorie calculator still needs.")]
+    public async Task<ProfileResult> GetProfile(CancellationToken cancellationToken = default) =>
+        ProfileResult.From(await profiles.GetAsync(cancellationToken), McpDates.Today(timeProvider));
 
     [McpServerTool(Name = "get_body_goals", Title = "Ziele", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
@@ -46,6 +56,34 @@ public sealed class GainerBodyTools(IBodyTrackingQueries body, TimeProvider time
                 item.Values.RestingHeartRateBpm,
                 item.Values.RestingHrvMs))
             .ToList());
+    }
+}
+
+/// <summary>The personal data; <see cref="Saved"/> is false before anything was entered.</summary>
+public sealed record ProfileResult(
+    bool Saved,
+    DateOnly? BirthDate,
+    int? AgeYears,
+    decimal? HeightCm,
+    ProfileSex? Sex,
+    int? MaxHeartRateBpm,
+    int? RestingHeartRateBpm,
+    ProfileWeightUnit? WeightUnit,
+    IReadOnlyList<string> MissingForCalculator)
+{
+    public static ProfileResult From(UserProfileSnapshot? profile, DateOnly today)
+    {
+        UserProfileValues values = profile?.Values ?? new UserProfileValues();
+        return new ProfileResult(
+            profile is not null,
+            values.BirthDate,
+            values.BirthDate is { } birthDate ? UserProfileAge.On(birthDate, today) : null,
+            values.HeightCm,
+            values.Sex,
+            values.MaxHeartRateBpm,
+            values.RestingHeartRateBpm,
+            values.WeightUnit,
+            UserProfileFieldRules.MissingRequired(values));
     }
 }
 

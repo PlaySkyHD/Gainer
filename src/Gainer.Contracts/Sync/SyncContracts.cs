@@ -9,13 +9,13 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
-    /// Protocol 7 also merges foreign changes of training plans, schedules, workouts and own exercises; connected
+    /// Protocol 8 adds the user profile resource. Protocol 7 also merges foreign changes of training plans, schedules, workouts and own exercises; connected
     /// assistants write these only while the active writer speaks it. Protocol 6 merges foreign changes into waiting
     /// changes (three-way merge); connected assistants write only while the active writer speaks it. Protocol 5 removes exercise categories (no <c>ExerciseCategory</c> resource, no
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -25,6 +25,12 @@ public static class SyncProtocol
     /// workouts and own exercises.
     /// </summary>
     public const int TrainingMergeVersion = 7;
+
+    /// <summary>
+    /// Lowest protocol that knows the user profile; older apps must update before they pull it or register, and
+    /// connected assistants write the profile only while the active writer speaks it.
+    /// </summary>
+    public const int UserProfileVersion = 8;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

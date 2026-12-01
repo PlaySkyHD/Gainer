@@ -5,8 +5,10 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
+import 'local_conflict_recovery.dart' show userProfileAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
+import 'user_profile_sync.dart';
 
 /// Konfliktcode, unter dem eine vom Server abgelehnte Basis wartet; nur er
 /// lässt sich durch einen Merge auflösen.
@@ -21,7 +23,8 @@ const _staleBaseVersion = 'stale_base_version';
 /// wartender Stand je Ressource“), und die zurückgegebene Hülle trägt den
 /// neuen Serverstand. Entspricht der zusammengeführte Stand schon dem fremden
 /// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
-/// und die Ressource ist synchron. Läuft in der Transaktion des Pulls.
+/// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
+/// Profil hat eigene Regeln ([_mergeForeignProfileChange]).
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -40,6 +43,16 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   required Object? snapshot,
   required int version,
 }) async {
+  if (aggregateType == userProfileAggregateType) {
+    return _mergeForeignProfileChange(
+      database: database,
+      accountId: accountId,
+      aggregateId: aggregateId,
+      local: local,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
   if (!supportsThreeWayMerge(aggregateType)) return null;
   final base = local.serverSnapshot;
   final baseVersion = local.serverVersion;
@@ -51,30 +64,16 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
       working['deletedAtUtc'] != null) {
     return null;
   }
-  // Alle Zeilen, auch bestätigte: Deren Batch steht noch aus.
-  final rows =
-      await (database.select(database.localOutbox)
-            ..where(
-              (t) =>
-                  t.accountId.equals(accountId) &
-                  t.aggregateType.equals(aggregateType) &
-                  t.aggregateId.equals(aggregateId),
-            )
-            ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
-          .get();
+  final rows = await _resourceRows(
+    database,
+    accountId,
+    aggregateType,
+    aggregateId,
+  );
   if (rows.isEmpty ||
       rows.first.baseVersion != baseVersion ||
-      !rows.every(_mergeableRow)) {
-    return null;
-  }
-  final conflicts =
-      await (database.select(database.localConflicts)..where(
-            (t) =>
-                t.aggregateType.equals(aggregateType) &
-                t.aggregateId.equals(aggregateId),
-          ))
-          .get();
-  if (conflicts.any((conflict) => conflict.code != _staleBaseVersion)) {
+      !rows.every(_mergeableRow) ||
+      await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
   final merged = threeWayMerge(
@@ -85,7 +84,6 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   );
   if (merged == null) return null;
 
-  final replaced = [for (final row in rows) row.mutationId];
   if (matchesForeignState(
     merged: merged,
     theirs: snapshot,
@@ -93,13 +91,7 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   )) {
     // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
     // Serverstand enthält schon alles, es bleibt nichts zu senden.
-    await _dropWaiting(
-      database,
-      accountId,
-      aggregateType,
-      aggregateId,
-      replaced,
-    );
+    await _dropWaiting(database, accountId, aggregateType, aggregateId, rows);
     return serverEnvelope(
       aggregateId: local.aggregateId,
       snapshot: snapshot,
@@ -107,6 +99,172 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
     );
   }
 
+  await _replaceWaiting(
+    database,
+    accountId: accountId,
+    aggregateType: aggregateType,
+    aggregateId: aggregateId,
+    rows: rows,
+    version: version,
+    body: merged,
+  );
+  return LocalAggregateEnvelope(
+    aggregateId: local.aggregateId,
+    serverSnapshot: snapshot,
+    workingCopy: merged,
+    serverVersion: version,
+    optimisticVersion: local.optimisticVersion + 1,
+    syncState: LocalSyncState.pending,
+  );
+}
+
+/// Merge für das Profil. Nur die normalen Änderungen werden zusammengeführt
+/// und durch einen Eintrag auf der gezogenen [version] ersetzt; Übernahmen
+/// (`fillMissingOnly`) warten unverändert weiter, weil der Server sie
+/// unabhängig von der Basis auf seinem aktuellen Stand füllt, und zählen
+/// nicht als eigene Änderung. Hat das Gerät das Profil nie gezogen, ist die
+/// Basis das leere Profil in Version 0, auch für die Anlage: Der Server legt
+/// das Profil unter der festen ID an und setzt nur die genannten Felder. Ein
+/// Konflikt bleibt nur, wenn beide Seiten dasselbe Feld verschieden ändern.
+Future<LocalAggregateEnvelope<Object?>?> _mergeForeignProfileChange({
+  required LocalDatabase database,
+  required String accountId,
+  required String aggregateId,
+  required LocalAggregateEnvelope<Object?> local,
+  required Object? snapshot,
+  required int version,
+}) async {
+  const type = userProfileAggregateType;
+  final base = _profileBase(local);
+  final baseVersion = local.serverVersion ?? 0;
+  final working = local.workingCopy;
+  if (base == null ||
+      working is! Map<String, dynamic> ||
+      snapshot is! Map<String, dynamic> ||
+      version <= baseVersion) {
+    return null;
+  }
+  final rows = await _resourceRows(database, accountId, type, aggregateId);
+  final fills = rows.where(isUserProfileFillRow).toList();
+  final edits = rows.where((row) => !isUserProfileFillRow(row)).toList();
+  if (!_profileRowsMergeable(edits, fills, baseVersion) ||
+      await _hasOtherConflicts(database, type, aggregateId)) {
+    return null;
+  }
+  final merged = threeWayMerge(
+    base: base,
+    ours: userProfileOwnEdits(base: base, working: working, edits: edits),
+    theirs: snapshot,
+    aggregateType: type,
+  );
+  if (merged == null) return null;
+
+  final foreignHasAll =
+      matchesForeignState(
+        merged: merged,
+        theirs: snapshot,
+        aggregateType: type,
+      ) &&
+      !userProfileNeedsMarkers(edits, snapshot);
+  if (foreignHasAll) {
+    await _dropWaiting(database, accountId, type, aggregateId, edits);
+    if (fills.isEmpty) {
+      return serverEnvelope(
+        aggregateId: local.aggregateId,
+        snapshot: snapshot,
+        version: version,
+      );
+    }
+  } else {
+    await _replaceWaiting(
+      database,
+      accountId: accountId,
+      aggregateType: type,
+      aggregateId: aggregateId,
+      rows: edits,
+      version: version,
+      body: userProfileMergedBody(merged, edits),
+    );
+  }
+  return rebaseUserProfileFills(
+    local: local,
+    snapshot: snapshot,
+    version: version,
+    pending: fills,
+    state: foreignHasAll ? null : merged,
+  );
+}
+
+/// Gezogener Stand des Profils; ohne gezogenen Stand das leere Profil.
+Map<String, dynamic>? _profileBase(LocalAggregateEnvelope<Object?> local) {
+  final base = local.serverSnapshot;
+  if (base is Map<String, dynamic>) return base;
+  return base == null && local.serverVersion == null
+      ? emptyUserProfileSnapshot
+      : null;
+}
+
+/// Mindestens eine normale Änderung, die erste auf der gezogenen Basis, alle
+/// unversendet oder wegen veralteter Basis abgelehnt; keine Übernahme im
+/// Konflikt. Gesendete oder bestätigte Übernahmen dürfen warten, ihr Batch
+/// kommt im selben Pull nach.
+bool _profileRowsMergeable(
+  List<LocalOutboxData> edits,
+  List<LocalOutboxData> fills,
+  int baseVersion,
+) =>
+    edits.isNotEmpty &&
+    (edits.first.baseVersion ?? 0) == baseVersion &&
+    edits.every(_mergeableProfileEdit) &&
+    fills.every((row) => row.status != LocalMutationStatus.conflict.name);
+
+/// Alle Outbox-Zeilen der Ressource, auch bestätigte: Deren Batch steht noch
+/// aus.
+Future<List<LocalOutboxData>> _resourceRows(
+  LocalDatabase database,
+  String accountId,
+  String aggregateType,
+  String aggregateId,
+) =>
+    (database.select(database.localOutbox)
+          ..where(
+            (t) =>
+                t.accountId.equals(accountId) &
+                t.aggregateType.equals(aggregateType) &
+                t.aggregateId.equals(aggregateId),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
+        .get();
+
+/// True, wenn ein Konflikt der Ressource einen anderen Grund als eine
+/// veraltete Basis hat.
+Future<bool> _hasOtherConflicts(
+  LocalDatabase database,
+  String aggregateType,
+  String aggregateId,
+) async {
+  final conflicts =
+      await (database.select(database.localConflicts)..where(
+            (t) =>
+                t.aggregateType.equals(aggregateType) &
+                t.aggregateId.equals(aggregateId),
+          ))
+          .get();
+  return conflicts.any((conflict) => conflict.code != _staleBaseVersion);
+}
+
+/// Ersetzt die wartenden Einträge [rows] durch genau einen Eintrag mit [body]
+/// auf der Basis [version] und räumt die Konflikte der Ressource ab.
+Future<void> _replaceWaiting(
+  LocalDatabase database, {
+  required String accountId,
+  required String aggregateType,
+  required String aggregateId,
+  required List<LocalOutboxData> rows,
+  required int version,
+  required Object? body,
+}) async {
+  final replaced = [for (final row in rows) row.mutationId];
   final replacementId = newUuidV4();
   await (database.delete(database.localOutbox)..where(
         (t) => t.accountId.equals(accountId) & t.mutationId.isIn(replaced),
@@ -134,38 +292,32 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
           accountId: accountId,
           aggregateType: aggregateType,
           aggregateId: aggregateId,
-          // Sequenz und Zeit der ältesten Zeile halten die Sendereihenfolge
-          // zwischen Ressourcen.
+          // Sequenz und Zeit der ältesten ersetzten Zeile halten die
+          // Sendereihenfolge zwischen Ressourcen.
           sequence: rows.first.sequence,
           status: LocalMutationStatus.pending.name,
           createdAtUtc: rows.first.createdAtUtc,
           payloadJson: jsonEncode({
             'operation': LocalMutationOperation.update.name,
             'baseVersion': version,
-            'body': merged,
+            'body': body,
           }),
           baseVersion: Value(version),
         ),
       );
-  return LocalAggregateEnvelope(
-    aggregateId: local.aggregateId,
-    serverSnapshot: snapshot,
-    workingCopy: merged,
-    serverVersion: version,
-    optimisticVersion: local.optimisticVersion + 1,
-    syncState: LocalSyncState.pending,
-  );
 }
 
-/// Verwirft die wartenden Einträge und Konflikte einer Ressource, deren Stand
-/// der Server schon hat; spätere Einträge warten nicht mehr auf sie.
+/// Verwirft die wartenden Einträge [rows] und die Konflikte einer Ressource,
+/// deren Stand der Server schon hat; spätere Einträge warten nicht mehr auf
+/// sie.
 Future<void> _dropWaiting(
   LocalDatabase database,
   String accountId,
   String aggregateType,
   String aggregateId,
-  List<String> replaced,
+  List<LocalOutboxData> rows,
 ) async {
+  final replaced = [for (final row in rows) row.mutationId];
   await (database.delete(database.localOutbox)..where(
         (t) => t.accountId.equals(accountId) & t.mutationId.isIn(replaced),
       ))
@@ -186,13 +338,28 @@ Future<void> _dropWaiting(
 
 /// Wartet als einfache Änderung oder als vom Server wegen veralteter Basis
 /// abgelehnte Änderung.
-bool _mergeableRow(LocalOutboxData row) {
-  final payload = jsonDecode(row.payloadJson);
-  if (payload is! Map ||
-      payload['operation'] != LocalMutationOperation.update.name) {
-    return false;
-  }
+bool _mergeableRow(LocalOutboxData row) =>
+    _operationOf(row) == LocalMutationOperation.update.name &&
+    _waitsUnsent(row);
+
+/// Wie [_mergeableRow], beim Profil zählt auch die Anlage: Der Server
+/// speichert sie wie eine Änderung auf Version 0.
+bool _mergeableProfileEdit(LocalOutboxData row) {
+  final operation = _operationOf(row);
+  return (operation == LocalMutationOperation.create.name ||
+          operation == LocalMutationOperation.update.name) &&
+      _waitsUnsent(row);
+}
+
+/// Unversendet oder vom Server wegen veralteter Basis abgelehnt.
+bool _waitsUnsent(LocalOutboxData row) {
   if (row.status == LocalMutationStatus.pending.name) return true;
   return row.status == LocalMutationStatus.conflict.name &&
       row.lastErrorCode == _staleBaseVersion;
+}
+
+String? _operationOf(LocalOutboxData row) {
+  final payload = jsonDecode(row.payloadJson);
+  final operation = payload is Map ? payload['operation'] : null;
+  return operation is String ? operation : null;
 }

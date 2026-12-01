@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261201001027_AddUserMemory")]
-    partial class AddUserMemory
+    [Migration("20261130234329_AddUserProfile")]
+    partial class AddUserProfile
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -281,46 +281,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_strava_exports_kind", "\"Kind\" IN ('Cardio', 'Strength')");
 
                             t.HasCheckConstraint("CK_strava_exports_status", "\"Status\" IN ('Pending', 'Processing', 'Completed', 'Failed')");
-                        });
-                });
-
-            modelBuilder.Entity("Gainer.Core.Memory.UserMemoryEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(24)
-                        .HasColumnType("character varying(24)");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "Category");
-
-                    b.ToTable("user_memory_entries", "tracking", t =>
-                        {
-                            t.HasCheckConstraint("CK_user_memory_entries_category", "\"Category\" IN ('Health', 'Equipment', 'Availability', 'Experience', 'ExercisePreference', 'Sport', 'Nutrition', 'Supplements', 'Goal', 'Observation', 'Other')");
-
-                            t.HasCheckConstraint("CK_user_memory_entries_text", "length(trim(\"Text\")) > 0 AND length(\"Text\") <= 300");
                         });
                 });
 
@@ -1064,6 +1024,72 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.ToTable("water_intake_days", "tracking", t =>
                         {
                             t.HasCheckConstraint("CK_water_intake_days_amount", "\"AmountMl\" >= 0 AND \"AmountMl\" <= 10000");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Profile.UserProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<int>("InitializedFields")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxHeartRateBpm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RestingHeartRateBpm")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sex")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("WeightUnit")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("user_profiles", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_user_profiles_birth_date", "\"BirthDate\" IS NULL OR \"BirthDate\" >= DATE '1900-01-01'");
+
+                            t.HasCheckConstraint("CK_user_profiles_height", "\"HeightCm\" IS NULL OR (\"HeightCm\" >= 100 AND \"HeightCm\" <= 250)");
+
+                            t.HasCheckConstraint("CK_user_profiles_initialized_fields", "\"InitializedFields\" >= 0 AND \"InitializedFields\" <= 63");
+
+                            t.HasCheckConstraint("CK_user_profiles_max_heart_rate", "\"MaxHeartRateBpm\" IS NULL OR (\"MaxHeartRateBpm\" >= 100 AND \"MaxHeartRateBpm\" <= 250)");
+
+                            t.HasCheckConstraint("CK_user_profiles_resting_heart_rate", "\"RestingHeartRateBpm\" IS NULL OR (\"RestingHeartRateBpm\" >= 30 AND \"RestingHeartRateBpm\" <= 120)");
+
+                            t.HasCheckConstraint("CK_user_profiles_sex", "\"Sex\" IS NULL OR \"Sex\" IN ('Male', 'Female')");
+
+                            t.HasCheckConstraint("CK_user_profiles_weight_unit", "\"WeightUnit\" IS NULL OR \"WeightUnit\" IN ('Kg', 'Lb')");
                         });
                 });
 
@@ -23848,15 +23874,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Gainer.Core.Memory.UserMemoryEntry", b =>
-                {
-                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Gainer.Core.Nutrition.NutritionDay", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
@@ -23966,6 +23983,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.Nutrition.WaterIntakeDay", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Profile.UserProfile", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()
