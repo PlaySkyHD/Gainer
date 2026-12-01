@@ -1,0 +1,2125 @@
+{
+  "algorithmVersion": "tdee-observed-v1",
+  "completeDayVersion": "nutrition-complete-day-v1",
+  "description": "Observed total energy expenditure. Days and weights are the inputs of one window ending at through; expected values are rounded for output (kcal whole, trend per week and observedWeight to two decimals, half away from zero).",
+  "completeDayCases": [
+    {
+      "name": "twoMealsAtHalfTarget",
+      "kcal": 1200,
+      "meals": 2,
+      "source": "meal-diary",
+      "targetKcal": 2400,
+      "complete": true
+    },
+    {
+      "name": "oneMeal",
+      "kcal": 2500,
+      "meals": 1,
+      "source": "meal-diary",
+      "targetKcal": 2400,
+      "complete": false
+    },
+    {
+      "name": "belowHalfTarget",
+      "kcal": 1199,
+      "meals": 3,
+      "source": "meal-diary",
+      "targetKcal": 2400,
+      "complete": false
+    },
+    {
+      "name": "restDayTarget",
+      "kcal": 1100,
+      "meals": 2,
+      "source": "meal-diary",
+      "targetKcal": 2000,
+      "complete": true
+    },
+    {
+      "name": "withoutTarget",
+      "kcal": 1200,
+      "meals": 2,
+      "source": "meal-diary",
+      "targetKcal": null,
+      "complete": true
+    },
+    {
+      "name": "withoutTargetBelow1200",
+      "kcal": 1199.9,
+      "meals": 4,
+      "source": "meal-diary",
+      "targetKcal": null,
+      "complete": false
+    },
+    {
+      "name": "checkInAtHalfTarget",
+      "kcal": 1000,
+      "meals": 0,
+      "source": "legacy-check-in",
+      "targetKcal": 2000,
+      "complete": true
+    },
+    {
+      "name": "checkInWithoutTarget",
+      "kcal": 1150,
+      "meals": 0,
+      "source": "legacy-check-in",
+      "targetKcal": null,
+      "complete": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "atMinimums",
+      "note": "exactly 14 complete days and 8 weigh-ins: observed is given, its weight is 0",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2500,
+      "days": [
+        {
+          "date": "2026-11-03",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-05",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-07",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-09",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-08",
+          "weightKg": 84.7
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 84.55
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 84.4
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 84.25
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 84.1
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 83.95
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 83.8
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.65
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 14,
+        "weighIns": 8,
+        "avgIntakeKcal": 2400,
+        "trendKgPerWeek": -0.35,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": 2785,
+        "formulaTdeeKcal": 2500,
+        "observedWeight": 0.0,
+        "blendedTdeeKcal": 2500,
+        "reasons": []
+      }
+    },
+    {
+      "name": "thirteenCompleteDays",
+      "note": "13 complete days; a day with one meal does not count",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2500,
+      "days": [
+        {
+          "date": "2026-11-05",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-07",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-09",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2400,
+          "meals": 1,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-10",
+          "weightKg": 84.6
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 84.55
+        },
+        {
+          "date": "2026-11-12",
+          "weightKg": 84.5
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 84.45
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 84.4
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 84.35
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 84.3
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 84.25
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 84.2
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 84.15
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 84.1
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 84.05
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 84.0
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 83.95
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 83.9
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 83.85
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 83.8
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 83.75
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 83.7
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.65
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 13,
+        "weighIns": 20,
+        "avgIntakeKcal": 2400,
+        "trendKgPerWeek": -0.35,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": null,
+        "formulaTdeeKcal": 2500,
+        "observedWeight": null,
+        "blendedTdeeKcal": null,
+        "reasons": [
+          "notEnoughCompleteDays"
+        ]
+      }
+    },
+    {
+      "name": "sevenWeighIns",
+      "note": "7 weigh-in days",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2500,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-12",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2400,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-11",
+          "weightKg": 84.55
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 84.4
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 84.25
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 84.1
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 83.95
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 83.8
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.65
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 20,
+        "weighIns": 7,
+        "avgIntakeKcal": 2400,
+        "trendKgPerWeek": -0.35,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": null,
+        "formulaTdeeKcal": 2500,
+        "observedWeight": null,
+        "blendedTdeeKcal": null,
+        "reasons": [
+          "notEnoughWeighIns"
+        ]
+      }
+    },
+    {
+      "name": "loss",
+      "note": "28 complete days with a falling trend: 7700 kcal/kg and the full weight 0.8",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2600,
+      "days": [
+        {
+          "date": "2026-11-02",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-03",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-04",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-05",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-06",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-07",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-08",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-09",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-10",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-12",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2200
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-02",
+          "weightKg": 90.0
+        },
+        {
+          "date": "2026-11-03",
+          "weightKg": 89.93
+        },
+        {
+          "date": "2026-11-04",
+          "weightKg": 89.86
+        },
+        {
+          "date": "2026-11-05",
+          "weightKg": 89.79
+        },
+        {
+          "date": "2026-11-06",
+          "weightKg": 89.72
+        },
+        {
+          "date": "2026-11-07",
+          "weightKg": 89.65
+        },
+        {
+          "date": "2026-11-08",
+          "weightKg": 89.58
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 89.51
+        },
+        {
+          "date": "2026-11-10",
+          "weightKg": 89.44
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 89.37
+        },
+        {
+          "date": "2026-11-12",
+          "weightKg": 89.3
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 89.23
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 89.16
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 89.09
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 89.02
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 88.95
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 88.88
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 88.81
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 88.74
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 88.67
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 88.6
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 88.53
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 88.46
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 88.39
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 88.32
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 88.25
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 88.18
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 88.11
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 28,
+        "weighIns": 28,
+        "avgIntakeKcal": 2096,
+        "trendKgPerWeek": -0.49,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": 2635,
+        "formulaTdeeKcal": 2600,
+        "observedWeight": 0.8,
+        "blendedTdeeKcal": 2628,
+        "reasons": []
+      }
+    },
+    {
+      "name": "gain",
+      "note": "worked example of the issue: about 2810 kcal, +0.31 kg per week, 26 complete days",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2587,
+      "days": [
+        {
+          "date": "2026-11-04",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-05",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-06",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-07",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-08",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-09",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-10",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-12",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2700,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2920,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 3100
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-06",
+          "weightKg": 80.18
+        },
+        {
+          "date": "2026-11-07",
+          "weightKg": 80.22
+        },
+        {
+          "date": "2026-11-08",
+          "weightKg": 80.27
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 80.31
+        },
+        {
+          "date": "2026-11-10",
+          "weightKg": 80.35
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 80.4
+        },
+        {
+          "date": "2026-11-12",
+          "weightKg": 80.44
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 80.49
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 80.53
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 80.58
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 80.62
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 80.66
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 80.71
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 80.75
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 80.8
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 80.84
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 80.89
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 80.93
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 80.97
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 81.02
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 81.06
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 81.11
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 81.15
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 81.2
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 26,
+        "weighIns": 24,
+        "avgIntakeKcal": 2810,
+        "trendKgPerWeek": 0.31,
+        "energyDensityKcalPerKg": 5500,
+        "observedTdeeKcal": 2566,
+        "formulaTdeeKcal": 2587,
+        "observedWeight": 0.69,
+        "blendedTdeeKcal": 2573,
+        "reasons": []
+      }
+    },
+    {
+      "name": "withoutFormula",
+      "note": "no formula value: blended equals observed and observed has the weight 1",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": null,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-12",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-10",
+          "weightKg": 80.16
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 80.18
+        },
+        {
+          "date": "2026-11-12",
+          "weightKg": 80.2
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 80.22
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 80.24
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 80.26
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 80.28
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 80.3
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 80.32
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 80.34
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 80.36
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 80.38
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 80.4
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 80.42
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 80.44
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 80.46
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 80.48
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 80.5
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 80.52
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 80.54
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 20,
+        "weighIns": 20,
+        "avgIntakeKcal": 2500,
+        "trendKgPerWeek": 0.14,
+        "energyDensityKcalPerKg": 5500,
+        "observedTdeeKcal": 2390,
+        "formulaTdeeKcal": null,
+        "observedWeight": 1.0,
+        "blendedTdeeKcal": 2390,
+        "reasons": []
+      }
+    },
+    {
+      "name": "flatTrend",
+      "note": "check-in kcal only, exactly flat weight: 7700 kcal/kg and observed equals the average intake",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2400,
+      "days": [
+        {
+          "date": "2026-11-12",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2300,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-29",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 75.0
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 75.0
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 18,
+        "weighIns": 10,
+        "avgIntakeKcal": 2300,
+        "trendKgPerWeek": 0.0,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": 2300,
+        "formulaTdeeKcal": 2400,
+        "observedWeight": 0.23,
+        "blendedTdeeKcal": 2377,
+        "reasons": []
+      }
+    },
+    {
+      "name": "invalidObserved",
+      "note": "a steep gain gives an observed value of 0 or less: nothing is blended, the formula stays",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2400,
+      "days": [
+        {
+          "date": "2026-11-14",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 1300,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-14",
+          "weightKg": 76.0
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 76.5
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 77.0
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 77.5
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 78.0
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 78.5
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 79.0
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 79.5
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 80.0
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 80.5
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 81.0
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 81.5
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 82.5
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.5
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 16,
+        "weighIns": 16,
+        "avgIntakeKcal": 1300,
+        "trendKgPerWeek": 3.5,
+        "energyDensityKcalPerKg": 5500,
+        "observedTdeeKcal": null,
+        "formulaTdeeKcal": 2400,
+        "observedWeight": null,
+        "blendedTdeeKcal": null,
+        "reasons": [
+          "invalidObservedEstimate"
+        ]
+      }
+    },
+    {
+      "name": "incompleteDaysAndOutside",
+      "note": "below 50 % of the target, below 1200 kcal without a target and days outside the window do not count; exactly 50 % does",
+      "through": "2026-11-29",
+      "formulaTdeeKcal": 2450,
+      "days": [
+        {
+          "date": "2026-11-01",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-10",
+          "kcal": 700,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": 1400
+        },
+        {
+          "date": "2026-11-11",
+          "kcal": 1000,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2000
+        },
+        {
+          "date": "2026-11-12",
+          "kcal": 1199,
+          "meals": 0,
+          "source": "legacy-check-in",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-13",
+          "kcal": 1199,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        },
+        {
+          "date": "2026-11-14",
+          "kcal": 1100,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-15",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-16",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-17",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-18",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-19",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-20",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-21",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-22",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-23",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-24",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-25",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-26",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-27",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-28",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-29",
+          "kcal": 2200,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": 2400
+        },
+        {
+          "date": "2026-11-30",
+          "kcal": 2500,
+          "meals": 3,
+          "source": "meal-diary",
+          "targetKcal": null
+        }
+      ],
+      "weights": [
+        {
+          "date": "2026-11-07",
+          "weightKg": 81.85
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 81.79
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 81.73
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 81.67
+        },
+        {
+          "date": "2026-11-15",
+          "weightKg": 81.61
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 81.55
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 81.49
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 81.43
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 81.37
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 81.31
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 81.25
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 81.19
+        },
+        {
+          "date": "2026-10-30",
+          "weightKg": 90.0
+        }
+      ],
+      "expected": {
+        "windowFrom": "2026-11-02",
+        "windowThrough": "2026-11-29",
+        "completeDays": 17,
+        "weighIns": 12,
+        "avgIntakeKcal": 2041,
+        "trendKgPerWeek": -0.21,
+        "energyDensityKcalPerKg": 7700,
+        "observedTdeeKcal": 2272,
+        "formulaTdeeKcal": 2450,
+        "observedWeight": 0.17,
+        "blendedTdeeKcal": 2420,
+        "reasons": []
+      }
+    }
+  ]
+}

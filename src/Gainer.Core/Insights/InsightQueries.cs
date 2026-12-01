@@ -65,6 +65,17 @@ public interface IInsightQueries
         TimeZoneInfo timeZone,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="EnergyExpenditure"/> of the signed-in user for the 28 local days up to <paramref name="through"/> and
+    /// the window 7 days earlier. <paramref name="today"/> decides which planned workouts count as due or missed for
+    /// the automatic day kind.
+    /// </summary>
+    Task<EnergyExpenditureResult> EnergyExpenditureAsync(
+        DateOnly through,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
+
     Task<ExerciseProgressSnapshot> ExerciseProgressAsync(
         Guid exerciseId,
         int? windowDays,

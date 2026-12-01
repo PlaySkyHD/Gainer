@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, Vorschau, Durchschnitt und Gesamtumsatz, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -162,6 +162,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **WHEN** die verbundene App `search_mobility_exercises` mit „hamstring“, mit `kind` Stretch, mit `region` legs oder ohne Argumente aufruft
 - **THEN** enthält die Antwort jeweils die passenden Einträge mit ID, deutschem und englischem Namen, Art, Regionen, Equipment, „je Seite“, Standarddauer und Anleitung
 - **AND** `search_exercises` liefert diese Einträge nicht, und eine unbekannte Art oder Region ergibt einen Tool-Fehler
+
+#### Scenario: Beobachteter Gesamtumsatz
+- **GIVEN** Nutzer A hat in den letzten 28 Tagen an 20 Tagen vollständig gegessen und an 20 Tagen gewogen, Nutzer B ebenfalls
+- **WHEN** die verbundene App von Nutzer A `get_energy_expenditure` ohne Argumente aufruft
+- **THEN** enthält die Antwort dasselbe Fenster bis gestern und dieselben Werte wie `GET /api/v1/insights/energy-expenditure` für A, einschließlich `previousWeek`
+- **AND** Daten von Nutzer B fehlen, und ein Tag nach heute als `through` ergibt einen Tool-Fehler
 
 ### Requirement: OAuth-Discovery
 

@@ -72,16 +72,11 @@ public static class InsightAlgorithms
         DateOnly through)
     {
         int expectedDays = PeriodDays(from, through);
-        WeightPoint[] points = source
-            .Where(item => item.Date >= from && item.Date <= through && item.WeightKg > 0)
-            .GroupBy(item => item.Date)
-            .Select(group => group.OrderByDescending(item => item.WeightKg).First())
-            .OrderBy(item => item.Date)
-            .ToArray();
+        WeightPoint[] points = WeightDays(source, from, through);
         decimal? average = points.Length == 0
             ? null
             : Round(points.Average(item => item.WeightKg));
-        decimal? trend = points.Length < 3 ? null : Round(OlsSlopePerDay(points) * 7m);
+        decimal? trend = TrendKgPerDay(points) is { } perDay ? Round(perDay * 7m) : null;
         return new WeightInsights(
             InsightAlgorithmVersions.WeightAverage,
             InsightAlgorithmVersions.WeightTrend,
@@ -136,6 +131,29 @@ public static class InsightAlgorithms
         blocks.Sum(block => block.VolumeKg),
         TrainingStatistics.BestOf(blocks.Select(block => block.Best)),
         blocks.Any(block => block.BodyweightMissing));
+
+    /// <summary>
+    /// The unrounded OLS slope of <see cref="InsightAlgorithmVersions.WeightTrend"/> in kg per day and the number of
+    /// weigh-in days it uses: one weight per day, the highest; null with fewer than 3 days.
+    /// </summary>
+    public static (int WeighInDays, decimal? KgPerDay) WeightTrend(
+        IReadOnlyCollection<WeightPoint> source,
+        DateOnly from,
+        DateOnly through)
+    {
+        WeightPoint[] points = WeightDays(source, from, through);
+        return (points.Length, TrendKgPerDay(points));
+    }
+
+    private static WeightPoint[] WeightDays(IReadOnlyCollection<WeightPoint> source, DateOnly from, DateOnly through) =>
+        source
+            .Where(item => item.Date >= from && item.Date <= through && item.WeightKg > 0)
+            .GroupBy(item => item.Date)
+            .Select(group => group.OrderByDescending(item => item.WeightKg).First())
+            .OrderBy(item => item.Date)
+            .ToArray();
+
+    private static decimal? TrendKgPerDay(WeightPoint[] points) => points.Length < 3 ? null : OlsSlopePerDay(points);
 
     private static decimal OlsSlopePerDay(WeightPoint[] points)
     {

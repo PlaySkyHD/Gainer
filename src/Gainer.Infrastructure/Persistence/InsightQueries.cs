@@ -2,6 +2,7 @@ using System.Data;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
@@ -84,6 +85,54 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
             training,
             loadedWorkouts.Count(item => DateOnly.FromDateTime(
                 TimeZoneInfo.ConvertTimeFromUtc(item.EndedAtUtc!.Value, timeZone)) >= sevenDayFrom));
+    }
+
+    public async Task<EnergyExpenditureResult> EnergyExpenditureAsync(
+        DateOnly through,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        CurrentUser();
+        DateOnly previousThrough = through.AddDays(-EnergyExpenditure.PreviousWeekOffsetDays);
+        DateOnly from = EnergyExpenditure.WindowStart(previousThrough);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
+        List<DailyCheckIn> checkIns = await context.DailyCheckIns.AsNoTracking()
+            .Where(item => item.LocalDate >= from && item.LocalDate <= through)
+            .OrderBy(item => item.LocalDate)
+            .ToListAsync(cancellationToken);
+        // The formula of the server needs the newest weight, which may lie before both windows.
+        DailyCheckIn? earlier = await context.DailyCheckIns.AsNoTracking()
+            .Where(item => item.LocalDate < from && item.WeightKg > 0)
+            .OrderByDescending(item => item.LocalDate)
+            .ThenByDescending(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        List<NutritionDay> nutritionDays = await context.NutritionDays.AsNoTracking()
+            .Where(item => item.LocalDate >= from && item.LocalDate <= through)
+            .Include(item => item.Entries)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        IReadOnlyList<NutritionTargetVersionDraft> versions =
+            (await new SmartNutritionQueries(context).GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [];
+        // The day kind only matters for versions with a rest-day target; the projection joins this transaction.
+        TrainingScheduleProjection? projection = versions.Any(version => version.RestDay is not null)
+            ? await new TrainingScheduleQueries(context).ProjectionAsync(from, through, today, timeZone, cancellationToken)
+            : null;
+        EnergyIntakeDay[] days = ProjectIntake(checkIns, nutritionDays, versions, projection);
+        WeightPoint[] weights = checkIns.Select(item => new WeightPoint(item.LocalDate, item.WeightKg)).ToArray();
+        WeightPoint[] formulaWeights = earlier is null
+            ? weights
+            : [new WeightPoint(earlier.LocalDate, earlier.WeightKg), .. weights];
+        var formulas = new FormulaSource(context, versions, formulaWeights, timeZone);
+        decimal? formula = await formulas.OnAsync(through, cancellationToken);
+        decimal? previousFormula = await formulas.OnAsync(previousThrough, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return EnergyExpenditure.Calculate(
+            new EnergyExpenditureInput(through, days, weights, formula),
+            new EnergyExpenditureInput(previousThrough, days, weights, previousFormula));
     }
 
     public async Task<ExerciseProgressSnapshot> ExerciseProgressAsync(
@@ -207,6 +256,103 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
 
     private static CheckInWeight[] ToCheckInWeights(IEnumerable<DailyCheckIn> checkIns) =>
         checkIns.Select(item => new CheckInWeight(item.LocalDate, item.WeightKg)).ToArray();
+
+    /// <summary>
+    /// The intake per day for <see cref="EnergyExpenditure"/>: the diary when it has entries, otherwise the kcal of the
+    /// check-in, never both. The target follows <see cref="DayTarget"/> with the chosen or the automatic day kind.
+    /// </summary>
+    private static EnergyIntakeDay[] ProjectIntake(
+        IReadOnlyCollection<DailyCheckIn> checkIns,
+        IReadOnlyCollection<NutritionDay> nutritionDays,
+        IReadOnlyList<NutritionTargetVersionDraft> versions,
+        TrainingScheduleProjection? projection)
+    {
+        Dictionary<DateOnly, DailyCheckIn> legacy = checkIns
+            .Where(item => item.CaloriesKcal is not null)
+            .GroupBy(item => item.LocalDate)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.Id).First());
+        Dictionary<DateOnly, NutritionDay> byDate = nutritionDays
+            .GroupBy(item => item.LocalDate)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.Entries.Count).ThenByDescending(item => item.Id).First());
+
+        return legacy.Keys.Concat(byDate.Where(item => item.Value.Entries.Count > 0).Select(item => item.Key))
+            .Distinct()
+            .OrderBy(date => date)
+            .Select(date =>
+            {
+                NutritionDay? day = byDate.GetValueOrDefault(date);
+                decimal? target = TargetOn(versions, projection, date, day?.DayKind);
+                if (day is { Entries.Count: > 0 })
+                {
+                    return new EnergyIntakeDay(
+                        date,
+                        day.Entries.Sum(item => item.Kilocalories),
+                        day.Entries.Select(item => item.Meal).Distinct().Count(),
+                        NutritionSources.MealDiary,
+                        target);
+                }
+
+                return new EnergyIntakeDay(date, legacy[date].CaloriesKcal!.Value, 0, NutritionSources.LegacyCheckIn, target);
+            })
+            .ToArray();
+    }
+
+    private static decimal? TargetOn(
+        IReadOnlyList<NutritionTargetVersionDraft> versions,
+        TrainingScheduleProjection? projection,
+        DateOnly date,
+        NutritionDayKind? chosenKind)
+    {
+        NutritionTargetVersionDraft? version = versions.LastOrDefault(item => item.EffectiveFrom <= date &&
+            (item.EffectiveUntil is null || item.EffectiveUntil >= date));
+        return version is null
+            ? null
+            : DayTarget.On(version, chosenKind, () => projection?.AutomaticDayKind(date) ?? NutritionDayKind.Training)
+                .Kilocalories;
+    }
+
+    /// <summary>
+    /// The formula value at the end of a window: from the calculated target phase in effect, otherwise from the
+    /// personal data, the newest weight and the activity suggestions of that window. Profile and suggestions are read
+    /// only when needed.
+    /// </summary>
+    private sealed class FormulaSource(
+        AppDbContext context,
+        IReadOnlyList<NutritionTargetVersionDraft> versions,
+        IReadOnlyList<WeightPoint> weights,
+        TimeZoneInfo timeZone)
+    {
+        private UserProfileValues? profile;
+
+        public async Task<decimal?> OnAsync(DateOnly through, CancellationToken cancellationToken)
+        {
+            NutritionTargetVersionDraft? version = versions.LastOrDefault(item => item.EffectiveFrom <= through &&
+                (item.EffectiveUntil is null || item.EffectiveUntil >= through));
+            if (version is { Origin: NutritionTargetOrigin.Calculated }
+                && EnergyExpenditureFormula.FromDerivation(version.Derivation, through) is { } calculated)
+            {
+                return calculated;
+            }
+
+            profile ??= (await new UserProfileQueries(context).GetAsync(cancellationToken))?.Values ?? new UserProfileValues();
+            if (UserProfileFieldRules.MissingRequired(profile).Count > 0) return null;
+            WeightPoint? newest = weights
+                .Where(item => item.Date <= through && item.WeightKg > 0)
+                .OrderByDescending(item => item.Date)
+                .FirstOrDefault();
+            if (newest is null) return null;
+            // The suggestions cover the 28 days before their day, so the day after the window.
+            ActivitySuggestion suggestion = await new ActivitySuggestionQueries(context)
+                .GetAsync(through.AddDays(1), timeZone, cancellationToken);
+            return EnergyExpenditureFormula.FromProfile(
+                profile.Sex == ProfileSex.Male ? EnergySex.Male : EnergySex.Female,
+                profile.BirthDate,
+                profile.HeightCm,
+                newest.WeightKg,
+                suggestion,
+                through);
+        }
+    }
 
     private static NutritionPoint[] ProjectNutrition(
         IReadOnlyCollection<DailyCheckIn> checkIns,
