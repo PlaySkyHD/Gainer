@@ -1,3 +1,4 @@
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../models/api/api_models.dart';
 import '../../services/api/api_client.dart';
 import '../sync/local_sync_store.dart';
@@ -39,6 +40,10 @@ class InsightsRepository {
 
   Future<ApiDashboardInsights> loadDashboard({int days = 30}) =>
       api.getDashboardInsights(days: days);
+
+  /// Beobachteter Gesamtumsatz bis gestern; nur online, ohne Zwischenspeicher.
+  Future<ObservedExpenditure> loadEnergyExpenditure() async =>
+      (await api.getEnergyExpenditure()).toDomain();
 
   Future<CachedDashboardInsights?> readCachedDashboard({int days = 30}) async {
     if (days < 1 || days > 365) throw ArgumentError.value(days, 'days');

@@ -185,6 +185,44 @@ class EnergyAdoptedTargets {
   int get hashCode => Object.hash(trainingDay, restDay);
 }
 
+/// Ein Schritt „Anpassen“ nach dem Gewichtsverlauf: Tag, Änderung beider
+/// Tagesziele in kcal, beobachteter Trend und erwartetes Tempo in kg je Woche.
+class EnergyObservedAdjustment {
+  const EnergyObservedAdjustment({
+    required this.date,
+    required this.deltaKcal,
+    required this.trendKgPerWeek,
+    required this.expectedKgPerWeek,
+  });
+
+  /// Kalendertag als `yyyy-MM-dd`.
+  final String date;
+  final int deltaKcal;
+  final double trendKgPerWeek, expectedKgPerWeek;
+
+  Map<String, Object?> toJson() => {
+    'date': date,
+    'deltaKcal': deltaKcal,
+    'trendKgPerWeek': _number(trendKgPerWeek),
+    'expectedKgPerWeek': _number(expectedKgPerWeek),
+  };
+}
+
+/// Ältere Schritte, nur mit Anzahl und Summe der Änderungen.
+class EnergyEarlierObservedAdjustments {
+  const EnergyEarlierObservedAdjustments({this.count = 0, this.deltaKcal = 0});
+
+  final int count, deltaKcal;
+
+  EnergyEarlierObservedAdjustments plus(EnergyObservedAdjustment step) =>
+      EnergyEarlierObservedAdjustments(
+        count: count + 1,
+        deltaKcal: deltaKcal + step.deltaKcal,
+      );
+
+  Map<String, Object?> toJson() => {'count': count, 'deltaKcal': deltaKcal};
+}
+
 /// Was eine Zielphase übernimmt: die zu speichernde Herleitung ([toJson]),
 /// dieselben übernommenen Ziele als Werte und die Begründung.
 class EnergyDerivationRecord {
@@ -193,11 +231,18 @@ class EnergyDerivationRecord {
     required this.bodyGoal,
     required this.inputOrigins,
     required this.calculatedTargets,
-    required this.targets,
+    required this.baseTargets,
+    EnergyAdoptedTargets? targets,
     this.limit,
-  });
+    this.observedAdjustments = const [],
+    this.earlierObservedAdjustments = const EnergyEarlierObservedAdjustments(),
+  }) : targets = targets ?? baseTargets;
 
-  /// Das unveränderte Ergebnis des Rechners.
+  /// Höchstzahl einzeln gespeicherter Anpassungen nach dem Verlauf.
+  static const maxObservedAdjustments = 4;
+
+  /// Das Ergebnis des Rechners; mit beobachtetem Gesamtumsatz gemischt, die
+  /// reinen Werte stehen in [EnergyDerivation.formulaResults].
   final EnergyDerivation formula;
   final EnergyBodyGoalSnapshot bodyGoal;
   final EnergyInputOrigins inputOrigins;
@@ -206,8 +251,23 @@ class EnergyDerivationRecord {
   /// Die Begrenzung einer Neuberechnung, falls sie gegriffen hat.
   final EnergyAppliedLimit? limit;
 
-  /// Die übernommenen Ziele.
+  /// Die beim Berechnen übernommenen Ziele, vor Anpassungen nach dem Verlauf.
+  final EnergyAdoptedTargets baseTargets;
+
+  /// Die geltenden Ziele: [baseTargets], verschoben um alle Anpassungen nach
+  /// dem Verlauf.
   final EnergyAdoptedTargets targets;
+
+  /// Die letzten [maxObservedAdjustments] Anpassungen nach dem Verlauf.
+  final List<EnergyObservedAdjustment> observedAdjustments;
+
+  /// Ältere Anpassungen, zusammengefasst.
+  final EnergyEarlierObservedAdjustments earlierObservedAdjustments;
+
+  /// Summe aller Anpassungen nach dem Verlauf in kcal.
+  int get observedAdjustmentKcal =>
+      earlierObservedAdjustments.deltaKcal +
+      observedAdjustments.fold(0, (sum, step) => sum + step.deltaKcal);
 
   /// Was der Rechner vorschlägt, bevor der Nutzer etwas ändert: die
   /// begrenzten Ziele oder ohne Begrenzung die berechneten.
@@ -253,10 +313,77 @@ class EnergyDerivationRecord {
       inputOrigins: checkedOrigins,
       calculatedTargets: calculated,
       limit: limited?.applied,
-      targets: _adopt(
+      baseTargets: _adopt(
         calculated,
         combined,
         _followingFat(weightKg, calculated, combined),
+      ),
+    );
+  }
+
+  /// Dieselbe Herleitung mit einem weiteren Schritt nach dem Verlauf: Beide
+  /// Tagesziele ändern sich gegenüber [baseTargets] um die Summe aller
+  /// Schritte, Fett und Kohlenhydrate folgen den kcal wie im Rechner, das
+  /// Eiweiß bleibt das berechnete. Formelbasis, Ergebnisse und Zieltempo
+  /// bleiben. Ältere Schritte als die letzten [maxObservedAdjustments]
+  /// zählen nur noch in [earlierObservedAdjustments]. Wirft
+  /// [EnergyCalculationException] wie [create], wenn die Ziele die Regeln
+  /// einer Zielphase verletzen.
+  EnergyDerivationRecord withObservedAdjustment(EnergyObservedAdjustment step) {
+    final steps = [...observedAdjustments, step];
+    var earlier = earlierObservedAdjustments;
+    while (steps.length > maxObservedAdjustments) {
+      earlier = earlier.plus(steps.removeAt(0));
+    }
+    final next = EnergyDerivationRecord._(
+      formula: formula,
+      bodyGoal: bodyGoal,
+      inputOrigins: inputOrigins,
+      calculatedTargets: calculatedTargets,
+      limit: limit,
+      baseTargets: baseTargets,
+      observedAdjustments: List.unmodifiable(steps),
+      earlierObservedAdjustments: earlier,
+    );
+    return next._withTargets(next._observedTargets());
+  }
+
+  EnergyDerivationRecord _withTargets(EnergyAdoptedTargets adopted) =>
+      EnergyDerivationRecord._(
+        formula: formula,
+        bodyGoal: bodyGoal,
+        inputOrigins: inputOrigins,
+        calculatedTargets: calculatedTargets,
+        limit: limit,
+        baseTargets: baseTargets,
+        targets: adopted,
+        observedAdjustments: observedAdjustments,
+        earlierObservedAdjustments: earlierObservedAdjustments,
+      );
+
+  /// [baseTargets] um [observedAdjustmentKcal] verschoben, Makros wie im
+  /// Rechner.
+  EnergyAdoptedTargets _observedTargets() {
+    final delta = observedAdjustmentKcal.toDouble();
+    if (observedAdjustments.isEmpty && earlierObservedAdjustments.count == 0) {
+      return baseTargets;
+    }
+    final rest = baseTargets.restDay;
+    final adjustment = EnergyTargetAdjustment(
+      trainingDay: EnergyDayAdjustment(
+        kilocalories: baseTargets.trainingDay.kilocalories + delta,
+      ),
+      restDay: rest == null
+          ? null
+          : EnergyDayAdjustment(kilocalories: rest.kilocalories + delta),
+    );
+    return _adopt(
+      calculatedTargets,
+      adjustment,
+      _followingFat(
+        formula.inputs.person.weightKg,
+        calculatedTargets,
+        adjustment,
       ),
     );
   }
@@ -343,12 +470,28 @@ class EnergyDerivationRecord {
   /// `adjustedByUser` und `userAdjustment` folgen aus den übernommenen und den
   /// vorgeschlagenen Zielen ([proposedTargets]). Wirft [FormatException],
   /// wenn ein Feld fehlt oder nicht passt.
+  ///
+  /// Eine gemischte Herleitung (`observed`) rechnet die gemischten Ergebnisse
+  /// aus `inputs` und `observed` neu, wie beim Berechnen; die reinen kommen
+  /// aus `formulaResults`.
   factory EnergyDerivationRecord.fromJson(Map<String, Object?> json) {
     final root = _JsonReader(json);
+    final inputs = _inputsFrom(root.map('inputs'));
+    final formulaResults = _resultsFrom(root.map('formulaResults'));
+    final observed = switch (root.optionalMap('observed')) {
+      final value? => _observedFrom(value),
+      null => null,
+    };
     final formula = EnergyDerivation(
       algorithmVersion: root.string('algorithmVersion'),
-      inputs: _inputsFrom(root.map('inputs')),
-      results: _resultsFrom(root.map('formulaResults')),
+      inputs: inputs,
+      results: observed == null
+          ? formulaResults
+          : _blendedResults(inputs, observed),
+      formulaResults: observed == null ? null : formulaResults,
+      observed: observed == null
+          ? null
+          : EnergyCalculator.derive(inputs, observed: observed).observed,
       warnings: root.strings('warnings'),
       sources: root.strings('sources'),
     );
@@ -356,18 +499,78 @@ class EnergyDerivationRecord {
     if (origins.sessions.length != formula.inputs.activity.sessions.length) {
       throw const FormatException('Die Herkunft passt nicht zu den Einheiten.');
     }
+    final limit = switch (root.optionalMap('recalculationLimit')) {
+      final value? => _limitFrom(value),
+      null => null,
+    };
+    final calculated = _calculated(formula.results.targets);
+    final steps = [
+      for (final step in root.optionalMaps('observedAdjustments'))
+        _observedAdjustmentFrom(step),
+    ];
+    final earlier = switch (root.optionalMap('earlierObservedAdjustments')) {
+      final value? => EnergyEarlierObservedAdjustments(
+        count: value.integer('count'),
+        deltaKcal: value.integer('deltaKcal'),
+      ),
+      null => const EnergyEarlierObservedAdjustments(),
+    };
+    if (steps.length > maxObservedAdjustments) {
+      throw const FormatException('Zu viele Anpassungen nach dem Verlauf.');
+    }
+    final adopted = _adoptedFrom(root.map('results'));
+    final corrected = steps.isNotEmpty || earlier.count > 0;
+    // Mit Anpassungen nach dem Verlauf stehen die Ziele vor ihnen in
+    // userAdjustment oder sind der Vorschlag.
+    final base = !corrected
+        ? adopted
+        : switch (root.optionalMap('userAdjustment')) {
+            final change? => _targetsFrom(change.map('final')),
+            null => limit?.limited ?? calculated,
+          };
     return EnergyDerivationRecord._(
       formula: formula,
       bodyGoal: _bodyGoalFrom(root.map('bodyGoal')),
       inputOrigins: origins,
-      calculatedTargets: _calculated(formula.results.targets),
-      limit: switch (root.optionalMap('recalculationLimit')) {
-        final limit? => _limitFrom(limit),
-        null => null,
-      },
-      targets: _adoptedFrom(root.map('results')),
+      calculatedTargets: calculated,
+      limit: limit,
+      baseTargets: base,
+      targets: adopted,
+      observedAdjustments: List.unmodifiable(steps),
+      earlierObservedAdjustments: earlier,
     );
   }
+
+  static EnergyObservedInput _observedFrom(_JsonReader json) =>
+      EnergyObservedInput(
+        algorithmVersion: json.string('algorithmVersion'),
+        windowFrom: json.string('windowFrom'),
+        windowThrough: json.string('windowThrough'),
+        completeDays: json.integer('completeDays'),
+        weighIns: json.integer('weighIns'),
+        observedTdeeKcal: json.number('observedTdeeKcal'),
+        observedWeight: json.number('observedWeight'),
+      );
+
+  /// Die gemischten Ergebnisse, neu aus den gespeicherten Eingaben.
+  static EnergyDerivationResults _blendedResults(
+    EnergyDerivationInputs inputs,
+    EnergyObservedInput observed,
+  ) {
+    try {
+      return EnergyCalculator.derive(inputs, observed: observed).results;
+    } on EnergyCalculationException {
+      throw const FormatException('Die Mischung ergibt kein Ergebnis.');
+    }
+  }
+
+  static EnergyObservedAdjustment _observedAdjustmentFrom(_JsonReader json) =>
+      EnergyObservedAdjustment(
+        date: json.string('date'),
+        deltaKcal: json.integer('deltaKcal'),
+        trendKgPerWeek: json.number('trendKgPerWeek'),
+        expectedKgPerWeek: json.number('expectedKgPerWeek'),
+      );
 
   /// Wie [EnergyDerivationRecord.fromJson], aber null statt eines Fehlers,
   /// etwa für die Herleitung einer manuellen Zielphase oder ein fremdes
@@ -382,8 +585,8 @@ class EnergyDerivationRecord {
   }
 
   /// Hat der Nutzer über den Vorschlag hinaus etwas geändert? Die Begrenzung
-  /// allein zählt nicht.
-  bool get adjustedByUser => targets != proposedTargets;
+  /// und Anpassungen nach dem Verlauf zählen nicht.
+  bool get adjustedByUser => baseTargets != proposedTargets;
 
   /// Zieltempo der berechneten Anpassung je Woche; mit Vorzeichen, 0 beim
   /// Halten.
@@ -404,18 +607,30 @@ class EnergyDerivationRecord {
       null => '',
     };
     final adjusted = adjustedByUser ? _adjustmentText() : '';
-    return '$text$limited$adjusted';
+    final observed =
+        observedAdjustments.isEmpty && earlierObservedAdjustments.count == 0
+        ? ''
+        : ' · angepasst nach Verlauf '
+              '${signedKcal(observedAdjustmentKcal)}';
+    return '$text$limited$adjusted$observed';
+  }
+
+  /// „+160“ oder „−200“, deutsch formatiert.
+  static String signedKcal(int value) {
+    final sign = value < 0 ? '−' : '+';
+    return '$sign${formatGermanNumber(value.abs())}';
   }
 
   // Die Reihenfolge der Felder ist dieselbe wie auf dem Server.
   Map<String, Object?> toJson() => {
     'algorithmVersion': formula.algorithmVersion,
     'inputs': formula.inputs.toJson(),
-    'formulaResults': formula.results.toJson(),
+    'formulaResults': formula.formulaResults.toJson(),
     'results': _adoptedResults(),
     'warnings': formula.warnings,
     'sources': formula.sources,
     'rateTargetKgPerWeek': _number(rateTargetKgPerWeek),
+    if (formula.observed case final blend?) 'observed': blend.toJson(),
     'inputOrigins': inputOrigins.toJson(),
     'bodyGoal': bodyGoal.toJson(),
     if (limit case final applied?) 'recalculationLimit': applied.toJson(),
@@ -423,8 +638,14 @@ class EnergyDerivationRecord {
     if (adjustedByUser)
       'userAdjustment': {
         'original': proposedTargets.toJson(),
-        'final': targets.toJson(),
+        'final': baseTargets.toJson(),
       },
+    if (observedAdjustments.isNotEmpty)
+      'observedAdjustments': [
+        for (final step in observedAdjustments) step.toJson(),
+      ],
+    if (earlierObservedAdjustments.count > 0)
+      'earlierObservedAdjustments': earlierObservedAdjustments.toJson(),
   };
 
   /// Die Felder der Rechner-Ergebnisse mit den übernommenen Werten; ersetzte
@@ -459,6 +680,7 @@ class EnergyDerivationRecord {
   String _adjustmentText() {
     final original = proposedTargets;
     final rest = original.restDay;
+    final targets = baseTargets;
     // Die übernommenen kcal sind schon geprüft, es zählt keine Änderung mehr.
     final followingFatG = _followingFat(
       formula.inputs.person.weightKg,
@@ -906,6 +1128,10 @@ class _JsonReader {
     final value = _typed<Map<String, Object?>?>(key);
     return value == null ? null : _JsonReader(value);
   }
+
+  /// Wie [maps], ein fehlendes Feld ergibt eine leere Liste.
+  List<_JsonReader> optionalMaps(String key) =>
+      json[key] == null ? const [] : maps(key);
 
   List<_JsonReader> maps(String key) => [
     for (final item in _typed<List<Object?>>(key))

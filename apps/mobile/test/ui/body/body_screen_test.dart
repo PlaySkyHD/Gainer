@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/observed_expenditure_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
@@ -12,6 +13,7 @@ import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart';
 import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -944,6 +946,8 @@ void main() {
       WidgetTester tester, {
       required bool goal,
       int? calculatedDaysAgo,
+      Future<ObservedExpenditure> Function()? observed,
+      double textScale = 1,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -977,12 +981,21 @@ void main() {
           nutrition: nutrition,
           body: repository,
           personalData: personalData,
+          observed: observed == null
+              ? null
+              : ObservedExpenditureSource(
+                  load: observed,
+                  clock: () => _fixedNow,
+                ),
         ),
       );
       addTearDown(model.dispose);
       await tester.pumpWidget(
-        CupertinoApp(
-          home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: CupertinoApp(
+            home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -1022,6 +1035,72 @@ void main() {
         find.descendant(of: row, matching: find.text('Kalorienziel berechnen')),
         findsOneWidget,
       );
+    });
+
+    ObservedExpenditureWindow window({int? observedKcal = 2566}) =>
+        ObservedExpenditureWindow(
+          algorithmVersion: 'tdee-observed-v1',
+          windowFrom: '2026-10-01',
+          windowThrough: '2026-10-28',
+          completeDays: observedKcal == null ? 11 : 26,
+          weighIns: 24,
+          trendKgPerWeek: 0.31,
+          observedTdeeKcal: observedKcal,
+          formulaTdeeKcal: 2587,
+          observedWeight: observedKcal == null ? null : 0.69,
+          reasons: observedKcal == null
+              ? const ['notEnoughCompleteDays']
+              : const [],
+        );
+    final observedRow = find.byKey(const ValueKey('body-observed-expenditure'));
+
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('Textgröße $scale: „Verbrauch (beobachtet)“ auf 10 kcal', (
+        tester,
+      ) async {
+        await pumpWithCalculator(
+          tester,
+          goal: true,
+          textScale: scale,
+          observed: () async =>
+              ObservedExpenditure(current: window(), previousWeek: window()),
+        );
+
+        expect(
+          find.descendant(
+            of: observedRow,
+            matching: find.text('Verbrauch (beobachtet)'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: observedRow, matching: find.text('2.570 kcal')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('ohne beobachteten Wert oder offline keine Zeile', (
+      tester,
+    ) async {
+      await pumpWithCalculator(
+        tester,
+        goal: true,
+        observed: () async => ObservedExpenditure(
+          current: window(observedKcal: null),
+          previousWeek: window(observedKcal: null),
+        ),
+      );
+      expect(observedRow, findsNothing);
+
+      await pumpWithCalculator(
+        tester,
+        goal: true,
+        observed: () async => throw StateError('offline'),
+      );
+      expect(observedRow, findsNothing);
+      expect(find.byKey(const ValueKey('body-error')), findsNothing);
     });
 
     testWidgets('ohne aktives Körperziel gibt es keine Zeile', (tester) async {
