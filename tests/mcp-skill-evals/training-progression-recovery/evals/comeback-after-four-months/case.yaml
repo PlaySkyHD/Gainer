@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: comeback-after-four-months
+expected_outcome: |
+  Advises not to start with old weights; after about 3 months off start like a beginner with less volume and
+  more reps in reserve for the first one to two weeks, expect fast return especially of strength, increase
+  gradually; no 'muscle memory' promise; refers pain to a professional.
+context:
+  scaffold_script: place-files.sh

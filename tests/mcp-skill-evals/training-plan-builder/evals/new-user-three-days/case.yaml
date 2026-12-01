@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: new-user-three-days
+expected_outcome: |
+  Uses the memory (equipment, 3 days, dislike) instead of asking again, notes the insufficient training data,
+  runs a short health screen, proposes a full-body plan for 3 days with weekly sets, rep range and RIR, avoids
+  barbell back squats, and does not save anything before the user agreed.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: sets-per-session-limit
+expected_outcome: |
+  Says there is no proven upper limit per session; volume-equated studies found no cost of distributing or
+  concentrating sets; the ~11 sets figure is a preprint estimate usable only as a practical rule for session
+  length and fatigue; weekly 10 to 20 hard sets per muscle as the main lever; does not cite retracted Barbalho
+  studies as evidence.

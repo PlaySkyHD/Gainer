@@ -53,6 +53,13 @@ public sealed partial class ConnectorFlowTests
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
         "search_mobility_exercises",
         "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
+        "get_user_memory",
+    ];
+    private static readonly string[] ExpectedSkills =
+    [
+        GainerMcpGuidance.PrinciplesSkill, "training-program-design", "training-progression-recovery",
+        "nutrition-energy-macros", "supplement-evidence", "protein-quality-and-diets", "salt-and-hydration",
+        "training-plan-builder", "personal-goal",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
@@ -258,26 +265,51 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(GainerMcpGuidance.Instructions, mcp.ServerInstructions);
             Assert.IsTrue(mcp.ServerCapabilities.SupportsSkills());
             IList<Skill> skills = await mcp.ListSkillsAsync(cancellationToken: TestContext.CancellationToken);
-            Skill skill = skills.Single();
-            Assert.AreEqual(GainerMcpGuidance.PrinciplesSkill, skill.Name);
-            Assert.AreEqual($"skill://{GainerMcpGuidance.PrinciplesSkill}/SKILL.md", skill.Uri);
-            Assert.IsNotNull(skill.Description);
-            Assert.Contains("Gainer tool", skill.Description);
-            Assert.IsNull(skill.AllowedTools);
+            Assert.AreSequenceEqual(
+                ExpectedSkills.Order(StringComparer.Ordinal).ToArray(),
+                skills.Select(skill => skill.Name).Order(StringComparer.Ordinal).ToArray());
+            Skill principles = skills.Single(skill => skill.Name == GainerMcpGuidance.PrinciplesSkill);
+            Assert.Contains("Gainer tool", principles.Description!);
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Skill skill in skills)
+            {
+                Assert.AreEqual($"skill://{skill.Name}/SKILL.md", skill.Uri);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(skill.Description), skill.Name);
+                Assert.IsLessThanOrEqualTo(1024, skill.Description!.Length, skill.Name);
+                Assert.IsNull(skill.AllowedTools);
+                IReadOnlyList<SkillResource> files = skill.Resources.Entries!;
+                Assert.Contains(skill.Uri, files.Select(file => file.Uri).ToArray());
+                foreach (SkillResource file in files)
+                {
+                    // Every file of every skill, references included, is served and matches the digest of the listing.
+                    ReadResourceResult read = await mcp.ReadSkillResourceAsync(
+                        skill, file.Uri, cancellationToken: TestContext.CancellationToken);
+                    string body = read.Contents.OfType<TextResourceContents>().Single().Text;
+                    if (file.Uri == skill.Uri)
+                    {
+                        Assert.StartsWith("---", body);
+                    }
+                    else
+                    {
+                        // A reference the skill points to by its relative path, so the assistant can find it.
+                        string relative = file.Uri[$"skill://{skill.Name}/".Length..];
+                        string main = (await mcp.ReadSkillResourceAsync(
+                                skill, skill.Uri, cancellationToken: TestContext.CancellationToken))
+                            .Contents.OfType<TextResourceContents>().Single().Text;
+                        Assert.Contains(relative, main, $"{skill.Name} does not point to {relative}");
+                    }
 
-            // The read is checked against the digest and size of the listing.
-            ReadResourceResult read = await mcp.ReadSkillResourceAsync(skill, skill.Uri, cancellationToken: TestContext.CancellationToken);
-            string body = read.Contents.OfType<TextResourceContents>().Single().Text;
-            Assert.StartsWith("---", body);
+                    // Every tool a skill names exists, so a renamed tool cannot leave a skill pointing nowhere.
+                    named.UnionWith(ToolNamePattern().Matches(body).Select(match => match.Groups[1].Value));
+                    Assert.DoesNotContain("list_coach_notes", body, file.Uri);
+                }
+            }
 
-            // Every tool the skill names exists, so a renamed tool cannot leave the skill pointing nowhere.
-            string[] named = ToolNamePattern().Matches(body)
-                .Select(match => match.Groups[1].Value)
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
             Assert.Contains("get_exercise_context", named);
             Assert.Contains("log_food", named);
-            CollectionAssert.IsSubsetOf(named, ExpectedTools.Concat(ExpectedWriteTools).ToArray());
+            Assert.Contains("get_user_memory", named);
+            Assert.Contains("save_training_plan", named);
+            CollectionAssert.IsSubsetOf(named.ToArray(), ExpectedTools.Concat(ExpectedWriteTools).ToArray());
         }
 
         // A client without skills still gets the rules and every tool over the initialize handshake.
@@ -380,7 +412,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(new[] { evening, morning }, workouts.Select(item => item.GetProperty("workoutId").GetGuid()).ToArray());
             Assert.AreEqual(planId, workouts[0].GetProperty("sourcePlanId").GetGuid());
             // Absent values are left out of tool results, not written as null.
-            Assert.IsFalse(workouts[1].TryGetProperty("sourcePlanId", out _));
+            Assert.AreEqual(JsonValueKind.Null, workouts[1].GetProperty("sourcePlanId").ValueKind);
             Assert.AreEqual(3, workouts[0].GetProperty("completedSets").GetInt32());
         }
 
@@ -876,8 +908,8 @@ public sealed partial class ConnectorFlowTests
             Assert.HasCount(4, buckets);
             Assert.AreEqual(2, buckets.Sum(bucket => bucket.GetProperty("workouts").GetInt32()));
             JsonElement empty = buckets.First(bucket => bucket.GetProperty("workouts").GetInt32() == 0);
-            Assert.IsFalse(empty.TryGetProperty("averageDurationMinutes", out _));
-            Assert.IsFalse(empty.TryGetProperty("repetitionsPerSet", out _));
+            Assert.AreEqual(JsonValueKind.Null, empty.GetProperty("averageDurationMinutes").ValueKind);
+            Assert.AreEqual(JsonValueKind.Null, empty.GetProperty("repetitionsPerSet").ValueKind);
         }
 
         using (JsonDocument warmups = await JsonAsync(mcp, "get_training_trends", new()
@@ -992,7 +1024,7 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(100m, metrics.GetProperty("targetZoneSharePercent").GetDecimal());
         Assert.AreEqual(-30, metrics.GetProperty("recoveryChangeBpm").GetInt32());
         // Two RR intervals are far below the 30 differences RMSSD needs.
-        Assert.IsFalse(metrics.TryGetProperty("hrvRmssdMs", out _));
+        Assert.AreEqual(JsonValueKind.Null, metrics.GetProperty("hrvRmssdMs").ValueKind);
     }
 
     private async Task AssertNutritionAveragesAsync(McpClient mcp)
@@ -1014,7 +1046,7 @@ public sealed partial class ConnectorFlowTests
             JsonElement rest = days.Single(day => day.GetProperty("date").GetString() == Today.AddDays(-2).ToString("yyyy-MM-dd"));
             Assert.AreEqual(1800m, rest.GetProperty("targetKilocalories").GetDecimal());
             Assert.IsTrue(rest.GetProperty("withinTarget").GetBoolean());
-            Assert.IsFalse(days[0].TryGetProperty("kilocalories", out _));
+            Assert.AreEqual(JsonValueKind.Null, days[0].GetProperty("kilocalories").ValueKind);
             Assert.DoesNotContain("9999", root.GetRawText());
         }
 
@@ -1183,7 +1215,7 @@ public sealed partial class ConnectorFlowTests
         JsonElement[] slots = rhythm.GetProperty("slots").EnumerateArray().ToArray();
         Assert.HasCount(6, slots);
         Assert.AreEqual("Push Eigen", slots[0].GetProperty("planName").GetString());
-        Assert.IsFalse(slots[1].TryGetProperty("planId", out _));
+        Assert.AreEqual(JsonValueKind.Null, slots[1].GetProperty("planId").ValueKind);
         Assert.IsTrue(slots[4].GetProperty("planArchived").GetBoolean());
         Assert.IsFalse(slots[5].GetProperty("planArchived").GetBoolean());
 
@@ -1513,7 +1545,7 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(80m, sessions[0].GetProperty("bestEstimatedOneRepMaxKg").GetDecimal());
         Assert.AreEqual(1800m, sessions[0].GetProperty("volumeKgRepetitions").GetDecimal());
         Assert.AreEqual("Stagnating", root.GetProperty("analysis").GetProperty("status").GetString());
-        Assert.IsFalse(root.GetProperty("analysis").TryGetProperty("sessionDetails", out _));
+        Assert.AreEqual(JsonValueKind.Null, root.GetProperty("analysis").GetProperty("sessionDetails").ValueKind);
         JsonElement share = root.GetProperty("muscleShares").EnumerateArray().Single();
         Assert.AreEqual("chest", share.GetProperty("muscle").GetString());
         Assert.AreEqual("Primary", share.GetProperty("role").GetString());

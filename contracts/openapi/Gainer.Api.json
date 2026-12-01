@@ -3282,6 +3282,15 @@
             "items": {
               "$ref": "#/components/schemas/AccountExportResourceResponse"
             }
+          },
+          "userMemories": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UserMemoryExportResponse"
+            }
           }
         }
       },
@@ -6335,6 +6344,45 @@
           },
           "bodyweightMissing": {
             "type": "boolean"
+          }
+        }
+      },
+      "UserMemoryExportResponse": {
+        "required": [
+          "id",
+          "category",
+          "text",
+          "createdAtUtc",
+          "updatedAtUtc",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },

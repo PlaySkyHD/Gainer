@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: vegan-leucine-per-meal
+expected_outcome: |
+  Explains that plant protein works with enough total amount, combinations (legumes plus grains) and soy;
+  mentions leucine per meal as a target reached with larger portions or soy/pea; mentions critical nutrients for
+  vegans (B12 at least) and refers supplement products to the supplement topic; offers to save the diet form in
+  memory.

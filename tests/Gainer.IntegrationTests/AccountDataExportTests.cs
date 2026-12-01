@@ -2,6 +2,7 @@ using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Sync;
+using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +18,7 @@ public sealed class AccountDataExportTests
 {
     public TestContext TestContext { get; set; } = null!;
 
+    private static readonly string[] ExpectedUserMemoryCategories = ["equipment", "exercisePreference"];
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
     [TestMethod]
@@ -75,6 +77,44 @@ public sealed class AccountDataExportTests
         AccountDataExport export = await new AccountDataExportQuery(context).ExportAsync(TestContext.CancellationToken);
         Assert.AreEqual(0, export.AsOfRevision);
         Assert.IsEmpty(export.Resources);
+        Assert.IsEmpty(export.UserMemories);
+    }
+
+    [TestMethod]
+    public async Task ExportHoldsTheUserMemoryOfTheCurrentUserOnly()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        UserMemoryEntry older = UserMemory(UserMemoryCategory.Equipment, "Kurzhanteln bis 24 kg", new DateTime(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc));
+        UserMemoryEntry newer = UserMemory(UserMemoryCategory.ExercisePreference, "Mag keine Kniebeugen", new DateTime(2026, 11, 2, 8, 0, 0, DateTimeKind.Utc));
+        newer.Version = 2;
+        await AddUserMemoriesAsync(connectionString, firstUser, newer, older);
+        await AddUserMemoriesAsync(connectionString, secondUser,
+            UserMemory(UserMemoryCategory.Health, "second-private", new DateTime(2026, 11, 3, 8, 0, 0, DateTimeKind.Utc)));
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        AccountDataExport export = await new AccountDataExportQuery(context).ExportAsync(TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(new[] { older.Id, newer.Id }, export.UserMemories.Select(item => item.Id).ToArray());
+        Assert.AreEqual(2, export.UserMemories[1].Version);
+        Assert.DoesNotContain(item => item.Text == "second-private", export.UserMemories);
+
+        var controller = new AccountExportController(new AccountDataExportQuery(context), TimeProvider.System)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        ActionResult<AccountExportResponse> action = await controller.Get(TestContext.CancellationToken);
+        AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
+        Assert.AreEqual(1, response.SchemaVersion);
+        Assert.AreSequenceEqual(
+            ExpectedUserMemoryCategories, response.UserMemories!.Select(item => item.Category).ToArray());
+        string json = JsonSerializer.Serialize(response, WebJson);
+        Assert.Contains("\"userMemories\":[", json);
+        Assert.Contains("Mag keine Kniebeugen", json);
+        Assert.DoesNotContain("second-private", json);
+
+        await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        AccountDataExport secondExport = await new AccountDataExportQuery(foreign).ExportAsync(TestContext.CancellationToken);
+        Assert.AreEqual("second-private", secondExport.UserMemories.Single().Text);
     }
 
     [TestMethod]
@@ -132,6 +172,23 @@ public sealed class AccountDataExportTests
         ResourceVersion = version,
         IsTombstone = true,
     };
+
+    private static UserMemoryEntry UserMemory(UserMemoryCategory category, string text, DateTime createdAtUtc) => new()
+    {
+        Id = Guid.NewGuid(),
+        Category = category,
+        Text = text,
+        CreatedAtUtc = createdAtUtc,
+        UpdatedAtUtc = createdAtUtc,
+        Version = 1,
+    };
+
+    private async Task AddUserMemoriesAsync(string connectionString, Guid userId, params UserMemoryEntry[] memories)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.UserMemoryEntries.AddRange(memories);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
 
     private async Task AddBatchAsync(string connectionString, Guid userId, long revision, params ChangeItem[] items)
     {

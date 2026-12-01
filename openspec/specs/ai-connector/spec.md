@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -265,7 +265,7 @@ Der MCP-Server SHALL jedem Client Server-Anweisungen mit festen Regeln senden: Z
 
 ### Requirement: Skill mit Grundsätzen
 
-Der MCP-Server SHALL über die Skills-Erweiterung (`io.modelcontextprotocol/skills`, SEP-2640) den Skill `fitness-data-principles` anbieten. Er beschreibt, welches Tool welche Frage beantwortet, wie Kennzahlen zu lesen und Ratschläge zu formulieren sind. Das Berechnen von Zielen MUST er nur auf ausdrücklichen Wunsch erlauben: erst Vorschau zeigen, dann übernehmen. Jedes genannte Tool MUST existieren. Der Skill MUST NOT `allowed-tools` setzen.
+Der MCP-Server SHALL über die Skills-Erweiterung (`io.modelcontextprotocol/skills`, SEP-2640) den Skill `fitness-data-principles` anbieten. Er beschreibt, welches Tool welche Frage beantwortet, wie Kennzahlen zu lesen und Ratschläge zu formulieren sind und wie das Nutzergedächtnis gepflegt wird. Das Berechnen von Zielen MUST er nur auf ausdrücklichen Wunsch erlauben: erst Vorschau zeigen, dann übernehmen. Jedes Tool, das ein Skill nennt, MUST existieren. Kein Skill DARF `allowed-tools` setzen.
 
 #### Scenario: Skill laden
 - **GIVEN** eine verbundene App mit gültigem Token
@@ -433,6 +433,124 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Train
 - **GIVEN** im Katalog gibt es eine aktive Übung „Bankdrücken“
 - **WHEN** die verbundene App `save_exercise` mit dem Namen „Bankdrücken“ aufruft
 - **THEN** legt das Tool nichts an und nennt die vorhandene Übung
+
+### Requirement: Nutzergedächtnis lesen
+
+Der MCP-Server SHALL mit `get_user_memory` dauerhafte Fakten über den Nutzer liefern, auf Wunsch nur eine Kategorie: `health`, `equipment`, `availability`, `experience`, `exercisePreference`, `sport`, `nutrition`, `supplements`, `goal`, `observation` oder `other`. Das Tool MUST lesend sein und auch Verbindungen ohne Schreibrecht zur Verfügung stehen. Der Nutzer MUST aus der Sitzung stammen.
+
+#### Scenario: Lesende Verbindung
+- **GIVEN** eine Verbindung ohne Schreibrecht
+- **WHEN** sie `get_user_memory` und danach `save_user_memory` aufruft
+- **THEN** liefert das Lesen die eigenen Einträge, und der Schreibaufruf ergibt den Hinweis, die App mit Schreibrecht neu zu verbinden
+
+### Requirement: Nutzergedächtnis schreiben
+
+`save_user_memory` SHALL einen neuen Eintrag ohne Bestätigung speichern oder mit `entryId` Kategorie und Text eines Eintrags ersetzen; `delete_user_memory` SHALL einen Eintrag löschen. Ersetzen und Löschen MUST die Bestätigung mit Token verlangen, gebunden an Eintrag und Version. Einträge anderer Nutzer MUST wie unbekannte IDs behandelt werden. Da das Gedächtnis nicht synchronisiert wird, gilt die Prüfung des Schreibgeräts nicht.
+
+#### Scenario: Neuer Fakt ohne Bestätigung
+- **GIVEN** ChatGPT ist mit Schreibrecht verbunden
+- **WHEN** es `save_user_memory` mit `equipment` und „Kurzhanteln bis 24 kg“ aufruft
+- **THEN** ist das Ergebnis `Done` und `get_user_memory` liefert den Eintrag
+
+#### Scenario: Ersetzen nur mit Bestätigung
+- **GIVEN** Nutzer A hat den Eintrag „Kurzhanteln bis 24 kg“
+- **WHEN** die verbundene App ihn mit `entryId` durch „Kurzhanteln bis 32 kg“ ersetzen will
+- **THEN** ändert der erste Aufruf nichts und liefert Zusammenfassung und Token, ein Token für einen anderen Text gilt nicht, und erst der Aufruf mit passendem Token speichert
+
+#### Scenario: Fremder Eintrag
+- **GIVEN** Nutzer B hat einen Eintrag
+- **WHEN** die verbundene App von Nutzer A ihn ersetzen oder löschen will
+- **THEN** meldet das Tool, dass der Eintrag nicht gefunden wurde, und der Eintrag von Nutzer B bleibt unverändert
+
+### Requirement: Grenzen des Nutzergedächtnisses
+
+Texte MUST normalisiert werden (Zeilenumbrüche und mehrfache Leerzeichen werden zu einem Leerzeichen). Ein Text, den ein Eintrag schon hat, ohne Unterschied in Groß- und Kleinschreibung, MUST NOT doppelt gespeichert werden. Pro Nutzer gelten höchstens 100 Einträge zu je 1 bis 300 Zeichen.
+
+#### Scenario: Gleicher Text
+- **GIVEN** Nutzer A hat den Eintrag „Kurzhanteln bis 24 kg“
+- **WHEN** die verbundene App „ kurzhanteln   bis 24 KG“ speichert
+- **THEN** ist das Ergebnis `Unchanged` und es gibt weiterhin genau einen Eintrag
+
+### Requirement: Prüffällige Fakten
+
+Einträge der Kategorien `availability`, `experience`, `supplements`, `goal` und `observation` MUST zwölf Wochen nach ihrer letzten Änderung als prüffällig (`reviewDue`) gelten, Einträge der übrigen Kategorien nie. Speichern desselben Texts mit `entryId` bestätigt einen prüffälligen Eintrag ohne Token und startet die Frist neu.
+
+#### Scenario: Prüffälliger Fakt
+- **GIVEN** ein Eintrag `availability` und ein Eintrag `nutrition`, beide zuletzt vor zwölf Wochen geändert
+- **WHEN** die verbundene App `get_user_memory` aufruft
+- **THEN** ist nur der Eintrag `availability` als `reviewDue` markiert
+
+### Requirement: Nutzergedächtnis und Konto
+
+Das Nutzergedächtnis MUST NOT im Sync-Feed liegen und MUST mit dem Konto gelöscht werden.
+
+#### Scenario: Konto gelöscht
+- **GIVEN** Nutzer A und Nutzer B haben Einträge
+- **WHEN** das Konto von Nutzer A gelöscht wird
+- **THEN** sind alle Einträge von Nutzer A gelöscht und die von Nutzer B unverändert
+
+### Requirement: Ergebnisse passend zum Ausgabeschema
+
+Strukturierte Tool-Ergebnisse MUST zum angekündigten Ausgabeschema passen: Felder ohne Wert stehen als `null` im Ergebnis, statt zu fehlen.
+
+#### Scenario: Konto ohne Gewicht und Zieldatum
+- **GIVEN** Nutzer A hat ein aktives Körperziel ohne Zieldatum, keinen Check-in und keinen Trainingsrhythmus
+- **WHEN** die verbundene App alle lesenden Tools ohne Pflichtargumente aufruft, darunter `get_overview`, `get_body_goals` und `get_training_today`
+- **THEN** enthält jedes Ergebnis alle Felder, die sein Ausgabeschema als Pflicht führt, leere Werte als `null`
+
+### Requirement: Evidenzbasierte Fach-Skills
+
+Der MCP-Server SHALL die Fach-Skills `training-program-design`, `training-progression-recovery`, `nutrition-energy-macros`, `protein-quality-and-diets`, `supplement-evidence` und `salt-and-hydration` anbieten. Jede Beschreibung MUST ein kurzer Auslöser mit Abgrenzung zu den anderen Skills sein. Details MUST in Referenzdateien unter `references/` liegen, die die `SKILL.md` mit relativem Pfad nennt.
+
+#### Scenario: Referenzdatei lesen
+- **GIVEN** eine verbundene App mit Skills-Unterstützung
+- **WHEN** sie `skills/list` aufruft und jede Datei jedes Skills mit `resources/read` liest
+- **THEN** passt jede Datei zu Digest und Größe der Liste, und jede Referenzdatei ist in der `SKILL.md` ihres Skills genannt
+
+### Requirement: Belege in Fach-Skills
+
+Fakten in Skills MUST mit Quelle belegt sein (Autor, Jahr, Zeitschrift, DOI). Zurückgezogene Studien MUST NOT als Beleg dienen. Zahlen nur aus Preprints MUST als Richtung gekennzeichnet sein, nicht als Schwelle. Der Server MUST zur Laufzeit nur Dateien aus seinem Skill-Ordner lesen.
+
+#### Scenario: Obergrenze pro Einheit
+- **GIVEN** ein Nutzer fragt, ab wie vielen Sätzen pro Einheit Training nichts mehr bringt
+- **WHEN** der Assistent `training-program-design` liest
+- **THEN** findet er keine belegte Obergrenze, die Preprint-Schätzung nur als Praxisregel für Dauer und Ermüdung und keine zurückgezogene Studie als Beleg
+
+### Requirement: Sicherheit in Skills
+
+Skills MUST vor einer Empfehlung das Nutzergedächtnis lesen, MUST NOT diagnostizieren und MUST bei Schmerz, Verletzung, Krankheit, Medikamenten, Schwangerschaft oder Anzeichen einer Essstörung an Ärztin, Arzt, Physiotherapie oder Ernährungsfachkraft verweisen. Der Ernährungs-Skill MUST den Bedarfsrechner der App als Startwert nutzen statt einer eigenen Formel.
+
+#### Scenario: Verletzung im Gedächtnis
+- **GIVEN** das Gedächtnis enthält „Schulter schmerzt bei Überkopfdrücken“
+- **WHEN** der Nutzer nach Übungen für die Schultern fragt
+- **THEN** schlägt der Assistent keine Überkopfübung vor, nennt keine Ursache und verweist bei Schmerzen an eine Fachperson
+
+### Requirement: Skill Trainingsplan
+
+Der Skill `training-plan-builder` SHALL vor Fragen Gedächtnis und Daten lesen, nur fehlende Angaben in einem kurzen Interview erfragen, den Plan zuerst zur Abstimmung zeigen und Pläne und Trainingsrhythmus erst nach Zustimmung mit `save_training_plan` und `save_training_schedule` anlegen.
+
+#### Scenario: Plan nach Zustimmung
+- **GIVEN** der Nutzer bittet um einen Trainingsplan und das Gedächtnis kennt Ausrüstung und Trainingstage
+- **WHEN** der Assistent dem Skill `training-plan-builder` folgt
+- **THEN** fragt er nicht nach Ausrüstung und Tagen, zeigt den Plan und ruft `save_training_plan` erst nach der Zustimmung auf
+
+### Requirement: Skill persönliches Ziel
+
+Der Skill `personal-goal` SHALL Ergebnis- und Prozessziele mit realistischen Raten vereinbaren, den Zielzeitpunkt als Spanne nennen, den Weg je nach Client als Diagramm, Tabelle oder Text zeigen und Körperziel, Ernährungsziele, Trainingsplan und Rhythmus erst nach Zustimmung mit Bestätigung setzen.
+
+#### Scenario: Zielzeitpunkt als Spanne
+- **GIVEN** ein Nutzer mit 80 kg Trend möchte 74 kg erreichen
+- **WHEN** der Assistent dem Skill `personal-goal` folgt
+- **THEN** nennt er eine Spanne aus langsamer und schneller Rate statt eines Datums und lässt das Zieldatum in `set_body_goal` standardmäßig leer
+
+### Requirement: Ernährungsziele als Vorschlag
+
+Auf Wunsch des Nutzers DARF ein Assistent Kalorien- und Makroziele als gekennzeichneten Vorschlag mit Herleitung nennen. `set_nutrition_targets` MUST nur Zahlen speichern, die der Nutzer ausdrücklich angenommen hat.
+
+#### Scenario: Vorschlag aus dem Trend
+- **GIVEN** der Nutzer fragt nach einem neuen Kalorienziel
+- **WHEN** der Assistent aus Trend und Aufnahme einen Wert herleitet
+- **THEN** nennt er ihn als Vorschlag mit Zeitraum und speichert ihn erst nach ausdrücklicher Annahme
 
 ### Requirement: Persönliche Daten über MCP
 

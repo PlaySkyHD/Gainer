@@ -47,6 +47,12 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Täglicher Check-in mit Gewicht, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körperziele, Gewichtsverlauf und Tagesübersicht
 
+### KI-Assistenten (MCP)
+
+- Verbindung mit Claude, ChatGPT und anderen MCP-Clients über OAuth mit Passkey, nur lesend oder mit Schreibrecht und Bestätigung vor jeder Änderung
+- Evidenzbasierte Skills für Trainingsgestaltung, Progression, Energie und Makros, Proteinqualität, Supplements, Salz und Trinken sowie für Trainingsplan und persönliches Ziel
+- Nutzergedächtnis für dauerhafte Angaben (Ausrüstung, Einschränkungen, Vorlieben, Ziele), Teil des Datenexports
+
 ### Konto und Sync
 
 - „Persönliche Daten“ unter Mehr an einer Stelle: Geburtsdatum, Größe, Geschlecht, Herzdaten für die Cardio-Zonen und Gewichtseinheit, synchronisiert auf alle Geräte

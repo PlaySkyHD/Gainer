@@ -1,0 +1,51 @@
+{
+  "get_user_memory": {
+    "entries": [
+      {
+        "id": "6f1c0000-0000-0000-0000-000000000001",
+        "category": "equipment",
+        "text": "Trainiert im Studio mit allen Geräten",
+        "updatedOn": "2026-11-02",
+        "version": 1,
+        "reviewDue": false
+      },
+      {
+        "id": "6f1c0000-0000-0000-0000-000000000002",
+        "category": "availability",
+        "text": "3 Tage pro Woche, je 60 Minuten, Mo/Mi/Fr",
+        "updatedOn": "2026-11-02",
+        "version": 1,
+        "reviewDue": false
+      },
+      {
+        "id": "6f1c0000-0000-0000-0000-000000000003",
+        "category": "exercisePreference",
+        "text": "Mag keine Langhantel-Kniebeugen",
+        "updatedOn": "2026-11-02",
+        "version": 1,
+        "reviewDue": false
+      }
+    ],
+    "maxEntries": 100,
+    "maxTextLength": 300
+  },
+  "get_training_analysis": {
+    "status": "InsufficientData",
+    "sessions": 1
+  },
+  "list_training_plans": {
+    "plans": []
+  },
+  "get_training_schedule": {
+    "rhythm": null,
+    "days": []
+  },
+  "list_workouts": {
+    "workouts": [
+      {
+        "title": "Probetraining",
+        "date": "2026-11-20"
+      }
+    ]
+  }
+}
