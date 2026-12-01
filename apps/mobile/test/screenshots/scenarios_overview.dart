@@ -37,10 +37,10 @@ final overviewScenarios = <ScreenshotScenario>[
     await d.tab('Übersicht');
     await d.tapKey('calendar-schedule');
   }),
-  ScreenshotScenario('overview-day-actions', 'Tagesaktionen per langem Druck', (
+  ScreenshotScenario('overview-day-actions', 'Tagesaktionen über „…“', (
     d,
   ) async {
     await d.tab('Übersicht');
-    await d.longPressKey('training-today-card');
+    await d.tapKey('training-today-actions');
   }),
 ];

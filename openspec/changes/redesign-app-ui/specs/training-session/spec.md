@@ -80,12 +80,17 @@ Der Statuskreis rechts in der Satzzeile SHALL eine Trefferfläche von mindestens
 
 ### Requirement: Vollständiger Satz wird bestätigt
 
-Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben, „Übung: Satz N erfasst“ ansagen, die Zeile getönt hinterlegen und den Statuskreis als gefüllten Haken in Akzentfarbe zeigen.
+Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben, „Übung: Satz N erfasst“ ansagen, die Zeile getönt hinterlegen und den Statuskreis als gefüllten Haken in Akzentfarbe zeigen. Tippt der Nutzer den Statuskreis, während ein Feld desselben Satzes offen ist, MUST die App zuerst dessen Text speichern und die Tastatur schließen. Ein erfasster Satz, der genau die Vorwerte ohne RIR und Notiz enthält, SHALL sich per Tipp auf den Haken wieder öffnen; innerhalb von 500 ms nach dem Erfassen nicht, damit ein Doppeltipp ihn nicht sofort zurücknimmt.
 
 #### Scenario: Satz wird vollständig
 - **GIVEN** Satz 1 von Bankdrücken hat 80 kg und keine Wiederholungen
 - **WHEN** der Nutzer 8 Wiederholungen einträgt
 - **THEN** gibt die App leichte Haptik, sagt „Bankdrücken: Satz 1 erfasst“ an, tönt die Zeile und zeigt den Haken von Satz 1
+
+#### Scenario: Versehentlich übernommenen Satz wieder öffnen
+- **GIVEN** Satz 2 wurde per Statuskreis mit den Vorwerten 80 kg × 8 erfasst
+- **WHEN** der Nutzer eine Sekunde später den Haken erneut tippt
+- **THEN** ist Satz 2 wieder offen und zeigt 80 kg × 8 als Vorwert
 
 ### Requirement: Trefferflächen der Übungskarte
 
@@ -104,6 +109,97 @@ Der Planeditor SHALL einen großen Titel, darunter einen ruhigen Knopf „Traini
 - **GIVEN** das Sheet „Training wiederholen“ für ein Training vom 9. Oktober
 - **WHEN** der Nutzer „Wiederholtes Training“ wählt und „Training beginnen“ tippt
 - **THEN** startet ein neues Training, dessen Platzhalter die Werte vom 9. Oktober zeigen
+
+### Requirement: Aktive Session minimieren statt pausieren
+
+Eine aktive Session MUST keine Pausenfunktion besitzen. Der Nutzer SHALL sie minimieren können; die App zeigt dann eine kompakte Leiste mit Trainingszeit seit Start, über die das Training wieder geöffnet wird. Beim Wiederöffnen MUST der Trainingsscreen an der zuletzt gesehenen Position stehen; ohne gemerkte Position springt er bei einem Training mit erfassten Sätzen zur ersten unvollständigen Übung. Die Position gilt nur im Speicher und verfällt beim Beenden, Löschen oder Wechsel des Trainings.
+
+#### Scenario: Minimieren und andere Bereiche nutzen
+- **GIVEN** ein aktives Training ist geöffnet
+- **WHEN** der Nutzer es minimiert und ein historisches Training ansieht
+- **THEN** bleibt das aktive Training unverändert aktiv, die kompakte Leiste zeigt die weiterlaufende Trainingszeit und ein Tipp darauf öffnet es wieder
+
+#### Scenario: App-Neustart während aktiver Session
+- **GIVEN** ein aktives Training ist lokal gespeichert
+- **WHEN** die App beendet und neu gestartet wird
+- **THEN** wird das Training mit seinem zuletzt gespeicherten Stand und der aus der Startzeit berechneten Trainingszeit wiederhergestellt
+
+#### Scenario: Position beim Wiederöffnen
+- **GIVEN** der Nutzer hat bis zur dritten Übung gescrollt und das Training minimiert
+- **WHEN** er es über die kompakte Leiste wieder öffnet
+- **THEN** steht der Trainingsscreen wieder bei der dritten Übung
+
+### Requirement: Training beenden mit Fehlwerte-Dialog
+
+Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gibt es solche Sätze, SHALL ein Dialog je Übung die offenen Sätze nennen (höchstens vier Übungen, danach „und k weitere“) und die Optionen „Ja, Vorwerte verwenden“, „Trotzdem beenden“ und „Weitertrainieren“ anbieten. Ohne fehlende Werte wird direkt beendet.
+
+#### Scenario: Vorwerte übernehmen
+- **GIVEN** ein Satz ohne Wiederholungen und mit vorhandenem Vorwert 100 kg × 8
+- **WHEN** der Nutzer beendet und „Ja, Vorwerte verwenden“ wählt
+- **THEN** werden nur die leeren Felder mit 100 kg beziehungsweise 8 gefüllt, bereits eingetragene Werte bleiben unverändert und die Endzeit wird gesetzt
+
+#### Scenario: Vorwert fehlt bei Übernahme
+- **GIVEN** ein leerer Satz ohne passenden Vorwert
+- **WHEN** der Nutzer „Ja, Vorwerte verwenden“ wählt
+- **THEN** bleiben dessen Felder leer und es wird weder 0 noch ein geschätzter Wert eingesetzt
+
+#### Scenario: Trotzdem beenden
+- **GIVEN** Sätze mit fehlenden Werten
+- **WHEN** der Nutzer „Trotzdem beenden“ wählt
+- **THEN** wird die Endzeit gesetzt und die fehlenden Werte bleiben leer
+
+#### Scenario: Weitertrainieren
+- **GIVEN** der Fehlwerte-Dialog ist offen
+- **WHEN** der Nutzer „Weitertrainieren“ wählt
+- **THEN** bleibt das Training ohne Endzeit aktiv und unverändert
+
+#### Scenario: Offene Sätze je Übung
+- **GIVEN** Kniebeuge mit offenem Satz 3 und Rudern mit drei leeren Sätzen
+- **WHEN** der Nutzer das Training beendet
+- **THEN** nennt der Dialog „Kniebeuge: Satz 3“ und „Rudern: alle 3 Sätze“
+
+### Requirement: Übungen umordnen, ersetzen und entfernen
+
+Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dort entfernen können. Über das Blockmenü kann eine Übung durch eine andere ersetzt werden; erfasste Satzwerte bleiben dabei erhalten. Die Auswahl beim Ersetzen MUST die Übung selbst nicht anbieten und SHALL oben „Alternativen“ zeigen: schon mit mindestens einem erfassten Satz trainierte Übungen mit denselben Hauptmuskeln, in der Rangfolge der Alternativen-Abfrage und mit dem Gerät als Untertitel. Ohne Muskelzuordnung, ohne passende Historie und beim Suchen entfällt der Abschnitt. Nach dem Tausch bestätigt die App „Ersetzt durch …“.
+
+#### Scenario: Reihenfolge ändern
+- **GIVEN** die Blöcke Bankdrücken, Rudern, Kniebeuge
+- **WHEN** der Nutzer Kniebeuge an die erste Position zieht und bestätigt
+- **THEN** lautet die gespeicherte Reihenfolge Kniebeuge, Bankdrücken, Rudern
+
+#### Scenario: Übung ersetzen
+- **GIVEN** ein Block „Langhantel-Bankdrücken“ mit zwei erfassten Sätzen
+- **WHEN** der Nutzer die Übung durch „Kurzhantel-Bankdrücken“ ersetzt
+- **THEN** zeigt der Block die neue Übung mit denselben zwei Satzwerten und die Vorwerte beziehen sich auf die neue Übung
+
+#### Scenario: Alternativen beim Ersetzen
+- **GIVEN** Langhantel-Bankdrücken (Brust) im Training und Kurzhantel-Bankdrücken (Brust, Kurzhantel) mit erfassten Sätzen in der Historie
+- **WHEN** der Nutzer „Übung ersetzen“ wählt
+- **THEN** steht Kurzhantel-Bankdrücken mit „Kurzhantel“ unter „Alternativen“ und Langhantel-Bankdrücken fehlt in der Auswahl
+
+### Requirement: Zahleneingabe mit Navigationsleiste
+
+Beim Fokus auf ein Zahlenfeld SHALL über der Ziffernblock-Tastatur eine Leiste mit „zurück“, „weiter“ und „fertig“ sowie einem Button zum Ausblenden der Tastatur erscheinen. „Weiter“ springt von Kg zu Wdh. und von Wdh. zum Kg-Feld des nächsten Satzes. Darüber bleibt die kompakte Timerleiste sichtbar. Ein Tipp in ein Zahlenfeld ohne Fokus sowie „weiter“ und „zurück“ MUST den Wert im Zielfeld markieren, damit eine neue Zahl ihn ersetzt; ein von iOS wiederhergestellter Fokus markiert nichts. Kehrt die App nach dem Sperren oder einem App-Wechsel zurück, MUST das zuvor fokussierte Feld den Fokus behalten, wenn beim Verlassen die Tastatur offen war; sonst MUST kein Feld den Fokus haben.
+
+#### Scenario: Durch Sätze navigieren
+- **GIVEN** das Wdh.-Feld von Satz 1 ist fokussiert und 6 ist eingetragen
+- **WHEN** der Nutzer „weiter“ tippt
+- **THEN** wird das Kg-Feld von Satz 2 fokussiert und der Wert 6 ist gespeichert
+
+#### Scenario: Rückkehr mit offener Tastatur
+- **GIVEN** das Kg-Feld von Satz 1 ist fokussiert und die Tastatur ist offen
+- **WHEN** der Nutzer das iPhone sperrt und über die Live Activity zurückkehrt
+- **THEN** hat das Kg-Feld weiter den Fokus und die Leiste mit dem Button zum Ausblenden der Tastatur ist sichtbar
+
+#### Scenario: Rückkehr ohne offene Tastatur
+- **GIVEN** ein Zahlenfeld hat den Fokus, die Tastatur ist aber nicht sichtbar
+- **WHEN** die App zurückkehrt
+- **THEN** hat kein Feld den Fokus und iOS blendet keine Tastatur ein
+
+#### Scenario: Wert beim Antippen ersetzen
+- **GIVEN** Satz 2 zeigt 80 kg
+- **WHEN** der Nutzer das Kg-Feld antippt und 82,5 eingibt
+- **THEN** steht 82,5 kg im Feld und nicht 8082,5
 
 ## ADDED Requirements
 

@@ -11,8 +11,8 @@ import 'workout_elapsed_text.dart';
 
 /// Karte „Heute“ nach `training-schedule` („Heutiges Training im
 /// Trainings-Tab“): geplantes Training mit „Starten“, erledigt, Ruhetag mit
-/// dem nächsten Training oder „Rhythmus einrichten“. Langes Drücken öffnet
-/// die Tagesaktionen über [onActions]. Läuft ein Training, zeigt die Karte
+/// dem nächsten Training oder „Rhythmus einrichten“. Der Knopf „…“ oben
+/// rechts und langes Drücken öffnen die Tagesaktionen über [onActions]. Läuft ein Training, zeigt die Karte
 /// es mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
 /// und [onResume] gesetzt sind.
 class TrainingTodayCard extends StatelessWidget {
@@ -73,6 +73,13 @@ class TrainingTodayCard extends StatelessWidget {
 
     final (:eyebrow, :name, :lines) = _headline(open, done, away);
 
+    // Verschieben oder Auslassen braucht man genau dann, wenn der Plan nicht
+    // passt; ein sichtbarer Knopf findet sich ohne Wissen um langes Drücken.
+    void openActions() {
+      GainerHaptics.confirm();
+      _openActions(context, actionable);
+    }
+
     final card = GainerCard(
       child: _content(
         colors,
@@ -80,6 +87,7 @@ class TrainingTodayCard extends StatelessWidget {
         lines: lines,
         open: open,
         showDoneIcon: open.isEmpty && done.isNotEmpty,
+        onActions: actionable.isEmpty ? null : openActions,
       ),
     );
     if (actionable.isEmpty) {
@@ -88,20 +96,14 @@ class TrainingTodayCard extends StatelessWidget {
         child: card,
       );
     }
-    // Langes Drücken öffnet die Tagesaktionen: mit Haptik, für VoiceOver als
+    // Langes Drücken öffnet die Tagesaktionen ebenfalls, für VoiceOver auch als
     // Aktion „Tagesaktionen“. Die Karte selbst hat keine Tippaktion, ist also
     // kein Button und zeigt beim Scrollen keine Hervorhebung.
-    void openActions() {
-      GainerHaptics.confirm();
-      _openActions(context, actionable);
-    }
-
     return Semantics(
       key: const ValueKey('training-today-card'),
       container: true,
       // „Starten“ bleibt ein eigener Button, statt in die Karte zu verschmelzen.
       explicitChildNodes: true,
-      hint: 'Lange drücken für Tagesaktionen',
       customSemanticsActions: {
         const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,
       },
@@ -124,6 +126,7 @@ class TrainingTodayCard extends StatelessWidget {
     required List<String> lines,
     required List<ScheduledTraining> open,
     required bool showDoneIcon,
+    VoidCallback? onActions,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,6 +142,23 @@ class TrainingTodayCard extends StatelessWidget {
               const SizedBox(width: GainerSpacing.xs),
             ],
             Expanded(child: title),
+            if (onActions != null)
+              Semantics(
+                button: true,
+                label: 'Tagesaktionen',
+                excludeSemantics: true,
+                child: CupertinoButton(
+                  key: const ValueKey('training-today-actions'),
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size.square(44),
+                  onPressed: onActions,
+                  child: Icon(
+                    CupertinoIcons.ellipsis_circle,
+                    size: 24,
+                    color: colors.accent,
+                  ),
+                ),
+              ),
           ],
         ),
         for (final line in lines) ...[

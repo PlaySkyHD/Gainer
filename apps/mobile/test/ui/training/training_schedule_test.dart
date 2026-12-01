@@ -165,6 +165,20 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('Knopf „…“ öffnet die Tagesaktionen', (tester) async {
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId, null]);
+      });
+      await pumpSection(tester);
+
+      expect(find.bySemanticsLabel('Tagesaktionen'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      expect(find.text('Verschieben…'), findsOneWidget);
+      expect(find.text('Überspringen'), findsOneWidget);
+    });
+
     testWidgets('Überspringen per langem Drücken und wieder aufheben', (
       tester,
     ) async {
