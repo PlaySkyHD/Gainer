@@ -185,17 +185,17 @@ jobs:
           path: ${{ runner.temp }}/pub-update
 
       # The patch comes from a job that ran package code, so it may only touch the expected files.
+      # Checked on the staged result without rename detection, so renames show source and target.
       - name: Apply patch, commit and push
         run: |
           set -euo pipefail
-          patch="$RUNNER_TEMP/pub-update/pub-update.patch"
-          while IFS= read -r path; do
+          git apply --index "$RUNNER_TEMP/pub-update/pub-update.patch"
+          while IFS= read -r -d '' path; do
             case "$path" in
               apps/mobile/pubspec.lock | apps/mobile/lib/data/services/platform/generated/*.dart | apps/mobile/ios/Runner/*.g.swift) ;;
               *) echo "::error::Patch touches unexpected file: $path"; exit 1 ;;
             esac
-          done < <(git apply --numstat -z "$patch" | tr '\0' '\n' | cut -f3-)
-          git apply --index "$patch"
+          done < <(git diff --cached --name-only --no-renames -z)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'build(deps): Lock-Datei und Pigeon-Code nach Dependabot-Update aktualisiert'
