@@ -1,0 +1,28 @@
+import 'screenshot_harness.dart';
+
+/// Szenarien für den Bereich Übersicht.
+final overviewScenarios = <ScreenshotScenario>[
+  ScreenshotScenario('overview', 'Tab Übersicht oben: Tag, Plan, Ernährung', (
+    d,
+  ) async {
+    await d.tab('Übersicht');
+  }),
+  ScreenshotScenario(
+    'overview-calendar',
+    'Übersicht weiter unten: Monatskalender',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.scrollToKey('calendar-month-grid');
+    },
+  ),
+  ScreenshotScenario('overview-schedule', 'Sheet Trainingsrhythmus', (d) async {
+    await d.tab('Übersicht');
+    await d.tapKey('calendar-schedule');
+  }),
+  ScreenshotScenario('overview-day-actions', 'Tagesaktionen per langem Druck', (
+    d,
+  ) async {
+    await d.tab('Übersicht');
+    await d.longPressKey('training-today-card');
+  }),
+];

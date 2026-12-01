@@ -1,0 +1,102 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'screenshot_harness.dart';
+
+/// Szenarien für den Bereich Essen.
+final nutritionScenarios = <ScreenshotScenario>[
+  ScreenshotScenario('nutrition', 'Tab Essen oben: Tagesziel und Mahlzeiten', (
+    d,
+  ) async {
+    await d.tab('Essen');
+  }),
+  ScreenshotScenario('nutrition-lower', 'Tab Essen weiter unten', (d) async {
+    await d.tab('Essen');
+    await d.scrollBy(650);
+  }),
+  ScreenshotScenario('nutrition-add', 'Sheet Hinzufügen (Auswahl)', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+  }),
+  ScreenshotScenario(
+    'nutrition-add-lower',
+    'Sheet Hinzufügen bis unten gescrollt',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.scrollBy(600);
+    },
+  ),
+  ScreenshotScenario('nutrition-search', 'Lebensmittel suchen mit Treffern', (
+    d,
+  ) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-search');
+    await d.enterText(
+      find.byKey(const ValueKey('nutrition-entry-search')),
+      'Hafer',
+    );
+    await d.tester.pump(const Duration(seconds: 1));
+    await d.settle();
+  }),
+  ScreenshotScenario('nutrition-recent', 'Zuletzt verwendet', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-recent');
+  }),
+  ScreenshotScenario('nutrition-saved-meals', 'Gespeicherte Gerichte', (
+    d,
+  ) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-meals');
+  }),
+  ScreenshotScenario('nutrition-manual', 'Manuell erfassen', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-manual');
+  }),
+  ScreenshotScenario('nutrition-estimate', 'Mahlzeit mit KI schätzen', (
+    d,
+  ) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-estimate');
+  }),
+  ScreenshotScenario('nutrition-salt', 'Salz hinzufügen', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-add-food');
+    await d.tapKey('nutrition-mode-salt');
+  }),
+  ScreenshotScenario('nutrition-entry', 'Eintrag bearbeiten', (d) async {
+    await d.tab('Essen');
+    await d.scrollToKey('nutrition-entry-food-entry-1');
+    await d.tapKey('nutrition-entry-food-entry-1');
+  }),
+  ScreenshotScenario('nutrition-targets', 'Ernährungsziele', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-target-card');
+  }),
+  ScreenshotScenario('nutrition-menu', 'Menü „Mehr“ im Essen-Tab', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-more-menu');
+  }),
+  ScreenshotScenario('nutrition-planning', 'Gerichte und Vorlagen', (d) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-more-menu');
+    await d.tapText('Gerichte und Vorlagen verwalten');
+  }),
+  ScreenshotScenario('nutrition-settings', 'Einstellungen Ernährung', (
+    d,
+  ) async {
+    await d.tab('Essen');
+    await d.tapKey('nutrition-more-menu');
+    await d.tapText('Einstellungen');
+  }),
+  ScreenshotScenario('nutrition-averages', 'Durchschnitte', (d) async {
+    await d.tab('Essen');
+    await d.scrollToKey('nutrition-averages-entry');
+    await d.tapKey('nutrition-averages-entry');
+  }),
+];
