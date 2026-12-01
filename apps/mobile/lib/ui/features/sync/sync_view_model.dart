@@ -214,29 +214,25 @@ class SyncViewModel extends ChangeNotifier {
     required String sourceClientId,
     required String frozenRevision,
     required DateTime expiresAtUtc,
-  }) => _run(
-    () async {
-      if (!isOnline) throw StateError('offline');
-      final revision = int.tryParse(frozenRevision.trim());
-      if (revision == null ||
-          revision < 0 ||
-          revision > _maxJavaScriptSafeInteger) {
-        throw const FormatException('revision');
-      }
-      final result = await sync.completeHandover(
-        handoverId: handoverId.trim(),
-        oneTimeCode: oneTimeCode.trim(),
-        sourceClientId: sourceClientId.trim(),
-        frozenRevision: revision,
-        expiresAtUtc: expiresAtUtc.toUtc(),
-      );
-      _requireActiveScope();
-      pendingHandover = await sync.readPendingHandover();
-      return result;
-    },
-    successMessage:
-        'Dieses Gerät ist jetzt als aktives Schreibgerät bestätigt.',
-  );
+  }) => _run(() async {
+    if (!isOnline) throw StateError('offline');
+    final revision = int.tryParse(frozenRevision.trim());
+    if (revision == null ||
+        revision < 0 ||
+        revision > _maxJavaScriptSafeInteger) {
+      throw const FormatException('revision');
+    }
+    final result = await sync.completeHandover(
+      handoverId: handoverId.trim(),
+      oneTimeCode: oneTimeCode.trim(),
+      sourceClientId: sourceClientId.trim(),
+      frozenRevision: revision,
+      expiresAtUtc: expiresAtUtc.toUtc(),
+    );
+    _requireActiveScope();
+    pendingHandover = await sync.readPendingHandover();
+    return result;
+  }, successMessage: 'Dieses Gerät ist jetzt das aktive Gerät.');
 
   Future<CompleteSyncHandoverResponse?> resumeTargetHandover() async {
     final pending = pendingHandover;

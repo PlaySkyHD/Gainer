@@ -7,7 +7,6 @@ import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
-import 'package:gainer_mobile/ui/features/calendar/calendar_format.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 
 import '../../support/legacy_preferences.dart';
@@ -36,8 +35,46 @@ void main() {
     final schedule = tester.widget<GainerToolbarButton>(
       find.byKey(const ValueKey('calendar-schedule')),
     );
-    expect(schedule.icon, CupertinoIcons.repeat);
-    expect(schedule.semanticLabel, 'Rhythmus');
+    // Nummerierte Liste statt Pfeilen, die wie Sync wirkten.
+    expect(schedule.icon, CupertinoIcons.list_number);
+    expect(schedule.semanticLabel, 'Trainingsrhythmus');
+  });
+
+  testWidgets('the legend names only the markers shown in the month', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final push = await harness.plan('Push');
+      await harness.finishedFromPlan(push, _oct(21));
+      await harness.checkIn(_oct(21));
+    });
+    await pumpCalendar(tester, harness);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
+    await settle(tester);
+    final legend = find.byKey(const ValueKey('calendar-legend'));
+    await scrollIntoView(tester, legend);
+    final shown = tester
+        .widgetList<Text>(
+          find.descendant(of: legend, matching: find.byType(Text)),
+        )
+        .map((text) => text.data)
+        .toList();
+    expect(shown, isNotEmpty);
+    expect([
+      'Kraft',
+      'Cardio',
+      'Check-in',
+      'Geplant',
+      'Verpasst',
+    ], containsAll(shown));
+    // Die Tageszellen nennen ihre Markierungen selbst.
+    expect(
+      find.descendant(of: legend, matching: find.byType(Semantics)),
+      findsNothing,
+    );
   });
 
   testWidgets('opens on today with title, month and weekday names', (
@@ -67,7 +104,7 @@ void main() {
       find.byKey(ValueKey('calendar-day-${calendarToday.toIso()}')),
     );
     expect(today.selected, isTrue);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -99,29 +136,50 @@ void main() {
     await tapDay(tester, LocalDay(2026, 10, 14));
     expect(offset(), 0);
     expect(pillText(), 'Mi. 14. Okt.');
-    expect(find.text('Mittwoch, 14. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(14)), findsOneWidget);
 
     // Pfeile wechseln den Tag, auch über die Monatsgrenze.
     await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
     await settle(tester);
-    expect(find.text('Dienstag, 13. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(13)), findsOneWidget);
     for (var i = 0; i < 19; i++) {
       await tester.tap(find.bySemanticsLabel('Nächster Tag'));
       await settle(tester);
     }
     expect(pillText(), 'So. 1. Nov.');
-    expect(find.text('Sonntag, 1. November'), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 11, 1)), findsOneWidget);
     await scrollIntoView(tester, find.text('November 2026'));
     expect(find.text('November 2026'), findsOneWidget);
 
-    // „Zu heute“ steht nur bei einem anderen Tag.
+    // „Heute“ am Kalender steht nur bei einem anderen Tag oder Monat.
     await scrollIntoView(tester, find.byKey(const ValueKey('calendar-today')));
     await tester.tap(find.byKey(const ValueKey('calendar-today')));
     await settle(tester);
     expect(pillText(), 'Heute');
     expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
   });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('month header with „Heute“ fits 320 pt at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final harness = await createCalendarHarness(tester);
+      await pumpCalendar(tester, harness, textScale: scale);
+
+      await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
+      await settle(tester);
+      final today = find.byKey(const ValueKey('calendar-today'));
+      await scrollIntoView(tester, today);
+      expect(today, findsOneWidget);
+      expect(find.text('Oktober 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('both day arrows are tappable at 320 pt, text scale $scale', (
@@ -236,10 +294,17 @@ void main() {
 
     await tapDay(tester, _oct(23));
 
-    expect(find.text('Freitag, 23. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(23)), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Beine'), findsOneWidget);
-    expect(find.text('Geplant'), findsOneWidget);
+    // Die Legende am Kalender nennt „Geplant“ ebenfalls.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('calendar-plan-card')),
+        matching: find.text('Geplant'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Starten'), findsNothing);
     expect(find.text('Training'), findsNothing);
     expect(find.text('Ernährung'), findsNothing);
@@ -281,7 +346,7 @@ void main() {
 
     await tapDay(tester, _oct(3));
 
-    expect(find.text('Samstag, 3. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(3)), findsOneWidget);
     expect(find.text('Keine Einträge'), findsOneWidget);
     expect(find.text('Plan'), findsNothing);
   });
@@ -428,12 +493,12 @@ void main() {
     await tester.fling(grid, const Offset(300, 0), 1000);
     await settle(tester);
     expect(find.text('August 2026'), findsOneWidget);
-    expect(find.text('Samstag, 1. August'), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 8, 1)), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('calendar-today')));
     await settle(tester);
     expect(find.text('Oktober 2026'), findsOneWidget);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
 
     await tester.fling(grid, const Offset(-300, 0), 1000);
     await settle(tester);
@@ -604,7 +669,7 @@ void main() {
     );
 
     // Beim ersten Bild angefragt: der Tag aus einem anderen Monat.
-    expect(find.text(calendarDayLabel(LocalDay(2026, 9, 15))), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 9, 15)), findsOneWidget);
     expect(find.text('Septembertraining'), findsOneWidget);
 
     await tester.runAsync(
@@ -614,7 +679,7 @@ void main() {
     tab.value = 0;
     await settle(tester);
 
-    expect(find.text(calendarDayLabel(_oct(5))), findsOneWidget);
+    expect(shownDay(_oct(5)), findsOneWidget);
     expect(find.text('Oktobertraining'), findsOneWidget);
     expect(requested, isNull);
   });
@@ -662,7 +727,7 @@ void main() {
 
     expect(tickersAtTake, [true]);
     expect(requested, isNull);
-    expect(find.text(calendarDayLabel(_oct(5))), findsOneWidget);
+    expect(shownDay(_oct(5)), findsOneWidget);
   });
 
   testWidgets('a refresh signal reloads while visible', (tester) async {
@@ -794,7 +859,7 @@ void main() {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);
     await pumpCalendar(tester, harness);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
 
     harness.training.now = DateTime.utc(2026, 10, 23, 10);
     for (final state in const [
@@ -809,7 +874,7 @@ void main() {
     }
     await settle(tester);
 
-    expect(find.text('Freitag, 23. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(23)), findsOneWidget);
     expect(dayLabel(tester, _oct(23)), startsWith('Heute'));
   });
 

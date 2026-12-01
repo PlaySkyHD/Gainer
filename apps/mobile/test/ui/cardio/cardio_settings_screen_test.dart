@@ -179,6 +179,37 @@ void main() {
   });
 
   // Die Feldzeilen stapeln Beschriftung und Eingabe erst über 1,5.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('Herzdaten passen bei 320 pt und Textgröße $scale', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => seedCardioPreferences(
+          harness.repository.preferences,
+          const CardioPreferenceValues(maxHeartRate: 190),
+        ),
+      );
+      phoneSize(tester);
+      tester.view.physicalSize = const Size(320, 844);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: scale,
+          home: CardioSettingsScreen(
+            preferences: harness.repository.preferences,
+          ),
+        ),
+      );
+      await settle(tester);
+
+      final row = find.byKey(const ValueKey('cardio-settings-heart-data'));
+      expect(
+        find.descendant(of: row, matching: find.text('190 bpm max.')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final scale in [1.3, 1.5, 2.0]) {
     testWidgets('Textgröße $scale läuft nicht über', (tester) async {
       await tester.runAsync(

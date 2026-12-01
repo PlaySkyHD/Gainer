@@ -324,19 +324,6 @@ class _MoreScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          header: 'Konto & Geräte',
-          children: [
-            GainerListRow(
-              title: 'Sync & Gerätewechsel',
-              leadingIcon: CupertinoIcons.arrow_2_squarepath,
-              showChevron: true,
-              onTap: () => openSyncScreen(context, account),
-            ),
-            ..._accountRows(context),
-          ],
-        ),
         ..._moreSections(context),
       ],
     );
@@ -361,7 +348,9 @@ class _MoreScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  account.session.email,
+                  // Bei großer Schrift bricht die Adresse nach dem @ um
+                  // statt mitten im Namen.
+                  account.session.email.replaceFirst('@', '@\u200B'),
                   style: GainerTypography.cardTitle.copyWith(
                     color: colors.primaryText,
                   ),
@@ -388,75 +377,44 @@ class _MoreScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _accountRows(BuildContext context) => [
-    GainerListRow(
-      key: const ValueKey('account-data-export'),
-      title: 'Daten exportieren',
-      leadingIcon: CupertinoIcons.square_arrow_up,
-      showChevron: true,
-      onTap: () => Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => DataExportScreen(
-            service: ApiDataExportService(api: account.api),
-            online: account.online,
-            status: account.syncStatus,
-          ),
-        ),
-      ),
-    ),
-    GainerListRow(
-      title: 'Passkeys',
-      leadingIcon: CupertinoIcons.lock_shield,
-      showChevron: true,
-      onTap: () => Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => PasskeysScreen(controller: controller),
-        ),
-      ),
-    ),
-    GainerListRow(
-      key: const ValueKey('account-connected-apps'),
-      title: 'Verbundene Apps',
-      leadingIcon: CupertinoIcons.sparkles,
-      showChevron: true,
-      onTap: () => Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => ConnectedAppsScreen(controller: controller),
-        ),
-      ),
-    ),
-    GainerListRow(
-      title: 'Strava',
-      leadingIcon: CupertinoIcons.arrow_up_right_circle,
-      showChevron: true,
-      onTap: () => Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => StravaScreen(
-            service: ApiStravaService(api: account.api),
-            online: account.online,
-          ),
-        ),
-      ),
-    ),
-    GainerListRow(
-      title: 'Apple Health',
-      leadingIcon: CupertinoIcons.heart,
-      showChevron: true,
-      onTap: () => Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => HealthReviewScreen(
-            viewModel: account.healthViewModel,
-            activityImport: account.healthImport,
-          ),
-        ),
-      ),
-    ),
-  ];
+  void _push(BuildContext context, WidgetBuilder builder) =>
+      Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
+  /// Gruppen nach Aufgabe: Daten, Training, Verbindungen, Konto, Info; das
+  /// Abmelden steht als eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
+    SyncNowSection(
+      online: account.online,
+      synchronize: account.synchronize,
+      status: account.syncStatus,
+      header: 'Daten & Sync',
+      trailingRows: [
+        GainerListRow(
+          title: 'Sync & Gerätewechsel',
+          leadingIcon: CupertinoIcons.arrow_2_squarepath,
+          showChevron: true,
+          onTap: () => openSyncScreen(context, account),
+        ),
+        GainerListRow(
+          key: const ValueKey('account-data-export'),
+          title: 'Daten exportieren',
+          leadingIcon: CupertinoIcons.square_arrow_up,
+          showChevron: true,
+          onTap: () => _push(
+            context,
+            (_) => DataExportScreen(
+              service: ApiDataExportService(api: account.api),
+              online: account.online,
+              status: account.syncStatus,
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.l),
     GainerGroupedSection(
-      header: 'Weitere Bereiche',
+      header: 'Training & Gesundheit',
       children: [
         GainerListRow(
           title: 'Cardio',
@@ -469,32 +427,82 @@ class _MoreScreen extends StatelessWidget {
           ),
         ),
         GainerListRow(
-          key: const ValueKey('account-licenses'),
-          title: 'Lizenzen',
-          leadingIcon: CupertinoIcons.doc_text,
+          title: 'Apple Health',
+          leadingIcon: CupertinoIcons.heart,
           showChevron: true,
-          onTap: () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(builder: (_) => const LicensesScreen()),
+          onTap: () => _push(
+            context,
+            (_) => HealthReviewScreen(
+              viewModel: account.healthViewModel,
+              activityImport: account.healthImport,
+            ),
           ),
+        ),
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.l),
+    GainerGroupedSection(
+      header: 'Verbindungen',
+      children: [
+        GainerListRow(
+          title: 'Strava',
+          leadingIcon: CupertinoIcons.arrow_up_right_circle,
+          showChevron: true,
+          onTap: () => _push(
+            context,
+            (_) => StravaScreen(
+              service: ApiStravaService(api: account.api),
+              online: account.online,
+            ),
+          ),
+        ),
+        GainerListRow(
+          key: const ValueKey('account-connected-apps'),
+          title: 'Verbundene Apps',
+          leadingIcon: CupertinoIcons.sparkles,
+          showChevron: true,
+          onTap: () => _push(
+            context,
+            (_) => ConnectedAppsScreen(controller: controller),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.l),
+    GainerGroupedSection(
+      header: 'Konto',
+      children: [
+        GainerListRow(
+          title: 'Passkeys',
+          leadingIcon: CupertinoIcons.lock_shield,
+          showChevron: true,
+          onTap: () =>
+              _push(context, (_) => PasskeysScreen(controller: controller)),
         ),
         if (account.session.isAccountOperator)
           GainerListRow(
             title: 'Kontoverwaltung',
             leadingIcon: CupertinoIcons.person_2,
             showChevron: true,
-            onTap: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
-                builder: (_) => AccountOperatorScreen(controller: controller),
-              ),
+            onTap: () => _push(
+              context,
+              (_) => AccountOperatorScreen(controller: controller),
             ),
           ),
       ],
     ),
     const SizedBox(height: GainerSpacing.l),
-    SyncNowSection(
-      online: account.online,
-      synchronize: account.synchronize,
-      status: account.syncStatus,
+    GainerGroupedSection(
+      header: 'Info',
+      children: [
+        GainerListRow(
+          key: const ValueKey('account-licenses'),
+          title: 'Lizenzen',
+          leadingIcon: CupertinoIcons.doc_text,
+          showChevron: true,
+          onTap: () => _push(context, (_) => const LicensesScreen()),
+        ),
+      ],
     ),
     const SizedBox(height: GainerSpacing.l),
     LogoutSection(

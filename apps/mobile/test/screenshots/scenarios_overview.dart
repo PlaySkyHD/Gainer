@@ -8,6 +8,24 @@ final overviewScenarios = <ScreenshotScenario>[
     await d.tab('Übersicht');
   }),
   ScreenshotScenario(
+    'overview-other-day',
+    'Übersicht für gestern: Datum nur in der Pille',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapSemantics('Vorheriger Tag');
+      await d.scrollBy(-3000);
+    },
+  ),
+  ScreenshotScenario(
+    'overview-other-day-calendar',
+    'Gestern gewählt: „Heute“ am Monatskalender',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapSemantics('Vorheriger Tag');
+      await d.scrollToKey('calendar-month-grid');
+    },
+  ),
+  ScreenshotScenario(
     'overview-calendar',
     'Übersicht weiter unten: Monatskalender',
     (d) async {

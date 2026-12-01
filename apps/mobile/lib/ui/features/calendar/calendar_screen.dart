@@ -349,9 +349,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
+  /// „Heute“ am Kalender: wählt heute und zeigt oben seine Werte.
+  void _goToToday() {
+    GainerHaptics.selection();
+    _viewModel.goToToday();
+    _scrollToTop();
+  }
+
   /// Tag im Kalender unten gewählt: zurück nach oben zu seinen Werten.
   void _selectFromGrid(LocalDay date) {
     _viewModel.select(date);
+    _scrollToTop();
+  }
+
+  void _scrollToTop() {
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
     final duration = _scrollDurationOf(context);
@@ -385,8 +396,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
             GainerToolbarButton(
               key: const ValueKey('calendar-schedule'),
               // Öffnet direkt den Rhythmus, kein Mehr-Menü: daher kein „…“.
-              icon: CupertinoIcons.repeat,
-              semanticLabel: 'Rhythmus',
+              // Nummerierte Liste wie die Reihenfolge „Tag 1, Tag 2 …“ im
+              // Rhythmus; Pfeil-Symbole lasen sich wie Sync.
+              icon: CupertinoIcons.list_number,
+              semanticLabel: 'Trainingsrhythmus',
               onPressed: _openSchedule,
             ),
           ],
@@ -435,6 +448,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
             model.day(date)?.markersFor(model.today) ?? const [],
         onSelect: _selectFromGrid,
         onChangeMonth: model.changeMonth,
+        // Das Datum steht nur in der Tages-Pille oben. Zurück zu heute führt
+        // wie im iOS-Kalender „Heute“ am Kalender; in der Kopfzeile hätte der
+        // Knopf den eingeklappten Titel verdrängt.
+        onToday: model.selected == model.today && model.isCurrentMonth
+            ? null
+            : _goToToday,
       ),
     ];
   }
@@ -476,9 +495,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final open? => () => open(MobileArea.training),
       null => null,
     },
-    // Neben der Datumsüberschrift statt in der Kopfzeile: Dort
-    // läge es bei langen Daten über dem Pfeil der Tages-Pille.
-    onToday: model.selected == model.today ? null : model.goToToday,
     liveSteps: _todaySteps,
   );
 }

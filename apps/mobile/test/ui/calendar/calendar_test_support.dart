@@ -381,3 +381,7 @@ String dayLabel(WidgetTester tester, LocalDay day) => tester
       find.byKey(ValueKey('calendar-day-${day.toIso()}')),
     )
     .semanticLabel!;
+
+/// Die Tagesansicht von [day]; das Datum selbst steht nur in der Tages-Pille.
+Finder shownDay(LocalDay day) =>
+    find.byKey(ValueKey('calendar-day-view-${day.toIso()}'));

@@ -354,18 +354,15 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             showChevron: !session.hasTemplate,
             onTap: session.hasTemplate ? null : _editZone,
           ),
-          GainerListRow(
-            title: 'Dauer',
-            value: formatCardioDuration(session.elapsed),
-          ),
-          GainerListRow(
-            title: 'Ø-Puls',
-            value: average == null ? '–' : formatAverageBpm(average),
-          ),
-          GainerListRow(
-            title: 'Max-Puls',
-            value: max == null ? '–' : formatBpm(max),
-          ),
+        ],
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
+      _LiveStats(
+        stats: [
+          ('Dauer', formatCardioDuration(session.elapsed)),
+          ('Ø-Puls', average == null ? '–' : formatAverageBpm(average)),
+          ('Max-Puls', max == null ? '–' : formatBpm(max)),
         ],
       ),
       const SizedBox(height: GainerSpacing.l),
@@ -399,6 +396,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       GainerPillButton(
         key: const ValueKey('cardio-finish'),
         label: 'Beenden',
+        icon: CupertinoIcons.stop_fill,
         expand: true,
         isLoading: _finishing,
         variant: GainerPillVariant.destructive,
@@ -590,6 +588,115 @@ class _PhaseCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Laufende Werte nebeneinander wie auf einer Trainingsuhr; bei großer
+/// Schrift untereinander, Beschriftung links und Wert rechts.
+class _LiveStats extends StatelessWidget {
+  const _LiveStats({required this.stats});
+
+  final List<(String, String)> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        MediaQuery.sizeOf(context).width < 360) {
+      return GainerCard(
+        key: const ValueKey('cardio-live-stats'),
+        child: Column(
+          children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(height: GainerSpacing.xs),
+              Semantics(
+                label: '${stats[i].$1} ${stats[i].$2}',
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        stats[i].$1,
+                        style: GainerTypography.label.copyWith(
+                          color: colors.secondaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: GainerSpacing.s),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          stats[i].$2,
+                          maxLines: 1,
+                          style: GainerTypography.cardTitle.copyWith(
+                            color: colors.primaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return GainerCard(
+      key: const ValueKey('cardio-live-stats'),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < stats.length; i++) ...[
+            if (i > 0) const SizedBox(width: GainerSpacing.s),
+            Expanded(
+              child: _LiveStat(label: stats[i].$1, value: stats[i].$2),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Ein laufender Wert: Beschriftung oben, Zahl darunter.
+class _LiveStat extends StatelessWidget {
+  const _LiveStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      label: '$label $value',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: GainerTypography.cardTitle.copyWith(
+                color: colors.primaryText,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

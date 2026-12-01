@@ -36,7 +36,6 @@ class CalendarDayView extends StatelessWidget {
     this.onDayKind,
     this.onOpenCardio,
     this.onOpenTraining,
-    this.onToday,
     this.liveSteps,
     this.overview,
     required this.weightUnit,
@@ -68,9 +67,6 @@ class CalendarDayView extends StatelessWidget {
 
   /// Öffnet den Trainings-Tab aus der Trainingsübersicht.
   final VoidCallback? onOpenTraining;
-
-  /// Zurück zum heutigen Tag; null, wenn heute gezeigt wird.
-  final VoidCallback? onToday;
 
   /// Schritte von heute aus Apple Health. Sie ersetzen für heute den Wert des
   /// Check-ins, der meist morgens gespeichert wurde.
@@ -104,9 +100,8 @@ class CalendarDayView extends StatelessWidget {
     return Column(
       key: ValueKey('calendar-day-view-${day.date.toIso()}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      // Kein eigener Datumskopf: Das Datum steht in der Tages-Pille oben.
       children: [
-        _header(colors),
-        const SizedBox(height: GainerSpacing.s),
         for (var i = 0; i < sections.length; i++) ...[
           if (i > 0) const SizedBox(height: GainerSpacing.m),
           sections[i],
@@ -130,26 +125,6 @@ class CalendarDayView extends StatelessWidget {
       ],
     );
   }
-
-  Widget _header(GainerColors colors) => Row(
-    children: [
-      Expanded(child: GainerSectionHeader(title: calendarDayLabel(day.date))),
-      if (onToday case final toToday?)
-        CupertinoButton(
-          key: const ValueKey('calendar-today'),
-          padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-          minimumSize: const Size(0, GainerRadii.iconButtonDiameter),
-          onPressed: toToday,
-          child: Text(
-            'Zu heute',
-            style: GainerTypography.label.copyWith(
-              color: colors.accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-    ],
-  );
 
   List<Widget> _sections(ProgressViewModel? dashboard) {
     final plan = _isToday

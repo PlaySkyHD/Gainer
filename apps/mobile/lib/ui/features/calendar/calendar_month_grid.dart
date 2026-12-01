@@ -19,6 +19,7 @@ class CalendarMonthGrid extends StatelessWidget {
     required this.markersOf,
     required this.onSelect,
     required this.onChangeMonth,
+    this.onToday,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class CalendarMonthGrid extends StatelessWidget {
 
   /// −1 für den Vormonat, +1 für den nächsten Monat.
   final ValueChanged<int> onChangeMonth;
+
+  /// Springt zu heute; null, solange heute gewählt und sein Monat sichtbar ist.
+  final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -54,35 +58,7 @@ class CalendarMonthGrid extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: GainerSpacing.xxs),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        calendarMonthTitle(month),
-                        key: const ValueKey('calendar-month-title'),
-                        style: GainerTypography.cardTitle.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_left,
-                  label: 'Vorheriger Monat',
-                  onPressed: () => onChangeMonth(-1),
-                ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_right,
-                  label: 'Nächster Monat',
-                  onPressed: () => onChangeMonth(1),
-                ),
-              ],
-            ),
+            ..._header(context, colors),
             const SizedBox(height: GainerSpacing.xxs),
             // Das Raster wächst nur begrenzt mit der Textgröße, damit sieben
             // Spalten auch bei Textgröße 2 ohne Überlauf passen.
@@ -143,6 +119,125 @@ class CalendarMonthGrid extends StatelessWidget {
                 },
               ),
             ),
+            if (_legendMarkers(days) case final legend
+                when legend.isNotEmpty) ...[
+              const SizedBox(height: GainerSpacing.xs),
+              _MarkerLegend(markers: legend),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Monatstitel mit Pfeilen; „Heute“ steht daneben, bei großer Schrift in
+  /// eigener Zeile darunter, damit der Monatsname ganz bleibt.
+  List<Widget> _header(BuildContext context, GainerColors colors) {
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final today = switch (onToday) {
+      final toToday? => CupertinoButton(
+        key: const ValueKey('calendar-today'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        minimumSize: const Size(44, 44),
+        onPressed: toToday,
+        child: Text(
+          'Heute',
+          maxLines: 1,
+          style: GainerTypography.body.copyWith(
+            color: colors.accent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      null => null,
+    };
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: GainerSpacing.xxs),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  calendarMonthTitle(month),
+                  key: const ValueKey('calendar-month-title'),
+                  style: GainerTypography.cardTitle.copyWith(
+                    color: colors.primaryText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (today != null && !large) today,
+          _MonthButton(
+            icon: CupertinoIcons.chevron_left,
+            label: 'Vorheriger Monat',
+            onPressed: () => onChangeMonth(-1),
+          ),
+          _MonthButton(
+            icon: CupertinoIcons.chevron_right,
+            label: 'Nächster Monat',
+            onPressed: () => onChangeMonth(1),
+          ),
+        ],
+      ),
+      if (today != null && large)
+        Align(alignment: Alignment.centerLeft, child: today),
+    ];
+  }
+
+  /// Markierungen, die im sichtbaren Raster vorkommen, in fester Reihenfolge.
+  List<CalendarMarker> _legendMarkers(List<LocalDay> days) {
+    final shown = {for (final day in days) ...markersOf(day)};
+    return [
+      for (final marker in CalendarMarker.values)
+        if (shown.contains(marker)) marker,
+    ];
+  }
+}
+
+/// Kurze Legende unter dem Raster. Die Tageszellen nennen ihre
+/// Markierungen VoiceOver selbst, daher ohne eigene Semantik.
+class _MarkerLegend extends StatelessWidget {
+  const _MarkerLegend({required this.markers});
+
+  final List<CalendarMarker> markers;
+
+  static String _label(CalendarMarker marker) => switch (marker) {
+    CalendarMarker.strength => 'Kraft',
+    CalendarMarker.cardio => 'Cardio',
+    CalendarMarker.checkIn => 'Check-in',
+    CalendarMarker.planned => 'Geplant',
+    CalendarMarker.missed => 'Verpasst',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ExcludeSemantics(
+      child: Padding(
+        key: const ValueKey('calendar-legend'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: GainerSpacing.m,
+          runSpacing: GainerSpacing.xxs,
+          children: [
+            for (final marker in markers)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CalendarMarkerDot(marker: marker),
+                  const SizedBox(width: GainerSpacing.xxs + 2),
+                  Text(
+                    _label(marker),
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
