@@ -143,7 +143,7 @@ def load_registry(root):
     return {"version": 2, "skills": registry}, errors
 
 
-def validate(root, check_registry=True):
+def validate(root, check_registry=True, check_html=False):
     expected, errors = load_registry(root)
     if check_registry:
         actual = json.loads((Path(root) / ".agents/skills/layers.json").read_text())
@@ -153,6 +153,10 @@ def validate(root, check_registry=True):
             errors.append(f"{name}: registered skill has no SKILL.md")
         if actual != expected:
             errors.append("layers.json differs from skill metadata; run python3 scripts/check_skill_layers.py --write-registry")
+    if check_html:
+        snapshot = Path(root) / "docs/skill-graph.html"
+        if not snapshot.is_file() or snapshot.read_text(encoding="utf-8") != render_html(call_graph(expected)):
+            errors.append("docs/skill-graph.html differs from skill metadata/template; run python3 scripts/check_skill_layers.py --write-registry")
     return errors
 
 
@@ -189,21 +193,40 @@ def mermaid(graph):
     return "\n".join(lines) + "\n"
 
 
+def render_html(graph):
+    """Embed sorted graph data as inert JSON in the offline, dependency-free view."""
+    template = Path(__file__).with_name("skill_graph.html").read_text(encoding="utf-8")
+    if template.count("__SKILL_GRAPH_DATA__") != 1:
+        raise ValueError("skill_graph.html must contain exactly one graph data placeholder")
+    data = json.dumps(graph, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    for character, escaped in [("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"),
+                               ("\u2028", "\\u2028"), ("\u2029", "\\u2029")]:
+        data = data.replace(character, escaped)
+    return template.replace("__SKILL_GRAPH_DATA__", data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--write-registry", action="store_true", help="Regenerate layers.json from valid skill headers")
-    action.add_argument("--format", choices=["json", "mermaid"], help="Export validated direct calls to stdout")
+    action.add_argument("--write-registry", action="store_true", help="Regenerate layers.json and docs/skill-graph.html from valid skill headers")
+    action.add_argument("--format", choices=["json", "mermaid", "html"], help="Export validated direct calls to stdout")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     try:
-        errors = validate(root, check_registry=not args.write_registry)
+        errors = validate(root, check_registry=not args.write_registry, check_html=not args.write_registry)
         if not errors:
             registry, _ = load_registry(root)
             if args.write_registry:
+                html = render_html(call_graph(registry))
                 (root / ".agents/skills/layers.json").write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
+                snapshot = root / "docs/skill-graph.html"
+                snapshot.parent.mkdir(exist_ok=True)
+                snapshot.write_text(html, encoding="utf-8")
             elif args.format:
                 graph = call_graph(registry)
+                if args.format == "html":
+                    print(render_html(graph), end="")
+                    return 0
                 print(json.dumps(graph, indent=2, ensure_ascii=False) if args.format == "json" else mermaid(graph), end="\n" if args.format == "json" else "")
                 return 0
     except (OSError, ValueError, KeyError, TypeError) as error:
