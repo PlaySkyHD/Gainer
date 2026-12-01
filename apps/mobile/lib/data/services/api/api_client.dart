@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../domain/models/training/mobility_exercise.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
@@ -109,6 +110,19 @@ class ApiClient {
     );
     if (response.statusCode == 401) return null;
     return ApiSession.fromJson(_asObject(response.data));
+  }
+
+  /// Der gesamte Katalog für Dehnen, Mobilität und Faszienrolle, ohne Paging.
+  Future<List<MobilityExercise>> getMobilityExercises() async {
+    final response = await _request('GET', '/api/v1/mobility-exercises');
+    final items = _asObject(response.data)['items'];
+    if (items is! List) {
+      throw const FormatException('Invalid mobility catalog response.');
+    }
+    return [
+      for (final item in items)
+        MobilityExercise.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
   }
 
   Future<ApiExerciseCatalogResponse> getExercises({

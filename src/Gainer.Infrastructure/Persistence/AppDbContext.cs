@@ -63,6 +63,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<Exercise> Exercises => Set<Exercise>();
 
+    public DbSet<MobilityExercise> MobilityExercises => Set<MobilityExercise>();
+
     public DbSet<TrainingPlan> TrainingPlans => Set<TrainingPlan>();
 
     public DbSet<TrainingPlanEntry> TrainingPlanEntries => Set<TrainingPlanEntry>();
@@ -430,6 +432,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 UpdatedAtUtc = catalogUpdatedAt,
                 Version = 1,
             }));
+        });
+
+        modelBuilder.Entity<MobilityExercise>(mobility =>
+        {
+            mobility.ToTable("mobility_exercises", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_mobility_exercises_name", NameNotBlankCheck);
+                table.HasCheckConstraint(
+                    "CK_mobility_exercises_kind",
+                    "\"Kind\" IN ('stretch', 'mobility', 'foamRoll')");
+                table.HasCheckConstraint(
+                    "CK_mobility_exercises_duration",
+                    "\"DefaultDurationSeconds\" > 0 AND \"DefaultDurationSeconds\" <= 3600");
+            });
+            mobility.HasKey(item => item.Id);
+            mobility.Property(item => item.Id).ValueGeneratedNever();
+            mobility.Property(item => item.Name).HasMaxLength(160).IsRequired();
+            mobility.Property(item => item.EnglishName).HasMaxLength(160);
+            mobility.Property(item => item.Instructions).HasMaxLength(2_000).IsRequired();
+            mobility.Property(item => item.Kind)
+                .HasConversion(new ValueConverter<MobilityExerciseKind, string>(
+                    value => MobilityExerciseKinds.ToStorageValue(value),
+                    value => MobilityExerciseKinds.Parse(value)))
+                .HasMaxLength(16)
+                .IsRequired();
+            mobility.Property(item => item.Regions).IsRequired();
+            mobility.Property(item => item.Equipment).HasMaxLength(100).IsRequired();
+            mobility.Property(item => item.CatalogVersion).HasMaxLength(32).IsRequired();
+            mobility.HasIndex(item => item.Name).IsUnique();
+            mobility.HasIndex(item => item.Kind);
+            mobility.HasData(MobilityCatalogSnapshot.Rows());
         });
 
         modelBuilder.Entity<TrainingPlan>(plan =>

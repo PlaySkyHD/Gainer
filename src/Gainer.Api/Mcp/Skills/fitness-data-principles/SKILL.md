@@ -14,6 +14,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How am I doing? How did the last weeks go? | `get_overview` (7, 30 or 90 days) | the same tool with `endDaysAgo` for the period before, `get_training_trends` |
 | What is on today? What comes next? | `get_training_today` | `get_training_schedule` for the next days or missed workouts |
 | How is exercise X developing, why is it stuck, what should I change? | `get_exercise_context` (accepts the exercise name) | `get_exercise_alternatives` for replacements |
+| Which stretches, mobility drills or foam-roll exercises exist, e.g. for calves or the back? | `search_mobility_exercises` (filters kind and region) | not part of `search_exercises`; no sets, volume or statistics |
 | Which exercises progress, stagnate or show fatigue? | `get_training_analysis` | `get_exercise_context` for one exercise |
 | How was a single workout? | `get_workout_summary` | `get_workout` for every set |
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
