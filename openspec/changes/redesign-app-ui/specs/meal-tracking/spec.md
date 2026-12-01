@@ -2,7 +2,7 @@
 
 ### Requirement: Menge in Stück
 
-Der Nutzer SHALL die Menge eines Lebensmittels mit bekanntem Stückgewicht als Anzahl eingeben können. Nach Auswahl eines Lebensmittels SHALL der Mengenschritt „Gramm | Stück“ anbieten, wenn ein Stückgewicht bekannt ist, und dann mit 1 Stück beginnen; sonst gibt es nur Gramm, beginnend mit 100 g. Die App SHALL die Grammzahl als Anzahl × Stückgewicht berechnen und den Eintrag in der Liste mit der Anzahl anzeigen. Ein Stückgewicht SHALL aus Open Food Facts, der KI-Schätzung, der manuellen Eingabe oder einem früheren Eintrag stammen können. Im manuellen Formular SHALL „In Stück angeben“ Stückgewicht und Anzahl einblenden; ausgeschaltet entfällt nur die Anzahl.
+Der Nutzer SHALL die Menge eines Lebensmittels mit bekanntem Stückgewicht als Anzahl eingeben können. Nach Auswahl eines Lebensmittels SHALL der Mengenschritt „Gramm | Stück“ anbieten, wenn ein Stückgewicht bekannt ist. Ein zuletzt verwendetes Lebensmittel beginnt mit der zuletzt eingetragenen Menge (in Stück nur, wenn sie zuletzt in Stück erfasst war); sonst beginnt der Schritt mit 1 Stück bzw. 100 g. Die App SHALL die Grammzahl als Anzahl × Stückgewicht berechnen und den Eintrag in der Liste mit der Anzahl anzeigen. Ein Stückgewicht SHALL aus Open Food Facts, der KI-Schätzung, der manuellen Eingabe oder einem früheren Eintrag stammen können. Im manuellen Formular SHALL „In Stück angeben“ Stückgewicht und Anzahl einblenden; ausgeschaltet entfällt nur die Anzahl.
 
 #### Scenario: Vier Eier
 - **GIVEN** „Ei, gekocht“ mit 50 g pro Stück in „Zuletzt verwendet“
@@ -21,7 +21,7 @@ Der Nutzer SHALL die Menge eines Lebensmittels mit bekanntem Stückgewicht als A
 
 ### Requirement: Übernehmen schließt und setzt zurück
 
-Tippt der Nutzer einen Treffer aus Zuletzt, Suche oder Barcode an, SHALL der Mengenschritt mit großer Zahl, Minus und Plus, den Kalorien für diese Menge und „Hinzufügen“ öffnen; erst „Hinzufügen“ speichert. Ohne gültige Menge MUST „Hinzufügen“ deaktiviert sein. Nach erfolgreichem Speichern eines Treffers, eines manuellen Eintrags oder von Salz SHALL das Sheet schließen. Schlägt das Speichern fehl, MUST das Sheet offen bleiben und den Fehler zeigen. Jedes Öffnen SHALL auf der Startseite mit leerer Suche, ohne alte Treffer und mit Quelle „Alle“ beginnen.
+Tippt der Nutzer einen Treffer aus Zuletzt, Suche oder Barcode an, SHALL der Mengenschritt mit großer Zahl, Minus und Plus, den Kalorien und, falls bekannt, dem Protein für diese Menge und „Hinzufügen“ öffnen; erst „Hinzufügen“ speichert. Der erste Tipp auf die Zahl markiert sie ganz. Ohne gültige Menge MUST „Hinzufügen“ deaktiviert sein. Nach erfolgreichem Speichern eines Treffers, eines manuellen Eintrags oder von Salz SHALL das Sheet schließen. Schlägt das Speichern fehl, MUST das Sheet offen bleiben und den Fehler zeigen. Jedes Öffnen SHALL auf der Startseite mit leerer Suche, ohne alte Treffer und mit Quelle „Alle“ beginnen.
 
 #### Scenario: Treffer übernehmen
 - **GIVEN** die Suche zeigt „Hafer Flocken“
@@ -77,7 +77,7 @@ Langes Drücken auf „Hinzufügen“ einer Mahlzeit oder auf das Plus der Ernä
 
 ### Requirement: Gegliederte Startseite
 
-Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswahl, darunter das Suchfeld, dann eine Reihe gleich breiter Schnellaktionen „Barcode“, „Schätzen“, „Etikett“ und „Manuell“, dann „Zuletzt verwendet“ mit bis zu fünf Lebensmitteln und „Alle anzeigen“ bei mehr, zuletzt ruhige Zeilen für „Gespeicherte Gerichte“ und „Salz“. Ohne Verbindung erklärt eine Zeile unter den Schnellaktionen, welche Wege fehlen. Eine Unterseite SHALL oben beginnen, auch wenn die Startseite gescrollt war.
+Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswahl, darunter das Suchfeld, dann eine Reihe gleich breiter Schnellaktionen „Barcode“, „Schätzen“, „Etikett“ und „Manuell“, dann „Zuletzt verwendet“ mit bis zu fünf Lebensmitteln (auch manuell erfasste, die der gewählten Mahlzeit zuerst, jeweils mit der zuletzt eingetragenen Menge und ihren Kalorien) und „Alle anzeigen“ bei mehr, zuletzt ruhige Zeilen für „Gespeicherte Gerichte“ und „Salz“. Ohne Verbindung erklärt eine Zeile unter den Schnellaktionen, welche Wege fehlen. Eine Unterseite SHALL oben beginnen, auch wenn die Startseite gescrollt war.
 
 #### Scenario: Reihenfolge
 - **GIVEN** das Sheet „Hinzufügen“ ist offen
@@ -103,3 +103,30 @@ Der Mengenschritt SHALL im Knopf die Mahlzeit nennen („Zum Frühstück hinzuf�
 - **GIVEN** das Hinzufügen-Sheet für das Mittagessen
 - **WHEN** der Nutzer „Hafer Flocken“ antippt
 - **THEN** heißt der Knopf „Zum Mittagessen hinzufügen“
+
+### Requirement: Mahlzeit wie zuletzt übernehmen
+
+Eine leere Mahlzeit von heute SHALL „Wie gestern“ bzw. „Wie am <Wochentag>“ anbieten, wenn dieselbe Mahlzeit an einem der sechs Tage davor Einträge hatte und keine Tagesvorlage vorgeschlagen wird. Die Zeile nennt die Lebensmittel und die Kalorien; erst „Übernehmen“ kopiert die Einträge mit Menge, Stückzahl und Quelle ans Ende der Mahlzeit und bestätigt es.
+
+#### Scenario: Frühstück wie gestern
+- **GIVEN** gestern gab es zum Frühstück Vollkornbrot und Hühnerei, heute ist das Frühstück leer
+- **WHEN** der Nutzer beim Frühstück „Übernehmen“ tippt
+- **THEN** stehen beide Einträge mit den Mengen von gestern im heutigen Frühstück und die App bestätigt „Frühstück wie gestern übernommen.“
+
+### Requirement: Mahlzeit nach Tageszeit vorwählen
+
+Das Plus der Ernährung SHALL für heute die Mahlzeit nach der Tageszeit vorwählen (bis 10:30 Frühstück, bis 14:30 Mittagessen, bis 17:00 Snacks, bis 22:00 Abendessen, sonst Snacks), außer der Nutzer hat in den letzten 45 Minuten selbst eine Mahlzeit gewählt.
+
+#### Scenario: Mittags
+- **GIVEN** es ist 12:40 und der Nutzer hat heute noch keine Mahlzeit gewählt
+- **WHEN** er das Plus der Ernährung tippt
+- **THEN** ist „Mittag“ gewählt
+
+### Requirement: Barcode direkt scannen
+
+Die Kachel „Barcode“ SHALL sofort die Kamera öffnen. Ein Treffer führt direkt in den Mengenschritt; ohne Treffer oder bei einem Fehler bleiben „Erneut scannen“ und „Manuell erfassen“; Abbrechen führt zur Startseite zurück.
+
+#### Scenario: Produkt nicht gefunden
+- **GIVEN** der gescannte Barcode ist unbekannt
+- **WHEN** der Scan endet
+- **THEN** bietet die Seite „Erneut scannen“ und „Manuell erfassen“ an

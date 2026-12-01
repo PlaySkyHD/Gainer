@@ -40,7 +40,7 @@ Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdat
 
 ### Requirement: Farbige Makros
 
-Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht und auf der Tageskarte im Tab „Essen“ in dieser Reihenfolge und in derselben Darstellung stehen (Name mit Farbpunkt, Wert, Balken) und je eine eigene Farbe für Punkt und Balken haben. Werte und Namen MUST in Textfarben stehen. Über dem Ziel SHALL der Balken die Warnfarbe zeigen. Ballaststoffe und Salz SHALL als Nebenzeile in Text darunter stehen; fehlende Werte heißen „nicht erfasst“. Passen drei Spalten bei großer Schrift nicht, stehen die Makros untereinander.
+Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht und auf der Tageskarte im Tab „Essen“ in dieser Reihenfolge und in derselben Darstellung stehen (Name mit Farbpunkt, Wert, Balken) und je eine eigene Farbe für Punkt und Balken haben. Werte und Namen MUST in Textfarben stehen. Über dem Ziel SHALL der Balken die Warnfarbe zeigen. Ist ein Makro für den Tag vollständig erfasst und gibt es ein Ziel, SHALL darunter der Rest stehen („noch 60 g“, „12 g über Ziel“, „Ziel erreicht“), aus denselben ganzen Gramm wie der Wert. Ballaststoffe und Salz SHALL als Nebenzeile in Text darunter stehen; fehlende Werte heißen „nicht erfasst“. Passen drei Spalten bei großer Schrift nicht, stehen die Makros untereinander.
 
 #### Scenario: Makros unterscheiden
 - **GIVEN** ein Tag mit 66 g Protein, 51 g Kohlenhydraten und 29 g Fett
