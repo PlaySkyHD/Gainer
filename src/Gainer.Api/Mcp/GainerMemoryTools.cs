@@ -29,7 +29,7 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
             "nutrition, supplements, goal, observation or other. Default all.")] string? category = null,
         CancellationToken cancellationToken = default)
     {
-        UserMemoryCategory? only = category is null ? null : Parse(category);
+        UserMemoryCategory? only = string.IsNullOrWhiteSpace(category) ? null : Parse(category);
         IReadOnlyList<UserMemoryItem> items = await memory.ListAsync(only, cancellationToken);
         return new UserMemoryResult(
             items.Select(ToResult).ToList(), UserMemoryRules.MaxEntriesPerUser, UserMemoryRules.MaxTextLength);
@@ -39,7 +39,7 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Saves one durable fact about the user (one fact per entry, at most 300 characters, in the user's " +
         "words, without diagnoses) or, with entryId, replaces the category and text of an existing entry (for an " +
-        "outdated fact). Save only what the user told you and agreed to keep; never passwords or needless sensitive " +
+        "outdated fact; the same text with entryId confirms a fact marked reviewDue). Save only what the user told you and agreed to keep; never passwords or needless sensitive " +
         "details, and medication only when the user wants it kept. Do not save states that change from day to day " +
         "(today's pain, this week's sleep) and nothing that the Gainer app already stores (weight, workouts, nutrition, " +
         "body goal). A text that an entry already has is not saved twice. A new entry needs no confirmation; replacing " +
@@ -64,13 +64,29 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
                 memory.SaveAsync(parsed, normalized, cancellationToken: cancellationToken));
             return created.Outcome == UserMemorySaveOutcome.Created
                 ? Result(WriteStatus.Done, "Im Gedächtnis gespeichert.", created.Item)
-                : Result(WriteStatus.Unchanged, "Diesen Eintrag gab es schon.", created.Item);
+                : Result(WriteStatus.Unchanged,
+                    $"Diesen Eintrag gab es schon (Kategorie {UserMemoryRules.ToWire(created.Item.Category)}).", created.Item);
         }
 
-        UserMemoryItem stored = await FindAsync(id, cancellationToken);
+        IReadOnlyList<UserMemoryItem> entries = await memory.ListAsync(cancellationToken: cancellationToken);
+        UserMemoryItem stored = Find(entries, id);
         if (stored.Category == parsed && stored.Text == normalized)
         {
-            return Result(WriteStatus.Unchanged, "Der Eintrag hatte schon diesen Inhalt.", stored);
+            if (!stored.ReviewDue)
+            {
+                return Result(WriteStatus.Unchanged, "Der Eintrag hatte schon diesen Inhalt.", stored);
+            }
+
+            // The user confirmed that a fact due for review still holds; nothing about the fact changes.
+            UserMemorySaveResult confirmed = await RunAsync(() =>
+                memory.SaveAsync(parsed, normalized, id, stored.Version, cancellationToken));
+            return Result(WriteStatus.Done, "Als weiterhin gültig bestätigt.", confirmed.Item);
+        }
+
+        string key = UserMemoryRules.DuplicateKey(normalized);
+        if (entries.Any(item => item.Id != id && UserMemoryRules.DuplicateKey(item.Text) == key))
+        {
+            throw new McpException("Another entry already has this text. Delete one of them instead.");
         }
 
         string operation = string.Join('|', id, stored.Version, UserMemoryRules.ToWire(parsed), normalized);
@@ -97,7 +113,7 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        UserMemoryItem stored = await FindAsync(entryId, cancellationToken);
+        UserMemoryItem stored = Find(await memory.ListAsync(cancellationToken: cancellationToken), entryId);
         string question = $"Gedächtniseintrag „{stored.Text}“ löschen?";
         if (confirmations.Check<UserMemoryEntryResult>(
                 request, UserId(), $"{entryId}|{stored.Version}", question, confirmationToken) is { } pending)
@@ -113,8 +129,8 @@ public sealed class GainerMemoryTools(IUserMemory memory, ConnectorConfirmations
         return Result(WriteStatus.Done, "Gedächtniseintrag gelöscht.", stored);
     }
 
-    private async Task<UserMemoryItem> FindAsync(Guid id, CancellationToken cancellationToken) =>
-        (await memory.ListAsync(cancellationToken: cancellationToken)).SingleOrDefault(item => item.Id == id)
+    private static UserMemoryItem Find(IReadOnlyList<UserMemoryItem> entries, Guid id) =>
+        entries.SingleOrDefault(item => item.Id == id)
         ?? throw new McpException("Not found. Read the entries with get_user_memory.");
 
     private static UserMemoryCategory Parse(string category) =>

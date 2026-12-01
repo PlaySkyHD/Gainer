@@ -120,9 +120,23 @@ public sealed class UserMemoryTests
         Assert.IsTrue(due.Single(item => item.Category == UserMemoryCategory.Availability).ReviewDue);
         Assert.IsFalse(due.Single(item => item.Category == UserMemoryCategory.Nutrition).ReviewDue);
 
-        // Confirming the fact again (replacing it) starts the interval anew.
+        // The user confirms the fact still holds: the same text again starts the interval anew.
+        UserMemorySaveResult confirmed = await memory.SaveAsync(
+            UserMemoryCategory.Availability, "3 Tage à 60 Minuten", days.Item.Id, days.Item.Version, token);
+        Assert.AreEqual(UserMemorySaveOutcome.Updated, confirmed.Outcome);
+        Assert.IsFalse(confirmed.Item.ReviewDue);
+        Assert.AreEqual(days.Item.Version + 1, confirmed.Item.Version);
+
+        // Without a due review, the same text again changes nothing.
+        UserMemorySaveResult again = await memory.SaveAsync(
+            UserMemoryCategory.Availability, "3 Tage à 60 Minuten", days.Item.Id, confirmed.Item.Version, token);
+        Assert.AreEqual(UserMemorySaveOutcome.Unchanged, again.Outcome);
+        Assert.AreEqual(confirmed.Item.Version, again.Item.Version);
+
+        // A changed fact also starts the interval anew.
+        time.Advance(UserMemoryRules.ReviewAfter);
         UserMemorySaveResult renewed = await memory.SaveAsync(
-            UserMemoryCategory.Availability, "4 Tage à 60 Minuten", days.Item.Id, days.Item.Version, token);
+            UserMemoryCategory.Availability, "4 Tage à 60 Minuten", days.Item.Id, again.Item.Version, token);
         Assert.IsFalse(renewed.Item.ReviewDue);
     }
 

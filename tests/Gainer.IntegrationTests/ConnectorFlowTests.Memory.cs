@@ -52,11 +52,22 @@ public sealed partial class ConnectorFlowTests
                 Assert.AreEqual("Unchanged", again.RootElement.GetProperty("status").GetString());
             }
 
+            using (JsonDocument otherCategory = await JsonAsync(mcp, "save_user_memory", new()
+            {
+                ["category"] = "other",
+                ["text"] = "Kurzhanteln bis 24 kg",
+            }))
+            {
+                // The entry keeps its category, and the summary says which one.
+                Assert.AreEqual("Unchanged", otherCategory.RootElement.GetProperty("status").GetString());
+                Assert.Contains("equipment", otherCategory.RootElement.GetProperty("summary").GetString()!);
+            }
+
             CallToolResult unknown = await CallAsync(mcp, "save_user_memory", new() { ["category"] = "diagnosis", ["text"] = "x" });
             Assert.IsTrue(unknown.IsError);
             Assert.Contains("exercisePreference", Text(unknown));
 
-            using (JsonDocument listed = await JsonAsync(mcp, "get_user_memory", []))
+            using (JsonDocument listed = await JsonAsync(mcp, "get_user_memory", new() { ["category"] = "" }))
             {
                 JsonElement entries = listed.RootElement.GetProperty("entries");
                 Assert.AreEqual(1, entries.GetArrayLength());

@@ -51,7 +51,16 @@ public sealed class UserMemoryStore(AppDbContext context, IUserContext userConte
         UserMemorySaveResult result = id is { } entryId
             ? Replace(existing, entryId, category, normalized, baseVersion)
             : Add(existing, category, normalized);
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Deleted or changed outside the lock (delete does not take it) between reading and saving.
+            throw Conflict();
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
@@ -113,7 +122,7 @@ public sealed class UserMemoryStore(AppDbContext context, IUserContext userConte
         }
 
         DateTime now = Now();
-        if (entry.Category == category && entry.Text == text)
+        if (entry.Category == category && entry.Text == text && !ToItem(entry, now).ReviewDue)
         {
             return new UserMemorySaveResult(ToItem(entry, now), UserMemorySaveOutcome.Unchanged);
         }

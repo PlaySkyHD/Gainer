@@ -39,7 +39,7 @@ Texte MUST normalisiert werden (Zeilenumbrüche und mehrfache Leerzeichen werden
 
 ### Requirement: Prüffällige Fakten
 
-Einträge der Kategorien `availability`, `experience`, `supplements`, `goal` und `observation` MUST zwölf Wochen nach ihrer letzten Änderung als prüffällig (`reviewDue`) gelten, Einträge der übrigen Kategorien nie.
+Einträge der Kategorien `availability`, `experience`, `supplements`, `goal` und `observation` MUST zwölf Wochen nach ihrer letzten Änderung als prüffällig (`reviewDue`) gelten, Einträge der übrigen Kategorien nie. Speichern desselben Texts mit `entryId` bestätigt einen prüffälligen Eintrag ohne Token und startet die Frist neu.
 
 #### Scenario: Prüffälliger Fakt
 - **GIVEN** ein Eintrag `availability` und ein Eintrag `nutrition`, beide zuletzt vor zwölf Wochen geändert

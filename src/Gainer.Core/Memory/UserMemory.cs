@@ -94,8 +94,10 @@ public interface IUserMemory
 
     /// <summary>
     /// Without <paramref name="id" /> stores a new entry (or returns the existing one with the same text as
-    /// <see cref="UserMemorySaveOutcome.Unchanged" />). With <paramref name="id" /> replaces category and text of that
-    /// entry, but only while it still has <paramref name="baseVersion" />; otherwise it throws the conflict code.
+    /// <see cref="UserMemorySaveOutcome.Unchanged" />, in its stored category). With <paramref name="id" /> replaces
+    /// category and text of that entry, but only while it still has <paramref name="baseVersion" />; otherwise it throws
+    /// the conflict code. Saving the same content again confirms an entry that is due for review: it counts as
+    /// <see cref="UserMemorySaveOutcome.Updated" /> and starts the review interval anew.
     /// </summary>
     Task<UserMemorySaveResult> SaveAsync(
         UserMemoryCategory category,
