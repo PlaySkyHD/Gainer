@@ -71,12 +71,12 @@ class TrainingTodayCard extends StatelessWidget {
         .where((t) => projection.actionsFor(t).isNotEmpty)
         .toList();
 
-    final (:title, :lines) = _headline(open, done, away);
+    final (:eyebrow, :name, :lines) = _headline(open, done, away);
 
     final card = GainerCard(
       child: _content(
         colors,
-        title: title,
+        title: _Title(eyebrow: eyebrow, name: name),
         lines: lines,
         open: open,
         showDoneIcon: open.isEmpty && done.isNotEmpty,
@@ -120,7 +120,7 @@ class TrainingTodayCard extends StatelessWidget {
 
   Widget _content(
     GainerColors colors, {
-    required String title,
+    required _Title title,
     required List<String> lines,
     required List<ScheduledTraining> open,
     required bool showDoneIcon,
@@ -138,14 +138,7 @@ class TrainingTodayCard extends StatelessWidget {
               ),
               const SizedBox(width: GainerSpacing.xs),
             ],
-            Expanded(
-              child: Text(
-                title,
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
-            ),
+            Expanded(child: title),
           ],
         ),
         for (final line in lines) ...[
@@ -169,17 +162,20 @@ class TrainingTodayCard extends StatelessWidget {
     );
   }
 
-  /// Titel und Zusatzzeilen der Karte je nach Stand von heute.
-  ({String title, List<String> lines}) _headline(
+  /// Titel und Zusatzzeilen der Karte je nach Stand von heute. Der Titel
+  /// besteht aus einer Beschriftung („Heute“) und dem Plannamen.
+  ({String eyebrow, String name, List<String> lines}) _headline(
     List<ScheduledTraining> open,
     List<ScheduledTraining> done,
     List<ScheduledTraining> away,
   ) {
     final today = projection.today;
-    final String title;
+    final String eyebrow;
+    final String name;
     final lines = <String>[];
     if (open.isNotEmpty) {
-      title = 'Heute: ${open.first.planName}';
+      eyebrow = 'Heute';
+      name = open.first.planName;
       if (open.length > 1) {
         lines.add('Danach: ${open.skip(1).map((t) => t.planName).join(', ')}');
       }
@@ -187,24 +183,26 @@ class TrainingTodayCard extends StatelessWidget {
         lines.add('Erledigt: ${done.map((t) => t.planName).join(', ')}');
       }
     } else if (done.isNotEmpty) {
-      title = 'Heute erledigt: ${done.map((t) => t.planName).join(', ')}';
+      eyebrow = 'Heute erledigt';
+      name = done.map((t) => t.planName).join(', ');
     } else {
-      title = _restTitle();
+      eyebrow = 'Ruhetag';
+      name = _restTitle();
     }
     for (final training in away) {
       lines.add(
         '${training.planName}: ${scheduledStatusLabel(training, today)}',
       );
     }
-    return (title: title, lines: lines);
+    return (eyebrow: eyebrow, name: name, lines: lines);
   }
 
+  /// Ruhetag: der nächste geplante Tag, ohne ihn nur „Ruhetag“.
   String _restTitle() {
     final today = projection.today;
     final next = projection.nextPlannedAfter(today);
-    if (next == null) return 'Ruhetag';
-    return 'Ruhetag · Nächstes: ${next.planName} am '
-        '${scheduleDayShort(next.date, today)}';
+    if (next == null) return '';
+    return 'Nächstes: ${next.planName} am ${scheduleDayShort(next.date, today)}';
   }
 
   Future<void> _openActions(
@@ -247,12 +245,7 @@ class TrainingTodayCard extends StatelessWidget {
                 Icon(CupertinoIcons.timer, size: 20, color: colors.accent),
                 const SizedBox(width: GainerSpacing.xs),
                 Expanded(
-                  child: Text(
-                    'Läuft: ${running.title}',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
+                  child: _Title(eyebrow: 'Läuft', name: running.title),
                 ),
               ],
             ),
@@ -309,6 +302,43 @@ class TrainingTodayCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Titel der Karte: „Heute: Push“ in einer Zeile. Bei großer Schrift steht
+/// die Beschriftung („Heute“) als eigene Zeile über dem Plannamen, damit der
+/// Name nicht mitten im Wort umbricht.
+class _Title extends StatelessWidget {
+  const _Title({required this.eyebrow, required this.name});
+
+  final String eyebrow;
+
+  /// Leer: Nur die Beschriftung steht da (etwa „Ruhetag“).
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.cardTitle.copyWith(
+      color: colors.primaryText,
+    );
+    if (name.isEmpty) return Text(eyebrow, style: style);
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    if (!stacked) {
+      // Der Ruhetag nennt den nächsten Tag mit Mittelpunkt statt Doppelpunkt.
+      final separator = eyebrow == 'Ruhetag' ? ' · ' : ': ';
+      return Text('$eyebrow$separator$name', style: style);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          eyebrow,
+          style: GainerTypography.label.copyWith(color: colors.secondaryText),
+        ),
+        Text(name, style: style),
+      ],
     );
   }
 }

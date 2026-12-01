@@ -365,8 +365,10 @@ void main() {
 
           await tester.tap(find.bySemanticsLabel('Shortcut hinzufügen'));
           await tester.pumpAndSettle();
-          // Das X des Dauer-Sheets schließt ohne Auswahl.
-          await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
+          // „Zurück“ führt ohne Auswahl zum Timer zurück; die Dauerwahl
+          // steht im selben Sheet.
+          expect(find.text('Neuer Timer'), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel('Zurück'));
           await tester.pumpAndSettle();
           expect(controller.shortcuts.seconds, [60, 120, 180]);
 

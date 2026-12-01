@@ -172,7 +172,7 @@ void main() {
     expect(find.text('Push'), findsOneWidget);
   });
 
-  testWidgets('historisches Training zeigt Haken statt Beenden', (
+  testWidgets('historisches Training zeigt Schließen statt Beenden', (
     tester,
   ) async {
     await tester.runAsync(
@@ -187,13 +187,17 @@ void main() {
     await tester.tap(_diaryRow('Legs 2'));
     await settle(tester);
 
-    expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
+    // Rundes X wie bei jedem Sheet; ein gefüllter Haken läse sich wie eine
+    // Bestätigung.
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.checkmark), findsNothing);
     expect(find.text('Beenden'), findsNothing);
     expect(find.byIcon(CupertinoIcons.chevron_down), findsNothing);
     // Titel und Datum stehen im Kopf.
-    expect(find.text('Do. 15. Okt.'), findsOneWidget);
+    expect(find.text('Legs 2'), findsOneWidget);
+    expect(find.text('Do. 15.10.'), findsOneWidget);
 
-    await tester.tap(find.byIcon(CupertinoIcons.checkmark));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await settle(tester);
     expect(find.text('Beenden'), findsNothing);
     expect(find.text('Legs 2'), findsOneWidget);

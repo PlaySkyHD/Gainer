@@ -31,8 +31,6 @@ enum _BlockAction {
 
 enum _WarmupAction { enter }
 
-enum _SetAction { duplicate, moveUp, moveDown, note, remove }
-
 /// Übungskarte: Name, Stammnotiz (nur lesend), Blocknotiz, eine
 /// Spaltenüberschrift, Satzzeilen und „Satz hinzufügen“. Verlauf, Graphen und
 /// Rekorde derselben Übung stehen im Übungsmenü.
@@ -260,7 +258,7 @@ class WorkoutBlockCard extends StatelessWidget {
             ? () => _applyPrevious(context, index, labels[index])
             : null,
         onNotesTap: () => _editSetNotes(context, block.sets[index]),
-        onMenuTap: () => _showSetMenu(context, index, labels[index]),
+        menuSections: _setMenu(context, index, labels[index]),
         onEditingChanged: onEditingChanged,
       ),
     );
@@ -513,84 +511,68 @@ class WorkoutBlockCard extends StatelessWidget {
     await viewModel.removeBlock(block.workoutExerciseId);
   }
 
-  Future<void> _showSetMenu(
+  /// Satzmenü als Pull-down: Duplizieren und Verschieben, die Satzart mit
+  /// Haken an der aktuellen, die Notiz und „Entfernen“ rot am Ende.
+  List<List<GainerMenuItem>> _setMenu(
     BuildContext context,
     int index,
     String label,
-  ) async {
+  ) {
     final set = block.sets[index];
     final last = block.sets.length - 1;
-    final choice = await showGainerActionSheet<Object>(
-      context: context,
-      title: 'Satz $label',
-      quickActions: [
-        const GainerSheetAction<Object>(
+    final blockId = block.workoutExerciseId;
+    return [
+      [
+        GainerMenuItem(
           label: 'Duplizieren',
           icon: CupertinoIcons.doc_on_doc,
-          value: _SetAction.duplicate,
+          onPressed: () => viewModel.duplicateSet(blockId, set.setId),
         ),
         if (index > 0)
-          const GainerSheetAction<Object>(
+          GainerMenuItem(
             label: 'Nach oben',
             icon: CupertinoIcons.arrow_up,
-            value: _SetAction.moveUp,
+            onPressed: () => viewModel.moveSet(blockId, set.setId, -1),
           ),
         if (index < last)
-          const GainerSheetAction<Object>(
+          GainerMenuItem(
             label: 'Nach unten',
             icon: CupertinoIcons.arrow_down,
-            value: _SetAction.moveDown,
+            onPressed: () => viewModel.moveSet(blockId, set.setId, 1),
           ),
       ],
-      groups: [
-        [
-          for (final type in SetType.values)
-            GainerSheetAction<Object>(
-              label: _setTypeLabel(type),
-              // Die aktuelle Satzart trägt einen Haken statt ihres Symbols.
-              icon: type == set.setType
-                  ? CupertinoIcons.checkmark_alt
-                  : _setTypeIcon(type),
-              value: type,
-              hint: type == set.setType ? 'Aktuell' : null,
-            ),
-        ],
-        [
-          GainerSheetAction<Object>(
-            label: (set.notes?.trim().isNotEmpty ?? false)
-                ? 'Notiz bearbeiten'
-                : 'Notiz hinzufügen',
-            icon: CupertinoIcons.text_bubble,
-            value: _SetAction.note,
+      [
+        for (final type in SetType.values)
+          GainerMenuItem(
+            label: _setTypeLabel(type),
+            // Die aktuelle Satzart trägt einen Haken statt ihres Symbols.
+            icon: type == set.setType
+                ? CupertinoIcons.checkmark_alt
+                : _setTypeIcon(type),
+            subtitle: type == set.setType ? 'Aktuell' : null,
+            onPressed: type == set.setType
+                ? () {}
+                : () => viewModel.setSetType(blockId, set.setId, type),
           ),
-        ],
-        const [
-          GainerSheetAction<Object>(
-            label: 'Entfernen',
-            icon: CupertinoIcons.trash,
-            value: _SetAction.remove,
-            destructive: true,
-          ),
-        ],
       ],
-    );
-    if (!context.mounted) return;
-    final blockId = block.workoutExerciseId;
-    switch (choice) {
-      case SetType type:
-        await viewModel.setSetType(blockId, set.setId, type);
-      case _SetAction.duplicate:
-        await viewModel.duplicateSet(blockId, set.setId);
-      case _SetAction.moveUp:
-        await viewModel.moveSet(blockId, set.setId, -1);
-      case _SetAction.moveDown:
-        await viewModel.moveSet(blockId, set.setId, 1);
-      case _SetAction.note:
-        await _editSetNotes(context, set);
-      case _SetAction.remove:
-        await _removeSet(context, set, label);
-      case _:
-    }
+      [
+        GainerMenuItem(
+          label: (set.notes?.trim().isNotEmpty ?? false)
+              ? 'Notiz bearbeiten'
+              : 'Notiz hinzufügen',
+          icon: CupertinoIcons.text_bubble,
+          onPressed: () => _editSetNotes(context, set),
+        ),
+      ],
+      [
+        GainerMenuItem(
+          label: 'Entfernen',
+          icon: CupertinoIcons.trash,
+          destructive: true,
+          onPressed: () => _removeSet(context, set, label),
+        ),
+      ],
+    ];
   }
 
   /// Ein Satz mit Werten oder Notiz wird erst nach Rückfrage entfernt; ein

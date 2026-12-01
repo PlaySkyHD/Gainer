@@ -8,12 +8,12 @@ import 'training_format.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
-/// Datum mit Uhrzeit wie „Do. 15. Okt., 17:41“.
+/// Datum mit Uhrzeit wie „Do. 15.10., 17:41“ (Wochentag mit kurzem Datum).
 String formatWorkoutDateTime(DateTime local) =>
-    '${formatWeekdayShort(local)}. ${formatShortDate(local)}, ${formatClockTime(local)}';
+    '${formatGermanShortDate(local)}, ${formatClockTime(local)}';
 
 /// Startzeit knapp: „Heute, 17:41“, „Gestern, 17:41“, sonst
-/// „Do. 15. Okt., 17:41“.
+/// „Do. 15.10., 17:41“.
 String formatWorkoutStart(DateTime local, {required DateTime now}) {
   final relative = formatGermanRelativeDate(local, today: now);
   if (relative == 'Heute' || relative == 'Gestern') {

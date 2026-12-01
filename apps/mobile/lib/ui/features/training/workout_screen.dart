@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
@@ -19,7 +20,6 @@ import 'rest_timer_controller.dart';
 import 'rest_timer_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'set_row.dart';
-import 'training_format.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
 import 'workout_elapsed_text.dart';
@@ -154,6 +154,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// Ab dieser Schriftgröße zieht der Titel aus dem Kopf in den Inhalt.
   bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
+  /// Der Titel steht über dem Inhalt statt im Kopf: im laufenden Training,
+  /// weil der Kopf dort Timer, Menü und „Beenden“ trägt, und bei großer
+  /// Schrift.
+  bool _titleInContent(Workout? workout) =>
+      _largeText || (workout?.isActive ?? false);
 
   /// Fragt bei fehlenden Pflichtwerten nach, beendet dann und zeigt die
   /// Zusammenfassung. „Training fortsetzen“ öffnet das Training wieder.
@@ -420,19 +426,26 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               semanticLabel: 'Minimieren',
               onPressed: _close,
             )
-          : _AccentCloseButton(onPressed: _close),
-      // Bei großer Schrift steht der Titel über dem Inhalt; im Kopf bliebe
-      // neben „Beenden“ nur ein gekürzter Rest.
-      title: _largeText ? null : workout?.title ?? '',
+          // Ein beendetes Training schließt wie jedes Sheet über das runde X;
+          // ein gefüllter Haken läse sich wie eine Bestätigung.
+          : GainerToolbarButton(
+              icon: CupertinoIcons.xmark,
+              semanticLabel: 'Schließen',
+              onPressed: _close,
+            ),
+      // Im laufenden Training und bei großer Schrift steht der Titel über dem
+      // Inhalt; im Kopf bliebe neben Timer, Menü und „Beenden“ nur ein
+      // gekürzter Rest. Der Kopf zeigt dann die Laufzeit.
+      title: _titleInContent(workout) ? null : workout?.title ?? '',
       subtitle: switch (workout) {
         null => null,
         final workout when workout.isActive => WorkoutElapsedText(
           startedAtUtc: workout.startedAtUtc,
           now: widget.repository.nowUtc,
         ),
+        // Datumsregel: mit Wochentag das kurze Format („Do. 15.10.“).
         final workout => Text(
-          '${formatWeekdayShort(workout.startedAtUtc.toLocal())}. '
-          '${formatGermanMediumDate(workout.startedAtUtc.toLocal(), today: widget.repository.nowUtc().toLocal())}',
+          formatGermanShortDate(workout.startedAtUtc.toLocal()),
         ),
       },
       onTitleTap: workout == null ? null : () => _editTitle(workout),
@@ -469,11 +482,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Widget _contentList(Workout? workout) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      // Ohne Pausenleiste endet die Liste über dem Home-Indikator.
+      padding: EdgeInsets.fromLTRB(
         GainerSpacing.m,
         GainerSpacing.xs,
         GainerSpacing.m,
-        GainerSpacing.l,
+        GainerSpacing.l + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         if (workout == null && _viewModel.isLoading)
@@ -485,19 +499,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// Timer-Leiste und Zahlenleiste liegen in derselben Tap-Region wie die
   /// Felder: Ein Tipp auf die Leiste nimmt dem Feld den Fokus nicht.
+  ///
+  /// Die Pausenleiste erscheint nur, solange eine Pause läuft, angehalten oder
+  /// abgelaufen ist; gestartet wird sie über „Timer“ im Kopf. So verdeckt sie
+  /// ohne Pause nicht „Übung hinzufügen“.
   Widget _bottomBar(Workout? workout) {
     final timer = workout == null ? null : _restTimerFor(workout);
-    return ValueListenableBuilder<bool>(
-      valueListenable: _editingNumber,
-      builder: (context, editing, _) {
-        if (timer == null && !editing) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([_editingNumber, ?timer]),
+      builder: (context, _) {
+        final editing = _editingNumber.value;
+        final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
+        if (!showTimer && !editing) return const SizedBox.shrink();
         return SafeArea(
           top: false,
           child: TextFieldTapRegion(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (timer != null)
+                if (showTimer)
                   // Die Trainingszeit steht schon im Kopf; die Leiste zeigt
                   // nur die Pause.
                   RestTimerBar(controller: timer),
@@ -535,23 +555,33 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 )
               : const SizedBox.shrink(),
         ),
-      if (_largeText)
+      if (_titleInContent(workout))
         Padding(
           padding: const EdgeInsets.only(bottom: GainerSpacing.s),
           child: GainerPressable(
             onTap: () => _editTitle(workout),
             semanticLabel: 'Titel bearbeiten: ${workout.title}',
             effect: GainerPressEffect.dim,
-            child: Text(
-              workout.title,
-              style: GainerTypography.title.copyWith(
-                color: GainerDesign.colorsOf(context).primaryText,
+            // Wie ein großer Titel; bei großer Schrift begrenzt, damit die
+            // Sätze früh ins Bild kommen.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Text(
+                workout.title,
+                style: GainerTypography.largeTitle.copyWith(
+                  fontSize: 28,
+                  color: GainerDesign.colorsOf(context).primaryText,
+                ),
               ),
             ),
           ),
         ),
-      WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
-      const SizedBox(height: GainerSpacing.m),
+      // Bei großer Schrift haben die Sätze Vorrang: Startzeit und Notizen
+      // rücken ans Ende.
+      if (!_largeText) ...[
+        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
+        const SizedBox(height: GainerSpacing.m),
+      ],
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
@@ -592,6 +622,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         ),
       ),
+      if (_largeText) ...[
+        const SizedBox(height: GainerSpacing.m),
+        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
+      ],
     ];
   }
 
@@ -710,8 +744,9 @@ class _Header extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: Padding(
+        // Knöpfe stehen auf demselben 16-pt-Rand wie die Karten darunter.
         padding: const EdgeInsets.symmetric(
-          horizontal: GainerSpacing.s,
+          horizontal: GainerSpacing.m,
           vertical: GainerSpacing.xs,
         ),
         child: Row(
@@ -732,30 +767,6 @@ class _Header extends StatelessWidget {
             trailing,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _AccentCloseButton extends StatelessWidget {
-  const _AccentCloseButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: 'Schließen',
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        color: colors.accent,
-        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
-        onPressed: onPressed,
-        child: Icon(CupertinoIcons.checkmark, size: 22, color: colors.onAccent),
       ),
     );
   }

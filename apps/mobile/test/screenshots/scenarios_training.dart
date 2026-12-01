@@ -17,7 +17,9 @@ final trainingScenarios = <ScreenshotScenario>[
   ScreenshotScenario('training', 'Tab Training: Tagebuch', (d) async {
     await d.tab('Training');
   }),
-  ScreenshotScenario('training-start-menu', 'Training: Plus-Menü', (d) async {
+  ScreenshotScenario('training-start-menu', 'Training: Plus-Pull-down', (
+    d,
+  ) async {
     await d.tab('Training');
     await d.tapSemantics('Training hinzufügen');
   }),
@@ -110,7 +112,7 @@ final trainingScenarios = <ScreenshotScenario>[
     (d) async {
       await d.tab('Training');
       await d.tapSemantics('Training hinzufügen');
-      await d.tapSemantics('Leeres Training starten');
+      await d.tapText('Leeres Training starten');
       await d.tapText('Übung hinzufügen');
     },
   ),
@@ -135,12 +137,12 @@ final trainingScenarios = <ScreenshotScenario>[
   ScreenshotScenario('cardio-start', 'Cardio starten (Sheet)', (d) async {
     await d.tab('Training');
     await d.tapSemantics('Training hinzufügen');
-    await d.tapSemantics('Cardio starten');
+    await d.tapText('Cardio starten');
   }),
   ScreenshotScenario('cardio-live', 'Laufende Cardio-Einheit', (d) async {
     await d.tab('Training');
     await d.tapSemantics('Training hinzufügen');
-    await d.tapSemantics('Cardio starten');
+    await d.tapText('Cardio starten');
     await d.tapKey('cardio-start');
   }),
   ScreenshotScenario('training-rest-timer', 'Pausentimer im Training', (
@@ -163,6 +165,8 @@ final trainingScenarios = <ScreenshotScenario>[
     'Startzeit des Trainings ändern',
     (d) async {
       await _startPlanWorkout(d);
+      // Bei großer Schrift stehen Startzeit und Notizen am Ende der Liste.
+      await d.scrollToText('Startzeit');
       await d.tapText('Startzeit');
       await d.tapKey('workout-time-clock');
     },

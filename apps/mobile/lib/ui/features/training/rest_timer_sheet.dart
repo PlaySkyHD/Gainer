@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../core/components/gainer_pill_button.dart';
 import '../../core/components/gainer_sheet.dart';
 import '../../core/components/gainer_toolbar_button.dart';
 import '../../core/theme.dart';
@@ -43,6 +44,15 @@ class RestTimerSheet extends StatefulWidget {
 class _RestTimerSheetState extends State<RestTimerSheet> {
   RestTimerController get _controller => widget.controller;
 
+  /// Dauer eines neuen Shortcuts. Solange sie gesetzt ist, zeigt das Sheet
+  /// statt des Timers die Dauerwahl: kein zweites Sheet für eine Eingabe.
+  Duration? _draft;
+
+  Future<void> _addShortcut(Duration duration) async {
+    setState(() => _draft = null);
+    await addRestTimerShortcut(_controller, duration);
+  }
+
   void _closeTimer() {
     unawaited(_controller.close());
     Navigator.of(context).pop();
@@ -71,12 +81,7 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          final colors = GainerDesign.colorsOf(context);
-          final controller = _controller;
-          final phase = controller.phase;
-          final running = phase == RestTimerPhase.running;
-          // Nur während die Pause läuft, sind die Shortcuts ausgeblendet.
-          final showShortcuts = !running;
+          final draft = _draft;
           return SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -85,114 +90,162 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                 GainerSpacing.m,
                 GainerSpacing.m,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GainerSheetHeader(
-                    title: 'Pausentimer',
-                    leading: GainerToolbarButton(
-                      icon: CupertinoIcons.xmark,
-                      semanticLabel: 'Timer schließen',
-                      onPressed: _closeTimer,
-                    ),
-                    trailing: Builder(
-                      builder: (buttonContext) => GainerToolbarButton(
-                        icon: CupertinoIcons.ellipsis,
-                        semanticLabel: 'Timer-Optionen',
-                        onPressed: () => _openMenu(buttonContext),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: GainerSpacing.xs),
-                  _RingCountdown(
-                    progress: controller.progress,
-                    seconds: controller.remainingSeconds,
-                  ),
-                  const SizedBox(height: GainerSpacing.l),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: _AdjustButton(
-                          text: '−15 s',
-                          semanticLabel: '15 Sekunden weniger',
-                          // Abgelaufen lässt sich die Pause nicht mehr
-                          // verlängern oder kürzen.
-                          onPressed: phase == RestTimerPhase.expired
-                              ? null
-                              : () => controller.adjust(
-                                  -restTimerAdjustStepSeconds,
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: GainerSpacing.l),
-                      RestTimerToggleButton(
-                        running: running,
-                        diameter: 80,
-                        onPressed: () =>
-                            running ? controller.stop() : controller.start(),
-                      ),
-                      const SizedBox(width: GainerSpacing.l),
-                      Flexible(
-                        child: _AdjustButton(
-                          text: '+15 s',
-                          semanticLabel: '15 Sekunden mehr',
-                          // Abgelaufen lässt sich die Pause nicht mehr
-                          // verlängern oder kürzen.
-                          onPressed: phase == RestTimerPhase.expired
-                              ? null
-                              : () => controller.adjust(
-                                  restTimerAdjustStepSeconds,
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: GainerSpacing.l),
-                  if (showShortcuts) ...[
-                    Text(
-                      'Schnellwahl',
-                      style: GainerTypography.label.copyWith(
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                    const SizedBox(height: GainerSpacing.xs),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: GainerSpacing.s,
-                      runSpacing: GainerSpacing.s,
-                      children: [
-                        _ShortcutChip(
-                          semanticLabel: 'Shortcut hinzufügen',
-                          onPressed: () =>
-                              addRestTimerShortcut(context, controller),
-                          child: Icon(
-                            CupertinoIcons.plus,
-                            size: 18,
-                            color: colors.accent,
-                          ),
-                        ),
-                        for (final seconds in controller.shortcuts.seconds)
-                          _ShortcutChip(
-                            semanticLabel:
-                                'Timer auf ${formatRestTimerCountdown(seconds)}',
-                            onPressed: () => controller.startShortcut(seconds),
-                            child: Text(
-                              formatRestTimerCountdown(seconds),
-                              style: GainerTypography.timer.copyWith(
-                                color: colors.accent,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
+              child: AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: draft == null
+                    ? _timerView(context)
+                    : _newShortcutView(draft),
               ),
             ),
           );
         },
       ),
+    );
+  }
+
+  /// Dauerwahl für einen neuen Shortcut im selben Sheet. „Zurück“ führt zum
+  /// Timer zurück, ohne ihn zu beenden.
+  Widget _newShortcutView(Duration draft) {
+    return Column(
+      key: const ValueKey('rest-timer-new-shortcut'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Ohne Kapsel im Kopf bleibt der Titel auch bei großer Schrift
+        // ganz lesbar; „Hinzufügen“ steht breit unter der Auswahl.
+        GainerSheetHeader(
+          title: 'Neuer Timer',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.chevron_left,
+            semanticLabel: 'Zurück',
+            onPressed: () => setState(() => _draft = null),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: GainerSpacing.m),
+          child: RestTimerDurationPicker(
+            value: draft,
+            onChanged: (value) => setState(() => _draft = value),
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        GainerPillButton(
+          key: const ValueKey('rest-timer-add-shortcut'),
+          label: 'Hinzufügen',
+          expand: true,
+          onPressed: () => _addShortcut(draft),
+        ),
+      ],
+    );
+  }
+
+  Widget _timerView(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final controller = _controller;
+    final phase = controller.phase;
+    final running = phase == RestTimerPhase.running;
+    // Nur während die Pause läuft, sind die Shortcuts ausgeblendet.
+    final showShortcuts = !running;
+    return Column(
+      key: const ValueKey('rest-timer-view'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GainerSheetHeader(
+          title: 'Pausentimer',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Timer schließen',
+            onPressed: _closeTimer,
+          ),
+          trailing: Builder(
+            builder: (buttonContext) => GainerToolbarButton(
+              icon: CupertinoIcons.ellipsis,
+              semanticLabel: 'Timer-Optionen',
+              onPressed: () => _openMenu(buttonContext),
+            ),
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.xs),
+        _RingCountdown(
+          progress: controller.progress,
+          seconds: controller.remainingSeconds,
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: _AdjustButton(
+                text: '−15 s',
+                semanticLabel: '15 Sekunden weniger',
+                // Abgelaufen lässt sich die Pause nicht mehr
+                // verlängern oder kürzen.
+                onPressed: phase == RestTimerPhase.expired
+                    ? null
+                    : () => controller.adjust(-restTimerAdjustStepSeconds),
+              ),
+            ),
+            const SizedBox(width: GainerSpacing.l),
+            RestTimerToggleButton(
+              running: running,
+              diameter: 80,
+              onPressed: () => running ? controller.stop() : controller.start(),
+            ),
+            const SizedBox(width: GainerSpacing.l),
+            Flexible(
+              child: _AdjustButton(
+                text: '+15 s',
+                semanticLabel: '15 Sekunden mehr',
+                // Abgelaufen lässt sich die Pause nicht mehr
+                // verlängern oder kürzen.
+                onPressed: phase == RestTimerPhase.expired
+                    ? null
+                    : () => controller.adjust(restTimerAdjustStepSeconds),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        if (showShortcuts) ...[
+          Text(
+            'Schnellwahl',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: GainerSpacing.s,
+            runSpacing: GainerSpacing.s,
+            children: [
+              _ShortcutChip(
+                semanticLabel: 'Shortcut hinzufügen',
+                onPressed: () =>
+                    setState(() => _draft = restTimerNewShortcutDefault),
+                child: Icon(
+                  CupertinoIcons.plus,
+                  size: 18,
+                  color: colors.accent,
+                ),
+              ),
+              for (final seconds in controller.shortcuts.seconds)
+                _ShortcutChip(
+                  semanticLabel:
+                      'Timer auf ${formatRestTimerCountdown(seconds)}',
+                  onPressed: () => controller.startShortcut(seconds),
+                  child: Text(
+                    formatRestTimerCountdown(seconds),
+                    style: GainerTypography.timer.copyWith(
+                      color: colors.accent,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

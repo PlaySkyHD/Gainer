@@ -133,7 +133,8 @@ class MuscleLevelLegend extends StatelessWidget {
                       height: 12,
                       decoration: BoxDecoration(
                         color:
-                            muscleLevelColor(level, colors) ?? colors.separator,
+                            muscleLevelColor(level, colors) ??
+                            muscleIdleColor(colors),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),

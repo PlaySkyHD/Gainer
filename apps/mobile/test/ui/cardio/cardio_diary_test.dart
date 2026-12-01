@@ -256,7 +256,7 @@ void main() {
     // Cardio startet über das „+“-Menü des Tagebuchs.
     await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
     await pumpUi(tester);
-    await tester.tap(find.bySemanticsLabel('Cardio starten'));
+    await tester.tap(find.text('Cardio starten'));
     await pumpUi(tester);
 
     expect(find.text('Cardio starten'), findsWidgets);
@@ -289,7 +289,9 @@ void main() {
       // Nur eine laufende Einheit: der Herz-Button öffnet die laufende.
       await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
       await pumpUi(tester);
-      await tester.tap(find.bySemanticsLabel('Cardio starten'));
+      // Pull-down-Eintrag; ein Untertitel („Läuft gerade“) steht mit im
+      // Semantik-Label, daher über den Text.
+      await tester.tap(find.text('Cardio starten'));
       await pumpUi(tester);
       expect(find.byType(CardioLiveScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('cardio-start')), findsNothing);

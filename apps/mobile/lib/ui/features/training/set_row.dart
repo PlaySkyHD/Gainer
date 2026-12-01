@@ -133,7 +133,7 @@ class SetRow extends StatelessWidget {
     required this.onRirChanged,
     required this.onLabelTap,
     required this.onNotesTap,
-    required this.onMenuTap,
+    required this.menuSections,
     this.previous,
     this.recorded = false,
     this.onEditingChanged,
@@ -161,7 +161,11 @@ class SetRow extends StatelessWidget {
   /// der Status nur Anzeige.
   final VoidCallback? onLabelTap;
   final VoidCallback onNotesTap;
-  final VoidCallback onMenuTap;
+
+  /// Einträge des Satzmenüs, das als Pull-down an der Satznummer aufgeht.
+  /// Jede Gruppe ist durch einen Trenner abgesetzt; destruktive Einträge
+  /// stehen in der letzten Gruppe.
+  final List<List<GainerMenuItem>> menuSections;
 
   /// Satz hat alle Pflichtwerte; der Status zeigt dann einen gefüllten Haken.
   final bool recorded;
@@ -182,7 +186,7 @@ class SetRow extends StatelessWidget {
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SetNumber(label: label, colors: colors, onTap: onMenuTap),
+        _SetNumber(label: label, colors: colors, menuSections: menuSections),
         const SizedBox(width: SetGrid.gap),
         if (kind != ExerciseKind.bodyweightOnly) ...[
           Expanded(
@@ -332,45 +336,58 @@ _Parsed<double> _parseRir(String text) {
 const _fieldHeight = 44.0;
 const _fieldRadius = 10.0;
 
-/// Satznummer („1“, „W“, „D“) im Kreis. Ein Tipp öffnet das Satzmenü mit
-/// Satzart, Notiz, Duplizieren, Verschieben und Entfernen.
+/// Satznummer („1“, „W“, „D“) im Kreis. Ein Tipp öffnet das Satzmenü als
+/// Pull-down direkt an der Nummer, mit Satzart, Notiz, Duplizieren,
+/// Verschieben und Entfernen.
 class _SetNumber extends StatelessWidget {
   const _SetNumber({
     required this.label,
     required this.colors,
-    required this.onTap,
+    required this.menuSections,
   });
 
   final String label;
   final GainerColors colors;
-  final VoidCallback onTap;
+  final List<List<GainerMenuItem>> menuSections;
 
   @override
   Widget build(BuildContext context) {
-    return GainerPressable(
-      onTap: onTap,
-      semanticLabel: 'Satzmenü',
-      semanticHint: 'Satz $label',
-      effect: GainerPressEffect.dim,
-      child: SizedBox(
-        width: SetGrid.sideWidth,
-        height: _fieldHeight,
-        child: Center(
-          child: Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.elevatedSurface,
-              shape: BoxShape.circle,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: GainerTypography.label.copyWith(
-                  color: colors.primaryText,
-                  fontWeight: FontWeight.w600,
+    final sections = [
+      for (final section in menuSections)
+        if (section.isNotEmpty) section,
+    ];
+    return CupertinoMenuAnchor(
+      menuChildren: [
+        for (var i = 0; i < sections.length; i++) ...[
+          if (i > 0) const CupertinoMenuDivider(),
+          for (final item in sections[i]) _menuEntry(item),
+        ],
+      ],
+      builder: (context, controller, _) => GainerPressable(
+        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        semanticLabel: 'Satzmenü',
+        semanticHint: 'Satz $label',
+        effect: GainerPressEffect.dim,
+        child: SizedBox(
+          width: SetGrid.sideWidth,
+          height: _fieldHeight,
+          child: Center(
+            child: Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.elevatedSurface,
+                shape: BoxShape.circle,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -379,6 +396,17 @@ class _SetNumber extends StatelessWidget {
       ),
     );
   }
+
+  Widget _menuEntry(GainerMenuItem item) => CupertinoMenuItem(
+    key: item.key,
+    onPressed: item.onPressed,
+    isDestructiveAction: item.destructive,
+    subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+    trailing: item.icon == null
+        ? null
+        : Icon(item.icon, color: item.destructive ? colors.destructive : null),
+    child: Text(item.label),
+  );
 }
 
 /// Status eines Satzes rechts in der Zeile: gefüllter Haken, wenn alle

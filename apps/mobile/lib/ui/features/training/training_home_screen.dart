@@ -20,8 +20,6 @@ import 'workout_screen.dart';
 
 enum TrainingSegment { diary, plans, statistics }
 
-enum _StartChoice { strength, cardio }
-
 /// Trainings-Tab mit Segmenten Tagebuch, Pläne und Statistik.
 class TrainingHomeScreen extends StatefulWidget {
   const TrainingHomeScreen({
@@ -130,39 +128,37 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (workoutId != null && mounted) await _openById(workoutId);
   }
 
-  /// „+“ im Tagebuch: leeres Krafttraining oder Cardio. Trainings aus einem
-  /// Plan starten über die Karte „Heute“ und die Planliste.
-  Future<void> _showStartMenu() async {
-    final choice = await showGainerActionSheet<_StartChoice>(
-      context: context,
-      title: 'Neues Training',
-      groups: [
-        [
-          const GainerSheetAction(
-            label: 'Leeres Training starten',
-            icon: CupertinoIcons.add_circled,
-            value: _StartChoice.strength,
-            hint: 'Krafttraining ohne Plan',
-          ),
-          GainerSheetAction(
-            label: 'Cardio starten',
-            icon: CupertinoIcons.heart,
-            value: _StartChoice.cardio,
-            hint: widget.cardio?.session.isRunning ?? false
-                ? 'Läuft gerade, öffnet die Einheit'
-                : 'Mit Pulsgurt',
-          ),
-        ],
+  /// „+“ in allen Segmenten: Pull-down mit leerem Krafttraining oder
+  /// Cardio. Trainings aus einem Plan starten über die Karte „Heute“ und die
+  /// Planliste. Ohne Cardio startet „+“ direkt ein leeres Training.
+  Widget _addButton() {
+    final cardio = widget.cardio;
+    if (cardio == null) {
+      return GainerToolbarButton(
+        icon: CupertinoIcons.add,
+        semanticLabel: 'Leeres Training starten',
+        onPressed: _startWorkout,
+      );
+    }
+    return GainerMenuButton(
+      buttonKey: const ValueKey('training-add-menu'),
+      icon: CupertinoIcons.add,
+      semanticLabel: 'Training hinzufügen',
+      items: [
+        GainerMenuItem(
+          label: 'Leeres Training starten',
+          icon: CupertinoIcons.add_circled,
+          onPressed: _startWorkout,
+        ),
+        GainerMenuItem(
+          label: 'Cardio starten',
+          icon: CupertinoIcons.heart,
+          // Eine laufende Einheit öffnet sich statt einer zweiten.
+          subtitle: cardio.session.isRunning ? 'Läuft gerade' : null,
+          onPressed: _startCardio,
+        ),
       ],
     );
-    if (!mounted) return;
-    switch (choice) {
-      case _StartChoice.strength:
-        await _startWorkout();
-      case _StartChoice.cardio:
-        await _startCardio();
-      case null:
-    }
   }
 
   @override
@@ -172,7 +168,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       listenable: _viewModel,
       builder: (context, _) => GainerScaffold(
         title: 'Training',
-        leading: isDiary
+        // „Bearbeiten“ nur, wo es etwas zu bearbeiten gibt: Einträge im
+        // Tagebuch.
+        leading: isDiary && _viewModel.items.isNotEmpty
             ? CupertinoButton(
                 key: const ValueKey('training-edit-toggle'),
                 padding: const EdgeInsets.symmetric(
@@ -189,20 +187,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
                 ),
               )
             : null,
-        trailing: [
-          if (isDiary)
-            widget.cardio == null
-                ? GainerToolbarButton(
-                    icon: CupertinoIcons.add,
-                    semanticLabel: 'Leeres Training starten',
-                    onPressed: _startWorkout,
-                  )
-                : GainerToolbarButton(
-                    icon: CupertinoIcons.add,
-                    semanticLabel: 'Training hinzufügen',
-                    onPressed: _showStartMenu,
-                  ),
-        ],
+        trailing: [_addButton()],
         children: [
           GainerSegmentedControl<TrainingSegment>(
             options: const {
@@ -225,7 +210,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
           switch (_segment) {
             TrainingSegment.diary => TrainingDiarySection(
               viewModel: _viewModel,
-              editing: _editing,
+              // Ohne Einträge gibt es nichts zu bearbeiten; ein neuer Eintrag
+              // erscheint dann nicht im Bearbeitungsmodus.
+              editing: _editing && _viewModel.items.isNotEmpty,
               onOpen: _open,
               onStart: _startWorkout,
               onOpenCardio: _openCardio,
