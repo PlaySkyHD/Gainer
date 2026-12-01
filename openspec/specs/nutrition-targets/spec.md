@@ -1083,6 +1083,22 @@ Backend und App MUST `kcal-calc-v1` optional mit einem beobachteten Wert identis
 - **WHEN** der Nutzer den Rechner öffnet
 - **THEN** rechnet er mit der reinen Formel, ohne Fehlermeldung
 
+### Requirement: Formel-Makros neben der Mischung
+
+Mit beobachtetem Wert MUST nur die effektive Rechnung `macrosExceedEnergy` auslösen (Fixture `energy-calculator.json`). Lässt die reine Formel nach Eiweiß und Fett keine Kohlenhydrate übrig, MUST `formulaResults` dort 0 g nennen; Gesamtumsatz, Kalorienziele, Eiweiß und Fett der Formel bleiben unverändert.
+
+#### Scenario: Formel ohne Kohlenhydrate
+
+- **GIVEN** eine Formel mit Ruhetag-Ziel 1.838 kcal, 286 g Eiweiß und 104 g Fett
+- **WHEN** mit beobachteten 3.600 kcal und Gewicht 0,7 gerechnet wird
+- **THEN** nennen `results` 2.355 und 3.062 kcal mit 68 und 245 g Kohlenhydraten, `formulaResults` 1.838 und 2.545 kcal mit 0 und 116 g, ohne Fehler
+
+#### Scenario: Gemischter Wert ohne Kohlenhydrate
+
+- **GIVEN** dieselbe Person
+- **WHEN** mit beobachteten 2.000 kcal und Gewicht 0,7 gerechnet wird (Ruhetag 1.459 kcal)
+- **THEN** scheitert die Rechnung mit `macrosExceedEnergy`
+
 ### Requirement: Beobachteten Gesamtumsatz anzeigen
 
 Die App MUST die Schätzung nur online laden, je Tag im Speicher halten und bei Fehlern still ausblenden. Die Ergebnis-Karte des Rechners MUST „Beobachtet“ mit Wert und „28 Tage, 26 vollständig, 24 Wiegungen“ zeigen, ohne Wert den Grund (z. B. „Noch zu wenige vollständige Tage (11 von 14)“); mit Mischung „Gesamtumsatz“ (gemischt) und darunter „Formel“. Am Körperziel SHALL „Verbrauch (beobachtet)“ auf 10 kcal gerundet stehen. Textgröße 2 MUST ohne Überlauf bleiben.
