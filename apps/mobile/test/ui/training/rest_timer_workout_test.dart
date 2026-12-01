@@ -26,6 +26,15 @@ WorkoutBlock _emptyBench() => WorkoutBlock(
   sets: [LoggedSet(setId: 'bench-set-0')],
 );
 
+/// Hängt einen leeren Satz an: Eine erledigte Übung wäre im laufenden
+/// Training zugeklappt und hätte keine Felder.
+WorkoutBlock _withOpenSet(WorkoutBlock block) => block.copyWith(
+  sets: [
+    ...block.sets,
+    LoggedSet(setId: '${block.workoutExerciseId}-open'),
+  ],
+);
+
 /// Alle Zahlenfelder der Seite in Lesereihenfolge (Kg, Wdh.).
 Finder _field(int index) => find.byType(CupertinoTextField).at(index);
 
@@ -114,7 +123,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     expect(active.restTimer!.phase, RestTimerPhase.ready);
@@ -133,7 +142,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -171,7 +180,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     final timer = await startTimer(90);
@@ -202,7 +211,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -246,7 +255,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -275,7 +284,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await tester.tap(_field(0));
@@ -292,7 +301,7 @@ void main() {
     'Weiter: das neu fokussierte Satzfeld liegt oberhalb der Leisten',
     (tester) async {
       final id = await seedActive(
-        blocks: [strengthBlock('Bankdrücken', 8, id: 'bench')],
+        blocks: [_withOpenSet(strengthBlock('Bankdrücken', 8, id: 'bench'))],
       );
       await pumpWorkout(tester, id);
       await startTimer(180);

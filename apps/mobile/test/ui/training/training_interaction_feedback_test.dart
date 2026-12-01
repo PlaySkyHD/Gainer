@@ -142,6 +142,8 @@ void main() {
         ),
       );
       await settle(tester);
+      // Diese Tests arbeiten mit den Satzzeilen auch erledigter Übungen.
+      await expandCompletedBlocks(tester);
     }
 
     Iterable<String> announced(WidgetTester tester) =>
