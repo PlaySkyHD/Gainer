@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/muscle_volume.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
@@ -9,6 +10,7 @@ import 'package:gainer_mobile/domain/models/training/training_analysis.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/resting_history_card.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_format.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_heart_rate_chart.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_progress_charts.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_day_kind.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
@@ -321,5 +323,68 @@ void main() {
         );
       }
     });
+  });
+
+  group('Pulsdiagramm', () {
+    for (final MapEntry(key: name, value: (brightness, highContrast))
+        in pagePalettes.entries) {
+      testWidgets('Zielbereich hat eine sichtbare Kante ($name)', (
+        tester,
+      ) async {
+        const zone = CardioTargetZone(lowBpm: 120, highBpm: 140);
+        final bpm = List.filled(120, 100);
+        late GainerColors colors;
+        await tester.pumpWidget(
+          inPalette(
+            Builder(
+              builder: (context) {
+                colors = GainerDesign.colorsOf(context);
+                return RepaintBoundary(
+                  child: ColoredBox(
+                    color: colors.surface,
+                    child: SizedBox(
+                      width: 320,
+                      child: CardioHeartRateChart(
+                        heartRateBpm: bpm,
+                        sampleIntervalSeconds: 5,
+                        zone: zone,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            brightness: brightness,
+            highContrast: highContrast,
+          ),
+        );
+        final chart = find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is CardioChartPainter,
+        );
+        final size = tester.getSize(chart);
+        final range = cardioChartRange(bpm, zone);
+        const top = 6.0;
+        final plotHeight = size.height - 2 * top;
+        final y =
+            size.height -
+            top -
+            plotHeight * (zone.highBpm - range.low) / (range.high - range.low);
+        final pixel = await pixelsOf(tester, chart);
+        final x =
+            CardioChartPainter.axisWidth +
+            (size.width - CardioChartPainter.axisWidth) / 2;
+        expect(
+          maxContrastNear(
+            pixel,
+            center: Offset(x, y),
+            against: colors.surface,
+            dx: 6,
+            dy: 2,
+          ),
+          greaterThanOrEqualTo(3),
+        );
+      });
+    }
   });
 }

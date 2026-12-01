@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
@@ -107,4 +111,70 @@ void expectReadableOnTint(
       reason: '$reason auf $name',
     );
   }
+}
+
+/// Bild eines Bereichs in Gerätepixeln; [at] liest in logischen Punkten.
+class Pixels {
+  Pixels._(this._bytes, this._width, this._origin, this.ratio);
+
+  final ByteData _bytes;
+  final int _width;
+  final Offset _origin;
+
+  /// Gerätepixel je Punkt, wie auf dem iPhone 3.
+  final double ratio;
+
+  Color at(double x, double y) {
+    final px = ((_origin.dx + x) * ratio).floor();
+    final py = ((_origin.dy + y) * ratio).floor();
+    final i = (py * _width + px) * 4;
+    return Color.fromARGB(
+      _bytes.getUint8(i + 3),
+      _bytes.getUint8(i),
+      _bytes.getUint8(i + 1),
+      _bytes.getUint8(i + 2),
+    );
+  }
+}
+
+/// Pixel von [finder] (logische Punkte ab dessen oberer linker Ecke) aus dem
+/// Bild der nächsten RepaintBoundary darüber, mit Geräte-Auflösung gemalt.
+Future<Pixels> pixelsOf(
+  WidgetTester tester,
+  Finder finder, {
+  double ratio = 3,
+}) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.ancestor(of: finder, matching: find.byType(RepaintBoundary)).first,
+  );
+  final origin =
+      tester.getTopLeft(finder) - boundary.localToGlobal(Offset.zero);
+  final (bytes, width) = (await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: ratio);
+    final data = await image.toByteData();
+    final width = image.width;
+    image.dispose();
+    return (data!, width);
+  }))!;
+  return Pixels._(bytes, width, origin, ratio);
+}
+
+/// Höchster Kontrast gegen [against] im Fenster ±[dx]/±[dy] um [center]
+/// (Gerätepixel für Gerätepixel): Ist eine Linie dort zu sehen, erreicht
+/// mindestens ein Pixel die Schwelle.
+double maxContrastNear(
+  Pixels pixels, {
+  required Offset center,
+  required Color against,
+  double dx = 0,
+  double dy = 4,
+}) {
+  final step = 1 / pixels.ratio;
+  var best = 1.0;
+  for (var y = center.dy - dy; y <= center.dy + dy; y += step) {
+    for (var x = center.dx - dx; x <= center.dx + dx; x += step) {
+      best = math.max(best, contrastRatio(pixels.at(x, y), against));
+    }
+  }
+  return best;
 }
