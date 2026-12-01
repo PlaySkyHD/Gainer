@@ -365,6 +365,9 @@ class _BodyScreenState extends State<BodyScreen> {
         todayWeightKg: today?.weightKg,
         todayBodyFatPercent: today?.bodyFatPercent,
         todayLeanBodyMassKg: today?.leanBodyMassKg,
+        // Wie das Gewicht von heute: das lokal gesicherte Ziel gilt sofort,
+        // auch bevor das Dashboard es kennt.
+        goalWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
         weightUnit: unit,
       );
     }

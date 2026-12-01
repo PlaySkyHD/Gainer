@@ -602,6 +602,48 @@ void main() {
     );
   });
 
+  testWidgets('der Verlauf zeigt das lokal gesicherte Ziel als Linie', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    // Das Dashboard kennt das Ziel noch nicht (vor dem nächsten Sync).
+    await repository.activateGoal(
+      kind: BodyGoalKind.cut,
+      startWeightKg: 84,
+      targetWeightKg: 81,
+      startDate: '2026-09-01',
+      targetDate: null,
+    );
+    final api = _DashboardApi(() async => _dashboard());
+    addTearDown(api.close);
+    final overview = ProgressViewModel(InsightsRepository(api));
+    addTearDown(overview.dispose);
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(
+          viewModel: model,
+          overview: overview,
+          clock: () => _fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-weight-chart-area')),
+        matching: find.text('Ziel 81 kg'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the required-weight hint disappears once the weight changes', (
     tester,
   ) async {
