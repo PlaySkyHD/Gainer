@@ -1,0 +1,334 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
+
+import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/health/daily_activity.dart';
+import '../../../domain/models/nutrition/nutrition.dart' show isValidLocalDate;
+import '../../../domain/models/training/training_schedule.dart' show LocalDay;
+import '../../services/local/local_database.dart';
+import '../../services/platform/health_activity_platform.dart';
+import '../cardio/cardio_repository.dart';
+import '../sync/local_sync_store.dart';
+import 'daily_activity_repository.dart';
+import 'health_workout_import.dart';
+
+/// Merkt, ob die Import-Berechtigung auf diesem Gerät schon angefragt wurde.
+abstract interface class HealthImportAuthorizationFlag {
+  Future<bool> wasRequested();
+  Future<void> markRequested();
+}
+
+/// Merker in den Installations-Metadaten: einmal je Installation, nicht je
+/// Konto, weil HealthKit-Rechte zur App gehören.
+class InstallationHealthImportAuthorizationFlag
+    implements HealthImportAuthorizationFlag {
+  InstallationHealthImportAuthorizationFlag(this.database);
+
+  static const key = 'health-activity-import-authorization-requested';
+
+  final LocalDatabase database;
+
+  @override
+  Future<bool> wasRequested() async {
+    final row = await (database.select(
+      database.installationMetadata,
+    )..where((table) => table.key.equals(key))).getSingleOrNull();
+    return row?.value == 'true';
+  }
+
+  @override
+  Future<void> markRequested() => database
+      .into(database.installationMetadata)
+      .insertOnConflictUpdate(
+        InstallationMetadataCompanion.insert(key: key, value: 'true'),
+      );
+}
+
+/// Ergebnis eines Importlaufs (für Tests und Diagnose; keine Anzeige).
+class HealthActivityImportResult {
+  const HealthActivityImportResult({
+    this.daysSaved = 0,
+    this.imported = 0,
+    this.skippedByType = 0,
+    this.skippedOwn = 0,
+    this.skippedKnown = 0,
+    this.skippedOverlap = 0,
+    this.skippedInvalid = 0,
+    this.workoutsRead = false,
+  });
+
+  /// Tage, deren Aktivität neu gespeichert wurde.
+  final int daysSaved;
+
+  /// Neu angelegte Cardio-Einheiten.
+  final int imported;
+
+  /// Sportart, die Gainer nicht importiert (Rad draußen, Kraft …).
+  final int skippedByType;
+
+  /// Von Gainer selbst nach Apple Health geschrieben.
+  final int skippedOwn;
+
+  /// Schon importiert oder vom Nutzer gelöscht.
+  final int skippedKnown;
+
+  /// Überlappt eine vorhandene Einheit oder ein bevorzugtes Workout im Lauf.
+  final int skippedOverlap;
+
+  /// Würde von App oder Server abgelehnt (z. B. länger als 24 h).
+  final int skippedInvalid;
+
+  /// Die Workouts wurden gelesen und der Anker gespeichert.
+  final bool workoutsRead;
+}
+
+/// Importiert Tagesaktivität und Cardio-Workouts aus Apple Health in das
+/// aktive Konto, automatisch beim Öffnen des Kontos und bei jeder Rückkehr in
+/// die App.
+///
+/// Ein Lauf auf einmal; ein weiterer Auslöser schließt sich dem laufenden an.
+/// Gelesen wird nach Zeitraum und Anker, deshalb kommen auch Proben an, die
+/// geschrieben wurden, während die App zu war. Die Berechtigung wird höchstens
+/// einmal je Installation angefragt. Aktive Energie wird nur gespeichert und
+/// synchronisiert, nie in einem Rechner oder Ziel verwendet.
+class HealthActivityImporter {
+  HealthActivityImporter({
+    required this.platform,
+    required this.store,
+    required this.dailyActivity,
+    required this.cardio,
+    required this.authorizationFlag,
+    DateTime Function()? clock,
+    bool Function()? isActive,
+  }) : _clock = clock ?? DateTime.now,
+       _isActive = isActive ?? _always;
+
+  /// Lokale Tage (bis einschließlich heute) und Tage für Workouts beim ersten
+  /// Lauf.
+  static const lookbackDays = 35;
+
+  /// Anker der Workout-Abfrage (Base64), je Konto.
+  static const anchorKey = 'health-import:workout-anchor';
+
+  /// Merker je importiertem Workout. Er hält auch nach einer bestätigten
+  /// Löschung, damit eine gelöschte Einheit nicht zurückkommt.
+  static String importedKey(String uuid) =>
+      'health-import:workout:${uuid.toLowerCase()}';
+
+  final HealthActivityPlatform platform;
+  final LocalSyncStore store;
+  final DailyActivityRepository dailyActivity;
+  final CardioRepository cardio;
+  final HealthImportAuthorizationFlag authorizationFlag;
+  final DateTime Function() _clock;
+  final bool Function() _isActive;
+
+  Future<HealthActivityImportResult>? _running;
+  AppLifecycleListener? _lifecycle;
+  bool _activated = false;
+  bool _disposed = false;
+
+  static bool _always() => true;
+
+  bool get _canRun => !_disposed && _isActive();
+
+  /// Startet den ersten Lauf und danach einen bei jeder Rückkehr in die App.
+  void activate() {
+    if (_disposed || _activated) return;
+    _activated = true;
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(run()));
+    unawaited(run());
+  }
+
+  /// Ein Importlauf. Läuft schon einer, liefert dies dessen Ergebnis. Wirft
+  /// nie: Fehler (keine Berechtigung, Gerät gesperrt, Geräteübergabe) beenden
+  /// den Lauf, der nächste Auslöser versucht es erneut.
+  Future<HealthActivityImportResult> run() {
+    final running = _running;
+    if (running != null) return running;
+    final next = _run();
+    _running = next;
+    return next.whenComplete(() {
+      if (identical(_running, next)) _running = null;
+    });
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    await _running;
+  }
+
+  Future<HealthActivityImportResult> _run() async {
+    final counts = _Counts();
+    if (!_canRun) return counts.result();
+    try {
+      if (!await authorizationFlag.wasRequested()) {
+        final available = await platform.requestAuthorization();
+        await authorizationFlag.markRequested();
+        if (!available) return counts.result();
+      }
+    } on Object {
+      // Ohne beantworteten Dialog nichts lesen; der nächste Lauf fragt erneut.
+      return counts.result();
+    }
+    try {
+      await _importDays(counts);
+    } on Object {
+      // Tage und Workouts sind unabhängig; Workouts versuchen es trotzdem.
+    }
+    try {
+      await _importWorkouts(counts);
+    } on Object {
+      // Der Anker bleibt; der nächste Lauf liest dieselben Workouts erneut.
+    }
+    return counts.result();
+  }
+
+  Future<void> _importDays(_Counts counts) async {
+    if (!_canRun) return;
+    final now = _clock();
+    final today = LocalDay.of(now.toLocal());
+    final first = today.addDays(-(lookbackDays - 1));
+    final samples = await platform.readDailyActivity(
+      fromUtc: first.toDateTime().toUtc(),
+      toUtc: now.toUtc(),
+    );
+    for (final sample in samples) {
+      if (!_canRun) return;
+      if (!isValidLocalDate(sample.localDate)) continue;
+      final day = DailyActivityDay(
+        localDate: sample.localDate,
+        steps: DailyActivityLimits.steps(sample.steps),
+        activeEnergyKcal: DailyActivityLimits.activeEnergyKcal(
+          sample.activeEnergyKcal,
+        ),
+      );
+      if (await dailyActivity.save(day)) counts.daysSaved++;
+    }
+  }
+
+  Future<void> _importWorkouts(_Counts counts) async {
+    if (!_canRun) return;
+    final now = _clock();
+    final batch = await platform.readWorkouts(
+      anchor: await _readAnchor(),
+      sinceUtc: now.toUtc().subtract(const Duration(days: lookbackDays)),
+    );
+    final candidates = <({HealthWorkout workout, CardioSession session})>[];
+    for (final workout in batch.workouts) {
+      if (HealthWorkoutImport.isFromGainer(workout)) {
+        counts.skippedOwn++;
+        continue;
+      }
+      final type = HealthWorkoutImport.activityTypeOf(workout);
+      if (type == null) {
+        counts.skippedByType++;
+        continue;
+      }
+      if (await _isKnown(workout.uuid)) {
+        counts.skippedKnown++;
+        continue;
+      }
+      final session = HealthWorkoutImport.sessionFrom(workout, type, now: now);
+      if (session == null) {
+        counts.skippedInvalid++;
+        continue;
+      }
+      candidates.add((workout: workout, session: session));
+    }
+
+    // Vorhandene Einheiten und eine laufende Aufzeichnung gehen vor.
+    final taken = <(DateTime, DateTime)>[
+      for (final session in await cardio.readSessions())
+        (session.startedAtUtc, session.endedAtUtc),
+      if (await cardio.readDraft() case final draft?)
+        (draft.startedAtUtc, now.toUtc()),
+    ];
+    candidates.sort(
+      (a, b) => HealthWorkoutImport.preferenceOrder(a.workout, b.workout),
+    );
+    final accepted = <CardioSession>[];
+    for (final candidate in candidates) {
+      final session = candidate.session;
+      final overlaps = taken.any(
+        (interval) => HealthWorkoutImport.isSameActivity(
+          interval.$1,
+          interval.$2,
+          session.startedAtUtc,
+          session.endedAtUtc,
+        ),
+      );
+      if (overlaps) {
+        counts.skippedOverlap++;
+        continue;
+      }
+      taken.add((session.startedAtUtc, session.endedAtUtc));
+      accepted.add(session);
+    }
+
+    accepted.sort((a, b) => a.startedAtUtc.compareTo(b.startedAtUtc));
+    for (final session in accepted) {
+      if (!_canRun) return;
+      try {
+        await cardio.saveFinished(session);
+        counts.imported++;
+      } on CardioSessionExistsException {
+        counts.skippedKnown++;
+      }
+      await store.writeSyncMetadata(importedKey(session.sessionId), true);
+    }
+    // Erst nach dem gespeicherten Stapel: Ein Abbruch liest ihn erneut.
+    if (!_canRun) return;
+    final anchor = batch.anchor;
+    if (anchor != null) {
+      await store.writeSyncMetadata(anchorKey, base64Encode(anchor));
+    }
+    counts.workoutsRead = true;
+  }
+
+  Future<Uint8List?> _readAnchor() async {
+    final raw = await store.readSyncMetadata(anchorKey);
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Schon lokal vorhanden (auch gelöscht), vom Server als gelöscht gemeldet
+  /// oder früher importiert.
+  Future<bool> _isKnown(String uuid) async {
+    final id = uuid.toLowerCase();
+    return await cardio.hasSession(id) ||
+        await store.hasTombstone('CardioSession', id) ||
+        await store.readSyncMetadata(importedKey(id)) == true;
+  }
+}
+
+class _Counts {
+  int daysSaved = 0;
+  int imported = 0;
+  int skippedByType = 0;
+  int skippedOwn = 0;
+  int skippedKnown = 0;
+  int skippedOverlap = 0;
+  int skippedInvalid = 0;
+  bool workoutsRead = false;
+
+  HealthActivityImportResult result() => HealthActivityImportResult(
+    daysSaved: daysSaved,
+    imported: imported,
+    skippedByType: skippedByType,
+    skippedOwn: skippedOwn,
+    skippedKnown: skippedKnown,
+    skippedOverlap: skippedOverlap,
+    skippedInvalid: skippedInvalid,
+    workoutsRead: workoutsRead,
+  );
+}

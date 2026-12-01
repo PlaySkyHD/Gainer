@@ -7,8 +7,11 @@
 /// Trainingspläne, den Rhythmus, Trainings und eigene Übungen zusammen; erst
 /// dann schreibt der Server diese Typen. Version 8 kennt das Nutzerprofil
 /// (`UserProfile`, persönliche Daten). Version 9 kennt alle Cardio-Sportarten
-/// (Laufen, Rudern …); Cardio-Einheiten verlangen sie. Ältere Versionen beantwortet der
-/// Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
+/// (Laufen, Rudern …); Cardio-Einheiten verlangen sie. Version 10 kennt die
+/// Tagesaktivität aus Apple Health (`DailyActivityDay`) und die Herkunft
+/// importierter Cardio-Einheiten (`source`, `sourceName`). Ältere Versionen
+/// beantwortet der Server mit `upgrade_required`, soweit sie eine Ressource
+/// nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 9;
+const nativeSyncProtocolVersion = 10;

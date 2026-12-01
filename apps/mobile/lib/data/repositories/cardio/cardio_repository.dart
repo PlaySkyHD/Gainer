@@ -138,7 +138,7 @@ class CardioRepository {
   /// hat höchstens `ceil(Dauer / Intervall) + 1` Werte, Ende liegt nach Start
   /// und höchstens 24 h danach, ungültige Zonen und Ergometerwerte entfallen
   /// (Ø-Leistung auch bei Sportarten ohne Leistung),
-  /// Gurtname, Vorlagenname und Notiz werden gekürzt; ungültige Phasenlisten
+  /// Gurtname, Vorlagenname, Quellname und Notiz werden gekürzt; ungültige Phasenlisten
   /// (mehr als 30, überlappend, Dauer, Zone, über 4 h) entfallen ganz.
   static CardioSession sanitize(CardioSession session, {DateTime? now}) {
     final stamp = now ?? session.updatedAtUtc;
@@ -187,6 +187,11 @@ class CardioRepository {
       recoveryEndBpm: _validRecovery(session) ? session.recoveryEndBpm : null,
       templateName: _trimmedOrNull(session.templateName, 100),
       phases: CardioPhase.isValidList(phases) ? phases : const [],
+      source: _trimmedOrNull(session.source, 50),
+      sourceName: _trimmedOrNull(
+        session.sourceName,
+        CardioSessionSource.maxNameLength,
+      ),
       createdAtUtc: stamp,
       updatedAtUtc: stamp,
     );

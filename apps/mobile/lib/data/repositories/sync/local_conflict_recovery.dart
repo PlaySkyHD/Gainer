@@ -641,6 +641,9 @@ const nutritionDayTemplateType = 'nutrition-day-template';
 /// Lokaler Typ der Wassermenge eines Tages (Server: `WaterIntakeDay`).
 const waterIntakeAggregateType = 'water-intake-day';
 
+/// Lokaler Typ der Tagesaktivität aus Apple Health (Server: `DailyActivityDay`).
+const dailyActivityAggregateType = 'daily-activity-day';
+
 /// Lokaler Typ des Nutzerprofils (Server: `UserProfile`). Es ist nicht
 /// erzwingbar: Der Mutationsbody trägt die ausdrücklich geänderten Felder und
 /// den Übernahmemodus, die Arbeitskopie nicht.
@@ -659,6 +662,7 @@ const forceableAggregateTypes = {
   nutritionDayTemplateType,
   _cardioSessionType,
   waterIntakeAggregateType,
+  dailyActivityAggregateType,
 };
 
 class ConflictResourceInfo {
@@ -725,6 +729,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   nutritionDayTemplateType ||
   _cardioSessionType ||
   waterIntakeAggregateType ||
+  dailyActivityAggregateType ||
   userProfileAggregateType => true,
   _ => false,
 };
@@ -746,7 +751,10 @@ String? _resourceTitle(String aggregateType, Object? workingCopy) {
                 '${started.month.toString().padLeft(2, '0')}.${started.year}';
       final parts = [?title, ?date];
       return parts.isEmpty ? null : parts.join(' · ');
-    case _dailyCheckInType || _nutritionDayType || waterIntakeAggregateType:
+    case _dailyCheckInType ||
+        _nutritionDayType ||
+        waterIntakeAggregateType ||
+        dailyActivityAggregateType:
       return text('localDate');
     case _cardioSessionType:
       final started = DateTime.tryParse(text('startedAtUtc') ?? '')?.toLocal();
@@ -782,6 +790,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   nutritionDayTemplateType => 'NutritionDayTemplate',
   _cardioSessionType => 'CardioSession',
   waterIntakeAggregateType => 'WaterIntakeDay',
+  dailyActivityAggregateType => 'DailyActivityDay',
   userProfileAggregateType => 'UserProfile',
   _ => throw ArgumentError.value(aggregateType, 'aggregateType'),
 };
