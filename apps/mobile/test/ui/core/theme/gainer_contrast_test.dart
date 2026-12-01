@@ -13,10 +13,14 @@ double contrast(Color a, Color b) {
 
 void main() {
   for (final entry in {
-    Brightness.light: GainerColors.light,
-    Brightness.dark: GainerColors.dark,
+    'light': GainerColors.light,
+    'dark': GainerColors.dark,
+    'darkElevated': GainerColors.darkElevated,
   }.entries) {
-    group('${entry.key.name} mode', () {
+    final brightness = entry.key == 'light'
+        ? Brightness.light
+        : Brightness.dark;
+    group('${entry.key} mode', () {
       final c = entry.value;
       final surfaces = {
         'background': c.background,
@@ -50,7 +54,7 @@ void main() {
       });
 
       test('destructive on surface meets the mode threshold', () {
-        final threshold = entry.key == Brightness.light ? 4.5 : 3.0;
+        final threshold = brightness == Brightness.light ? 4.5 : 3.0;
         expect(
           contrast(c.destructive, c.surface),
           greaterThanOrEqualTo(threshold),

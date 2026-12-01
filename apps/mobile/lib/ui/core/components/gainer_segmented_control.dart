@@ -21,11 +21,8 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    // Wie iOS: Die Auswahl liegt heller auf der Spur, dunkel als graue
-    // Kapsel, hell als weiße.
-    final dark = colors.primaryText.computeLuminance() > 0.5;
-    final track = dark ? colors.elevatedSurface : const Color(0xFFE3E3E8);
-    final thumb = dark ? const Color(0xFF636366) : const Color(0xFFFFFFFF);
+    final track = colors.segmentTrack;
+    final thumb = colors.segmentThumb;
     return SizedBox(
       width: double.infinity,
       child: CupertinoSlidingSegmentedControl<T>(

@@ -19,6 +19,8 @@ final class GainerColors {
     required this.carbohydrate,
     required this.protein,
     required this.fat,
+    required this.segmentTrack,
+    required this.segmentThumb,
   });
 
   final Color background;
@@ -42,6 +44,11 @@ final class GainerColors {
   final Color protein;
   final Color fat;
 
+  /// Spur und Auswahl der Segment-Steuerung: die Auswahl liegt heller auf
+  /// der Spur, dunkel als graue Kapsel, hell als weiße.
+  final Color segmentTrack;
+  final Color segmentThumb;
+
   static const dark = GainerColors(
     background: Color(0xFF000000),
     surface: Color(0xFF1C1C1E),
@@ -58,6 +65,8 @@ final class GainerColors {
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
+    segmentTrack: Color(0xFF2C2C2E),
+    segmentThumb: Color(0xFF636366),
   );
 
   /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
@@ -78,6 +87,8 @@ final class GainerColors {
     carbohydrate: Color(0xFF3DBE5A),
     protein: Color(0xFF4C9BFF),
     fat: Color(0xFFFF6FA3),
+    segmentTrack: Color(0xFF3A3A3C),
+    segmentThumb: Color(0xFF636366),
   );
 
   static const light = GainerColors(
@@ -96,6 +107,8 @@ final class GainerColors {
     carbohydrate: Color(0xFF1E8E3E),
     protein: Color(0xFF2A78D6),
     fat: Color(0xFFD23F7A),
+    segmentTrack: Color(0xFFE3E3E8),
+    segmentThumb: Color(0xFFFFFFFF),
   );
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.

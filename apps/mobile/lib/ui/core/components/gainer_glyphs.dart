@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
+import '../theme.dart';
+
 /// Gezeichnete Symbole, die den Cupertino-Icons fehlen (Besteck, Hantel).
 /// Strichstärke und Größe entsprechen den Cupertino-Icons in der Tableiste.
 enum GainerGlyph { forkKnife, dumbbell }
@@ -16,7 +18,9 @@ class GainerGlyphIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paintColor =
-        color ?? IconTheme.of(context).color ?? const Color(0xFF000000);
+        color ??
+        IconTheme.of(context).color ??
+        GainerDesign.colorsOf(context).primaryText;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,

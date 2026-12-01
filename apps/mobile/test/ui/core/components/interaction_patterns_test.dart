@@ -143,48 +143,113 @@ void main() {
   });
 
   group('GainerDateRow', () {
-    testWidgets('zeigt den Wert und übernimmt die Auswahl mit Fertig', (
+    testWidgets('klappt den Kalender auf und übernimmt einen Tag', (
       tester,
     ) async {
       final picked = <DateTime>[];
-      final value = DateTime(2026, 10, 12);
+      final value = DateTime(2026, 10, 12, 8, 30);
       await tester.pumpWidget(
         componentHarness(
-          child: GainerDateRow(
-            title: 'Von',
-            value: value,
-            format: (date) => '${date.day}.${date.month}.${date.year}',
-            onChanged: picked.add,
+          child: SingleChildScrollView(
+            child: GainerDateRow(
+              title: 'Von',
+              value: value,
+              format: (date) => '${date.day}.${date.month}.${date.year}',
+              onChanged: picked.add,
+              shortcuts: const [],
+            ),
           ),
         ),
       );
       expect(find.text('12.10.2026'), findsOneWidget);
+      expect(find.byType(GainerCalendar), findsNothing);
 
       await tester.tap(find.text('Von'));
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoDatePicker), findsOneWidget);
-      await tester.tap(find.text('Fertig'));
+      // Kein zweites Sheet: der Kalender steht direkt unter der Zeile.
+      expect(find.byType(GainerCalendar), findsOneWidget);
+      expect(find.text('Oktober 2026'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('gainer-calendar-day-2026-10-14')),
+      );
       await tester.pumpAndSettle();
-      expect(picked, [value]);
+      // Die Uhrzeit des Werts bleibt erhalten, der Kalender klappt zu.
+      expect(picked, [DateTime(2026, 10, 14, 8, 30)]);
+      expect(find.byType(GainerCalendar), findsNothing);
     });
 
-    testWidgets('Abbruch ändert nichts', (tester) async {
+    testWidgets('erneutes Antippen schließt ohne Änderung', (tester) async {
       final picked = <DateTime>[];
       await tester.pumpWidget(
         componentHarness(
-          child: GainerDateRow(
-            title: 'Bis',
-            value: DateTime(2026, 10, 18),
-            format: (date) => '${date.day}.${date.month}.',
-            onChanged: picked.add,
+          child: SingleChildScrollView(
+            child: GainerDateRow(
+              title: 'Bis',
+              value: DateTime(2026, 10, 18),
+              format: (date) => '${date.day}.${date.month}.',
+              onChanged: picked.add,
+            ),
           ),
         ),
       );
       await tester.tap(find.text('Bis'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Schließen'));
+      expect(find.byType(GainerCalendar), findsOneWidget);
+      await tester.tap(find.text('Bis'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GainerCalendar), findsNothing);
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('Tage außerhalb von Minimum und Maximum sind gesperrt', (
+      tester,
+    ) async {
+      final picked = <DateTime>[];
+      await tester.pumpWidget(
+        componentHarness(
+          child: SingleChildScrollView(
+            child: GainerDateRow(
+              title: 'Datum',
+              value: DateTime(2026, 10, 12),
+              maximum: DateTime(2026, 10, 12),
+              format: (date) => '${date.day}.',
+              onChanged: picked.add,
+              shortcuts: const [],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Datum'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('gainer-calendar-day-2026-10-20')),
+      );
       await tester.pumpAndSettle();
       expect(picked, isEmpty);
+      expect(find.bySemanticsLabel('Nächster Monat'), findsOneWidget);
+    });
+
+    testWidgets('Uhrzeit: Stunde und Minute aus dem Raster', (tester) async {
+      final picked = <DateTime>[];
+      await tester.pumpWidget(
+        componentHarness(
+          child: SingleChildScrollView(
+            child: GainerDateRow(
+              title: 'Zu Bett',
+              value: DateTime(2026, 10, 12, 23),
+              mode: GainerDateMode.time,
+              format: (date) => '${date.hour}:${date.minute}',
+              onChanged: picked.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Zu Bett'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('gainer-time-hour-22')));
+      await tester.pumpAndSettle();
+      expect(picked.last, DateTime(2026, 10, 12, 22));
     });
   });
 
