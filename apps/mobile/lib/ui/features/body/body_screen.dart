@@ -101,6 +101,9 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Läuft gerade ein Check-in-Editor? Dann wartet eine neue Anfrage.
   bool _editorOpen = false;
 
+  /// Gewichtseingabe beim letzten Sichern; der Feldfehler gilt nur für sie.
+  String? _weightAtSave;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -147,9 +150,11 @@ class _BodyScreenState extends State<BodyScreen> {
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
     value: widget.viewModel,
     child: Consumer<BodyViewModel>(
-      builder: (context, model, _) => ValueListenableBuilder(
-        valueListenable: model.weightUnit,
-        builder: (context, _, _) => _screen(model),
+      // Auch das Dashboard baut neu auf: Kommt es nach dem ersten Bild, ersetzt
+      // seine Gewichtskarte die Karte aus den Check-ins.
+      builder: (context, model, _) => ListenableBuilder(
+        listenable: Listenable.merge([model.weightUnit, ?widget.overview]),
+        builder: (context, _) => _screen(model),
       ),
     ),
   );
@@ -551,6 +556,7 @@ class _BodyScreenState extends State<BodyScreen> {
         ? ''
         : _editableWeight(weightForDisplay(existing.weightKg, _unit));
     _healthWeightText = null;
+    _weightAtSave = null;
     _composition.reset(existing, (kg) => weightForDisplay(kg, _unit));
     _bedMinutes = null;
     _wakeMinutes = null;
@@ -747,9 +753,11 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
-  /// Ein leeres Gewicht erklärt der Hinweis erst nach dem Sichern.
+  /// Feldfehler am Gewicht, solange die Eingabe der beim Sichern gleicht;
+  /// ein leeres Gewicht heißt „erforderlich“. Nach dem Ändern verschwindet
+  /// der Hinweis, statt auf eine veraltete Meldung zu wechseln.
   String? _weightError(String? error) {
-    if (error == null) return null;
+    if (error == null || _checkInWeight.text != _weightAtSave) return null;
     return _checkInWeight.text.trim().isEmpty
         ? 'Gewicht ist erforderlich.'
         : error;
@@ -1040,6 +1048,7 @@ class _BodyScreenState extends State<BodyScreen> {
       _bedMinutes != null && _wakeMinutes != null && _sleepWindow() == null;
 
   Future<void> _saveCheckIn(BodyViewModel model) async {
+    _weightAtSave = _checkInWeight.text;
     final sleep = _sleepWindow();
     final composition = _composition.input(
       _checkInFor(model, _dateOnly(_checkInDate)),

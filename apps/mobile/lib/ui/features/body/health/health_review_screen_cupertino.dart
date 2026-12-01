@@ -72,8 +72,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       GainerGroupedSection(
         header: 'Automatisch übernehmen',
         footer:
-            'Schritte, aktive Energie und Workouts beim Öffnen der App. '
-            'Aktive Energie zählt nicht zum Kalorienziel.',
+            'Beim Öffnen: Schritte, aktive Energie und Workouts (einmal im '
+            'Cardio-Tagebuch, auch mit Strava). Aktive Energie zählt nicht '
+            'zum Kalorienziel.',
         children: [
           GainerListRow(
             key: const ValueKey('health-activity-import'),

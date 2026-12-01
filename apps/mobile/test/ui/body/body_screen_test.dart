@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
+import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
@@ -21,6 +24,8 @@ import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../../support/personal_data_support.dart';
@@ -551,6 +556,91 @@ void main() {
       expect(layoutError, isNull, reason: layoutError?.toStringDeep());
     });
   }
+
+  testWidgets('the dashboard weight card replaces the local card on arrival', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_fixedNow),
+        weightKg: 81.5,
+        bodyFatPercent: 15,
+      ),
+    );
+    final arrived = Completer<ApiDashboardInsights>();
+    final api = _DashboardApi(() => arrived.future);
+    addTearDown(api.close);
+    final overview = ProgressViewModel(InsightsRepository(api));
+    addTearDown(overview.dispose);
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(
+          viewModel: model,
+          overview: overview,
+          clock: () => _fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Ohne Dashboard die Karte aus den Check-ins, Körperfett unter „Heute“.
+    expect(api.calls, 1);
+    expect(find.byKey(const ValueKey('body-weight-hero')), findsOneWidget);
+    expect(find.byType(TodayWeightOverview), findsNothing);
+    expect(find.text('15 %'), findsOneWidget);
+
+    arrived.complete(_dashboard());
+    await tester.pumpAndSettle();
+
+    // Nur das Dashboard hat sich gemeldet, nicht das Check-in-Modell.
+    expect(find.byType(TodayWeightOverview), findsOneWidget);
+    expect(find.byKey(const ValueKey('body-weight-hero')), findsNothing);
+    // Die Dashboard-Karte zeigt die Waagenwerte selbst.
+    expect(
+      find.descendant(
+        of: find.byType(GainerGroupedSection),
+        matching: find.text('15 %'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('the required-weight hint disappears once the weight changes', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final model = BodyViewModel(
+      BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      ),
+    );
+    await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+
+    // Vor dem Sichern kein Pflichthinweis.
+    expect(find.text('Gewicht ist erforderlich.'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gewicht ist erforderlich.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('body-checkin-weight')),
+      '82',
+    );
+    await tester.pump();
+    expect(find.text('Gewicht ist erforderlich.'), findsNothing);
+    expect(find.textContaining('Das Gewicht muss positiv sein'), findsNothing);
+  });
 
   testWidgets('today summary and history list the saved check-in', (
     tester,
@@ -1195,6 +1285,74 @@ Finder _rowHeader(String key) => find
       matchRoot: true,
     )
     .first;
+
+class _DashboardApi extends ApiClient {
+  _DashboardApi(this.onLoad)
+    : super(
+        configuration: ApiConfiguration(
+          apiOrigin: Uri.parse('http://127.0.0.1:5099'),
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+
+  final Future<ApiDashboardInsights> Function() onLoad;
+  int calls = 0;
+
+  @override
+  Future<ApiDashboardInsights> getDashboardInsights({
+    int days = 30,
+    DateTime? through,
+  }) {
+    calls++;
+    return onLoad();
+  }
+}
+
+/// Dashboard mit kurzem Gewichtsverlauf, sonst leer.
+ApiDashboardInsights _dashboard() => const ApiDashboardInsights(
+  asOfRevision: 1,
+  from: '2026-09-15',
+  through: '2026-10-14',
+  weightSeries: [
+    ApiWeightPoint(date: '2026-10-10', weightKg: 82.4),
+    ApiWeightPoint(date: '2026-10-14', weightKg: 81.5),
+  ],
+  latestWeight: ApiWeightPoint(date: '2026-10-14', weightKg: 81.5),
+  sevenDayWeight: ApiWeightInsights(
+    unit: 'kg',
+    expectedDays: 7,
+    observedDays: 2,
+    coverage: .29,
+  ),
+  weight: ApiWeightInsights(
+    unit: 'kg',
+    expectedDays: 30,
+    observedDays: 2,
+    coverage: .07,
+    trendKgPerWeek: -0.4,
+  ),
+  nutrition: ApiNutritionInsights(
+    expectedDays: 30,
+    observedDays: 0,
+    coverage: 0,
+    mealDiaryDays: 0,
+    legacyCheckInDays: 0,
+    caloriesKcal: ApiMetricAverage(observedDays: 0),
+    proteinGrams: ApiMetricAverage(observedDays: 0),
+    carbohydrateGrams: ApiMetricAverage(observedDays: 0),
+    fatGrams: ApiMetricAverage(observedDays: 0),
+  ),
+  training: ApiTrainingInsights(
+    workoutCount: 0,
+    volumeKgRepetitions: 0,
+    volumeAlgorithmVersion: 'training-volume-v2',
+    estimatedOneRepMaxAlgorithmVersion: 'e1rm-epley-v2',
+    volumeUnit: 'kg-repetitions',
+    bestSet: null,
+    bodyweightMissing: false,
+  ),
+  workoutsLast7Days: 0,
+);
 
 class _PendingBodyRepository extends BodyRepository {
   _PendingBodyRepository({required super.store, required this.pendingRead});
