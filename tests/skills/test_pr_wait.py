@@ -1,0 +1,255 @@
+"""Offline checks for scripts/pr_wait.py: what blocks a PR, what is still pending, and the wait loop."""
+import importlib.util
+import io
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("pr_wait", ROOT / "scripts/pr_wait.py")
+pr_wait = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(pr_wait)
+
+HEAD = "a" * 40
+OLD = "b" * 40
+APP_KEY = "playskyhd_gainer_app"
+SINCE = "2026-12-01T10:00:00Z"
+
+
+def pull(**changes):
+    data = {"state": "open", "merged": False, "mergeable_state": "clean", "head": {"sha": HEAD},
+            "base": {"ref": "main"}, "user": {"login": "author"}, "html_url": "https://github.com/o/r/pull/7"}
+    data.update(changes)
+    return data
+
+
+def check(name, status="completed", conclusion="success", check_id=1, title=None):
+    return {"id": check_id, "name": name, "status": status, "conclusion": conclusion,
+            "app": {"slug": "github-actions"}, "output": {"title": title}, "html_url": f"https://ci/{name}"}
+
+
+def snapshot(**changes):
+    values = {"number": 7, "pr": pull(), "checks": [check("Build and test")], "viewer": "agent", "since": SINCE}
+    values.update(changes)
+    return pr_wait.Snapshot(**values)
+
+
+def comment(login, created, path=None, user_type="User"):
+    return {"user": {"login": login, "type": user_type}, "created_at": created, "body": "Please <!-- x --> rename",
+            "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
+
+
+def failing_sonar():
+    gate = {"status": "ERROR", "conditions": [
+        {"status": "ERROR", "metricKey": "new_violations", "actualValue": "1", "errorThreshold": "0"},
+        {"status": "OK", "metricKey": "new_coverage"}]}
+    issue = {"rule": "dart:S3358", "component": f"{APP_KEY}:lib/a.dart", "line": 150, "message": "Extract this"}
+    hotspot = {"ruleKey": "dart:S2245", "component": f"{APP_KEY}:lib/b.dart", "message": "Check randomness"}
+    return pr_wait.SonarState({"commit": {"sha": HEAD}}, gate, [issue], [hotspot])
+
+
+class EvaluateTests(unittest.TestCase):
+    def test_green_checks_clean_merge_and_passed_sonar_are_ready(self):
+        sonar = {APP_KEY: pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})}
+        verdict, report = pr_wait.evaluate(snapshot(sonar=sonar, behind=2, overlap=["lib/a.dart"]))
+        self.assertEqual(pr_wait.READY, verdict)
+        self.assertEqual([], report.blockers)
+        self.assertIn("2 commit(s) behind main", report.info)
+        self.assertTrue(any("lib/a.dart" in line for line in report.info))
+
+    def test_failed_sonar_lists_check_gate_issue_and_hotspot(self):
+        checks = [check("[playskyhd_gainer_app] SonarCloud Code Analysis", conclusion="failure",
+                        title="Quality Gate failed")]
+        verdict, report = pr_wait.evaluate(snapshot(checks=checks, sonar={APP_KEY: failing_sonar()}))
+        text = "\n".join(report.blockers)
+        self.assertEqual(pr_wait.ACTION, verdict)
+        self.assertIn("(Quality Gate failed)", text)
+        self.assertIn("new_violations is 1 (threshold 0)", text)
+        self.assertIn("dart:S3358 lib/a.dart:150 Extract this", text)
+        self.assertIn("hotspot to review dart:S2245 lib/b.dart Check randomness", text)
+        self.assertNotIn("new_coverage", text)
+
+    def test_sonar_analysis_of_an_older_commit_keeps_the_pr_pending(self):
+        sonar = {APP_KEY: pr_wait.SonarState({"commit": {"sha": OLD}})}
+        verdict, report = pr_wait.evaluate(snapshot(sonar=sonar))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertIn(f"no analysis of {HEAD[:7]} yet (latest: {OLD[:7]})", report.pending[0])
+
+    def test_unreadable_sonar_is_pending_never_green(self):
+        verdict, report = pr_wait.evaluate(snapshot(sonar={APP_KEY: pr_wait.SonarState(error="timed out")}))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertIn("not readable (timed out)", report.pending[0])
+
+    def test_a_rerun_replaces_the_failed_run_of_the_same_check(self):
+        checks = [check("Build and test", conclusion="failure", check_id=1), check("Build and test", check_id=2)]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(checks=checks))[0])
+
+    def test_running_checks_starting_suites_and_missing_checks_are_pending(self):
+        running = snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
+        self.assertEqual(["checks running: Build and test"], pr_wait.evaluate(running)[1].pending)
+        suites = [{"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "github-actions"}},
+                  {"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "other"}}]
+        self.assertIn("1 check suite(s)", pr_wait.evaluate(snapshot(suites=suites))[1].pending[0])
+        self.assertIn("no checks reported", pr_wait.evaluate(snapshot(checks=[]))[1].pending[0])
+
+    def test_merge_states(self):
+        cases = {"dirty": "merge conflict with main", "behind": "branch is behind main", "draft": "a draft"}
+        for state, expected in cases.items():
+            with self.subTest(state=state):
+                verdict, report = pr_wait.evaluate(snapshot(pr=pull(mergeable_state=state)))
+                self.assertEqual(pr_wait.ACTION, verdict)
+                self.assertIn(expected, report.blockers[0])
+        self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(snapshot(pr=pull(mergeable_state=None)))[0])
+        blocked = pr_wait.evaluate(snapshot(pr=pull(mergeable_state="blocked")))
+        self.assertIn("required approval", blocked[1].blockers[0])
+        waiting = snapshot(pr=pull(mergeable_state="blocked"),
+                           checks=[check("Build and test", status="queued", conclusion=None)])
+        self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(waiting)[0])
+
+    def test_merged_and_closed(self):
+        self.assertEqual(pr_wait.MERGED, pr_wait.evaluate(snapshot(pr=pull(merged=True, state="closed")))[0])
+        verdict, report = pr_wait.evaluate(snapshot(pr=pull(state="closed")))
+        self.assertEqual(pr_wait.ACTION, verdict)
+        self.assertIn("closed without merging", report.blockers[0])
+
+    def test_only_new_comments_from_others_and_open_change_requests_block(self):
+        comments = [comment("reviewer", "2026-12-01T11:00:00Z", path="lib/a.dart"),
+                    comment("reviewer", "2026-12-01T09:00:00Z"),
+                    comment("agent", "2026-12-01T11:00:00Z"),
+                    comment("author", "2026-12-01T11:00:00Z"),
+                    comment("sonarqubecloud[bot]", "2026-12-01T11:00:00Z", user_type="Bot"),
+                    comment("github-advanced-security[bot]", "2026-12-01T11:00:00Z", user_type="Bot")]
+        reviews = [{"user": {"login": "lead"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u1"},
+                   {"user": {"login": "peer"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u2"},
+                   {"user": {"login": "peer"}, "state": "COMMENTED", "body": "", "html_url": "u3"},
+                   {"user": {"login": "peer"}, "state": "APPROVED", "body": "", "html_url": "u4"}]
+        blockers = pr_wait.evaluate(snapshot(comments=comments, reviews=reviews))[1].blockers
+        self.assertEqual(3, len(blockers), blockers)
+        self.assertIn("changes requested by lead: No u1", blockers[0])
+        self.assertIn("comment from reviewer on lib/a.dart:12: Please rename", blockers[1])
+        self.assertIn("github-advanced-security[bot]", blockers[2])
+
+    def test_render_and_snippet(self):
+        verdict, report = pr_wait.evaluate(snapshot(pr=pull(mergeable_state="dirty")))
+        text = pr_wait.render(snapshot(), verdict, report)
+        self.assertTrue(text.startswith(f"#7 action needed (head {HEAD[:7]}, https://github.com/o/r/pull/7)"))
+        self.assertIn("\naction: merge conflict", text)
+        self.assertEqual(10, len(pr_wait.snippet("x" * 50, limit=10)))
+
+
+class ReadTests(unittest.TestCase):
+    def test_gh_api_builds_arguments_and_items_parse_one_value_per_line(self):
+        done = subprocess.CompletedProcess([], 0, stdout='{"a": 1}\n\n"b"\n')
+        with patch.object(pr_wait.subprocess, "run", return_value=done) as run:
+            self.assertEqual([{"a": 1}, "b"], pr_wait.gh_items("repos/o/r/pulls"))
+        self.assertEqual(["gh", "api", "repos/o/r/pulls", "--paginate", "--jq", pr_wait.EACH_AS_JSON],
+                         run.call_args.args[0])
+        with patch.object(pr_wait.subprocess, "run", return_value=done) as run:
+            pr_wait.gh_text("user", ".login")
+        self.assertEqual(["gh", "api", "user", "--jq", ".login"], run.call_args.args[0])
+
+    def test_sonar_is_read_in_full_only_for_the_head(self):
+        listing = {"pullRequests": [{"key": "7", "commit": {"sha": HEAD}}]}
+        with patch.object(pr_wait.sonar_reader, "request", side_effect=[listing, {"projectStatus": {"status": "OK"}}]), \
+                patch.object(pr_wait.sonar_reader, "pages", side_effect=[["issue"], ["hotspot"]]) as pages:
+            state = pr_wait.read_sonar(APP_KEY, 7, HEAD)
+        self.assertEqual(({"status": "OK"}, ["issue"], ["hotspot"]), (state.gate, state.issues, state.hotspots))
+        self.assertEqual("TO_REVIEW", pages.call_args.args[1]["status"])
+        with patch.object(pr_wait.sonar_reader, "request", return_value=listing):
+            self.assertIsNone(pr_wait.read_sonar(APP_KEY, 7, OLD).gate)
+        with patch.object(pr_wait.sonar_reader, "request", side_effect=OSError("down")):
+            self.assertEqual("down", pr_wait.read_sonar(APP_KEY, 7, HEAD).error)
+
+    def test_expected_sonar_projects_come_from_workflows_or_checks(self):
+        checks = [{"name": "[playskyhd_gainer_backend] SonarCloud Code Analysis"}]
+        self.assertEqual(["playskyhd_gainer_app", "playskyhd_gainer_backend"],
+                         pr_wait.expected_sonar({".github/workflows/sonar-app.yml"}, checks))
+        self.assertEqual([], pr_wait.expected_sonar({".github/workflows/ci.yml"}, []))
+
+    def test_base_drift(self):
+        with patch.object(pr_wait, "gh_text", return_value="0"):
+            self.assertEqual((0, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
+        with patch.object(pr_wait, "gh_text", return_value="3"), \
+                patch.object(pr_wait, "gh_items", side_effect=[["a", "b"], ["b", "c"]]):
+            self.assertEqual((3, ["b"]), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
+        with patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")), patch.object(sys, "stderr", io.StringIO()):
+            self.assertEqual((None, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
+
+    def test_fetch_snapshot_reads_everything_for_an_open_pr(self):
+        def items(path, jq=pr_wait.EACH_AS_JSON):
+            if path.endswith("/pulls/7"):
+                return [pull()]
+            if "/actions/runs" in path:
+                return [".github/workflows/sonar-app.yml"]
+            if "/check-" in path:
+                return []
+            return [path]
+
+        with patch.object(pr_wait, "gh_items", side_effect=items), \
+                patch.object(pr_wait, "gh_text", side_effect=["agent", SINCE]), \
+                patch.object(pr_wait, "read_sonar", return_value=pr_wait.SonarState()) as sonar, \
+                patch.object(pr_wait, "read_base_drift", return_value=(1, ["x"])):
+            result = pr_wait.fetch_snapshot("o/r", 7)
+        self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
+        self.assertEqual(2, len(result.comments))
+        sonar.assert_called_once_with(APP_KEY, 7, HEAD)
+        with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
+            self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)
+        closed.assert_called_once()
+
+
+class CommandTests(unittest.TestCase):
+    def args(self, *extra):
+        return pr_wait.parse_args(["7", "--interval", "10", "--timeout", "1", *extra])
+
+    def test_parse_targets_and_reject_bad_input(self):
+        self.assertEqual(("x/y", 9), pr_wait.parse_target("https://github.com/x/y/pull/9", "o/r"))
+        self.assertEqual(("o/r", 9), pr_wait.parse_target("#9", "o/r"))
+        for raw, repo in (("abc", "o/r"), ("0", "o/r"), ("9", "not a repo")):
+            with self.subTest(raw=raw, repo=repo), self.assertRaises(ValueError):
+                pr_wait.parse_target(raw, repo)
+        for argv in (["abc"], ["7", "--since", "yesterday"], ["7", "--interval", "1"]):
+            with self.subTest(argv=argv), patch.object(sys, "stderr", io.StringIO()), \
+                    self.assertRaises(SystemExit) as stop:
+                pr_wait.parse_args(argv)
+            self.assertEqual(2, stop.exception.code)
+
+    def test_once_prints_the_report_and_maps_the_exit_code(self):
+        with patch.object(pr_wait, "fetch_snapshot", return_value=snapshot(pr=pull(mergeable_state="dirty"))), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(1, pr_wait.main(["7", "--once"]))
+        self.assertIn("merge conflict", out.getvalue())
+        with patch.object(pr_wait, "fetch_snapshot", side_effect=subprocess.CalledProcessError(1, "gh")), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(2, pr_wait.main(["7", "--once"]))
+        self.assertIn("not readable", out.getvalue())
+
+    def test_wait_survives_a_failed_read_and_stops_when_ready(self):
+        pending = snapshot(checks=[check("Build and test", status="queued", conclusion=None)])
+        with patch.object(pr_wait, "fetch_snapshot", side_effect=[OSError("reset"), pending, pending, snapshot()]), \
+                patch.object(pr_wait.time, "sleep") as sleep, patch.object(sys, "stderr", io.StringIO()) as err, \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, pr_wait.main(["7", "--interval", "10"]))
+        self.assertEqual(3, sleep.call_count)
+        self.assertEqual(1, err.getvalue().count("waiting: checks running"))
+        self.assertIn("#7 ready", out.getvalue())
+
+    def test_wait_gives_up_after_repeated_read_failures_or_the_timeout(self):
+        with patch.object(pr_wait, "fetch_snapshot", side_effect=OSError("down")), \
+                patch.object(pr_wait.time, "sleep"), patch.object(sys, "stderr", io.StringIO()), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(2, pr_wait.watch(self.args()))
+        self.assertIn("not readable: down", out.getvalue())
+        pending = snapshot(checks=[])
+        with patch.object(pr_wait, "fetch_snapshot", return_value=pending), \
+                patch.object(pr_wait.time, "monotonic", side_effect=[0, 61]), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(3, pr_wait.watch(self.args("--since", SINCE)))
+        self.assertIn("pending: no checks reported", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

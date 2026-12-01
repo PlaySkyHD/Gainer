@@ -219,6 +219,47 @@
       "layer": 1,
       "calls": []
     },
+    "file-pr": {
+      "layer": 2,
+      "calls": [
+        "leaving-pr-comments"
+      ]
+    },
+    "leaving-pr-comments": {
+      "layer": 1,
+      "calls": []
+    },
+    "sol-loop": {
+      "layer": 1,
+      "calls": []
+    },
+    "council": {
+      "layer": 1,
+      "calls": []
+    },
+    "babysit-pr": {
+      "layer": 2,
+      "calls": [
+        "leaving-pr-comments",
+        "merge-pull-request"
+      ]
+    },
+    "full-send": {
+      "layer": 3,
+      "calls": [
+        "sol-loop",
+        "code-review",
+        "file-pr",
+        "babysit-pr",
+        "merge-pull-request"
+      ]
+    },
+    "full-stop": {
+      "layer": 4,
+      "calls": [
+        "full-send"
+      ]
+    },
     "read-pull-request": {
       "layer": 1,
       "calls": []
@@ -280,7 +321,12 @@
         "audit-animations",
         "implement-animation-plan",
         "code-review",
-        "set-issue-status"
+        "set-issue-status",
+        "full-stop",
+        "full-send",
+        "babysit-pr",
+        "sol-loop",
+        "council"
       ]
     },
     "graphify": {

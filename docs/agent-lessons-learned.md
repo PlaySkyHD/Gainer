@@ -39,6 +39,7 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
 
 ## 4. CI, PRs und Deploy
 
+- **„Bereit“ erst nach `python3 scripts/pr_wait.py <pr> --once` mit Exit 0.** Sonar meldet sich erst nach der CI, ein Wake-up bei grünen Checks kann also vor der Sonar-Analyse des neuen Heads kommen; „behind“ meldet T3 nicht. Das Skript liest Checks, das Sonar-Gate mit jedem offenen Issue und Hotspot für genau diesen Head, Konflikte, Rückstand zu `main` und neue Kommentare. Ohne T3 wartet `python3 scripts/pr_wait.py <pr> --timeout 110` im Hintergrund und endet beim ersten Handlungsbedarf.
 - **Basis eines PRs umhängen startet keine Checks.** Nach `base`-Wechsel `main` in den Branch mergen und pushen.
 - **Die OpenAPI-Prüfung vergleicht gegen den ersten Elternteil des Merge-Refs** (`git rev-parse HEAD^1`, also den `main`-Stand beim Erzeugen des Merge-Refs), nicht gegen `pull_request.base.sha`. `accepted-breaking-changes.json` erst leeren, wenn alle offenen PRs `main` nach dem Vertragsbruch enthalten. Ein Re-Run desselben Laufs nutzt den alten Merge-Commit und bleibt veraltet; dann einen neuen Lauf auslösen (Push oder `main` in den Branch mergen).
 - **`gh pr edit` und `gh issue view` scheitern hier** mit einem GraphQL-Fehler zu „Projects (classic)“ (gh 2.46.0). Stattdessen REST nutzen: lesen mit `gh api repos/PlaySkyHD/Gainer/issues/<n> --jq .body`, ändern mit `gh api -X PATCH repos/PlaySkyHD/Gainer/pulls/<n> -F body=@<datei>` (oder `-f title=...`).
