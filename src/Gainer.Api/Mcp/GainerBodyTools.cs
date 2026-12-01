@@ -67,11 +67,10 @@ public sealed class GainerBodyTools(
     private static CheckInResult Day(DateOnly day, DailyCheckInSnapshot? checkIn, DailyActivityDaySnapshot? activity)
     {
         DailyCheckInValues? values = checkIn?.Values;
-        int? steps = (values?.Steps, activity?.Steps) switch
-        {
-            ({ } logged, { } imported) => Math.Max(logged, imported),
-            (var logged, var imported) => logged ?? imported,
-        };
+        int? logged = values?.Steps;
+        int? imported = activity?.Steps;
+        // Steps are never negative, so 0 stands in for a missing source.
+        int? steps = logged is null && imported is null ? null : Math.Max(logged ?? 0, imported ?? 0);
         return new CheckInResult(
             day,
             values?.WeightKg,

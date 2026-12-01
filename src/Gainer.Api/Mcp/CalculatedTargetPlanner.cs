@@ -168,16 +168,70 @@ public sealed class CalculatedTargetPlanner(
         ActivitySuggestion suggestion = await activities.GetAsync(today, McpDates.TimeZone, cancellationToken);
         EnergyDerivationInputs? previous = await PreviousInputsAsync(today, cancellationToken);
         EnergyMode mode = arguments.Mode ?? EnergyMode.Detailed;
-        Choice<EnergyDailyActivityLevel> daily = mode == EnergyMode.Detailed
-            ? Choose(
-                arguments.DailyActivityLevel,
-                suggestion.DailyActivityLevel,
-                previous is { Mode: EnergyMode.Detailed } ? previous.DailyActivityLevel : null)
-            : default;
-        Choice<EnergyPalLevel> pal = mode == EnergyMode.Quick
-            ? Choose(arguments.PalLevel, null, previous is { Mode: EnergyMode.Quick } ? previous.PalLevel : null)
-            : default;
+        Choice<EnergyDailyActivityLevel> daily = DailyLevel(mode, arguments, suggestion, previous);
+        Choice<EnergyPalLevel> pal = PalLevel(mode, arguments, previous);
+        List<string> missing = MissingInputs(profile, goal, weight, mode, daily, pal);
+        if (missing.Count > 0)
+        {
+            throw new McpException("The calorie calculator is missing inputs; collect all of them before calling " +
+                "again:\n- " + string.Join("\n- ", missing));
+        }
 
+        return new PlanContext(
+            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, bodyFat, arguments);
+    }
+
+    /// <summary>The newest body fat of the check-ins of the last <see cref="BodyFatDays"/> days, or none.</summary>
+    private async Task<BodyFatChoice> StoredBodyFatAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DailyCheckInSnapshot> checkIns = await bodyTracking.GetCheckInsBetweenAsync(
+            today.AddDays(1 - BodyFatDays), today, cancellationToken);
+        return checkIns.LastOrDefault(item => item.Values.BodyFatPercent is not null) is { } latest
+            ? new BodyFatChoice((double)latest.Values.BodyFatPercent!.Value, EnergyValueOrigin.CheckIn, latest.LocalDate)
+            : default;
+    }
+
+    /// <summary>The inputs of the calculated target that applies today, or null without a readable one.</summary>
+    private async Task<EnergyDerivationInputs?> PreviousInputsAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        NutritionTargetScheduleSnapshot? schedule = await nutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        return schedule?.GetEffective(today) is { Origin: NutritionTargetOrigin.Calculated } target
+            ? RecalculationHints.TryParse(target.Derivation)?.Inputs
+            : null;
+    }
+
+    /// <summary>The daily activity level of the detailed mode; none in the quick mode.</summary>
+    private static Choice<EnergyDailyActivityLevel> DailyLevel(
+        EnergyMode mode,
+        CalculationArguments arguments,
+        ActivitySuggestion suggestion,
+        EnergyDerivationInputs? previous)
+    {
+        if (mode != EnergyMode.Detailed) return default;
+        EnergyDailyActivityLevel? stored = previous is { Mode: EnergyMode.Detailed } ? previous.DailyActivityLevel : null;
+        return Choose(arguments.DailyActivityLevel, suggestion.DailyActivityLevel, stored);
+    }
+
+    /// <summary>The PAL level of the quick mode, which has no suggestion; none in the detailed mode.</summary>
+    private static Choice<EnergyPalLevel> PalLevel(
+        EnergyMode mode,
+        CalculationArguments arguments,
+        EnergyDerivationInputs? previous)
+    {
+        if (mode != EnergyMode.Quick) return default;
+        EnergyPalLevel? stored = previous is { Mode: EnergyMode.Quick } ? previous.PalLevel : null;
+        return Choose(arguments.PalLevel, null, stored);
+    }
+
+    /// <summary>Every missing input with the way to add it, in the order of the error.</summary>
+    private static List<string> MissingInputs(
+        UserProfileValues profile,
+        BodyGoalSnapshot? goal,
+        double? weight,
+        EnergyMode mode,
+        Choice<EnergyDailyActivityLevel> daily,
+        Choice<EnergyPalLevel> pal)
+    {
         List<string> missing = [];
         IReadOnlyList<string> profileFields = UserProfileFieldRules.MissingRequired(profile);
         if (profileFields.Count > 0)
@@ -211,42 +265,17 @@ public sealed class CalculatedTargetPlanner(
                 "extreme).");
         }
 
-        if (missing.Count > 0)
-        {
-            throw new McpException("The calorie calculator is missing inputs; collect all of them before calling " +
-                "again:\n- " + string.Join("\n- ", missing));
-        }
-
-        return new PlanContext(
-            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, bodyFat, arguments);
-    }
-
-    /// <summary>The newest body fat of the check-ins of the last <see cref="BodyFatDays"/> days, or none.</summary>
-    private async Task<BodyFatChoice> StoredBodyFatAsync(DateOnly today, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<DailyCheckInSnapshot> checkIns = await bodyTracking.GetCheckInsBetweenAsync(
-            today.AddDays(1 - BodyFatDays), today, cancellationToken);
-        return checkIns.LastOrDefault(item => item.Values.BodyFatPercent is not null) is { } latest
-            ? new BodyFatChoice((double)latest.Values.BodyFatPercent!.Value, EnergyValueOrigin.CheckIn, latest.LocalDate)
-            : default;
-    }
-
-    /// <summary>The inputs of the calculated target that applies today, or null without a readable one.</summary>
-    private async Task<EnergyDerivationInputs?> PreviousInputsAsync(DateOnly today, CancellationToken cancellationToken)
-    {
-        NutritionTargetScheduleSnapshot? schedule = await nutrition.GetNutritionTargetScheduleAsync(cancellationToken);
-        return schedule?.GetEffective(today) is { Origin: NutritionTargetOrigin.Calculated } target
-            ? RecalculationHints.TryParse(target.Derivation)?.Inputs
-            : null;
+        return missing;
     }
 
     /// <summary>A given value is manual, else the suggestion, else the value of the previous calculated target.</summary>
     private static Choice<T> Choose<T>(T? given, T? suggested, T? previous)
-        where T : struct =>
-        given is not null ? new Choice<T>(given, EnergyValueOrigin.Manual)
-        : suggested is not null ? new Choice<T>(suggested, EnergyValueOrigin.Suggested)
-        : previous is not null ? new Choice<T>(previous, EnergyValueOrigin.PreviousTarget)
-        : default;
+        where T : struct
+    {
+        if (given is not null) return new Choice<T>(given, EnergyValueOrigin.Manual);
+        if (suggested is not null) return new Choice<T>(suggested, EnergyValueOrigin.Suggested);
+        return previous is not null ? new Choice<T>(previous, EnergyValueOrigin.PreviousTarget) : default;
+    }
 
     private static EnergyCalculatorInput Input(PlanContext context, EnergyRate? rate, int? ratePercent) => new()
     {

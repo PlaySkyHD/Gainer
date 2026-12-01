@@ -324,7 +324,7 @@ public sealed partial class ConnectorFlowTests
         await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
-    private Dictionary<string, object?> CutGoal() => new()
+    private static Dictionary<string, object?> CutGoal() => new()
     {
         ["kind"] = "Cut",
         ["targetWeightKg"] = 76m,
