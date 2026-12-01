@@ -7,7 +7,7 @@ metadata:
 
 # Retro
 
-Before filing, use [search-issue](../search-issue/SKILL.md) with label agent-retro, state=all and several cause/component queries. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
+Before filing, use [search-issue](../search-issue/SKILL.md) with state=all and several cause/component queries across all labels. Prioritize agent-retro candidates, and include issues without that label so an already fixed cause is not filed again. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
 
 New retro issues start in Backlog: verify/set through [set-issue-status](../set-issue-status/SKILL.md) after creation. Existing duplicates keep their status. The completed domain's issue retains its evidenced lifecycle state; finishing a retro does not close an unfulfilled issue. Follow [the issue lifecycle](../issue-lifecycle.md).
 
