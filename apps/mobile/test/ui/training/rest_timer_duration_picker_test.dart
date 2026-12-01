@@ -44,9 +44,15 @@ void main() {
       expect(rects[3].top, greaterThan(rects[0].bottom - 1));
       expect(rects[3].left, moreOrLessEquals(rects[0].left, epsilon: 0.5));
       expect(rects[5].top, rects[3].top);
-      // Beschriftung nach der Uhr-Regel.
+      // Beschriftung nach der Uhr-Regel, gleich groß in allen Spalten.
       expect(find.text('0:30'), findsOneWidget);
       expect(find.text('1:30'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('0:30')).height,
+        moreOrLessEquals(tester.getRect(find.text('1:30')).height),
+      );
+      // „3:00“ steht ohne „Minuten“ darunter.
+      expect(find.text('Minuten'), findsNothing);
 
       await tester.tap(preset(90));
       expect(chosen, const Duration(seconds: 90));

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
@@ -267,7 +268,9 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
 }
 
 /// Dauer in Minuten und Sekunden mit Minus/Plus und Vorschlägen, etwa für
-/// Pausen oder Intervall-Phasen.
+/// Pausen oder Intervall-Phasen. Der Wert folgt der Uhr-Regel „m:ss“ ohne
+/// führende Null („3:00“); eine Einheit darunter steht nur mit [caption].
+/// Vorschläge stehen in gleich breiten Spalten mit gleich großer Schrift.
 class GainerDurationPicker extends StatelessWidget {
   const GainerDurationPicker({
     required this.value,
@@ -276,6 +279,8 @@ class GainerDurationPicker extends StatelessWidget {
     this.minimum = Duration.zero,
     this.maximum = const Duration(minutes: 59, seconds: 59),
     this.presets = const [],
+    this.presetColumns,
+    this.caption,
     super.key,
   });
 
@@ -286,8 +291,26 @@ class GainerDurationPicker extends StatelessWidget {
   final Duration maximum;
   final List<Duration> presets;
 
+  /// Spalten der Vorschläge. Ohne Wert: bis vier in einer Reihe, sonst drei
+  /// je Reihe (sechs als 3 + 3, acht als 4 + 4), damit kein Chip allein in
+  /// einer Reihe steht.
+  final int? presetColumns;
+
+  /// Klein unter dem Wert, etwa „Minuten“, wo „3:00“ sonst mehrdeutig wäre.
+  /// Ohne Wert steht nur die Zahl da.
+  final String? caption;
+
   static String format(Duration value) =>
       '${value.inMinutes}:${_two(value.inSeconds % 60)}';
+
+  int get _columns {
+    if (presetColumns case final columns? when columns > 0) return columns;
+    final count = presets.length;
+    if (count <= 4) return count;
+    if (count % 3 == 0) return 3;
+    if (count % 4 == 0) return 4;
+    return 3;
+  }
 
   void _shift(int direction) {
     final next = value + step * direction;
@@ -321,7 +344,7 @@ class GainerDurationPicker extends StatelessWidget {
               ),
               Expanded(
                 child: Semantics(
-                  label: 'Dauer ${format(value)} Minuten',
+                  label: 'Dauer ${_spoken(value)}',
                   excludeSemantics: true,
                   child: Column(
                     children: [
@@ -339,12 +362,13 @@ class GainerDurationPicker extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        'Minuten',
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
+                      if (caption case final text?)
+                        Text(
+                          text,
+                          style: GainerTypography.label.copyWith(
+                            color: colors.secondaryText,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -358,32 +382,124 @@ class GainerDurationPicker extends StatelessWidget {
           ),
           if (presets.isNotEmpty) ...[
             const SizedBox(height: GainerSpacing.m),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: GainerSpacing.xs,
-              runSpacing: GainerSpacing.xs,
-              children: [
-                for (final preset in presets)
-                  GainerChoiceChip(
-                    key: ValueKey('gainer-duration-preset-${preset.inSeconds}'),
-                    label: format(preset),
-                    selected: preset == value,
-                    expand: false,
-                    onTap: () {
-                      GainerHaptics.selection();
-                      onChanged(preset);
-                    },
-                  ),
-              ],
+            _PresetGrid(
+              presets: presets,
+              columns: _columns,
+              value: value,
+              onChanged: onChanged,
             ),
           ],
         ],
       ),
     );
   }
+
+  /// Für VoiceOver ausgeschrieben, etwa „3 Minuten 30 Sekunden“.
+  static String _spoken(Duration value) {
+    final minutes = value.inMinutes;
+    final seconds = value.inSeconds % 60;
+    final parts = [
+      if (minutes > 0) '$minutes ${minutes == 1 ? 'Minute' : 'Minuten'}',
+      if (seconds > 0 || minutes == 0)
+        '$seconds ${seconds == 1 ? 'Sekunde' : 'Sekunden'}',
+    ];
+    return parts.join(' ');
+  }
 }
 
-/// Runder Minus/Plus-Knopf; gedrückt halten wiederholt den Schritt.
+/// Vorschläge einer Dauerwahl in gleich breiten Spalten. Passt die längste
+/// Beschriftung nicht in ihre Spalte, verkleinern sich alle gleich, wie bei
+/// `GainerDateShortcuts`; „10:00“ steht so nie kleiner als „1:00“.
+class _PresetGrid extends StatelessWidget {
+  const _PresetGrid({
+    required this.presets,
+    required this.columns,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<Duration> presets;
+  final int columns;
+  final Duration value;
+  final ValueChanged<Duration> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<Duration>>[
+      for (var start = 0; start < presets.length; start += columns)
+        presets.sublist(start, math.min(start + columns, presets.length)),
+    ];
+    final grid = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: GainerSpacing.xs),
+          Row(
+            children: [
+              for (var column = 0; column < columns; column++) ...[
+                if (column > 0) const SizedBox(width: GainerSpacing.xs),
+                Expanded(
+                  child: column < row.length
+                      ? _chip(row[column])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.maxWidth.isFinite) return grid;
+        final scaler = MediaQuery.textScalerOf(context);
+        // Spaltenbreite abzüglich Chip-Rand (3 pt je Seite) und etwas Luft.
+        final cell =
+            (constraints.maxWidth - (columns - 1) * GainerSpacing.xs) /
+                columns -
+            6 -
+            2 * GainerSpacing.xs;
+        var widest = 0.0;
+        for (final preset in presets) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: GainerDurationPicker.format(preset),
+              style: GainerTypography.body.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          widest = math.max(widest, painter.width);
+          painter.dispose();
+        }
+        if (widest <= cell || cell <= 0) return grid;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scaler.scale(1) * cell / widest),
+          ),
+          child: grid,
+        );
+      },
+    );
+  }
+
+  Widget _chip(Duration preset) => GainerChoiceChip(
+    key: ValueKey('gainer-duration-preset-${preset.inSeconds}'),
+    label: GainerDurationPicker.format(preset),
+    selected: preset == value,
+    onTap: () {
+      GainerHaptics.selection();
+      onChanged(preset);
+    },
+  );
+}
+
+/// Runder Minus/Plus-Knopf; gedrückt halten wiederholt den Schritt, außer
+/// mit `repeatOnHold: false`.
 class GainerStepperButton extends StatefulWidget {
   const GainerStepperButton({
     required this.icon,
@@ -391,12 +507,18 @@ class GainerStepperButton extends StatefulWidget {
     required this.onStep,
     this.text,
     this.unit,
+    this.repeatOnHold = true,
     super.key,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onStep;
+
+  /// false: Langes Halten zählt wie ein Tipp genau einen Schritt, etwa für
+  /// grobe Schritte wie ±15 s am Pausentimer, wo alle 110 ms ein Schritt zu
+  /// viel wäre.
+  final bool repeatOnHold;
 
   /// Statt des Symbols ein kurzer Text wie „−5“, der die Schrittweite zeigt.
   final String? text;
@@ -448,7 +570,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
               }
             : null,
         onTapCancel: _stop,
-        onLongPressStart: enabled
+        onLongPressStart: enabled && widget.repeatOnHold
             ? (_) {
                 _repeat = Timer.periodic(
                   const Duration(milliseconds: 110),
@@ -456,7 +578,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
                 );
               }
             : null,
-        onLongPressEnd: (_) => _stop(),
+        onLongPressEnd: widget.repeatOnHold ? (_) => _stop() : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 100),
           width: side,
