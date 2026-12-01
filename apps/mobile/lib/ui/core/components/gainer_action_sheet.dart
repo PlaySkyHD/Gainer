@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_card.dart';
 import 'gainer_pressable.dart';
+import 'gainer_sheet.dart';
 
 /// Aktion im Kontext-Sheet. Gewählte Aktionen liefern `value` als Ergebnis.
 final class GainerSheetAction<T> {
@@ -60,113 +61,78 @@ class GainerActionSheet<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return SafeArea(
-      top: false,
-      child: GestureDetector(
-        onVerticalDragEnd: (details) {
-          if ((details.primaryVelocity ?? 0) > 300) {
-            Navigator.of(context).pop();
-          }
-        },
-        child: Container(
-          margin: const EdgeInsets.all(GainerSpacing.xs),
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
-            GainerSpacing.s,
-            GainerSpacing.m,
-            GainerSpacing.m,
-          ),
-          decoration: BoxDecoration(
-            color: colors.elevatedSurface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const SizedBox(width: GainerRadii.iconButtonDiameter),
-                    Expanded(
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: GainerTypography.cardTitle.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                    _CloseButton(colors: colors),
-                  ],
-                ),
-                if (quickActions.isNotEmpty) ...[
-                  const SizedBox(height: GainerSpacing.s),
-                  Row(
-                    children: [
-                      for (final action in quickActions)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: GainerSpacing.xxs,
-                            ),
-                            child: _QuickAction<T>(action: action),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                for (final group in groups) ...[
-                  const SizedBox(height: GainerSpacing.s),
-                  GainerCard(
-                    padding: EdgeInsets.zero,
-                    clip: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Löschen und andere destruktive Aktionen stehen nie als große Kachel
+    // oben, sondern als rote Zeile am Ende, wie in iOS-Menüs.
+    final tiles = [
+      for (final action in quickActions)
+        if (!action.destructive) action,
+    ];
+    final destructive = [
+      for (final action in quickActions)
+        if (action.destructive) action,
+    ];
+    final allGroups = [...groups, if (destructive.isNotEmpty) destructive];
+    return GainerSwipeToDismiss(
+      child: GainerSheetFrame(
+        child: Builder(
+          builder: (context) {
+            final colors = GainerDesign.colorsOf(context);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                0,
+                GainerSpacing.m,
+                GainerSpacing.m,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GainerSheetHeader(title: title),
+                  if (tiles.isNotEmpty) ...[
+                    const SizedBox(height: GainerSpacing.xs),
+                    Row(
                       children: [
-                        for (var i = 0; i < group.length; i++) ...[
-                          if (i > 0)
-                            Container(
-                              height: 0.5,
-                              margin: const EdgeInsets.only(
-                                left: GainerSpacing.m,
+                        for (final action in tiles)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: GainerSpacing.xxs,
                               ),
-                              color: colors.separator,
+                              child: _QuickAction<T>(action: action),
                             ),
-                          _GroupRow<T>(action: group[i]),
-                        ],
+                          ),
                       ],
                     ),
-                  ),
+                  ],
+                  for (final group in allGroups) ...[
+                    const SizedBox(height: GainerSpacing.s),
+                    GainerCard(
+                      padding: EdgeInsets.zero,
+                      clip: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < group.length; i++) ...[
+                            if (i > 0)
+                              Container(
+                                height: 0.5,
+                                margin: const EdgeInsets.only(
+                                  left: GainerSpacing.m,
+                                ),
+                                color: colors.separator,
+                              ),
+                            _GroupRow<T>(action: group[i]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
-      ),
-    );
-  }
-}
-
-class _CloseButton extends StatelessWidget {
-  const _CloseButton({required this.colors});
-
-  final GainerColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Schließen',
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
-        onPressed: () => Navigator.of(context).pop(),
-        child: Icon(CupertinoIcons.xmark, size: 18, color: colors.primaryText),
       ),
     );
   }
@@ -186,7 +152,7 @@ class _QuickAction<T> extends StatelessWidget {
       effect: GainerPressEffect.scale,
       onTap: () => Navigator.of(context).pop<T>(action.value),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 76),
+        constraints: const BoxConstraints(minHeight: 72),
         padding: const EdgeInsets.symmetric(
           horizontal: GainerSpacing.xxs,
           vertical: GainerSpacing.xs,

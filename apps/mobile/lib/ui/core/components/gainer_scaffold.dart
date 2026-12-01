@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_toolbar_button.dart';
 import 'gainer_toolbar_slots.dart';
 
 /// Seite mit großem Titel am Listenanfang, der beim Scrollen in eine kompakte Titelleiste übergeht.
@@ -40,6 +41,22 @@ class _GainerScaffoldState extends State<GainerScaffold> {
         widget;
     final colors = GainerDesign.colorsOf(context);
     final theme = CupertinoTheme.of(context);
+    // Zurück sieht überall gleich aus: runder Knopf wie die übrigen
+    // Toolbar-Aktionen statt des blanken Systempfeils.
+    // Modale Vollbilder schließen mit X.
+    final route = ModalRoute.of(context);
+    final modal = route is PageRoute && route.fullscreenDialog;
+    final back =
+        leading ??
+        (route != null && route.canPop && route.impliesAppBarDismissal
+            ? GainerToolbarButton(
+                icon: modal
+                    ? CupertinoIcons.xmark
+                    : CupertinoIcons.chevron_left,
+                semanticLabel: modal ? 'Schließen' : 'Zurück',
+                onPressed: () => Navigator.of(context).maybePop(),
+              )
+            : null);
     return CupertinoTheme(
       data: theme.copyWith(
         textTheme: theme.textTheme.copyWith(
@@ -58,12 +75,10 @@ class _GainerScaffoldState extends State<GainerScaffold> {
             CupertinoSliverNavigationBar(
               backgroundColor: colors.background,
               largeTitle: Text(title),
-              leading: leading == null
+              automaticallyImplyLeading: false,
+              leading: back == null
                   ? null
-                  : GainerToolbarLeadingSlot(
-                      link: _toolbarLink,
-                      child: leading,
-                    ),
+                  : GainerToolbarLeadingSlot(link: _toolbarLink, child: back),
               trailing: trailing.isEmpty
                   ? null
                   : GainerToolbarTrailingSlot(
