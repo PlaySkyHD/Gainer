@@ -53,6 +53,7 @@ public sealed class ReusableMealMutationHandler(
 
         meal.Name = mutation.Values.Name;
         meal.Description = mutation.Values.Description;
+        meal.PreparationNotes = mutation.Values.PreparationNotes;
         meal.StandardPortion = mutation.Values.StandardPortion;
         ReusableMealComponent[] replacements = mutation.Values.Components
             .Select(item => CreateComponent(meal.Id, item))

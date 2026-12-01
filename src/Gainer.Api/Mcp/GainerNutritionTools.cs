@@ -207,7 +207,8 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "list_saved_meals", Title = "Gespeicherte Gerichte", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saved (reusable) meals with their ID, components, standard portion and nutrition per component.")]
+    [Description("Saved (reusable) meals with their ID, components, standard portion, nutrition per component and " +
+        "preparation notes (multi-line text such as oven temperature and time; null when empty).")]
     public async Task<SavedMealsResult> ListSavedMeals(
         [Description("Include archived meals.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
@@ -222,7 +223,8 @@ public sealed class GainerNutritionTools(
                     .OrderBy(component => component.Position)
                     .Select(component => new SavedMealComponentResult(
                         component.Name, component.Brand, component.AmountGrams, component.Totals))
-                    .ToList()))
+                    .ToList(),
+                meal.PreparationNotes))
             .ToList());
 
     [McpServerTool(Name = "get_water", Title = "Wasser", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -475,7 +477,8 @@ public sealed record SavedMealResult(
     string? Description,
     decimal StandardPortion,
     bool Archived,
-    IReadOnlyList<SavedMealComponentResult> Components);
+    IReadOnlyList<SavedMealComponentResult> Components,
+    string? PreparationNotes = null);
 
 public sealed record SavedMealComponentResult(string Name, string? Brand, decimal Grams, NutritionTotals Nutrition);
 

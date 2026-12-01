@@ -62,6 +62,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | correct or remove a logged food | `update_nutrition_entry`, `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
 | mark a day as training or rest day | `set_day_kind` | when replacing the user's choice |
 | keep a day or meal for later | `save_day_template`, `save_saved_meal` | when changing an existing one |
+| note how a saved meal is prepared (e.g. oven temperature and time) | `save_saved_meal` with `preparationNotes` (read via `list_saved_meals`; omitted keeps the text, empty clears it) | when changing an existing one |
 | remove a template or meal | `delete_day_template`, `archive_saved_meal` | yes |
 | change their calorie and macro target | `set_nutrition_targets` | yes |
 | take over a calculated calorie target they asked for | `apply_calculated_nutrition_targets` (same arguments as `preview_nutrition_targets`) | yes |
