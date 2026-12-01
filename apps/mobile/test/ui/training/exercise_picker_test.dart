@@ -336,7 +336,7 @@ void main() {
 
     await openRegion(tester, 'none');
     expect(pickerRow('Hammercurl'), findsOneWidget);
-    await tester.tap(find.text('Abbrechen'));
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
     await settle(tester);
 
     await tester.runAsync(

@@ -106,34 +106,48 @@ class MuscleLevelLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Semantics(
-      label: 'Legende Sätze: ${_labels.values.join(', ')}',
+      label: 'Legende Arbeitssätze: ${_labels.values.join(', ')}',
       excludeSemantics: true,
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: GainerSpacing.s,
-        runSpacing: GainerSpacing.xxs,
+      child: Column(
         children: [
-          for (final MapEntry(key: level, value: label) in _labels.entries)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: muscleLevelColor(level, colors) ?? colors.separator,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                const SizedBox(width: GainerSpacing.xxs),
-                Text(
-                  label,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ],
+          Text(
+            'Arbeitssätze pro Muskel',
+            textAlign: TextAlign.center,
+            style: GainerTypography.caption.copyWith(
+              color: colors.primaryText,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: GainerSpacing.s,
+            runSpacing: GainerSpacing.xxs,
+            children: [
+              for (final MapEntry(key: level, value: label) in _labels.entries)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color:
+                            muscleLevelColor(level, colors) ?? colors.separator,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(width: GainerSpacing.xxs),
+                    Text(
+                      label,
+                      style: GainerTypography.caption.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ],
       ),
     );

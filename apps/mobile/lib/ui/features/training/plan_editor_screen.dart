@@ -483,7 +483,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       _buildStartCard(canStart),
       const SizedBox(height: GainerSpacing.m),
       _buildDetailsCard(),
-      const SizedBox(height: GainerSpacing.m),
+      const SizedBox(height: GainerSpacing.l),
+      _buildSourceSection(),
+      const SizedBox(height: GainerSpacing.l),
       ..._buildEntries(),
       const SizedBox(height: GainerSpacing.s),
       GainerPillButton(
@@ -531,38 +533,63 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     ];
   }
 
+  /// „Training beginnen“ als ruhige Pille: Bearbeiten ist die Hauptaufgabe
+  /// des Screens, „Speichern“ oben die einzige gefüllte Aktion. Der Hinweis
+  /// erscheint nur, solange der Start nicht geht.
   Widget _buildStartCard(bool canStart) {
     final colors = GainerDesign.colorsOf(context);
-    final hint = canStart
-        ? 'Startet ein Training mit diesem Plan.'
-        : 'Speichere den Plan, um ein Training zu beginnen.';
-    return GainerCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Training beginnen',
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerPillButton(
+          key: const ValueKey('plan-editor-start'),
+          label: 'Training beginnen',
+          icon: CupertinoIcons.play_fill,
+          variant: GainerPillVariant.tonal,
+          expand: true,
+          onPressed: canStart ? _startPlan : null,
+        ),
+        if (!canStart)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              0,
+            ),
+            child: Text(
+              'Speichere den Plan, um ein Training zu beginnen.',
+              textAlign: TextAlign.center,
+              style: GainerTypography.caption.copyWith(
+                color: colors.secondaryText,
+              ),
             ),
           ),
-          const SizedBox(height: GainerSpacing.xxs),
-          Text(
-            hint,
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.s),
-          GainerPillButton(
-            key: const ValueKey('plan-editor-start'),
-            label: 'Training beginnen',
-            icon: CupertinoIcons.play_fill,
-            expand: true,
-            onPressed: canStart ? _startPlan : null,
-          ),
-        ],
-      ),
+      ],
+    );
+  }
+
+  /// Woher Gewicht und Wiederholungen beim Start kommen, als Auswahlzeilen
+  /// mit Haken: Die Beschriftungen bleiben auch bei großer Schrift lesbar.
+  Widget _buildSourceSection() {
+    final fromPlan = _source == PreviousValueSource.plan;
+    return GainerGroupedSection(
+      header: 'Gewichte übernehmen aus',
+      footer: 'Gilt für Gewicht und Wiederholungen beim Start.',
+      children: [
+        GainerListRow(
+          key: const ValueKey('plan-source-exercise'),
+          title: 'Letztem Training der Übung',
+          selected: !fromPlan,
+          onTap: () => _changed(() => _source = PreviousValueSource.exercise),
+        ),
+        GainerListRow(
+          key: const ValueKey('plan-source-plan'),
+          title: 'Letztem Training mit diesem Plan',
+          selected: fromPlan,
+          onTap: () => _changed(() => _source = PreviousValueSource.plan),
+        ),
+      ],
     );
   }
 
@@ -589,26 +616,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
             onChanged: (_) => _changed(() {}),
           ),
           if (_errors['name'] != null) _fieldError(_errors['name']!),
-          const SizedBox(height: GainerSpacing.m),
-          _fieldLabel('Vorwerte'),
-          GainerSegmentedControl<PreviousValueSource>(
-            options: const {
-              PreviousValueSource.exercise: 'Aktuellste',
-              PreviousValueSource.plan: 'Trainingsplan',
-            },
-            value: _source == PreviousValueSource.plan
-                ? PreviousValueSource.plan
-                : PreviousValueSource.exercise,
-            onChanged: (source) => _changed(() => _source = source),
-          ),
-          const SizedBox(height: GainerSpacing.xs),
-          Text(
-            'Aktuellste: Vorwerte jeder Übung aus dem letzten Training. '
-            'Trainingsplan: Vorwerte aus diesem Plan.',
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
           const SizedBox(height: GainerSpacing.m),
           _fieldLabel('Notizen'),
           CupertinoTextField(

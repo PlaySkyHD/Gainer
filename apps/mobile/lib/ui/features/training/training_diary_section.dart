@@ -303,23 +303,14 @@ class _DiaryRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          workout.title,
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
-                          ),
-                        ),
+                  _TitleWithDuration(
+                    title: Text(
+                      workout.title,
+                      style: GainerTypography.cardTitle.copyWith(
+                        color: colors.primaryText,
                       ),
-                      Text(
-                        duration,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ],
+                    ),
+                    duration: duration,
                   ),
                   for (final block in workout.exercises) ...[
                     const SizedBox(height: GainerSpacing.xxs),
@@ -430,29 +421,26 @@ class _CardioRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        cardioActivityIcon(session.activityType),
-                        size: 16,
-                        color: colors.destructive,
-                      ),
-                      const SizedBox(width: GainerSpacing.xxs),
-                      Expanded(
-                        child: Text(
-                          _title,
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
+                  _TitleWithDuration(
+                    title: Row(
+                      children: [
+                        Icon(
+                          cardioActivityIcon(session.activityType),
+                          size: 16,
+                          color: colors.destructive,
+                        ),
+                        const SizedBox(width: GainerSpacing.xxs),
+                        Flexible(
+                          child: Text(
+                            _title,
+                            style: GainerTypography.cardTitle.copyWith(
+                              color: colors.primaryText,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        formatDurationMinutes(session.duration),
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    duration: formatDurationMinutes(session.duration),
                   ),
                   if (summary != null) ...[
                     const SizedBox(height: GainerSpacing.xxs),
@@ -547,3 +535,34 @@ Future<bool> _confirmDelete(
       '„${workout.title}“ verschwindet sofort aus dem Tagebuch und wird beim nächsten Sync entfernt.',
   deleteLabel: _deleteLabel,
 );
+
+/// Titel mit Dauer rechts; bei großer Schrift steht die Dauer unter dem
+/// Titel, damit der Titel nicht mitten im Wort umbricht.
+class _TitleWithDuration extends StatelessWidget {
+  const _TitleWithDuration({required this.title, required this.duration});
+
+  final Widget title;
+  final String duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final text = Text(
+      duration,
+      style: GainerTypography.label.copyWith(color: colors.secondaryText),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) >= 1.5) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [title, text],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: title),
+        const SizedBox(width: GainerSpacing.xs),
+        text,
+      ],
+    );
+  }
+}

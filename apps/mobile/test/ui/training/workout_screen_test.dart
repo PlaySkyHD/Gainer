@@ -190,7 +190,8 @@ void main() {
     expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
     expect(find.text('Beenden'), findsNothing);
     expect(find.byIcon(CupertinoIcons.chevron_down), findsNothing);
-    expect(find.text('15. Okt.'), findsOneWidget);
+    // Titel und Datum stehen im Kopf.
+    expect(find.text('Do. 15. Okt.'), findsOneWidget);
 
     await tester.tap(find.byIcon(CupertinoIcons.checkmark));
     await settle(tester);

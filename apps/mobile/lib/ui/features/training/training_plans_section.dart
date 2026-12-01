@@ -14,9 +14,11 @@ import 'schedule_day_actions.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_sheet.dart';
 import 'training_today_card.dart';
+import 'workout_screen.dart';
 
-/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus, Planliste mit Umordnen,
-/// Duplizieren und Archivieren sowie der Rhythmus-Editor.
+/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus (mit „Fortsetzen“, solange
+/// ein Training läuft), Zeile „Rhythmus“, Planliste mit „Neuer Plan“,
+/// Umordnen, Duplizieren und Archivieren sowie der Katalog.
 enum _PlanAction { start, duplicate, archive }
 
 class TrainingPlansSection extends StatefulWidget {
@@ -95,6 +97,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       repository: widget.repository,
       activeWorkout: widget.activeWorkout,
       planId: planId,
+    );
+    if (mounted) await _viewModel.load();
+  }
+
+  Future<void> _resume() async {
+    final running = widget.activeWorkout.active;
+    if (running == null) return;
+    await openWorkoutScreen(
+      context,
+      repository: widget.repository,
+      activeWorkout: widget.activeWorkout,
+      workoutId: running.workoutId,
     );
     if (mounted) await _viewModel.load();
   }
@@ -299,15 +313,33 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           onStart: _start,
           onSetup: _openSchedule,
           onActions: _openDayActions,
+          activeWorkout: widget.activeWorkout,
+          onResume: _resume,
         ),
         const SizedBox(height: GainerSpacing.m),
       ],
+      if (!_editing && projection != null) ...[
+        _buildScheduleRow(),
+        const SizedBox(height: GainerSpacing.l),
+      ],
+      _buildPlansHeader(colors, canEdit: plans.isNotEmpty),
+      const SizedBox(height: GainerSpacing.xxs),
+      if (_editing) _buildEditableList(plans) else _buildList(plans, colors),
       if (plans.isEmpty)
-        _buildEmpty(colors)
-      else if (_editing)
-        _buildEditableList(plans)
-      else
-        _buildList(plans),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.xs,
+            GainerSpacing.m,
+            0,
+          ),
+          child: Text(
+            'Lege einen Plan an, z. B. „Push“, um Trainings schneller zu starten.',
+            style: GainerTypography.caption.copyWith(
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
     ];
   }
 
@@ -321,31 +353,6 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: GainerSpacing.xs,
-              runSpacing: GainerSpacing.xs,
-              children: [
-                GainerPillButton(
-                  label: 'Neuer Plan',
-                  icon: CupertinoIcons.add,
-                  onPressed: () => _openEditor(null),
-                ),
-                GainerPillButton(
-                  key: const ValueKey('training-plans-schedule'),
-                  label: 'Rhythmus',
-                  variant: GainerPillVariant.tonal,
-                  onPressed: _openSchedule,
-                ),
-                if (plans.isNotEmpty)
-                  GainerPillButton(
-                    key: const ValueKey('training-plans-edit-toggle'),
-                    label: _editing ? 'Fertig' : 'Bearbeiten',
-                    variant: GainerPillVariant.tonal,
-                    onPressed: () => setState(() => _editing = !_editing),
-                  ),
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.m),
             ..._stateChildren(plans, colors),
             const SizedBox(height: GainerSpacing.l),
             _buildCatalogSection(),
@@ -355,20 +362,100 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
-  Widget _buildEmpty(GainerColors colors) {
-    return GainerCard(
-      padding: const EdgeInsets.all(GainerSpacing.l),
-      child: Text(
-        'Noch keine Pläne. Lege einen Plan an, z. B. „Push“, um Trainings schneller zu starten.',
-        textAlign: TextAlign.center,
-        style: GainerTypography.body.copyWith(color: colors.secondaryText),
+  /// Zeile „Rhythmus“ mit der gewählten Art; ohne Rhythmus „Einrichten“.
+  Widget _buildScheduleRow() {
+    final schedule = _viewModel.projection?.schedule;
+    final value = switch (schedule?.mode) {
+      null => 'Einrichten',
+      TrainingScheduleMode.cycle => 'Zyklus',
+      TrainingScheduleMode.weekly => 'Feste Tage',
+    };
+    // Bei großer Schrift steht die Art unter dem Titel statt daneben.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('training-plans-schedule'),
+          title: 'Rhythmus',
+          leadingIcon: CupertinoIcons.calendar,
+          value: stacked ? null : value,
+          subtitle: stacked ? value : null,
+          showChevron: true,
+          onTap: _openSchedule,
+        ),
+      ],
+    );
+  }
+
+  /// Überschrift „Pläne“ mit „Bearbeiten“ als ruhigem Textknopf rechts.
+  Widget _buildPlansHeader(GainerColors colors, {required bool canEdit}) {
+    return Padding(
+      padding: const EdgeInsets.only(left: GainerSpacing.m),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Pläne',
+              style: GainerTypography.label.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+          if (canEdit)
+            CupertinoButton(
+              key: const ValueKey('training-plans-edit-toggle'),
+              padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+              minimumSize: const Size(44, 36),
+              onPressed: () => setState(() => _editing = !_editing),
+              child: Text(
+                _editing ? 'Fertig' : 'Bearbeiten',
+                style: GainerTypography.label.copyWith(
+                  color: colors.accent,
+                  fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildList(List<TrainingPlanModel> plans) {
+  /// „Neuer Plan“ als letzte Zeile der Planliste, wie „Hinzufügen“ in iOS.
+  Widget _newPlanRow(GainerColors colors) {
+    return GainerPressable(
+      key: const ValueKey('training-plans-new'),
+      onTap: () => _openEditor(null),
+      semanticLabel: 'Neuer Plan',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: 11,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                CupertinoIcons.add_circled_solid,
+                size: 22,
+                color: colors.accent,
+              ),
+              const SizedBox(width: GainerSpacing.s),
+              Expanded(
+                child: Text(
+                  'Neuer Plan',
+                  style: GainerTypography.body.copyWith(color: colors.accent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(List<TrainingPlanModel> plans, GainerColors colors) {
     return GainerGroupedSection(
-      header: 'Pläne',
       children: [
         for (final plan in plans)
           GainerSwipeToDelete(
@@ -386,6 +473,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
               longPressLabel: 'Aktionen',
             ),
           ),
+        _newPlanRow(colors),
       ],
     );
   }

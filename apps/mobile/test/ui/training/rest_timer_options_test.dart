@@ -342,8 +342,7 @@ void main() {
 
         await tester.tap(find.byIcon(CupertinoIcons.plus).last);
         await tester.pumpAndSettle();
-        expect(find.text('Abbrechen'), findsOneWidget);
-        expect(find.text('Timer hinzufügen'), findsOneWidget);
+        expect(find.text('Neuer Timer'), findsOneWidget);
         await tester.tap(find.text('Hinzufügen'));
         await tester.pumpAndSettle();
 
@@ -366,21 +365,19 @@ void main() {
 
           await tester.tap(find.bySemanticsLabel('Shortcut hinzufügen'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Abbrechen'));
+          // Das X des Dauer-Sheets schließt ohne Auswahl.
+          await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
           await tester.pumpAndSettle();
           expect(controller.shortcuts.seconds, [60, 120, 180]);
 
           await tester.tap(find.bySemanticsLabel('Shortcut hinzufügen'));
           await tester.pumpAndSettle();
-          await tester.drag(
-            find.byType(CupertinoPicker).first,
-            const Offset(0, -64),
-          );
+          await tester.tap(find.text('5:00'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Hinzufügen'));
           await tester.pumpAndSettle();
 
-          expect(controller.shortcuts.seconds, [60, 120, 180, 240]);
+          expect(controller.shortcuts.seconds, [60, 120, 180, 300]);
         });
       },
     );

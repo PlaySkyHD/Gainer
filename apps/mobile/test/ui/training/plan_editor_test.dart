@@ -419,7 +419,8 @@ void main() {
     );
     await settle(tester);
 
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await settle(tester);
 
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
@@ -467,7 +468,8 @@ void main() {
     expect(slow.createCalls, 1);
     await tester.enterText(name, 'Push 2');
     await tester.pump();
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);

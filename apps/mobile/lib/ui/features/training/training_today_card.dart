@@ -2,22 +2,39 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'active_workout_controller.dart';
 import 'training_schedule_format.dart';
+import 'workout_elapsed_text.dart';
 
 /// Karte „Heute“ nach `training-schedule` („Heutiges Training im
 /// Trainings-Tab“): geplantes Training mit „Starten“, erledigt, Ruhetag mit
 /// dem nächsten Training oder „Rhythmus einrichten“. Langes Drücken öffnet
-/// die Tagesaktionen über [onActions].
+/// die Tagesaktionen über [onActions]. Läuft ein Training, zeigt die Karte
+/// es mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
+/// und [onResume] gesetzt sind.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,
     required this.onStart,
     required this.onSetup,
     required this.onActions,
+    this.activeWorkout,
+    this.onResume,
+    this.clock,
     super.key,
   });
+
+  /// Aktives Training des Kontos; die Karte hört darauf.
+  final ActiveWorkoutController? activeWorkout;
+
+  /// Öffnet das laufende Training.
+  final VoidCallback? onResume;
+
+  /// Uhr für die Laufzeit; Standard ist die Systemzeit.
+  final DateTime Function()? clock;
 
   final TrainingScheduleProjection projection;
 
@@ -30,7 +47,18 @@ class TrainingTodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final controller = activeWorkout;
+    if (controller == null || onResume == null) return _build(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final running = onResume == null ? null : activeWorkout?.active;
+    if (running != null) return _resume(colors, running);
     if (projection.schedule == null) return _setup(colors);
 
     final trainings = projection.day(projection.today).trainings;
@@ -203,6 +231,55 @@ class TrainingTodayCard extends StatelessWidget {
       ],
     );
     if (chosen != null) onActions(chosen);
+  }
+
+  /// Laufendes Training: Titel, Laufzeit und „Fortsetzen“. Ein zweites
+  /// Training ließe sich ohnehin nicht starten.
+  Widget _resume(GainerColors colors, Workout running) {
+    return KeyedSubtree(
+      key: const ValueKey('training-today-card'),
+      child: GainerCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(CupertinoIcons.timer, size: 20, color: colors.accent),
+                const SizedBox(width: GainerSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Läuft: ${running.title}',
+                    style: GainerTypography.cardTitle.copyWith(
+                      color: colors.primaryText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: GainerSpacing.xxs),
+            DefaultTextStyle(
+              style: GainerTypography.label.copyWith(
+                color: colors.secondaryText,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              child: WorkoutElapsedText(
+                startedAtUtc: running.startedAtUtc,
+                now: clock ?? DateTime.now,
+                prefix: 'Trainingszeit ',
+              ),
+            ),
+            const SizedBox(height: GainerSpacing.s),
+            GainerPillButton(
+              key: const ValueKey('training-today-resume'),
+              label: 'Fortsetzen',
+              icon: CupertinoIcons.play_fill,
+              expand: true,
+              onPressed: onResume,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _setup(GainerColors colors) {

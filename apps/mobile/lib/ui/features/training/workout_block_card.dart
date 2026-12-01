@@ -31,11 +31,11 @@ enum _BlockAction {
 
 enum _WarmupAction { enter }
 
-enum _SetAction { duplicate, moveUp, moveDown, remove }
+enum _SetAction { duplicate, moveUp, moveDown, note, remove }
 
-/// Übungskarte: Name, Stammnotiz (nur lesend), Blocknotiz, Satzzeilen und
-/// Fußzeile mit „Satz hinzufügen“, Verlauf, Graph und Rekorden. Die Fußzeilen-
-/// Icons und das Blockmenü öffnen die Statistik derselben Übung.
+/// Übungskarte: Name, Stammnotiz (nur lesend), Blocknotiz, eine
+/// Spaltenüberschrift, Satzzeilen und „Satz hinzufügen“. Verlauf, Graphen und
+/// Rekorde derselben Übung stehen im Übungsmenü.
 /// [supersetLabel] (A, B, …) kennzeichnet Blöcke innerhalb eines Supersets.
 class WorkoutBlockCard extends StatelessWidget {
   const WorkoutBlockCard({
@@ -90,7 +90,7 @@ class WorkoutBlockCard extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: GainerSpacing.s),
+          const SizedBox(height: GainerSpacing.xxs),
           if (block.sets.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
@@ -110,67 +110,39 @@ class WorkoutBlockCard extends StatelessWidget {
               ),
               onTap: () => _showWarmupMenu(context),
             ),
+          if (block.sets.isNotEmpty)
+            SetGridHeader(
+              kind: block.exerciseTypeSnapshot,
+              unit: viewModel.weightUnit,
+              showRir: viewModel.showRir,
+            ),
           for (var index = 0; index < block.sets.length; index++)
             _buildSetRow(context, index, labels, previous),
-          const SizedBox(height: GainerSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
-                    onPressed: () => viewModel.addSet(block.workoutExerciseId),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.add,
-                          size: 18,
-                          color: colors.accent,
-                        ),
-                        const SizedBox(width: GainerSpacing.xxs),
-                        Flexible(
-                          child: Text(
-                            'Satz hinzufügen',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GainerTypography.label.copyWith(
-                              color: colors.accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+              onPressed: () => viewModel.addSet(block.workoutExerciseId),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.add, size: 18, color: colors.accent),
+                  const SizedBox(width: GainerSpacing.xxs),
+                  Flexible(
+                    child: Text(
+                      'Satz hinzufügen',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: GainerSpacing.s),
-              _FooterIconButton(
-                icon: CupertinoIcons.clock,
-                semanticLabel: 'Verlauf',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.history),
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              _FooterIconButton(
-                icon: CupertinoIcons.chart_bar,
-                semanticLabel: 'Graph',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.chart),
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              _FooterIconButton(
-                icon: CupertinoIcons.rosette,
-                semanticLabel: 'Rekorde',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.records),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -249,7 +221,7 @@ class WorkoutBlockCard extends StatelessWidget {
     List<LoggedSet?> previous,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
       child: SetRow(
         key: ValueKey(block.sets[index].setId),
         loggedSet: block.sets[index],
@@ -574,10 +546,23 @@ class WorkoutBlockCard extends StatelessWidget {
         [
           for (final type in SetType.values)
             GainerSheetAction<Object>(
-              label: _setTypeLabel(type, current: type == set.setType),
-              icon: _setTypeIcon(type),
+              label: _setTypeLabel(type),
+              // Die aktuelle Satzart trägt einen Haken statt ihres Symbols.
+              icon: type == set.setType
+                  ? CupertinoIcons.checkmark_alt
+                  : _setTypeIcon(type),
               value: type,
+              hint: type == set.setType ? 'Aktuell' : null,
             ),
+        ],
+        [
+          GainerSheetAction<Object>(
+            label: (set.notes?.trim().isNotEmpty ?? false)
+                ? 'Notiz bearbeiten'
+                : 'Notiz hinzufügen',
+            icon: CupertinoIcons.text_bubble,
+            value: _SetAction.note,
+          ),
         ],
         const [
           GainerSheetAction<Object>(
@@ -600,6 +585,8 @@ class WorkoutBlockCard extends StatelessWidget {
         await viewModel.moveSet(blockId, set.setId, -1);
       case _SetAction.moveDown:
         await viewModel.moveSet(blockId, set.setId, 1);
+      case _SetAction.note:
+        await _editSetNotes(context, set);
       case _SetAction.remove:
         await _removeSet(context, set, label);
       case _:
@@ -653,14 +640,11 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 }
 
-String _setTypeLabel(SetType type, {required bool current}) {
-  final name = switch (type) {
-    SetType.normal => 'Normaler Satz',
-    SetType.warmup => 'Aufwärmsatz',
-    SetType.dropset => 'Dropsatz',
-  };
-  return current ? '$name (aktuell)' : name;
-}
+String _setTypeLabel(SetType type) => switch (type) {
+  SetType.normal => 'Normaler Satz',
+  SetType.warmup => 'Aufwärmsatz',
+  SetType.dropset => 'Dropsatz',
+};
 
 IconData _setTypeIcon(SetType type) => switch (type) {
   SetType.normal => CupertinoIcons.circle,
@@ -697,43 +681,6 @@ class _WarmupHintRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FooterIconButton extends StatelessWidget {
-  const _FooterIconButton({
-    required this.icon,
-    required this.semanticLabel,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        color: colors.elevatedSurface,
-        disabledColor: colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
-        onPressed: onPressed,
-        child: Icon(
-          icon,
-          size: 18,
-          color: enabled ? colors.accent : colors.placeholderText,
         ),
       ),
     );
