@@ -116,12 +116,24 @@ final trainingScenarios = <ScreenshotScenario>[
       await d.tapText('Übung hinzufügen');
     },
   ),
-  ScreenshotScenario('training-minimized', 'Minimiertes Training über Tabs', (
-    d,
-  ) async {
-    await _startPlanWorkout(d);
-    await d.tapSemantics('Minimieren');
-  }),
+  ScreenshotScenario(
+    'training-minimized',
+    'Minimiertes Training über Tabs mit dem nächsten offenen Satz',
+    (d) async {
+      await _startPlanWorkout(d);
+      // Satz 1 der Kniebeuge erfassen: Die Leiste nennt dann Satz 2.
+      await d.tap(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == 'Satz 1, Vorwert übernehmen',
+            )
+            .first,
+      );
+      await d.tapSemantics('Minimieren');
+    },
+  ),
   ScreenshotScenario('training-muscles', 'Statistik: Muskelkarte', (d) async {
     await d.tab('Training');
     await d.tapText('Statistik');

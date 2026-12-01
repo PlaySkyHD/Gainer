@@ -62,6 +62,49 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
     },
   ),
   ScreenshotScenario(
+    'training-rest-suggested',
+    'Ein Satz erfasst: „Pause starten“ gefüllt als Hauptaktion',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
+      // Das Antippen hat den Satz nach oben gerollt; zurück an den Anfang.
+      await d.scrollBy(-2000);
+    },
+  ),
+  ScreenshotScenario(
+    'training-rest-paused',
+    'Pausenleiste angehalten: ▶ Fortsetzen neben ✕',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tapSemantics('Timer');
+      await d.tapSemantics('Timer auf 1:00');
+      await d.tapSemantics('Anhalten');
+      await d.tester.tapAt(const Offset(200, 120));
+      await d.settle();
+    },
+  ),
+  ScreenshotScenario(
+    'training-collapsed',
+    'Kniebeuge erledigt und nach dem ersten Satz Bankdrücken zugeklappt',
+    (d) async {
+      await _startPlanWorkout(d);
+      for (final set in ['Satz 1', 'Satz 2', 'Satz 3']) {
+        await d.tap(_semantics('$set, Vorwert übernehmen').first);
+      }
+      // Der erste offene Kreis gehört jetzt zu Bankdrücken.
+      await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
+      await d.scrollBy(-2000);
+    },
+  ),
+  ScreenshotScenario(
+    'training-day-actions',
+    'Trainings-Tab: Tagesaktionen als Pull-down am „…“',
+    (d) async {
+      await d.tab('Training');
+      await d.tapKey('training-today-actions');
+    },
+  ),
+  ScreenshotScenario(
     'training-u-resume',
     'Minimiert und wieder geöffnet: Liste steht an derselben Stelle',
     (d) async {

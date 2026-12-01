@@ -56,6 +56,9 @@ void main() {
       expect(controller.phase, RestTimerPhase.paused);
       expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
       expect(find.bySemanticsLabel('Fortsetzen'), findsOneWidget);
+      // Der Zustand steht als Wort über der Zahl, nicht nur als Symbol.
+      expect(find.text('Angehalten'), findsOneWidget);
+      expect(find.text('Pause'), findsNothing);
 
       await tester.tap(find.bySemanticsLabel('Fortsetzen'));
       await tester.pump();

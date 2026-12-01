@@ -15,9 +15,9 @@ import 'workout_elapsed_text.dart';
 /// dem nächsten Training oder „Rhythmus einrichten“. Der Knopf „…“ oben
 /// rechts öffnet ein Pull-down mit den zulässigen Tagesaktionen; die gewählte
 /// läuft über [onActions] ohne weiteres Sheet. Langes Drücken und die
-/// VoiceOver-Aktion „Tagesaktionen“ öffnen das Kontext-Sheet. Läuft ein Training, zeigt die Karte
-/// es mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
-/// und [onResume] gesetzt sind.
+/// VoiceOver-Aktion „Tagesaktionen“ öffnen das Kontext-Sheet. Läuft ein
+/// Training, zeigt die Karte es mit Laufzeit und „Fortsetzen“ statt
+/// „Starten“, sofern [activeWorkout] und [onResume] gesetzt sind.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,

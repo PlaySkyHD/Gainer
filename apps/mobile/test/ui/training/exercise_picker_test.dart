@@ -558,6 +558,15 @@ void main() {
         // verwendet“; Alternativen stehen dort nicht doppelt.
         expect(pickerRow('Bankdrücken'), findsNothing);
         expect(pickerRow('Kniebeuge'), findsOneWidget);
+        // Auch die übrigen Zeilen zeigen beim Ersetzen Hauptmuskel und
+        // Gerät statt der Übungsart: So fällt auf, was nicht passt.
+        expect(
+          find.descendant(
+            of: pickerRow('Kniebeuge'),
+            matching: find.text('Quadrizeps · Langhantel'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 

@@ -218,6 +218,16 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     ];
   }
 
+  /// Erster Hauptmuskel und Gerät, etwa „Quadrizeps · Langhantel“; leer ohne
+  /// beides.
+  static String _muscleAndEquipment(CatalogExercise exercise) {
+    final equipment = exercise.equipment?.trim() ?? '';
+    return [
+      ?exercise.primaryMuscles.firstOrNull?.label,
+      if (equipment.isNotEmpty) equipment,
+    ].join(' · ');
+  }
+
   /// Warum eine Alternative passt, aus der vorhandenen Muskelzuordnung:
   /// gemeinsamer Hauptmuskel und Gerät, etwa „Brust · Kurzhantel“. Ohne
   /// gemeinsamen Hauptmuskel ein gemeinsamer anderer Muskel.
@@ -442,12 +452,17 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
   /// [reason]: Untertitel einer Alternative, warum sie passt
   /// („Brust · Kurzhantel“); so fällt auch eine ohne das belegte Gerät auf.
+  /// Beim Ersetzen zeigen auch die übrigen Zeilen Hauptmuskel und Gerät, damit
+  /// sich Passendes von Unpassendem unterscheiden lässt; sonst die Übungsart.
   Widget _exerciseRow(CatalogExercise exercise, {String? reason}) {
     final index = _selected.indexWhere((item) => item.id == exercise.id);
+    final replacing = widget.replacingExerciseId != null;
+    final described =
+        reason ?? (replacing ? _muscleAndEquipment(exercise) : '');
     return GainerListRow(
       title: exercise.name,
-      subtitle: reason != null && reason.isNotEmpty
-          ? reason
+      subtitle: described.isNotEmpty
+          ? described
           : _kindLabel(exercise.exerciseType),
       trailing: _mode == _PickerMode.superset
           ? _SelectionMark(selected: index >= 0)
