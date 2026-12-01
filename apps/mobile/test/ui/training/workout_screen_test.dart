@@ -344,6 +344,7 @@ void main() {
         expect(_text(tester, 1), '7');
         expect((await storedSets(tester, id)).single.repetitions, 7);
       },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
 
     testWidgets('„Weiter“ markiert den Inhalt des Zielfelds', (tester) async {

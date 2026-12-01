@@ -222,6 +222,7 @@ void main() {
       '4 Sätze haben noch keine vollständigen Werte:\n'
       'Kniebeuge: Satz 3\n'
       'Rudern: alle 3 Sätze\n'
+      '\n'
       'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
       'Ohne Vorwert bleibt ein Feld leer.',
     );

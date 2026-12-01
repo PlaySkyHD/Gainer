@@ -842,6 +842,8 @@ String _missingValuesMessage(MissingValueSummary missing) {
       else
         '${block.exerciseName}: Satz ${block.setLabels.join(', ')}',
     if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
+    // Leerzeile: Die Liste hebt sich von der Erklärung ab.
+    '',
     'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
         'Ohne Vorwert bleibt ein Feld leer.',
   ].join('\n');
