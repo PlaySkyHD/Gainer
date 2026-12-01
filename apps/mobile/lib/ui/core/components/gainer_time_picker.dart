@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_segmented_control.dart';
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
@@ -15,6 +16,7 @@ class GainerTimeOfDayPicker extends StatefulWidget {
     required this.minuteOfDay,
     required this.onChanged,
     this.minuteStep = 1,
+    this.suggestion = false,
     super.key,
   });
 
@@ -22,6 +24,10 @@ class GainerTimeOfDayPicker extends StatefulWidget {
   final int minuteOfDay;
   final ValueChanged<int> onChanged;
   final int minuteStep;
+
+  /// true: [minuteOfDay] ist nur ein Vorschlag; die Anzeige ist blass und
+  /// sagt „Vorschlag“, bis eine Stunde oder Minute gewählt ist.
+  final bool suggestion;
 
   @override
   State<GainerTimeOfDayPicker> createState() => _GainerTimeOfDayPickerState();
@@ -97,11 +103,24 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
               ],
             ),
           ),
-          const SizedBox(height: GainerSpacing.m),
-          Text(
-            _editingHour ? 'Stunde' : 'Minute',
-            textAlign: TextAlign.center,
-            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          if (widget.suggestion)
+            Padding(
+              padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+              child: Text(
+                'Vorschlag · tippe eine Stunde',
+                textAlign: TextAlign.center,
+                style: GainerTypography.label.copyWith(
+                  color: colors.secondaryText,
+                ),
+              ),
+            ),
+          const SizedBox(height: GainerSpacing.s),
+          // Sichtbar, was gerade gewählt wird; Antippen wechselt.
+          GainerSegmentedControl<bool>(
+            key: const ValueKey('gainer-time-part'),
+            options: const {true: 'Stunde', false: 'Minute'},
+            value: _editingHour,
+            onChanged: (hour) => setState(() => _editingHour = hour),
           ),
           const SizedBox(height: GainerSpacing.xs),
           if (_editingHour)
@@ -176,7 +195,11 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
           child: Text(
             text,
             style: _displayStyle.copyWith(
-              color: active ? colors.accent : colors.primaryText,
+              color: widget.suggestion
+                  ? colors.placeholderText
+                  : active
+                  ? colors.accent
+                  : colors.primaryText,
             ),
           ),
         ),

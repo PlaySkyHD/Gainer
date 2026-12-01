@@ -370,6 +370,7 @@ class _GainerDateRowState extends State<GainerDateRow> {
     final time = GainerTimeOfDayPicker(
       minuteOfDay: _minuteOfDay(_base),
       minuteStep: widget.minuteStep,
+      suggestion: widget.value == null,
       onChanged: (minutes) => widget.onChanged?.call(_atMinute(_base, minutes)),
     );
     if (widget.mode == GainerDateMode.time) return time;

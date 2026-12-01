@@ -174,13 +174,29 @@ class _RestTimerBarState extends State<RestTimerBar> {
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            expired ? restTimerExpiredText : countdownText,
-            textAlign: TextAlign.center,
-            style: GainerTypography.timer.copyWith(
-              fontSize: expired ? 20 : 24,
-              color: expired ? colors.accent : colors.primaryText,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Benennt die Zahl, damit sie nicht mit der Trainingszeit
+              // verwechselt wird.
+              if (!expired)
+                ExcludeSemantics(
+                  child: Text(
+                    'Pause',
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ),
+              Text(
+                expired ? restTimerExpiredText : countdownText,
+                textAlign: TextAlign.center,
+                style: GainerTypography.timer.copyWith(
+                  fontSize: expired ? 20 : 24,
+                  color: expired ? colors.accent : colors.primaryText,
+                ),
+              ),
+            ],
           ),
         ),
       ),

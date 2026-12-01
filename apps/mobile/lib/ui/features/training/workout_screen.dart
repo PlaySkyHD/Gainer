@@ -498,10 +498,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (timer != null)
-                  RestTimerBar(
-                    controller: timer,
-                    trainingStartedAtUtc: workout?.startedAtUtc,
-                  ),
+                  // Die Trainingszeit steht schon im Kopf; die Leiste zeigt
+                  // nur die Pause.
+                  RestTimerBar(controller: timer),
                 if (editing)
                   GainerNumericAccessoryBar(
                     onPrevious: () => _moveFocus(forward: false),
