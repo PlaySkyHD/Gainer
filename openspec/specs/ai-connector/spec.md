@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -119,7 +119,7 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **GIVEN** eine Einheit von Nutzer A mit Zielbereich, Pulsreihe und Erholungspuls
 - **WHEN** die verbundene App `get_cardio_session` aufruft
 - **THEN** enthalten die Kennzahlen Dauer, Durchschnittspuls, Zeit und Anteil im Zielbereich und die Erholung wie in der App
-- **AND** die HRV fehlt bei weniger als 30 gültigen RR-Differenzen; Pulszonen, Wochenziel und Maximalpuls liegen nur auf dem Telefon
+- **AND** die HRV fehlt bei weniger als 30 gültigen RR-Differenzen; Pulszonen und Wochenziel liegen nur auf dem Telefon, maximale Herzfrequenz und Ruhepuls liefert `get_profile`
 
 #### Scenario: Ernährungsdurchschnitt
 - **GIVEN** Nutzer A hat heute nichts und an drei der letzten sieben Tage gegessen, einer davon als Ruhetag festgelegt
@@ -143,6 +143,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **GIVEN** ein Ziel mit Ruhetag-Ziel, ein Tag mit erledigtem Training, ein Ruhetag laut Rhythmus und ein Ruhetag, den Nutzer A als Trainingstag festgelegt hat
 - **WHEN** die verbundene App `get_nutrition_days` für diese Tage aufruft
 - **THEN** nennt jeder Tag die automatische Tagesart und das geltende Ziel: das Trainingstag-Ziel am Trainingstag und am festgelegten Tag, das Ruhetag-Ziel am Ruhetag laut Rhythmus
+
+#### Scenario: Persönliche Daten
+- **GIVEN** Nutzer A hat Größe und Geschlecht gespeichert, Nutzer B ein vollständiges Profil
+- **WHEN** die verbundene App von Nutzer A `get_profile` aufruft
+- **THEN** enthält die Antwort nur die Werte von A, leere Felder bleiben leer, und als fehlend für den Rechner steht das Geburtsdatum
+- **AND** mit Geburtsdatum enthält sie das Alter am heutigen Tag
 
 #### Scenario: Berechnetes Ernährungsziel
 - **GIVEN** Nutzer A und Nutzer B haben je ein aus dem Bedarfsrechner übernommenes Ziel
@@ -276,7 +282,7 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 #### Scenario: Werkzeugliste
 - **GIVEN** eine verbundene App mit Schreibrecht
 - **WHEN** sie `tools/list` abruft
-- **THEN** enthält die Liste `log_food`, `update_nutrition_entry`, `delete_nutrition_entry`, `set_day_kind`, `apply_day_template`, `save_day_template`, `delete_day_template`, `save_saved_meal`, `archive_saved_meal`, `set_nutrition_targets`, `log_water`, `save_check_in`, `set_body_goal` und `update_strava_settings`
+- **THEN** enthält die Liste `log_food`, `update_nutrition_entry`, `delete_nutrition_entry`, `set_day_kind`, `apply_day_template`, `save_day_template`, `delete_day_template`, `save_saved_meal`, `archive_saved_meal`, `set_nutrition_targets`, `log_water`, `save_check_in`, `set_body_goal`, `set_profile` und `update_strava_settings`
 
 #### Scenario: Eintrag aus einem Gericht
 - **GIVEN** Nutzer A hat das Gericht „Overnight Oats“ mit zwei Komponenten und Standardportion 1, Nutzer B ein eigenes Gericht
@@ -301,7 +307,7 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 
 ### Requirement: Schreiben nur mit aktueller App
 
-Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Für Trainingspläne, Rhythmus, Trainings und eigene Übungen MUST dasselbe unter Protokoll 7 gelten. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
+Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Für Trainingspläne, Rhythmus, Trainings und eigene Übungen MUST dasselbe unter Protokoll 7 gelten, für persönliche Daten unter Protokoll 8. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
 
 #### Scenario: Alte App ist Schreibgerät
 - **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 5 registriert
@@ -313,6 +319,11 @@ Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registrier
 - **WHEN** die verbundene App `log_water` und danach `save_training_plan` aufruft
 - **THEN** speichert sie das Wasser, und für den Plan meldet das Tool, dass die App aktualisiert werden muss
 - **AND** nach der Registrierung mit Protokoll 7 speichert `save_training_plan` den Plan
+
+#### Scenario: App mit Protokoll 7 und persönliche Daten
+- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 7 registriert
+- **WHEN** die verbundene App `set_profile` aufruft
+- **THEN** meldet das Tool, dass die App aktualisiert werden muss, und nach der Registrierung mit Protokoll 8 speichert es die Werte
 
 ### Requirement: Bestätigung vor Ändern und Löschen
 
@@ -400,3 +411,23 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Train
 - **GIVEN** im Katalog gibt es eine aktive Übung „Bankdrücken“
 - **WHEN** die verbundene App `save_exercise` mit dem Namen „Bankdrücken“ aufruft
 - **THEN** legt das Tool nichts an und nennt die vorhandene Übung
+
+### Requirement: Persönliche Daten über MCP
+
+Der MCP-Server SHALL verbundenen Apps mit Schreibrecht `set_profile` anbieten. Es MUST nur die genannten Felder ändern, mit `clear` Felder leeren, dieselben Grenzen wie der Sync vor jeder Rückfrage prüfen und nur das Profil des Nutzers der verbundenen App ändern. Das Füllen oder Leeren eines leeren Felds SHALL ohne Rückfrage gelingen und das Feld markieren; das Ändern oder Leeren eines gespeicherten Werts MUST die Bestätigung des Nutzers verlangen.
+
+#### Scenario: Persönliche Daten setzen
+- **GIVEN** das Profil von Nutzer A ist leer, Nutzer B hat ein Profil
+- **WHEN** die verbundene App von Nutzer A `set_profile` mit Größe 182,5 cm und Geschlecht männlich aufruft
+- **THEN** speichert das Tool ohne Rückfrage, nur genannte Felder ändern sich, und das Profil von Nutzer B bleibt unverändert
+
+#### Scenario: Gespeicherten Wert ändern oder leeren
+- **GIVEN** das Profil von Nutzer A hat Größe und Geschlecht
+- **WHEN** die verbundene App eine andere Größe setzt oder das Geschlecht mit `clear` leert
+- **THEN** liefert der erste Aufruf eine Zusammenfassung und einen Bestätigungstoken und ändert nichts, erst der Aufruf mit Token speichert
+- **AND** ein Ruhepuls von 29 bpm, auch über einem gespeicherten Wert, oder ein unbekanntes Feld in `clear` ergibt sofort einen Tool-Fehler ohne Bestätigungstoken
+
+#### Scenario: Leeres Feld bewusst leeren
+- **GIVEN** die maximale Herzfrequenz von Nutzer A war nie gesetzt
+- **WHEN** die verbundene App sie mit `clear` leert und später ein Telefon seine lokalen Werte übernimmt
+- **THEN** speichert das Tool ohne Rückfrage, und die maximale Herzfrequenz bleibt leer

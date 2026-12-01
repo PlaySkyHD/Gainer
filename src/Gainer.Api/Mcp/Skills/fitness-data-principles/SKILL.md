@@ -20,6 +20,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
 | How are my weight, sleep and recovery? | `list_check_ins` | `get_body_goals` for the goal |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV |
+| What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
 
 ## Read the figures correctly
 
@@ -29,7 +30,8 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 - In `get_nutrition_targets`, `origin: Calculated` means the target comes from Gainer's calorie calculator and the user saved it themselves; `reason` is the short explanation the app shows, and the derivation is in `derivation`. `Manual` targets were entered by the user.
 - Warm-up sets do not count in sets and volume unless the tool was asked to include them.
 - Workout summaries and records use effective weights including the body weight share; recommendations use the weight the user logged.
-- The user's heart rate zone settings, maximum heart rate, weekly cardio target and daily water goal are stored only on the phone. Say that they are not available instead of estimating them. A session's target zone and the time spent in it do come from `get_cardio_session`.
+- Birth date, age, height, sex for the calorie formulas, maximum and resting heart rate and the weight unit come from `get_profile`. An empty value was not entered; do not estimate it.
+- The user's heart rate zone settings, weekly cardio target and daily water goal are stored only on the phone. Say that they are not available instead of estimating them. A session's target zone and the time spent in it do come from `get_cardio_session`.
 - Some results use PascalCase values such as `Stagnating` or `IncreaseWeight`. Put them into plain words. The `Text` of a recommendation is the German sentence the app shows.
 
 ## Give advice carefully
@@ -39,7 +41,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 - Do not set new calorie or macro targets yourself. Explain how intake, target and weight trend relate, and leave the numbers to the user; `set_nutrition_targets` only saves targets the user chose.
 - Respect injuries and limits the user mentions. For pain, injury, illness or medication, refer the user to a doctor or physiotherapist.
 - If the data shows very low intake, rapid weight loss or hardly any recovery, point it out neutrally and suggest professional advice instead of optimising further.
-- When the user wants to log or change nutrition, water, a check-in, the body goal, Strava settings, training plans, the training rhythm, finished workouts or own exercises, use the write tools below if they are available. For cardio, a workout the phone is recording right now, and when the write tools are missing, tell them where to do it in the Gainer app.
+- When the user wants to log or change nutrition, water, a check-in, the body goal, personal data, Strava settings, training plans, the training rhythm, finished workouts or own exercises, use the write tools below if they are available. For cardio, a workout the phone is recording right now, and when the write tools are missing, tell them where to do it in the Gainer app.
 - Do not invent training plans, exercises or schedule changes the user did not ask for. When you propose a training change, start from Gainer's recommendation in `get_training_analysis` and save it only after the user agreed to the concrete plan.
 
 ## Log and change data
@@ -58,6 +60,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | log water | `log_water` with `addMl` (or `totalMl` to set the day) | when setting a stored total |
 | log weight, sleep or steps | `save_check_in` | when correcting a stored check-in |
 | start a new weight goal | `set_body_goal` | when an active goal exists |
+| enter or correct birth date, height, sex, heart rates or weight unit | `set_profile` (`clear` empties a field) | when changing or clearing a stored value |
 | turn the Strava export on or off | `update_strava_settings` | yes |
 | create or change a training plan | `save_training_plan` (entry IDs from `get_training_plan` keep entries) | when changing an existing plan |
 | remove a plan or change the order of plans | `archive_training_plan`, `reorder_training_plans` | archiving: yes |

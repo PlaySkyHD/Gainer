@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Mutations;
+using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
@@ -241,6 +242,15 @@ public sealed class SyncMutationExecutor(
                         .SetAsync(SetWaterIntakeMutation.Create(
                             Metadata(mutationId, content), payload.WaterIntakeDayId, payload.LocalDate,
                             payload.BaseVersion, payload.AmountMl), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            case "saveUserProfile":
+                {
+                    UserProfileSyncPayload payload = Deserialize<UserProfileSyncPayload>(content.Payload);
+                    ValidateExpectation(content, ResourceKind.UserProfile, payload.UserProfileId, payload.BaseVersion);
+                    UserProfileSnapshot snapshot = await new UserProfileMutationHandler(context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveUserProfileMutation.Create(
+                            Metadata(mutationId, content), payload.ToChange(), timeProvider.GetUtcNow().UtcDateTime), cancellationToken);
                     return Result(collector, snapshot);
                 }
             case "saveCardioSession":

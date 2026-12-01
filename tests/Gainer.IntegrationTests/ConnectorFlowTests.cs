@@ -51,7 +51,7 @@ public sealed partial class ConnectorFlowTests
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
-        "search_foods", "get_food_by_barcode", "list_recent_foods",
+        "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];

@@ -5,8 +5,9 @@
 /// fremde Änderungen (z. B. vom Assistenten) mit ihren wartenden Änderungen
 /// zusammen; erst dann schreibt der Server selbst. Version 7 führt auch
 /// Trainingspläne, den Rhythmus, Trainings und eigene Übungen zusammen; erst
-/// dann schreibt der Server diese Typen. Ältere Versionen beantwortet der
+/// dann schreibt der Server diese Typen. Version 8 kennt das Nutzerprofil
+/// (`UserProfile`, persönliche Daten). Ältere Versionen beantwortet der
 /// Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 7;
+const nativeSyncProtocolVersion = 8;

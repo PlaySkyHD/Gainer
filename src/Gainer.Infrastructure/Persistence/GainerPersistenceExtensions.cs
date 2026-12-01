@@ -3,6 +3,7 @@ using Gainer.Core.Access;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Mutations;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Training;
 using Gainer.Core.Sync;
 using Gainer.Core.Insights;
@@ -51,6 +52,8 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<INutritionDayTemplateMutationHandler, NutritionDayTemplateMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeMutationHandler, WaterIntakeMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeQueries, WaterIntakeQueries>();
+        builder.Services.AddScoped<IUserProfileMutationHandler, UserProfileMutationHandler>();
+        builder.Services.AddScoped<IUserProfileQueries, UserProfileQueries>();
         builder.Services.AddScoped<INutritionDayTemplateQueries, NutritionDayTemplateQueries>();
         builder.Services.AddScoped<INutritionTargetScheduleMutationHandler, NutritionTargetScheduleMutationHandler>();
         builder.Services.AddScoped<IExerciseCatalogQueries, ExerciseCatalogQueries>();

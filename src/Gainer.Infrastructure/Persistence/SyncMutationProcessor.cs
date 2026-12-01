@@ -4,6 +4,7 @@ using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Mutations;
+using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
@@ -101,20 +102,20 @@ public sealed class SyncMutationProcessor(
         catch (Exception exception) when (exception is DailyCheckInConflictException or CustomExerciseConflictException or
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
-            CardioSessionConflictException or WaterIntakeConflictException)
+            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
         catch (Exception exception) when (exception is DailyCheckInNotFoundException or CustomExerciseNotFoundException or
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
-            WaterIntakeNotFoundException)
+            WaterIntakeNotFoundException or UserProfileNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
-        catch (NutritionValidationException)
+        catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException)
         {
-            throw new SyncMutationValidationException("invalid_payload", "The nutrition payload is invalid.");
+            throw new SyncMutationValidationException("invalid_payload", "The nutrition or profile payload is invalid.");
         }
         catch (WaterIntakeDayExistsException)
         {

@@ -3,7 +3,9 @@ import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
-import 'local_conflict_recovery.dart' show waterIntakeAggregateType;
+import 'local_conflict_recovery.dart'
+    show userProfileAggregateType, waterIntakeAggregateType;
+import 'user_profile_sync.dart';
 
 const _bodyGoalType = 'body-goal';
 const _dailyCheckInType = 'daily-check-in';
@@ -35,6 +37,7 @@ class SyncPayloadCodec {
         'NutritionDayTemplate' => _nutritionDayTemplateType,
         'CardioSession' => _cardioSessionType,
         'WaterIntakeDay' => _waterIntakeDayType,
+        'UserProfile' => userProfileAggregateType,
         _ => null,
       };
 
@@ -72,6 +75,8 @@ class SyncPayloadCodec {
       case _waterIntakeDayType:
         // Immer die Summe des Tages; die Basisversion schützt vor Überschreiben.
         return 'setWaterIntake';
+      case userProfileAggregateType:
+        return 'saveUserProfile';
       default:
         throw ArgumentError.value(mutation.aggregateType, 'aggregateType');
     }
@@ -166,6 +171,12 @@ class SyncPayloadCodec {
           'baseVersion': baseVersion,
           'amountMl': body['amountMl'],
         };
+      case userProfileAggregateType:
+        return userProfileServerPayload(
+          mutation.aggregateId,
+          body,
+          baseVersion,
+        );
       default:
         throw ArgumentError.value(mutation.aggregateType, 'aggregateType');
     }
@@ -661,6 +672,9 @@ class SyncPayloadCodec {
   static Object? normalizeSnapshot(String resourceType, Object? snapshotValue) {
     if (snapshotValue is! Map<String, dynamic>) return snapshotValue;
     final snapshot = Map<String, dynamic>.from(snapshotValue);
+    if (resourceType == 'UserProfile') {
+      return normalizeUserProfileSnapshot(snapshot);
+    }
     if (resourceType == 'DailyCheckIn' || resourceType == 'CustomExercise') {
       final values = snapshot['values'];
       if (values is Map<String, dynamic>) {

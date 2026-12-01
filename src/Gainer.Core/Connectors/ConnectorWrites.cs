@@ -1,5 +1,6 @@
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Profile;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
 
@@ -71,6 +72,12 @@ public interface IConnectorWriteSession
         long baseVersion,
         NutritionTargetScheduleDraft schedule,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the profile; needs <see cref="IConnectorWriter.WriteAsync{T}(int, Func{IConnectorWriteSession, CancellationToken, Task{T}}, CancellationToken)"/>
+    /// with <see cref="SyncResourceProtocol.ProtocolEight"/>, because older apps do not know the profile.
+    /// </summary>
+    Task<UserProfileSnapshot> SaveUserProfileAsync(UserProfileChange change, CancellationToken cancellationToken);
 
     Task<WaterIntakeDaySnapshot> SetWaterIntakeAsync(
         Guid waterIntakeDayId,

@@ -641,6 +641,11 @@ const nutritionDayTemplateType = 'nutrition-day-template';
 /// Lokaler Typ der Wassermenge eines Tages (Server: `WaterIntakeDay`).
 const waterIntakeAggregateType = 'water-intake-day';
 
+/// Lokaler Typ des Nutzerprofils (Server: `UserProfile`). Es ist nicht
+/// erzwingbar: Der Mutationsbody trägt die ausdrücklich geänderten Felder und
+/// den Übernahmemodus, die Arbeitskopie nicht.
+const userProfileAggregateType = 'user-profile';
+
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel), wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) und Zielplänen fehlt diese Gleichheit.
@@ -719,7 +724,8 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   'nutrition-target-schedule' ||
   nutritionDayTemplateType ||
   _cardioSessionType ||
-  waterIntakeAggregateType => true,
+  waterIntakeAggregateType ||
+  userProfileAggregateType => true,
   _ => false,
 };
 
@@ -756,6 +762,8 @@ String? _resourceTitle(String aggregateType, Object? workingCopy) {
       return parts.isEmpty ? null : parts.join(' · ');
     case _trainingScheduleType:
       return 'Rhythmus';
+    case userProfileAggregateType:
+      return 'Persönliche Daten';
     default:
       return text('name') ?? text('title');
   }
@@ -774,5 +782,6 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   nutritionDayTemplateType => 'NutritionDayTemplate',
   _cardioSessionType => 'CardioSession',
   waterIntakeAggregateType => 'WaterIntakeDay',
+  userProfileAggregateType => 'UserProfile',
   _ => throw ArgumentError.value(aggregateType, 'aggregateType'),
 };

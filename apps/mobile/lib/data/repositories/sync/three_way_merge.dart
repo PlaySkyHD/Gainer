@@ -1,4 +1,5 @@
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
@@ -40,6 +41,9 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   vom fremden Stand, Summen rechnet das Domänenmodell neu.
 /// - Wassermenge als Zähler: eigener Wert plus fremder Zuwachs, begrenzt auf
 ///   0 bis [WaterIntakeLimits.maxDailyMl].
+/// - Profil: je Feld wie oben; die Initialisierungsmarker beider Seiten
+///   bleiben. Übernahmen (`fillMissingOnly`) führt `foreign_change_merge`
+///   nie zusammen.
 /// - Lehnt das Domänenmodell den Stand ab, ist es ein Konflikt.
 ///
 /// Gibt den zusammengeführten Arbeitsstand zurück oder `null` bei einem
@@ -102,12 +106,16 @@ const _waterAmountSetLocallyKey = 'amountSetLocally';
 /// Zeitstempel, die der zusammengeführte Stand vom fremden Stand übernimmt.
 const _timestampKeys = ['createdAtUtc', 'updatedAtUtc'];
 
+/// Initialisierungsmarker des Profils; nur der Server setzt sie.
+const _initializedFieldsKey = 'initializedFields';
+
 /// Felder auf oberster Ebene, die der Merge nicht vergleicht.
 const _metadataKeys = {
   'version',
   ..._timestampKeys,
   'totals',
   _waterAmountSetLocallyKey,
+  _initializedFieldsKey,
 };
 
 /// Abgeleitete Summen, auf jeder Ebene (Tag und Eintrag).
@@ -151,7 +159,16 @@ final class _MergeSpec {
     this.lists = const {},
     this.counters = const {},
     this.guard,
+    this.carry,
   });
+
+  /// Metadaten, die der zusammengeführte Stand aus beiden Seiten übernimmt
+  /// (wie die Zeitstempel vom fremden Stand).
+  final Map<String, Object?> Function(
+    Map<String, dynamic> ours,
+    Map<String, dynamic> theirs,
+  )?
+  carry;
 
   /// Liest den Stand über das Domänenmodell und schreibt ihn neu. Wirft bei
   /// ungültigen Ständen.
@@ -230,7 +247,38 @@ final Map<String, _MergeSpec> _specs = {
     normalize: _normalizedExercise,
     guard: _keepsLocalChangesOnArchive,
   ),
+  'user-profile': const _MergeSpec(
+    normalize: _normalizedProfile,
+    carry: _profileMarkers,
+  ),
 };
+
+/// Prüft die Grenzen; ein ungültiger zusammengeführter Stand ist ein Konflikt.
+/// Das Geburtsdatum darf wie auf dem Server bis heute in UTC+14 reichen, damit
+/// ein vom Server angenommener Stand hier nicht als Zukunft gilt.
+Map<String, Object?> _normalizedProfile(Map<String, dynamic> json) {
+  final profile = UserProfile.fromJson(json);
+  profile.requireValid(DateTime.now());
+  return profile.toJson();
+}
+
+/// Marker beider Seiten: Der Server führt sie, die eigene Seite sagt voraus,
+/// was ihre wartenden Änderungen markieren.
+Map<String, Object?> _profileMarkers(
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) {
+  final marked = {
+    ...UserProfile.fromJson(ours).initializedFields,
+    ...UserProfile.fromJson(theirs).initializedFields,
+  };
+  return {
+    _initializedFieldsKey: [
+      for (final field in UserProfileField.values)
+        if (marked.contains(field)) field.name,
+    ],
+  };
+}
 
 Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
   final plan = TrainingPlanModel.fromJson(json);
@@ -339,6 +387,7 @@ Map<String, Object?> _merge(
   }
   final timestamps = <String, Object?>{
     for (final key in _timestampKeys) key: ?(theirs[key] ?? ours[key]),
+    ...?spec.carry?.call(ours, theirs),
   };
   // Erst mit Zeitstempeln normalisieren (der Check-in verlangt sie), danach
   // erneut setzen (der Ernährungstag schreibt sie nicht).

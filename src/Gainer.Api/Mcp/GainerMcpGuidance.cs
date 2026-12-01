@@ -12,9 +12,10 @@ public static class GainerMcpGuidance
     /// <summary>Sent to every client when it connects; skill-aware clients read the skill for the details.</summary>
     public const string Instructions = $"""
         Gainer is the user's fitness tracker. These tools read only the connected user's own training, cardio,
-        nutrition, body and recovery data. If the user allowed writing when connecting, further tools log and change
-        nutrition, water, check-ins, the body goal, Strava settings, training plans, the training rhythm, finished
-        workouts and own exercises; cardio stays in the app. Without them, point the user to the Gainer app.
+        nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
+        change nutrition, water, check-ins, the body goal, personal data, Strava settings, training plans, the training
+        rhythm, finished workouts and own exercises; cardio stays in the app. Without them, point the user to the
+        Gainer app.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.
         - Do not invent training plans or targets the user did not ask for; when proposing training changes, start from

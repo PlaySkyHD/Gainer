@@ -45,4 +45,7 @@ public enum ResourceKind
     TrainingSchedule = 12,
     NutritionDayTemplate = 13,
     WaterIntakeDay = 14,
+
+    /// <summary>The personal data of a user, one per user (sync protocol 8).</summary>
+    UserProfile = 15,
 }

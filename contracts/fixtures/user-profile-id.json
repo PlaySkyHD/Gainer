@@ -1,0 +1,27 @@
+{
+  "rules": [
+    "Die Profil-ID ist je Konto fest: UUID Version 8 (RFC 9562) aus den ersten 16 Byte von SHA-256 über die 16 Byte des Namensraums b3a1d7e4-5c2f-4e8a-9d61-7f0c2e9a4b15 (Netzwerk-Bytefolge) und die UTF-8-Bytes der klein geschriebenen Nutzer-ID im Format 8-4-4-4-12.",
+    "Danach Byte 6 = (Byte 6 & 0x0f) | 0x80 (Version 8) und Byte 8 = (Byte 8 & 0x3f) | 0x80 (Variante RFC 4122). Ausgabe klein geschrieben.",
+    "Groß- und Kleinschreibung der Nutzer-ID ändert die Profil-ID nicht."
+  ],
+  "cases": [
+    {
+      "name": "kleinste-id",
+      "description": "Nutzer-ID mit fast nur Nullen.",
+      "userId": "00000000-0000-0000-0000-000000000001",
+      "expected": "9d0f8e5d-b1be-8c00-98a4-da6226f22e31"
+    },
+    {
+      "name": "gemischte-id",
+      "description": "Gewöhnliche Nutzer-ID.",
+      "userId": "6f9619ff-8b86-d011-b42d-00c04fc964ff",
+      "expected": "538907bc-52b1-89f1-8a35-c6d666554047"
+    },
+    {
+      "name": "grossbuchstaben",
+      "description": "Groß geschriebene Nutzer-ID ergibt dieselbe ID wie klein geschrieben.",
+      "userId": "C0FFEE00-1234-4ABC-8DEF-0123456789AB",
+      "expected": "f52dd528-26cd-8a41-99f9-b2df0c781681"
+    }
+  ]
+}
