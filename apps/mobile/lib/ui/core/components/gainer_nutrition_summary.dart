@@ -236,8 +236,9 @@ class _Macro extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               text,
+              // Die Warnung trägt der Balken; der Text bleibt ruhig.
               style: GainerTypography.caption.copyWith(
-                color: macro.exceeded ? colors.warning : colors.secondaryText,
+                color: colors.secondaryText,
               ),
             ),
           ],
