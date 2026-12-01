@@ -1,0 +1,62 @@
+## MODIFIED Requirements
+
+### Requirement: Flächen, Karten und Rundungen
+
+Inhalte SHALL in gruppierten Karten auf dem Hintergrund liegen: Karten und gruppierte Abschnitte mit etwa 16 pt Rundung, auch mit nur einer Zeile; Sheets mit etwa 32 pt; Pillenform nur für Buttons, Chips und Toolbar-Aktionen; Kreisform für Icon-Buttons. Zeilen innerhalb einer Karte werden durch feine Trenner getrennt, nicht durch eigene Rahmen. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
+
+#### Scenario: Gruppierte Einstellungen
+- **GIVEN** eine Liste zusammengehöriger Einstellungen
+- **WHEN** sie angezeigt wird
+- **THEN** stehen die Zeilen in einer gemeinsamen gerundeten Karte mit feinen Trennern und optionaler grauer Gruppenüberschrift darüber
+
+#### Scenario: Sheet im Dunkelmodus
+- **GIVEN** der Dunkelmodus ist aktiv
+- **WHEN** ein Formular-Sheet wie der Check-in geöffnet wird
+- **THEN** ist die Sheet-Fläche dunkelgrau und ihre Zeilen sind heller als die Fläche, nicht dunkler
+
+### Requirement: Sheets und Kontextmenüs
+
+Kontextaktionen SHALL in einem gerundeten Bottom-Sheet mit dem Standard-Kopf erscheinen: Schließen links, Titel mittig. Die häufigsten Aktionen stehen als Reihe gleich breiter Icon-Text-Buttons oben; weitere Aktionen folgen in gruppierten Karten mit Icon rechts. Destruktive Aktionen MUST rot und als Zeile in einer eigenen Gruppe am Ende stehen, nie als Kachel in der oberen Reihe.
+
+#### Scenario: Übungsmenü
+- **GIVEN** ein Übungsblock im Training
+- **WHEN** der Nutzer dessen Menü öffnet
+- **THEN** zeigt ein Sheet mit dem Übungsnamen oben die Reihe „Verschieben“ und „Ersetzen“, darunter Gruppen für Notiz, Verlauf, Graphen, Rekorde und Gewichtseinheit und am Ende „Löschen“ in Rot
+
+#### Scenario: Sheet schließen
+- **GIVEN** ein offenes Kontext-Sheet
+- **WHEN** der Nutzer nach unten wischt oder X tippt
+- **THEN** schließt das Sheet ohne Änderung und der Fokus kehrt zum auslösenden Element zurück
+
+### Requirement: Sheets mit Griff
+
+Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: runder Schließen-Knopf links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als kompakte Kapsel rechts. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
+
+#### Scenario: Sheet wegwischen
+- **GIVEN** ein offenes Sheet außerhalb des Trainings
+- **WHEN** der Nutzer es schnell nach unten wischt
+- **THEN** schließt das Sheet ohne Änderung
+
+#### Scenario: Langes Sheet
+- **GIVEN** ein Sheet mit mehr Inhalt als Bildschirmhöhe, etwa der Kalorienrechner
+- **WHEN** es geöffnet wird
+- **THEN** liegen Griff und Schließen-Knopf unterhalb von Uhrzeit und Akkuanzeige und der Inhalt scrollt im Sheet
+
+### Requirement: Datumsauswahl
+
+Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster sowie Minus und Plus gewählt, Dauern über Minus, Plus und Vorschläge. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
+
+#### Scenario: Zeitraum für Apple Health
+- **GIVEN** die Apple-Health-Prüfung
+- **WHEN** der Nutzer „Von“ antippt
+- **THEN** klappt unter der Zeile ein Monatskalender auf und der angetippte Tag erscheint in der Zeile
+
+#### Scenario: Datum im Check-in
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer „Datum“ antippt und „Gestern“ wählt
+- **THEN** zeigt die Zeile gestern, der Kalender klappt zu und es öffnet sich kein weiteres Sheet
+
+#### Scenario: Geburtsdatum
+- **GIVEN** die Seite „Persönliche Daten“
+- **WHEN** der Nutzer das Geburtsdatum antippt und auf den Monatstitel tippt
+- **THEN** kann er erst das Jahr und dann den Monat wählen, ohne Monat für Monat zu blättern
