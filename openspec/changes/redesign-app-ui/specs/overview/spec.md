@@ -37,3 +37,33 @@ Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdat
 - **GIVEN** die Karte zeigt für heute 100 kcal gegessen
 - **WHEN** der Nutzer im Tab „Essen“ Essen hinzufügt und zur Übersicht zurückkehrt
 - **THEN** zeigt die Karte die neue Summe, ohne dass eine Verbindung nötig ist
+
+### Requirement: Farbige Makros
+
+Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht und auf der Tageskarte im Tab „Essen“ in dieser Reihenfolge und in derselben Darstellung stehen (Name mit Farbpunkt, Wert, Balken) und je eine eigene Farbe für Punkt und Balken haben. Werte und Namen MUST in Textfarben stehen. Über dem Ziel SHALL der Balken die Warnfarbe zeigen. Ballaststoffe und Salz SHALL als Nebenzeile in Text darunter stehen; fehlende Werte heißen „nicht erfasst“. Passen drei Spalten bei großer Schrift nicht, stehen die Makros untereinander.
+
+#### Scenario: Makros unterscheiden
+- **GIVEN** ein Tag mit 66 g Protein, 51 g Kohlenhydraten und 29 g Fett
+- **WHEN** der Nutzer die Ernährungskarte ansieht
+- **THEN** hat jede Makrospalte einen farbigen Punkt und Balken in ihrer Farbe, und die Werte stehen in Textfarbe
+
+#### Scenario: Über dem Ziel
+- **GIVEN** Fett 95 g bei einem Ziel von 80 g
+- **WHEN** die Karte angezeigt wird
+- **THEN** ist der Fett-Balken voll und in Warnfarbe
+
+## ADDED Requirements
+
+### Requirement: Ziel und Zeitraum im Gewichtsverlauf
+
+Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitraum vom ersten bis zum letzten Messtag nennen. Liegt das Zielgewicht im gezeigten Wertebereich, SHALL eine gestrichelte Ziellinie erscheinen; sonst zeigt „Ziel … ↓“ bzw. „↑“ die Richtung. VoiceOver MUST das Ziel mitnennen.
+
+#### Scenario: Ziel außerhalb des Bereichs
+- **GIVEN** Messungen zwischen 82,4 und 84,6 kg und ein Ziel von 78 kg
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** steht unter der Grafik der Zeitraum und „Ziel 78 kg ↓“, und es gibt keine Ziellinie in der Grafik
+
+#### Scenario: Ziel im Bereich
+- **GIVEN** Messungen zwischen 81 und 84 kg und ein Ziel von 82 kg
+- **WHEN** die Gewichtskarte erscheint
+- **THEN** zeigt die Grafik eine gestrichelte Linie bei 82 kg

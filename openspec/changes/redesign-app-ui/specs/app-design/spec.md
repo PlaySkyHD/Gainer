@@ -65,3 +65,22 @@ Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werd
 - **GIVEN** die Seite „Persönliche Daten“
 - **WHEN** der Nutzer das Geburtsdatum antippt und auf den Monatstitel tippt
 - **THEN** kann er erst das Jahr und dann den Monat wählen, ohne Monat für Monat zu blättern
+
+### Requirement: Kopieren mit Bestätigung
+
+Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ in der Zeile oder als kurze Pille, mit leichter Haptik und VoiceOver-Ansage. Scheitert das Kopieren, MUST „Kopieren fehlgeschlagen“ erscheinen. Eine Kopierzeile SHALL nach zwei Sekunden in ihren Ruhezustand zurückkehren, ohne dass sich das Layout verschiebt.
+
+#### Scenario: Einladungslink kopieren
+- **GIVEN** der Betreiber hat einen Einladungslink erstellt
+- **WHEN** er „Einladungslink kopieren“ antippt
+- **THEN** liegt der Link in der Zwischenablage, die Zeile zeigt einen Haken und „Kopiert“, VoiceOver sagt „Kopiert“ an und nach zwei Sekunden zeigt die Zeile wieder das Kopiersymbol
+
+#### Scenario: Kopieren scheitert
+- **GIVEN** das System verweigert die Zwischenablage
+- **WHEN** der Nutzer die MCP-Adresse antippt
+- **THEN** zeigt die Zeile „Kopieren fehlgeschlagen“ statt „Kopiert“ und VoiceOver sagt den Fehler an
+
+#### Scenario: Übergabedaten kopieren
+- **GIVEN** der Nutzer bestätigt „Wechselcode kopieren“
+- **WHEN** der Wechselcode in der Zwischenablage liegt
+- **THEN** erscheint oben kurz „Kopiert“

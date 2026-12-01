@@ -33,7 +33,7 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 
 ### Requirement: Schlaf als Zu-Bett- und Aufstehzeit
 
-Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in Minuten gespeichert werden; beide Zeiten und die Dauer stehen in einer Gruppe. Leere Zeiten zeigen „Eintragen“; ein Tipp öffnet die Uhrzeit beim Vorschlag 23:00 bzw. 7:00, gesetzt wird erst die gewählte Zeit. Die Dauer SHALL ihre Herkunft zeigen: aus den Zeiten berechnet, „Gespeichert“ ohne Zeiten oder aus Apple Health. Eine vorhandene Schlafanalyse der vorangehenden Nacht MUST die Zeiten vorausfüllen. Ohne fremde Schlafdaten MUST manuell erfasster Schlaf nach Apple Health geschrieben werden.
+Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in Minuten gespeichert werden; beide Zeiten und die Dauer stehen in einer Gruppe. Leere Zeiten zeigen „Eintragen“; ein Tipp öffnet die Uhrzeit mit dem gekennzeichneten Vorschlag 23:00 bzw. 7:00, gesetzt wird erst die gewählte Zeit. Die Dauer SHALL ihre Herkunft zeigen: aus den Zeiten berechnet, „Ohne Uhrzeiten gespeichert“ oder aus Apple Health. Eine vorhandene Schlafanalyse der vorangehenden Nacht MUST die Zeiten vorausfüllen. Ohne fremde Schlafdaten MUST manuell erfasster Schlaf nach Apple Health geschrieben werden.
 
 #### Scenario: Schlaf aus Health
 - **GIVEN** Apple Health enthält Schlaf von 23:10 bis 6:45
@@ -48,7 +48,7 @@ Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in
 #### Scenario: Gespeicherte Dauer ohne Zeiten
 - **GIVEN** ein Check-in hat 438 Minuten Schlaf, aber keine Zeiten
 - **WHEN** der Nutzer ihn öffnet
-- **THEN** zeigen beide Zeiten „Eintragen“ und die Dauer „7 h 18 min“ mit „Gespeichert“; beim Sichern bleibt die Dauer erhalten
+- **THEN** zeigen beide Zeiten „Eintragen“ und die Dauer „7 h 18 min“ mit „Ohne Uhrzeiten gespeichert“; beim Sichern bleibt die Dauer erhalten
 
 ### Requirement: Zieldatum und Verlauf direkt bedienbar
 
@@ -74,11 +74,25 @@ Ein gesetztes Zieldatum SHALL im Ziel-Editor über eine sichtbare rote Zeile „
 - **WHEN** der Nutzer „Sichern“ tippt und das Speichern gelingt
 - **THEN** schließt das Sheet, eine Pille „Check-in gesichert“ erscheint und das Gerät gibt eine leichte Haptik
 
+### Requirement: Gewicht in der Kontoeinheit
+
+Gewichte im Körper-Tab, in der Gewichtskarte, im Kalender und in der Health-Prüfung SHALL in der Gewichtseinheit des Kontos (kg oder lbs) erscheinen, mit höchstens einer Nachkommastelle ohne überflüssige Null. Gespeichert wird weiterhin in kg. Der Check-in- und Ziel-Editor SHALL in der Kontoeinheit arbeiten; die Einheit wird nur unter „Persönliche Daten“ gewählt.
+
+#### Scenario: Konto in lbs
+- **GIVEN** die Kontoeinheit ist lbs und ein Check-in hat 80 kg
+- **WHEN** der Nutzer den Körper-Tab öffnet
+- **THEN** zeigen Heute-Zeile und Verlauf „176,4 lbs“ und nirgends „kg“
+
+#### Scenario: Ganze Zahl
+- **GIVEN** die Kontoeinheit ist kg und das Ziel ist 82 kg
+- **WHEN** der Körper-Tab das Ziel zeigt
+- **THEN** steht dort „82 kg“, nicht „82,0 kg“
+
 ## ADDED Requirements
 
 ### Requirement: Körperziel-Editor mit Zusammenfassung
 
-Der Ziel-Editor SHALL oben Start- und Zielgewicht als „84 → 78 kg“ mit der Differenz („−6 kg“) und, bei gesetztem Zieldatum, dem Zeitraum in Wochen zeigen; beides sind reine Differenzen der Eingaben, keine Prognose. Die Zielarten MUST überall gleich heißen: „Aufbau“, „Halten“, „Abnehmen“ (Editor, Karte im Check-in-Tab und Verlauf). Die Einheit im Editor gilt nur für die Eingabe in diesem Editor und steht klein neben der Überschrift „Gewicht“.
+Der Ziel-Editor SHALL oben Start- und Zielgewicht als „84 → 78 kg“ mit der Differenz („−6 kg“) und, bei gesetztem Zieldatum, dem Zeitraum in Wochen zeigen; beides sind reine Differenzen der Eingaben, keine Prognose. Die Zielarten MUST überall gleich heißen: „Aufbau“, „Halten“, „Abnehmen“ (Editor, Karte im Check-in-Tab und Verlauf). Der Editor hat keine eigene Einheitenwahl; Gewichte stehen in der Kontoeinheit aus „Persönliche Daten“.
 
 #### Scenario: Ziel anlegen
 - **GIVEN** der Nutzer öffnet das Körperziel und gibt 84 kg Start- und 78 kg Zielgewicht ein

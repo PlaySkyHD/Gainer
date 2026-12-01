@@ -21,12 +21,12 @@ Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwert
 
 ### Requirement: Kopf des Trainingsscreens
 
-Ein aktives Training SHALL oben links einen Minimieren-Button, mittig Titel und Laufzeit und rechts Timer, Menü und die kompakte Akzent-Kapsel „Beenden“ zeigen; ein Tipp auf den Titel ändert ihn. Der Timer-Button ist deaktiviert, wenn es keinen Pausentimer gibt. Ein historisches Training zeigt statt Minimieren und „Beenden“ links einen runden Akzent-Haken zum Schließen, mittig Titel und Datum und rechts das Menü.
+Ein aktives Training SHALL oben links einen Minimieren-Button, mittig die Laufzeit und rechts Timer, Menü und die kompakte Akzent-Kapsel „Beenden“ zeigen, alle auf dem 16-pt-Rand. Der Trainingstitel steht groß am Anfang des Inhalts; ein Tipp darauf ändert ihn. Ein historisches Training zeigt links einen runden Schließen-Knopf (X), mittig Titel und Datum und rechts das Menü.
 
 #### Scenario: Historisches Training öffnen
 - **GIVEN** ein abgeschlossenes Training vom 15. Oktober
 - **WHEN** der Nutzer es im Tagebuch öffnet
-- **THEN** zeigt der Kopf einen runden türkisen Haken, den Titel mit „15. Okt.“ und das Menü, aber keine „Beenden“-Kapsel
+- **THEN** zeigt der Kopf einen runden Schließen-Knopf, den Titel mit „Do. 15.10.“ und das Menü, aber keine „Beenden“-Kapsel
 
 ### Requirement: Metadatenkarte
 
@@ -109,7 +109,7 @@ Der Planeditor SHALL einen großen Titel, darunter einen ruhigen Knopf „Traini
 
 ### Requirement: Trainingsmenü mit Zustand
 
-Das Menü „…“ eines Trainings SHALL ein Sheet mit dem Trainingstitel sein: zuerst Aktionen („Als Trainingsplan speichern“, „Übungen neu anordnen“, „Titel ändern“), dann unter „Anzeige“ Einstellungen mit sichtbarem Zustand – Schalter „RIR anzeigen“ und „Details in Live-Aktivität“, „Aufwärmhinweis“ und „Gewichtseinheit“ mit ihrem Wert – und am Ende „Training löschen“ als rote Zeile mit Bestätigung. Schalter wirken sofort, das Sheet bleibt offen.
+Das Menü „…“ eines Trainings SHALL ein Sheet „Optionen“ sein: unter „Aktionen“ zuerst („Als Trainingsplan speichern“, „Übungen neu anordnen“, „Titel ändern“), dann unter „Anzeige“ Einstellungen mit sichtbarem Zustand – Schalter „RIR anzeigen“ und „Details in Live-Aktivität“, „Aufwärmhinweis“ und „Gewichtseinheit“ mit ihrem Wert – und am Ende „Training löschen“ als rote Zeile mit Bestätigung. Schalter wirken sofort, das Sheet bleibt offen.
 
 #### Scenario: RIR einschalten
 - **GIVEN** ein aktives Training ohne RIR-Spalte
@@ -118,9 +118,9 @@ Das Menü „…“ eines Trainings SHALL ein Sheet mit dem Trainingstitel sein:
 
 ### Requirement: Neues Training aus dem Trainings-Tab
 
-Oben rechts im Trainings-Tab SHALL „+“ (VoiceOver „Training hinzufügen“) ein Sheet „Neues Training“ mit „Leeres Training starten“ und „Cardio starten“ öffnen; ohne Cardio startet „+“ direkt ein leeres Training. „Bearbeiten“ links ist ein Textknopf. Unter „Pläne“ stehen „Rhythmus“ als Zeile, „Bearbeiten“ neben der Überschrift und „Neuer Plan“ als letzte Zeile der Liste.
+Oben rechts im Trainings-Tab SHALL auf allen Segmenten „+“ (VoiceOver „Training hinzufügen“) ein Pull-down-Menü mit „Leeres Training starten“ und „Cardio starten“ öffnen; ohne Cardio startet „+“ direkt ein leeres Training. „Bearbeiten“ links ist ein Textknopf und erscheint nur, wenn das Tagebuch Einträge hat. Das Satzmenü öffnet als Pull-down an der Satznummer. Unter „Pläne“ stehen „Rhythmus“ als Zeile, „Bearbeiten“ neben der Überschrift und „Neuer Plan“ als letzte Zeile der Liste.
 
 #### Scenario: Cardio starten
 - **GIVEN** der Trainings-Tab mit verfügbarem Cardio
 - **WHEN** der Nutzer „+“ und dann „Cardio starten“ tippt
-- **THEN** öffnet sich das Sheet „Cardio starten“
+- **THEN** öffnet sich das Sheet „Cardio starten“ direkt aus dem Pull-down

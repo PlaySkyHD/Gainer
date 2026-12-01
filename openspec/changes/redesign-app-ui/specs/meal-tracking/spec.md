@@ -83,3 +83,23 @@ Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswah
 - **GIVEN** das Sheet „Hinzufügen“ ist offen
 - **WHEN** der Nutzer die Startseite ansieht
 - **THEN** steht das Suchfeld über den Schnellaktionen, „Zuletzt verwendet“ zeigt die letzten Lebensmittel direkt, und „Salz“ steht zuletzt
+
+## ADDED Requirements
+
+### Requirement: Direkte Aktionen bei Gerichten und Vorlagen
+
+Gespeicherte Gerichte SHALL im Hinzufügen-Sheet je einen Knopf „Bearbeiten“ und die Zeile „Neues Gericht anlegen“ zeigen. „Gerichte und Vorlagen“ SHALL die Zeile „Heute als Vorlage speichern“ (an anderen Tagen mit Datum) anbieten, ohne Einträge deaktiviert mit Grund. Anleitungstexte, die auf das Menü „…“ verweisen, MUST entfallen. Das Menü „…“ im Tab „Essen“ ist ein Pull-down am Knopf.
+
+#### Scenario: Gericht bearbeiten
+- **GIVEN** das gespeicherte Gericht „Overnight Oats“
+- **WHEN** der Nutzer im Hinzufügen-Sheet „Gespeicherte Gerichte“ öffnet und bei „Overnight Oats“ „Bearbeiten“ tippt
+- **THEN** öffnet der Editor des Gerichts, ohne Umweg über das Menü „…“
+
+### Requirement: Mengenschritt nennt das Ziel
+
+Der Mengenschritt SHALL im Knopf die Mahlzeit nennen („Zum Frühstück hinzufügen“, „Zu den Snacks hinzufügen“) und nur so hoch sein wie sein Inhalt. Die Kalorien für die gewählte Menge stehen über dem Knopf.
+
+#### Scenario: Mittagessen
+- **GIVEN** das Hinzufügen-Sheet für das Mittagessen
+- **WHEN** der Nutzer „Hafer Flocken“ antippt
+- **THEN** heißt der Knopf „Zum Mittagessen hinzufügen“
