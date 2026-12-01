@@ -19,6 +19,7 @@ class CalendarMonthGrid extends StatelessWidget {
     required this.markersOf,
     required this.onSelect,
     required this.onChangeMonth,
+    this.onToday,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class CalendarMonthGrid extends StatelessWidget {
 
   /// −1 für den Vormonat, +1 für den nächsten Monat.
   final ValueChanged<int> onChangeMonth;
+
+  /// Springt zu heute; null, solange heute gewählt und sein Monat sichtbar ist.
+  final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +75,30 @@ class CalendarMonthGrid extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Bei großer Schrift schrumpft „Heute“, statt die Pfeile
+                // aus der Zeile zu drängen.
+                if (onToday case final toToday?)
+                  Flexible(
+                    child: CupertinoButton(
+                      key: const ValueKey('calendar-today'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GainerSpacing.xs,
+                      ),
+                      minimumSize: const Size(44, 44),
+                      onPressed: toToday,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Heute',
+                          maxLines: 1,
+                          style: GainerTypography.body.copyWith(
+                            color: colors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 _MonthButton(
                   icon: CupertinoIcons.chevron_left,
                   label: 'Vorheriger Monat',
@@ -143,6 +171,68 @@ class CalendarMonthGrid extends StatelessWidget {
                 },
               ),
             ),
+            if (_legendMarkers(days) case final legend
+                when legend.isNotEmpty) ...[
+              const SizedBox(height: GainerSpacing.xs),
+              _MarkerLegend(markers: legend),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Markierungen, die im sichtbaren Raster vorkommen, in fester Reihenfolge.
+  List<CalendarMarker> _legendMarkers(List<LocalDay> days) {
+    final shown = {for (final day in days) ...markersOf(day)};
+    return [
+      for (final marker in CalendarMarker.values)
+        if (shown.contains(marker)) marker,
+    ];
+  }
+}
+
+/// Kurze Legende unter dem Raster. Die Tageszellen nennen ihre
+/// Markierungen VoiceOver selbst, daher ohne eigene Semantik.
+class _MarkerLegend extends StatelessWidget {
+  const _MarkerLegend({required this.markers});
+
+  final List<CalendarMarker> markers;
+
+  static String _label(CalendarMarker marker) => switch (marker) {
+    CalendarMarker.strength => 'Kraft',
+    CalendarMarker.cardio => 'Cardio',
+    CalendarMarker.checkIn => 'Check-in',
+    CalendarMarker.planned => 'Geplant',
+    CalendarMarker.missed => 'Verpasst',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ExcludeSemantics(
+      child: Padding(
+        key: const ValueKey('calendar-legend'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: GainerSpacing.m,
+          runSpacing: GainerSpacing.xxs,
+          children: [
+            for (final marker in markers)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CalendarMarkerDot(marker: marker),
+                  const SizedBox(width: GainerSpacing.xxs + 2),
+                  Text(
+                    _label(marker),
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

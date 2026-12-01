@@ -106,13 +106,14 @@ void main() {
     expect(find.text('0 / 332 g'), findsOneWidget);
     expect(find.text('0 / 180 g'), findsOneWidget);
     expect(find.text('0 / 80 g'), findsOneWidget);
-    expect(find.text('0 / 6 g'), findsOneWidget);
-    expect(find.text('0 / 30 g'), findsOneWidget);
-    expect(find.byType(GainerProgressBar), findsNWidgets(5));
+    // Ballaststoffe und Salz stehen als ruhige Nebenzeile ohne Balken.
+    expect(find.text('Salz 0 / 6 g'), findsOneWidget);
+    expect(find.text('Ballaststoffe 0 / 30 g'), findsOneWidget);
+    expect(find.byType(GainerProgressBar), findsNWidgets(3));
     expect(
       _label(tester),
       'Ernährung: 0 kcal gegessen, 2.724 kcal übrig, Ziel 2.724 kcal, '
-      'Kohlenhydrate 0 von 332 g, Eiweiß 0 von 180 g, Fett 0 von 80 g, '
+      'Protein 0 von 180 g, Kohlenhydrate 0 von 332 g, Fett 0 von 80 g, '
       'Ballaststoffe 0 von 30 g, Salz 0 von 6 g',
     );
   });
@@ -129,13 +130,13 @@ void main() {
     expect(find.text('120 / 332 g'), findsOneWidget);
     expect(find.text('82 / 180 g'), findsOneWidget);
     expect(find.text('42 / 80 g'), findsOneWidget);
-    expect(find.text('3,4 / 6 g'), findsOneWidget);
-    expect(find.text('18 / 30 g'), findsOneWidget);
+    expect(find.text('Salz 3,4 / 6 g'), findsOneWidget);
+    expect(find.text('Ballaststoffe 18 / 30 g'), findsOneWidget);
     expect(find.text('Verbrannt'), findsNothing);
     expect(
       _label(tester),
       'Ernährung: 1.240 kcal gegessen, 1.484 kcal übrig, Ziel 2.724 kcal, '
-      'Kohlenhydrate 120 von 332 g, Eiweiß 82 von 180 g, Fett 42 von 80 g, '
+      'Protein 82 von 180 g, Kohlenhydrate 120 von 332 g, Fett 42 von 80 g, '
       'Ballaststoffe 18 von 30 g, Salz 3,4 von 6 g',
     );
   });
@@ -183,12 +184,15 @@ void main() {
     );
     expect(find.text('120 g'), findsOneWidget);
     expect(find.text('82 g'), findsOneWidget);
-    // Fett, Ballaststoffe und Salz ohne Angabe.
-    expect(find.text('– g'), findsNWidgets(3));
+    // Fett ohne Angabe; Ballaststoffe und Salz sagen es in Worten statt
+    // mit einer leeren Zahl.
+    expect(find.text('– g'), findsOneWidget);
+    expect(find.text('Ballaststoffe ohne Angabe'), findsOneWidget);
+    expect(find.text('Salz ohne Angabe'), findsOneWidget);
     expect(find.byType(GainerProgressBar), findsNothing);
     expect(
       _label(tester),
-      'Ernährung: 1.240 kcal gegessen, Kohlenhydrate 120 g, Eiweiß 82 g, '
+      'Ernährung: 1.240 kcal gegessen, Protein 82 g, Kohlenhydrate 120 g, '
       'Fett ohne Angabe, Ballaststoffe ohne Angabe, Salz ohne Angabe',
     );
   });
@@ -245,14 +249,15 @@ void main() {
     final eaten = tester.getRect(
       find.byKey(const ValueKey('calendar-nutrition-eaten')),
     );
-    final carbs = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-carbs')),
-    );
     final protein = tester.getRect(
       find.byKey(const ValueKey('calendar-nutrition-protein')),
     );
+    final carbs = tester.getRect(
+      find.byKey(const ValueKey('calendar-nutrition-carbs')),
+    );
     expect(eaten.top, greaterThanOrEqualTo(ring.bottom));
-    expect(protein.top, greaterThanOrEqualTo(carbs.bottom));
+    // Protein zuerst, darunter Kohlenhydrate.
+    expect(carbs.top, greaterThanOrEqualTo(protein.bottom));
   });
 
   testWidgets('the day kind chip is its own reachable semantics node', (

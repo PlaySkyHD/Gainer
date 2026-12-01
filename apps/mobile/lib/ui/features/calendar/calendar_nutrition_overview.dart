@@ -9,9 +9,10 @@ import 'calendar_format.dart';
 import 'calendar_view_model.dart';
 
 /// Ernährungsübersicht eines Tages: offener Ring mit den übrigen Kalorien,
-/// links „Gegessen“, rechts „Ziel“, darunter drei Makro-Balken. Ohne Ziel
-/// steht nur „Gegessen“ im Ring und die Makros zeigen die Ist-Werte.
-/// Die ganze Karte öffnet den Essen-Tab für den Tag.
+/// rechts daneben „gegessen“ und „Ziel“, darunter Protein, Kohlenhydrate und
+/// Fett als gleich breite, linksbündige Spalten und zuletzt Ballaststoffe und
+/// Salz als Nebenzeile. Ohne Ziel steht nur „gegessen“ im Ring und die Makros
+/// zeigen die Ist-Werte. Die ganze Karte öffnet den Essen-Tab für den Tag.
 class CalendarNutritionOverview extends StatelessWidget {
   const CalendarNutritionOverview({
     required this.nutrition,
@@ -92,8 +93,10 @@ class CalendarNutritionOverview extends StatelessWidget {
                 ],
                 const SizedBox(height: GainerSpacing.s),
                 ExcludeSemantics(child: _energy(summary, stacked)),
-                const SizedBox(height: GainerSpacing.l),
+                const SizedBox(height: GainerSpacing.m),
                 ExcludeSemantics(child: _macros(stacked)),
+                const SizedBox(height: GainerSpacing.s),
+                ExcludeSemantics(child: _secondary()),
               ],
             ),
           ),
@@ -109,10 +112,12 @@ class CalendarNutritionOverview extends StatelessWidget {
       exceeded: summary.exceeded,
       value: calendarWholeNumber(summary.centreValue),
       label: summary.centreLabel,
-      diameter: stacked ? 208 : 148,
+      diameter: stacked ? 176 : 120,
     );
     final target = nutrition.targetKilocalories;
-    if (target == null) return Center(child: ring);
+    if (target == null) {
+      return Align(alignment: Alignment.centerLeft, child: ring);
+    }
     final eaten = _Figure(
       key: const ValueKey('calendar-nutrition-eaten'),
       value: calendarWholeNumber(nutrition.kilocalories),
@@ -125,8 +130,9 @@ class CalendarNutritionOverview extends StatelessWidget {
     );
     if (stacked) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ring,
+          Center(child: ring),
           const SizedBox(height: GainerSpacing.s),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,100 +147,90 @@ class CalendarNutritionOverview extends StatelessWidget {
     }
     return Row(
       children: [
-        Expanded(child: eaten),
         ring,
-        Expanded(child: goal),
+        const SizedBox(width: GainerSpacing.l),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              eaten,
+              const SizedBox(height: GainerSpacing.s),
+              goal,
+            ],
+          ),
+        ),
       ],
     );
   }
 
+  /// Protein, Kohlenhydrate, Fett: überall in dieser Reihenfolge.
   Widget _macros(bool stacked) {
     final macros = [
+      _Macro(
+        key: const ValueKey('calendar-nutrition-protein'),
+        name: 'Protein',
+        value: nutrition.proteinGrams,
+        target: nutrition.targetProteinGrams,
+        tint: (colors) => colors.protein,
+      ),
       _Macro(
         key: const ValueKey('calendar-nutrition-carbs'),
         name: 'Kohlenhydrate',
         value: nutrition.carbohydrateGrams,
         target: nutrition.targetCarbohydrateGrams,
-        stacked: stacked,
         tint: (colors) => colors.carbohydrate,
-      ),
-      _Macro(
-        key: const ValueKey('calendar-nutrition-protein'),
-        name: 'Eiweiß',
-        value: nutrition.proteinGrams,
-        target: nutrition.targetProteinGrams,
-        stacked: stacked,
-        tint: (colors) => colors.protein,
       ),
       _Macro(
         key: const ValueKey('calendar-nutrition-fat'),
         name: 'Fett',
         value: nutrition.fatGrams,
         target: nutrition.targetFatGrams,
-        stacked: stacked,
         tint: (colors) => colors.fat,
       ),
     ];
-    final fiber = _Macro(
-      key: const ValueKey('calendar-nutrition-fiber'),
-      name: 'Ballaststoffe',
-      value: nutrition.fiberGrams,
-      target: nutrition.targetFiberGrams,
-      stacked: stacked,
-      minimum: true,
-    );
-    final salt = _Macro(
-      key: const ValueKey('calendar-nutrition-salt'),
-      name: 'Salz',
-      value: nutrition.saltGrams,
-      target: nutrition.targetSaltGrams,
-      stacked: stacked,
-      decimals: 1,
-    );
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final macro in [...macros, fiber, salt]) ...[
-            if (macro != macros.first) const SizedBox(height: GainerSpacing.m),
-            macro,
+          for (var i = 0; i < macros.length; i++) ...[
+            if (i > 0) const SizedBox(height: GainerSpacing.s),
+            macros[i],
           ],
         ],
       );
     }
-    // Ballaststoffe (Mindestziel) und Salz (Obergrenze) stehen zentriert in
-    // eigener Zeile unter den Makros, je so breit wie eine Makrospalte.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = GainerSpacing.m;
-        final column = (constraints.maxWidth - 2 * gap) / 3;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < macros.length; i++) ...[
-                  if (i > 0) const SizedBox(width: gap),
-                  Expanded(child: macros[i]),
-                ],
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: column, child: fiber),
-                const SizedBox(width: gap),
-                SizedBox(width: column, child: salt),
-              ],
-            ),
-          ],
-        );
-      },
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < macros.length; i++) ...[
+          if (i > 0) const SizedBox(width: GainerSpacing.m),
+          Expanded(child: macros[i]),
+        ],
+      ],
     );
   }
+
+  /// Ballaststoffe (Mindestziel) und Salz (Obergrenze) als ruhige
+  /// Nebenzeile ohne Balken; bricht bei wenig Platz um.
+  Widget _secondary() => Wrap(
+    spacing: GainerSpacing.m,
+    runSpacing: GainerSpacing.xxs,
+    children: [
+      _SecondaryValue(
+        key: const ValueKey('calendar-nutrition-fiber'),
+        name: 'Ballaststoffe',
+        value: nutrition.fiberGrams,
+        target: nutrition.targetFiberGrams,
+      ),
+      _SecondaryValue(
+        key: const ValueKey('calendar-nutrition-salt'),
+        name: 'Salz',
+        value: nutrition.saltGrams,
+        target: nutrition.targetSaltGrams,
+        decimals: 1,
+      ),
+    ],
+  );
 }
 
 /// Werte für Ring und VoiceOver, aus ganzen Kilokalorien gerechnet, damit
@@ -288,12 +284,12 @@ class _Summary {
         '${calendarKcal(centreValue, null)} ${exceeded ? 'über' : 'übrig'}',
         'Ziel ${calendarKcal(target, null)}',
       ],
+      macro('Protein', nutrition.proteinGrams, nutrition.targetProteinGrams),
       macro(
         'Kohlenhydrate',
         nutrition.carbohydrateGrams,
         nutrition.targetCarbohydrateGrams,
       ),
-      macro('Eiweiß', nutrition.proteinGrams, nutrition.targetProteinGrams),
       macro('Fett', nutrition.fatGrams, nutrition.targetFatGrams),
       macro('Ballaststoffe', nutrition.fiberGrams, nutrition.targetFiberGrams),
       macro(
@@ -306,7 +302,7 @@ class _Summary {
   }
 }
 
-/// Große Zahl mit kleiner Beschriftung darunter.
+/// Große Zahl mit kleiner Beschriftung darunter, linksbündig.
 class _Figure extends StatelessWidget {
   const _Figure({required this.value, required this.label, super.key});
 
@@ -318,9 +314,11 @@ class _Figure extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
             value,
             maxLines: 1,
@@ -331,13 +329,10 @@ class _Figure extends StatelessWidget {
             ),
           ),
         ),
-        // „kcal gegessen“ passt neben dem Ring nicht in eine Zeile: umbrechen
-        // statt abschneiden.
         Text(
           label,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ],
@@ -477,54 +472,40 @@ class _RingPainter extends CustomPainter {
       old.stroke != stroke;
 }
 
-/// Ein Makro: Name, schmaler Balken zum Ziel, darunter „x / Ziel g“. Ohne
-/// Ziel entfällt der Balken.
+/// Ein Makro, linksbündig: Name mit Farbpunkt, schmaler Balken zum Ziel,
+/// darunter „x / Ziel g“ in ganzen Gramm. Ohne Ziel entfällt der Balken.
 class _Macro extends StatelessWidget {
   const _Macro({
     required this.name,
     required this.value,
     required this.target,
-    required this.stacked,
-    this.decimals = 0,
-    this.minimum = false,
-    this.tint,
+    required this.tint,
     super.key,
   });
 
   final String name;
   final double? value;
   final double? target;
-  final bool stacked;
-  final int decimals;
 
-  /// Makrofarbe für Punkt und Balken; ohne Wert neutral (Ballaststoffe, Salz).
-  final Color Function(GainerColors colors)? tint;
-
-  /// Mindestziel: Über dem Ziel gibt es keine Warnfarbe.
-  final bool minimum;
+  /// Makrofarbe für Punkt und Balken.
+  final Color Function(GainerColors colors) tint;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final goal = target;
-    final alignment = stacked
-        ? CrossAxisAlignment.start
-        : CrossAxisAlignment.center;
-    final textAlignment = stacked ? Alignment.centerLeft : Alignment.center;
-    final color = tint?.call(colors);
+    final color = tint(colors);
     return Column(
-      crossAxisAlignment: alignment,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: textAlignment,
+          alignment: Alignment.centerLeft,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (color != null) ...[
-                _Dot(color: color),
-                const SizedBox(width: GainerSpacing.xxs),
-              ],
+              _Dot(color: color),
+              const SizedBox(width: GainerSpacing.xxs),
               Text(
                 name,
                 maxLines: 1,
@@ -544,22 +525,62 @@ class _Macro extends StatelessWidget {
               consumed: value,
               target: goal,
               height: 4,
-              warnWhenExceeded: !minimum,
-              color: color ?? (minimum ? null : colors.secondaryText),
+              color: color,
             ),
           ),
         ],
         const SizedBox(height: GainerSpacing.xxs),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: textAlignment,
+          alignment: Alignment.centerLeft,
           child: Text(
-            calendarGramsOf(value, goal, decimals: decimals),
+            calendarGramsOf(value, goal),
             maxLines: 1,
             style: GainerTypography.label.copyWith(color: colors.secondaryText),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Ballaststoffe oder Salz als Text „Name x / Ziel g“; ohne erfassten Wert
+/// „Name ohne Angabe“ statt einer leeren Zahl.
+class _SecondaryValue extends StatelessWidget {
+  const _SecondaryValue({
+    required this.name,
+    required this.value,
+    required this.target,
+    this.decimals = 0,
+    super.key,
+  });
+
+  final String name;
+  final double? value;
+  final double? target;
+  final int decimals;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final amount = value == null
+        ? 'ohne Angabe'
+        : calendarGramsOf(value, target, decimals: decimals);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '$name '),
+          TextSpan(
+            text: amount,
+            style: TextStyle(
+              color: value == null
+                  ? colors.placeholderText
+                  : colors.primaryText,
+            ),
+          ),
+        ],
+      ),
+      style: GainerTypography.label.copyWith(color: colors.secondaryText),
     );
   }
 }
