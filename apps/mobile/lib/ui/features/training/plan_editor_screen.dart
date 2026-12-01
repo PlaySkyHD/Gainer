@@ -475,17 +475,15 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     if (_loadError != null) return [_buildMessage(_loadError!)];
     // Fehler stehen oben, nahe am Speichern-Button in der Toolbar.
     final saveError = _saveError ?? _errors['entries'];
+    // Bearbeiten steht im Vordergrund: zuerst die Übungen, dann Name und
+    // Notizen kompakt, die Übernahme-Regel und am Ende der Start.
     return [
       if (saveError != null) ...[
         GainerErrorText(saveError),
         const SizedBox(height: GainerSpacing.m),
       ],
-      _buildStartCard(canStart),
-      const SizedBox(height: GainerSpacing.m),
-      _buildDetailsCard(),
-      const SizedBox(height: GainerSpacing.l),
-      _buildSourceSection(),
-      const SizedBox(height: GainerSpacing.l),
+      const GainerSectionHeader(title: 'Übungen'),
+      const SizedBox(height: GainerSpacing.xs),
       ..._buildEntries(),
       const SizedBox(height: GainerSpacing.s),
       GainerPillButton(
@@ -494,7 +492,13 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         expand: true,
         onPressed: _addExercise,
       ),
+      const SizedBox(height: GainerSpacing.l),
+      _buildDetailsCard(),
+      const SizedBox(height: GainerSpacing.l),
+      _buildSourceSection(),
       if (_entries.isNotEmpty) ..._buildMuscles(),
+      const SizedBox(height: GainerSpacing.l),
+      _buildStartCard(canStart),
     ];
   }
 
@@ -593,51 +597,96 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     );
   }
 
+  /// Name und Notizen als kompakte Formularzeilen mit Beschriftung links;
+  /// bei großer Schrift steht die Beschriftung über dem Feld.
   Widget _buildDetailsCard() {
     final colors = GainerDesign.colorsOf(context);
-    return GainerCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _fieldLabel('Name'),
-          CupertinoTextField(
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    Widget field({
+      required String label,
+      required Widget input,
+      String? error,
+    }) {
+      final caption = Text(
+        label,
+        style: GainerTypography.body.copyWith(color: colors.secondaryText),
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.m,
+          vertical: GainerSpacing.xxs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (stacked) ...[
+              const SizedBox(height: GainerSpacing.xs),
+              caption,
+              input,
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 11),
+                    child: SizedBox(width: 84, child: caption),
+                  ),
+                  Expanded(child: input),
+                ],
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+                child: _fieldError(error),
+              ),
+          ],
+        ),
+      );
+    }
+
+    CupertinoTextField input({
+      required Key key,
+      required TextEditingController controller,
+      required String placeholder,
+      int? maxLines = 1,
+    }) => CupertinoTextField(
+      key: key,
+      controller: controller,
+      placeholder: placeholder,
+      placeholderStyle: GainerTypography.body.copyWith(
+        color: colors.placeholderText,
+      ),
+      style: GainerTypography.body.copyWith(color: colors.primaryText),
+      minLines: 1,
+      maxLines: maxLines,
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: null,
+      onChanged: (_) => _changed(() {}),
+    );
+
+    return GainerGroupedSection(
+      header: 'Plan',
+      children: [
+        field(
+          label: 'Name',
+          error: _errors['name'],
+          input: input(
             key: const ValueKey('plan-name-field'),
             controller: _nameController,
             placeholder: 'z. B. Push',
-            placeholderStyle: GainerTypography.body.copyWith(
-              color: colors.placeholderText,
-            ),
-            style: GainerTypography.body.copyWith(color: colors.primaryText),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(GainerRadii.field),
-            ),
-            onChanged: (_) => _changed(() {}),
           ),
-          if (_errors['name'] != null) _fieldError(_errors['name']!),
-          const SizedBox(height: GainerSpacing.m),
-          _fieldLabel('Notizen'),
-          CupertinoTextField(
+        ),
+        field(
+          label: 'Notizen',
+          error: _errors['notes'],
+          input: input(
             key: const ValueKey('plan-notes-field'),
             controller: _notesController,
-            placeholder: 'Notizen zum Plan',
-            placeholderStyle: GainerTypography.body.copyWith(
-              color: colors.placeholderText,
-            ),
-            style: GainerTypography.body.copyWith(color: colors.primaryText),
-            minLines: 2,
+            placeholder: 'Optional',
             maxLines: 5,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(GainerRadii.field),
-            ),
-            onChanged: (_) => _changed(() {}),
           ),
-          if (_errors['notes'] != null) _fieldError(_errors['notes']!),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -758,17 +807,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         text,
         textAlign: TextAlign.center,
         style: GainerTypography.body.copyWith(color: colors.secondaryText),
-      ),
-    );
-  }
-
-  Widget _fieldLabel(String text) {
-    final colors = GainerDesign.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-      child: Text(
-        text,
-        style: GainerTypography.label.copyWith(color: colors.secondaryText),
       ),
     );
   }

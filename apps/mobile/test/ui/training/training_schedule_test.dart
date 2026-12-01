@@ -364,7 +364,7 @@ void main() {
       expect(saveEnabled(tester), isFalse);
     });
 
-    testWidgets('Rhythmus löschen über das Kontextmenü', (tester) async {
+    testWidgets('Rhythmus löschen über die rote Zeile am Ende', (tester) async {
       await tester.runAsync(() async {
         final push = (await seedPlans(['Push'])).single;
         await saveCycle([push.planId]);
@@ -372,9 +372,12 @@ void main() {
       await pumpSection(tester);
       await openEditor(tester);
 
-      await tester.tap(find.byKey(const ValueKey('schedule-menu')));
-      await settle(tester);
-      await tester.tap(find.text('Rhythmus löschen'));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('schedule-delete')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('schedule-delete')));
       await settle(tester);
       expect(find.text('Rhythmus löschen?'), findsOneWidget);
       await tester.tap(find.text('Löschen'));

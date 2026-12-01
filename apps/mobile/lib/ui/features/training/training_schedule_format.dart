@@ -1,4 +1,5 @@
 import '../../../domain/models/training/training_schedule.dart';
+import '../../core/german_date_time.dart';
 
 const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const _weekdayLong = [
@@ -17,12 +18,12 @@ String scheduleWeekdayShort(LocalDay day) => _weekdayShort[day.weekday - 1];
 /// „Montag“ … „Sonntag“ für Slot [index] der festen Tage (0 = Montag).
 String scheduleWeekdayLong(int index) => _weekdayLong[index];
 
-/// „Do, 22.10.“
+/// „Do. 22.10.“ nach der Datumsregel (Wochentag mit kurzem Datum).
 String scheduleDateLabel(LocalDay day) =>
-    '${scheduleWeekdayShort(day)}, ${day.day}.${day.month}.';
+    formatGermanShortDate(DateTime(day.year, day.month, day.day));
 
 /// Kurzer Tag für Hinweise und Aktionen: innerhalb von sechs Tagen um
-/// [today] der Wochentag („Do“), sonst „Do, 5.11.“.
+/// [today] der Wochentag („Do“), sonst „Do. 5.11.“.
 String scheduleDayShort(LocalDay day, LocalDay today) =>
     today.daysUntil(day).abs() < 7
     ? scheduleWeekdayShort(day)

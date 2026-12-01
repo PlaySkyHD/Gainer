@@ -17,7 +17,7 @@ enum WorkoutMenuAction {
   delete,
 }
 
-/// Menü „…“ eines Trainings: Aktionen oben, darunter Anzeige-Einstellungen
+/// Menü „…“ eines Trainings („Optionen“): Aktionen oben, darunter Anzeige-Einstellungen
 /// mit sichtbarem Zustand (Schalter bzw. Wert) und „Training löschen“ als
 /// rote Zeile am Ende. Schalter ändern sofort und lassen das Menü offen.
 Future<WorkoutMenuAction?> showWorkoutMenuSheet(
@@ -66,9 +66,10 @@ class _WorkoutMenuSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              GainerSheetHeader(title: workout.title),
+              const GainerSheetHeader(title: 'Optionen'),
               const SizedBox(height: GainerSpacing.xs),
               GainerGroupedSection(
+                header: 'Aktionen',
                 children: [
                   if (!workout.isActive)
                     GainerListRow(

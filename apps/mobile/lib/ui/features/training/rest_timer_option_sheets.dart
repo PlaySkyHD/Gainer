@@ -66,24 +66,52 @@ Future<void> showRestTimerEditSheet(
   );
 }
 
-/// Fragt die Dauer ab und legt einen neuen Shortcut an. Dauer außerhalb von
-/// 5 s bis 30 min wird auf die Grenze gesetzt.
+/// Legt einen Shortcut mit [duration] an. Dauer außerhalb von 5 s bis
+/// 30 min wird auf die Grenze gesetzt.
 Future<void> addRestTimerShortcut(
-  BuildContext context,
   RestTimerController controller,
-) async {
-  final picked = await showGainerSheet<Duration>(
-    context: context,
-    builder: (_) => const _DurationPickerSheet(),
-  );
-  if (picked == null) return;
-  await controller.addShortcut(_clampShortcut(picked.inSeconds));
-}
+  Duration duration,
+) => controller.addShortcut(_clampShortcut(duration.inSeconds));
 
 int _clampShortcut(int seconds) {
   if (seconds < restTimerMinSeconds) return restTimerMinSeconds;
   if (seconds > restTimerMaxSeconds) return restTimerMaxSeconds;
   return seconds;
+}
+
+/// Vorauswahl für einen neuen Shortcut.
+const restTimerNewShortcutDefault = Duration(minutes: 3);
+
+/// Dauerwahl für einen neuen Shortcut: Minuten und Sekunden in 5-s-Schritten
+/// mit Vorschlägen. Steht direkt im Sheet, nicht in einem weiteren.
+class RestTimerDurationPicker extends StatelessWidget {
+  const RestTimerDurationPicker({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final Duration value;
+  final ValueChanged<Duration> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GainerDurationPicker(
+      value: value,
+      step: const Duration(seconds: 5),
+      minimum: const Duration(seconds: 5),
+      maximum: const Duration(minutes: 30),
+      presets: const [
+        Duration(seconds: 30),
+        Duration(minutes: 1),
+        Duration(seconds: 90),
+        Duration(minutes: 2),
+        Duration(minutes: 3),
+        Duration(minutes: 5),
+      ],
+      onChanged: onChanged,
+    );
+  }
 }
 
 /// Schlüssel des Häkchens oben rechts in den Unter-Sheets.
@@ -170,15 +198,30 @@ class _OptionSheetBody extends StatelessWidget {
   }
 }
 
-class _ShortcutList extends StatelessWidget {
+class _ShortcutList extends StatefulWidget {
   const _ShortcutList({required this.controller});
 
   final RestTimerController controller;
 
   @override
+  State<_ShortcutList> createState() => _ShortcutListState();
+}
+
+class _ShortcutListState extends State<_ShortcutList> {
+  /// Dauer des neuen Shortcuts, solange die Dauerwahl aufgeklappt ist.
+  Duration? _draft;
+
+  Future<void> _add(Duration duration) async {
+    setState(() => _draft = null);
+    await addRestTimerShortcut(widget.controller, duration);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final controller = widget.controller;
     final shortcuts = controller.shortcuts.seconds;
+    final draft = _draft;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -203,17 +246,100 @@ class _ShortcutList extends StatelessWidget {
           ),
         ),
         const SizedBox(height: GainerSpacing.s),
-        Semantics(
-          button: true,
-          label: 'Shortcut hinzufügen',
-          excludeSemantics: true,
-          child: CupertinoButton(
-            minimumSize: const Size.square(44),
-            onPressed: () => addRestTimerShortcut(context, controller),
-            child: Icon(CupertinoIcons.plus, color: colors.accent),
-          ),
+        // „+“ klappt die Dauerwahl unter der Liste auf, statt ein weiteres
+        // Sheet zu öffnen.
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: draft == null
+              ? Semantics(
+                  button: true,
+                  label: 'Shortcut hinzufügen',
+                  excludeSemantics: true,
+                  child: CupertinoButton(
+                    minimumSize: const Size.square(44),
+                    onPressed: () =>
+                        setState(() => _draft = restTimerNewShortcutDefault),
+                    child: Icon(CupertinoIcons.plus, color: colors.accent),
+                  ),
+                )
+              : _NewShortcutPanel(
+                  value: draft,
+                  onChanged: (value) => setState(() => _draft = value),
+                  onCancel: () => setState(() => _draft = null),
+                  onAdd: () => _add(draft),
+                ),
         ),
       ],
+    );
+  }
+}
+
+/// Aufgeklappte Dauerwahl im Sheet „Timer bearbeiten“.
+class _NewShortcutPanel extends StatelessWidget {
+  const _NewShortcutPanel({
+    required this.value,
+    required this.onChanged,
+    required this.onCancel,
+    required this.onAdd,
+  });
+
+  final Duration value;
+  final ValueChanged<Duration> onChanged;
+  final VoidCallback onCancel;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(GainerRadii.card),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(GainerSpacing.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Neuer Timer',
+                style: GainerTypography.cardTitle.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+            ),
+            const SizedBox(height: GainerSpacing.s),
+            RestTimerDurationPicker(value: value, onChanged: onChanged),
+            const SizedBox(height: GainerSpacing.m),
+            Row(
+              children: [
+                Expanded(
+                  child: GainerPillButton(
+                    label: 'Abbrechen',
+                    variant: GainerPillVariant.tonal,
+                    expand: true,
+                    onPressed: onCancel,
+                  ),
+                ),
+                const SizedBox(width: GainerSpacing.s),
+                Expanded(
+                  child: GainerPillButton(
+                    label: 'Hinzufügen',
+                    expand: true,
+                    onPressed: onAdd,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -288,53 +414,3 @@ class _ShortcutRow extends StatelessWidget {
 }
 
 /// Dauerwähler für neue Shortcuts im Bereich 5 s bis 30 min.
-class _DurationPickerSheet extends StatefulWidget {
-  const _DurationPickerSheet();
-
-  @override
-  State<_DurationPickerSheet> createState() => _DurationPickerSheetState();
-}
-
-class _DurationPickerSheetState extends State<_DurationPickerSheet> {
-  var _value = const Duration(minutes: 3);
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GainerSheetHeader(
-          title: 'Neuer Timer',
-          trailing: GainerPillButton(
-            label: 'Hinzufügen',
-            onPressed: () => Navigator.of(context).pop(_value),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
-            GainerSpacing.m,
-            GainerSpacing.m,
-            GainerSpacing.l,
-          ),
-          child: GainerDurationPicker(
-            value: _value,
-            step: const Duration(seconds: 5),
-            minimum: const Duration(seconds: 5),
-            maximum: const Duration(minutes: 30),
-            presets: const [
-              Duration(seconds: 30),
-              Duration(minutes: 1),
-              Duration(seconds: 90),
-              Duration(minutes: 2),
-              Duration(minutes: 3),
-              Duration(minutes: 5),
-            ],
-            onChanged: (value) => setState(() => _value = value),
-          ),
-        ),
-      ],
-    );
-  }
-}

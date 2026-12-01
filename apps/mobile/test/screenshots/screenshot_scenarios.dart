@@ -3,6 +3,7 @@ import 'scenarios_more.dart';
 import 'scenarios_nutrition.dart';
 import 'scenarios_overview.dart';
 import 'scenarios_training.dart';
+import 'scenarios_training_r2.dart';
 import 'screenshot_harness.dart';
 
 /// Alle Zustände, die `tool/screenshots.sh` aufnimmt, nach Bereichen in
@@ -13,5 +14,6 @@ final screenshotScenarios = <ScreenshotScenario>[
   ...checkinScenarios,
   ...nutritionScenarios,
   ...trainingScenarios,
+  ...trainingR2Scenarios,
   ...moreScenarios,
 ];
