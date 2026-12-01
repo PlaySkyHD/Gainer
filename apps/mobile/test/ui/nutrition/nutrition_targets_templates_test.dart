@@ -593,10 +593,7 @@ void main() {
       final harness = await _pump(tester, withTargets: true, rest: _rest);
       expect(find.text('Ruhetag'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.200'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.200')),
         findsOneWidget,
       );
 
@@ -607,10 +604,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Trainingstag · manuell'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.600'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.600')),
         findsOneWidget,
       );
       expect(
@@ -640,10 +634,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-kcal-goal')),
-          matching: find.text('2.600'),
-        ),
+        find.descendant(of: _goalFigure(), matching: find.text('2.600')),
         findsOneWidget,
       );
     });
@@ -658,7 +649,7 @@ void main() {
       await tester.tap(find.text('Tag als Vorlage speichern'));
       await tester.pumpAndSettle();
       // Die Aktion ist deaktiviert; das Menü bleibt offen.
-      expect(find.text('Als Vorlage speichern'), findsNothing);
+      expect(find.text('Vorlage speichern'), findsNothing);
       expect(find.text('Tag als Vorlage speichern'), findsOneWidget);
     });
 
@@ -905,3 +896,14 @@ void main() {
     });
   });
 }
+
+/// Zahl und Beschriftung „kcal Ziel“ der Tageskarte.
+Finder _goalFigure() => find
+    .ancestor(
+      of: find.descendant(
+        of: find.byKey(const ValueKey('nutrition-target-card')),
+        matching: find.text('kcal Ziel'),
+      ),
+      matching: find.byType(Column),
+    )
+    .first;

@@ -51,7 +51,9 @@ void main() {
     }
     // Der Grund steht einmal unter den Kacheln.
     expect(
-      find.text('Barcode, Schätzen und Etikett: Nur mit Verbindung.'),
+      find.text(
+        'Barcode, KI-Schätzung und Etikett scannen: Nur mit Verbindung.',
+      ),
       findsOneWidget,
     );
     final search = tester.widget<GainerPressable>(

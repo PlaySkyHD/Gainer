@@ -157,4 +157,53 @@ final nutritionScenarios = <ScreenshotScenario>[
       await d.tapKey('nutrition-date-pill');
     },
   ),
+  ScreenshotScenario(
+    'nutrition-amount-lunch',
+    'Mengenschritt für das Mittagessen: der Knopf nennt die Mahlzeit',
+    (d) async {
+      await d.tab('Essen');
+      // „Hinzufügen“ unter dem Mittagessen wählt die Mahlzeit vor.
+      await d.scrollToKey('meal-add-lunch');
+      await d.tapKey('meal-add-lunch');
+      await d.tapText('Lachsfilet');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-template-save',
+    'Heute als Vorlage speichern aus „Gerichte und Vorlagen“',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapText('Gerichte und Vorlagen verwalten');
+      await d.tapKey('day-template-save');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-planning-templates',
+    'Gerichte und Vorlagen mit einer gespeicherten Tagesvorlage',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapText('Gerichte und Vorlagen verwalten');
+      await d.tapKey('day-template-save');
+      await d.enterText(
+        find.byKey(const ValueKey('template-name')),
+        'Trainingstag',
+      );
+      await d.tapKey('template-kind-training');
+      await d.tapKey('template-save');
+    },
+  ),
+  ScreenshotScenario(
+    'energy-calculator-sources',
+    'Kalorienrechner mit aufgeklappten Quellen',
+    (d) async {
+      await d.tab('Check-in');
+      await d.scrollToKey('body-calculate-energy');
+      await d.tapKey('body-calculate-energy');
+      await d.scrollToKey('energy-sources');
+      await d.tapKey('energy-sources');
+      await d.scrollToKey('energy-sources-list');
+    },
+  ),
 ];

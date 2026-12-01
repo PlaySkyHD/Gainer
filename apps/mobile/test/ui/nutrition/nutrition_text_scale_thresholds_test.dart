@@ -17,14 +17,15 @@ const _date = '2026-10-12';
 /// an der Schwelle, 1,6 darüber.
 const _waterScales = [1.3, 1.5, 1.6, 2.0];
 
-/// `_PieceCountRow` stapelt ab `> 1.5`.
-const _entryScales = [1.3, 1.5, 1.6, 2.0];
+/// `_PieceCountRow` stapelt ab `> 1.2`.
+const _entryScales = [1.1, 1.2, 1.3, 2.0];
 
 /// Kacheln, Mahlzeit-Auswahl, Suchfilter und Abschnittstitel wechseln ab
 /// `> 1.15`, Tagebuchzeilen ab `> 1.5`.
 const _sheetScales = [1.1, 1.15, 1.2, 1.3, 1.5, 2.0];
 
-/// Die Tageskarte stapelt ab `> 1.25`.
+/// Die Tageskarte stapelt, sobald drei Makrospalten nicht mehr passen (bei
+/// 320 pt schon bei 1,0); geprüft wird um die frühere Schwelle herum.
 const _dayCardScales = [1.2, 1.25, 1.3, 2.0];
 
 const _egg = NutritionFood(
@@ -183,8 +184,7 @@ void main() {
       await viewModel.addFood(_egg, amountGrams: 50, pieceCount: 1);
       await tester.pumpAndSettle();
       for (final key in [
-        'nutrition-kcal-ring',
-        'nutrition-day-macros',
+        'nutrition-day-summary',
         'nutrition-entry-${viewModel.snapshot!.day.entries.single.entryId}',
       ]) {
         final finder = find.byKey(ValueKey(key));

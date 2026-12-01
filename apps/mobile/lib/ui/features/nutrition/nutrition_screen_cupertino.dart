@@ -1382,6 +1382,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         if (meal.value.status == 'Active') meal,
     ];
     final colors = GainerDesign.colorsOf(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return [
       GainerGroupedSection(
         children: [
@@ -1398,10 +1399,20 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 minimumSize: const Size(44, 44),
                 onPressed: () =>
                     _editReusableMeal(id: meal.id, existing: meal.value),
-                child: Text(
-                  'Bearbeiten',
-                  style: GainerTypography.body.copyWith(color: colors.accent),
-                ),
+                // Bei großer Schrift ein Stift statt des Worts, damit der
+                // Name des Gerichts die Breite behält.
+                child: largeText
+                    ? Icon(
+                        CupertinoIcons.pencil,
+                        color: colors.accent,
+                        semanticLabel: 'Bearbeiten',
+                      )
+                    : Text(
+                        'Bearbeiten',
+                        style: GainerTypography.body.copyWith(
+                          color: colors.accent,
+                        ),
+                      ),
               ),
               onTap: () => _addReusableMeal(meal.id, meal.value),
             ),
@@ -3641,7 +3652,8 @@ class _EntrySheetSize extends StatelessWidget {
           : const Duration(milliseconds: 250),
       curve: Curves.easeOut,
       alignment: Alignment.bottomCenter,
-      child: fitContent ? child : SizedBox(height: height, child: child),
+      // Gleicher Baum in beiden Fällen, damit Felder ihren Zustand behalten.
+      child: SizedBox(height: fitContent ? null : height, child: child),
     );
   }
 }
@@ -4900,8 +4912,10 @@ class _PieceCountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final style = GainerTypography.body.copyWith(color: colors.primaryText);
-    // Bei sehr großer Schrift steht die Beschriftung über den Knöpfen.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    // Bei großer Schrift steht die Beschriftung über den Knöpfen; das Feld
+    // mit Zahl und Einheit braucht dann die Breite.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final stacked = scale > 1.2;
     final label = Text('Anzahl', style: style);
     // Die Einheit steht im Feld zwischen den Knöpfen, nicht daneben.
     final controls = Row(
@@ -4914,7 +4928,7 @@ class _PieceCountRow extends StatelessWidget {
           onPressed: () => _step(-1),
         ),
         SizedBox(
-          width: stacked ? 128 : 88,
+          width: 56 + 36 * scale,
           // Das Feld zeigt nur „–“; VoiceOver liest die Beschriftung mit.
           child: MergeSemantics(
             child: Semantics(
