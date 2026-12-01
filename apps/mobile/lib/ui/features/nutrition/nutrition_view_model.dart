@@ -761,6 +761,15 @@ class NutritionViewModel extends ChangeNotifier {
   }
 
   /// Leert Suche, Treffer und Barcode-Ergebnis für das nächste Öffnen.
+  /// Vergisst Treffer und „nicht gefunden“ des letzten Scans, etwa bevor die
+  /// Kachel „Barcode“ neu scannt.
+  void clearBarcode() {
+    if (barcodeFood == null && !barcodeMissed) return;
+    barcodeFood = null;
+    barcodeMissed = false;
+    _notify();
+  }
+
   void resetFoodSearch() {
     _localSearchGeneration++;
     localResults = const [];

@@ -1739,7 +1739,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ValueChanged<_NutritionEntryMode> onSelectMode,
     ValueChanged<_FoodChoice> onPick,
   ) {
-    vm.resetFoodSearch();
+    vm.clearBarcode();
     onSelectMode(_NutritionEntryMode.barcode);
     final generation = _entrySheetGeneration;
     // Die Kamera startet erst nach dem Seitenwechsel, nicht mitten im
