@@ -32,8 +32,10 @@ GainerStackedDialog<dynamic> _dialog(WidgetTester tester) =>
     tester.widget(find.byWidgetPredicate((w) => w is GainerStackedDialog))
         as GainerStackedDialog<dynamic>;
 
-/// Nachricht des Fehlwerte-Dialogs: nur die Liste je Übung.
-String _dialogMessage(WidgetTester tester) => _dialog(tester).message;
+/// Nachricht des Fehlwerte-Dialogs: nur die Liste je Übung. Geschützte
+/// Leerzeichen (für den Umbruch bei großer Schrift) als normale.
+String _dialogMessage(WidgetTester tester) =>
+    _dialog(tester).message.replaceAll('\u00A0', ' ');
 
 /// Variante des Dialogknopfs mit [label].
 GainerPillVariant _variantOf(WidgetTester tester, String label) => tester
@@ -366,6 +368,11 @@ void main() {
     await tapFinish(tester);
 
     expect(tester.takeException(), isNull);
+    // Die Angabe je Übung bleibt beim Umbruch zusammen.
+    expect(
+      _dialog(tester).message,
+      contains('Rudern sitzend eng (Kabelzug): alle\u00A03\u00A0Sätze'),
+    );
     expect(find.text('Weitertrainieren'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Weitertrainieren'),

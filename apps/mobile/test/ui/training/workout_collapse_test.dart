@@ -162,6 +162,48 @@ void main() {
     },
   );
 
+  testWidgets('zugeklappte Zeile bricht bei Textgröße 2 nicht im Wort um', (
+    tester,
+  ) async {
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [_block('Dips', sets: 3, done: 3), _block('Rudern', sets: 2)],
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: WorkoutScreen(
+          repository: harness.repository,
+          activeWorkout: active,
+          workoutId: id,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    final name = find.descendant(
+      of: _collapsed('Dips'),
+      matching: find.text('Dips'),
+    );
+    // Eine Zeile: Die Satzzahl rückt bei großer Schrift unter den Namen.
+    final style = tester.widget<Text>(name).style!;
+    expect(tester.getSize(name).height, lessThan(style.fontSize! * 2 * 1.5));
+    expect(
+      find.descendant(
+        of: _collapsed('Dips'),
+        matching: find.text('3/3 Sätze · 95 kg × 8, 8, 8'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('beendetes Training klappt nichts zu', (tester) async {
     final workout = await tester.runAsync(
       () => harness.seedWorkout(

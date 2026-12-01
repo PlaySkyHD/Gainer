@@ -31,6 +31,12 @@ class CompletedBlockCard extends StatelessWidget {
     final count = block.sets.length;
     final sets = count == 1 ? '1/1 Satz' : '$count/$count Sätze';
     final values = completedBlockValues(block, unit);
+    // Bei großer Schrift rückt die Satzzahl unter den Namen; daneben würde
+    // der Name mitten im Wort umbrechen.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final detail = stacked
+        ? [sets, if (values.isNotEmpty) values].join(' · ')
+        : values;
     return GainerCard(
       padding: EdgeInsets.zero,
       clip: true,
@@ -78,9 +84,9 @@ class CompletedBlockCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (values.isNotEmpty)
+                    if (detail.isNotEmpty)
                       Text(
-                        values,
+                        detail,
                         style: GainerTypography.label.copyWith(
                           color: colors.secondaryText,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -90,13 +96,15 @@ class CompletedBlockCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: GainerSpacing.xs),
-              Text(
-                sets,
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
+              if (!stacked) ...[
+                Text(
+                  sets,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
                 ),
-              ),
-              const SizedBox(width: GainerSpacing.xxs),
+                const SizedBox(width: GainerSpacing.xxs),
+              ],
               Icon(
                 CupertinoIcons.chevron_down,
                 size: 14,

@@ -159,6 +159,23 @@ class _BarBodyState extends State<_BarBody> {
         ? null
         : '${next.block.exerciseNameSnapshot} · '
               'Satz ${next.position} von ${next.count}';
+    // Wie eine Leiste der Tableiste wächst sie nur begrenzt mit der Schrift;
+    // sonst bliebe vom Titel neben der Zeit nur ein gekürzter Rest.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.4,
+      child: _bar(colors, time, next, nextText, showsRest, expired, rest),
+    );
+  }
+
+  Widget _bar(
+    GainerColors colors,
+    String time,
+    ({WorkoutBlock block, int position, int count})? next,
+    String? nextText,
+    bool showsRest,
+    bool expired,
+    RestTimerController? rest,
+  ) {
     return GainerPressable(
       onTap: widget.onOpen,
       semanticLabel: [
@@ -210,7 +227,7 @@ class _BarBodyState extends State<_BarBody> {
                   ],
                 ),
               ),
-              if (showsRest) ...[
+              if (showsRest && rest != null) ...[
                 if (expired)
                   Text(
                     restTimerExpiredText,

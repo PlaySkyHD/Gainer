@@ -994,12 +994,17 @@ String _missingValuesMessage(MissingValueSummary missing) {
   final blocks = missing.blocks;
   final shown = blocks.take(_missingExerciseLines);
   final hidden = blocks.length - shown.length;
+  // Geschützte Leerzeichen halten „alle 3 Sätze“ und „Satz 2, 3“ zusammen:
+  // Bei großer Schrift bricht die Zeile nach dem Doppelpunkt um, nicht
+  // mitten in der Angabe.
+  const nbsp = '\u00A0';
   return [
     for (final block in shown)
       if (block.allMissing && block.setCount >= 2)
-        '${block.exerciseName}: alle ${block.setCount} Sätze'
+        '${block.exerciseName}: alle$nbsp${block.setCount}${nbsp}Sätze'
       else
-        '${block.exerciseName}: Satz ${block.setLabels.join(', ')}',
+        '${block.exerciseName}: '
+            'Satz$nbsp${block.setLabels.join(',$nbsp')}',
     if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
   ].join('\n');
 }
