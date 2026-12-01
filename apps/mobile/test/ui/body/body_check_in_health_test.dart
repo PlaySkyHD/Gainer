@@ -149,23 +149,23 @@ Future<void> _pickTime(
 }
 
 void main() {
-  testWidgets('the first tap on an empty time adopts the suggestion', (
+  testWidgets('an empty time opens at the suggestion and saves on a tap', (
     tester,
   ) async {
     final h = _harness(tester, FakeHealthPlatform());
     await _open(tester, h);
 
+    // Ein Tipp öffnet die Auswahl beim Vorschlag 23:00; gesetzt ist noch
+    // nichts, bis eine Stunde gewählt wird.
     await tester.tap(find.byKey(const ValueKey('body-checkin-bedtime')));
     await tester.pumpAndSettle();
-    // 23:00 steht jetzt an der Zeile; das Raster ist noch zu.
-    expect(find.text('23:00'), findsOneWidget);
-    expect(find.byType(GainerTimeOfDayPicker), findsNothing);
-    expect(_inSleep('Eintragen'), findsOneWidget);
+    expect(find.byType(GainerTimeOfDayPicker), findsOneWidget);
+    expect(_inSleep('Eintragen'), findsNWidgets(2));
 
-    await tester.tap(find.byKey(const ValueKey('body-checkin-wake')));
+    await tester.tap(find.byKey(const ValueKey('gainer-time-hour-22')));
     await tester.pumpAndSettle();
-    expect(find.text('07:00'), findsOneWidget);
-    expect(find.text('8 h'), findsOneWidget);
+    expect(find.text('22:00'), findsOneWidget);
+    expect(_inSleep('Eintragen'), findsOneWidget);
   });
 
   testWidgets('a stored duration without times is labelled as stored', (

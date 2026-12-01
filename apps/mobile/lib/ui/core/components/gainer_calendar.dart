@@ -44,6 +44,7 @@ class GainerCalendar extends StatefulWidget {
     this.minimum,
     this.maximum,
     this.today,
+    this.initialMonth,
     super.key,
   });
 
@@ -55,6 +56,9 @@ class GainerCalendar extends StatefulWidget {
 
   /// Heutiger Tag für die Markierung; Standard ist die Geräteuhr.
   final DateTime? today;
+
+  /// Angezeigter Monat ohne [value], etwa der Monat eines Vorschlags.
+  final DateTime? initialMonth;
 
   @override
   State<GainerCalendar> createState() => _GainerCalendarState();
@@ -80,7 +84,8 @@ class _GainerCalendarState extends State<GainerCalendar> {
   DateTime? get _max => widget.maximum == null ? null : _dayOf(widget.maximum!);
 
   DateTime _startMonth() {
-    final anchor = widget.value ?? widget.today ?? DateTime.now();
+    final anchor =
+        widget.value ?? widget.initialMonth ?? widget.today ?? DateTime.now();
     var month = DateTime(anchor.year, anchor.month);
     if (_min case final min?
         when month.isBefore(DateTime(min.year, min.month))) {

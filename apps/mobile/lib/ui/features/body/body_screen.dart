@@ -834,6 +834,8 @@ class _BodyScreenState extends State<BodyScreen> {
               title: 'Startdatum',
               value: _startDate,
               format: _mediumDateTime,
+              // Der Start liegt vor einem gesetzten Zieldatum.
+              maximum: target?.subtract(const Duration(days: 1)),
               onChanged: (picked) => rebuild(() {
                 _startDate = picked;
                 // Ein Zieldatum vor dem Start ergibt keinen Zeitraum.
@@ -842,34 +844,25 @@ class _BodyScreenState extends State<BodyScreen> {
                 }
               }),
             ),
-            // Ohne Zieldatum übernimmt das erste Antippen „In 12 Wochen“;
-            // danach klappt die Zeile den Kalender mit Schnellwahl auf.
-            if (target == null)
-              GainerListRow(
-                key: const ValueKey('body-target-date'),
-                title: 'Zieldatum',
-                value: 'Optional',
-                onTap: () {
-                  GainerHaptics.selection();
-                  rebuild(() => _targetDate = _suggestedTargetDate(today));
-                },
-              )
-            else
-              GainerDateRow(
-                key: const ValueKey('body-target-date'),
-                title: 'Zieldatum',
-                value: target,
-                format: _mediumDateTime,
-                minimum: earliestTarget,
-                shortcuts: [
-                  for (final weeks in _targetDateWeeks)
-                    if (today.add(Duration(days: weeks * 7)) case final day
-                        when !day.isBefore(earliestTarget))
-                      (label: 'In $weeks Wochen', value: day),
-                ],
-                onChanged: (picked) =>
-                    rebuild(() => _targetDate = _dayOf(picked)),
-              ),
+            // Ohne Zieldatum zeigt die Zeile „Optional“; der Kalender öffnet
+            // beim Vorschlag „In 12 Wochen“ und übernimmt erst den Tipp.
+            GainerDateRow(
+              key: const ValueKey('body-target-date'),
+              title: 'Zieldatum',
+              value: target,
+              placeholder: 'Optional',
+              anchor: _suggestedTargetDate(today),
+              format: _mediumDateTime,
+              minimum: earliestTarget,
+              shortcuts: [
+                for (final weeks in _targetDateWeeks)
+                  if (today.add(Duration(days: weeks * 7)) case final day
+                      when !day.isBefore(earliestTarget))
+                    (label: 'In $weeks Wochen', value: day),
+              ],
+              onChanged: (picked) =>
+                  rebuild(() => _targetDate = _dayOf(picked)),
+            ),
             // Das Zieldatum ist optional: sichtbar entfernbar statt nur
             // über langes Drücken.
             if (target != null)
@@ -954,8 +947,8 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
-  /// Leere Uhrzeit: „Eintragen“; das erste Antippen übernimmt den Vorschlag
-  /// [fallback], danach klappt die Zeile die Uhrzeit auf.
+  /// Leere Uhrzeit: „Eintragen“; die Auswahl öffnet beim Vorschlag
+  /// [fallback] und übernimmt erst die angetippte Zeit.
   Widget _timeRow(
     String title,
     Key key,
@@ -963,23 +956,14 @@ class _BodyScreenState extends State<BodyScreen> {
     int fallback,
     ValueChanged<int> onChanged,
   ) {
-    if (minutes == null) {
-      return GainerListRow(
-        key: key,
-        title: title,
-        value: 'Eintragen',
-        onTap: () {
-          GainerHaptics.selection();
-          onChanged(fallback);
-        },
-      );
-    }
     return GainerDateRow(
       key: key,
       title: title,
       mode: GainerDateMode.time,
-      value: _timeOfDay(minutes),
-      format: (_) => formatMinuteOfDay(minutes),
+      value: minutes == null ? null : _timeOfDay(minutes),
+      placeholder: 'Eintragen',
+      anchor: _timeOfDay(fallback),
+      format: (value) => formatMinuteOfDay(value.hour * 60 + value.minute),
       onChanged: (picked) => onChanged(picked.hour * 60 + picked.minute),
     );
   }

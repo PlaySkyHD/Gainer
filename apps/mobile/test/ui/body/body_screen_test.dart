@@ -703,20 +703,13 @@ void main() {
       '76',
     );
     expect(find.text('Optional'), findsOneWidget);
-    // Das erste Antippen übernimmt „In 12 Wochen“, ohne zweites Sheet.
+    // Ein Tipp klappt den Kalender mit Schnellwahl auf, ohne zweites Sheet.
     await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    expect(
-      find.text(_prettyDay(today.add(const Duration(days: 84)))),
-      findsOneWidget,
-    );
-    expect(find.text('12 Wochen'), findsOneWidget);
     expect(find.byType(GainerSheetFrame), findsOneWidget);
-    // Das zweite klappt den Kalender mit Schnellwahl auf.
-    await tester.tap(_rowHeader('body-target-date'));
-    await tester.pumpAndSettle();
+    expect(find.text('Optional'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey('gainer-date-shortcut-In 8 Wochen')),
     );
@@ -805,6 +798,10 @@ void main() {
     final now = DateTime.now();
     final target = DateTime(now.year, now.month, now.day + 84);
     await tester.tap(_rowHeader('body-target-date'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('gainer-date-shortcut-In 12 Wochen')),
+    );
     await tester.pumpAndSettle();
     expect(find.text(_prettyDay(target)), findsOneWidget);
 

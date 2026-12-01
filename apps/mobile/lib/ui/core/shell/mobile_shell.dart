@@ -135,6 +135,7 @@ class MobileShell extends StatelessWidget {
               MobileArea.body => BodyScreen(
                 viewModel: account.bodyViewModel,
                 cardio: _cardioOf(account),
+                overview: account.progressViewModel,
               ),
               MobileArea.calendar => CalendarScreen(
                 training: account.training,

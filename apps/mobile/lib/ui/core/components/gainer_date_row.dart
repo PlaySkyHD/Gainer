@@ -224,11 +224,16 @@ class GainerDateRow extends StatefulWidget {
     this.maximum,
     this.shortcuts,
     this.minuteStep = 5,
+    this.placeholder = 'Optional',
+    this.anchor,
     super.key,
   });
 
   final String title;
-  final DateTime value;
+
+  /// Aktueller Wert; `null` zeigt [placeholder], die Auswahl öffnet dann
+  /// bei [anchor] und übernimmt erst den angetippten Wert.
+  final DateTime? value;
   final String Function(DateTime value) format;
   final ValueChanged<DateTime>? onChanged;
   final GainerDateMode mode;
@@ -241,11 +246,19 @@ class GainerDateRow extends StatefulWidget {
   /// Schrittweite von Minus/Plus bei Uhrzeiten.
   final int minuteStep;
 
+  /// Text ohne Wert, etwa „Optional“ oder „Eintragen“.
+  final String placeholder;
+
+  /// Startpunkt der Auswahl ohne Wert; Standard ist jetzt.
+  final DateTime? anchor;
+
   @override
   State<GainerDateRow> createState() => _GainerDateRowState();
 }
 
 class _GainerDateRowState extends State<GainerDateRow> {
+  DateTime get _base => widget.value ?? widget.anchor ?? DateTime.now();
+
   /// Immer nur eine aufgeklappte Auswahl: Öffnen schließt die vorige.
   static _GainerDateRowState? _current;
 
@@ -295,7 +308,7 @@ class _GainerDateRowState extends State<GainerDateRow> {
   }
 
   void _pickDay(DateTime day) {
-    widget.onChanged?.call(_withTime(day, widget.value));
+    widget.onChanged?.call(_withTime(day, _base));
     if (widget.mode == GainerDateMode.date) {
       setState(() => _open = false);
       if (_current == this) _current = null;
@@ -316,7 +329,10 @@ class _GainerDateRowState extends State<GainerDateRow> {
           expanded: enabled ? open : null,
           child: GainerListRow(
             title: widget.title,
-            value: widget.format(widget.value),
+            value: switch (widget.value) {
+              final value? => widget.format(value),
+              null => widget.placeholder,
+            },
             valueColor: open ? colors.accent : null,
             onTap: enabled ? _toggle : null,
           ),
@@ -352,10 +368,9 @@ class _GainerDateRowState extends State<GainerDateRow> {
           maximum: widget.maximum,
         );
     final time = GainerTimeOfDayPicker(
-      minuteOfDay: _minuteOfDay(widget.value),
+      minuteOfDay: _minuteOfDay(_base),
       minuteStep: widget.minuteStep,
-      onChanged: (minutes) =>
-          widget.onChanged?.call(_atMinute(widget.value, minutes)),
+      onChanged: (minutes) => widget.onChanged?.call(_atMinute(_base, minutes)),
     );
     if (widget.mode == GainerDateMode.time) return time;
     return Column(
@@ -371,6 +386,7 @@ class _GainerDateRowState extends State<GainerDateRow> {
         ],
         GainerCalendar(
           value: widget.value,
+          initialMonth: widget.anchor,
           minimum: widget.minimum,
           maximum: widget.maximum,
           onChanged: _pickDay,

@@ -74,7 +74,13 @@ class _GainerScaffoldState extends State<GainerScaffold> {
           slivers: [
             CupertinoSliverNavigationBar(
               backgroundColor: colors.background,
-              largeTitle: Text(title),
+              // Bei sehr großer Schrift passt sich der Titel der Breite an,
+              // statt abgeschnitten zu werden.
+              largeTitle: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(title, maxLines: 1),
+              ),
               automaticallyImplyLeading: false,
               leading: back == null
                   ? null
