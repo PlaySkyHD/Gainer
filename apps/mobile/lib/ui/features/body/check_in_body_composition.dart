@@ -96,17 +96,17 @@ class CheckInBodyComposition {
 
   /// Eingabe für das Repository. Ein leeres Feld leert den gespeicherten Wert
   /// ausdrücklich; unlesbare Eingabe wird NaN und scheitert an der Prüfung.
-  ({double? bodyFat, bool clearBodyFat, double? leanMassKg, bool clearLeanMass})
-  input(DailyCheckIn? existing, double Function(double value) toKg) {
-    final fat = _parse(bodyFat);
-    final lean = _parse(leanMass);
+  BodyCompositionInput input(
+    DailyCheckIn? existing,
+    double Function(double value) toKg,
+  ) {
     final fatEmpty = bodyFat.text.trim().isEmpty;
     final leanEmpty = leanMass.text.trim().isEmpty;
-    return (
-      bodyFat: fatEmpty ? null : fat ?? double.nan,
+    return BodyCompositionInput(
+      bodyFatPercent: fatEmpty ? null : _parse(bodyFat) ?? double.nan,
       clearBodyFat: fatEmpty && existing?.bodyFatPercent != null,
-      leanMassKg: leanEmpty ? null : toKg(lean ?? double.nan),
-      clearLeanMass: leanEmpty && existing?.leanBodyMassKg != null,
+      leanBodyMassKg: leanEmpty ? null : toKg(_parse(leanMass) ?? double.nan),
+      clearLeanBodyMass: leanEmpty && existing?.leanBodyMassKg != null,
     );
   }
 

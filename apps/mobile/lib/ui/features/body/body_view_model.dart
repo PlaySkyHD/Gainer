@@ -142,10 +142,7 @@ class BodyViewModel extends ChangeNotifier {
     int? sleepMinutes,
     DateTime? bedtime,
     DateTime? wake,
-    double? bodyFatPercent,
-    double? leanBodyMassKg,
-    bool clearBodyFat = false,
-    bool clearLeanBodyMass = false,
+    BodyCompositionInput composition = BodyCompositionInput.none,
   }) => _run(() async {
     final healthSnapshot = _checkInHealthDate == localDate
         ? checkInHealth
@@ -156,10 +153,10 @@ class BodyViewModel extends ChangeNotifier {
         weightKg: weightKg,
         steps: healthSnapshot?.steps,
         sleepMinutes: sleepMinutes,
-        bodyFatPercent: bodyFatPercent,
-        leanBodyMassKg: leanBodyMassKg,
-        clearBodyFat: clearBodyFat,
-        clearLeanBodyMass: clearLeanBodyMass,
+        bodyFatPercent: composition.bodyFatPercent,
+        leanBodyMassKg: composition.leanBodyMassKg,
+        clearBodyFat: composition.clearBodyFat,
+        clearLeanBodyMass: composition.clearLeanBodyMass,
       ),
     );
     if (_disposed) return;

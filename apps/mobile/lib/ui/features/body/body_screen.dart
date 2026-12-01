@@ -905,10 +905,7 @@ class _BodyScreenState extends State<BodyScreen> {
       sleepMinutes: sleep?.minutes,
       bedtime: sleep?.bedtime,
       wake: sleep?.wake,
-      bodyFatPercent: composition.bodyFat,
-      leanBodyMassKg: composition.leanMassKg,
-      clearBodyFat: composition.clearBodyFat,
-      clearLeanBodyMass: composition.clearLeanMass,
+      composition: composition,
     );
   }
 

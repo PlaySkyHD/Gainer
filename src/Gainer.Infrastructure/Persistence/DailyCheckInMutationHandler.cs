@@ -105,6 +105,15 @@ public sealed class DailyCheckInMutationHandler(
         {
             errors[nameof(values.RestingHrvMs)] = "Resting HRV must be between 1 and 300 ms.";
         }
+        ValidateBodyComposition(values, errors);
+        if (errors.Count > 0)
+        {
+            throw new DailyCheckInValidationException(errors);
+        }
+    }
+
+    private static void ValidateBodyComposition(DailyCheckInValues values, Dictionary<string, string> errors)
+    {
         if (values.BodyFatPercent is < BodyTrackingLimits.MinBodyFatPercent or > BodyTrackingLimits.MaxBodyFatPercent)
         {
             errors[nameof(values.BodyFatPercent)] =
@@ -114,10 +123,6 @@ public sealed class DailyCheckInMutationHandler(
             (Math.Round(lean, 2, MidpointRounding.AwayFromZero) <= 0 || lean >= values.WeightKg))
         {
             errors[nameof(values.LeanBodyMassKg)] = "Lean body mass must be positive and below the weight.";
-        }
-        if (errors.Count > 0)
-        {
-            throw new DailyCheckInValidationException(errors);
         }
     }
 

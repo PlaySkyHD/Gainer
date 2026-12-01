@@ -214,6 +214,24 @@ class DailyCheckInInput {
   final bool clearLeanBodyMass;
 }
 
+/// Körperfett und fettfreie Masse aus dem Check-in-Formular. `null` heißt
+/// „nicht angegeben“ (Bestand bleibt); `clear…` leert den Bestand ausdrücklich.
+class BodyCompositionInput {
+  const BodyCompositionInput({
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.clearBodyFat = false,
+    this.clearLeanBodyMass = false,
+  });
+
+  static const none = BodyCompositionInput();
+
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+  final bool clearBodyFat;
+  final bool clearLeanBodyMass;
+}
+
 void validateDailyCheckIn(DailyCheckInInput input) {
   final localDate = input.localDate;
   final weightKg = input.weightKg;
