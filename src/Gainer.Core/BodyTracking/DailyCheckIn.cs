@@ -27,6 +27,12 @@ public sealed class DailyCheckIn : UserOwnedEntity
 
     public int? RestingHrvMs { get; set; }
 
+    /// <summary>Body fat in percent (0 to 100 scale), for example from a smart scale via Apple Health.</summary>
+    public decimal? BodyFatPercent { get; set; }
+
+    /// <summary>Lean body mass in kg, for example from a smart scale via Apple Health.</summary>
+    public decimal? LeanBodyMassKg { get; set; }
+
     public DateTime CreatedAtUtc { get; init; }
 
     public DateTime UpdatedAtUtc { get; set; }

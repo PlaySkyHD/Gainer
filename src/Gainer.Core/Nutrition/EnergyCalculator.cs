@@ -19,6 +19,10 @@ public static class EnergyCalculator
     /// <summary>Serializer options for <see cref="EnergyDerivation"/> as JSON.</summary>
     public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Whether a body fat percentage lies inside the calculator's limits (2 to 70 inclusive).</summary>
+    public static bool AcceptsBodyFatPercent(double bodyFatPercent) =>
+        EnergyInputNormalization.IsValidBodyFatPercent(bodyFatPercent);
+
     /// <exception cref="EnergyCalculationException">Missing or invalid input, minor, or macros above the target.</exception>
     public static EnergyDerivation Calculate(EnergyCalculatorInput input)
     {

@@ -174,6 +174,126 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('Körperzusammensetzung', () {
+    const composition = ApiBodyCompositionInsights(
+      bodyFatPercent: ApiBodyCompositionValue(
+        date: '2026-10-14',
+        latest: 23,
+        changeInPeriod: -0.8,
+      ),
+      leanBodyMassKg: ApiBodyCompositionValue(
+        date: '2026-10-14',
+        latest: 62.79,
+        changeInPeriod: 0.2,
+      ),
+      series: [
+        ApiBodyCompositionPoint(
+          date: '2026-10-12',
+          bodyFatPercent: 23.8,
+          leanBodyMassKg: 62.59,
+        ),
+        ApiBodyCompositionPoint(
+          date: '2026-10-14',
+          bodyFatPercent: 23,
+          leanBodyMassKg: 62.79,
+        ),
+      ],
+    );
+
+    testWidgets('Gewichtskarte zeigt Körperfett und Magermasse mit Verlauf', (
+      tester,
+    ) async {
+      _useTallView(tester);
+      final api = _DashboardApi(
+        (_) async => _insights(bodyComposition: composition),
+      );
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+
+      await _pumpScreen(tester, model);
+
+      expect(find.text('Körperfett 23 %'), findsOneWidget);
+      expect(find.text('−0,8 %-Punkte'), findsOneWidget);
+      expect(find.text('Magermasse 62,8 kg'), findsOneWidget);
+      expect(find.text('+0,2 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ohne Messung keine Zeilen; bei Textgröße 2 kein Überlauf', (
+      tester,
+    ) async {
+      _useGoldenPhone(tester);
+      final api = _DashboardApi((_) async => _insights());
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+
+      await _pumpScreen(tester, model);
+      expect(find.textContaining('Körperfett'), findsNothing);
+      expect(find.textContaining('Magermasse'), findsNothing);
+
+      final withValues = _DashboardApi(
+        (_) async => _insights(bodyComposition: composition),
+      );
+      final scaled = ProgressViewModel(InsightsRepository(withValues));
+      addTearDown(scaled.dispose);
+      addTearDown(withValues.close);
+      await _pumpScreen(tester, scaled, textScale: 2);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('overview-lean-mass')),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Magermasse 62,8 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('ein lokaler Wert von heute ersetzt den Dashboard-Wert', () {
+      final server = composition.bodyFatPercent;
+      expect(shownBodyCompositionValue(server, null, '2026-10-16'), (
+        value: 23,
+        change: -0.8,
+      ));
+      // Erste Messung im Zeitraum: 23,8 %; heute neu 22,9 %.
+      final local = shownBodyCompositionValue(server, 22.9, '2026-10-16')!;
+      expect(local.value, 22.9);
+      expect(local.change, closeTo(-0.9, 1e-9));
+      // Einzige Messung ist die von heute: keine Veränderung.
+      expect(
+        shownBodyCompositionValue(
+          const ApiBodyCompositionValue(date: '2026-10-16', latest: 23),
+          22.9,
+          '2026-10-16',
+        ),
+        (value: 22.9, change: null),
+      );
+      expect(shownBodyCompositionValue(null, 22.9, '2026-10-16'), (
+        value: 22.9,
+        change: null,
+      ));
+      expect(shownBodyCompositionValue(null, null, '2026-10-16'), isNull);
+    });
+
+    test('Dashboard-JSON mit und ohne Körperzusammensetzung', () {
+      final parsed = ApiBodyCompositionInsights.fromJson({
+        'bodyFatPercent': {
+          'date': '2026-10-14',
+          'latest': 23.0,
+          'changeInPeriod': -0.8,
+        },
+        'leanBodyMassKg': null,
+        'series': [
+          {'date': '2026-10-14', 'bodyFatPercent': 23.0},
+        ],
+      });
+      expect(parsed.bodyFatPercent?.latest, 23);
+      expect(parsed.bodyFatPercent?.changeInPeriod, -0.8);
+      expect(parsed.leanBodyMassKg, isNull);
+      expect(parsed.series.single.leanBodyMassKg, isNull);
+    });
+  });
+
   testWidgets('training volume is shown in the account unit', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi((_) async => _insights(trendKgPerWeek: -0.4));
@@ -674,6 +794,7 @@ ApiDashboardInsights _insights({
   ApiActiveGoalInsight? activeGoal,
   bool bodyweightMissing = false,
   int workoutsLast7Days = 4,
+  ApiBodyCompositionInsights? bodyComposition,
 }) => ApiDashboardInsights(
   asOfRevision: 7,
   from: '2026-09-16',
@@ -716,6 +837,7 @@ ApiDashboardInsights _insights({
     bodyweightMissing: bodyweightMissing,
   ),
   workoutsLast7Days: workoutsLast7Days,
+  bodyComposition: bodyComposition,
   activeGoal:
       activeGoal ??
       const ApiActiveGoalInsight(

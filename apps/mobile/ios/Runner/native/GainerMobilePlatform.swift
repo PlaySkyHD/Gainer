@@ -152,6 +152,26 @@ final class GainerMobilePlatform: MobilePlatformApi {
     }
   }
 
+  func readBodyCompositionSamples(
+    fromUtcEpochMilliseconds: Int64,
+    toUtcEpochMilliseconds: Int64
+  ) async throws -> [PlatformBodyCompositionSample] {
+    let samples = try await handleHealthKitErrors {
+      try await health.readBodyCompositionSamples(
+        from: Date(timeIntervalSince1970: Double(fromUtcEpochMilliseconds) / 1000),
+        to: Date(timeIntervalSince1970: Double(toUtcEpochMilliseconds) / 1000)
+      )
+    }
+    return samples.map {
+      PlatformBodyCompositionSample(
+        metric: $0.metric,
+        measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
+        value: $0.value,
+        sourceName: $0.sourceName
+      )
+    }
+  }
+
   func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
     try await handleHealthKitErrors { try await health.requestCheckInAuthorization() }
   }

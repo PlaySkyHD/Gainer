@@ -1,6 +1,9 @@
+using System.Text.Json;
+using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Mutations;
 using Gainer.Core.Security;
+using Gainer.Core.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -224,6 +227,106 @@ public sealed class BodyTrackingPersistenceTests
                 checkInId, 1, new DailyCheckInValues(82.5m)), TestContext.CancellationToken);
             Assert.IsNull(cleared.Values.RestingHeartRateBpm);
         }
+    }
+
+    [TestMethod]
+    public async Task CheckInStoresBodyCompositionAndValidatesItsRanges()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 18, 8, 0, 0, TimeSpan.Zero));
+        Guid checkInId = Guid.NewGuid();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInSnapshot created = await handler.CreateAsync(CreateCheckInMutation(
+                checkInId, new DailyCheckInValues(82.5m, BodyFatPercent: 75m, LeanBodyMassKg: 1_000m)), TestContext.CancellationToken);
+            Assert.AreEqual(75m, created.Values.BodyFatPercent);
+            Assert.AreEqual(1_000m, created.Values.LeanBodyMassKg);
+            DailyCheckInSnapshot corrected = await handler.CorrectAsync(CorrectCheckInMutation(
+                checkInId, 1, new DailyCheckInValues(82.5m, BodyFatPercent: 23.45m, LeanBodyMassKg: 63.21m)), TestContext.CancellationToken);
+            Assert.AreEqual(23.45m, corrected.Values.BodyFatPercent);
+            Assert.AreEqual(63.21m, corrected.Values.LeanBodyMassKg);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            // Stored with two decimals exactly as sent, so a pulled value compares equal to the app's value.
+            DailyCheckIn stored = await context.DailyCheckIns.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(23.45m, stored.BodyFatPercent);
+            Assert.AreEqual(63.21m, stored.LeanBodyMassKg);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
+        {
+            Assert.AreEqual(0, await context.DailyCheckIns.CountAsync(TestContext.CancellationToken));
+        }
+        foreach ((decimal? bodyFat, decimal? lean) in new (decimal?, decimal?)[] { (0m, null), (-1m, null), (75.01m, null), (null, 0m), (null, 1_000.01m) })
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInValidationException exception = await Assert.ThrowsAsync<DailyCheckInValidationException>(
+                () => handler.CorrectAsync(CorrectCheckInMutation(
+                    checkInId, 2, new DailyCheckInValues(82.5m, BodyFatPercent: bodyFat, LeanBodyMassKg: lean)), TestContext.CancellationToken));
+            Assert.HasCount(1, exception.Errors);
+            Assert.IsTrue(exception.Errors.ContainsKey(bodyFat is null ? "LeanBodyMassKg" : "BodyFatPercent"));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            // An app version without these fields omits them; the stored scale values stay.
+            var handler = new DailyCheckInMutationHandler(context, new TestUserContext(firstUser), time);
+            DailyCheckInSnapshot kept = await handler.CorrectAsync(CorrectCheckInMutation(
+                checkInId, 2, new DailyCheckInValues(81.9m)), TestContext.CancellationToken);
+            Assert.AreEqual(81.9m, kept.Values.WeightKg);
+            Assert.AreEqual(23.45m, kept.Values.BodyFatPercent);
+            Assert.AreEqual(63.21m, kept.Values.LeanBodyMassKg);
+        }
+        await using (AppDbContext invalid = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            DailyCheckIn checkIn = CheckIn(Guid.NewGuid(), new DateOnly(2026, 8, 19));
+            checkIn.BodyFatPercent = 80m;
+            AddOwned(invalid, checkIn, firstUser);
+            await Assert.ThrowsAsync<DbUpdateException>(() => invalid.SaveChangesAsync(TestContext.CancellationToken));
+        }
+        await using (AppDbContext invalid = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            DailyCheckIn checkIn = CheckIn(Guid.NewGuid(), new DateOnly(2026, 8, 19));
+            checkIn.LeanBodyMassKg = 0m;
+            AddOwned(invalid, checkIn, firstUser);
+            await Assert.ThrowsAsync<DbUpdateException>(() => invalid.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
+    public async Task SyncedBodyCompositionReachesThePulledSnapshotUnderItsJsonNames()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterSyncClientAsync(connectionString, firstUser, client);
+        Guid checkInId = Guid.NewGuid();
+
+        // The payloads as the app sends them: optional values only when present.
+        await ProcessSyncAsync(connectionString, firstUser, client, 1, "createDailyCheckIn", checkInId, 0, $$$"""
+            {"checkInId":"{{{checkInId}}}","localDate":"2026-08-18","values":{"weightKg":82.5,"bodyFatPercent":23.4,"leanBodyMassKg":63.2}}
+            """);
+        await ProcessSyncAsync(connectionString, firstUser, client, 2, "correctDailyCheckIn", checkInId, 1, $$$"""
+            {"checkInId":"{{{checkInId}}}","baseVersion":1,"values":{"weightKg":82.4,"bodyFatPercent":23.15}}
+            """);
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        SyncChangeFeedPage feed = await new SyncChangeFeed(context).GetAsync(0, 50, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+        JsonElement[] snapshots = feed.Batches.SelectMany(batch => batch.Changes)
+            .Select(change => change.Snapshot ?? throw new AssertFailedException("Snapshot missing."))
+            .ToArray();
+        Assert.HasCount(2, snapshots);
+        JsonElement created = snapshots[0].GetProperty("values");
+        Assert.AreEqual(23.4m, created.GetProperty("bodyFatPercent").GetDecimal());
+        Assert.AreEqual(63.2m, created.GetProperty("leanBodyMassKg").GetDecimal());
+        JsonElement corrected = snapshots[1].GetProperty("values");
+        Assert.AreEqual(23.15m, corrected.GetProperty("bodyFatPercent").GetDecimal());
+        // Omitted in the correction: the stored scale value stays and is pulled again.
+        Assert.AreEqual(63.2m, corrected.GetProperty("leanBodyMassKg").GetDecimal());
+
+        await using AppDbContext other = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        SyncChangeFeedPage otherFeed = await new SyncChangeFeed(other).GetAsync(0, 50, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+        Assert.IsEmpty(otherFeed.Batches);
     }
 
     [TestMethod]
@@ -533,6 +636,48 @@ public sealed class BodyTrackingPersistenceTests
             checkInId,
             baseVersion,
             values);
+
+    private static async Task RegisterSyncClientAsync(string connectionString, Guid userId, Guid clientId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.SyncClients.Add(new SyncClient
+        {
+            Id = clientId,
+            DisplayName = "Body test",
+            ProtocolVersion = SyncProtocol.CurrentVersion,
+            RegisteredAtUtc = DateTime.UtcNow,
+            LastSeenAtUtc = DateTime.UtcNow,
+        });
+        context.UserSyncStates.Add(new UserSyncState
+        {
+            CurrentRevision = 0,
+            ActiveClientId = clientId,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        });
+        await context.SaveChangesAsync();
+    }
+
+    private async Task ProcessSyncAsync(
+        string connectionString, Guid userId, Guid clientId, long sequence, string operation, Guid checkInId,
+        long baseVersion, string payload)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        var user = new TestUserContext(userId);
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 18, 8, 0, 0, TimeSpan.Zero));
+        var processor = new SyncMutationProcessor(context, user, new SyncMutationExecutor(context, user, time), time);
+        using JsonDocument document = JsonDocument.Parse(payload);
+        await processor.ProcessAsync(new ProcessSyncMutationCommand(
+            Guid.NewGuid(),
+            new CanonicalMutationContent(
+                SyncProtocol.CurrentVersion,
+                clientId,
+                sequence,
+                operation,
+                [new CanonicalResourceVersion("DailyCheckIn", checkInId, baseVersion)],
+                null,
+                document.RootElement.Clone())), TestContext.CancellationToken);
+    }
 
     private sealed record TestUserContext(Guid? UserId) : IUserContext;
 

@@ -149,7 +149,8 @@ public sealed class GainerNutritionTools(
         Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Calculates calorie and macro targets with Gainer's calorie calculator (kcal-calc-v1) as the app does " +
         "and saves nothing. Only when the user explicitly asks for a calculation or recalculation. Inputs: the " +
-        "personal data (birth date, height, sex), the newest check-in weight, the active body goal (its kind gives the " +
+        "personal data (birth date, height, sex), the newest check-in weight, the body fat percent of the newest " +
+        "check-in of the last 30 days that has one (then also Katch-McArdle as comparison), the active body goal (its kind gives the " +
         "direction) and, in the detailed mode, the activity suggestions from the steps, workouts and cardio sessions " +
         "of the last 28 days up to yesterday; every argument overrides one of them. Derivation is exactly what " +
         "apply_calculated_nutrition_targets would store: formulaResults (pure calculation), results (the targets; " +
@@ -320,21 +321,24 @@ public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult>
 
 /// <summary>
 /// A calculated target that is not saved: it would apply from <paramref name="EffectiveFrom"/> with this reason and
-/// derivation. <paramref name="WeightCheckInDate"/> is null when the weight was given.
+/// derivation. <paramref name="WeightCheckInDate"/> is null when the weight was given,
+/// <paramref name="BodyFatCheckInDate"/> when no check-in of the last 30 days has a usable body fat value.
 /// </summary>
 public sealed record CalculatedTargetsPreview(
     DateOnly EffectiveFrom,
     string Reason,
     JsonElement Derivation,
     ActivitySuggestionResult ActivitySuggestion,
-    DateOnly? WeightCheckInDate)
+    DateOnly? WeightCheckInDate,
+    DateOnly? BodyFatCheckInDate)
 {
     internal static CalculatedTargetsPreview From(CalculatedTargetPlan plan) => new(
         plan.Today,
         plan.Adoption.Reason,
         plan.Adoption.ToJson(),
         ActivitySuggestionResult.From(plan.Suggestion, plan.Today),
-        plan.WeightCheckInDate);
+        plan.WeightCheckInDate,
+        plan.BodyFatCheckInDate);
 }
 
 /// <summary>

@@ -65,7 +65,22 @@ public sealed record DashboardInsightsResponse(
     WeightInsightsResponse Weight,
     NutritionInsightsResponse Nutrition,
     TrainingInsightsResponse Training,
-    int WorkoutsLast7Days);
+    int WorkoutsLast7Days,
+    BodyCompositionInsightsResponse? BodyComposition = null);
+
+/// <summary>
+/// Body fat and lean body mass of the period's check-ins; null without any value in the period. The series holds only
+/// days with at least one of the two values.
+/// </summary>
+public sealed record BodyCompositionInsightsResponse(
+    BodyCompositionValueResponse? BodyFatPercent,
+    BodyCompositionValueResponse? LeanBodyMassKg,
+    IReadOnlyList<BodyCompositionPointResponse> Series);
+
+/// <summary>Newest value of the period with its day; the change is newest minus first value, null with one value.</summary>
+public sealed record BodyCompositionValueResponse(DateOnly Date, decimal Latest, decimal? ChangeInPeriod);
+
+public sealed record BodyCompositionPointResponse(DateOnly Date, decimal? BodyFatPercent, decimal? LeanBodyMassKg);
 
 public sealed record ExerciseProgressPointResponse(
     Guid WorkoutId,

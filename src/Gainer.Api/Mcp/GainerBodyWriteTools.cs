@@ -94,7 +94,8 @@ public sealed class GainerBodyWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Logs the daily check-in of a local day (default today): body weight in kg, and optionally sleep " +
         "minutes, steps, resting heart rate and resting HRV. A new check-in needs the weight. For a day that already " +
-        "has a check-in, only the given values change; values the phone imported from Apple Health stay unless given." +
+        "has a check-in, only the given values change; values the phone imported from Apple Health stay unless given, " +
+        "body fat and lean body mass always stay." +
         ConfirmHint + " A new check-in needs no confirmation.")]
     public async Task<WriteResult<CheckInWriteResult>> SaveCheckIn(
         RequestContext<CallToolRequestParams> request,
@@ -128,6 +129,9 @@ public sealed class GainerBodyWriteTools(
             Steps = steps ?? stored.Values.Steps,
             RestingHeartRateBpm = restingHeartRateBpm ?? stored.Values.RestingHeartRateBpm,
             RestingHrvMs = restingHrvMs ?? stored.Values.RestingHrvMs,
+            // Body composition comes only from Apple Health on the phone; a correction here never clears it.
+            BodyFatPercent = stored.Values.BodyFatPercent,
+            LeanBodyMassKg = stored.Values.LeanBodyMassKg,
         };
         if (changed == stored.Values)
         {
@@ -331,7 +335,9 @@ public sealed class GainerBodyWriteTools(
         checkIn.Values.SleepMinutes,
         checkIn.Values.Steps,
         checkIn.Values.RestingHeartRateBpm,
-        checkIn.Values.RestingHrvMs);
+        checkIn.Values.RestingHrvMs,
+        checkIn.Values.BodyFatPercent,
+        checkIn.Values.LeanBodyMassKg);
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
 
@@ -354,4 +360,6 @@ public sealed record CheckInWriteResult(
     int? SleepMinutes,
     int? Steps,
     int? RestingHeartRateBpm,
-    int? RestingHrvMs);
+    int? RestingHrvMs,
+    decimal? BodyFatPercent,
+    decimal? LeanBodyMassKg);

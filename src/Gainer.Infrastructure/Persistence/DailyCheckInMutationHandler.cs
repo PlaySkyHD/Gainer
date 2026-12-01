@@ -105,9 +105,24 @@ public sealed class DailyCheckInMutationHandler(
         {
             errors[nameof(values.RestingHrvMs)] = "Resting HRV must be between 1 and 300 ms.";
         }
+        ValidateBodyComposition(values, errors);
         if (errors.Count > 0)
         {
             throw new DailyCheckInValidationException(errors);
+        }
+    }
+
+    private static void ValidateBodyComposition(DailyCheckInValues values, Dictionary<string, string> errors)
+    {
+        const decimal maxBodyFatPercent = 75m;
+        if (values.BodyFatPercent is <= 0m or > maxBodyFatPercent)
+        {
+            errors[nameof(values.BodyFatPercent)] = $"Body fat must be above 0 and at most {maxBodyFatPercent} %.";
+        }
+        if (values.LeanBodyMassKg is <= 0m or > BodyTrackingLimits.MaxWeightKg)
+        {
+            errors[nameof(values.LeanBodyMassKg)] =
+                $"Lean body mass must be above 0 and at most {BodyTrackingLimits.MaxWeightKg} kg.";
         }
     }
 
@@ -135,6 +150,10 @@ public sealed class DailyCheckInMutationHandler(
         checkIn.SleepMinutes = values.SleepMinutes;
         checkIn.RestingHeartRateBpm = values.RestingHeartRateBpm;
         checkIn.RestingHrvMs = values.RestingHrvMs;
+        // Waagenwerte kommen nur aus Apple Health und werden nie gelöscht. App-Versionen ohne diese Felder senden
+        // sie nicht mit; ohne Wert bleibt deshalb der gespeicherte stehen.
+        checkIn.BodyFatPercent = values.BodyFatPercent ?? checkIn.BodyFatPercent;
+        checkIn.LeanBodyMassKg = values.LeanBodyMassKg ?? checkIn.LeanBodyMassKg;
     }
 
     private delegate bool TryCreateDecimal<T>(decimal value, out T result);

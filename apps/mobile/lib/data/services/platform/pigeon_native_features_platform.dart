@@ -139,6 +139,35 @@ class PigeonNativeFeaturesPlatform
       _api.requestCheckInAuthorization();
 
   @override
+  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    final samples = await _api.readBodyCompositionSamples(
+      fromUtc.toUtc().millisecondsSinceEpoch,
+      toUtc.toUtc().millisecondsSinceEpoch,
+    );
+    return samples
+        .map(
+          (sample) => BodyCompositionSample(
+            metric: switch (sample.metric) {
+              PlatformBodyCompositionMetric.bodyFatPercentage =>
+                BodyCompositionMetric.bodyFatPercent,
+              PlatformBodyCompositionMetric.leanBodyMass =>
+                BodyCompositionMetric.leanBodyMassKg,
+            },
+            measuredAtUtc: DateTime.fromMillisecondsSinceEpoch(
+              sample.measuredAtUtcEpochMilliseconds,
+              isUtc: true,
+            ),
+            value: sample.value,
+            sourceName: sample.sourceName,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -172,6 +173,8 @@ class CalendarDayView extends StatelessWidget {
           viewModel: dashboard,
           today: today.toDateTime(),
           todayWeightKg: day.checkIn?.weightKg,
+          todayBodyFatPercent: day.checkIn?.bodyFatPercent,
+          todayLeanBodyMassKg: day.checkIn?.leanBodyMassKg,
           weightUnit: weightUnit,
           onTap: onOpenCheckIn,
         ),
@@ -312,6 +315,19 @@ class CalendarDayView extends StatelessWidget {
         _ValueRow(
           label: 'Gewicht',
           value: calendarWeight(checkIn.weightKg, weightUnit),
+          onTap: onOpenCheckIn,
+        ),
+      // Wie das Gewicht: Heute stehen die Waagenwerte in der Gewichtskarte.
+      if (!weightShown && checkIn.bodyFatPercent != null)
+        _ValueRow(
+          label: 'Körperfett',
+          value: formatBodyFatPercent(checkIn.bodyFatPercent!),
+          onTap: onOpenCheckIn,
+        ),
+      if (!weightShown && checkIn.leanBodyMassKg != null)
+        _ValueRow(
+          label: 'Magermasse',
+          value: calendarWeight(checkIn.leanBodyMassKg!, weightUnit),
           onTap: onOpenCheckIn,
         ),
       if (steps != null)

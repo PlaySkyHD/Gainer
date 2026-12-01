@@ -670,7 +670,7 @@ Geänderte Werte MUST auf zwei Nachkommastellen erhalten bleiben. Unverändertes
 
 ### Requirement: Zieltempo, Herkunft und Körperziel in der Herleitung
 
-Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/5500` beim Zunehmen, `·7/7700` beim Abnehmen, 0 beim Halten), `inputOrigins` und den Snapshot des Körperziels (`id`, `kind`, Start- und Zielgewicht, Start- und Zieldatum). Das Gewicht stammt aus `checkIn` oder `manual`, Körperfett, Alltagsstufe, PAL und jede Einheit aus `suggested` oder `manual`; ungenutzte Werte haben keine Herkunft.
+Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/5500` beim Zunehmen, `·7/7700` beim Abnehmen, 0 beim Halten), `inputOrigins` und den Snapshot des Körperziels (`id`, `kind`, Start- und Zielgewicht, Start- und Zieldatum). Gewicht und Körperfett stammen aus `checkIn` oder `manual`, Körperfett auch aus `suggested`; Alltagsstufe, PAL und jede Einheit aus `suggested` oder `manual`; ungenutzte Werte haben keine Herkunft.
 
 #### Scenario: Zieltempo beim Aufbau
 
@@ -683,6 +683,12 @@ Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/550
 - **GIVEN** ein Körperziel „Cut“ und ein Rechner-Ergebnis für Halten
 - **WHEN** die Herleitung gebaut wird
 - **THEN** gibt es `invalidInput` für `bodyGoal`
+
+#### Scenario: Körperfett aus der Waage
+
+- **GIVEN** eine Rechnung mit Körperfett aus dem Check-in
+- **WHEN** die Herleitung gebaut wird
+- **THEN** hat Körperfett die Herkunft `checkIn` und die Herleitung ist gültig
 
 ### Requirement: Einstiege des Bedarfsrechners
 
@@ -731,6 +737,22 @@ Fehlen Profilangaben, MUST der Rechner statt eines Ergebnisses „Profil vervoll
 - **GIVEN** der Nutzer ist 16 Jahre alt
 - **WHEN** alle anderen Angaben vorliegen
 - **THEN** steht ein Hinweis auf das Mindestalter 18 statt eines Ergebnisses
+
+### Requirement: Körperfett aus der Waage im Rechner
+
+Körperfett SHALL aus dem neuesten Check-in mit Körperfett vorbelegt sein, wenn er höchstens 30 Tage alt ist und der Wert zwischen 2 und 70 % liegt; sonst bleibt das Feld leer. Die Fußnote MUST den Check-in nennen. Eine geänderte oder geleerte Eingabe gilt. `preview_nutrition_targets` MUST dieselbe Regel anwenden.
+
+#### Scenario: Körperfett aus der Waage vorbelegt
+
+- **GIVEN** der Check-in vom 29.11. hat 80,47 kg und 18,5 % Körperfett
+- **WHEN** der Rechner am 30.11. öffnet
+- **THEN** steht 18,5 im Feld Körperfett und die Fußnote lautet „Gewicht und Körperfett aus dem Check-in vom 29.11.“
+
+#### Scenario: Alter Waagenwert
+
+- **GIVEN** der neueste Check-in mit Körperfett ist 31 Tage alt
+- **WHEN** der Rechner öffnet
+- **THEN** bleibt das Feld Körperfett leer
 
 ### Requirement: Berechnetes Ziel übernehmen
 

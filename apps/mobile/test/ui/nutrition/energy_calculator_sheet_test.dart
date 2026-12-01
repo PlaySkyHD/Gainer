@@ -564,6 +564,89 @@ void main() {
     });
   });
 
+  group('Körperfett aus der Waage', () {
+    Future<_Harness> withBodyFat(
+      WidgetTester tester, {
+      required String localDate,
+      required double percent,
+    }) async {
+      final harness = await _setUp(tester);
+      await tester.runAsync(() async {
+        if (localDate != '2026-11-29') {
+          await harness.body.saveCheckIn(
+            DailyCheckInInput(localDate: localDate, weightKg: 80.47),
+          );
+        }
+        await harness.body.updateBodyComposition(
+          localDate: localDate,
+          bodyFatPercent: percent,
+        );
+      });
+      return harness;
+    }
+
+    testWidgets('füllt das Körperfett aus dem Check-in vor und vermerkt es', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await withBodyFat(
+        tester,
+        localDate: '2026-11-29',
+        percent: 18.5,
+      );
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+
+      expect(await _textOf(tester, 'energy-body-fat'), '18,5');
+      final footer = find.textContaining(
+        'Gewicht und Körperfett aus dem Check-in vom 29.11.',
+      );
+      await _show(tester, footer);
+      expect(footer, findsOne);
+      await _adopt(tester);
+
+      final saved = (await harness.current(tester))!;
+      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+      expect(record.inputOrigins.bodyFatPercent, EnergyValueOrigin.checkIn);
+      expect(record.formula.inputs.person.bodyFatPercent, 18.5);
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('ein geleertes Feld rechnet ohne Körperfett', (tester) async {
+      _size(tester);
+      final harness = await withBodyFat(
+        tester,
+        localDate: '2026-11-29',
+        percent: 18.5,
+      );
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+      await _enter(tester, 'energy-body-fat', '');
+      await _adopt(tester);
+
+      final saved = (await harness.current(tester))!;
+      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
+      expect(record.inputOrigins.bodyFatPercent, isNull);
+      expect(record.formula.inputs.person.bodyFatPercent, isNull);
+      await finishConfirmation(tester);
+    });
+
+    testWidgets('ein Wert älter als 30 Tage wird nicht vorgefüllt', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await withBodyFat(
+        tester,
+        localDate: '2026-10-30',
+        percent: 18.5,
+      );
+      await _open(tester, harness);
+
+      expect(await _textOf(tester, 'energy-body-fat'), '');
+      expect(find.textContaining('Körperfett aus dem Check-in'), findsNothing);
+    });
+  });
+
   group('fehlende Daten', () {
     testWidgets('ohne Profil: Weg zu „Persönliche Daten“ statt Ergebnis', (
       tester,

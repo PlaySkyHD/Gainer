@@ -19,6 +19,8 @@ class TodayWeightOverview extends StatelessWidget {
     required this.viewModel,
     required this.today,
     this.todayWeightKg,
+    this.todayBodyFatPercent,
+    this.todayLeanBodyMassKg,
     required this.weightUnit,
     this.onTap,
     super.key,
@@ -33,6 +35,11 @@ class TodayWeightOverview extends StatelessWidget {
   /// Lokal erfasstes Gewicht von heute. Es ersetzt den Dashboard-Wert, der
   /// erst nach dem nächsten Abruf aktuell wäre.
   final double? todayWeightKg;
+
+  /// Lokal gespeicherte Waagenwerte von heute; ersetzen wie [todayWeightKg]
+  /// die Dashboard-Werte.
+  final double? todayBodyFatPercent;
+  final double? todayLeanBodyMassKg;
   final VoidCallback? onTap;
 
   @override
@@ -52,6 +59,8 @@ class TodayWeightOverview extends StatelessWidget {
             data: data,
             today: today,
             todayWeightKg: todayWeightKg,
+            todayBodyFatPercent: todayBodyFatPercent,
+            todayLeanBodyMassKg: todayLeanBodyMassKg,
             unit: weightUnit,
             onTap: onTap,
           ),
@@ -221,11 +230,15 @@ class _WeightCard extends StatelessWidget {
     required this.unit,
     required this.onTap,
     this.todayWeightKg,
+    this.todayBodyFatPercent,
+    this.todayLeanBodyMassKg,
   });
 
   final ApiDashboardInsights data;
   final DateTime today;
   final double? todayWeightKg;
+  final double? todayBodyFatPercent;
+  final double? todayLeanBodyMassKg;
   final WeightUnit unit;
   final VoidCallback? onTap;
 
@@ -238,6 +251,17 @@ class _WeightCard extends StatelessWidget {
         : ApiWeightPoint(date: _isoDate(today), weightKg: local);
     final trend = data.weight.trendKgPerWeek;
     final goal = data.activeGoal;
+    final todayIso = _isoDate(today);
+    final bodyFat = shownBodyCompositionValue(
+      data.bodyComposition?.bodyFatPercent,
+      todayBodyFatPercent,
+      todayIso,
+    );
+    final leanMass = shownBodyCompositionValue(
+      data.bodyComposition?.leanBodyMassKg,
+      todayLeanBodyMassKg,
+      todayIso,
+    );
     return _OverviewCard(
       title: 'Gewicht',
       onTap: onTap,
@@ -284,6 +308,29 @@ class _WeightCard extends StatelessWidget {
             const SizedBox(height: GainerSpacing.s),
             _WeightChart(points: data.weightSeries, unit: unit),
           ],
+          if (bodyFat != null) ...[
+            const SizedBox(height: GainerSpacing.xs),
+            _BodyCompositionLine(
+              key: const ValueKey('overview-body-fat'),
+              value: 'Körperfett ${formatBodyFatPercent(bodyFat.value)}',
+              change: switch (bodyFat.change) {
+                final change? => '${_signed(change)} %-Punkte',
+                null => null,
+              },
+            ),
+          ],
+          if (leanMass != null) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            _BodyCompositionLine(
+              key: const ValueKey('overview-lean-mass'),
+              value: 'Magermasse ${formatBodyWeight(leanMass.value, unit)}',
+              change: switch (leanMass.change) {
+                final change? =>
+                  '${_signed(unit.fromKg(change))} ${unit.label}',
+                null => null,
+              },
+            ),
+          ],
           if (goal != null) ...[
             const SizedBox(height: GainerSpacing.xs),
             Text(
@@ -295,6 +342,63 @@ class _WeightCard extends StatelessWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Angezeigter Wert einer Messgröße der Körperzusammensetzung mit der
+/// Veränderung im Zeitraum. Ein lokal gespeicherter Wert von heute ([local])
+/// ersetzt den Dashboard-Wert; die Veränderung bezieht sich dann weiter auf
+/// die erste Messung im Zeitraum. Null ohne Wert.
+({double value, double? change})? shownBodyCompositionValue(
+  ApiBodyCompositionValue? server,
+  double? local,
+  String todayIso,
+) {
+  if (local == null) {
+    return server == null
+        ? null
+        : (value: server.latest, change: server.changeInPeriod);
+  }
+  if (server == null) return (value: local, change: null);
+  final onlyToday = server.date == todayIso && server.changeInPeriod == null;
+  final first = server.latest - (server.changeInPeriod ?? 0);
+  return (value: local, change: onlyToday ? null : local - first);
+}
+
+/// „+0,4“, „−0,8“ oder „0“.
+String _signed(double value) {
+  final text = formatGermanNumber(value);
+  return value > 0 && text != '0' ? '+$text' : text;
+}
+
+/// „Körperfett 23 %“ mit der Veränderung im Zeitraum daneben; bei großer
+/// Schrift rutscht die Veränderung darunter.
+class _BodyCompositionLine extends StatelessWidget {
+  const _BodyCompositionLine({required this.value, this.change, super.key});
+
+  final String value;
+  final String? change;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: GainerSpacing.xs,
+        children: [
+          Text(value, style: GainerTypography.body),
+          if (change case final text?)
+            Text(
+              text,
+              style: GainerTypography.label.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

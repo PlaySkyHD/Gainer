@@ -283,6 +283,18 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     return [
       GainerListRow(title: 'Gewicht', value: _formatWeight(entry.weightKg)),
+      if (entry.bodyFatPercent case final fat?)
+        GainerListRow(
+          key: const ValueKey('body-today-body-fat'),
+          title: 'Körperfett',
+          value: formatBodyFatPercent(fat),
+        ),
+      if (entry.leanBodyMassKg case final lean?)
+        GainerListRow(
+          key: const ValueKey('body-today-lean-mass'),
+          title: 'Magermasse',
+          value: _formatWeight(lean),
+        ),
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
           title: 'Kalorien',
@@ -336,6 +348,10 @@ class _BodyScreenState extends State<BodyScreen> {
           GainerListRow(
             key: ValueKey('body-history-${item.value.localDate}'),
             title: _prettyDate(item.value.localDate),
+            subtitle: bodyCompositionSummary(
+              item.value,
+              widget.viewModel.weightUnit.value,
+            ),
             value: _formatWeight(item.value.weightKg),
             showChevron: true,
             // Öffnet den Check-in dieses Tages zum Ansehen und Ändern.

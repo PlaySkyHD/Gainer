@@ -292,7 +292,53 @@ class BodyRepository {
           sleepMinutes: prior.sleepMinutes,
           restingHeartRateBpm: prior.restingHeartRateBpm,
           restingHrvMs: prior.restingHrvMs,
+          bodyFatPercent: prior.bodyFatPercent,
+          leanBodyMassKg: prior.leanBodyMassKg,
           createdAtUtc: prior.createdAtUtc,
+          updatedAtUtc: clock().toUtc().toIso8601String(),
+        ),
+      );
+      return true;
+    });
+  }
+
+  /// Setzt Körperfett und Magermasse eines vorhandenen Check-ins, z. B. die
+  /// letzte Waagenmessung des Tages aus Apple Health. `null` lässt den
+  /// gespeicherten Wert stehen. Liefert true, wenn sich etwas geändert hat;
+  /// ohne Check-in für den Tag oder bei gleichen Werten bleibt alles
+  /// unverändert.
+  Future<bool> updateBodyComposition({
+    required String localDate,
+    double? bodyFatPercent,
+    double? leanBodyMassKg,
+  }) async {
+    if (bodyFatPercent != null && !isValidBodyFatPercent(bodyFatPercent)) {
+      throw ArgumentError.value(bodyFatPercent, 'bodyFatPercent');
+    }
+    if (leanBodyMassKg != null && !isValidLeanBodyMassKg(leanBodyMassKg)) {
+      throw ArgumentError.value(leanBodyMassKg, 'leanBodyMassKg');
+    }
+    if (bodyFatPercent == null && leanBodyMassKg == null) return false;
+    return _serializedCheckIn(() async {
+      final existing = _findCheckInForDay(
+        await store.readAggregates(_dailyCheckInType),
+        localDate,
+      );
+      if (existing == null) return false;
+      final prior = DailyCheckIn.fromJson(_map(existing.workingCopy));
+      final fat = bodyFatPercent ?? prior.bodyFatPercent;
+      final lean = leanBodyMassKg ?? prior.leanBodyMassKg;
+      if (fat == prior.bodyFatPercent && lean == prior.leanBodyMassKg) {
+        return false;
+      }
+      await _writeCheckIn(
+        existing: existing,
+        checkIn: _copyCheckIn(
+          prior,
+          restingHeartRateBpm: null,
+          restingHrvMs: null,
+          bodyFatPercent: fat,
+          leanBodyMassKg: lean,
           updatedAtUtc: clock().toUtc().toIso8601String(),
         ),
       );
@@ -487,6 +533,10 @@ class BodyRepository {
           restingHeartRateBpm ??
           prior?.restingHeartRateBpm,
       restingHrvMs: waiting?.hrv ?? restingHrvMs ?? prior?.restingHrvMs,
+      // Kommen nur aus Apple Health ([updateBodyComposition]), nie aus dem
+      // Editor; ein Speichern behält sie.
+      bodyFatPercent: prior?.bodyFatPercent,
+      leanBodyMassKg: prior?.leanBodyMassKg,
       createdAtUtc: prior?.createdAtUtc ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
     );
@@ -594,6 +644,8 @@ class BodyRepository {
       sleepMinutes: previous?['sleepMinutes'] as int?,
       restingHeartRateBpm: (previous?['restingHeartRateBpm'] as num?)?.toInt(),
       restingHrvMs: (previous?['restingHrvMs'] as num?)?.toInt(),
+      bodyFatPercent: (previous?['bodyFatPercent'] as num?)?.toDouble(),
+      leanBodyMassKg: (previous?['leanBodyMassKg'] as num?)?.toDouble(),
       createdAtUtc:
           previous?['createdAtUtc'] as String? ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
@@ -684,6 +736,8 @@ DailyCheckIn _copyCheckIn(
   DailyCheckIn prior, {
   required int? restingHeartRateBpm,
   required int? restingHrvMs,
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
   required String updatedAtUtc,
 }) => DailyCheckIn(
   localDate: prior.localDate,
@@ -696,6 +750,8 @@ DailyCheckIn _copyCheckIn(
   sleepMinutes: prior.sleepMinutes,
   restingHeartRateBpm: restingHeartRateBpm ?? prior.restingHeartRateBpm,
   restingHrvMs: restingHrvMs ?? prior.restingHrvMs,
+  bodyFatPercent: bodyFatPercent ?? prior.bodyFatPercent,
+  leanBodyMassKg: leanBodyMassKg ?? prior.leanBodyMassKg,
   createdAtUtc: prior.createdAtUtc,
   updatedAtUtc: updatedAtUtc,
 );

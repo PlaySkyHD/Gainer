@@ -87,6 +87,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("BodyFatPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
                     b.Property<decimal?>("CaloriesKcal")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
@@ -101,6 +105,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("FatGrams")
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
+
+                    b.Property<decimal?>("LeanBodyMassKg")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
 
                     b.Property<DateOnly>("LocalDate")
                         .HasColumnType("date");
@@ -142,11 +150,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("daily_check_ins", "tracking", t =>
                         {
+                            t.HasCheckConstraint("CK_daily_check_ins_body_fat", "\"BodyFatPercent\" IS NULL OR (\"BodyFatPercent\" > 0 AND \"BodyFatPercent\" <= 75)");
+
                             t.HasCheckConstraint("CK_daily_check_ins_calories", "\"CaloriesKcal\" IS NULL OR \"CaloriesKcal\" >= 0");
 
                             t.HasCheckConstraint("CK_daily_check_ins_carbohydrate", "\"CarbohydrateGrams\" IS NULL OR \"CarbohydrateGrams\" >= 0");
 
                             t.HasCheckConstraint("CK_daily_check_ins_fat", "\"FatGrams\" IS NULL OR \"FatGrams\" >= 0");
+
+                            t.HasCheckConstraint("CK_daily_check_ins_lean_body_mass", "\"LeanBodyMassKg\" IS NULL OR (\"LeanBodyMassKg\" > 0 AND \"LeanBodyMassKg\" <= 1000)");
 
                             t.HasCheckConstraint("CK_daily_check_ins_protein", "\"ProteinGrams\" IS NULL OR \"ProteinGrams\" >= 0");
 

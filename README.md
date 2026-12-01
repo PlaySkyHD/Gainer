@@ -44,7 +44,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Check-in und Fortschritt
 
-- Täglicher Check-in mit Gewicht, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
+- Täglicher Check-in mit Gewicht, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health; Körperfett und Magermasse einer Körperfettwaage kommen automatisch aus Apple Health dazu
 - Körperziele, Gewichtsverlauf und Tagesübersicht
 
 ### KI-Assistenten (MCP)

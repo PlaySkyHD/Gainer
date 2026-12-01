@@ -121,8 +121,8 @@ public static class EnergyDerivationRecords
     };
 
     /// <summary>
-    /// Every used value needs an origin, one per session; the origin of an unused value is dropped. Only the weight
-    /// comes from a check-in.
+    /// Every used value needs an origin, one per session; the origin of an unused value is dropped. Only the weight and
+    /// the body fat come from a check-in.
     /// </summary>
     private static EnergyInputOrigins Origins(EnergyDerivationInputs inputs, EnergyInputOrigins given)
     {
@@ -132,7 +132,8 @@ public static class EnergyDerivationRecords
         (string Field, bool Applies)[] checks =
         [
             ("inputOrigins.weightKg", given.WeightKg is not (EnergyValueOrigin.CheckIn or EnergyValueOrigin.Manual)),
-            ("inputOrigins.bodyFatPercent", !FitsOverride(inputs.BodyFatPercent is not null, bodyFat)),
+            ("inputOrigins.bodyFatPercent",
+                bodyFat is not EnergyValueOrigin.CheckIn && !FitsOverride(inputs.BodyFatPercent is not null, bodyFat)),
             ("inputOrigins.dailyActivityLevel", !FitsOverride(inputs.DailyActivityLevel is not null, daily)),
             ("inputOrigins.palLevel", !FitsOverride(inputs.PalLevel is not null, pal)),
             ("inputOrigins.sessions", given.Sessions.Count != inputs.Sessions.Count

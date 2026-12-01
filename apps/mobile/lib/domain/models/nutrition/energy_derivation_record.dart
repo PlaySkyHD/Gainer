@@ -658,8 +658,8 @@ class EnergyDerivationRecord {
       );
 
   /// Jeder genutzte Wert braucht eine Herkunft, jede Einheit eine eigene; die
-  /// Herkunft ungenutzter Werte entfällt. Nur das Gewicht kommt aus einem
-  /// Check-in.
+  /// Herkunft ungenutzter Werte entfällt. Nur Gewicht und Körperfett kommen
+  /// aus einem Check-in.
   static EnergyInputOrigins _origins(
     EnergyDerivationInputs inputs,
     EnergyInputOrigins given,
@@ -669,11 +669,14 @@ class EnergyDerivationRecord {
     final usesPal = inputs.activity.palLevel != null;
     bool fits(bool used, EnergyValueOrigin? origin) =>
         !used || (origin != null && _isSuggestedOrManual(origin));
+    // Körperfett kann wie das Gewicht aus dem Check-in (Waage) stammen.
+    bool fitsBodyFat(bool used, EnergyValueOrigin? origin) =>
+        fits(used, origin) || (used && origin == EnergyValueOrigin.checkIn);
     _requireValid([
       if (given.weightKg != EnergyValueOrigin.checkIn &&
           given.weightKg != EnergyValueOrigin.manual)
         'inputOrigins.weightKg',
-      if (!fits(usesBodyFat, given.bodyFatPercent))
+      if (!fitsBodyFat(usesBodyFat, given.bodyFatPercent))
         'inputOrigins.bodyFatPercent',
       if (!fits(usesDaily, given.dailyActivityLevel))
         'inputOrigins.dailyActivityLevel',

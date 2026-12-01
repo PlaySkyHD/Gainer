@@ -6,7 +6,7 @@
     "Zielphasen-Regeln: kcal über 0 bis 20000, jedes Makro über 0 bis 2000 g. Berechnete Kohlenhydrate von höchstens 0 ergeben macrosExceedEnergy.",
     "adjustedByUser ist genau dann wahr, wenn ein übernommener Wert vom berechneten abweicht; nur dann gibt es userAdjustment und den Zusatz in reasonText.",
     "rateTargetKgPerWeek folgt der berechneten Anpassung: adjustmentKcal · 7 / 5500 beim Zunehmen, / 7700 beim Abnehmen, 0 beim Halten.",
-    "Herkunft: weightKg checkIn oder manual, alle anderen suggested oder manual, sessions je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
+    "Herkunft: weightKg checkIn oder manual, bodyFatPercent checkIn, suggested oder manual, alle anderen suggested oder manual, sessions je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
     "Begrenzung einer Neuberechnung (limit.previousKcal = Hauptziel der bisherigen Zielphase, über 0 bis 20000): Weicht das berechnete Hauptziel um mehr als 200 kcal ab (Vergleich in ganzen Hundertsteln), gilt previousKcal ± 200; derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die Makros folgen wie bei einer reinen kcal-Änderung. recalculationLimit nennt maxChangeKcal, previousKcal, correctionKcal, original (berechnet) und final (begrenzt) und fehlt, wenn die Begrenzung nicht greift. Werte des Nutzers gehen den begrenzten kcal vor; adjustedByUser und userAdjustment vergleichen dann mit den begrenzten Zielen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“."
   ],
   "cases": [
@@ -102,6 +102,115 @@
         "inputOrigins": {
           "weightKg": "checkIn",
           "bodyFatPercent": null,
+          "dailyActivityLevel": "manual",
+          "palLevel": null,
+          "sessions": ["suggested"]
+        },
+        "bodyGoal": {
+          "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21",
+          "kind": "bulk",
+          "startWeightKg": 80.5,
+          "targetWeightKg": 85,
+          "startDate": "2026-11-01",
+          "targetDate": "2027-03-31"
+        },
+        "adjustedByUser": false
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat)"
+    },
+    {
+      "name": "genau-aufbau-koerperfett-aus-checkin",
+      "description": "Wie genau-aufbau-unveraendert mit 15 % Körperfett aus einem Check-in: die Herkunft checkIn gilt auch für bodyFatPercent; Katch-McArdle 1.847 ändert das Ergebnis nicht (Fall genau-mit-koerperfett des Rechners).",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "bodyFatPercent": 15,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }],
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "bodyGoal": {
+        "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21",
+        "kind": "bulk",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 85,
+        "startDate": "2026-11-01",
+        "targetDate": "2027-03-31"
+      },
+      "inputOrigins": {
+        "weightKg": "checkIn",
+        "dailyActivityLevel": "manual",
+        "palLevel": "manual",
+        "bodyFatPercent": "checkIn",
+        "sessions": ["suggested"]
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {
+          "sex": "male",
+          "ageYears": 22,
+          "heightCm": 180.9,
+          "weightKg": 80.47,
+          "bodyFatPercent": 15,
+          "mode": "detailed",
+          "dailyActivityLevel": "sedentary",
+          "palLevel": null,
+          "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }],
+          "goal": "gain",
+          "rate": "moderate",
+          "proteinGPerKg": 2
+        },
+        "formulaResults": {
+          "bmrKcal": 1830,
+          "comparisons": { "harrisBenedictKcal": 1924, "katchMcArdleKcal": 1847 },
+          "factor": 1.35,
+          "restTdeeKcal": 2471,
+          "sportKcalPerDay": 116,
+          "sessionNetKcal": 408,
+          "tdeeKcal": 2587,
+          "formulaTdeeKcal": 2587,
+          "tdeeSource": "formula",
+          "ratePercent": 10,
+          "adjustmentKcal": 259,
+          "restDayKcal": 2730,
+          "trainingDayKcal": 3138,
+          "proteinG": 161,
+          "fatG": 76,
+          "restDayCarbsG": 350,
+          "trainingDayCarbsG": 452
+        },
+        "results": {
+          "bmrKcal": 1830,
+          "comparisons": { "harrisBenedictKcal": 1924, "katchMcArdleKcal": 1847 },
+          "factor": 1.35,
+          "restTdeeKcal": 2471,
+          "sportKcalPerDay": 116,
+          "sessionNetKcal": 408,
+          "tdeeKcal": 2587,
+          "formulaTdeeKcal": 2587,
+          "tdeeSource": "formula",
+          "ratePercent": 10,
+          "adjustmentKcal": 259,
+          "restDayKcal": 2730,
+          "trainingDayKcal": 3138,
+          "proteinG": 161,
+          "fatG": 76,
+          "restDayCarbsG": 350,
+          "trainingDayCarbsG": 452,
+          "restDayProteinG": 161,
+          "restDayFatG": 76
+        },
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023", "Katch-McArdle"],
+        "rateTargetKgPerWeek": 0.3296363636363636,
+        "inputOrigins": {
+          "weightKg": "checkIn",
+          "bodyFatPercent": "checkIn",
           "dailyActivityLevel": "manual",
           "palLevel": null,
           "sessions": ["suggested"]
@@ -1037,7 +1146,7 @@
     },
     {
       "name": "herkunft-fehlt-oder-passt-nicht",
-      "description": "Das Gewicht kommt nicht aus einem Vorschlag, jeder genutzte Wert und jede Einheit braucht eine Herkunft, und checkIn gilt nur für das Gewicht.",
+      "description": "Das Gewicht kommt nicht aus einem Vorschlag, jeder genutzte Wert und jede Einheit braucht eine Herkunft, und checkIn gilt nur für Gewicht und Körperfett.",
       "energyInput": {
         "sex": "male",
         "birthDate": "2004-03-10",

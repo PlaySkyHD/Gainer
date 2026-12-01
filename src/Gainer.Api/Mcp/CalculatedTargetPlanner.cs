@@ -48,12 +48,13 @@ public sealed record CalculatedTargetPlan(
     BodyGoalSnapshot Goal,
     EnergyAdoption Adoption,
     ActivitySuggestion Suggestion,
-    DateOnly? WeightCheckInDate);
+    DateOnly? WeightCheckInDate,
+    DateOnly? BodyFatCheckInDate = null);
 
 /// <summary>
 /// Collects the inputs of the energy calculator for the signed-in user as the app does (personal data, newest
-/// check-in, active body goal, activity suggestions), calculates and turns every missing or invalid input into a tool
-/// error that says what to do.
+/// check-in, body fat of a recent check-in, active body goal, activity suggestions), calculates and turns every missing
+/// or invalid input into a tool error that says what to do.
 /// </summary>
 public sealed class CalculatedTargetPlanner(
     IUserProfileQueries profiles,
@@ -78,12 +79,32 @@ public sealed class CalculatedTargetPlanner(
         double weight = arguments.WeightKg ?? (double?)checkIn?.Values.WeightKg
             ?? throw new McpException("There is no body weight yet. The user logs a check-in (in the Gainer app, or with " +
                 "save_check_in on request), or pass weightKg for this calculation.");
+        DailyCheckInSnapshot? bodyFat = await BodyFatCheckInAsync(today, cancellationToken);
         ActivitySuggestion suggestion = await activities.GetAsync(today, McpDates.TimeZone, cancellationToken);
-        EnergyAdoption adoption = Calculate(
-            Input(profile, today, weight, goal, arguments, suggestion),
-            goal,
-            Origins(arguments, suggestion));
-        return new CalculatedTargetPlan(today, goal, adoption, suggestion, checkIn?.LocalDate);
+        EnergyCalculatorInput input = Input(profile, today, weight, goal, arguments, suggestion) with
+        {
+            BodyFatPercent = (double?)bodyFat?.Values.BodyFatPercent,
+        };
+        EnergyAdoption adoption = Calculate(input, goal, Origins(arguments, suggestion));
+        return new CalculatedTargetPlan(today, goal, adoption, suggestion, checkIn?.LocalDate, bodyFat?.LocalDate);
+    }
+
+    /// <summary>
+    /// The newest check-in of today or the 30 days before that has a body fat value, as the app takes it; older values
+    /// are too stale for the Katch-McArdle comparison. When that value lies outside the calculator's limits (2 to 70 %)
+    /// no body fat is used, without falling back to an older check-in.
+    /// </summary>
+    private async Task<DailyCheckInSnapshot?> BodyFatCheckInAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        const int maximumBodyFatAgeDays = 30;
+        IReadOnlyList<DailyCheckInSnapshot> recent = await bodyTracking.GetCheckInsBetweenAsync(
+            today.AddDays(-maximumBodyFatAgeDays), today, cancellationToken);
+        DailyCheckInSnapshot? newest = recent
+            .Where(item => item.Values.BodyFatPercent is not null)
+            .MaxBy(item => item.LocalDate);
+        return newest?.Values.BodyFatPercent is { } value && EnergyCalculator.AcceptsBodyFatPercent((double)value)
+            ? newest
+            : null;
     }
 
     /// <summary>The personal data with every field the calculator needs, of an adult.</summary>
@@ -139,7 +160,8 @@ public sealed class CalculatedTargetPlanner(
         List<EnergySession> unmatched = [.. suggestion.Sessions];
         return new EnergyInputOrigins(
             arguments.WeightKg is null ? EnergyValueOrigin.CheckIn : EnergyValueOrigin.Manual,
-            BodyFatPercent: null,
+            // Body fat only ever comes from a recent check-in; the record drops the origin when it is unused.
+            EnergyValueOrigin.CheckIn,
             arguments.DailyActivityLevel is null ? EnergyValueOrigin.Suggested : EnergyValueOrigin.Manual,
             EnergyValueOrigin.Manual,
             [.. inputs.Sessions.Select(session =>

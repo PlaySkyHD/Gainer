@@ -20,6 +20,10 @@ internal static class EnergyInputNormalization
     private const int MinSessionMinutes = 5;
     internal const int MaxSessionMinutes = 180;
 
+    /// <summary>Whether the calculator accepts this body fat percentage (2 to 70 inclusive).</summary>
+    public static bool IsValidBodyFatPercent(double bodyFatPercent) =>
+        bodyFatPercent is >= MinBodyFatPercent and <= MaxBodyFatPercent;
+
     /// <summary>Order of the checks: missing values, invalid values, age.</summary>
     public static EnergyDerivationInputs Normalize(EnergyCalculatorInput input)
     {
@@ -78,7 +82,7 @@ internal static class EnergyInputNormalization
         ("heightCm", !(input.HeightCm is >= MinHeightCm and <= MaxHeightCm)),
         ("weightKg", !(input.WeightKg is > 0 and <= MaxWeightKg)),
         ("bodyFatPercent",
-            input.BodyFatPercent is { } bodyFat && !(bodyFat is >= MinBodyFatPercent and <= MaxBodyFatPercent)),
+            input.BodyFatPercent is { } bodyFat && !IsValidBodyFatPercent(bodyFat)),
         ("sessions", input.Mode == EnergyMode.Detailed && !AreValid(input.Sessions)),
         ("proteinGPerKg", !(input.ProteinGPerKg is >= 1.6 and <= 2.2)));
 

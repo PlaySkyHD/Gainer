@@ -94,6 +94,8 @@ void main() {
         final dashboard = await api.getDashboardInsights(days: 30);
         expect(dashboard.training.workoutCount, 2);
         expect(dashboard.nutrition.caloriesKcal.value, 2100);
+        // Server ohne Körperzusammensetzung: das Feld fehlt, nicht 0.
+        expect(dashboard.bodyComposition, isNull);
         expect(requests, contains('GET /api/v1/insights/dashboard'));
       } finally {
         api.close();

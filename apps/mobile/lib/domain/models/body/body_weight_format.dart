@@ -17,3 +17,19 @@ String formatBodyWeightTrend(double kgPerWeek, WeightUnit unit) {
 /// Eingabeeinheit des Check-ins zur Kontoeinheit.
 BodyWeightUnit bodyWeightUnitOf(WeightUnit unit) =>
     unit == WeightUnit.kg ? BodyWeightUnit.kilograms : BodyWeightUnit.pounds;
+
+/// Körperfett, z. B. „23 %“ oder „23,4 %“.
+String formatBodyFatPercent(double percent) =>
+    '${formatGermanNumber(percent)} %';
+
+/// Kurzform der Körperzusammensetzung eines Check-ins für Verlaufszeilen,
+/// z. B. „Körperfett 23 % · Magermasse 62,8 kg“; null ohne Messung.
+String? bodyCompositionSummary(DailyCheckIn checkIn, WeightUnit unit) {
+  final parts = [
+    if (checkIn.bodyFatPercent case final fat?)
+      'Körperfett ${formatBodyFatPercent(fat)}',
+    if (checkIn.leanBodyMassKg case final lean?)
+      'Magermasse ${formatBodyWeight(lean, unit)}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}

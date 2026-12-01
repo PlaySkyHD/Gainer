@@ -1,6 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../services/platform/platform_ports.dart';
+
+/// Körperfett (Prozent) und Magermasse (kg) eines Tages; null ohne Messung.
+typedef DailyBodyComposition = ({
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
+});
 
 /// Health-Werte für einen Check-in-Tag. Leere Werte heißen „keine Daten oder
 /// kein Zugriff“; HealthKit verrät keine Lese-Berechtigung.
@@ -92,6 +100,79 @@ class CheckInHealthCoordinator {
       return null;
     }
   }
+
+  /// Körperfett und Magermasse je Kalendertag (lokal, `JJJJ-MM-TT`) von
+  /// [fromLocalDate] bis [toLocalDate], heute bis jetzt. Wie beim Gewicht gilt
+  /// je Tag und Messgröße die jüngste Probe; unplausible Werte zählen nicht.
+  /// Werte sind auf zwei Nachkommastellen gerundet, wie der Server sie
+  /// speichert. Fragt keine Berechtigung an (die fragt der Check-in); ohne
+  /// Zugriff oder Daten leer, bei Fehlern null. Wirft nie.
+  Future<Map<String, DailyBodyComposition>?> readBodyComposition({
+    required String fromLocalDate,
+    required String toLocalDate,
+  }) async {
+    final window = _capped(
+      LocalDay.parse(fromLocalDate).toDateTime(),
+      LocalDay.parse(toLocalDate).addDays(1).toDateTime(),
+    );
+    if (window == null) return const {};
+    try {
+      if (!await platform.isAvailable()) return const {};
+      final samples = await platform.readBodyCompositionSamples(
+        fromUtc: window.from,
+        toUtc: window.to,
+      );
+      final latest = <(String, BodyCompositionMetric), BodyCompositionSample>{};
+      for (final sample in samples) {
+        if (sample.measuredAtUtc.isBefore(window.from) ||
+            !sample.measuredAtUtc.isBefore(window.to) ||
+            !_plausible(sample)) {
+          continue;
+        }
+        final key = (
+          LocalDay.of(sample.measuredAtUtc.toLocal()).toIso(),
+          sample.metric,
+        );
+        final current = latest[key];
+        if (current == null ||
+            !sample.measuredAtUtc.isBefore(current.measuredAtUtc)) {
+          latest[key] = sample;
+        }
+      }
+      final result = <String, DailyBodyComposition>{};
+      for (final MapEntry(key: (day, metric), value: sample)
+          in latest.entries) {
+        final prior =
+            result[day] ?? (bodyFatPercent: null, leanBodyMassKg: null);
+        final value = _twoDecimals(sample.value);
+        result[day] = switch (metric) {
+          BodyCompositionMetric.bodyFatPercent => (
+            bodyFatPercent: value,
+            leanBodyMassKg: prior.leanBodyMassKg,
+          ),
+          BodyCompositionMetric.leanBodyMassKg => (
+            bodyFatPercent: prior.bodyFatPercent,
+            leanBodyMassKg: value,
+          ),
+        };
+      }
+      return result;
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  static bool _plausible(BodyCompositionSample sample) {
+    final value = _twoDecimals(sample.value);
+    return switch (sample.metric) {
+      BodyCompositionMetric.bodyFatPercent => isValidBodyFatPercent(value),
+      BodyCompositionMetric.leanBodyMassKg => isValidLeanBodyMassKg(value),
+    };
+  }
+
+  static double _twoDecimals(double value) =>
+      value.isFinite ? (value * 100).roundToDouble() / 100 : value;
 
   /// Fragt die Berechtigung an und liest die Tageswerte; wirft nie.
   Future<CheckInHealthSnapshot> load(String localDate) async {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
+import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
@@ -34,6 +35,16 @@ class BodyViewModel extends ChangeNotifier {
 
   /// Apple-Health-Anbindung des Check-ins; ohne sie bleibt der Check-in manuell.
   final CheckInHealthCoordinator? health;
+
+  /// Übernimmt Körperfett und Magermasse aus Apple Health in die Check-ins.
+  late final HealthBodyCompositionSync? _bodyComposition = switch (health) {
+    final coordinator? => HealthBodyCompositionSync(
+      health: coordinator,
+      body: repository,
+      clock: repository.clock,
+    ),
+    null => null,
+  };
 
   /// Health-Werte des gerade geöffneten Check-in-Tags.
   CheckInHealthSnapshot? checkInHealth;
@@ -71,6 +82,8 @@ class BodyViewModel extends ChangeNotifier {
       // Anzeige in kg ist besser als keine Anzeige.
     }
     await repository.flushPendingResting();
+    // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen.
+    await _bodyComposition?.syncRecent();
     final loaded = await repository.read();
     if (_disposed) return;
     snapshot = loaded;
@@ -164,6 +177,10 @@ class BodyViewModel extends ChangeNotifier {
         wake: wake,
       );
     }
+    if (_disposed) return;
+    // Eine Waagenmessung des Tages kommt mit dem Check-in an, auch für Tage,
+    // für die es bisher keinen Check-in gab.
+    await _bodyComposition?.syncDay(localDate);
     if (_disposed) return;
     final loaded = await repository.read();
     if (_disposed) return;

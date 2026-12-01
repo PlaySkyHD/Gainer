@@ -39,6 +39,56 @@ public sealed class InsightQueriesTests
     }
 
     [TestMethod]
+    public async Task DashboardSummarizesBodyCompositionOfThePeriodOnly()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            seed.DailyCheckIns.AddRange(
+                // Before the 7-day period: neither latest nor change.
+                BodyCheckIn(new DateOnly(2026, 8, 10), 30m, 55m),
+                BodyCheckIn(new DateOnly(2026, 8, 12), 24.5m, 61.2m),
+                BodyCheckIn(new DateOnly(2026, 8, 14), null, null),
+                BodyCheckIn(new DateOnly(2026, 8, 15), 24.1m, null),
+                BodyCheckIn(new DateOnly(2026, 8, 18), 23.8m, null));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
+        {
+            seed.DailyCheckIns.Add(BodyCheckIn(new DateOnly(2026, 8, 17), 40m, 40m));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext first = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        var queries = new InsightQueries(first, new TestUserContext(firstUser));
+        DashboardInsightSnapshot dashboard = await queries.DashboardAsync(
+            new DateOnly(2026, 8, 18), 7, Berlin, TestContext.CancellationToken);
+        BodyCompositionInsights composition = dashboard.BodyComposition ?? throw new AssertFailedException("Body composition missing.");
+        Assert.AreEqual(new BodyCompositionValue(new DateOnly(2026, 8, 18), 23.8m, -0.7m), composition.BodyFatPercent);
+        // One measurement has no change.
+        Assert.AreEqual(new BodyCompositionValue(new DateOnly(2026, 8, 12), 61.2m, null), composition.LeanBodyMassKg);
+        // Days without a measurement are left out, never zero.
+        Assert.AreSequenceEqual(
+            new[]
+            {
+                new BodyCompositionPoint(new DateOnly(2026, 8, 12), 24.5m, 61.2m),
+                new BodyCompositionPoint(new DateOnly(2026, 8, 15), 24.1m, null),
+                new BodyCompositionPoint(new DateOnly(2026, 8, 18), 23.8m, null),
+            },
+            composition.Series.ToArray());
+
+        DashboardInsightSnapshot empty = await queries.DashboardAsync(
+            new DateOnly(2026, 8, 9), 7, Berlin, TestContext.CancellationToken);
+        Assert.IsNull(empty.BodyComposition);
+
+        await using AppDbContext second = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        DashboardInsightSnapshot other = await new InsightQueries(second, new TestUserContext(secondUser))
+            .DashboardAsync(new DateOnly(2026, 8, 18), 7, Berlin, TestContext.CancellationToken);
+        Assert.AreEqual(40m, other.BodyComposition!.BodyFatPercent!.Latest);
+        Assert.HasCount(1, other.BodyComposition.Series);
+    }
+
+    [TestMethod]
     public async Task DashboardPrefersMealDiaryWithoutAddingLegacyAndPreservesMissingMacros()
     {
         (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
@@ -199,6 +249,14 @@ public sealed class InsightQueriesTests
         UpdatedAtUtc = DateTime.UtcNow,
         Version = 1,
     };
+
+    private static DailyCheckIn BodyCheckIn(DateOnly date, decimal? bodyFatPercent, decimal? leanBodyMassKg)
+    {
+        DailyCheckIn checkIn = CheckIn(date, 80m);
+        checkIn.BodyFatPercent = bodyFatPercent;
+        checkIn.LeanBodyMassKg = leanBodyMassKg;
+        return checkIn;
+    }
 
     private static WorkoutSet Set(Guid workoutId, Guid exerciseId, int position, decimal weight, int reps) => new()
     {

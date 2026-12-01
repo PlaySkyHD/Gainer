@@ -138,6 +138,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets(
+      'Waagenwerte: heutige Zeilen und Verlauf (Textgröße $textScale)',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final database = LocalDatabase(NativeDatabase.memory());
+        addTearDown(database.close);
+        final now = _fixedNow;
+        final today =
+            '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+            '${now.day.toString().padLeft(2, '0')}';
+        var id = 750;
+        final repository = BodyRepository(
+          store: LocalSyncStore(database: database, accountId: accountId),
+          clock: () => _fixedNow,
+          ids: () =>
+              '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
+        );
+        await tester.runAsync(() async {
+          await repository.saveCheckIn(
+            DailyCheckInInput(localDate: today, weightKg: 81.55),
+          );
+          await repository.updateBodyComposition(
+            localDate: today,
+            bodyFatPercent: 23,
+            leanBodyMassKg: 62.79,
+          );
+        });
+        final model = BodyViewModel(repository);
+        addTearDown(model.dispose);
+        await tester.pumpWidget(
+          CupertinoApp(
+            theme: GainerTheme.forBrightness(Brightness.light),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+            home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(model.load);
+        await tester.pumpAndSettle();
+
+        final scrollable = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('body-today-lean-mass')),
+          100,
+          scrollable: scrollable,
+        );
+        expect(find.text('Körperfett'), findsOneWidget);
+        expect(find.text('23 %'), findsOneWidget);
+        expect(find.text('Magermasse'), findsOneWidget);
+        expect(find.text('62,8 kg'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey('body-history-$today')),
+          100,
+          scrollable: scrollable,
+        );
+        expect(
+          find.text('Körperfett 23 % · Magermasse 62,8 kg'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('wartender Ruhewert erscheint als „wartet auf Check-in“', (
     tester,
   ) async {

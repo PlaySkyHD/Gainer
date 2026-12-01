@@ -74,6 +74,8 @@ class DailyCheckIn {
     required this.sleepMinutes,
     this.restingHeartRateBpm,
     this.restingHrvMs,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
     required this.createdAtUtc,
     required this.updatedAtUtc,
   });
@@ -90,6 +92,11 @@ class DailyCheckIn {
   /// Ruhepuls (25–150 bpm) und HRV als RMSSD (1–300 ms) aus der HRV-Messung.
   final int? restingHeartRateBpm;
   final int? restingHrvMs;
+
+  /// Körperfett in Prozent und Magermasse in kg, die letzte Messung des Tages
+  /// aus Apple Health (z. B. von einer Körperfettwaage). Fehlt ohne Messung.
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
   final String createdAtUtc;
   final String updatedAtUtc;
 
@@ -104,6 +111,8 @@ class DailyCheckIn {
     sleepMinutes: json['sleepMinutes'] as int?,
     restingHeartRateBpm: (json['restingHeartRateBpm'] as num?)?.toInt(),
     restingHrvMs: (json['restingHrvMs'] as num?)?.toInt(),
+    bodyFatPercent: _nullableNumber(json, 'bodyFatPercent'),
+    leanBodyMassKg: _nullableNumber(json, 'leanBodyMassKg'),
     createdAtUtc: _requiredString(json, 'createdAtUtc'),
     updatedAtUtc: _requiredString(json, 'updatedAtUtc'),
   );
@@ -119,10 +128,24 @@ class DailyCheckIn {
     'sleepMinutes': sleepMinutes,
     'restingHeartRateBpm': ?restingHeartRateBpm,
     'restingHrvMs': ?restingHrvMs,
+    'bodyFatPercent': ?bodyFatPercent,
+    'leanBodyMassKg': ?leanBodyMassKg,
     'createdAtUtc': createdAtUtc,
     'updatedAtUtc': updatedAtUtc,
   };
 }
+
+/// Grenzen der Körperzusammensetzung; Werte außerhalb gelten als Messfehler.
+const maxBodyFatPercent = 75.0;
+const maxLeanBodyMassKg = 1000.0;
+
+/// True, wenn [value] als Körperfett in Prozent gespeichert werden darf.
+bool isValidBodyFatPercent(double value) =>
+    value.isFinite && value > 0 && value <= maxBodyFatPercent;
+
+/// True, wenn [value] als Magermasse in kg gespeichert werden darf.
+bool isValidLeanBodyMassKg(double value) =>
+    value.isFinite && value > 0 && value <= maxLeanBodyMassKg;
 
 /// Ruhepuls und HRV eines Tages aus der HRV-Messung. [isPending]: Es gibt
 /// noch keinen Check-in für den Tag, der Wert wartet lokal darauf.

@@ -66,6 +66,13 @@ abstract interface class HealthPlatform {
     required DateTime toUtc,
   });
   Future<PlatformAuthorizationRequestResult> requestCheckInAuthorization();
+
+  /// Körperfett- und Magermasse-Proben im Zeitraum. Fragt keine Berechtigung
+  /// an; ohne Zugriff ist die Liste leer.
+  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  });
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -155,6 +162,25 @@ class BodyMassSample {
 }
 
 const checkInSyncPrefix = 'gainer-checkin-';
+
+/// Messgröße der Körperzusammensetzung aus Apple Health.
+enum BodyCompositionMetric { bodyFatPercent, leanBodyMassKg }
+
+/// Eine Messung der Körperzusammensetzung, z. B. von einer Körperfettwaage.
+/// [value] ist bei Körperfett in Prozent (0–100), bei Magermasse in kg.
+class BodyCompositionSample {
+  const BodyCompositionSample({
+    required this.metric,
+    required this.measuredAtUtc,
+    required this.value,
+    required this.sourceName,
+  });
+
+  final BodyCompositionMetric metric;
+  final DateTime measuredAtUtc;
+  final double value;
+  final String sourceName;
+}
 
 class CompletedWorkoutHealthExport {
   factory CompletedWorkoutHealthExport({

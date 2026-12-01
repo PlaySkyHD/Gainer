@@ -476,6 +476,12 @@ class _FixtureNativeFeatures
       PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
+  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,

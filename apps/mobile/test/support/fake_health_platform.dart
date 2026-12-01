@@ -6,6 +6,7 @@ class FakeHealthPlatform implements HealthPlatform {
   bool available = true;
   List<BodyMassSample> bodyMass = const [];
   int? steps;
+  List<BodyCompositionSample> bodyComposition = const [];
 
   /// Schritte je Tag nach Beginn des Lesefensters; ersetzt [steps].
   int? Function(DateTime fromUtc)? stepsFor;
@@ -20,6 +21,7 @@ class FakeHealthPlatform implements HealthPlatform {
   int checkInAuthorizations = 0;
   final List<({DateTime from, DateTime to})> bodyMassReads = [];
   final List<({DateTime from, DateTime to})> stepReads = [];
+  final List<({DateTime from, DateTime to})> bodyCompositionReads = [];
   final List<({DateTime from, DateTime to})> sleepReads = [];
   final List<({double kg, DateTime at, String id})> bodyMassWrites = [];
   final List<({DateTime bed, DateTime wake, String id})> sleepWrites = [];
@@ -48,6 +50,16 @@ class FakeHealthPlatform implements HealthPlatform {
     checkInAuthorizations++;
     if (checkInAuthorizationError != null) throw checkInAuthorizationError!;
     return PlatformAuthorizationRequestResult.requestCompleted;
+  }
+
+  @override
+  Future<List<BodyCompositionSample>> readBodyCompositionSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    bodyCompositionReads.add((from: fromUtc, to: toUtc));
+    if (readError != null) throw readError!;
+    return bodyComposition;
   }
 
   @override

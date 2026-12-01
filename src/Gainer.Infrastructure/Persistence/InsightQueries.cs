@@ -83,7 +83,11 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
             nutrition,
             training,
             loadedWorkouts.Count(item => DateOnly.FromDateTime(
-                TimeZoneInfo.ConvertTimeFromUtc(item.EndedAtUtc!.Value, timeZone)) >= sevenDayFrom));
+                TimeZoneInfo.ConvertTimeFromUtc(item.EndedAtUtc!.Value, timeZone)) >= sevenDayFrom),
+            BodyCompositionAlgorithms.Summarize(
+                windowCheckIns.Select(item => new BodyCompositionPoint(item.LocalDate, item.BodyFatPercent, item.LeanBodyMassKg)),
+                from,
+                through));
     }
 
     public async Task<ExerciseProgressSnapshot> ExerciseProgressAsync(

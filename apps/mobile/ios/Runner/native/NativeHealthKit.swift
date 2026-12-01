@@ -10,6 +10,14 @@ struct NativeBodyMassSample {
   let syncIdentifier: String?
 }
 
+/// Körperfett (Prozent, 0–100) oder Magermasse (kg) einer Messung.
+struct NativeBodyCompositionSample {
+  let metric: PlatformBodyCompositionMetric
+  let measuredAtUtcEpochMilliseconds: Int64
+  let value: Double
+  let sourceName: String
+}
+
 /// Ein Schlaf-Abschnitt aus der Health-Schlafanalyse (`rawValue` = `HKCategoryValueSleepAnalysis`).
 struct NativeSleepSegment {
   let start: Date
@@ -239,18 +247,59 @@ final class NativeHealthKit {
     }
   }
 
-  /// Ein Systemdialog für alle Check-in-Typen: Lesen Gewicht, Schritte, Schlaf;
-  /// Schreiben Gewicht und Schlaf. Das Ergebnis verrät keine Lese-Berechtigung.
+  /// Ein Systemdialog für alle Check-in-Typen: Lesen Gewicht, Körperfett,
+  /// Magermasse, Schritte, Schlaf; Schreiben Gewicht und Schlaf. Das Ergebnis
+  /// verrät keine Lese-Berechtigung. Schon beantwortete Typen fragt iOS nicht
+  /// erneut an.
   func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
     guard isAvailable(),
       let bodyMass = HKObjectType.quantityType(forIdentifier: .bodyMass),
+      let bodyFat = HKObjectType.quantityType(forIdentifier: .bodyFatPercentage),
+      let leanMass = HKObjectType.quantityType(forIdentifier: .leanBodyMass),
       let steps = HKObjectType.quantityType(forIdentifier: .stepCount),
       let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
     else { throw NativeHealthKitError.unavailable }
     let share: Set<HKSampleType> = [bodyMass, sleep]
-    let read: Set<HKObjectType> = [bodyMass, steps, sleep]
+    let read: Set<HKObjectType> = [bodyMass, bodyFat, leanMass, steps, sleep]
     try await store.requestAuthorization(toShare: share, read: read)
     return .requestCompleted
+  }
+
+  /// Körperfett- und Magermasse-Proben im Zeitraum, neueste zuerst. Fragt
+  /// keine Berechtigung an; ohne Zugriff liefert HealthKit keine Proben.
+  func readBodyCompositionSamples(from start: Date, to end: Date) async throws
+    -> [NativeBodyCompositionSample]
+  {
+    guard isAvailable(),
+      let bodyFat = HKObjectType.quantityType(forIdentifier: .bodyFatPercentage),
+      let leanMass = HKObjectType.quantityType(forIdentifier: .leanBodyMass)
+    else { throw NativeHealthKitError.unavailable }
+    try validateRange(from: start, to: end)
+
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+    let kinds: [(PlatformBodyCompositionMetric, HKQuantityType, HKUnit, Double)] = [
+      // HealthKit speichert Körperfett als Anteil (0,23); Gainer rechnet in Prozent.
+      (.bodyFatPercentage, bodyFat, .percent(), 100),
+      (.leanBodyMass, leanMass, .gramUnit(with: .kilo), 1),
+    ]
+    var result: [NativeBodyCompositionSample] = []
+    for (metric, type, unit, factor) in kinds {
+      let samples = try await queryBodyMass(type: type, predicate: predicate, sort: sort)
+      for sample in samples {
+        let value = sample.quantity.doubleValue(for: unit) * factor
+        guard value.isFinite, value > 0 else { continue }
+        result.append(
+          NativeBodyCompositionSample(
+            metric: metric,
+            measuredAtUtcEpochMilliseconds: Int64(sample.startDate.timeIntervalSince1970 * 1000),
+            value: value,
+            sourceName: sample.sourceRevision.source.name
+          )
+        )
+      }
+    }
+    return result
   }
 
   /// Tagessumme der Schritte (HealthKit dedupliziert Quellen); nil ohne Daten.
@@ -664,6 +713,7 @@ final class NativeHealthKit {
     return highest >= version
   }
 
+  /// Mengenproben eines Typs (Gewicht, Körperfett, Magermasse), höchstens 1000.
   private func queryBodyMass(
     type: HKQuantityType,
     predicate: NSPredicate,

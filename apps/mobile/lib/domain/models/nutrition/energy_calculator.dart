@@ -459,8 +459,8 @@ abstract final class EnergyCalculator {
   /// Derselbe Wert wie `BodyTrackingLimits.MaxWeightKg` auf dem Server. Die
   /// App hat sonst keine Obergrenze für das Körpergewicht.
   static const _maxBodyWeightKg = 1000.0;
-  static const _minBodyFatPercent = 2.0;
-  static const _maxBodyFatPercent = 70.0;
+  static const minBodyFatPercent = 2.0;
+  static const maxBodyFatPercent = 70.0;
   static const _maxSessions = 16;
   static const _maxPerWeek = 21.0;
   static const _minSessionMinutes = 5;
@@ -593,7 +593,7 @@ abstract final class EnergyCalculator {
           !(person.weightKg! > 0 && person.weightKg! <= _maxBodyWeightKg),
       'bodyFatPercent':
           bodyFat != null &&
-          !_isWithin(bodyFat, _minBodyFatPercent, _maxBodyFatPercent),
+          !_isWithin(bodyFat, minBodyFatPercent, maxBodyFatPercent),
       'sessions':
           activity.mode == EnergyMode.detailed && !_areValid(activity.sessions),
       'proteinGPerKg': !_isWithin(target.proteinGPerKg, 1.6, 2.2),

@@ -284,6 +284,16 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   double? _weightKg;
   bool _weightEdited = false;
   double? _bodyFatPercent;
+  bool _bodyFatEdited = false;
+
+  /// Neuester Check-in mit Körperfett (Waage über Apple Health), höchstens
+  /// [bodyFatMaxAgeDays] Tage alt; sein Wert gilt, solange der Nutzer keinen
+  /// einträgt. Null, wenn der Wert außerhalb der Grenzen des Rechners liegt.
+  DailyCheckIn? bodyFatCheckIn;
+
+  /// Wie `CalculatedTargetPlanner` auf dem Server: Ältere Waagenwerte gelten
+  /// nicht mehr als aktueller Stand.
+  static const bodyFatMaxAgeDays = 30;
 
   /// Profilangaben, mit denen zuletzt gerechnet wurde.
   (ProfileSex?, String?, double?)? _calculatedProfile;
@@ -321,6 +331,18 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
 
   bool get weightFromCheckIn => !_weightEdited && checkIn != null;
 
+  /// Körperfett der Rechnung in Prozent.
+  double? get bodyFatPercent =>
+      _bodyFatEdited ? _bodyFatPercent : bodyFatCheckIn?.bodyFatPercent;
+
+  bool get bodyFatFromCheckIn => !_bodyFatEdited && bodyFatCheckIn != null;
+
+  /// Körperfett als Eingabetext; leer ohne Wert.
+  String get bodyFatText => switch (bodyFatPercent) {
+    final value? when !value.isNaN => _plain(value),
+    _ => '',
+  };
+
   /// Gewicht der Rechnung als Eingabetext in der Kontoeinheit; leer ohne
   /// Gewicht, null bei einer Eingabe, die keine Zahl ist.
   String? get weightText {
@@ -341,6 +363,7 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       if (_disposed) return;
       goal = body.activeGoal;
       checkIn = body.checkIns.firstOrNull?.value;
+      bodyFatCheckIn = _recentBodyFat(body.checkIns.map((item) => item.value));
       suggestion = loadedSuggestion;
       saved = (current?.isCalculated ?? false)
           ? EnergyDerivationRecord.tryParse(current!.derivation)
@@ -411,8 +434,28 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
 
   /// Körperfett in Prozent; leer heißt ohne. Gilt nur für diese Rechnung.
   void setBodyFatText(String text) {
+    _bodyFatEdited = true;
     _bodyFatPercent = text.trim().isEmpty ? null : (_parse(text) ?? double.nan);
     _changeInput();
+  }
+
+  /// Der neueste Check-in mit Körperfett bis heute, nicht älter als
+  /// [bodyFatMaxAgeDays]; [checkIns] ist neuester zuerst sortiert.
+  DailyCheckIn? _recentBodyFat(Iterable<DailyCheckIn> checkIns) {
+    final day = LocalDay.of(today);
+    final first = day.addDays(-bodyFatMaxAgeDays).toIso();
+    final last = day.toIso();
+    for (final item in checkIns) {
+      if (item.bodyFatPercent == null) continue;
+      if (item.localDate.compareTo(last) > 0) continue;
+      if (item.localDate.compareTo(first) < 0) return null;
+      final value = item.bodyFatPercent!;
+      return value >= EnergyCalculator.minBodyFatPercent &&
+              value <= EnergyCalculator.maxBodyFatPercent
+          ? item
+          : null;
+    }
+    return null;
   }
 
   void setMode(EnergyMode mode) => _changeChoices(choices.copyWith(mode: mode));
@@ -575,7 +618,7 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
         onDate: today,
         heightCm: profile.heightCm,
         weightKg: weightKg,
-        bodyFatPercent: _bodyFatPercent,
+        bodyFatPercent: bodyFatPercent,
       ),
       activity: EnergyActivityInput(
         mode: choices.mode,
@@ -631,7 +674,11 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       weightKg: _weightEdited
           ? EnergyValueOrigin.manual
           : EnergyValueOrigin.checkIn,
-      bodyFatPercent: _bodyFatPercent == null ? null : EnergyValueOrigin.manual,
+      bodyFatPercent: switch (bodyFatPercent) {
+        null => null,
+        _ when bodyFatFromCheckIn => EnergyValueOrigin.checkIn,
+        _ => EnergyValueOrigin.manual,
+      },
       dailyActivityLevel: detailed ? choices.dailyActivityOrigin : null,
       palLevel: detailed ? null : EnergyValueOrigin.manual,
       sessions: [

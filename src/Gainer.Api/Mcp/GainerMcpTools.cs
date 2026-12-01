@@ -22,13 +22,15 @@ public sealed class GainerMcpTools(
     private const int MaximumExercises = 50;
     private const int MaximumWorkoutDays = 366;
 
-    /// <summary>Goal, body weight, nutrition and training of a period.</summary>
+    /// <summary>Goal, body weight, body composition, nutrition and training of a period.</summary>
     [McpServerTool(Name = "get_overview", Title = "Überblick", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Summary of the user's fitness data for a period of local days: active goal, body weight (latest, " +
-        "average, average of the period's last 7 days, weekly trend and the daily weight series), average daily " +
-        "nutrition and strength training (workouts, workouts in the period's last 7 days, volume, best set). " +
-        "Weights in kg, volume in kg × repetitions. Call twice with endDaysAgo to compare periods.")]
+        "average, average of the period's last 7 days, weekly trend and the daily weight series), body composition " +
+        "(body fat in percent and lean body mass in kg: latest value with its day, change from the period's first to " +
+        "its latest measurement, and the series of measured days; null without any measurement in the period), " +
+        "average daily nutrition and strength training (workouts, workouts in the period's last 7 days, volume, best " +
+        "set). Weights in kg, volume in kg × repetitions. Call twice with endDaysAgo to compare periods.")]
     public async Task<OverviewResult> GetOverview(
         [Description("Length of the period in days: 7, 30 or 90.")] int days = 30,
         [Description("How many days before today the period ends; 0 ends today.")] int endDaysAgo = 0,
@@ -74,8 +76,21 @@ public sealed class GainerMcpTools(
                     ? new BestSetResult(best.ExerciseId, best.EffectiveWeightKg, best.Repetitions, Round(best.EstimatedOneRepMaxKg))
                     : null,
                 data.Training.BodyweightMissing,
-                data.WorkoutsLast7Days));
+                data.WorkoutsLast7Days),
+            BodyComposition(data.BodyComposition));
     }
+
+    private static BodyCompositionResult? BodyComposition(BodyCompositionInsights? value) => value is null
+        ? null
+        : new BodyCompositionResult(
+            BodyCompositionValue(value.BodyFatPercent),
+            BodyCompositionValue(value.LeanBodyMassKg),
+            value.Series.Select(point => new BodyCompositionPointResult(
+                point.Date, Round(point.BodyFatPercent), Round(point.LeanBodyMassKg))).ToList());
+
+    private static BodyCompositionValueResult? BodyCompositionValue(BodyCompositionValue? value) => value is null
+        ? null
+        : new BodyCompositionValueResult(value.Date, Round(value.Latest), Round(value.ChangeInPeriod));
 
     /// <summary>Completed workouts, newest first.</summary>
     [McpServerTool(Name = "list_workouts", Title = "Trainings", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -261,7 +276,18 @@ public sealed record OverviewResult(
     GoalResult? Goal,
     WeightResult Weight,
     NutritionResult Nutrition,
-    TrainingResult Training);
+    TrainingResult Training,
+    BodyCompositionResult? BodyComposition);
+
+/// <summary>Body fat and lean body mass of the period; the series lists only days with a measurement.</summary>
+public sealed record BodyCompositionResult(
+    BodyCompositionValueResult? BodyFatPercent,
+    BodyCompositionValueResult? LeanBodyMassKg,
+    IReadOnlyList<BodyCompositionPointResult> Series);
+
+public sealed record BodyCompositionValueResult(DateOnly Date, decimal Latest, decimal? ChangeInPeriod);
+
+public sealed record BodyCompositionPointResult(DateOnly Date, decimal? BodyFatPercent, decimal? LeanBodyMassKg);
 
 public sealed record GoalResult(string Kind, decimal StartWeightKg, decimal TargetWeightKg, DateOnly? TargetDate);
 

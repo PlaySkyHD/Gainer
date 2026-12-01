@@ -44,6 +44,25 @@ class PlatformBodyMassSample {
   final String? syncIdentifier;
 }
 
+/// Messgröße der Körperzusammensetzung in Apple Health.
+enum PlatformBodyCompositionMetric { bodyFatPercentage, leanBodyMass }
+
+/// Eine Probe der Körperzusammensetzung, z. B. von einer Körperfettwaage.
+/// [value] ist bei Körperfett in Prozent (0–100), bei Magermasse in kg.
+class PlatformBodyCompositionSample {
+  const PlatformBodyCompositionSample({
+    required this.metric,
+    required this.measuredAtUtcEpochMilliseconds,
+    required this.value,
+    required this.sourceName,
+  });
+
+  final PlatformBodyCompositionMetric metric;
+  final int measuredAtUtcEpochMilliseconds;
+  final double value;
+  final String sourceName;
+}
+
 /// Schlafanalyse einer Nacht: früheste Einschlafzeit bis späteste Aufwachzeit.
 class PlatformSleepWindow {
   const PlatformSleepWindow({
@@ -431,10 +450,18 @@ abstract class MobilePlatformApi {
     int toUtcEpochMilliseconds,
   );
 
-  /// Fragt Lesen (Gewicht, Schritte, Schlaf) und Schreiben (Gewicht, Schlaf)
-  /// für den Check-in in einem Systemdialog an.
+  /// Fragt Lesen (Gewicht, Körperfett, Magermasse, Schritte, Schlaf) und
+  /// Schreiben (Gewicht, Schlaf) für den Check-in in einem Systemdialog an.
   @async
   PlatformAuthorizationRequestResult requestCheckInAuthorization();
+
+  /// Körperfett- und Magermasse-Proben im Zeitraum, ohne Berechtigungsdialog.
+  /// Ohne Zugriff liefert HealthKit eine leere Liste.
+  @async
+  List<PlatformBodyCompositionSample> readBodyCompositionSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
 
   /// Tagessumme der Schritte; null ohne Daten.
   @async

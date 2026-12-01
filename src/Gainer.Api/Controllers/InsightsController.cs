@@ -115,7 +115,18 @@ public sealed class InsightsController(IInsightQueries queries, TimeProvider tim
             result.Training.VolumeUnit, result.Training.WorkoutCount,
             TrainingStatistics.RoundForOutput(result.Training.VolumeKgRepetitions),
             Best(result.Training.BestSet), result.Training.BodyweightMissing),
-        result.WorkoutsLast7Days);
+        result.WorkoutsLast7Days,
+        BodyComposition(result.BodyComposition));
+
+    private static BodyCompositionInsightsResponse? BodyComposition(BodyCompositionInsights? value) => value is null
+        ? null
+        : new BodyCompositionInsightsResponse(
+            BodyCompositionValue(value.BodyFatPercent),
+            BodyCompositionValue(value.LeanBodyMassKg),
+            value.Series.Select(item => new BodyCompositionPointResponse(item.Date, item.BodyFatPercent, item.LeanBodyMassKg)).ToList());
+
+    private static BodyCompositionValueResponse? BodyCompositionValue(BodyCompositionValue? value) =>
+        value is null ? null : new BodyCompositionValueResponse(value.Date, value.Latest, value.ChangeInPeriod);
 
     private static WeightInsightsResponse Weight(WeightInsights value) => new(
             value.AverageAlgorithmVersion, value.TrendAlgorithmVersion, value.Unit,

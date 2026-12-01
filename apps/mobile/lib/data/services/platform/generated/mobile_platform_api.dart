@@ -117,6 +117,9 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Messgröße der Körperzusammensetzung in Apple Health.
+enum PlatformBodyCompositionMetric { bodyFatPercentage, leanBodyMass }
+
 class PlatformHealthCheck {
   PlatformHealthCheck({required this.available});
 
@@ -274,6 +277,71 @@ class PlatformBodyMassSample {
   @override
   String toString() {
     return 'PlatformBodyMassSample(uuid: $uuid, measuredAtUtcEpochMilliseconds: $measuredAtUtcEpochMilliseconds, weightKilograms: $weightKilograms, sourceName: $sourceName, syncIdentifier: $syncIdentifier)';
+  }
+}
+
+/// Eine Probe der Körperzusammensetzung, z. B. von einer Körperfettwaage.
+/// [value] ist bei Körperfett in Prozent (0–100), bei Magermasse in kg.
+class PlatformBodyCompositionSample {
+  PlatformBodyCompositionSample({
+    required this.metric,
+    required this.measuredAtUtcEpochMilliseconds,
+    required this.value,
+    required this.sourceName,
+  });
+
+  PlatformBodyCompositionMetric metric;
+
+  int measuredAtUtcEpochMilliseconds;
+
+  double value;
+
+  String sourceName;
+
+  List<Object?> _toList() {
+    return <Object?>[metric, measuredAtUtcEpochMilliseconds, value, sourceName];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformBodyCompositionSample decode(Object result) {
+    result as List<Object?>;
+    return PlatformBodyCompositionSample(
+      metric: result[0]! as PlatformBodyCompositionMetric,
+      measuredAtUtcEpochMilliseconds: result[1]! as int,
+      value: result[2]! as double,
+      sourceName: result[3]! as String,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformBodyCompositionSample ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(metric, other.metric) &&
+        _deepEquals(
+          measuredAtUtcEpochMilliseconds,
+          other.measuredAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(value, other.value) &&
+        _deepEquals(sourceName, other.sourceName);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformBodyCompositionSample(metric: $metric, measuredAtUtcEpochMilliseconds: $measuredAtUtcEpochMilliseconds, value: $value, sourceName: $sourceName)';
   }
 }
 
@@ -1411,56 +1479,62 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformHealthWriteStatus) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is PlatformHealthCheck) {
+    } else if (value is PlatformBodyCompositionMetric) {
       buffer.putUint8(131);
-      writeValue(buffer, value.encode());
-    } else if (value is PlatformCapturedImage) {
+      writeValue(buffer, value.index);
+    } else if (value is PlatformHealthCheck) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyMassSample) {
+    } else if (value is PlatformCapturedImage) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSleepWindow) {
+    } else if (value is PlatformBodyMassSample) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWorkoutExportResult) {
+    } else if (value is PlatformBodyCompositionSample) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityDetail) {
+    } else if (value is PlatformSleepWindow) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformWorkoutExportResult) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(147);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformPasskeyAssertion) {
+      buffer.putUint8(148);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformDictationState) {
+      buffer.putUint8(149);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1479,38 +1553,45 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : PlatformHealthWriteStatus.values[value];
       case 131:
-        return PlatformHealthCheck.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null
+            ? null
+            : PlatformBodyCompositionMetric.values[value];
       case 132:
-        return PlatformCapturedImage.decode(readValue(buffer)!);
+        return PlatformHealthCheck.decode(readValue(buffer)!);
       case 133:
-        return PlatformBodyMassSample.decode(readValue(buffer)!);
+        return PlatformCapturedImage.decode(readValue(buffer)!);
       case 134:
-        return PlatformSleepWindow.decode(readValue(buffer)!);
+        return PlatformBodyMassSample.decode(readValue(buffer)!);
       case 135:
-        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
+        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
       case 136:
-        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
+        return PlatformSleepWindow.decode(readValue(buffer)!);
       case 137:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
       case 138:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 139:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 140:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 141:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 142:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 143:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 144:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 145:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 146:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 147:
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+      case 148:
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+      case 149:
         return PlatformDictationState.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1898,8 +1979,8 @@ class MobilePlatformApi {
         .cast<PlatformBodyMassSample>();
   }
 
-  /// Fragt Lesen (Gewicht, Schritte, Schlaf) und Schreiben (Gewicht, Schlaf)
-  /// für den Check-in in einem Systemdialog an.
+  /// Fragt Lesen (Gewicht, Körperfett, Magermasse, Schritte, Schlaf) und
+  /// Schreiben (Gewicht, Schlaf) für den Check-in in einem Systemdialog an.
   Future<PlatformAuthorizationRequestResult>
   requestCheckInAuthorization() async {
     final pigeonVar_channelName =
@@ -1917,6 +1998,32 @@ class MobilePlatformApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
+  }
+
+  /// Körperfett- und Magermasse-Proben im Zeitraum, ohne Berechtigungsdialog.
+  /// Ohne Zugriff liefert HealthKit eine leere Liste.
+  Future<List<PlatformBodyCompositionSample>> readBodyCompositionSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readBodyCompositionSamples$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[fromUtcEpochMilliseconds, toUtcEpochMilliseconds],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>)
+        .cast<PlatformBodyCompositionSample>();
   }
 
   /// Tagessumme der Schritte; null ohne Daten.
