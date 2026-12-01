@@ -58,8 +58,9 @@ class LinkageTests(unittest.TestCase):
         with patch.object(linkage, "api", side_effect=fake):
             result = linkage.check(REPO, 5, publish=True)
         self.assertFalse(result["ok"])
-        self.assertEqual("a", calls[1][2]["head_sha"])
+        self.assertEqual("a", calls[-1][2]["head_sha"])
         self.assertEqual("failure", calls[-1][2]["conclusion"])
+        self.assertEqual("completed", calls[-1][2]["status"])
 
     def test_manual_link_is_created_and_verified_idempotently(self):
         issue = {"node_id": "I_node", "state": "open"}
@@ -93,11 +94,18 @@ class LinkageTests(unittest.TestCase):
 
     def test_head_change_and_api_failure_cannot_publish_green(self):
         for final in [pr("b"), OSError("network failed")]:
-            replies = [pr(), {"id": 88}, page([7]), final, {}]
+            replies = [pr(), page([7]), final, {}]
             with patch.object(linkage, "api", side_effect=replies) as api:
                 with self.assertRaises((ValueError, OSError)):
                     linkage.check(REPO, 5, publish=True)
                 self.assertEqual("failure", api.call_args.args[2]["conclusion"])
+
+    def test_publishing_failure_preserves_original_error(self):
+        with patch.object(linkage, "api", side_effect=[pr(), ValueError("original API failure"), OSError("cannot publish")]), \
+                patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            with self.assertRaisesRegex(ValueError, "original API failure"):
+                linkage.check(REPO, 5, publish=True)
+            self.assertIn("cannot publish", err.getvalue())
 
     def test_wrong_targets_are_rejected_without_writes(self):
         for repo, number in [("--help", 5), (REPO, 0)]:

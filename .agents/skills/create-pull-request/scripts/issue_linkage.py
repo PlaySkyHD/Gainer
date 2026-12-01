@@ -73,18 +73,15 @@ def check(repo, number, publish=False):
     validate_target(repo, number)
     pr = api("GET", f"repos/{repo}/pulls/{number}")
     head = pr["head"]["sha"]
-    check_id = None
-    if publish:
-        check_id = api("POST", f"repos/{repo}/check-runs", {
-            "name": "Issue linkage", "head_sha": head, "status": "in_progress"})["id"]
     try:
         result = evaluate(repo, number, pr)
         if api("GET", f"repos/{repo}/pulls/{number}")["head"]["sha"] != head:
             raise ValueError("PR head changed; run Issue linkage again")
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        finish(repo, check_id, False, "Issue linkage could not be verified; inspect the workflow failure.")
+        report_failure(repo, head, publish)
         raise
-    finish(repo, check_id, result["ok"], result["message"])
+    if publish:
+        finish(repo, head, result["ok"], result["message"])
     return dict(result, head=head)
 
 
@@ -95,15 +92,25 @@ def evaluate(repo, number, pr):
         return {"ok": True, "issues": [], "message": "Verified same-repository Dependabot PR: issue exemption."}
     links = manual_links(repo, number)
     return {"ok": bool(links), "issues": links,
-            "message": "Manual Development issue linkage verified." if links else
+            "message": "Manual Development issue linkage verified: " + ", ".join(n["url"] for n in links) if links else
             "No manually linked issue in this repository. Run issue_linkage.py link --repo OWNER/REPO --pr N --issue N."}
 
 
-def finish(repo, check_id, ok, message):
-    if check_id is not None:
-        api("PATCH", f"repos/{repo}/check-runs/{check_id}", {
-            "status": "completed", "conclusion": "success" if ok else "failure",
-            "output": {"title": "Issue linkage", "summary": message}})
+def report_failure(repo, head, publish):
+    if not publish:
+        return
+    try:
+        finish(repo, head, False, "Issue linkage could not be verified; inspect the workflow failure.")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        print(f"Publishing the failed check also failed: {error}", file=sys.stderr)
+
+
+def finish(repo, head, ok, message):
+    # Create only final check runs: cancellation cannot orphan an in-progress run.
+    api("POST", f"repos/{repo}/check-runs", {
+        "name": "Issue linkage", "head_sha": head,
+        "status": "completed", "conclusion": "success" if ok else "failure",
+        "output": {"title": "Issue linkage", "summary": message}})
 
 
 def main():

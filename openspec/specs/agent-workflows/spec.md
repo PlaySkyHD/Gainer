@@ -217,7 +217,7 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 #### Scenario: Manuelle Verknüpfung
 - **GIVEN** der PR wird zum konkreten beauftragten Issue im selben Repository erstellt
 - **WHEN** der Helfer die Zuordnung herstellt
-- **THEN** verifiziert er das Issue über userLinkedOnly und veröffentlicht einen Nachweis am aktuellen Head.
+- **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
 
 #### Scenario: Unvertrauenswürdiger PR-Code
 - **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
