@@ -60,10 +60,11 @@ public sealed partial class ConnectorFlowTests
         Assert.IsEmpty(errors, string.Join("\n", errors));
         Assert.AreSequenceEqual(ToolsWithAlternativeArguments, needArguments.Order(StringComparer.Ordinal).ToArray());
 
-        CollectionAssert.IsSubsetOf(
-            new[] { "get_training_today", "get_body_goals", "get_overview", "get_nutrition_targets", "get_training_schedule" },
-            checkedTools);
+        CollectionAssert.IsSubsetOf(ToolsWithEmptyFields, checkedTools);
     }
+
+    private static readonly string[] ToolsWithEmptyFields =
+        ["get_training_today", "get_body_goals", "get_overview", "get_nutrition_targets", "get_training_schedule"];
 
     private static readonly string[] ToolsWithAlternativeArguments = ["get_exercise_context"];
 

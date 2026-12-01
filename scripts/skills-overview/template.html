@@ -97,7 +97,9 @@ details[open]>summary .fn::before{content:"▾ "}
 .rel{display:flex;flex-wrap:wrap;gap:6px}
 footer{font-size:12.5px;color:var(--muted);border-top:1px solid var(--border);padding-top:12px}
 /* reader */
-.viewer{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(3px);display:flex;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.viewer:not([open]){display:none}
+.viewer::backdrop{background:transparent}
+.viewer{max-width:none;max-height:none;width:auto;height:auto;margin:0;border:0;color:inherit;position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(3px);display:flex;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .vpanel{background:var(--card);width:100%;max-width:960px;margin:0 auto;display:flex;flex-direction:column;border-left:1px solid var(--border);border-right:1px solid var(--border)}
 @media(min-width:760px){.viewer{padding:24px max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px))}.vpanel{border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.35)}}
 .vbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
@@ -164,7 +166,7 @@ select.vsel{height:32px;border:1px solid var(--border);background:var(--sec);col
   <footer id="foot"></footer>
 </div>
 
-<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vtitle">
+<dialog class="viewer" id="viewer" aria-labelledby="vtitle">
   <div class="vpanel">
     <div class="vbar">
       <div class="vtitle" id="vtitle"></div>
@@ -178,7 +180,7 @@ select.vsel{height:32px;border:1px solid var(--border);background:var(--sec);col
     </div>
     <div class="vscroll" id="vscroll"><article class="md" id="vbody"></article></div>
   </div>
-</div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -187,7 +189,7 @@ select.vsel{height:32px;border:1px solid var(--border);background:var(--sec);col
 const DATA = /*__DATA__*/null;
 const S = DATA.skills, M = DATA.meta;
 const GROUPS = {basis:"Basis, immer zuerst", training:"Training", food:"Ernährung & Supplements", goal:"Ziele", other:"Weitere"};
-const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const esc = t => String(t).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 const nf = n => n.toLocaleString("de-DE");
 const $ = id => document.getElementById(id);
 S.forEach(s => {
@@ -206,9 +208,10 @@ $("meta").innerHTML = `Stand ${esc(M.date)} · Branch <span class="mono">${esc(M
 const total = S.reduce((a,s)=>a+s.total,0);
 const refCount = S.reduce((a,s)=>a+s.refs.length,0);
 const nNew = S.filter(s=>s.change==="neu").length, nMod = S.filter(s=>s.change==="geändert").length;
+const modText = nMod ? ` (+${nMod} geändert)` : "";
 $("stats").innerHTML = [
   [S.length,"Skills"],
-  [nNew,`neu${nMod?` (+${nMod} geändert)`:""}`],
+  [nNew, "neu" + modText],
   [refCount,"Reference-Dateien"],
   [refCount + S.filter(s=>s.skill).length,"Markdown-Dateien"],
   [nf(total),"Zeilen gesamt"],
@@ -217,21 +220,36 @@ $("stats").innerHTML = [
 const chgBadge = s => s.change==="geändert" ? `<span class="badge mod">geändert</span>` : "";
 const chip = s => `<button class="chip" data-id="${esc(s.id)}"><span>${esc(s.id)}</span>${chgBadge(s)}</button>`;
 const topicGroups = order.filter(g => g!=="basis" && S.some(s=>s.group===g));
-$("hub").innerHTML = (root ? `
+function rootBox(){
+  if (!root) return "";
+  return `
   <button class="root" data-id="${esc(root.id)}"><div class="n">${esc(root.id)} ${chgBadge(root)}</div>
   <div class="s">Einstieg: die Server-Anweisungen verweisen hierher, er verweist auf die Themen-Skills</div></button>
-  <div class="stem"></div><div class="rail"></div>` : "") + `
-  <div class="groups">${topicGroups.map(g=>`<div class="grp"><div class="stem"></div><div class="gbox">
+  <div class="stem"></div><div class="rail"></div>`;
+}
+function groupBox(g){
+  const chips = S.filter(s=>s.group===g).map(chip).join("");
+  return `<div class="grp"><div class="stem"></div><div class="gbox">
     <div class="gt"><i class="dot" style="background:var(--g-${g})"></i>${esc(GROUPS[g])}</div>
-    ${S.filter(s=>s.group===g).map(chip).join("")}</div></div>`).join("")}</div>`;
+    ${chips}</div></div>`;
+}
+$("hub").innerHTML = rootBox() + `
+  <div class="groups">${topicGroups.map(groupBox).join("")}</div>`;
 
 const chart = $("chart"), tip = $("tip");
 const max = Math.max(...S.map(s=>s.total));
-chart.insertAdjacentHTML("beforeend", [...S].sort((a,b)=>b.total-a.total).map(s => `
+function seg(cls, n, label){
+  return n ? `<span class="seg ${cls}" style="width:${n/max*100}%" data-t="${esc(label)}" data-v="${n}"></span>` : "";
+}
+function chartRow(s){
+  const segs = seg("s1", s.skill, "SKILL.md") + seg("s2", s.refLines, `references (${s.refs.length} Dateien)`);
+  return `
   <button class="row" data-id="${esc(s.id)}" aria-label="${esc(s.id)}: ${s.total} Zeilen">
     <span class="nm">${esc(s.id)}</span>
-    <span class="track">${s.skill?`<span class="seg s1" style="width:${s.skill/max*100}%" data-t="SKILL.md" data-v="${s.skill}"></span>`:""}${s.refLines?`<span class="seg s2" style="width:${s.refLines/max*100}%" data-t="references (${s.refs.length} Dateien)" data-v="${s.refLines}"></span>`:""}</span>
-    <span class="tot">${s.total}</span></button>`).join(""));
+    <span class="track">${segs}</span>
+    <span class="tot">${s.total}</span></button>`;
+}
+chart.insertAdjacentHTML("beforeend", [...S].sort((a,b)=>b.total-a.total).map(chartRow).join(""));
 chart.addEventListener("mousemove", e => {
   const seg = e.target.closest(".seg");
   if (!seg) { tip.style.opacity = 0; return; }
@@ -244,32 +262,57 @@ chart.addEventListener("mousemove", e => {
 chart.addEventListener("mouseleave", () => tip.style.opacity = 0);
 
 const refMax = Math.max(1, ...S.flatMap(x=>x.refs.map(r=>r.n)), ...S.map(x=>x.skill));
+function headLevel(t){
+  if (t.startsWith("### ")) return "h3";
+  if (t.startsWith("# ")) return "h1";
+  return "";
+}
 function headList(file){
-  return file.heads.map(h => { const t = typeof h==="string" ? h : h.t; const lvl = t.startsWith("### ")?"h3":t.startsWith("# ")?"h1":"";
-    return `<button class="hd ${lvl}" data-open="${esc(file.key)}" data-h="${esc(t.replace(/^#+\s*/,""))}">${esc(t)}${h.new?'<span class="new">neu</span>':""}</button>`; }).join("");
+  return file.heads.map(h => {
+    const t = typeof h==="string" ? h : h.t;
+    const mark = h.new ? '<span class="new">neu</span>' : "";
+    return `<button class="hd ${headLevel(t)}" data-open="${esc(file.key)}" data-h="${esc(t.replace(/^#+\s*/,""))}">${esc(t)}${mark}</button>`;
+  }).join("");
 }
 function fileRow(file, n, cls, open){
   return `<details${open?" open":""}><summary><span class="fn">${esc(file.label)}</span><span><span class="mini ${cls}" style="width:${n/refMax*100}%"></span></span><span class="ln">${n}</span><button class="open" data-open="${esc(file.key)}">Lesen</button></summary><div class="heads">${headList(file)}</div></details>`;
+}
+function frontmatterHtml(s){
+  if (!s.desc) return `<div class="desc">SKILL.md fehlt noch</div>`;
+  const q = s.quoted ? "&quot;" : "";
+  return `<pre class="desc"><span class="k">---\nname:</span> ${esc(s.id)}\n<span class="k">description:</span> ${q}${esc(s.desc)}${q}\n<span class="k">---</span></pre>
+       <div class="small">${s.desc.length} Zeichen · ${s.desc.split(/\s+/).length} Wörter</div>`;
+}
+function notForHtml(s){
+  if (!s.notFor.length) return "";
+  const chips = s.notFor.map(n => `<button class="chip" data-id="${esc(n)}">→ ${esc(n)}</button>`).join("");
+  return `<div><div class="lab">Abgrenzung: „Not for …“ verweist auf</div><div class="rel">${chips}</div></div>`;
 }
 let current = null;
 function render(id){
   const s = byId[id] || root || S[0];
   current = s;
   document.querySelectorAll("[data-id]").forEach(el => el.classList.toggle("on", el.dataset.id === s.id));
-  const fm = s.desc
-    ? `<pre class="desc"><span class="k">---\nname:</span> ${esc(s.id)}\n<span class="k">description:</span> ${s.quoted?"&quot;":""}${esc(s.desc)}${s.quoted?"&quot;":""}\n<span class="k">---</span></pre>
-       <div class="small">${s.desc.length} Zeichen · ${s.desc.split(/\s+/).length} Wörter</div>`
-    : `<div class="desc">SKILL.md fehlt noch</div>`;
-  const rows = s.files.map((f,i) => fileRow(f, i===0&&s.skill ? s.skill : s.refs[i-(s.skill?1:0)].n, i===0&&s.skill ? "s1" : "s2", i===0&&s.skill)).join("");
-  const status = `<span class="badge${s.change==="geändert"?" mod":""}">${esc(s.change)}</span><span class="badge${s.commit==="nicht committet"?" dirty":""}">${esc(s.commit)}</span>`;
+  const fm = frontmatterHtml(s);
+  const offset = s.skill ? 1 : 0;
+  const rows = s.files.map((f,i) => {
+    const isSkill = i===0 && Boolean(s.skill);
+    const n = isSkill ? s.skill : s.refs[i-offset].n;
+    return fileRow(f, n, isSkill ? "s1" : "s2", isSkill);
+  }).join("");
+  const changeCls = s.change==="geändert" ? " mod" : "";
+  const commitCls = s.commit==="nicht committet" ? " dirty" : "";
+  const status = `<span class="badge${changeCls}">${esc(s.change)}</span><span class="badge${commitCls}">${esc(s.commit)}</span>`;
+  const purpose = s.purpose ? `<div><div class="lab">Wofür</div><div>${esc(s.purpose)}</div></div>` : "";
+  const readBtn = s.files.length ? `<button class="read" data-open="${esc(s.files[0].key)}">Skill im Volltext lesen</button>` : "";
   $("detail").innerHTML = `
     <div class="dh"><i class="dot" style="background:var(--g-${esc(s.group)})"></i><span class="n">${esc(s.id)}</span>${status}<span class="r">${esc(GROUPS[s.group]||"")} · ${nf(s.total)} Zeilen</span></div>
-    ${s.purpose?`<div><div class="lab">Wofür</div><div>${esc(s.purpose)}</div></div>`:""}
-    ${s.files.length?`<button class="read" data-open="${esc(s.files[0].key)}">Skill im Volltext lesen</button>`:""}
+    ${purpose}
+    ${readBtn}
     <div><div class="lab">Frontmatter (so sieht der Assistent den Skill in der Liste)</div>${fm}</div>
     <div><div class="lab"><span>Struktur und Zeilen</span><button type="button" class="link" id="all">alle aufklappen</button></div>
       <div class="tree"><div style="color:var(--muted);padding:0 5px 3px">Skills/${esc(s.id)}/</div>${rows}</div></div>
-    ${s.notFor.length?`<div><div class="lab">Abgrenzung: „Not for …“ verweist auf</div><div class="rel">${s.notFor.map(n=>`<button class="chip" data-id="${esc(n)}">→ ${esc(n)}</button>`).join("")}</div></div>`:""}`;
+    ${notForHtml(s)}`;
   $("all").onclick = e => {
     const ds = [...document.querySelectorAll("#detail details")]; const open = ds.some(d=>!d.open);
     ds.forEach(d=>d.open=open); e.target.textContent = open ? "alle zuklappen" : "alle aufklappen";
@@ -282,7 +325,12 @@ S.forEach(s => s.files.forEach((f,i) => fileIndex[f.key] = {skill:s, i}));
 let content = null, loading = null, view = null, mode = "render", lastFocus = null;
 const canRender = () => typeof window.marked?.parse === "function" && typeof window.DOMPurify?.sanitize === "function";
 function load(){
-  if (!loading) loading = fetch("skills-content.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j => content = j);
+  if (!loading) {
+    loading = fetch("skills-content.json").then(r => {
+      if (!r.ok) { throw new Error("HTTP " + r.status); }
+      return r.json();
+    }).then(j => { content = j; });
+  }
   return loading;
 }
 function setHash(h){ try { history.replaceState(null, "", "#" + h); } catch (_) {} }
@@ -293,7 +341,7 @@ function openFile(key, heading){
   if (current !== s) render(s.id);
   view = {skill:s, i:hit.i, heading};
   const v = $("viewer");
-  if (v.hidden) { lastFocus = document.activeElement; v.hidden = false; document.documentElement.style.overflow = "hidden"; }
+  if (!v.open) { lastFocus = document.activeElement; v.showModal(); document.documentElement.style.overflow = "hidden"; }
   $("vtitle").innerHTML = `<i class="dot" style="background:var(--g-${esc(s.group)})"></i><span id="vname">${esc(s.id)}</span>`;
   $("vsel").innerHTML = s.files.map((f,i)=>`<option value="${i}"${i===hit.i?" selected":""}>${esc(f.label)}</option>`).join("");
   $("vprev").disabled = hit.i === 0; $("vnext").disabled = hit.i === s.files.length - 1;
@@ -302,7 +350,11 @@ function openFile(key, heading){
   $("vclose").focus({preventScroll:true});
 }
 function closeViewer(){
-  $("viewer").hidden = true; document.documentElement.style.overflow = "";
+  const v = $("viewer");
+  if (v.open) v.close(); else viewerClosed();
+}
+function viewerClosed(){
+  document.documentElement.style.overflow = "";
   if (view) setHash(view.skill.id);
   view = null;
   if (lastFocus && document.contains(lastFocus)) lastFocus.focus({preventScroll:true});
@@ -341,7 +393,8 @@ $("vsel").onchange = e => openFile(view.skill.files[+e.target.value].key);
 $("vrender").onclick = () => { mode = "render"; paint(); };
 $("vraw").onclick = () => { mode = "raw"; paint(); };
 $("viewer").addEventListener("click", e => { if (e.target.id === "viewer") closeViewer(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && view) closeViewer(); });
+// Escape closes the dialog natively; "close" fires for every way of closing it.
+$("viewer").addEventListener("close", viewerClosed);
 $("vbody").addEventListener("click", e => {
   const a = e.target.closest("a[href]");
   if (!a || !view) return;
@@ -354,7 +407,11 @@ $("vbody").addEventListener("click", e => {
 
 document.addEventListener("click", e => {
   const op = e.target.closest("[data-open]");
-  if (op) { e.preventDefault(); if (op.dataset.open) openFile(op.dataset.open, op.dataset.h); return; }
+  if (op) {
+    e.preventDefault();
+    if (op.dataset.open) { openFile(op.dataset.open, op.dataset.h); }
+    return;
+  }
   const el = e.target.closest("[data-id]");
   if (!el) return;
   render(el.dataset.id);

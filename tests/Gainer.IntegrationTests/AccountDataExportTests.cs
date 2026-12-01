@@ -18,6 +18,7 @@ public sealed class AccountDataExportTests
 {
     public TestContext TestContext { get; set; } = null!;
 
+    private static readonly string[] ExpectedUserMemoryCategories = ["equipment", "exercisePreference"];
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
     [TestMethod]
@@ -105,7 +106,7 @@ public sealed class AccountDataExportTests
         AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
         Assert.AreEqual(1, response.SchemaVersion);
         Assert.AreSequenceEqual(
-            new[] { "equipment", "exercisePreference" }, response.UserMemories!.Select(item => item.Category).ToArray());
+            ExpectedUserMemoryCategories, response.UserMemories!.Select(item => item.Category).ToArray());
         string json = JsonSerializer.Serialize(response, WebJson);
         Assert.Contains("\"userMemories\":[", json);
         Assert.Contains("Mag keine Kniebeugen", json);

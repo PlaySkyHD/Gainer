@@ -18,7 +18,7 @@ public sealed class UserMemoryTests
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
         var time = new ManualTimeProvider();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
-        IUserMemory memory = new UserMemoryStore(context, new TestUserContext(user), time);
+        var memory = new UserMemoryStore(context, new TestUserContext(user), time);
         CancellationToken token = TestContext.CancellationToken;
 
         UserMemorySaveResult created = await memory.SaveAsync(
@@ -81,7 +81,7 @@ public sealed class UserMemoryTests
         }
 
         await using AppDbContext own = PostgreSqlTestFixture.CreateContext(connectionString, owner);
-        IUserMemory memory = new UserMemoryStore(own, new TestUserContext(owner), TimeProvider.System);
+        var memory = new UserMemoryStore(own, new TestUserContext(owner), TimeProvider.System);
         await memory.SaveAsync(UserMemoryCategory.Health, "Fremde Schulter", cancellationToken: token);
 
         IReadOnlyList<UserMemoryItem> listed = await memory.ListAsync(cancellationToken: token);
@@ -96,9 +96,9 @@ public sealed class UserMemoryTests
 
         await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString, other);
         Assert.AreEqual("Fremde Schulter", (await check.UserMemoryEntries.SingleAsync(token)).Text);
-        Assert.ThrowsExactly<UserIsolationViolationException>(() =>
+        await Assert.ThrowsExactlyAsync<UserIsolationViolationException>(() =>
             new UserMemoryStore(own, new TestUserContext(null), TimeProvider.System)
-                .ListAsync(cancellationToken: token).GetAwaiter().GetResult());
+                .ListAsync(cancellationToken: token));
     }
 
     [TestMethod]
@@ -107,13 +107,13 @@ public sealed class UserMemoryTests
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
         var time = new ManualTimeProvider();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
-        IUserMemory memory = new UserMemoryStore(context, new TestUserContext(user), time);
+        var memory = new UserMemoryStore(context, new TestUserContext(user), time);
         CancellationToken token = TestContext.CancellationToken;
         UserMemorySaveResult days = await memory.SaveAsync(UserMemoryCategory.Availability, "3 Tage à 60 Minuten", cancellationToken: token);
         await memory.SaveAsync(UserMemoryCategory.Nutrition, "Vegetarisch", cancellationToken: token);
 
         time.Advance(UserMemoryRules.ReviewAfter - TimeSpan.FromMinutes(1));
-        Assert.IsFalse((await memory.ListAsync(cancellationToken: token)).Any(item => item.ReviewDue));
+        Assert.DoesNotContain(item => item.ReviewDue, await memory.ListAsync(cancellationToken: token));
 
         time.Advance(TimeSpan.FromMinutes(1));
         IReadOnlyList<UserMemoryItem> due = await memory.ListAsync(cancellationToken: token);
@@ -162,7 +162,7 @@ public sealed class UserMemoryTests
         }
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
-        IUserMemory memory = new UserMemoryStore(context, new TestUserContext(user), TimeProvider.System);
+        var memory = new UserMemoryStore(context, new TestUserContext(user), TimeProvider.System);
         UserMemoryException full = await Assert.ThrowsAsync<UserMemoryException>(() =>
             memory.SaveAsync(UserMemoryCategory.Other, "Noch ein Fakt", cancellationToken: token));
         Assert.AreEqual(UserMemoryException.LimitReached, full.Code);

@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """Builds a browsable overview of the MCP skills in src/Gainer.Api/Mcp/Skills.
 
-Writes two files into the output folder:
+Writes two files into <temp dir>/gainer-skills-overview (printed at the end):
   index.html           the overview page (skill map, line counts, frontmatter, structure)
   skills-content.json  the full Markdown of every skill file, loaded by the page's viewer
 
 Publish both together, e.g. as a Claude Artifact with skills-content.json as a supporting
 file, or look at them locally (fetch() does not work from file://):
-  python3 scripts/skills-overview/build.py /tmp/skills-overview
-  python3 -m http.server 8000 --bind 0.0.0.0 -d /tmp/skills-overview
+  python3 -I scripts/skills-overview/build.py --base origin/main
+  python3 -m http.server 8000 --bind 0.0.0.0 -d /tmp/gainer-skills-overview
 
-"new" and "changed" compare against --base (default: main).
+"new" and "changed" compare against --base (default: main), a branch, tag or commit name.
 """
 import argparse
 import json
 import re
 import subprocess
+import tempfile
 from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+OUT = Path(tempfile.gettempdir()) / "gainer-skills-overview"
+# A ref name for git: letters, digits and . _ / - only, not starting with "-" (so it cannot be read as an option).
+REF = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}")
 
 GROUP = {
     "fitness-data-principles": "basis",
@@ -52,6 +56,12 @@ def run_git(repo, *args, check=False):
     return result.stdout if result.returncode == 0 else None
 
 
+def checked_ref(value):
+    if not REF.fullmatch(value) or ".." in value:
+        raise argparse.ArgumentTypeError(f"not a plain branch, tag or commit name: {value!r}")
+    return value
+
+
 def headings(text):
     out, fence = [], False
     for line in text.splitlines():
@@ -74,67 +84,84 @@ def description(text):
     return None, False
 
 
+def references(folder, content):
+    refs = []
+    ref_dir = folder / "references"
+    if not ref_dir.exists():
+        return refs
+    for ref in sorted(ref_dir.glob("*.md")):
+        ref_text = ref.read_text(encoding="utf-8")
+        content[f"{folder.name}/references/{ref.name}"] = ref_text
+        refs.append({"f": ref.name, "n": len(ref_text.splitlines()), "h": headings(ref_text)})
+    refs.sort(key=lambda r: -r["n"])
+    return refs
+
+
+def change_state(repo, rel_dir, base, base_skill):
+    """Returns (change, commit): new, changed or unchanged against base, and where the latest state lives."""
+    porcelain = (run_git(repo, "status", "--porcelain", "--", rel_dir) or "").strip()
+    differs = bool((run_git(repo, "diff", "--name-only", "--end-of-options", base, "--", rel_dir) or "").strip())
+    if base_skill is None:
+        change = "neu"
+    elif differs or porcelain:
+        change = "geändert"
+    else:
+        change = "unverändert"
+    if porcelain:
+        return change, "nicht committet"
+    last = (run_git(repo, "log", "-1", "--format=%h", "--end-of-options", f"{base}..HEAD", "--", rel_dir) or "").strip()
+    if last:
+        return change, f"committet in {last}"
+    return change, f"auf {base}"
+
+
+def not_for(desc, skills_dir, name):
+    if not desc or "Not for" not in desc:
+        return []
+    tail = desc[desc.index("Not for"):]
+    return [p.name for p in skills_dir.iterdir() if p.is_dir() and p.name != name and p.name in tail]
+
+
+def skill_entry(repo, skills_dir, folder, base, content):
+    rel_dir = folder.relative_to(repo).as_posix()
+    skill_md = folder / "SKILL.md"
+    text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
+    if text:
+        content[f"{folder.name}/SKILL.md"] = text
+    desc, quoted = description(text)
+    base_skill = run_git(repo, "show", "--end-of-options", f"{base}:{rel_dir}/SKILL.md")
+    base_heads = set(headings(base_skill)) if base_skill else set()
+    heads = [{"t": h, "new": bool(base_skill) and h not in base_heads} for h in headings(text)]
+    change, commit = change_state(repo, rel_dir, base, base_skill)
+    return {
+        "id": folder.name,
+        "group": GROUP.get(folder.name, "other"),
+        "purpose": PURPOSE.get(folder.name, ""),
+        "desc": desc,
+        "quoted": quoted,
+        "skill": len(text.splitlines()),
+        "heads": heads,
+        "refs": references(folder, content),
+        "change": change,
+        "commit": commit,
+        "notFor": not_for(desc, skills_dir, folder.name),
+    }
+
+
 def collect(repo, skills_dir, base):
-    skills, content = [], {}
-    for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()):
-        rel_dir = folder.relative_to(repo).as_posix()
-        skill_md = folder / "SKILL.md"
-        text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
-        if text:
-            content[f"{folder.name}/SKILL.md"] = text
-        desc, quoted = description(text) if text else (None, False)
-        base_skill = run_git(repo, "show", f"{base}:{rel_dir}/SKILL.md")
-        base_heads = set(headings(base_skill)) if base_skill else set()
-        heads = [{"t": h, "new": bool(base_skill) and h not in base_heads} for h in headings(text)]
-
-        refs = []
-        ref_dir = folder / "references"
-        for ref in sorted(ref_dir.glob("*.md")) if ref_dir.exists() else []:
-            ref_text = ref.read_text(encoding="utf-8")
-            content[f"{folder.name}/references/{ref.name}"] = ref_text
-            refs.append({"f": ref.name, "n": len(ref_text.splitlines()), "h": headings(ref_text)})
-        refs.sort(key=lambda r: -r["n"])
-
-        porcelain = (run_git(repo, "status", "--porcelain", "--", rel_dir) or "").strip()
-        differs = bool((run_git(repo, "diff", "--name-only", base, "--", rel_dir) or "").strip())
-        if base_skill is None:
-            change = "neu"
-        elif differs or porcelain:
-            change = "geändert"
-        else:
-            change = "unverändert"
-        last = (run_git(repo, "log", "-1", "--format=%h", f"{base}..HEAD", "--", rel_dir) or "").strip()
-        commit = "nicht committet" if porcelain else (f"committet in {last}" if last else f"auf {base}")
-
-        not_for = []
-        if desc and "Not for" in desc:
-            tail = desc[desc.index("Not for"):]
-            not_for = [p.name for p in skills_dir.iterdir() if p.is_dir() and p.name != folder.name and p.name in tail]
-
-        skills.append({
-            "id": folder.name,
-            "group": GROUP.get(folder.name, "other"),
-            "purpose": PURPOSE.get(folder.name, ""),
-            "desc": desc,
-            "quoted": quoted,
-            "skill": len(text.splitlines()),
-            "heads": heads,
-            "refs": refs,
-            "change": change,
-            "commit": commit,
-            "notFor": not_for,
-        })
+    content = {}
+    skills = [skill_entry(repo, skills_dir, folder, base, content)
+              for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir())]
     return skills, content
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("out", type=Path, help="output folder for index.html and skills-content.json")
-    parser.add_argument("--base", default="main", help="branch to compare against (default: main)")
-    parser.add_argument("--repo", type=Path, default=HERE, help="any path inside the repository (default: this script's folder)")
+    parser.add_argument("--base", default="main", type=checked_ref,
+                        help="branch, tag or commit to compare against (default: main)")
     args = parser.parse_args()
 
-    repo = Path(run_git(args.repo, "rev-parse", "--show-toplevel", check=True).strip())
+    repo = Path(run_git(HERE, "rev-parse", "--show-toplevel", check=True).strip())
     skills, content = collect(repo, repo / "src/Gainer.Api/Mcp/Skills", args.base)
     meta = {
         "date": date.today().strftime("%d.%m.%Y"),
@@ -144,13 +171,13 @@ def main():
         "dirty": any(s["commit"] == "nicht committet" for s in skills),
     }
 
-    args.out.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     payload = json.dumps({"skills": skills, "meta": meta}, ensure_ascii=False).replace("</", "<\\/")
     page = (HERE / "template.html").read_text(encoding="utf-8").replace("/*__DATA__*/null", payload)
-    (args.out / "index.html").write_text(page, encoding="utf-8")
-    (args.out / "skills-content.json").write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
+    (OUT / "index.html").write_text(page, encoding="utf-8")
+    (OUT / "skills-content.json").write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
     lines = sum(s["skill"] + sum(r["n"] for r in s["refs"]) for s in skills)
-    print(f"{len(skills)} skills, {len(content)} files, {lines} lines -> {args.out}")
+    print(f"{len(skills)} skills, {len(content)} files, {lines} lines -> {OUT}")
 
 
 if __name__ == "__main__":
