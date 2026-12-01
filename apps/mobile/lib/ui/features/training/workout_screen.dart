@@ -180,15 +180,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Future<void> _finishOnce() async {
     var applyPreviousValues = false;
-    final missing = _viewModel.missingValueCount;
-    if (missing > 0) {
+    final missing = _viewModel.missingValues;
+    if (missing.count > 0) {
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
         title: 'Gewicht oder Wiederholungen fehlen',
-        message:
-            '$missing ${missing == 1 ? 'Satz hat' : 'Sätze haben'} noch keine vollständigen Werte. '
-            'Vorwerte aus einem früheren Training füllen nur leere Felder; eigene Werte bleiben. '
-            'Ohne Vorwert bleibt ein Feld leer.',
+        message: _missingValuesMessage(missing),
         actions: const [
           GainerDialogAction(
             label: 'Ja, Vorwerte verwenden',
@@ -710,6 +707,31 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       onEditingChanged: _onEditingChanged,
     );
   }
+}
+
+/// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
+const _missingExerciseLines = 4;
+
+/// Nachricht des Fehlwerte-Dialogs: Zahl der Sätze, je Übung die offenen
+/// Sätze und was „Vorwerte verwenden“ bewirkt. Wer eine ganze Übung
+/// übersprungen hat, sieht so, dass Vorwerte sie erfinden würden.
+String _missingValuesMessage(MissingValueSummary missing) {
+  final count = missing.count;
+  final blocks = missing.blocks;
+  final shown = blocks.take(_missingExerciseLines);
+  final hidden = blocks.length - shown.length;
+  return [
+    '$count ${count == 1 ? 'Satz hat' : 'Sätze haben'} '
+        'noch keine vollständigen Werte:',
+    for (final block in shown)
+      if (block.allMissing && block.setCount >= 2)
+        '${block.exerciseName}: alle ${block.setCount} Sätze'
+      else
+        '${block.exerciseName}: Satz ${block.setLabels.join(', ')}',
+    if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
+    'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
+        'Ohne Vorwert bleibt ein Feld leer.',
+  ].join('\n');
 }
 
 /// Kopfzeile: Titel und Untertitel liegen zwischen den Seitenaktionen und

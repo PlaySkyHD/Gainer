@@ -621,9 +621,36 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Anzahl der Sätze mit fehlenden Pflichtwerten. Die Ansicht fragt nur bei
   /// Werten größer null nach, bevor sie beendet.
-  int get missingValueCount {
+  int get missingValueCount => missingValues.count;
+
+  /// Sätze mit fehlenden Pflichtwerten, je Übung in Trainingsreihenfolge.
+  /// Anzahl und Übungen stammen aus demselben Stand, damit der Fehlwerte-Dialog
+  /// sich nicht widerspricht.
+  MissingValueSummary get missingValues {
     final current = _workout;
-    return current == null ? 0 : missingValueSets(current).length;
+    if (current == null) return const MissingValueSummary(count: 0, blocks: []);
+    final missing = missingValueSets(current);
+    final byBlock = <int, List<int>>{};
+    for (final entry in missing) {
+      byBlock.putIfAbsent(entry.blockIndex, () => []).add(entry.setIndex);
+    }
+    return MissingValueSummary(
+      count: missing.length,
+      blocks: [
+        for (final MapEntry(key: blockIndex, value: setIndexes)
+            in byBlock.entries)
+          _missingBlock(current.exercises[blockIndex], setIndexes),
+      ],
+    );
+  }
+
+  MissingValueBlock _missingBlock(WorkoutBlock block, List<int> setIndexes) {
+    final labels = setLabels(block.sets);
+    return MissingValueBlock(
+      exerciseName: block.exerciseNameSnapshot,
+      setLabels: [for (final index in setIndexes) labels[index]],
+      setCount: block.sets.length,
+    );
   }
 
   /// Beendet das Training. Mit [applyPreviousValues] füllen Vorwerte die leeren
@@ -721,4 +748,29 @@ class WorkoutViewModel extends ChangeNotifier {
     _preferences.weightUnit.removeListener(_onWeightUnit);
     super.dispose();
   }
+}
+
+/// Fehlende Werte beim Beenden: Zahl der Sätze und die betroffenen Übungen.
+class MissingValueSummary {
+  const MissingValueSummary({required this.count, required this.blocks});
+
+  final int count;
+  final List<MissingValueBlock> blocks;
+}
+
+/// Eine Übung mit unvollständigen Sätzen und deren Satzlabels („W“, „1“, „D“).
+class MissingValueBlock {
+  const MissingValueBlock({
+    required this.exerciseName,
+    required this.setLabels,
+    required this.setCount,
+  });
+
+  final String exerciseName;
+  final List<String> setLabels;
+
+  /// Alle Sätze der Übung, auch vollständige.
+  final int setCount;
+
+  bool get allMissing => setLabels.length == setCount;
 }
