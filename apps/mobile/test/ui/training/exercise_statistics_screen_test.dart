@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
 
+import '../../support/legacy_preferences.dart';
 import 'training_statistics_test_support.dart';
 import 'training_test_support.dart';
 
@@ -213,8 +214,11 @@ void main() {
     _phoneSize(tester);
     await tester.runAsync(() async {
       await seedSquatScenario(harness);
-      await TrainingPreferences(store: harness.repository.store)
-          .update((current) => current.copyWith(weightUnit: WeightUnit.lbs));
+      final preferences = TrainingPreferences(store: harness.repository.store);
+      await seedTrainingPreferences(
+        preferences,
+        (await preferences.read()).copyWith(weightUnit: WeightUnit.lbs),
+      );
     });
 
     await pumpScreen(
@@ -245,8 +249,11 @@ void main() {
           ),
         ],
       );
-      await harness.repository.preferences.update(
-        (current) => current.copyWith(weightUnit: WeightUnit.lbs),
+      await seedTrainingPreferences(
+        harness.repository.preferences,
+        (await harness.repository.preferences.read()).copyWith(
+          weightUnit: WeightUnit.lbs,
+        ),
       );
     });
 
@@ -277,8 +284,11 @@ void main() {
           ),
         ],
       );
-      await harness.repository.preferences.update(
-        (current) => current.copyWith(weightUnit: WeightUnit.lbs),
+      await seedTrainingPreferences(
+        harness.repository.preferences,
+        (await harness.repository.preferences.read()).copyWith(
+          weightUnit: WeightUnit.lbs,
+        ),
       );
     });
 

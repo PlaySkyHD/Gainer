@@ -88,6 +88,12 @@ class ProfileRepository {
         .distinct();
   }
 
+  /// Das gespeicherte Profil samt der Angabe, ob der Server einen Stand davon
+  /// bestätigt hat (`serverKnown`). Ein nur lokal angelegtes Profil ist noch
+  /// kein bestätigter Serverzustand (#424).
+  Future<StoredProfile> readStoredProfile() async =>
+      _storedOf(await store.readAggregate(userProfileAggregateType, profileId));
+
   /// Speichert die Felder [fields] aus [profile], auch leere Werte (Leeren);
   /// alle übrigen Felder bleiben, wie sie sind. Die Felder gelten danach als
   /// ausdrücklich gesetzt, eine spätere Übernahme füllt sie nie. Geprüft
@@ -119,22 +125,24 @@ class ProfileRepository {
   /// füllt nur Felder, die leer sind und nie ausdrücklich gesetzt oder geleert
   /// wurden, und ersetzt nie einen Wert. Gesendet werden nur die Werte, die
   /// hier noch füllbar sind; ohne solche geschieht nichts. Ein ungültiger
-  /// füllbarer Wert wirft [UserProfileValidationException].
-  Future<UserProfile> fillMissing(UserProfile values) => _serialized(
-    () => _change((current) {
-      final fillable = current.fillableFrom(values);
-      if (fillable.isEmpty) return null;
-      final filled = const UserProfile().withFieldsFrom(values, fillable);
-      filled.requireValid(clock());
-      return (
-        profile: current.withFieldsFrom(values, fillable).marking(fillable),
-        body: {
-          userProfileValuesKey: filled.valuesJson(),
-          userProfileFillMissingOnlyKey: true,
-        },
+  /// füllbarer Wert wirft [UserProfileValidationException]. [mutationId]
+  /// legt die ID des Outbox-Eintrags fest, damit die Übernahme ihn findet.
+  Future<UserProfile> fillMissing(UserProfile values, {String? mutationId}) =>
+      _serialized(
+        () => _change(mutationId: mutationId, (current) {
+          final fillable = current.fillableFrom(values);
+          if (fillable.isEmpty) return null;
+          final filled = const UserProfile().withFieldsFrom(values, fillable);
+          filled.requireValid(clock());
+          return (
+            profile: current.withFieldsFrom(values, fillable).marking(fillable),
+            body: {
+              userProfileValuesKey: filled.valuesJson(),
+              userProfileFillMissingOnlyKey: true,
+            },
+          );
+        }),
       );
-    }),
-  );
 
   /// [plan] bildet den gelesenen Stand auf den neuen Stand und den Body ab;
   /// `null` heißt: nichts zu speichern.
@@ -142,8 +150,9 @@ class ProfileRepository {
     ({UserProfile profile, Map<String, Object?> body})? Function(
       UserProfile current,
     )
-    plan,
-  ) async {
+    plan, {
+    String? mutationId,
+  }) async {
     for (var attempt = 1; ; attempt++) {
       final existing = await store.readAggregate(
         userProfileAggregateType,
@@ -154,7 +163,12 @@ class ProfileRepository {
       if (change == null) return current;
       await beforeCommitForTesting?.call();
       try {
-        await _commit(existing, change.profile, change.body);
+        await _commit(
+          existing,
+          change.profile,
+          change.body,
+          mutationId ?? ids(),
+        );
         return change.profile;
       } on LocalResourceChangedException {
         // Ein Pull oder eine Bestätigung kam dazwischen: neu lesen.
@@ -177,6 +191,7 @@ class ProfileRepository {
     LocalAggregateEnvelope<Object?>? existing,
     UserProfile profile,
     Map<String, Object?> body,
+    String mutationId,
   ) {
     final id = profileId;
     final now = clock().toUtc().toIso8601String();
@@ -189,7 +204,7 @@ class ProfileRepository {
     };
     return store.commitMutation(
       MutationDraft(
-        mutationId: ids(),
+        mutationId: mutationId,
         aggregateType: userProfileAggregateType,
         aggregateId: id,
         operation: existing == null
@@ -233,7 +248,16 @@ class ProfileRepository {
         ? UserProfile.fromJson(Map<String, dynamic>.from(working))
         : null;
   }
+
+  static StoredProfile _storedOf(LocalAggregateEnvelope<Object?>? envelope) => (
+    profile: _profileOf(envelope),
+    serverKnown: envelope?.serverVersion != null,
+  );
 }
+
+/// Das lokal gespeicherte Profil (`null`, solange keins da ist) und ob der
+/// Server einen Stand davon bestätigt hat.
+typedef StoredProfile = ({UserProfile? profile, bool serverKnown});
 
 /// Namensbasierte UUID v8 (RFC 9562) aus dem Konto: die ersten 16 Byte des
 /// SHA-256 über Namensraum und klein geschriebene Konto-ID, mit Version 8 und

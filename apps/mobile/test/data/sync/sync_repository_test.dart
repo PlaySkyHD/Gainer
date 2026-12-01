@@ -480,6 +480,7 @@ void main() {
     expect(result.state, SyncRunState.inactiveClient);
     expect(result.pushed, 0);
     expect(result.pulledBatches, 1);
+    expect(result.pullCompleted, isTrue);
     expect(
       (await store.readOutbox()).single.status,
       LocalMutationStatus.pending,
@@ -1798,6 +1799,8 @@ void main() {
 
     expect(report.state, SyncRunState.inactiveClient);
     expect(report.pulledBatches, 0);
+    // Der Pull scheiterte: Der Serverstand gilt nicht als bestätigt (#424).
+    expect(report.pullCompleted, isFalse);
     api.close();
     await database.close();
   });

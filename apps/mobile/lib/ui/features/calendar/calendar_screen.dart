@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
+import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -16,6 +17,7 @@ import '../../core/view_models/mobile_shell_view_model.dart';
 import '../cardio/cardio_detail_screen.dart';
 import '../cardio/cardio_feature.dart';
 import '../nutrition/nutrition_day_kind.dart';
+import '../profile/personal_data_hint_card.dart';
 import '../progress/progress_view_model.dart';
 import '../training/active_workout_controller.dart';
 import '../training/plan_start.dart';
@@ -46,6 +48,8 @@ class CalendarScreen extends StatefulWidget {
     this.isVisible,
     this.takeRequestedDay,
     this.refresh,
+    this.personalData,
+    this.onOpenPersonalData,
     super.key,
   });
 
@@ -86,6 +90,11 @@ class CalendarScreen extends StatefulWidget {
   /// Meldet geänderte Daten, etwa nach einem Sync; der Kalender lädt dann
   /// neu, wenn er sichtbar ist.
   final Listenable? refresh;
+
+  /// Ganz oben steht ein Hinweis, solange Pflichtangaben fehlen; Antippen
+  /// ruft [onOpenPersonalData].
+  final PersonalData? personalData;
+  final VoidCallback? onOpenPersonalData;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -378,6 +387,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final projection = model.projection;
     final day = model.selectedDay;
     return [
+      if ((widget.personalData, widget.onOpenPersonalData) case (
+        final personalData?,
+        final open?,
+      ))
+        PersonalDataHintCard(personalData: personalData, onOpen: open),
       if (model.errorMessage case final message?) ...[
         Text(
           message,

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/health/health_steps_sync.dart';
+import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/strava/strava_service.dart';
 import '../../../data/repositories/sync/data_export_service.dart';
 import '../../../data/repositories/sync/sync_status.dart';
@@ -18,6 +19,8 @@ import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
 import '../../features/licenses/licenses_screen.dart';
 import '../../features/nutrition/nutrition_screen.dart';
+import '../../features/profile/personal_data_prompt.dart';
+import '../../features/profile/personal_data_screen.dart';
 import '../../features/strava/strava_screen.dart';
 import '../../features/sync/data_export_screen.dart';
 import '../../features/sync/sync_screen.dart';
@@ -67,82 +70,110 @@ class MobileShell extends StatelessWidget {
   final MobileAuthController controller;
   final AccountScope account;
 
+  /// Die Seite öffnet sich nur von selbst auf der Übersicht, ohne laufendes
+  /// Training oder Cardio und solange dieses Konto aktiv ist.
+  bool _canPromptPersonalData() =>
+      account.isSessionActive() &&
+      controller.shell.selectedArea == MobileArea.calendar &&
+      account.activeWorkout.active == null &&
+      !account.cardioSession.isRunning;
+
   @override
   Widget build(BuildContext context) {
     return _ActiveWorkoutOpener(
       model: controller.shell,
       account: account,
-      child: ChangeNotifierProvider<MobileShellViewModel>.value(
-        value: controller.shell,
-        child: Consumer<MobileShellViewModel>(
-          builder: (context, model, _) => MobileTabScaffold(
-            model: model,
-            compactTrainingBar: CompactTrainingBar(
-              activeWorkout: account.activeWorkout,
-              repository: account.training,
-            ),
-            contentWrapper: (context, content) => SyncStatusBanner(
-              status: account.syncStatus,
-              synchronize: account.synchronize,
-              onOpenConflicts: () => openSyncScreen(context, account),
-              child: content,
-            ),
-            tabBuilder: (context, area) => CupertinoTabView(
-              builder: (context) => switch (area) {
-                MobileArea.training => TrainingHomeScreen(
-                  repository: account.training,
-                  activeWorkout: account.activeWorkout,
-                  cardio: _cardioOf(account),
-                  onOpenCalendarDay: model.openCalendarDay,
-                ),
-                MobileArea.nutrition => NutritionScreen(
-                  viewModel: account.nutritionViewModel,
-                  training: account.training,
-                  visibility: model,
-                  isVisible: () => model.selectedIndex == area.index,
-                  refresh: account.syncStatus,
-                ),
-                MobileArea.body => BodyScreen(
-                  viewModel: account.bodyViewModel,
-                  cardio: _cardioOf(account),
-                ),
-                MobileArea.calendar => CalendarScreen(
-                  training: account.training,
-                  activeWorkout: account.activeWorkout,
-                  cardioSessions: account.cardio,
-                  cardio: _cardioOf(account),
-                  nutrition: account.nutritionViewModel.repository,
-                  overview: account.progressViewModel,
-                  onOpenArea: (area) => model.selectTab(area.index),
-                  onOpenNutritionDay: (localDate) {
-                    account.nutritionViewModel.selectDate(localDate);
-                    model.selectTab(MobileArea.nutrition.index);
-                  },
-                  steps: switch (account.bodyViewModel.health) {
-                    final health? => HealthStepsSync(
-                      health: health,
-                      body: account.bodyViewModel.repository,
-                    ),
-                    null => null,
-                  },
-                  onOpenCheckInDay: (localDate) {
-                    account.bodyViewModel.requestCheckIn(localDate);
-                    model.selectTab(MobileArea.body.index);
-                  },
-                  visibility: model,
-                  isVisible: () => model.selectedIndex == area.index,
-                  takeRequestedDay: model.takeRequestedCalendarDay,
-                  refresh: Listenable.merge([
-                    account.syncStatus,
-                    account.activeWorkout,
-                  ]),
-                ),
-                MobileArea.more => _MoreScreen(
-                  controller: controller,
-                  account: account,
-                ),
-              },
-            ),
+      child: PersonalDataPrompt(
+        personalData: account.personalData,
+        canOpen: _canPromptPersonalData,
+        triggers: Listenable.merge([
+          controller.shell,
+          account.activeWorkout,
+          account.cardioSession,
+        ]),
+        beforeFirstCheck: () => Future.wait([
+          account.activeWorkout.load(),
+          account.cardioSession.restored,
+        ]),
+        child: _tabs(),
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    return ChangeNotifierProvider<MobileShellViewModel>.value(
+      value: controller.shell,
+      child: Consumer<MobileShellViewModel>(
+        builder: (context, model, _) => MobileTabScaffold(
+          model: model,
+          compactTrainingBar: CompactTrainingBar(
+            activeWorkout: account.activeWorkout,
+            repository: account.training,
+          ),
+          contentWrapper: (context, content) => SyncStatusBanner(
+            status: account.syncStatus,
+            synchronize: account.synchronize,
+            onOpenConflicts: () => openSyncScreen(context, account),
+            child: content,
+          ),
+          tabBuilder: (context, area) => CupertinoTabView(
+            builder: (context) => switch (area) {
+              MobileArea.training => TrainingHomeScreen(
+                repository: account.training,
+                activeWorkout: account.activeWorkout,
+                cardio: _cardioOf(account),
+                onOpenCalendarDay: model.openCalendarDay,
+              ),
+              MobileArea.nutrition => NutritionScreen(
+                viewModel: account.nutritionViewModel,
+                training: account.training,
+                visibility: model,
+                isVisible: () => model.selectedIndex == area.index,
+                refresh: account.syncStatus,
+              ),
+              MobileArea.body => BodyScreen(
+                viewModel: account.bodyViewModel,
+                cardio: _cardioOf(account),
+              ),
+              MobileArea.calendar => CalendarScreen(
+                training: account.training,
+                activeWorkout: account.activeWorkout,
+                cardioSessions: account.cardio,
+                cardio: _cardioOf(account),
+                nutrition: account.nutritionViewModel.repository,
+                overview: account.progressViewModel,
+                onOpenArea: (area) => model.selectTab(area.index),
+                onOpenNutritionDay: (localDate) {
+                  account.nutritionViewModel.selectDate(localDate);
+                  model.selectTab(MobileArea.nutrition.index);
+                },
+                steps: switch (account.bodyViewModel.health) {
+                  final health? => HealthStepsSync(
+                    health: health,
+                    body: account.bodyViewModel.repository,
+                  ),
+                  null => null,
+                },
+                onOpenCheckInDay: (localDate) {
+                  account.bodyViewModel.requestCheckIn(localDate);
+                  model.selectTab(MobileArea.body.index);
+                },
+                visibility: model,
+                isVisible: () => model.selectedIndex == area.index,
+                takeRequestedDay: model.takeRequestedCalendarDay,
+                refresh: Listenable.merge([
+                  account.syncStatus,
+                  account.activeWorkout,
+                ]),
+                personalData: account.personalData,
+                onOpenPersonalData: () =>
+                    openPersonalData(context, account.personalData),
+              ),
+              MobileArea.more => _MoreScreen(
+                controller: controller,
+                account: account,
+              ),
+            },
           ),
         ),
       ),
@@ -249,42 +280,37 @@ class _MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    void openPersonal() => openPersonalData(context, account.personalData);
     return GainerScaffold(
       title: 'Mehr',
       children: [
-        GainerCard(
-          child: Row(
+        GainerPressable(
+          key: const ValueKey('more-account-card'),
+          onTap: openPersonal,
+          semanticHint: 'Öffnet Persönliche Daten',
+          effect: GainerPressEffect.scale,
+          borderRadius: BorderRadius.circular(GainerRadii.card),
+          child: _accountCard(colors),
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        ValueListenableBuilder<PersonalDataState>(
+          valueListenable: account.personalData.state,
+          builder: (context, state, _) => GainerGroupedSection(
+            header: 'Über dich',
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colors.accent,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(CupertinoIcons.person_fill, color: colors.onAccent),
-              ),
-              const SizedBox(width: GainerSpacing.s),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      account.session.email,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                      softWrap: true,
-                    ),
-                    const SizedBox(height: GainerSpacing.xxs),
-                    Text(
-                      account.online ? 'Angemeldetes Konto' : 'Lokales Profil',
-                      style: GainerTypography.label.copyWith(
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
+              GainerListRow(
+                key: const ValueKey('more-personal-data'),
+                title: 'Persönliche Daten',
+                leadingIcon: CupertinoIcons.person_crop_circle,
+                // Rechts daneben wäre der Titel auf 390 pt umgebrochen.
+                subtitle: state.missingRequired.isEmpty
+                    ? null
+                    : 'Angaben fehlen',
+                trailing: state.missingRequired.isEmpty
+                    ? null
+                    : const _MissingDot(),
+                showChevron: true,
+                onTap: openPersonal,
               ),
             ],
           ),
@@ -299,120 +325,191 @@ class _MoreScreen extends StatelessWidget {
               showChevron: true,
               onTap: () => openSyncScreen(context, account),
             ),
-            GainerListRow(
-              key: const ValueKey('account-data-export'),
-              title: 'Daten exportieren',
-              leadingIcon: CupertinoIcons.square_arrow_up,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) => DataExportScreen(
-                    service: ApiDataExportService(api: account.api),
-                    online: account.online,
-                    status: account.syncStatus,
-                  ),
-                ),
-              ),
-            ),
-            GainerListRow(
-              title: 'Passkeys',
-              leadingIcon: CupertinoIcons.lock_shield,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) => PasskeysScreen(controller: controller),
-                ),
-              ),
-            ),
-            GainerListRow(
-              key: const ValueKey('account-connected-apps'),
-              title: 'Verbundene Apps',
-              leadingIcon: CupertinoIcons.sparkles,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) => ConnectedAppsScreen(controller: controller),
-                ),
-              ),
-            ),
-            GainerListRow(
-              title: 'Strava',
-              leadingIcon: CupertinoIcons.arrow_up_right_circle,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) => StravaScreen(
-                    service: ApiStravaService(api: account.api),
-                    online: account.online,
-                  ),
-                ),
-              ),
-            ),
-            GainerListRow(
-              title: 'Apple Health',
-              leadingIcon: CupertinoIcons.heart,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) =>
-                      HealthReviewScreen(viewModel: account.healthViewModel),
-                ),
-              ),
-            ),
+            ..._accountRows(context),
           ],
         ),
-        const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          header: 'Weitere Bereiche',
-          children: [
-            GainerListRow(
-              title: 'Cardio',
-              leadingIcon: CupertinoIcons.heart_circle,
-              showChevron: true,
-              onTap: () => openCardioSettings(
-                context,
-                preferences: account.cardio.preferences,
-                feature: _cardioOf(account),
-              ),
-            ),
-            GainerListRow(
-              key: const ValueKey('account-licenses'),
-              title: 'Lizenzen',
-              leadingIcon: CupertinoIcons.doc_text,
-              showChevron: true,
-              onTap: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) => const LicensesScreen(),
-                ),
-              ),
-            ),
-            if (account.session.isAccountOperator)
-              GainerListRow(
-                title: 'Kontoverwaltung',
-                leadingIcon: CupertinoIcons.person_2,
-                showChevron: true,
-                onTap: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
-                    builder: (_) =>
-                        AccountOperatorScreen(controller: controller),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: GainerSpacing.l),
-        SyncNowSection(
-          online: account.online,
-          synchronize: account.synchronize,
-          status: account.syncStatus,
-        ),
-        const SizedBox(height: GainerSpacing.l),
-        LogoutSection(
-          online: account.online,
-          logout: controller.logout,
-          logoutEverywhere: controller.logoutEverywhere,
-        ),
+        ..._moreSections(context),
       ],
+    );
+  }
+
+  Widget _accountCard(GainerColors colors) {
+    return GainerCard(
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: colors.accent,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(CupertinoIcons.person_fill, color: colors.onAccent),
+          ),
+          const SizedBox(width: GainerSpacing.s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  account.session.email,
+                  style: GainerTypography.cardTitle.copyWith(
+                    color: colors.primaryText,
+                  ),
+                  softWrap: true,
+                ),
+                const SizedBox(height: GainerSpacing.xxs),
+                Text(
+                  account.online ? 'Angemeldetes Konto' : 'Lokales Profil',
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          Icon(
+            CupertinoIcons.chevron_forward,
+            size: 16,
+            color: colors.secondaryText,
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _accountRows(BuildContext context) => [
+    GainerListRow(
+      key: const ValueKey('account-data-export'),
+      title: 'Daten exportieren',
+      leadingIcon: CupertinoIcons.square_arrow_up,
+      showChevron: true,
+      onTap: () => Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => DataExportScreen(
+            service: ApiDataExportService(api: account.api),
+            online: account.online,
+            status: account.syncStatus,
+          ),
+        ),
+      ),
+    ),
+    GainerListRow(
+      title: 'Passkeys',
+      leadingIcon: CupertinoIcons.lock_shield,
+      showChevron: true,
+      onTap: () => Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => PasskeysScreen(controller: controller),
+        ),
+      ),
+    ),
+    GainerListRow(
+      key: const ValueKey('account-connected-apps'),
+      title: 'Verbundene Apps',
+      leadingIcon: CupertinoIcons.sparkles,
+      showChevron: true,
+      onTap: () => Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => ConnectedAppsScreen(controller: controller),
+        ),
+      ),
+    ),
+    GainerListRow(
+      title: 'Strava',
+      leadingIcon: CupertinoIcons.arrow_up_right_circle,
+      showChevron: true,
+      onTap: () => Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => StravaScreen(
+            service: ApiStravaService(api: account.api),
+            online: account.online,
+          ),
+        ),
+      ),
+    ),
+    GainerListRow(
+      title: 'Apple Health',
+      leadingIcon: CupertinoIcons.heart,
+      showChevron: true,
+      onTap: () => Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) =>
+              HealthReviewScreen(viewModel: account.healthViewModel),
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _moreSections(BuildContext context) => [
+    const SizedBox(height: GainerSpacing.l),
+    GainerGroupedSection(
+      header: 'Weitere Bereiche',
+      children: [
+        GainerListRow(
+          title: 'Cardio',
+          leadingIcon: CupertinoIcons.heart_circle,
+          showChevron: true,
+          onTap: () => openCardioSettings(
+            context,
+            preferences: account.cardio.preferences,
+            feature: _cardioOf(account),
+          ),
+        ),
+        GainerListRow(
+          key: const ValueKey('account-licenses'),
+          title: 'Lizenzen',
+          leadingIcon: CupertinoIcons.doc_text,
+          showChevron: true,
+          onTap: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(builder: (_) => const LicensesScreen()),
+          ),
+        ),
+        if (account.session.isAccountOperator)
+          GainerListRow(
+            title: 'Kontoverwaltung',
+            leadingIcon: CupertinoIcons.person_2,
+            showChevron: true,
+            onTap: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(
+                builder: (_) => AccountOperatorScreen(controller: controller),
+              ),
+            ),
+          ),
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.l),
+    SyncNowSection(
+      online: account.online,
+      synchronize: account.synchronize,
+      status: account.syncStatus,
+    ),
+    const SizedBox(height: GainerSpacing.l),
+    LogoutSection(
+      online: account.online,
+      logout: controller.logout,
+      logoutEverywhere: controller.logoutEverywhere,
+    ),
+  ];
+}
+
+/// Roter Punkt rechts in der Zeile; die Bedeutung trägt „Angaben fehlen“.
+class _MissingDot extends StatelessWidget {
+  const _MissingDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        key: const ValueKey('more-personal-data-dot'),
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: GainerDesign.colorsOf(context).destructive,
+          shape: BoxShape.circle,
+        ),
+      ),
     );
   }
 }

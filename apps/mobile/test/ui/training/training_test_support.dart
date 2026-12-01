@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/muscle_suggestion_service.dart';
@@ -9,6 +10,8 @@ import 'package:gainer_mobile/data/repositories/training/training_log_repository
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+
+import '../../support/personal_data_support.dart';
 
 const trainingAccountId = '00000000-0000-4000-8000-000000000011';
 
@@ -37,9 +40,12 @@ class TrainingHarness {
 
   set now(DateTime value) => _clock.value = value;
 
+  /// Mit [personalData] kommt die Gewichtseinheit wie in der App aus
+  /// „Persönliche Daten“, und das Trainingsmenü verweist dorthin.
   static Future<TrainingHarness> create({
     DateTime? now,
     MuscleSuggestionService? muscleSuggestions,
+    bool personalData = false,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -48,15 +54,22 @@ class TrainingHarness {
     );
     final clock = _Clock(now ?? DateTime.utc(2026, 10, 17, 9));
     var id = 100;
+    final personal = personalData
+        ? personalDataFor(store, now: clock.value)
+        : null;
     final repository = TrainingLogRepository(
       store: store,
       catalog: _NoCatalog(),
       ids: () => testId(id++),
       clock: () => clock.value,
       muscleSuggestions: muscleSuggestions,
+      personalData: personal,
     );
     return TrainingHarness._(database, store, repository, clock);
   }
+
+  /// „Persönliche Daten“, wenn mit `personalData: true` angelegt.
+  PersonalData? get personalData => repository.personalData;
 
   /// Legt ein Training an. Mit [end] wird es zu diesem Zeitpunkt beendet.
   Future<Workout> seedWorkout({
@@ -85,7 +98,10 @@ class TrainingHarness {
       .update(database.localOutbox)
       .write(const LocalOutboxCompanion(status: Value('clean')));
 
-  Future<void> dispose() => database.close();
+  Future<void> dispose() async {
+    await personalData?.dispose();
+    await database.close();
+  }
 }
 
 class _Clock {

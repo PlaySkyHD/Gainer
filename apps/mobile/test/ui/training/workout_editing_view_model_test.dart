@@ -372,15 +372,12 @@ void main() {
     expect(model.weightUnit, WeightUnit.kg);
 
     await model.setShowRir(true);
-    await model.setWeightUnit(WeightUnit.lbs);
 
     final reopened = await openModel(workout.workoutId);
     expect(reopened.showRir, isTrue);
-    expect(reopened.weightUnit, WeightUnit.lbs);
+    // Die Einheit kommt aus „Persönliche Daten“; ohne sie bleibt kg.
+    expect(reopened.weightUnit, WeightUnit.kg);
     final raw = await TrainingPreferences(store: harness.store).read();
-    expect(
-      raw,
-      const TrainingPreferenceValues(showRir: true, weightUnit: WeightUnit.lbs),
-    );
+    expect(raw, const TrainingPreferenceValues(showRir: true));
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/features/body/resting_history_card.dart';
@@ -14,6 +15,8 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
 import 'package:gainer_mobile/ui/features/cardio/hrv_measurement_controller.dart';
 
+import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
 
@@ -23,7 +26,8 @@ final _now = DateTime(2026, 10, 21, 12);
 /// Wochenminuten im Zielbereich der letzten Wochen (älteste zuerst) und die
 /// Leistung je Einheit, damit Balken, Ziellinie und Form-Verlauf Daten haben.
 Future<void> _seedProgress(CardioHarness harness) async {
-  await harness.repository.preferences.write(
+  await seedCardioPreferences(
+    harness.repository.preferences,
     const CardioPreferenceValues(maxHeartRate: 180, restingHeartRate: 58),
   );
   final weeks = <(int, List<int>)>[
@@ -235,7 +239,15 @@ void main() {
     }
 
     Future<void> prepare(WidgetTester tester) async {
-      harness = (await tester.runAsync(() => CardioHarness.create(now: t0)))!;
+      harness = (await tester.runAsync(() async {
+        // Wie in der App: Der Ruhepuls geht nach „Persönliche Daten“.
+        final created = await CardioHarness.create(now: t0, personalData: true);
+        await saveProfileValues(
+          created.personalData!,
+          const UserProfile(maxHeartRateBpm: 180),
+        );
+        return created;
+      }))!;
       var id = 600;
       body = BodyRepository(store: harness.store, ids: () => testId(id++));
       controller = HrvMeasurementController(
@@ -270,7 +282,7 @@ void main() {
           );
         }
         await harness.repository.preferences.write(
-          const CardioPreferenceValues(maxHeartRate: 180, hrvMinutes: 2),
+          const CardioPreferenceValues(hrvMinutes: 2),
         );
         await controller.load();
       });

@@ -3,9 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/models/timer/rest_timer_sound.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
+import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 
-const _preferencesKey = 'trainingPreferences';
+/// Metadaten-Schlüssel der Trainingseinstellungen; die Übernahme (#424) liest
+/// daraus die alte Gewichtseinheit.
+const trainingPreferencesKey = 'trainingPreferences';
 
 /// Anzeigeeinstellungen des Trainings. Gerätezustand des Kontos: keine
 /// Sync-Mutation und keine Workout-Version.
@@ -21,6 +24,8 @@ final class TrainingPreferenceValues {
   });
 
   final bool showRir;
+
+  /// Gewichtseinheit aus „Persönliche Daten“ (#424).
   final WeightUnit weightUnit;
 
   /// Training, Übung und Satzposition auf dem Sperrbildschirm. Gewichte und
@@ -98,10 +103,18 @@ final class TrainingPreferenceValues {
 /// Liest und schreibt die Trainingseinstellungen über die kontogebundenen
 /// Metadaten des lokalen Sync-Speichers. Jedes Konto hat eine eigene Datenbank,
 /// daher gelten die Werte nur für das Konto, das sie gespeichert hat.
+///
+/// Die Gewichtseinheit kommt aus [personalData] (#424); ohne sie gilt die alte,
+/// lokal gespeicherte. Geschrieben wird sie hier nie mehr.
 class TrainingPreferences {
-  TrainingPreferences({required this.store});
+  TrainingPreferences({required this.store, this.personalData}) {
+    personalData?.state.addListener(_onPersonalData);
+  }
 
   final LocalSyncStore store;
+
+  /// „Persönliche Daten“ des Kontos; ohne Wert (Tests) nur die alte Einheit.
+  final PersonalData? personalData;
 
   /// Aktueller Wert der Detailfreigabe. Die Live Activity beobachtet ihn, damit
   /// eine Änderung sofort ankommt.
@@ -121,15 +134,35 @@ class TrainingPreferences {
   final ValueNotifier<bool> autoStartRestTimer = ValueNotifier(false);
 
   Future<TrainingPreferenceValues> read() async {
-    final raw = await store.readSyncMetadata(_preferencesKey);
-    final values = _decode(raw);
+    await personalData?.ensureLoaded();
+    final raw = await store.readSyncMetadata(trainingPreferencesKey);
+    final values = _withPersonalData(_decode(raw));
     _publish(values);
     return values;
   }
 
   Future<void> write(TrainingPreferenceValues values) async {
-    await store.writeSyncMetadata(_preferencesKey, values.toJson());
-    _publish(values);
+    final stored = await store.readSyncMetadata(trainingPreferencesKey);
+    final json = values.toJson();
+    // Die alte Einheit bleibt für die Übernahme, wie sie war.
+    if (stored is Map && stored['weightUnit'] != null) {
+      json['weightUnit'] = stored['weightUnit'];
+    } else {
+      json.remove('weightUnit');
+    }
+    await store.writeSyncMetadata(trainingPreferencesKey, json);
+    _publish(_withPersonalData(values));
+  }
+
+  void _onPersonalData() {
+    final personal = personalData;
+    if (personal != null) weightUnit.value = personal.state.value.weightUnit;
+  }
+
+  TrainingPreferenceValues _withPersonalData(TrainingPreferenceValues values) {
+    final personal = personalData;
+    if (personal == null) return values;
+    return values.copyWith(weightUnit: personal.state.value.weightUnit);
   }
 
   Future<void> _queue = Future.value();

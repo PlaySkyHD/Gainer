@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_format.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../feedback_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
@@ -356,8 +357,11 @@ void main() {
     await tester.runAsync(() async {
       final pull = await harness.plan('Pull');
       await harness.finishedFromPlan(pull, _oct(14));
-      await harness.repository.preferences.update(
-        (v) => v.copyWith(weightUnit: WeightUnit.lbs),
+      await seedTrainingPreferences(
+        harness.repository.preferences,
+        (await harness.repository.preferences.read()).copyWith(
+          weightUnit: WeightUnit.lbs,
+        ),
       );
     });
     await pumpCalendar(tester, harness);
@@ -378,8 +382,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final harness = await createCalendarHarness(tester);
     await tester.runAsync(
-      () => harness.repository.preferences.update(
-        (v) => v.copyWith(weightUnit: WeightUnit.lbs),
+      () async => seedTrainingPreferences(
+        harness.repository.preferences,
+        (await harness.repository.preferences.read()).copyWith(
+          weightUnit: WeightUnit.lbs,
+        ),
       ),
     );
 

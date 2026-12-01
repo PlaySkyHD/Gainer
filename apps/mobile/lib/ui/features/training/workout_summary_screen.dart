@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
-import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -99,8 +98,8 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
       final diary = await repository.readDiary();
       final checkIns = await repository.readCheckIns();
       final catalog = await repository.readExercises(includeArchived: true);
-      final settings = await TrainingPreferences(store: repository.store)
-          .read();
+      // Gemeinsamer Stand: Die Einheit kommt aus „Persönliche Daten“.
+      final settings = await repository.preferences.read();
       if (workout == null || workout.endedAtUtc == null) {
         throw StateError('Das Training ist nicht beendet.');
       }

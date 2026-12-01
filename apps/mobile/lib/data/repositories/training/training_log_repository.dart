@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_rules.dart' as rules;
 import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
+import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 import 'api_exercise_catalog_provider.dart';
 import 'muscle_suggestion_service.dart';
@@ -40,6 +41,7 @@ class TrainingLogRepository {
     IdFactory? ids,
     DateTime Function()? clock,
     this.muscleSuggestions,
+    this.personalData,
   }) : _ids = ids ?? newUuidV4,
        _clock = clock ?? DateTime.now;
 
@@ -49,9 +51,13 @@ class TrainingLogRepository {
   /// KI für Muskeln einer Übung; ohne Wert bietet die App sie nicht an.
   final MuscleSuggestionService? muscleSuggestions;
 
+  /// „Persönliche Daten“ mit der Gewichtseinheit; ohne Wert gilt die alte.
+  final PersonalData? personalData;
+
   /// Trainingseinstellungen des Kontos; ein gemeinsamer Stand für alle Beobachter.
   late final TrainingPreferences preferences = TrainingPreferences(
     store: store,
+    personalData: personalData,
   );
 
   /// Trainingsrhythmus mit Vorschau und Tagesaktionen.

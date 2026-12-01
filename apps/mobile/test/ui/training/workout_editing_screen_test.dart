@@ -2,13 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart'
+    show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_metadata_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../../support/personal_data_support.dart';
 import 'training_test_support.dart';
 
 WorkoutBlock _block(
@@ -67,7 +71,7 @@ void main() {
   late ActiveWorkoutController activeWorkout;
 
   setUp(() async {
-    harness = await TrainingHarness.create();
+    harness = await TrainingHarness.create(personalData: true);
     activeWorkout = ActiveWorkoutController(harness.repository);
   });
 
@@ -483,10 +487,24 @@ void main() {
     );
     await pumpWorkout(tester, id);
 
+    // Die Einheit ändert sich unter „Persönliche Daten“; das Menü führt hin.
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
+    expect(find.text('Unter „Persönliche Daten“ ändern'), findsOneWidget);
     await tester.tap(find.text('Gewichtseinheit: kg'));
     await settle(tester);
+    expect(find.byType(PersonalDataScreen), findsOneWidget);
+    await tester.tap(find.text('lbs'));
+    await settle(tester);
+    await tester.runAsync(
+      () => untilPersonalData(
+        harness.personalData!,
+        (state) => state.weightUnit == WeightUnit.lbs,
+      ),
+    );
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.byType(PersonalDataScreen), findsNothing);
     await enter(tester, 0, '225');
 
     final set = (await stored(tester, id))!.exercises.single.sets.single;

@@ -695,7 +695,7 @@ class _ZoneSheetState extends State<_ZoneSheet> {
                     initial: _initial,
                     zones: preferences.values.value.zones,
                     onOpenSettings: () =>
-                        openCardioSettings(context, preferences: preferences),
+                        openHeartData(context, preferences: preferences),
                     onChanged: (zone) => setState(() => _zone = zone),
                   ),
                   const SizedBox(height: GainerSpacing.l),

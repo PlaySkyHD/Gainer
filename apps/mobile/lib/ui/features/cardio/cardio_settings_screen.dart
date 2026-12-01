@@ -6,6 +6,7 @@ import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../profile/personal_data_screen.dart';
 import 'cardio_feature.dart';
 import 'cardio_hrv_measurement_screen.dart';
 import 'cardio_template_screens.dart';
@@ -26,8 +27,25 @@ Future<void> openCardioSettings(
   );
 }
 
-/// Einstellungen für Cardio: Maximalpuls, Alter, Ruhepuls, Alarm, Aufwärmzeit
-/// und die daraus berechneten Zonen. Änderungen gelten sofort.
+/// Öffnet die Herzdaten für die Zonen: „Persönliche Daten“, ohne sie (Tests)
+/// die Cardio-Einstellungen.
+Future<void> openHeartData(
+  BuildContext context, {
+  required CardioPreferences preferences,
+  CardioFeature? feature,
+}) {
+  if (preferences.personalData case final personalData?) {
+    return openPersonalData(context, personalData, rootNavigator: true);
+  }
+  return openCardioSettings(
+    context,
+    preferences: preferences,
+    feature: feature,
+  );
+}
+
+/// Einstellungen für Cardio: Alarm, Aufwärmzeit, Wochenziel und die Zonen aus
+/// den Herzdaten in „Persönliche Daten“. Änderungen gelten sofort.
 class CardioSettingsScreen extends StatefulWidget {
   const CardioSettingsScreen({
     required this.preferences,
@@ -45,9 +63,6 @@ class CardioSettingsScreen extends StatefulWidget {
 }
 
 class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
-  final _max = TextEditingController();
-  final _age = TextEditingController();
-  final _rest = TextEditingController();
   final _weekly = TextEditingController();
   final _errors = <String, String>{};
 
@@ -63,17 +78,11 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
   }
 
   void _fill(CardioPreferenceValues values) {
-    _max.text = values.maxHeartRate?.toString() ?? '';
-    _age.text = values.age?.toString() ?? '';
-    _rest.text = values.restingHeartRate?.toString() ?? '';
     _weekly.text = values.weeklyTargetMinutes.toString();
   }
 
   @override
   void dispose() {
-    _max.dispose();
-    _age.dispose();
-    _rest.dispose();
     _weekly.dispose();
     super.dispose();
   }
@@ -95,25 +104,6 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     }
   }
 
-  /// Leer löscht den Wert, ein Wert im Bereich wird gespeichert, sonst
-  /// erscheint ein Fehler und nichts wird geändert.
-  void _numberChanged(
-    String key,
-    String text,
-    int min,
-    int max,
-    CardioPreferenceValues Function(CardioPreferenceValues, int?) apply,
-  ) {
-    final trimmed = text.trim();
-    final value = int.tryParse(trimmed);
-    if (trimmed.isNotEmpty && (value == null || value < min || value > max)) {
-      setState(() => _errors[key] = 'Erlaubt sind $min bis $max.');
-      return;
-    }
-    setState(() => _errors.remove(key));
-    _update((current) => apply(current, value));
-  }
-
   @override
   Widget build(BuildContext context) {
     return GainerScaffold(
@@ -128,77 +118,33 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
   }
 
   Widget _content(CardioPreferenceValues values) {
-    final estimate = values.age == null
-        ? null
-        : CardioZones.maxHeartRateFor(values.age!);
     final digits = [
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(3),
     ];
+    final max = values.effectiveMaxHeartRate;
+    final personalData = _preferences.personalData;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GainerGroupedSection(
           header: 'Puls',
           footer:
-              'Ohne Maximalpuls schätzt Gainer ihn aus dem Alter. Mit Ruhepuls '
+              'Maximalpuls und Ruhepuls stehen unter „Persönliche Daten“. '
+              'Ohne Maximalpuls schätzt Gainer ihn aus dem Alter, mit Ruhepuls '
               'rechnen die Zonen nach Karvonen. Der Maximalpuls zählt '
               'höchstens mit ${CardioZones.maxHeartRateLimit} bpm, weil '
               'Zielbereiche dort enden.',
           children: [
-            GainerTextFieldRow(
-              label: 'Maximalpuls',
-              unit: 'bpm',
-              controller: _max,
-              fieldKey: const ValueKey('cardio-settings-max'),
-              placeholder: estimate == null
-                  ? 'optional'
-                  : 'geschätzt $estimate',
-              keyboardType: TextInputType.number,
-              inputFormatters: digits,
-              errorText: _errors['max'],
-              onChanged: (text) => _numberChanged(
-                'max',
-                text,
-                100,
-                CardioZones.maxHeartRateLimit,
-                (values, value) => values.copyWith(maxHeartRate: () => value),
-              ),
-            ),
-            GainerTextFieldRow(
-              label: 'Alter',
-              unit: 'Jahre',
-              controller: _age,
-              fieldKey: const ValueKey('cardio-settings-age'),
-              placeholder: 'optional',
-              keyboardType: TextInputType.number,
-              inputFormatters: digits,
-              errorText: _errors['age'],
-              onChanged: (text) => _numberChanged(
-                'age',
-                text,
-                10,
-                100,
-                (values, value) => values.copyWith(age: () => value),
-              ),
-            ),
-            GainerTextFieldRow(
-              label: 'Ruhepuls',
-              unit: 'bpm',
-              controller: _rest,
-              fieldKey: const ValueKey('cardio-settings-rest'),
-              placeholder: 'optional',
-              keyboardType: TextInputType.number,
-              inputFormatters: digits,
-              errorText: _errors['rest'],
-              onChanged: (text) => _numberChanged(
-                'rest',
-                text,
-                30,
-                120,
-                (values, value) =>
-                    values.copyWith(restingHeartRate: () => value),
-              ),
+            GainerListRow(
+              key: const ValueKey('cardio-settings-heart-data'),
+              title: 'Herzdaten',
+              leadingIcon: CupertinoIcons.person_crop_circle,
+              value: max == null ? 'nicht eingetragen' : '$max bpm max.',
+              showChevron: personalData != null,
+              onTap: personalData == null
+                  ? null
+                  : () => openPersonalData(context, personalData),
             ),
           ],
         ),
@@ -389,8 +335,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           Padding(
             padding: EdgeInsets.all(GainerSpacing.m),
             child: _Caption(
-              'Gib Maximalpuls oder Alter an, dann zeigt Gainer hier die '
-              'fünf Zonen.',
+              'Trage unter „Persönliche Daten“ Geburtsdatum oder maximale '
+              'Herzfrequenz ein, dann zeigt Gainer hier die fünf Zonen.',
             ),
           ),
         ],

@@ -14,6 +14,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
@@ -785,7 +786,8 @@ void main() {
       ),
     );
     final preferences = TrainingPreferences(store: store);
-    await preferences.write(
+    await seedTrainingPreferences(
+      preferences,
       const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
     );
     final model = BodyViewModel(repository, trainingPreferences: preferences);

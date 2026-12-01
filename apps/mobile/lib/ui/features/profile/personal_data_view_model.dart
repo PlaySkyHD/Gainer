@@ -1,0 +1,171 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../data/repositories/profile/personal_data.dart';
+import '../../../data/repositories/profile/profile_repository.dart'
+    show ProfileSaveException;
+import '../../../domain/models/body/user_profile.dart';
+import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/training/workout_input.dart' show WeightUnit;
+
+/// Kurzname eines Pflichtfelds, z. B. für „Persönliche Daten fehlen: Größe“.
+String personalDataFieldLabel(UserProfileField field) => switch (field) {
+  UserProfileField.birthDate => 'Geburtsdatum',
+  UserProfileField.heightCm => 'Größe',
+  UserProfileField.sex => 'Geschlecht',
+  UserProfileField.maxHeartRateBpm => 'Max. Herzfrequenz',
+  UserProfileField.restingHeartRateBpm => 'Ruhepuls',
+  UserProfileField.weightUnit => 'Gewichtseinheit',
+};
+
+/// „Persönliche Daten fehlen: Größe, Geschlecht“.
+String personalDataMissingText(List<UserProfileField> missing) =>
+    'Persönliche Daten fehlen: '
+    '${missing.map(personalDataFieldLabel).join(', ')}';
+
+/// `YYYY-MM-DD` → „14.03.1998“.
+String formatBirthDate(String isoDate) {
+  final parts = isoDate.split('-');
+  return '${parts[2]}.${parts[1]}.${parts[0]}';
+}
+
+/// Stand und Änderungen der Seite „Persönliche Daten“. Jede Änderung wird
+/// sofort über das Profil gespeichert, offline lokal; der Sync übernimmt den
+/// Rest.
+class PersonalDataViewModel extends ChangeNotifier {
+  PersonalDataViewModel(this.personalData) {
+    personalData.state.addListener(_onState);
+    unawaited(personalData.ready);
+  }
+
+  final PersonalData personalData;
+  bool _disposed = false;
+
+  PersonalDataState get state => personalData.state.value;
+  UserProfile get profile => state.values;
+  DateTime get today => personalData.clock();
+
+  /// Feld, dessen Speichern gerade läuft.
+  UserProfileField? get saving => _saving;
+  UserProfileField? _saving;
+
+  /// „Fehlt“ nur bei bestätigtem Profilstand, wie Karte und Punkt.
+  bool isMissing(UserProfileField field) =>
+      state.missingRequired.contains(field);
+
+  /// „14.03.1998 · 28 Jahre“; `null` ohne Geburtsdatum.
+  String? get birthDateLabel {
+    final birth = profile.birthDate;
+    if (birth == null) return null;
+    final age = profile.ageOn(today);
+    final years = age == null ? '' : ' · $age ${age == 1 ? 'Jahr' : 'Jahre'}';
+    return '${formatBirthDate(birth)}$years';
+  }
+
+  /// „In Cardio war Alter 34 hinterlegt“, solange das Geburtsdatum fehlt.
+  String? get legacyAgeHint => switch (state.legacyAgeHint) {
+    final age? => 'In Cardio war Alter $age hinterlegt',
+    null => null,
+  };
+
+  /// Startwert des Datumswählers: das Geburtsdatum, sonst der 1. Januar des
+  /// Jahres zum alten Alter aus Cardio, sonst vor 30 Jahren.
+  DateTime get birthDatePickerStart {
+    if (profile.birthDate case final birth?) return DateTime.parse(birth);
+    final years = state.legacyAgeHint ?? 30;
+    return DateTime(today.year - years);
+  }
+
+  DateTime get birthDateMinimum => DateTime(1900);
+  DateTime get birthDateMaximum => DateTime(today.year, today.month, today.day);
+
+  /// „180,5 cm“; `null` ohne Größe.
+  String? get heightLabel => switch (profile.heightCm) {
+    final cm? => '${formatGermanNumber(cm)} cm',
+    null => null,
+  };
+
+  /// „190 bpm“; `null` ohne Eintrag.
+  String? get maxHeartRateLabel => switch (profile.maxHeartRateBpm) {
+    final bpm? => '$bpm bpm',
+    null => null,
+  };
+
+  /// Ohne Eintrag „geschätzt 192 bpm (aus dem Alter)“, sonst `null`.
+  String? get maxHeartRateEstimate {
+    if (profile.maxHeartRateBpm != null) return null;
+    return switch (state.estimatedMaxHeartRateOn(today)) {
+      final bpm? => 'geschätzt $bpm bpm (aus dem Alter)',
+      null => null,
+    };
+  }
+
+  String? get restingHeartRateLabel => switch (profile.restingHeartRateBpm) {
+    final bpm? => '$bpm bpm',
+    null => null,
+  };
+
+  WeightUnit get weightUnit => state.weightUnit;
+
+  /// Speichert das Geburtsdatum; liefert einen Fehlertext oder `null`.
+  Future<String?> saveBirthDate(DateTime day) =>
+      _save(UserProfileField.birthDate, UserProfile(birthDate: _isoDate(day)));
+
+  Future<String?> saveHeight(double? cm) =>
+      _save(UserProfileField.heightCm, UserProfile(heightCm: cm));
+
+  Future<String?> saveSex(ProfileSex sex) =>
+      _save(UserProfileField.sex, UserProfile(sex: sex));
+
+  Future<String?> saveMaxHeartRate(int? bpm) => _save(
+    UserProfileField.maxHeartRateBpm,
+    UserProfile(maxHeartRateBpm: bpm),
+  );
+
+  Future<String?> saveRestingHeartRate(int? bpm) => _save(
+    UserProfileField.restingHeartRateBpm,
+    UserProfile(restingHeartRateBpm: bpm),
+  );
+
+  Future<String?> saveWeightUnit(WeightUnit unit) =>
+      _save(UserProfileField.weightUnit, UserProfile(weightUnit: unit));
+
+  Future<String?> _save(UserProfileField field, UserProfile values) async {
+    _saving = field;
+    _notify();
+    try {
+      await personalData.save(values, {field});
+      return null;
+    } on UserProfileValidationException catch (error) {
+      return error.fields[field.name] ?? _failed;
+    } on ProfileSaveException catch (error) {
+      return error.message;
+    } on Object {
+      return _failed;
+    } finally {
+      _saving = null;
+      _notify();
+    }
+  }
+
+  static const _failed = 'Die Angabe konnte nicht gespeichert werden.';
+
+  void _onState() => _notify();
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    personalData.state.removeListener(_onState);
+    super.dispose();
+  }
+}
+
+String _isoDate(DateTime day) =>
+    '${day.year.toString().padLeft(4, '0')}-'
+    '${day.month.toString().padLeft(2, '0')}-'
+    '${day.day.toString().padLeft(2, '0')}';

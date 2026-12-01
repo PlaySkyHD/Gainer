@@ -47,6 +47,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Konto und Sync
 
+- „Persönliche Daten“ unter Mehr an einer Stelle: Geburtsdatum, Größe, Geschlecht, Herzdaten für die Cardio-Zonen und Gewichtseinheit, synchronisiert auf alle Geräte
 - Einladungen statt öffentlicher Registrierung, Anmeldung mit Passwort oder Passkey, Kontoverwaltung für den Betreiber
 - Offline-first mit lokaler Datenbank (Drift) und Outbox; der Server ist führend
 - Ein Gerät pro Konto schreibt; der Gerätewechsel ist eine geführte Übergabe

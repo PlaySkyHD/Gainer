@@ -7,6 +7,7 @@ import '../../../data/repositories/cardio/cardio_preferences.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/body/user_profile.dart' show UserProfileLimits;
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/resting_measurement.dart';
@@ -174,21 +175,22 @@ class HrvMeasurementController extends ChangeNotifier {
   int? get medianRestingHeartRate =>
       RestingMeasurement.median(_lastRestingRates);
 
-  /// Ob der Median als Ruhepuls für die Zonen übernommen werden kann (die
-  /// Einstellungen erlauben 30–120 bpm).
+  /// Ob der Median als Ruhepuls für die Zonen übernommen werden kann („Persönliche
+  /// Daten“ erlauben 30–120 bpm).
   bool get canAdopt {
     final median = medianRestingHeartRate;
-    return median != null && median >= 30 && median <= 120;
+    return preferences.personalData != null &&
+        median != null &&
+        median >= UserProfileLimits.minRestingHeartRateBpm &&
+        median <= UserProfileLimits.maxRestingHeartRateBpm;
   }
 
-  /// Setzt `CardioPreferences.restingHeartRate` auf den Median der letzten
-  /// [adoptCount] Messungen.
+  /// Speichert den Median der letzten [adoptCount] Messungen als Ruhepuls in
+  /// „Persönliche Daten“.
   Future<bool> adoptRestingHeartRate() async {
     final median = medianRestingHeartRate;
     if (median == null || !canAdopt) return false;
-    await preferences.update(
-      (current) => current.copyWith(restingHeartRate: () => median),
-    );
+    await preferences.saveRestingHeartRate(median);
     return true;
   }
 

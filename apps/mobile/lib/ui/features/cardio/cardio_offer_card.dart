@@ -151,8 +151,8 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                   GainerPressable(
                     key: const ValueKey('cardio-offer-missing-zones'),
                     effect: GainerPressEffect.dim,
-                    semanticHint: 'Öffnet die Cardio-Einstellungen',
-                    onTap: () => openCardioSettings(
+                    semanticHint: 'Öffnet Persönliche Daten',
+                    onTap: () => openHeartData(
                       context,
                       preferences: _preferences,
                       feature: widget.feature,
@@ -160,8 +160,9 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Diese Vorlage braucht Pulszonen. Gib Maximalpuls oder '
-                        'Alter in den Cardio-Einstellungen an.',
+                        'Diese Vorlage braucht Pulszonen. Trage unter '
+                        '„Persönliche Daten“ Geburtsdatum oder maximale '
+                        'Herzfrequenz ein.',
                         style: GainerTypography.label.copyWith(
                           color: colors.accent,
                         ),

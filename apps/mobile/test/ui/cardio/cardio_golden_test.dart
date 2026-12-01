@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
@@ -10,6 +11,8 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 
+import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -197,7 +200,8 @@ void main() {
       final harness = await tester.runAsync(CardioHarness.create);
       addTearDown(() => tester.runAsync(harness!.dispose));
       await tester.runAsync(
-        () => harness!.repository.preferences.write(
+        () => seedCardioPreferences(
+          harness!.repository.preferences,
           const CardioPreferenceValues(maxHeartRate: 190),
         ),
       );
@@ -231,13 +235,18 @@ void main() {
 
   testWidgets('Cardio-Einstellungen light', (tester) async {
     phoneSize(tester, height: 1700);
-    final harness = await tester.runAsync(CardioHarness.create);
+    final harness = await tester.runAsync(() async {
+      // Herzdaten aus „Persönliche Daten“ wie in der App: am 18.10.2026 40
+      // Jahre alt, Ruhepuls 58.
+      final created = await CardioHarness.create(personalData: true);
+      await saveProfileValues(
+        created.personalData!,
+        const UserProfile(birthDate: '1986-10-18', restingHeartRateBpm: 58),
+      );
+      await created.repository.preferences.read();
+      return created;
+    });
     addTearDown(() => tester.runAsync(harness!.dispose));
-    await tester.runAsync(
-      () => harness!.repository.preferences.write(
-        const CardioPreferenceValues(age: 40, restingHeartRate: 58),
-      ),
-    );
     await tester.pumpWidget(
       trainingTestApp(
         home: CardioSettingsScreen(

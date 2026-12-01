@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../cardio/cardio_test_support.dart' hide testId;
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -51,7 +52,9 @@ void main() {
     );
     workoutId = workout!.workoutId;
     if (prefs != null) {
-      await tester.runAsync(() => cardio.repository.preferences.write(prefs));
+      await tester.runAsync(
+        () => seedCardioPreferences(cardio.repository.preferences, prefs),
+      );
     }
     usePhoneSize(tester);
     await tester.pumpWidget(
