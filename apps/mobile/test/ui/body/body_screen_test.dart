@@ -180,7 +180,7 @@ void main() {
     await tester.runAsync(model.load);
     await tester.pumpAndSettle();
 
-    expect(find.text('Noch kein Check-in für heute'), findsOneWidget);
+    expect(find.text('Check-in eintragen'), findsOneWidget);
     expect(find.byKey(const ValueKey('body-pending-resting')), findsOneWidget);
     expect(find.text('wartet auf Check-in'), findsWidgets);
     expect(find.text('59 bpm · 47 ms'), findsOneWidget);
@@ -602,6 +602,48 @@ void main() {
     );
   });
 
+  testWidgets('der Verlauf zeigt das lokal gesicherte Ziel als Linie', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    // Das Dashboard kennt das Ziel noch nicht (vor dem nächsten Sync).
+    await repository.activateGoal(
+      kind: BodyGoalKind.cut,
+      startWeightKg: 84,
+      targetWeightKg: 81,
+      startDate: '2026-09-01',
+      targetDate: null,
+    );
+    final api = _DashboardApi(() async => _dashboard());
+    addTearDown(api.close);
+    final overview = ProgressViewModel(InsightsRepository(api));
+    addTearDown(overview.dispose);
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(
+          viewModel: model,
+          overview: overview,
+          clock: () => _fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-weight-chart-area')),
+        matching: find.text('Ziel 81 kg'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the required-weight hint disappears once the weight changes', (
     tester,
   ) async {
@@ -684,6 +726,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    // Das erste Ziel steht auf „Halten“; Start und Ziel gibt es bei Abnehmen.
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -777,6 +821,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -1282,6 +1327,17 @@ Finder _rowHeader(String key) => find
       matchRoot: true,
     )
     .first;
+
+/// Wählt im Ziel-Editor die Art, etwa „Abnehmen“.
+Future<void> _chooseGoalKind(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const ValueKey('body-goal-kind')),
+      matching: find.text(label),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 class _DashboardApi extends ApiClient {
   _DashboardApi(this.onLoad)

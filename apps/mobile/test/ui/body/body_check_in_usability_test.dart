@@ -8,16 +8,20 @@ import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinat
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
+import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
+import '../../support/legacy_preferences.dart';
 import '../feedback_test_support.dart';
 
 const _account = '00000000-0000-4000-8000-000000000003';
@@ -44,6 +48,9 @@ Future<_Setup> _pump(
   Map<int, double> checkIns = const {},
   FakeHealthPlatform? health,
   BodyGoalKind? goal,
+  double goalStartKg = 84,
+  double goalTargetKg = 78,
+  WeightUnit? unit,
 }) async {
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1;
@@ -52,8 +59,9 @@ Future<_Setup> _pump(
   final database = LocalDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   var id = 900;
+  final store = LocalSyncStore(database: database, accountId: _account);
   final repository = BodyRepository(
-    store: LocalSyncStore(database: database, accountId: _account),
+    store: store,
     clock: () => _now,
     ids: () => '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
   );
@@ -65,14 +73,23 @@ Future<_Setup> _pump(
   if (goal != null) {
     await repository.activateGoal(
       kind: goal,
-      startWeightKg: 84,
-      targetWeightKg: 78,
+      startWeightKg: goalStartKg,
+      targetWeightKg: goalTargetKg,
       startDate: '2026-09-01',
       targetDate: '2026-10-12',
     );
   }
+  TrainingPreferences? preferences;
+  if (unit != null) {
+    preferences = TrainingPreferences(store: store);
+    await seedTrainingPreferences(
+      preferences,
+      TrainingPreferenceValues(weightUnit: unit),
+    );
+  }
   final model = BodyViewModel(
     repository,
+    trainingPreferences: preferences,
     health: switch (health) {
       final platform? => CheckInHealthCoordinator(
         platform: platform,
@@ -234,9 +251,9 @@ void main() {
   });
 
   group('Vorwert und Ausreißer', () {
-    const warning =
-        'Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut '
-        '„Sichern“ tippen.';
+    const warning = 'Deutlich anders als zuletzt (82,5 kg)';
+    final suggestion = find.byKey(const ValueKey('body-checkin-outlier-fix'));
+    final confirm = find.byKey(const ValueKey('body-checkin-outlier-confirm'));
 
     String? placeholder(WidgetTester tester) =>
         tester.widget<CupertinoTextField>(_weightField).placeholder?.trim();
@@ -297,18 +314,59 @@ void main() {
 
       expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
       expect(find.text(warning), findsOneWidget);
+      // Ein Hinweis in Warnfarbe, kein Fehlerrot.
+      expect(
+        tester.widget<Text>(find.text(warning)).style?.color,
+        GainerColors.light.warning,
+      );
       expect(find.text('Check-in gesichert'), findsNothing);
       expect(haptics, contains(hapticWarning));
       expect(await tester.runAsync(() => savedToday(setup)), isNull);
-      await tester.pump(const Duration(seconds: 1));
+      // Zwei klare Wege: korrigieren oder ausdrücklich bestätigen.
+      expect(
+        find.descendant(
+          of: suggestion,
+          matching: find.text('82,4\u00A0kg meinen?'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: confirm,
+          matching: find.text('824\u00A0kg ist richtig'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ein zweites „Sichern“ übernimmt den Wert', (tester) async {
+    testWidgets('ein weiteres „Sichern“ übernimmt den Ausreißer nicht', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
       final setup = await _pump(tester, checkIns: {1: 82.5});
       await _openNew(tester);
       await enterWeightAndSave(tester, '824');
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      haptics.clear();
+      await tester.pump(const Duration(seconds: 2));
       await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      // Der Hinweis kommt erneut mit Warn-Haptik; nichts ist gesichert.
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(haptics, contains(hapticWarning));
+      expect(find.text('Check-in gesichert'), findsNothing);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+    });
+
+    testWidgets('„824 kg ist richtig“ sichert ausdrücklich', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -316,6 +374,79 @@ void main() {
       expect(find.text('Check-in gesichert'), findsOneWidget);
       expect(await tester.runAsync(() => savedToday(setup)), 824);
       await settle(tester);
+    });
+
+    testWidgets('„82,4 kg meinen?“ übernimmt den Wert ins Feld', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+      await tester.tap(suggestion);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<CupertinoTextField>(_weightField).controller!.text,
+        '82,4',
+      );
+      expect(find.text(warning), findsNothing);
+      // Nur ins Feld übernommen; gesichert wird wie immer mit „Sichern“.
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 82.4);
+      await settle(tester);
+    });
+
+    testWidgets('ohne passende Kommaverschiebung nur die Bestätigung', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '95');
+      await tester.pumpAndSettle();
+
+      expect(find.text(warning), findsOneWidget);
+      expect(suggestion, findsNothing);
+      expect(
+        find.descendant(
+          of: confirm,
+          matching: find.text('95\u00A0kg ist richtig'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Vorschlag und Bestätigung in der Kontoeinheit lbs', (
+      tester,
+    ) async {
+      // 82,5 kg = 181,9 lbs; 1819 ist dieselbe Zahl ohne Komma.
+      await _pump(tester, checkIns: {1: 82.5}, unit: WeightUnit.lbs);
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '1819');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Deutlich anders als zuletzt (181,9 lbs)'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: suggestion,
+          matching: find.text('181,9\u00A0lbs meinen?'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: confirm,
+          matching: find.text('1.819\u00A0lbs ist richtig'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('ein schneller Doppeltipp bestätigt nicht', (tester) async {
@@ -330,14 +461,13 @@ void main() {
       expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
       expect(find.text(warning), findsOneWidget);
       expect(await tester.runAsync(() => savedToday(setup)), isNull);
-      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('eine Änderung im Feld hebt den Hinweis auf', (tester) async {
       final setup = await _pump(tester, checkIns: {1: 82.5});
       await _openNew(tester);
       await enterWeightAndSave(tester, '824');
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
 
       await tester.enterText(_weightField, '825');
       await tester.pump();
@@ -408,14 +538,28 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('ohne Ziel übernimmt das Startgewicht den jüngsten Check-in', (
+    String targetWeight(WidgetTester tester) => tester
+        .widget<CupertinoTextField>(
+          find.byKey(const ValueKey('body-target-weight')),
+        )
+        .controller!
+        .text;
+
+    testWidgets('ohne Ziel übernimmt das Gewicht den jüngsten Check-in', (
       tester,
     ) async {
       await _pump(tester, checkIns: {2: 82.4, 9: 83.6});
       await openGoal(tester);
 
-      expect(startWeight(tester), '82,4');
+      // Das erste Ziel steht auf „Halten“: das gehaltene Gewicht mit Herkunft.
+      expect(targetWeight(tester), '82,4');
+      expect(find.text('Gewicht vom 12. Okt. übernommen'), findsOneWidget);
       expect(startToday, findsNothing);
+
+      // Für Abnehmen wird es zum Start, das Ziel bleibt leer.
+      await chooseKind(tester, 'Abnehmen');
+      expect(startWeight(tester), '82,4');
+      expect(targetWeight(tester), '');
     });
 
     testWidgets('ein Check-in ab 7 Tagen füllt das Startgewicht nicht', (
@@ -424,11 +568,13 @@ void main() {
       await _pump(tester, checkIns: {7: 82.4});
       await openGoal(tester);
 
+      expect(targetWeight(tester), '');
+      await chooseKind(tester, 'Abnehmen');
       expect(startWeight(tester), '');
     });
 
     testWidgets(
-      '„Ab heute starten“ erscheint erst nach einem Wechsel der Art',
+      '„Ab heute … starten“ erscheint erst nach einem Wechsel der Art',
       (tester) async {
         await _pump(tester, checkIns: {1: 78.2}, goal: BodyGoalKind.cut);
         await openGoal(tester);
@@ -438,7 +584,10 @@ void main() {
         await chooseKind(tester, 'Halten');
         expect(startToday, findsOneWidget);
         expect(
-          find.descendant(of: startToday, matching: find.text('78,2 kg')),
+          find.descendant(
+            of: startToday,
+            matching: find.text('Ab heute mit 78,2\u00A0kg starten'),
+          ),
           findsOneWidget,
         );
         // Zurück zur bisherigen Art: keine Zeile mehr.
@@ -459,7 +608,7 @@ void main() {
         find.byKey(const ValueKey('body-target-date-remove')),
         findsOneWidget,
       );
-      await chooseKind(tester, 'Halten');
+      await chooseKind(tester, 'Aufbau');
       await tester.tap(startToday);
       await tester.pumpAndSettle();
 
@@ -471,16 +620,17 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const ValueKey('body-target-weight')),
-        '78',
+        '81',
       );
       await tester.tap(find.byKey(const ValueKey('body-save-goal')));
       await tester.pumpAndSettle();
       final goal = (await tester.runAsync(setup.repository.read))!
           .activeGoal!
           .value;
-      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.kind, BodyGoalKind.bulk);
       expect(goal.startDate, _day(0));
       expect(goal.startWeightKg, 78.2);
+      expect(goal.targetWeightKg, 81);
       expect(goal.targetDate, isNull);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
@@ -495,6 +645,324 @@ void main() {
 
       expect(startToday, findsNothing);
     });
+  });
+
+  group('Einstieg ins Wiegen', () {
+    final mainAction = find.byKey(const ValueKey('body-today-empty'));
+    final plus = find.byKey(const ValueKey('body-open-checkin'));
+
+    testWidgets('ohne Check-in von heute: gefüllte Hauptaktion unter „Heute“', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5});
+
+      final button = tester.widget<GainerPillButton>(mainAction);
+      expect(button.label, 'Check-in eintragen');
+      expect(button.variant, GainerPillVariant.filled);
+      expect(button.expand, isTrue);
+      // Sie steht oben in „Heute“, vor dem Körperziel.
+      expect(
+        tester.getTopLeft(mainAction).dy,
+        greaterThan(tester.getTopLeft(find.text('Heute')).dy),
+      );
+      expect(
+        tester.getTopLeft(mainAction).dy,
+        lessThan(tester.getTopLeft(find.text('Körperziel')).dy),
+      );
+      expect(plus, findsOneWidget);
+
+      await tester.tap(mainAction);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(_weightFocused(tester), isTrue);
+    });
+
+    testWidgets('mit Check-in von heute verschwindet sie, das „+“ bleibt', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {0: 82.4, 1: 82.5});
+
+      expect(mainAction, findsNothing);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(plus, findsOneWidget);
+    });
+  });
+
+  group('Körperziel: Art und Vorschau', () {
+    final summary = find.byKey(const ValueKey('body-goal-summary'));
+    final startField = find.byKey(const ValueKey('body-start-weight'));
+    final targetField = find.byKey(const ValueKey('body-target-weight'));
+    final startToday = find.byKey(const ValueKey('body-goal-start-today'));
+    final saveGoal = find.byKey(const ValueKey('body-save-goal'));
+
+    String fieldText(WidgetTester tester, Finder field) =>
+        tester.widget<CupertinoTextField>(field).controller!.text;
+
+    String summaryText(WidgetTester tester) =>
+        tester.widget<Text>(summary).textSpan!.toPlainText();
+
+    Future<void> openGoal(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseKind(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-goal-kind')),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Sichert das Ziel und liefert das gespeicherte aktive Ziel.
+    Future<BodyGoal> save(WidgetTester tester, _Setup setup) async {
+      await tester.tap(saveGoal);
+      await tester.pumpAndSettle();
+      final goal = (await tester.runAsync(setup.repository.read))!
+          .activeGoal!
+          .value;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      return goal;
+    }
+
+    testWidgets('Halten zeigt ein Gewicht ohne Pfeil und Differenz', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      expect(summaryText(tester), contains('→'));
+      expect(find.text('−6 kg'), findsOneWidget);
+
+      await chooseKind(tester, 'Halten');
+
+      expect(summaryText(tester), 'Halten bei 82,4 kg');
+      expect(find.text('−6 kg'), findsNothing);
+      // Nur das eine Gewicht, das gehalten wird, vorbelegt mit Herkunft.
+      expect(startField, findsNothing);
+      expect(find.text('Halten bei'), findsOneWidget);
+      expect(fieldText(tester, targetField), '82,4');
+      expect(find.text('Gewicht von gestern übernommen'), findsOneWidget);
+    });
+
+    testWidgets('zurück zur vorigen Art kommt das alte Ziel wieder', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      await chooseKind(tester, 'Abnehmen');
+
+      expect(fieldText(tester, startField), '84,0');
+      expect(fieldText(tester, targetField), '78,0');
+      expect(find.text('−6 kg'), findsOneWidget);
+
+      // Ein selbst geändertes Haltegewicht bleibt beim Wechsel stehen.
+      await chooseKind(tester, 'Halten');
+      await tester.enterText(targetField, '83');
+      await tester.pump();
+      expect(find.text('Gewicht von gestern übernommen'), findsNothing);
+      await chooseKind(tester, 'Abnehmen');
+      expect(fieldText(tester, targetField), '83');
+    });
+
+    testWidgets('Halten sichert das eine Gewicht als Start und Ziel', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      final goal = await save(tester, setup);
+
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startWeightKg, 82.4);
+      expect(goal.targetWeightKg, 82.4);
+      // Das Startdatum ändert sich nur über „Ab heute … starten“.
+      expect(goal.startDate, '2026-09-01');
+    });
+
+    testWidgets('ein gespeichertes Halten-Ziel mit eigenem Start bleibt so', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.maintain,
+        goalTargetKg: 82,
+      );
+      // Die Zeile im Tab nennt nur das gehaltene Gewicht.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-open-goal')),
+          matching: find.text('82 kg'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('84 → 82 kg'), findsNothing);
+
+      await openGoal(tester);
+      expect(summaryText(tester), 'Halten bei 82 kg');
+      expect(fieldText(tester, targetField), '82,0');
+      final goal = await save(tester, setup);
+
+      expect(goal.startWeightKg, 84);
+      expect(goal.targetWeightKg, 82);
+    });
+
+    testWidgets(
+      'weg von Halten und zurück lässt das gespeicherte Ziel stehen',
+      (tester) async {
+        final setup = await _pump(
+          tester,
+          checkIns: {1: 82.4},
+          goal: BodyGoalKind.maintain,
+          goalTargetKg: 82,
+        );
+        await openGoal(tester);
+        await chooseKind(tester, 'Abnehmen');
+        await chooseKind(tester, 'Halten');
+
+        // Das gespeicherte Haltegewicht, nicht der Check-in von gestern.
+        expect(fieldText(tester, targetField), '82,0');
+        expect(find.text('Gewicht von gestern übernommen'), findsNothing);
+        final goal = await save(tester, setup);
+        expect(goal.startWeightKg, 84);
+        expect(goal.targetWeightKg, 82);
+      },
+    );
+
+    testWidgets('unpassende Richtung: ruhiger Hinweis statt Differenz', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Aufbau');
+
+      final hint = find.byKey(const ValueKey('body-goal-direction-hint'));
+      String hintText() =>
+          tester.widget<Text>(hint).textSpan!.toPlainText().trim();
+
+      expect(hintText(), endsWith('Aufbau braucht ein Ziel über dem Start'));
+      // Warnfarbe, kein Fehlerrot.
+      expect(
+        tester.widget<Text>(hint).style?.color,
+        GainerColors.light.warning,
+      );
+      expect(find.text('−6 kg'), findsNothing);
+      // Der Server nimmt das Ziel an; Sichern bleibt möglich.
+      expect(tester.widget<GainerPillButton>(saveGoal).onPressed, isNotNull);
+
+      await chooseKind(tester, 'Abnehmen');
+      await tester.enterText(targetField, '86');
+      await tester.pump();
+      expect(hintText(), endsWith('Abnehmen braucht ein Ziel unter dem Start'));
+      await tester.enterText(targetField, '84');
+      await tester.pump();
+      expect(hintText(), endsWith('Ziel gleich Start: dafür „Halten“ wählen'));
+      await tester.enterText(targetField, '80');
+      await tester.pump();
+      expect(hint, findsNothing);
+      expect(find.text('−4 kg'), findsOneWidget);
+    });
+
+    testWidgets('„Ab heute mit … starten“ steht in der Gewichtsgruppe', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Aufbau');
+
+      expect(startToday, findsOneWidget);
+      expect(
+        find.descendant(
+          of: startToday,
+          matching: find.text('Ab heute mit 82,4\u00A0kg starten'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<GainerListRow>(startToday).isAction, isTrue);
+      final rowTop = tester.getTopLeft(startToday).dy;
+      expect(rowTop, greaterThan(tester.getTopLeft(targetField).dy));
+      expect(rowTop, lessThan(tester.getTopLeft(find.text('Zeitraum')).dy));
+
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, startField), '82,4');
+      expect(startToday, findsNothing);
+    });
+
+    testWidgets('mit Halten startet „Ab heute“ das Haltegewicht heute', (
+      tester,
+    ) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 82.4},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+      await tester.enterText(targetField, '83');
+      await tester.pump();
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+
+      expect(fieldText(tester, targetField), '82,4');
+      final goal = await save(tester, setup);
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startDate, _day(0));
+      expect(goal.startWeightKg, 82.4);
+      expect(goal.targetWeightKg, 82.4);
+    });
+
+    // Unter und über der Stapel-Schwelle der Formularzeilen (> 1,5).
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('Hinweise und Aktionen laufen bei Textgröße $scale nicht '
+          'über', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+        final sheet = find.byType(Scrollable).last;
+
+        await openGoal(tester);
+        await chooseKind(tester, 'Aufbau');
+        expect(
+          find.byKey(const ValueKey('body-goal-direction-hint')),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(startToday, 80, scrollable: sheet);
+        expect(startToday, findsOneWidget);
+        await chooseKind(tester, 'Halten');
+        expect(summaryText(tester), 'Halten bei 82,4 kg');
+        var error = tester.takeException();
+        expect(error, isNull, reason: error?.toString());
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+
+        // Ohne Check-in von heute: die Hauptaktion bricht nur an Leerzeichen.
+        expect(find.byKey(const ValueKey('body-today-empty')), findsOneWidget);
+        await _openNew(tester);
+        await tester.enterText(_weightField, '824');
+        await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+        await tester.pumpAndSettle();
+        final confirm = find.byKey(
+          const ValueKey('body-checkin-outlier-confirm'),
+        );
+        await tester.scrollUntilVisible(
+          confirm,
+          80,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(confirm, findsOneWidget);
+        error = tester.takeException();
+        expect(error, isNull, reason: error?.toString());
+      });
+    }
   });
 
   group('Heute-Einstieg aus Widget und Kurzbefehl', () {

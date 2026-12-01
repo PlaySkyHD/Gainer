@@ -84,6 +84,28 @@ void main() {
       expect(positions.every((p) => p.dy == 40), isTrue);
     });
 
+    test('ein nahes Ziel erweitert die Skala, ein fernes nicht', () {
+      const points = [
+        ApiWeightPoint(date: '2026-10-10', weightKg: 82),
+        ApiWeightPoint(date: '2026-10-12', weightKg: 81.5),
+      ];
+      // 81 kg liegt 0,5 kg unter dem Verlauf: nah genug für die Linie.
+      expect(weightGoalPosition(points, 81), WeightGoalPosition.inRange);
+      final positions = weightChartPositions(points, size, goalKg: 81);
+      // Skala 81 bis 82 kg: 82 oben, 81,5 mittig, die Ziellinie unten.
+      expect(positions.first.dy, 12);
+      expect(positions.last.dy, closeTo(40, 1e-9));
+      expect(weightChartGoalY(points, 81, size.height), closeTo(68, 1e-9));
+
+      // Mehr als 1 kg (bzw. die halbe Spanne) entfernt: nur Beschriftung.
+      expect(weightGoalPosition(points, 80.4), WeightGoalPosition.below);
+      expect(weightGoalPosition(points, 83.1), WeightGoalPosition.above);
+      expect(
+        weightChartPositions(points, size, goalKg: 80.4),
+        weightChartPositions(points, size),
+      );
+    });
+
     test('handles width 0 and a single point', () {
       final zero = weightChartPositions(const [
         ApiWeightPoint(date: '2026-10-10', weightKg: 80),
@@ -673,6 +695,38 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('ein Ziel nahe am Verlauf steht als Linie mit Beschriftung', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi(
+      (_) async => _insights(
+        activeGoal: const ApiActiveGoalInsight(
+          kind: 'cut',
+          startWeightKg: 84,
+          targetWeightKg: 81,
+          startDate: '2026-09-01',
+        ),
+      ),
+    );
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    // Die Beschriftung steht an der Linie im Verlauf, ohne Richtungspfeil.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-weight-chart-area')),
+        matching: find.text('Ziel 81 kg'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('↓'), findsNothing);
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
   });
 
   testWidgets('a goal outside the series points to where it lies', (
