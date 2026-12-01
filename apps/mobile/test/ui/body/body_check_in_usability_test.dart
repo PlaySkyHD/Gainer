@@ -8,10 +8,12 @@ import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinat
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
+import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
@@ -19,6 +21,7 @@ import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
+import '../../support/legacy_preferences.dart';
 import '../feedback_test_support.dart';
 
 const _account = '00000000-0000-4000-8000-000000000003';
@@ -47,6 +50,7 @@ Future<_Setup> _pump(
   BodyGoalKind? goal,
   double goalStartKg = 84,
   double goalTargetKg = 78,
+  WeightUnit? unit,
 }) async {
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1;
@@ -55,8 +59,9 @@ Future<_Setup> _pump(
   final database = LocalDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   var id = 900;
+  final store = LocalSyncStore(database: database, accountId: _account);
   final repository = BodyRepository(
-    store: LocalSyncStore(database: database, accountId: _account),
+    store: store,
     clock: () => _now,
     ids: () => '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
   );
@@ -74,8 +79,17 @@ Future<_Setup> _pump(
       targetDate: '2026-10-12',
     );
   }
+  TrainingPreferences? preferences;
+  if (unit != null) {
+    preferences = TrainingPreferences(store: store);
+    await seedTrainingPreferences(
+      preferences,
+      TrainingPreferenceValues(weightUnit: unit),
+    );
+  }
   final model = BodyViewModel(
     repository,
+    trainingPreferences: preferences,
     health: switch (health) {
       final platform? => CheckInHealthCoordinator(
         platform: platform,
@@ -237,9 +251,9 @@ void main() {
   });
 
   group('Vorwert und Ausreißer', () {
-    const warning =
-        'Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut '
-        '„Sichern“ tippen.';
+    const warning = 'Deutlich anders als zuletzt (82,5 kg)';
+    final suggestion = find.byKey(const ValueKey('body-checkin-outlier-fix'));
+    final confirm = find.byKey(const ValueKey('body-checkin-outlier-confirm'));
 
     String? placeholder(WidgetTester tester) =>
         tester.widget<CupertinoTextField>(_weightField).placeholder?.trim();
@@ -300,18 +314,53 @@ void main() {
 
       expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
       expect(find.text(warning), findsOneWidget);
+      // Ein Hinweis in Warnfarbe, kein Fehlerrot.
+      expect(
+        tester.widget<Text>(find.text(warning)).style?.color,
+        GainerColors.light.warning,
+      );
       expect(find.text('Check-in gesichert'), findsNothing);
       expect(haptics, contains(hapticWarning));
       expect(await tester.runAsync(() => savedToday(setup)), isNull);
-      await tester.pump(const Duration(seconds: 1));
+      // Zwei klare Wege: korrigieren oder ausdrücklich bestätigen.
+      expect(
+        find.descendant(of: suggestion, matching: find.text('82,4 kg meinen?')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: confirm, matching: find.text('824 kg ist richtig')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ein zweites „Sichern“ übernimmt den Wert', (tester) async {
+    testWidgets('ein weiteres „Sichern“ übernimmt den Ausreißer nicht', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
       final setup = await _pump(tester, checkIns: {1: 82.5});
       await _openNew(tester);
       await enterWeightAndSave(tester, '824');
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      haptics.clear();
+      await tester.pump(const Duration(seconds: 2));
       await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      // Der Hinweis kommt erneut mit Warn-Haptik; nichts ist gesichert.
+      expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+      expect(find.text(warning), findsOneWidget);
+      expect(haptics, contains(hapticWarning));
+      expect(find.text('Check-in gesichert'), findsNothing);
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+    });
+
+    testWidgets('„824 kg ist richtig“ sichert ausdrücklich', (tester) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -319,6 +368,76 @@ void main() {
       expect(find.text('Check-in gesichert'), findsOneWidget);
       expect(await tester.runAsync(() => savedToday(setup)), 824);
       await settle(tester);
+    });
+
+    testWidgets('„82,4 kg meinen?“ übernimmt den Wert ins Feld', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '824');
+      await tester.pumpAndSettle();
+      await tester.tap(suggestion);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<CupertinoTextField>(_weightField).controller!.text,
+        '82,4',
+      );
+      expect(find.text(warning), findsNothing);
+      // Nur ins Feld übernommen; gesichert wird wie immer mit „Sichern“.
+      expect(await tester.runAsync(() => savedToday(setup)), isNull);
+      await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in gesichert'), findsOneWidget);
+      expect(await tester.runAsync(() => savedToday(setup)), 82.4);
+      await settle(tester);
+    });
+
+    testWidgets('ohne passende Kommaverschiebung nur die Bestätigung', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {1: 82.5});
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '95');
+      await tester.pumpAndSettle();
+
+      expect(find.text(warning), findsOneWidget);
+      expect(suggestion, findsNothing);
+      expect(
+        find.descendant(of: confirm, matching: find.text('95 kg ist richtig')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Vorschlag und Bestätigung in der Kontoeinheit lbs', (
+      tester,
+    ) async {
+      // 82,5 kg = 181,9 lbs; 1819 ist dieselbe Zahl ohne Komma.
+      await _pump(tester, checkIns: {1: 82.5}, unit: WeightUnit.lbs);
+      await _openNew(tester);
+      await enterWeightAndSave(tester, '1819');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Deutlich anders als zuletzt (181,9 lbs)'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: suggestion,
+          matching: find.text('181,9 lbs meinen?'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: confirm,
+          matching: find.text('1.819 lbs ist richtig'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('ein schneller Doppeltipp bestätigt nicht', (tester) async {
@@ -333,14 +452,13 @@ void main() {
       expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
       expect(find.text(warning), findsOneWidget);
       expect(await tester.runAsync(() => savedToday(setup)), isNull);
-      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('eine Änderung im Feld hebt den Hinweis auf', (tester) async {
       final setup = await _pump(tester, checkIns: {1: 82.5});
       await _openNew(tester);
       await enterWeightAndSave(tester, '824');
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
 
       await tester.enterText(_weightField, '825');
       await tester.pump();

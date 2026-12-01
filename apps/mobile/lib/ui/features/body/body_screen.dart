@@ -57,11 +57,9 @@ const _referenceMaxDays = 30;
 
 /// Weicht ein Gewicht um mehr als diesen Anteil vom Vorwert ab, fragt der
 /// Check-in vor dem Sichern nach (nur ein Hinweis, keine Validierung).
+/// Übernommen wird ein Ausreißer nur über die ausdrückliche Bestätigung am
+/// Hinweis, nie über ein weiteres „Sichern“.
 const _outlierShare = 0.10;
-
-/// Erst nach dieser Zeit zählt ein erneutes „Sichern“ als Bestätigung; ein
-/// schneller Doppeltipp übernimmt einen Ausreißer nicht.
-const _outlierConfirmDelay = Duration(milliseconds: 600);
 
 class BodyScreen extends StatefulWidget {
   const BodyScreen({
@@ -164,11 +162,8 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Feld hebt ihn auf.
   String? _outlierText;
 
-  /// Ob ein erneutes „Sichern“ den Ausreißer jetzt übernimmt.
-  bool _outlierConfirmable = false;
-  Timer? _outlierTimer;
-
-  /// Bestätigter Ausreißer dieses Editors; er fragt nicht noch einmal.
+  /// Ausdrücklich bestätigter Ausreißer dieses Editors („824 kg ist
+  /// richtig“); er fragt nicht noch einmal.
   String? _confirmedOutlierText;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
@@ -293,7 +288,6 @@ class _BodyScreenState extends State<BodyScreen> {
       controller.dispose();
     }
     _checkInWeightFocus.dispose();
-    _outlierTimer?.cancel();
     _composition.dispose();
     super.dispose();
   }
@@ -904,7 +898,7 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   Widget _editorFields(
-    BuildContext context,
+    BuildContext sheetContext,
     BodyViewModel model, {
     required bool goal,
     required StateSetter rebuild,
@@ -943,18 +937,26 @@ class _BodyScreenState extends State<BodyScreen> {
                         unawaited(_loadHealth(model, _checkInDate));
                       }),
               ),
-              _numberRow(
-                'Gewicht',
-                _checkInWeight,
-                unit: unitLabel,
-                placeholder: switch (_referenceCheckIn(model)) {
-                  final reference? => 'zuletzt ${_plainWeight(reference)}',
-                  null => _emptyPlaceholder,
-                },
-                errorText:
-                    _outlierError(model) ?? _weightError(errors['weightKg']),
-                fieldKey: const ValueKey('body-checkin-weight'),
-                focusNode: _checkInWeightFocus,
+              // Feld und Ausreißer-Hinweis in einem Eintrag: keine Trennlinie
+              // zwischen der Zahl und dem, was zu ihr gesagt wird.
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _numberRow(
+                    'Gewicht',
+                    _checkInWeight,
+                    unit: unitLabel,
+                    placeholder: switch (_referenceCheckIn(model)) {
+                      final reference? => 'zuletzt ${_plainWeight(reference)}',
+                      null => _emptyPlaceholder,
+                    },
+                    errorText: _weightError(errors['weightKg']),
+                    fieldKey: const ValueKey('body-checkin-weight'),
+                    focusNode: _checkInWeightFocus,
+                  ),
+                  ?_outlierHint(sheetContext, model),
+                ],
               ),
             ],
           ),
@@ -997,15 +999,60 @@ class _BodyScreenState extends State<BodyScreen> {
     widget.viewModel.weightUnit.value.fromKg(entry.weightKg),
   );
 
-  /// Hinweis am Gewicht, solange die Eingabe der beim Hinweis gleicht.
-  String? _outlierError(BodyViewModel model) {
+  /// Hinweis am Gewicht, solange die Eingabe der beim Hinweis gleicht:
+  /// „Deutlich anders als zuletzt (82,5 kg)“.
+  String? _outlierMessage(BodyViewModel model) {
     if (_outlierText == null || _checkInWeight.text != _outlierText) {
       return null;
     }
     final reference = _referenceCheckIn(model);
     if (reference == null) return null;
-    return 'Deutlich anders als zuletzt (${_formatWeight(reference.weightKg)}).'
-        ' Zum Übernehmen erneut „Sichern“ tippen.';
+    return 'Deutlich anders als zuletzt (${_formatWeight(reference.weightKg)})';
+  }
+
+  /// Hinweis in Warnfarbe mit zwei Wegen: „82,4 kg meinen?“ übernimmt eine
+  /// passende Kommaverschiebung ins Feld, „824 kg ist richtig“ bestätigt
+  /// ausdrücklich und sichert. Ohne offenen Hinweis null.
+  Widget? _outlierHint(BuildContext sheetContext, BodyViewModel model) {
+    final message = _outlierMessage(model);
+    final reference = _referenceCheckIn(model);
+    final value = _parseEditableDouble(_checkInWeight);
+    if (message == null || reference == null || value == null) return null;
+    final unitLabel = _unitLabel(_unit);
+    final shifted = _commaShift(value, reference);
+    final typed = _checkInWeight.text;
+    return _OutlierHint(
+      message: message,
+      suggestion: shifted == null
+          ? null
+          : '${formatGermanNumber(shifted, maxDecimals: 2)} $unitLabel meinen?',
+      confirmLabel:
+          '${formatGermanNumber(value, maxDecimals: 2)} $unitLabel ist richtig',
+      onSuggest: shifted == null || model.isSaving
+          ? null
+          : () {
+              GainerHaptics.selection();
+              // Die Änderung im Feld hebt den Hinweis auf.
+              _checkInWeight.text = _editableWeight(shifted);
+            },
+      onConfirm: model.isSaving
+          ? null
+          : () {
+              _confirmedOutlierText = typed;
+              _clearOutlier();
+              unawaited(_saveFromSheet(sheetContext, model, goal: false));
+            },
+    );
+  }
+
+  /// Kommaverschiebung (÷ 10 oder × 10), die in die Nähe des Vorwerts
+  /// führt, z. B. 824 → 82,4 oder 8,24 → 82,4; in der Eingabeeinheit.
+  double? _commaShift(double value, DailyCheckIn reference) {
+    final last = weightForDisplay(reference.weightKg, _unit);
+    for (final candidate in [value / 10, value * 10]) {
+      if ((candidate - last).abs() / last <= _outlierShare) return candidate;
+    }
+    return null;
   }
 
   void _onCheckInWeightChanged() {
@@ -1014,16 +1061,13 @@ class _BodyScreenState extends State<BodyScreen> {
     }
   }
 
-  void _clearOutlier() {
-    _outlierText = null;
-    _outlierConfirmable = false;
-    _outlierTimer?.cancel();
-    _outlierTimer = null;
-  }
+  void _clearOutlier() => _outlierText = null;
 
   /// Prüft die Eingabe vor dem Sichern gegen den Vorwert. Liefert true,
   /// wenn gesichert werden darf; sonst steht der Hinweis am Feld. Ein
-  /// unverändert gespeichertes Gewicht des Tages fragt nicht noch einmal.
+  /// weiteres „Sichern“ übernimmt den Ausreißer nie, sondern zeigt den
+  /// Hinweis erneut; nur „… ist richtig“ bestätigt ihn. Ein unverändert
+  /// gespeichertes Gewicht des Tages fragt nicht noch einmal.
   bool _confirmOutlier(BodyViewModel model) {
     final text = _checkInWeight.text;
     final value = _parseEditableDouble(_checkInWeight);
@@ -1041,22 +1085,11 @@ class _BodyScreenState extends State<BodyScreen> {
                 _editableWeight(weightForDisplay(saved.weightKg, _unit)))) {
       return true;
     }
-    if (_outlierText == text) {
-      if (!_outlierConfirmable) return false;
-      _confirmedOutlierText = text;
-      _clearOutlier();
-      return true;
-    }
+    // Erstes oder erneutes „Sichern“: der Hinweis steht (wieder) am Feld.
     _outlierText = text;
-    _outlierConfirmable = false;
-    _outlierTimer?.cancel();
-    _outlierTimer = Timer(
-      _outlierConfirmDelay,
-      () => _outlierConfirmable = true,
-    );
     _sheetSetState?.call(() {});
     GainerHaptics.warning();
-    if (_outlierError(model) case final message?) {
+    if (_outlierMessage(model) case final message?) {
       unawaited(gainerAnnounce(context, message, assertive: true));
     }
     return false;
@@ -1536,6 +1569,93 @@ Widget _numberRow(
   fieldKey: fieldKey,
   focusNode: focusNode,
 );
+
+/// Tippfehler-Rückfrage unter dem Gewicht: ruhiger Hinweis in Warnfarbe
+/// (kein Fehlerrot), darunter der Kommavorschlag und die ausdrückliche
+/// Bestätigung als eigene Knöpfe.
+class _OutlierHint extends StatelessWidget {
+  const _OutlierHint({
+    required this.message,
+    required this.suggestion,
+    required this.confirmLabel,
+    required this.onSuggest,
+    required this.onConfirm,
+  });
+
+  final String message;
+
+  /// „82,4 kg meinen?“; null, wenn keine Kommaverschiebung passt.
+  final String? suggestion;
+  final String confirmLabel;
+  final VoidCallback? onSuggest;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        0,
+        GainerSpacing.m,
+        GainerSpacing.s,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 1,
+                  right: GainerSpacing.xxs,
+                ),
+                child: Icon(
+                  CupertinoIcons.exclamationmark_triangle_fill,
+                  size: MediaQuery.textScalerOf(context).scale(15),
+                  color: colors.warning,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  message,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.warning,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          Wrap(
+            spacing: GainerSpacing.xs,
+            runSpacing: GainerSpacing.xs,
+            children: [
+              if (suggestion case final label?)
+                GainerPillButton(
+                  key: const ValueKey('body-checkin-outlier-fix'),
+                  label: label,
+                  variant: GainerPillVariant.tonal,
+                  compact: true,
+                  onPressed: onSuggest,
+                ),
+              GainerPillButton(
+                key: const ValueKey('body-checkin-outlier-confirm'),
+                label: confirmLabel,
+                variant: GainerPillVariant.plain,
+                compact: true,
+                onPressed: onConfirm,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.message, super.key});
