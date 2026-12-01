@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_screen.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
@@ -91,7 +92,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Health-Proben laden'));
+      await tester.tap(find.byKey(const ValueKey('health-load')));
       await tester.pumpAndSettle();
 
       await expectLater(
@@ -136,7 +137,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Health-Proben laden'));
+    await tester.tap(find.byKey(const ValueKey('health-load')));
     await tester.pumpAndSettle();
 
     expect(health.authorizationRequests, 1);
@@ -148,9 +149,7 @@ void main() {
     );
     expect(find.text('Keine Werte im Zeitraum gefunden.'), findsOneWidget);
     expect(
-      find.text(
-        'Das bedeutet nicht automatisch, dass der Zugriff verweigert wurde.',
-      ),
+      find.text('Das heißt nicht, dass der Zugriff verweigert wurde.'),
       findsOneWidget,
     );
   });
@@ -197,7 +196,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Health-Proben laden'));
+    await tester.tap(find.byKey(const ValueKey('health-load')));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -261,7 +260,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Health-Proben laden'));
+      await tester.tap(find.byKey(const ValueKey('health-load')));
       await tester.pumpAndSettle();
       expect(viewModel.review, isNotNull);
       await tester.scrollUntilVisible(
@@ -327,20 +326,20 @@ void main() {
       final threeDaysAgo = DateTime(today.year, today.month, today.day - 3);
       await tester.tap(find.byKey(const ValueKey('health-from')));
       await tester.pumpAndSettle();
+      // Der Kalender klappt direkt unter der Zeile auf, ohne zweites Sheet.
       tester
-          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-          .onDateTimeChanged(threeDaysAgo);
-      await tester.tap(find.text('Fertig'));
+          .widget<GainerCalendar>(find.byType(GainerCalendar))
+          .onChanged(threeDaysAgo);
       await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('health-from')),
-          matching: find.text(_displayDate(threeDaysAgo)),
+          matching: find.text(_displayDate(threeDaysAgo, _fixedNow)),
         ),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Health-Proben laden'));
+      await tester.tap(find.byKey(const ValueKey('health-load')));
       await tester.pumpAndSettle();
       expect(health.lastFromUtc, threeDaysAgo.toUtc());
     },
@@ -380,11 +379,11 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('health-from')),
-          matching: find.text(_displayDate(start)),
+          matching: find.text(_displayDate(start, now)),
         ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Health-Proben laden'));
+      await tester.tap(find.byKey(const ValueKey('health-load')));
       await tester.pumpAndSettle();
       expect(health.lastFromUtc, start.toUtc());
     },
@@ -394,8 +393,9 @@ void main() {
 String _formatDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
-String _displayDate(DateTime value) =>
-    '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
+/// Wie die Datumszeilen: „Heute“, „Gestern“, sonst „11. Okt.“.
+String _displayDate(DateTime value, DateTime today) =>
+    formatGermanRelativeDate(value, today: today);
 
 /// Feste Uhr (mittags, fern von Mitternacht und Zeitumstellung).
 final _fixedNow = DateTime(2026, 10, 14, 12);

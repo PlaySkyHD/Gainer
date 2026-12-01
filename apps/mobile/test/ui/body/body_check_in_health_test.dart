@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinat
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
@@ -108,6 +109,16 @@ FakeHealthPlatform _healthWithData(DateTime today) => FakeHealthPlatform()
     sourceName: 'Watch',
   );
 
+/// Text in der Schlafgruppe, ohne Platzhalter des Gewichts oder den Screen
+/// unter dem Sheet.
+Finder _inSleep(String text) => find.descendant(
+  of: find.ancestor(
+    of: find.byKey(const ValueKey('body-checkin-bedtime')),
+    matching: find.byType(GainerGroupedSection),
+  ),
+  matching: find.text(text),
+);
+
 String _weightText(WidgetTester tester) => tester
     .widget<CupertinoTextField>(
       find.byKey(const ValueKey('body-checkin-weight')),
@@ -121,16 +132,61 @@ Future<void> _pickTime(
   int hour,
   int minute,
 ) async {
-  await tester.tap(find.byKey(ValueKey(rowKey)));
-  await tester.pumpAndSettle();
-  tester
-      .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-      .onDateTimeChanged(DateTime(2000, 1, 1, hour, minute));
-  await tester.tap(find.text('Fertig'));
+  // Eine leere Uhrzeit übernimmt beim ersten Antippen den Vorschlag. Danach
+  // setzt der Test die Zeit über die Zeile, ohne das Raster aufzuklappen
+  // (die Testschrift ist breiter als das Raster).
+  if (find
+      .byType(GainerDateRow)
+      .evaluate()
+      .every((element) => element.widget.key != ValueKey(rowKey))) {
+    await tester.tap(find.byKey(ValueKey(rowKey)));
+    await tester.pumpAndSettle();
+  }
+  tester.widget<GainerDateRow>(find.byKey(ValueKey(rowKey))).onChanged!(
+    DateTime(2000, 1, 1, hour, minute),
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('the first tap on an empty time adopts the suggestion', (
+    tester,
+  ) async {
+    final h = _harness(tester, FakeHealthPlatform());
+    await _open(tester, h);
+
+    await tester.tap(find.byKey(const ValueKey('body-checkin-bedtime')));
+    await tester.pumpAndSettle();
+    // 23:00 steht jetzt an der Zeile; das Raster ist noch zu.
+    expect(find.text('23:00'), findsOneWidget);
+    expect(find.byType(GainerTimeOfDayPicker), findsNothing);
+    expect(_inSleep('Eintragen'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('body-checkin-wake')));
+    await tester.pumpAndSettle();
+    expect(find.text('07:00'), findsOneWidget);
+    expect(find.text('8 h'), findsOneWidget);
+  });
+
+  testWidgets('a stored duration without times is labelled as stored', (
+    tester,
+  ) async {
+    final h = _harness(tester, FakeHealthPlatform());
+    await h.repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_day),
+        weightKg: 80,
+        sleepMinutes: 438,
+      ),
+    );
+    await h.model.load();
+    await _open(tester, h);
+
+    expect(_inSleep('7 h 18 min'), findsOneWidget);
+    expect(_inSleep('Gespeichert'), findsOneWidget);
+    expect(_inSleep('Eintragen'), findsNWidgets(2));
+  });
+
   for (final brightness in [Brightness.light, Brightness.dark]) {
     testWidgets('check-in sheet matches golden in ${brightness.name} mode', (
       tester,
@@ -165,8 +221,10 @@ void main() {
     final h = _harness(tester, FakeHealthPlatform());
     await _open(tester, h);
 
-    // Gewicht, Körperfett und fettfreie Masse.
-    expect(find.byType(CupertinoTextField), findsNWidgets(3));
+    // Nur das Gewicht; Körperfett und fettfreie Masse liegen eingeklappt
+    // unter „Weitere Messwerte“.
+    expect(find.byType(CupertinoTextField), findsOneWidget);
+    expect(find.text('Weitere Messwerte'), findsOneWidget);
     for (final label in ['Kalorien', 'Protein', 'Kohlenhydrate', 'Fett']) {
       expect(find.text(label), findsNothing);
     }
@@ -181,7 +239,7 @@ void main() {
     await _open(tester, h);
 
     expect(find.text('Keine Daten aus Apple Health'), findsOneWidget);
-    expect(find.text('Nicht gesetzt'), findsNWidgets(2));
+    expect(_inSleep('Eintragen'), findsNWidgets(2));
     expect(find.text('Gewicht aus Apple Health'), findsNothing);
 
     await tester.enterText(
@@ -463,9 +521,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('body-checkin-date')));
     await tester.pumpAndSettle();
     tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(yesterday);
-    await tester.tap(find.text('Fertig'));
+        .widget<GainerCalendar>(find.byType(GainerCalendar))
+        .onChanged(yesterday);
     await tester.pumpAndSettle();
 
     expect(h.health.stepReads, hasLength(2));

@@ -1,3 +1,6 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
 import 'screenshot_harness.dart';
 
 /// Szenarien für den Bereich Check-in.
@@ -26,6 +29,25 @@ final checkinScenarios = <ScreenshotScenario>[
       await d.scrollBy(300);
     },
   ),
+  ScreenshotScenario(
+    'checkin-sheet-more',
+    'Sheet Check-in, weitere Messwerte aufgeklappt',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.tapKey('body-checkin-more');
+    },
+  ),
+  ScreenshotScenario(
+    'checkin-sheet-required',
+    'Sheet Check-in nach Sichern ohne Gewicht',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.enterText(find.byKey(const ValueKey('body-checkin-weight')), '');
+      await d.tapKey('body-save-checkin');
+    },
+  ),
   ScreenshotScenario('checkin-date-picker', 'Datumsauswahl im Check-in', (
     d,
   ) async {
@@ -39,6 +61,8 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.tab('Check-in');
     await d.tapKey('body-open-checkin');
     await d.scrollToKey('body-checkin-bedtime');
+    // Das erste Antippen übernimmt 23:00, das zweite klappt die Zeit auf.
+    await d.tapKey('body-checkin-bedtime');
     await d.tapKey('body-checkin-bedtime');
   }),
   ScreenshotScenario('goal-sheet', 'Sheet Körperziel', (d) async {
@@ -60,6 +84,9 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.tab('Check-in');
     await d.scrollToKey('body-open-goal');
     await d.tapKey('body-open-goal');
+    // Das erste Antippen übernimmt „In 12 Wochen“, das zweite klappt den
+    // Kalender auf.
+    await d.tapKey('body-target-date');
     await d.tapKey('body-target-date');
   }),
   ScreenshotScenario('energy-calculator', 'Kalorienziel berechnen, oben', (

@@ -38,16 +38,15 @@ class RestingHistoryCard extends StatelessWidget {
     return GainerGroupedSection(
       header: 'Ruhepuls und HRV',
       footer: visible.isEmpty
-          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf der '
-                'letzten $days Tage.'
+          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf.'
           : null,
       children: [
         if (visible.isNotEmpty) _history(context, from, visible),
         if (onMeasure != null)
           GainerListRow(
             key: const ValueKey('body-open-hrv'),
-            title: 'HRV-Messung',
-            subtitle: 'Mit Pulsgurt, 1 bis 5 Minuten',
+            title: 'HRV messen',
+            subtitle: '1 bis 5 Minuten',
             leadingIcon: CupertinoIcons.waveform_path_ecg,
             showChevron: true,
             onTap: onMeasure,

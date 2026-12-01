@@ -97,7 +97,8 @@ void main() {
       await open(tester);
 
       expect(find.text('Persönliche Daten'), findsWidgets);
-      expect(find.text('14.03.1998 · 28 Jahre'), findsOneWidget);
+      expect(find.text('14. März 1998'), findsOneWidget);
+      expect(find.text('28 Jahre'), findsOneWidget);
       expect(find.text('180,5 cm'), findsOneWidget);
       expect(find.text('190 bpm'), findsOneWidget);
       expect(find.text('55 bpm'), findsOneWidget);
@@ -126,11 +127,11 @@ void main() {
       await open(tester);
 
       expect(find.text('Fehlt'), findsNWidgets(3));
-      expect(find.text('optional'), findsNWidgets(2));
+      expect(find.text('Optional'), findsNWidgets(2));
       expect(
         find.text(
-          'Für den Kalorienrechner. Die Formeln unterscheiden nur '
-          'diese beiden.',
+          'Für den Kalorienrechner; seine Formeln kennen nur diese zwei '
+          'Geschlechter.',
         ),
         findsOneWidget,
       );
@@ -166,15 +167,17 @@ void main() {
 
       await tester.tap(row('birth-date'));
       await settle(tester);
-      final picker = tester.widget<CupertinoDatePicker>(
-        find.byType(CupertinoDatePicker),
+      final calendar = tester.widget<GainerCalendar>(
+        find.byType(GainerCalendar),
       );
-      expect(picker.initialDateTime, DateTime(1992));
-      await tester.tap(find.text('Fertig'));
+      expect(calendar.value, DateTime(1992));
+      // Ein Tag übernimmt sofort und schließt die Auswahl.
+      calendar.onChanged(DateTime(1992));
       await settle(tester);
 
       expect(state().values.birthDate, '1992-01-01');
-      expect(find.text('01.01.1992 · 34 Jahre'), findsOneWidget);
+      expect(find.text('1. Jan. 1992'), findsOneWidget);
+      expect(find.text('34 Jahre'), findsOneWidget);
       expect(find.text('In Cardio war Alter 34 hinterlegt'), findsNothing);
     });
   });
