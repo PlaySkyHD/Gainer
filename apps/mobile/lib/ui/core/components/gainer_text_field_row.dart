@@ -19,6 +19,7 @@ class GainerTextFieldRow extends StatelessWidget {
     this.fieldKey,
     this.maxLines = 1,
     this.minLines = 1,
+    this.focusNode,
     super.key,
   });
 
@@ -42,6 +43,10 @@ class GainerTextFieldRow extends StatelessWidget {
   /// Mindestzahl sichtbarer Zeilen eines mehrzeiligen Felds.
   final int minLines;
 
+  /// Fokus von außen, etwa um ein Feld beim Öffnen eines Sheets sofort
+  /// tippbereit zu machen.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -54,6 +59,7 @@ class GainerTextFieldRow extends StatelessWidget {
       style: GainerTypography.body.copyWith(color: colors.primaryText),
     );
     final field = CupertinoTextField.borderless(
+      focusNode: focusNode,
       key: fieldKey,
       controller: controller,
       placeholder: placeholder,
