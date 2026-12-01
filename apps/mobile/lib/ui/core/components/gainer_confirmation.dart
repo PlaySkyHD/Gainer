@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_sheet.dart';
 
 /// Lässt VoiceOver eine kurze Rückmeldung vorlesen, etwa „Kopiert“.
 /// Fehler laufen mit `assertive`, damit sie laufende Ansagen unterbrechen.
@@ -45,6 +46,11 @@ _GainerHudHandle? _activeHud;
 /// sichtbar, die nicht antippbar ist und nach [duration] von selbst
 /// verschwindet. Eine neue Bestätigung ersetzt eine noch sichtbare.
 ///
+/// Liegt ein Sheet mit [GainerSheetHeader] oben, steht die Pille unter
+/// dessen Kopf, damit sie X und „Fertig“ nicht verdeckt, gleich ob das Sheet
+/// oder die Seite darunter meldet. Ein Sheet ohne solchen Kopf zeigt sie am
+/// unteren Rand. Auf Seiten bleibt sie oben.
+///
 /// Mit `showHud: false` bleibt es bei Haptik und Ansage, etwa wenn die Zeile
 /// den Zustand schon selbst zeigt (siehe `GainerCopyRow`).
 Future<void> showGainerConfirmation(
@@ -78,6 +84,7 @@ void _showHud(
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
+  final placement = _placementFor(context);
   _activeHud?.remove();
   late final _GainerHudHandle handle;
   final entry = OverlayEntry(
@@ -85,12 +92,41 @@ void _showHud(
       message: message,
       kind: kind,
       duration: duration,
+      placement: placement,
       onDone: () => handle.remove(),
     ),
   );
   handle = _GainerHudHandle(entry);
   _activeHud = handle;
   overlay.insert(entry);
+}
+
+/// Wo die Pille steht: oben auf der Seite, unter einem Sheet-Kopf (globale
+/// Unterkante) oder am unteren Rand eines Sheets ohne Kopf.
+sealed class _HudPlacement {
+  const _HudPlacement();
+}
+
+final class _HudTop extends _HudPlacement {
+  const _HudTop();
+}
+
+final class _HudBelow extends _HudPlacement {
+  const _HudBelow(this.y);
+
+  final double y;
+}
+
+final class _HudBottom extends _HudPlacement {
+  const _HudBottom();
+}
+
+_HudPlacement _placementFor(BuildContext context) {
+  if (gainerTopSheetHeaderBottom() case final y?) return _HudBelow(y);
+  // Ein Sheet ohne Kopf meldet selbst: unten statt über seinem Inhalt.
+  final route = ModalRoute.of(context);
+  if (route is PopupRoute && route.isCurrent) return const _HudBottom();
+  return const _HudTop();
 }
 
 final class _GainerHudHandle {
@@ -114,12 +150,14 @@ class _GainerHud extends StatefulWidget {
     required this.message,
     required this.kind,
     required this.duration,
+    required this.placement,
     required this.onDone,
   });
 
   final String message;
   final GainerConfirmationKind kind;
   final Duration duration;
+  final _HudPlacement placement;
   final VoidCallback onDone;
 
   @override
@@ -214,32 +252,65 @@ class _GainerHudState extends State<_GainerHud>
         ),
       ),
     );
+    final animated = AnimatedBuilder(
+      animation: _curve,
+      child: pill,
+      builder: (context, child) {
+        final t = _curve.value;
+        final faded = Opacity(opacity: t, child: child);
+        // Bei reduzierter Bewegung nur Einblenden, kein Größenwechsel.
+        if (reduceMotion) return faded;
+        return Transform.scale(scale: 0.95 + 0.05 * t, child: faded);
+      },
+    );
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.xs,
-                GainerSpacing.m,
-                0,
-              ),
-              child: AnimatedBuilder(
-                animation: _curve,
-                child: pill,
-                builder: (context, child) {
-                  final t = _curve.value;
-                  final faded = Opacity(opacity: t, child: child);
-                  // Bei reduzierter Bewegung nur Einblenden, kein Größenwechsel.
-                  if (reduceMotion) return faded;
-                  return Transform.scale(scale: 0.95 + 0.05 * t, child: faded);
-                },
+        child: switch (widget.placement) {
+          _HudTop() => SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  GainerSpacing.m,
+                  GainerSpacing.xs,
+                  GainerSpacing.m,
+                  0,
+                ),
+                child: animated,
               ),
             ),
           ),
-        ),
+          // Unter dem Sheet-Kopf: X und „Fertig“ bleiben sichtbar.
+          _HudBelow(:final y) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              y + GainerSpacing.xs,
+              GainerSpacing.m,
+              0,
+            ),
+            child: Align(alignment: Alignment.topCenter, child: animated),
+          ),
+          // Über Tastatur und Home-Indikator am unteren Rand.
+          _HudBottom() => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GainerSpacing.m,
+                    0,
+                    GainerSpacing.m,
+                    GainerSpacing.m,
+                  ),
+                  child: animated,
+                ),
+              ),
+            ),
+          ),
+        },
       ),
     );
   }

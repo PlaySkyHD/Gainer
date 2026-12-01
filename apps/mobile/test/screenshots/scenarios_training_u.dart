@@ -25,6 +25,16 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
     },
   ),
   ScreenshotScenario(
+    'training-rest-new-shortcut',
+    'Neuer Pausen-Shortcut im selben Sheet: „3:00“ ohne „Minuten“, '
+        'Vorschläge in zwei Reihen zu drei gleich großen Spalten',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tapSemantics('Timer');
+      await d.tapSemantics('Shortcut hinzufügen');
+    },
+  ),
+  ScreenshotScenario(
     'training-u-reopen',
     'Zwei Sätze per Kreis erfasst; der Haken öffnet sie wieder',
     (d) async {
