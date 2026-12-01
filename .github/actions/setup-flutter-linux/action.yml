@@ -3,6 +3,14 @@ description: >
   Installs the pinned Flutter stable SDK after checking its SHA-256 and resolves the
   app's Dart packages from the lockfile.
 
+inputs:
+  enforce-lockfile:
+    description: >
+      'true' resolves strictly from pubspec.lock. 'false' lets pub rewrite the lock file; only the
+      Dependabot workflow uses that to repair a stale lock file.
+    required: false
+    default: 'true'
+
 runs:
   using: composite
   steps:
@@ -38,7 +46,14 @@ runs:
     - name: Resolve dependencies
       shell: bash
       working-directory: apps/mobile
-      run: flutter pub get --enforce-lockfile
+      env:
+        ENFORCE_LOCKFILE: ${{ inputs.enforce-lockfile }}
+      run: |
+        if [[ "$ENFORCE_LOCKFILE" == 'false' ]]; then
+          flutter pub get
+        else
+          flutter pub get --enforce-lockfile
+        fi
 
     # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
     # failed main runs with "618 jwt:expired". Its build hook checks a present file against the
