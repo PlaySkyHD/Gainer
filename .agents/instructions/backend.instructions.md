@@ -28,9 +28,11 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 
 ## MCP-Connector
 
-- Was die App zeigt, muss auch der lesende MCP-Server (`src/Gainer.Api/Mcp/`) liefern. Neue Daten, Ansichten, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern.
+- Was die App zeigt oder erfasst, muss auch der MCP-Server (`src/Gainer.Api/Mcp/`) lesen bzw. schreiben können. Neue Daten, Ansichten, Eingaben, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern.
 - Grundsätze für Assistenten stehen in `GainerMcpGuidance.Instructions` (feste Regeln für jeden Client) und im Skill `Mcp/Skills/fitness-data-principles/SKILL.md` (welches Tool welche Frage beantwortet). Ein neues Tool, das eine typische Nutzerfrage beantwortet, kommt in die Tabelle des Skills; `ConnectorFlowTests` prüft, dass jedes dort genannte Tool existiert.
-- Tools liefern eigene Ergebnis-Records ohne Sync-Interna, sind als nur lesend markiert und begrenzen Datumsbereiche. Rechnet die App eine Kennzahl selbst, rechnet der Server sie gleich (gemeinsame Fixture unter `contracts/fixtures/`).
+- Lese-Tools liefern eigene Ergebnis-Records ohne Sync-Interna, tragen `ReadOnly = true` und begrenzen Datumsbereiche.
+- Schreib-Tools schreiben nur über `IConnectorWriter.WriteAsync` (Sperre des Sync-Stands, Abweisen eines Gerätewechsels und eines aktiven Schreibers unter dem Mindestprotokoll des Typs, ein Batch ohne Ursprungsmutation) und tragen `ReadOnly = false`. Ändern oder löschen sie Bestehendes: `Destructive = true` und `ConnectorConfirmations.Check` vor dem Schreiben. Reines Anhängen läuft über `ConnectorWriteDeduplicator.RunOnceAsync`. Jedes Schreib-Tool kommt in die Tabelle „Log and change data“ des Skills `fitness-data-principles`.
+- Rechnet die App eine Kennzahl selbst, rechnet der Server sie gleich (gemeinsame Fixture unter `contracts/fixtures/`).
 
 ## Code
 
