@@ -97,13 +97,16 @@ class _TabItem extends StatelessWidget {
             else
               Icon(item.icon, size: 22, color: foreground),
             const SizedBox(height: 2),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GainerTypography.caption.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
+            // Lange Beschriftungen schrumpfen statt ineinanderzulaufen.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                item.label,
+                maxLines: 1,
+                style: GainerTypography.caption.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

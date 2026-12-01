@@ -384,6 +384,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           onRefresh: _reloadAll,
           leading: GainerDayNavigator(
             pillKey: const ValueKey('calendar-date-pill'),
+            date: model.selected.toDateTime(),
             label: gainerDayLabel(
               model.selected.toDateTime(),
               model.today.toDateTime(),

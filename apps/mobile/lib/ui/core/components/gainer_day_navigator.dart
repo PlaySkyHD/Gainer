@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../german_date_time.dart';
 import '../theme.dart';
 
 /// Tages-Pille „‹ Heute ›“: Pfeile wechseln den Tag, der Text in der Mitte
@@ -11,6 +12,7 @@ class GainerDayNavigator extends StatelessWidget {
     required this.onNext,
     required this.onPick,
     this.pillKey,
+    this.date,
     super.key,
   });
 
@@ -21,6 +23,10 @@ class GainerDayNavigator extends StatelessWidget {
 
   /// Schlüssel des Textes in der Mitte, z. B. für Tests.
   final Key? pillKey;
+
+  /// Gezeigter Tag; VoiceOver liest dann das volle Datum zum kurzen Label
+  /// („Heute, Dienstag, 1. Dezember“).
+  final DateTime? date;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +46,10 @@ class GainerDayNavigator extends StatelessWidget {
     Widget pill() => Semantics(
       button: true,
       // Das Datum steht im Label, auch wenn der Text gekürzt ist.
-      label: '$label, Tag auswählen',
+      label: switch (date) {
+        final day? => '$label, ${formatGermanLongDate(day)}, Tag auswählen',
+        null => '$label, Tag auswählen',
+      },
       excludeSemantics: true,
       child: CupertinoButton(
         key: pillKey,
