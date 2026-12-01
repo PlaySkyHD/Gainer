@@ -201,6 +201,77 @@ class WorkoutBlock {
   );
 }
 
+/// Eintrag des Blocks „Dehnen & Mobilität“ eines Trainings. Kein Satz: Er
+/// fließt nicht in Volumen, Statistik, Rekorde, Vorwerte oder Alternativen ein.
+class MobilityEntry {
+  const MobilityEntry({
+    required this.mobilityEntryId,
+    required this.mobilityExerciseId,
+    required this.durationSeconds,
+    required this.perSide,
+  });
+
+  factory MobilityEntry.fromJson(Map<String, Object?> json) => MobilityEntry(
+    mobilityEntryId: json['mobilityEntryId'] as String,
+    mobilityExerciseId: json['mobilityExerciseId'] as String,
+    durationSeconds: (json['durationSeconds'] as num).toInt(),
+    perSide: json['perSide'] as bool? ?? false,
+  );
+
+  static const minDurationSeconds = 5;
+  static const maxDurationSeconds = 1800;
+  static const maxEntriesPerWorkout = 50;
+
+  final String mobilityEntryId;
+
+  /// ID im Katalog für Dehnen, Mobilität und Faszienrolle.
+  final String mobilityExerciseId;
+
+  /// Dauer in Sekunden, bei [perSide] je Seite.
+  final int durationSeconds;
+
+  /// Beim Hinzufügen aus dem Katalog kopiert.
+  final bool perSide;
+
+  /// Gesamtdauer; bei „je Seite“ zählt die Dauer doppelt.
+  int get totalSeconds => perSide ? durationSeconds * 2 : durationSeconds;
+
+  MobilityEntry copyWith({
+    String? mobilityEntryId,
+    String? mobilityExerciseId,
+    int? durationSeconds,
+    bool? perSide,
+  }) => MobilityEntry(
+    mobilityEntryId: mobilityEntryId ?? this.mobilityEntryId,
+    mobilityExerciseId: mobilityExerciseId ?? this.mobilityExerciseId,
+    durationSeconds: durationSeconds ?? this.durationSeconds,
+    perSide: perSide ?? this.perSide,
+  );
+
+  Map<String, Object?> toJson() => {
+    'mobilityEntryId': mobilityEntryId,
+    'mobilityExerciseId': mobilityExerciseId,
+    'durationSeconds': durationSeconds,
+    'perSide': perSide,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is MobilityEntry &&
+      other.mobilityEntryId == mobilityEntryId &&
+      other.mobilityExerciseId == mobilityExerciseId &&
+      other.durationSeconds == durationSeconds &&
+      other.perSide == perSide;
+
+  @override
+  int get hashCode => Object.hash(
+    mobilityEntryId,
+    mobilityExerciseId,
+    durationSeconds,
+    perSide,
+  );
+}
+
 class Workout {
   Workout({
     required this.workoutId,
@@ -212,8 +283,10 @@ class Workout {
     this.sourcePlanId,
     this.sourceWorkoutId,
     List<WorkoutBlock> exercises = const [],
+    List<MobilityEntry> mobilityEntries = const [],
     this.deletedAtUtc,
-  }) : exercises = List.unmodifiable(exercises);
+  }) : exercises = List.unmodifiable(exercises),
+       mobilityEntries = List.unmodifiable(mobilityEntries);
 
   factory Workout.fromJson(Map<String, Object?> json) => Workout(
     workoutId: json['workoutId'] as String,
@@ -230,6 +303,12 @@ class Workout {
       for (final block in (json['exercises'] as List<Object?>? ?? const []))
         WorkoutBlock.fromJson(block! as Map<String, Object?>),
     ],
+    // Ältere gespeicherte Stände und Server ohne Block kennen das Feld nicht.
+    mobilityEntries: [
+      for (final entry
+          in (json['mobilityEntries'] as List<Object?>? ?? const []))
+        MobilityEntry.fromJson(entry! as Map<String, Object?>),
+    ],
     deletedAtUtc: _nullableDateTimeFromJson(json['deletedAtUtc']),
   );
 
@@ -242,6 +321,9 @@ class Workout {
   final String? sourcePlanId;
   final String? sourceWorkoutId;
   final List<WorkoutBlock> exercises;
+
+  /// Block „Dehnen & Mobilität“ in seiner Reihenfolge; leer ohne Block.
+  final List<MobilityEntry> mobilityEntries;
   final DateTime? deletedAtUtc;
 
   /// Ein Training ist aktiv, solange es weder beendet noch gelöscht ist.
@@ -257,6 +339,7 @@ class Workout {
     String? Function()? sourcePlanId,
     String? Function()? sourceWorkoutId,
     List<WorkoutBlock>? exercises,
+    List<MobilityEntry>? mobilityEntries,
     DateTime? Function()? deletedAtUtc,
   }) => Workout(
     workoutId: workoutId ?? this.workoutId,
@@ -270,6 +353,7 @@ class Workout {
         ? sourceWorkoutId()
         : this.sourceWorkoutId,
     exercises: exercises ?? this.exercises,
+    mobilityEntries: mobilityEntries ?? this.mobilityEntries,
     deletedAtUtc: deletedAtUtc != null ? deletedAtUtc() : this.deletedAtUtc,
   );
 
@@ -286,6 +370,7 @@ class Workout {
     'sourcePlanId': sourcePlanId,
     'sourceWorkoutId': sourceWorkoutId,
     'exercises': [for (final block in exercises) block.toJson()],
+    'mobilityEntries': [for (final entry in mobilityEntries) entry.toJson()],
     'deletedAtUtc': deletedAtUtc == null
         ? null
         : _dateTimeToJson(deletedAtUtc!),
@@ -303,7 +388,8 @@ class Workout {
       other.sourcePlanId == sourcePlanId &&
       other.sourceWorkoutId == sourceWorkoutId &&
       other.deletedAtUtc == deletedAtUtc &&
-      listsEqual(other.exercises, exercises);
+      listsEqual(other.exercises, exercises) &&
+      listsEqual(other.mobilityEntries, mobilityEntries);
 
   @override
   int get hashCode => Object.hash(
@@ -317,7 +403,25 @@ class Workout {
     sourceWorkoutId,
     deletedAtUtc,
     Object.hashAll(exercises),
+    Object.hashAll(mobilityEntries),
   );
+}
+
+/// Begrenzt eine Dauer auf 5 bis 1.800 Sekunden.
+int clampMobilityDuration(int seconds) => seconds
+    .clamp(MobilityEntry.minDurationSeconds, MobilityEntry.maxDurationSeconds)
+    .toInt();
+
+/// Gesamtdauer des Blocks „Dehnen & Mobilität“ in Sekunden; „je Seite“ zählt
+/// doppelt.
+int mobilityTotalSeconds(Iterable<MobilityEntry> entries) =>
+    entries.fold(0, (sum, entry) => sum + entry.totalSeconds);
+
+/// Gesamtdauer in ganzen Minuten, kaufmännisch gerundet und mindestens 1
+/// (30 s → 1, 89 s → 1, 90 s → 2, 420 s → 7).
+int mobilityTotalMinutes(Iterable<MobilityEntry> entries) {
+  final minutes = (mobilityTotalSeconds(entries) + 30) ~/ 60;
+  return minutes < 1 ? 1 : minutes;
 }
 
 /// Gleiche Länge und gleiche Elemente in gleicher Reihenfolge.

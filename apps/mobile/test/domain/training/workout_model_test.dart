@@ -50,6 +50,14 @@ const Map<String, Object?> contractWorkoutJson = {
       ],
     },
   ],
+  'mobilityEntries': [
+    {
+      'mobilityEntryId': 'me-1',
+      'mobilityExerciseId': 'mob-hamstring',
+      'durationSeconds': 30,
+      'perSide': true,
+    },
+  ],
   'deletedAtUtc': null,
 };
 

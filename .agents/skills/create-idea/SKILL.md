@@ -7,6 +7,8 @@ metadata:
 
 # Create Idea
 
+Vor dem Anlegen [search-issue](../search-issue/SKILL.md) mit mehreren Problem-/Ursachenvarianten und state=all verwenden. Vorhandene Idee oder bereits gelöste Ursache fachlich prüfen und Treffer/Entscheidung an create-issue übergeben. Bei gekürzter Suche eingrenzen und erneut suchen; Suchfehler sind kein Beleg fehlender Duplikate. Bestehende passende Issues erhalten statt eine zweite Idee zu erzeugen.
+
 Nach Neuanlage über [set-issue-status](../set-issue-status/SKILL.md) Backlog gemäß [Issue-Lifecycle](../issue-lifecycle.md) verifizieren/setzen. Bei wiederverwendeten Issues keinen bestehenden Fortschritt zurückstufen.
 
 Lies [die Architektur](../architecture.md) und den [fachlichen Abschlussvertrag](../domain-completion.md). Eingabe: eine kurze Idee, optional Repository. Übernimm einen geerbten Modus. Der Auftrag umfasst das Erstellen eines GitHub-Issues. Eine Idee ist ein früher Backlog-Eintrag; ihr Erfassen setzt kein vollständiges Refinement voraus. Es gibt keinen reinen Entwurfsmodus in diesem Skill.

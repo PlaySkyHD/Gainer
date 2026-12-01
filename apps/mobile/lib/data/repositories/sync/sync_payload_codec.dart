@@ -411,6 +411,19 @@ class SyncPayloadCodec {
             ),
           }),
         ),
+        // Bodies einer älteren App-Version kennen den Block nicht. Ohne Feld
+        // lässt der Server gespeicherte Einträge unverändert; eine leere Liste
+        // würde sie löschen.
+        if (body['mobilityEntries'] != null)
+          'mobilityEntries': _mappedList(
+            body['mobilityEntries'],
+            (entry) => {
+              'mobilityEntryId': entry['mobilityEntryId'],
+              'mobilityExerciseId': entry['mobilityExerciseId'],
+              'durationSeconds': entry['durationSeconds'],
+              'perSide': entry['perSide'],
+            },
+          ),
       });
 
   /// IDs lokaler Ressourcen, auf die der Body einer Mutation verweist: Übungen

@@ -9,6 +9,8 @@ class RestTimerToggleButton extends StatelessWidget {
     required this.running,
     required this.onPressed,
     this.diameter = GainerRadii.iconButtonDiameter,
+    this.startLabel = 'Pause starten',
+    this.stopLabel = 'Pause stoppen',
     super.key,
   });
 
@@ -16,13 +18,17 @@ class RestTimerToggleButton extends StatelessWidget {
   final VoidCallback onPressed;
   final double diameter;
 
+  /// VoiceOver-Bezeichnung im angehaltenen bzw. laufenden Zustand.
+  final String startLabel;
+  final String stopLabel;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final background = running ? colors.warning : colors.accent;
     return Semantics(
       button: true,
-      label: running ? 'Pause stoppen' : 'Pause starten',
+      label: running ? stopLabel : startLabel,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
         minimumSize: Size.square(diameter),
