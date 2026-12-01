@@ -290,6 +290,13 @@ void main() {
     await _pump(tester, waterMl: 1250, textScale: 2);
 
     expect(tester.takeException(), isNull);
+    // Die Tageskarte ist bei großer Schrift höher; die Wasserkarte folgt
+    // darunter.
+    await tester.scrollUntilVisible(
+      _amount,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(_amount, findsOneWidget);
     await tester.ensureVisible(_add(500));
     await tester.pumpAndSettle();
@@ -321,7 +328,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsNothing);
 
-    await tester.pageBack();
+    // Zurück ist der runde Knopf des Gainer-Kopfs.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await tester.pumpAndSettle();
     expect(_valueText(tester), '0 / 3.000 ml');
     final stored = await harness.repository.preferences.read();

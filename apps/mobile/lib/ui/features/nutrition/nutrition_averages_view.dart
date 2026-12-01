@@ -26,8 +26,11 @@ String formatNutritionNumber(double value, {int decimals = 0}) {
 }
 
 String _kcal(double value) => formatNutritionNumber(value);
+
+/// Ohne erfassten Wert „nicht erfasst“ statt eines Strichs, der wie ein
+/// fehlender Wert in der Anzeige aussähe.
 String _grams(double? value) =>
-    value == null ? '–' : '${formatNutritionNumber(value)} g';
+    value == null ? 'nicht erfasst' : '${formatNutritionNumber(value)} g';
 
 const _months = [
   'Jan.',
@@ -309,9 +312,10 @@ class _MacroRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(child: labelText),
-                    // Der Wert ist kurz und behält seine Breite; die
-                    // Beschriftung nimmt den Rest und bricht um.
-                    valueText,
+                    const SizedBox(width: GainerSpacing.xs),
+                    // „nicht erfasst“ ist länger als eine Zahl; beide Seiten
+                    // dürfen umbrechen statt überzulaufen.
+                    Flexible(child: valueText),
                   ],
                 ),
         ),

@@ -77,9 +77,8 @@ class _NutritionSettingsScreenState extends State<NutritionSettingsScreen> {
         builder: (context, values, _) => GainerGroupedSection(
           header: 'Wasser',
           footer:
-              'Zeigt im Ernährungstag eine Karte mit Schnellknöpfen. Beim '
-              'Ausschalten bleiben erfasste Mengen erhalten. Gilt nur auf '
-              'diesem iPhone.',
+              'Zeigt eine Wasserkarte im Tag. Ausschalten löscht keine '
+              'Mengen; gilt nur auf diesem iPhone.',
           children: [
             GainerListRow(
               title: 'Wasser erfassen',

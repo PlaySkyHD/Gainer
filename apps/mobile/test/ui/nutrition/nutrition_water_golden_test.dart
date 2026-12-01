@@ -60,8 +60,11 @@ void main() {
       if (variant.textScale > 1) {
         // Bei großer Schrift steht die Karte weiter unten; sie soll ganz zu
         // sehen sein.
-        await tester.ensureVisible(
+        // Lazy gebaut: erst scrollen, bis die Karte entsteht.
+        await tester.scrollUntilVisible(
           find.byKey(const ValueKey('nutrition-water-amount')),
+          200,
+          scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
       }
