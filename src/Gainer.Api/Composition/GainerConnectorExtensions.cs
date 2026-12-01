@@ -44,6 +44,7 @@ public static class GainerConnectorExtensions
         services.AddSingleton<ConnectorWriteDeduplicator>();
         services.AddScoped<FoodSources>();
         services.AddScoped<CalculatedTargetPlanner>();
+        services.AddScoped<RecalculationHintReader>();
         // Stateless: every tool call runs in the HTTP request that carries its own connector token,
         // never in the context of an earlier request.
         IMcpServerBuilder mcp = services

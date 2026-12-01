@@ -161,6 +161,9 @@ public sealed class EnergyDerivationRecordTests
                 origins.GetProperty("sessions").Deserialize<EnergyValueOrigin[]>(EnergyCalculator.JsonOptions)!),
             item.TryGetProperty("adjustment", out JsonElement adjustment)
                 ? new EnergyTargetAdjustment(Day(adjustment, "trainingDay"), Day(adjustment, "restDay"))
+                : null,
+            item.TryGetProperty("limit", out JsonElement limit)
+                ? new EnergyRecalculationLimit(limit.GetProperty("previousKcal").GetDouble())
                 : null);
     }
 

@@ -53,15 +53,41 @@ public sealed record EnergyDayValues(
 /// <summary>The main target and, in the detailed mode, the rest-day target.</summary>
 public sealed record EnergyAdoptedTargets(EnergyDayValues TrainingDay, EnergyDayValues? RestDay);
 
-/// <summary>The calculated targets and the ones the user adopted instead.</summary>
+/// <summary>
+/// The proposed targets (limited or calculated) and the ones the user adopted instead.
+/// </summary>
 public sealed record EnergyUserAdjustment(EnergyAdoptedTargets Original, EnergyAdoptedTargets Final);
+
+/// <summary>
+/// Limits a recalculation: when the new main target differs from the previous one by more than
+/// <see cref="MaxChangeKcal"/>, the previous main target ± <see cref="MaxChangeKcal"/> applies. The same correction
+/// applies to the rest-day target, and the macros follow the kcal as with a pure kcal change.
+/// </summary>
+/// <param name="PreviousKcal">The main target of the previous phase: the training day or the only target.</param>
+public sealed record EnergyRecalculationLimit(double PreviousKcal)
+{
+    /// <summary>The largest change of the main target in a recalculation.</summary>
+    public const int MaxChangeKcal = 200;
+}
+
+/// <summary>
+/// An applied limit as the derivation stores it: the calculated (<paramref name="Original"/>) and the limited
+/// (<paramref name="Final"/>) targets before the user changes anything.
+/// </summary>
+public sealed record EnergyAppliedLimit(
+    int MaxChangeKcal,
+    double PreviousKcal,
+    double CorrectionKcal,
+    EnergyAdoptedTargets Original,
+    EnergyAdoptedTargets Final);
 
 /// <summary>Input of <see cref="EnergyDerivationRecords.Create"/>.</summary>
 public sealed record EnergyDerivationRecordRequest(
     EnergyDerivation Derivation,
     EnergyBodyGoalSnapshot BodyGoal,
     EnergyInputOrigins Origins,
-    EnergyTargetAdjustment? Adjustment = null);
+    EnergyTargetAdjustment? Adjustment = null,
+    EnergyRecalculationLimit? Limit = null);
 
 // The declaration order of the following properties is the JSON field order, the same as in the app.
 
@@ -87,6 +113,12 @@ public sealed record EnergyDerivationRecord
     public required double RateTargetKgPerWeek { get; init; }
     public required EnergyInputOrigins InputOrigins { get; init; }
     public required EnergyBodyGoalSnapshot BodyGoal { get; init; }
+
+    /// <summary>The limit of a recalculation; left out when it did not apply.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnergyAppliedLimit? RecalculationLimit { get; init; }
+
+    /// <summary>Whether the user changed anything beyond the proposal; the limit alone does not count.</summary>
     public required bool AdjustedByUser { get; init; }
 
     /// <summary>Left out without a change by the user.</summary>

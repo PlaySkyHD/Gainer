@@ -48,9 +48,31 @@ class EnergyDerivationSheet extends StatelessWidget {
           ),
           children: [
             _AdoptedSection(record: record),
+            if (record.limit case final limit?) ...[
+              const SizedBox(height: GainerSpacing.m),
+              _ChangeSection(
+                key: const ValueKey('energy-derivation-limit'),
+                header:
+                    'Begrenzung ±${formatGermanNumber(limit.maxChangeKcal)} '
+                    'kcal',
+                footer:
+                    'Berechnet → begrenzt; bisheriges Ziel '
+                    '${_kcal(limit.previousKcal)}.',
+                before: limit.original,
+                after: limit.limited,
+              ),
+            ],
             if (record.adjustedByUser) ...[
               const SizedBox(height: GainerSpacing.m),
-              _AdjustmentSection(record: record),
+              _ChangeSection(
+                key: const ValueKey('energy-derivation-adjustment'),
+                header: 'Anpassung',
+                footer: record.limit == null
+                    ? 'Berechnet → übernommen.'
+                    : 'Begrenzt → übernommen.',
+                before: record.proposedTargets,
+                after: record.targets,
+              ),
             ],
             const SizedBox(height: GainerSpacing.l),
             EnergyResultSection(derivation: record.formula, header: 'Rechnung'),
@@ -75,7 +97,7 @@ class _AdoptedSection extends StatelessWidget {
     final rest = targets.restDay;
     return GainerGroupedSection(
       header: 'Übernommen',
-      footer: record.adjustedByUser ? 'Von dir angepasst.' : null,
+      footer: _footer(),
       children: [
         _dayRow(
           rest == null ? 'Ziel pro Tag' : 'Trainingstag',
@@ -86,6 +108,11 @@ class _AdoptedSection extends StatelessWidget {
           _dayRow('Ruhetag', rest, 'energy-derivation-rest-day'),
       ],
     );
+  }
+
+  String? _footer() {
+    if (record.adjustedByUser) return 'Von dir angepasst.';
+    return record.limit == null ? null : 'Schrittweise begrenzt.';
   }
 
   static Widget _dayRow(String title, EnergyDayValues values, String key) =>
@@ -100,28 +127,34 @@ class _AdoptedSection extends StatelessWidget {
       );
 }
 
-/// Berechnete und übernommene Werte, wo sie sich unterscheiden.
-class _AdjustmentSection extends StatelessWidget {
-  const _AdjustmentSection({required this.record});
+/// Werte vor und nach einer Änderung (Begrenzung oder Anpassung), wo sie sich
+/// unterscheiden.
+class _ChangeSection extends StatelessWidget {
+  const _ChangeSection({
+    required this.header,
+    required this.footer,
+    required this.before,
+    required this.after,
+    super.key,
+  });
 
-  final EnergyDerivationRecord record;
+  final String header, footer;
+  final EnergyAdoptedTargets before, after;
 
   @override
   Widget build(BuildContext context) {
-    final original = record.calculatedTargets;
-    final adopted = record.targets;
-    final rest = original.restDay;
+    final rest = before.restDay;
     return GainerGroupedSection(
-      header: 'Anpassung',
-      footer: 'Berechnet → übernommen.',
+      header: header,
+      footer: footer,
       children: [
         _row(
           rest == null ? 'Ziel pro Tag' : 'Trainingstag',
-          original.trainingDay,
-          adopted.trainingDay,
+          before.trainingDay,
+          after.trainingDay,
         ),
-        if (rest != null && adopted.restDay != null)
-          _row('Ruhetag', rest, adopted.restDay!),
+        if (rest != null && after.restDay != null)
+          _row('Ruhetag', rest, after.restDay!),
       ],
     );
   }

@@ -23,9 +23,13 @@ public static class EnergyDerivationRecords
         _ => EnergyGoal.Maintain,
     };
 
+    /// <summary>
+    /// With a <see cref="EnergyDerivationRecordRequest.Limit"/> the limit of a recalculation applies first; values of
+    /// the adjustment take precedence over it.
+    /// </summary>
     /// <exception cref="EnergyCalculationException">
-    /// <c>invalidInput</c> for a body goal of another direction, wrong origins or values outside the limits of a target
-    /// phase; <c>macrosExceedEnergy</c> when protein and fat leave no carbohydrates.
+    /// <c>invalidInput</c> for a body goal of another direction, wrong origins, an invalid previous target or values
+    /// outside the limits of a target phase; <c>macrosExceedEnergy</c> when protein and fat leave no carbohydrates.
     /// </exception>
     public static EnergyAdoption Create(EnergyDerivationRecordRequest request)
     {
@@ -34,9 +38,13 @@ public static class EnergyDerivationRecords
         if (derivation.Inputs.Goal != GoalFor(request.BodyGoal.Kind)) throw Invalid("bodyGoal");
         EnergyInputOrigins origins = Origins(derivation.Inputs, request.Origins);
         EnergyAdoptedTargets original = Calculated(derivation.Results);
-        double followingFatG = FollowingFat(derivation.Inputs.WeightKg, original, request.Adjustment);
-        EnergyAdoptedTargets adopted = Adopt(original, request.Adjustment, followingFatG);
-        bool adjusted = adopted != original;
+        double weightKg = derivation.Inputs.WeightKg;
+        LimitStep? limit = Limit(weightKg, original, request.Limit);
+        EnergyTargetAdjustment? combined = Combine(limit?.Adjustment, request.Adjustment);
+        double followingFatG = FollowingFat(weightKg, original, combined);
+        EnergyAdoptedTargets adopted = Adopt(original, combined, followingFatG);
+        EnergyAdoptedTargets proposed = limit?.Applied.Final ?? original;
+        bool adjusted = adopted != proposed;
         var record = new EnergyDerivationRecord
         {
             AlgorithmVersion = derivation.AlgorithmVersion,
@@ -48,13 +56,61 @@ public static class EnergyDerivationRecords
             RateTargetKgPerWeek = RateTarget(derivation.Inputs.Goal, derivation.Results.AdjustmentKcal),
             InputOrigins = origins,
             BodyGoal = request.BodyGoal,
+            RecalculationLimit = limit?.Applied,
             AdjustedByUser = adjusted,
-            UserAdjustment = adjusted ? new EnergyUserAdjustment(original, adopted) : null,
+            UserAdjustment = adjusted ? new EnergyUserAdjustment(proposed, adopted) : null,
         };
-        string reason = EnergyCalculator.ReasonText(derivation);
-        return new EnergyAdoption(
-            record, adopted, adjusted ? reason + AdjustmentText(original, adopted, followingFatG) : reason);
+        string reason = EnergyCalculator.ReasonText(derivation)
+            + (limit is null ? "" : LimitText(limit.Applied))
+            + (adjusted ? AdjustmentText(proposed, adopted, followingFatG) : "");
+        return new EnergyAdoption(record, adopted, reason);
     }
+
+    /// <summary>
+    /// The limit as a pure kcal change of both days; null when the new main target differs from the previous one by
+    /// at most <see cref="EnergyRecalculationLimit.MaxChangeKcal"/>. Compares whole hundredths.
+    /// </summary>
+    private static LimitStep? Limit(double weightKg, EnergyAdoptedTargets calculated, EnergyRecalculationLimit? limit)
+    {
+        if (limit is null) return null;
+        if (!IsWithin(limit.PreviousKcal, NutritionLimits.MaxDailyKilocalories))
+        {
+            throw Invalid("recalculationLimit.previousKcal");
+        }
+
+        const long maxChange = EnergyRecalculationLimit.MaxChangeKcal * 100L;
+        long previous = WholeHundredths(limit.PreviousKcal);
+        long calculatedMain = WholeHundredths(calculated.TrainingDay.Kilocalories);
+        long delta = calculatedMain - previous;
+        if (Math.Abs(delta) <= maxChange) return null;
+        long capped = delta > 0 ? previous + maxChange : previous - maxChange;
+        double correction = (capped - calculatedMain) / 100.0;
+        var adjustment = new EnergyTargetAdjustment(
+            new EnergyDayAdjustment(calculated.TrainingDay.Kilocalories + correction),
+            calculated.RestDay is { } rest ? new EnergyDayAdjustment(rest.Kilocalories + correction) : null);
+        EnergyAdoptedTargets limited = Adopt(calculated, adjustment, FollowingFat(weightKg, calculated, adjustment));
+        return new LimitStep(
+            new EnergyAppliedLimit(
+                EnergyRecalculationLimit.MaxChangeKcal, limit.PreviousKcal, correction, calculated, limited),
+            adjustment);
+    }
+
+    /// <summary>Values of the user take precedence over the limited kcal.</summary>
+    private static EnergyTargetAdjustment? Combine(EnergyTargetAdjustment? limited, EnergyTargetAdjustment? user) =>
+        limited is null
+            ? user
+            : new EnergyTargetAdjustment(
+                CombineDay(limited.TrainingDay, user?.TrainingDay),
+                CombineDay(limited.RestDay, user?.RestDay));
+
+    private static EnergyDayAdjustment? CombineDay(EnergyDayAdjustment? limited, EnergyDayAdjustment? user) =>
+        limited is null || user is null
+            ? user ?? limited
+            : user with { Kilocalories = user.Kilocalories ?? limited.Kilocalories };
+
+    /// <summary>„ · begrenzt auf ±200 kcal, berechnet: Trainingstag 3.138, Ruhetag 2.730 kcal“.</summary>
+    private static string LimitText(EnergyAppliedLimit limit) =>
+        $" · begrenzt auf ±{limit.MaxChangeKcal} kcal, berechnet: {KilocaloriesText(limit.Original)}";
 
     /// <summary>Weeks of 7 days; a kilogram gained counts 5,500 kcal, a kilogram lost 7,700 kcal.</summary>
     private static double RateTarget(EnergyGoal goal, int adjustmentKcal) => goal switch
@@ -215,8 +271,9 @@ public static class EnergyDerivationRecords
     /// </summary>
     private static bool SameHundredths(double? left, double? right) => Hundredths(left) == Hundredths(right);
 
-    private static long? Hundredths(double? value) =>
-        value is { } given ? (long)Math.Round(given * 100, MidpointRounding.AwayFromZero) : null;
+    private static long? Hundredths(double? value) => value is { } given ? WholeHundredths(given) : null;
+
+    private static long WholeHundredths(double value) => (long)Math.Round(value * 100, MidpointRounding.AwayFromZero);
 
     private static double RemainingCarbs(double kilocalories, double proteinG, double fatG) =>
         Math.Floor((kilocalories - (4 * proteinG) - (9 * fatG)) / 4.0);
@@ -229,6 +286,9 @@ public static class EnergyDerivationRecords
 
     private static EnergyCalculationException Invalid(string field) =>
         new(EnergyCalculationErrors.InvalidInput, [field]);
+
+    /// <summary>An applied limit and the kcal change that produced it.</summary>
+    private sealed record LimitStep(EnergyAppliedLimit Applied, EnergyTargetAdjustment Adjustment);
 
     /// <summary>One day with the user's values applied.</summary>
     private sealed record Day(string Name, EnergyDayValues Values, bool CarbsGiven)

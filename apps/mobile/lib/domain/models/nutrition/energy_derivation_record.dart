@@ -86,6 +86,47 @@ class EnergyTargetAdjustment {
   final EnergyDayAdjustment? trainingDay, restDay;
 }
 
+/// Begrenzt eine Neuberechnung: Weicht das neue Hauptziel um mehr als
+/// [maxChangeKcal] vom bisherigen ab, gilt das bisherige Hauptziel ±
+/// [maxChangeKcal]. Derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die
+/// Makros folgen den kcal wie bei einer reinen kcal-Änderung.
+class EnergyRecalculationLimit {
+  const EnergyRecalculationLimit({required this.previousKcal});
+
+  /// Größte Änderung des Hauptziels bei einer Neuberechnung.
+  static const maxChangeKcal = 200;
+
+  /// Hauptziel der bisherigen Zielphase: Trainingstag oder einziges Ziel.
+  final double previousKcal;
+}
+
+/// Eine angewandte Begrenzung, wie die Herleitung sie speichert: berechnete
+/// ([original]) und begrenzte Ziele ([limited]), bevor der Nutzer etwas
+/// ändert.
+class EnergyAppliedLimit {
+  const EnergyAppliedLimit({
+    required this.maxChangeKcal,
+    required this.previousKcal,
+    required this.correctionKcal,
+    required this.original,
+    required this.limited,
+  });
+
+  final double maxChangeKcal, previousKcal;
+
+  /// Betrag, um den beide Tagesziele verschoben wurden.
+  final double correctionKcal;
+  final EnergyAdoptedTargets original, limited;
+
+  Map<String, Object?> toJson() => {
+    'maxChangeKcal': _number(maxChangeKcal),
+    'previousKcal': _number(previousKcal),
+    'correctionKcal': _number(correctionKcal),
+    'original': original.toJson(),
+    'final': limited.toJson(),
+  };
+}
+
 /// kcal und Gramm eines Tages.
 class EnergyDayValues {
   const EnergyDayValues({
@@ -150,6 +191,7 @@ class EnergyDerivationRecord {
     required this.inputOrigins,
     required this.calculatedTargets,
     required this.targets,
+    this.limit,
   });
 
   /// Das unveränderte Ergebnis des Rechners.
@@ -158,8 +200,16 @@ class EnergyDerivationRecord {
   final EnergyInputOrigins inputOrigins;
   final EnergyAdoptedTargets calculatedTargets;
 
+  /// Die Begrenzung einer Neuberechnung, falls sie gegriffen hat.
+  final EnergyAppliedLimit? limit;
+
   /// Die übernommenen Ziele.
   final EnergyAdoptedTargets targets;
+
+  /// Was der Rechner vorschlägt, bevor der Nutzer etwas ändert: die
+  /// begrenzten Ziele oder ohne Begrenzung die berechneten.
+  EnergyAdoptedTargets get proposedTargets =>
+      limit?.limited ?? calculatedTargets;
 
   static const _trainingDay = 'trainingDay';
   static const _restDay = 'restDay';
@@ -173,43 +223,123 @@ class EnergyDerivationRecord {
     BodyGoalKind.maintain => EnergyGoal.maintain,
   };
 
-  /// Wirft [EnergyCalculationException]: `invalidInput` bei einem Körperziel
-  /// anderer Richtung, falscher Herkunft oder Werten außerhalb der Grenzen
-  /// einer Zielphase, `macrosExceedEnergy`, wenn Protein und Fett keine
+  /// Mit [limit] gilt erst die Begrenzung einer Neuberechnung, Werte aus
+  /// [adjustment] gehen ihr vor. Wirft [EnergyCalculationException]:
+  /// `invalidInput` bei einem Körperziel anderer Richtung, falscher Herkunft,
+  /// einem ungültigen bisherigen Ziel oder Werten außerhalb der Grenzen einer
+  /// Zielphase, `macrosExceedEnergy`, wenn Protein und Fett keine
   /// Kohlenhydrate übrig lassen.
   static EnergyDerivationRecord create({
     required EnergyDerivation derivation,
     required EnergyBodyGoalSnapshot bodyGoal,
     required EnergyInputOrigins origins,
     EnergyTargetAdjustment? adjustment,
+    EnergyRecalculationLimit? limit,
   }) {
     if (derivation.inputs.target.goal != goalFor(bodyGoal.kind)) {
       _requireValid(['bodyGoal']);
     }
     final checkedOrigins = _origins(derivation.inputs, origins);
     final calculated = _calculated(derivation.results.targets);
+    final weightKg = derivation.inputs.person.weightKg;
+    final limited = _limit(weightKg, calculated, limit);
+    final combined = _combine(limited?.adjustment, adjustment);
     return EnergyDerivationRecord._(
       formula: derivation,
       bodyGoal: bodyGoal,
       inputOrigins: checkedOrigins,
       calculatedTargets: calculated,
+      limit: limited?.applied,
       targets: _adopt(
         calculated,
-        adjustment,
-        _followingFat(
-          derivation.inputs.person.weightKg,
-          calculated,
-          adjustment,
-        ),
+        combined,
+        _followingFat(weightKg, calculated, combined),
       ),
     );
   }
 
+  /// Die Begrenzung als reine kcal-Änderung beider Tage; null, wenn das neue
+  /// Hauptziel höchstens [EnergyRecalculationLimit.maxChangeKcal] vom
+  /// bisherigen abweicht. Verglichen wird in ganzen Hundertsteln.
+  static ({EnergyAppliedLimit applied, EnergyTargetAdjustment adjustment})?
+  _limit(
+    double weightKg,
+    EnergyAdoptedTargets calculated,
+    EnergyRecalculationLimit? limit,
+  ) {
+    if (limit == null) return null;
+    final previous = limit.previousKcal;
+    if (!_isWithin(previous, _maxDailyKilocalories)) {
+      _requireValid(['recalculationLimit.previousKcal']);
+    }
+    const maxChange = EnergyRecalculationLimit.maxChangeKcal;
+    final previousHundredths = _hundredths(previous);
+    final calculatedHundredths = _hundredths(
+      calculated.trainingDay.kilocalories,
+    );
+    final delta = calculatedHundredths - previousHundredths;
+    if (delta.abs() <= maxChange * 100) return null;
+    final capped = delta > 0
+        ? previousHundredths + maxChange * 100
+        : previousHundredths - maxChange * 100;
+    final correction = (capped - calculatedHundredths) / 100;
+    EnergyDayAdjustment shifted(EnergyDayValues day) =>
+        EnergyDayAdjustment(kilocalories: day.kilocalories + correction);
+    final adjustment = EnergyTargetAdjustment(
+      trainingDay: shifted(calculated.trainingDay),
+      restDay: switch (calculated.restDay) {
+        final rest? => shifted(rest),
+        null => null,
+      },
+    );
+    return (
+      applied: EnergyAppliedLimit(
+        maxChangeKcal: maxChange.toDouble(),
+        previousKcal: previous,
+        correctionKcal: correction,
+        original: calculated,
+        limited: _adopt(
+          calculated,
+          adjustment,
+          _followingFat(weightKg, calculated, adjustment),
+        ),
+      ),
+      adjustment: adjustment,
+    );
+  }
+
+  /// Werte des Nutzers gehen den begrenzten kcal vor.
+  static EnergyTargetAdjustment? _combine(
+    EnergyTargetAdjustment? limited,
+    EnergyTargetAdjustment? user,
+  ) {
+    if (limited == null) return user;
+    return EnergyTargetAdjustment(
+      trainingDay: _combineDay(limited.trainingDay, user?.trainingDay),
+      restDay: _combineDay(limited.restDay, user?.restDay),
+    );
+  }
+
+  static EnergyDayAdjustment? _combineDay(
+    EnergyDayAdjustment? limited,
+    EnergyDayAdjustment? user,
+  ) {
+    if (limited == null || user == null) return user ?? limited;
+    return EnergyDayAdjustment(
+      kilocalories: user.kilocalories ?? limited.kilocalories,
+      proteinG: user.proteinG,
+      carbsG: user.carbsG,
+      fatG: user.fatG,
+    );
+  }
+
+  static int _hundredths(double value) => (value * 100).round();
+
   /// Liest eine gespeicherte Herleitung, wie [toJson] oder der Server sie
   /// schreibt. Rechnet nichts neu: Alle Werte kommen aus dem JSON;
   /// `adjustedByUser` und `userAdjustment` folgen aus den übernommenen und den
-  /// berechneten Zielen. Wirft [FormatException], wenn ein Feld fehlt oder
-  /// nicht passt.
+  /// vorgeschlagenen Zielen ([proposedTargets]). Wirft [FormatException],
+  /// wenn ein Feld fehlt oder nicht passt.
   factory EnergyDerivationRecord.fromJson(Map<String, Object?> json) {
     final root = _JsonReader(json);
     final formula = EnergyDerivation(
@@ -228,6 +358,10 @@ class EnergyDerivationRecord {
       bodyGoal: _bodyGoalFrom(root.map('bodyGoal')),
       inputOrigins: origins,
       calculatedTargets: _calculated(formula.results.targets),
+      limit: switch (root.optionalMap('recalculationLimit')) {
+        final limit? => _limitFrom(limit),
+        null => null,
+      },
       targets: _adoptedFrom(root.map('results')),
     );
   }
@@ -244,7 +378,9 @@ class EnergyDerivationRecord {
     }
   }
 
-  bool get adjustedByUser => targets != calculatedTargets;
+  /// Hat der Nutzer über den Vorschlag hinaus etwas geändert? Die Begrenzung
+  /// allein zählt nicht.
+  bool get adjustedByUser => targets != proposedTargets;
 
   /// Zieltempo der berechneten Anpassung je Woche; mit Vorzeichen, 0 beim
   /// Halten.
@@ -257,10 +393,15 @@ class EnergyDerivationRecord {
     };
   }
 
-  /// Begründung der Zielphase; nennt eine Anpassung knapp.
+  /// Begründung der Zielphase; nennt Begrenzung und Anpassung knapp.
   String get reason {
     final text = EnergyCalculator.reasonText(formula);
-    return adjustedByUser ? '$text${_adjustmentText()}' : text;
+    final limited = switch (limit) {
+      final applied? => _limitText(applied),
+      null => '',
+    };
+    final adjusted = adjustedByUser ? _adjustmentText() : '';
+    return '$text$limited$adjusted';
   }
 
   // Die Reihenfolge der Felder ist dieselbe wie auf dem Server.
@@ -274,10 +415,11 @@ class EnergyDerivationRecord {
     'rateTargetKgPerWeek': _number(rateTargetKgPerWeek),
     'inputOrigins': inputOrigins.toJson(),
     'bodyGoal': bodyGoal.toJson(),
+    if (limit case final applied?) 'recalculationLimit': applied.toJson(),
     'adjustedByUser': adjustedByUser,
     if (adjustedByUser)
       'userAdjustment': {
-        'original': calculatedTargets.toJson(),
+        'original': proposedTargets.toJson(),
         'final': targets.toJson(),
       },
   };
@@ -302,8 +444,17 @@ class EnergyDerivationRecord {
     };
   }
 
+  /// „· begrenzt auf ±200 kcal, berechnet: Trainingstag 3.138, Ruhetag
+  /// 2.730 kcal“.
+  static String _limitText(EnergyAppliedLimit limit) {
+    final max = formatGermanNumber(limit.maxChangeKcal);
+    return ' · begrenzt auf ±$max kcal, berechnet: '
+        '${_kilocaloriesText(limit.original)}';
+  }
+
+  /// Änderungen gegenüber dem Vorschlag: begrenzt oder berechnet.
   String _adjustmentText() {
-    final original = calculatedTargets;
+    final original = proposedTargets;
     final rest = original.restDay;
     // Die übernommenen kcal sind schon geprüft, es zählt keine Änderung mehr.
     final followingFatG = _followingFat(
@@ -317,7 +468,7 @@ class EnergyDerivationRecord {
       if (original.trainingDay.kilocalories !=
               targets.trainingDay.kilocalories ||
           rest?.kilocalories != targets.restDay?.kilocalories)
-        _kilocaloriesText(),
+        _kilocaloriesText(targets),
       if (changed(original.trainingDay, targets.trainingDay) ||
           (rest != null && changed(rest, targets.restDay!)))
         'Makros',
@@ -325,7 +476,7 @@ class EnergyDerivationRecord {
     return ' · angepasst: ${parts.join(', ')}';
   }
 
-  String _kilocaloriesText() {
+  static String _kilocaloriesText(EnergyAdoptedTargets targets) {
     String german(double value) => formatGermanNumber(value, maxDecimals: 3);
     final training = german(targets.trainingDay.kilocalories);
     final rest = targets.restDay;
@@ -450,6 +601,31 @@ class EnergyDerivationRecord {
               carbsG: json.number('restDayCarbsG'),
               fatG: json.number('restDayFatG'),
             ),
+    );
+  }
+
+  static EnergyAppliedLimit _limitFrom(_JsonReader json) => EnergyAppliedLimit(
+    maxChangeKcal: json.number('maxChangeKcal'),
+    previousKcal: json.number('previousKcal'),
+    correctionKcal: json.number('correctionKcal'),
+    original: _targetsFrom(json.map('original')),
+    limited: _targetsFrom(json.map('final')),
+  );
+
+  /// Ziele in der Form von `userAdjustment` und `recalculationLimit`.
+  static EnergyAdoptedTargets _targetsFrom(_JsonReader json) {
+    EnergyDayValues day(_JsonReader values) => EnergyDayValues(
+      kilocalories: values.number('kcal'),
+      proteinG: values.number('proteinG'),
+      carbsG: values.number('carbsG'),
+      fatG: values.number('fatG'),
+    );
+    return EnergyAdoptedTargets(
+      trainingDay: day(json.map('trainingDay')),
+      restDay: switch (json.optionalMap('restDay')) {
+        final rest? => day(rest),
+        null => null,
+      },
     );
   }
 
@@ -702,6 +878,11 @@ class _JsonReader {
   }
 
   _JsonReader map(String key) => _JsonReader(_typed<Map<String, Object?>>(key));
+
+  _JsonReader? optionalMap(String key) {
+    final value = _typed<Map<String, Object?>?>(key);
+    return value == null ? null : _JsonReader(value);
+  }
 
   List<_JsonReader> maps(String key) => [
     for (final item in _typed<List<Object?>>(key))

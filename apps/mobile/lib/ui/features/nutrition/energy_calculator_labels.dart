@@ -2,6 +2,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 
 /// Deutsche Beschriftungen des Bedarfsrechners für Rechner- und
 /// Herleitungs-Sheet.
@@ -130,6 +131,55 @@ abstract final class EnergyLabels {
   static String _signed(int value) {
     final sign = value > 0 ? '+' : '';
     return '$sign${formatGermanNumber(value, maxDecimals: 0)}';
+  }
+
+  /// Frage des Hinweises zur Neuberechnung.
+  static const recalculationQuestion = 'Kalorienziel neu berechnen?';
+
+  /// Erklärung der Begrenzung im Übernahme-Schritt.
+  static const limitExplanation =
+      'Große Sprünge schrittweise, nächste Prüfung in 2 Wochen.';
+
+  /// Der genannte Grund eines Hinweises, z. B. „Gewicht −2,3 kg seit der
+  /// Berechnung.“
+  static String recalculationReason(RecalculationHint hint) =>
+      switch (hint.reason) {
+        RecalculationReason.bodyGoal => 'Dein Körperziel hat sich geändert.',
+        RecalculationReason.weight =>
+          'Gewicht ${_signedDecimal(hint.weightChangeKg ?? 0)} kg seit der '
+              'Berechnung.',
+        RecalculationReason.expenditure =>
+          'Gesamtumsatz ${_signed(hint.expenditureChangeKcal ?? 0)} kcal seit '
+              'der Berechnung.',
+        RecalculationReason.dailyActivity => _dailyActivityText(
+          hint.dailyActivityLevel,
+        ),
+        RecalculationReason.step => 'Nächster Schritt zum berechneten Ziel.',
+        RecalculationReason.age =>
+          'Letzte Berechnung vor ${hint.ageDays ~/ 7} Wochen.',
+      };
+
+  static String _dailyActivityText(EnergyDailyActivityLevel? level) =>
+      level == null
+      ? 'Deine Alltagsstufe hat sich geändert.'
+      : 'Alltag jetzt „${dailyLevel(level)}“.';
+
+  /// „+2,5“ oder „−2,3“ mit einer Nachkommastelle.
+  static String _signedDecimal(double value) {
+    final text = formatGermanNumber(value);
+    return value > 0 && text != '0' ? '+$text' : text;
+  }
+
+  /// „Trainingstag 3.138 kcal, Ruhetag 2.730 kcal“ oder „3.138 kcal“.
+  static String dayKilocalories(EnergyAdoptedTargets targets) {
+    final training = formatGermanNumber(
+      targets.trainingDay.kilocalories,
+      maxDecimals: 2,
+    );
+    final rest = targets.restDay;
+    if (rest == null) return '$training kcal';
+    return 'Trainingstag $training kcal, Ruhetag '
+        '${formatGermanNumber(rest.kilocalories, maxDecimals: 2)} kcal';
   }
 
   /// „Kalorienziel ab heute: 3.138 / 2.730 kcal“ (Trainings- vor Ruhetag).

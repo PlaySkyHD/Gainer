@@ -7,6 +7,7 @@ import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/activity_suggestions.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -20,21 +21,19 @@ import 'nutrition_targets_editor.dart' show plainNumberInput;
 
 /// Öffnet den Bedarfsrechner. Übernimmt der Nutzer das Ergebnis, schließt das
 /// Sheet, eine Bestätigung nennt das neue Kalorienziel, und das Ergebnis ist
-/// true. [initialAdjustment] belegt den Übernahme-Teil der ersten
-/// vollständigen Rechnung vor, etwa mit einem begrenzten Vorschlag zur
-/// Neuberechnung.
+/// true. Mit [recalculation] ist es die Neuberechnung aus dem Hinweis:
+/// aktuelle Vorschläge statt früher übernommener und große Sprünge auf
+/// ±200 kcal begrenzt.
 Future<bool> showEnergyCalculatorSheet(
   BuildContext context, {
   required EnergyCalculatorFeature feature,
-  EnergyTargetAdjustment? initialAdjustment,
+  RecalculationHint? recalculation,
 }) async {
   final confirmation = await showGainerSheet<String>(
     context: context,
     heightFactor: 0.92,
-    builder: (_) => EnergyCalculatorSheet(
-      feature: feature,
-      initialAdjustment: initialAdjustment,
-    ),
+    builder: (_) =>
+        EnergyCalculatorSheet(feature: feature, recalculation: recalculation),
   );
   if (confirmation == null) return false;
   if (context.mounted) {
@@ -111,12 +110,12 @@ class _CalculatorOffer extends StatelessWidget {
 class EnergyCalculatorSheet extends StatefulWidget {
   const EnergyCalculatorSheet({
     required this.feature,
-    this.initialAdjustment,
+    this.recalculation,
     super.key,
   });
 
   final EnergyCalculatorFeature feature;
-  final EnergyTargetAdjustment? initialAdjustment;
+  final RecalculationHint? recalculation;
 
   @override
   State<EnergyCalculatorSheet> createState() => _EnergyCalculatorSheetState();
@@ -125,7 +124,7 @@ class EnergyCalculatorSheet extends StatefulWidget {
 class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
   late final EnergyCalculatorViewModel _model = EnergyCalculatorViewModel(
     widget.feature,
-    initialAdjustment: widget.initialAdjustment,
+    recalculation: widget.recalculation,
   );
   final _weight = TextEditingController();
   final _bodyFat = TextEditingController();
@@ -195,6 +194,23 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
     final confirmation = await _model.adopt();
     if (confirmation == null || !context.mounted) return;
     Navigator.of(context).pop(confirmation);
+  }
+
+  /// Trägt die berechneten kcal in beide Felder ein; die übrigen Felder folgen
+  /// beim nächsten Abgleich.
+  void _adoptFullValue() {
+    _model.adoptFullValue();
+    final original = _model.record?.limit?.original;
+    if (original == null) return;
+    for (final (day, values) in [
+      (EnergyReviewDay.trainingDay, original.trainingDay),
+      (EnergyReviewDay.restDay, original.restDay),
+    ]) {
+      if (values == null) continue;
+      _review.of(day, EnergyReviewValue.kilocalories).text = plainNumberInput(
+        values.kilocalories,
+      );
+    }
   }
 
   @override
@@ -271,6 +287,7 @@ class _EnergyCalculatorSheetState extends State<EnergyCalculatorSheet> {
         model: model,
         controllers: _review,
         onAdopt: () => _adopt(context),
+        onAdoptFullValue: _adoptFullValue,
       ),
     ];
   }
@@ -676,22 +693,29 @@ class _ReviewSection extends StatelessWidget {
     required this.model,
     required this.controllers,
     required this.onAdopt,
+    required this.onAdoptFullValue,
   });
 
   final EnergyCalculatorViewModel model;
   final _ReviewControllers controllers;
   final VoidCallback onAdopt;
+  final VoidCallback onAdoptFullValue;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final detailed = model.derivation?.results.targets.restDayKcal != null;
     final error = _errorText();
+    final limit = model.record?.limit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const GainerSectionHeader(title: 'Übernehmen'),
         const SizedBox(height: GainerSpacing.xs),
+        if (limit != null) ...[
+          _limitGroup(limit),
+          const SizedBox(height: GainerSpacing.m),
+        ],
         _dayGroup(
           detailed ? 'Trainingstag' : 'Ziel pro Tag',
           EnergyReviewDay.trainingDay,
@@ -723,6 +747,29 @@ class _ReviewSection extends StatelessWidget {
       ],
     );
   }
+
+  /// Die Begrenzung: was berechnet ist, warum weniger vorgeschlagen wird und
+  /// der Weg zum vollen Wert.
+  Widget _limitGroup(EnergyAppliedLimit limit) => GainerGroupedSection(
+    footer: EnergyLabels.limitExplanation,
+    children: [
+      GainerListRow(
+        key: const ValueKey('energy-limit'),
+        title:
+            'Begrenzt auf ±${formatGermanNumber(limit.maxChangeKcal)} kcal '
+            'um das bisherige Ziel',
+        subtitle: 'Berechnet: ${EnergyLabels.dayKilocalories(limit.original)}',
+        leadingIcon: CupertinoIcons.arrow_up_arrow_down,
+      ),
+      if (model.canAdoptFullValue)
+        GainerListRow(
+          key: const ValueKey('energy-limit-full'),
+          title: 'Vollen Wert übernehmen',
+          leadingIcon: CupertinoIcons.arrow_right_to_line,
+          onTap: onAdoptFullValue,
+        ),
+    ],
+  );
 
   String? _errorText() {
     if (model.saveError case final message?) return message;
