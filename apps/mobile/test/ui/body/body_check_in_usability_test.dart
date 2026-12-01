@@ -39,6 +39,7 @@ Future<_Setup> _pump(
   WidgetTester tester, {
   Map<int, double> checkIns = const {},
   FakeHealthPlatform? health,
+  BodyGoalKind? goal,
 }) async {
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1;
@@ -55,6 +56,15 @@ Future<_Setup> _pump(
   for (final MapEntry(key: back, value: kg) in checkIns.entries) {
     await repository.saveCheckIn(
       DailyCheckInInput(localDate: _day(back), weightKg: kg),
+    );
+  }
+  if (goal != null) {
+    await repository.activateGoal(
+      kind: goal,
+      startWeightKg: 84,
+      targetWeightKg: 78,
+      startDate: '2026-09-01',
+      targetDate: '2026-10-12',
     );
   }
   final model = BodyViewModel(
@@ -366,6 +376,120 @@ void main() {
       expect(find.textContaining('Deutlich anders'), findsNothing);
       expect(find.text('Check-in gesichert'), findsOneWidget);
       await settle(tester);
+    });
+  });
+
+  group('Körperziel mit Vorwerten', () {
+    final startToday = find.byKey(const ValueKey('body-goal-start-today'));
+
+    String startWeight(WidgetTester tester) => tester
+        .widget<CupertinoTextField>(
+          find.byKey(const ValueKey('body-start-weight')),
+        )
+        .controller!
+        .text;
+
+    Future<void> openGoal(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseKind(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-goal-kind')),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ohne Ziel übernimmt das Startgewicht den jüngsten Check-in', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {2: 82.4, 9: 83.6});
+      await openGoal(tester);
+
+      expect(startWeight(tester), '82,4');
+      expect(startToday, findsNothing);
+    });
+
+    testWidgets('ein Check-in ab 7 Tagen füllt das Startgewicht nicht', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {7: 82.4});
+      await openGoal(tester);
+
+      expect(startWeight(tester), '');
+    });
+
+    testWidgets(
+      '„Ab heute starten“ erscheint erst nach einem Wechsel der Art',
+      (tester) async {
+        await _pump(tester, checkIns: {1: 78.2}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+        expect(startWeight(tester), '84,0');
+        expect(startToday, findsNothing);
+
+        await chooseKind(tester, 'Halten');
+        expect(startToday, findsOneWidget);
+        expect(
+          find.descendant(of: startToday, matching: find.text('78,2 kg')),
+          findsOneWidget,
+        );
+        // Zurück zur bisherigen Art: keine Zeile mehr.
+        await chooseKind(tester, 'Abnehmen');
+        expect(startToday, findsNothing);
+      },
+    );
+
+    testWidgets('der Tipp setzt Start auf heute und entfernt ein zu frühes '
+        'Zieldatum', (tester) async {
+      final setup = await _pump(
+        tester,
+        checkIns: {1: 78.2},
+        goal: BodyGoalKind.cut,
+      );
+      await openGoal(tester);
+      expect(
+        find.byKey(const ValueKey('body-target-date-remove')),
+        findsOneWidget,
+      );
+      await chooseKind(tester, 'Halten');
+      await tester.tap(startToday);
+      await tester.pumpAndSettle();
+
+      expect(startWeight(tester), '78,2');
+      expect(startToday, findsNothing);
+      expect(
+        find.byKey(const ValueKey('body-target-date-remove')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('body-target-weight')),
+        '78',
+      );
+      await tester.tap(find.byKey(const ValueKey('body-save-goal')));
+      await tester.pumpAndSettle();
+      final goal = (await tester.runAsync(setup.repository.read))!
+          .activeGoal!
+          .value;
+      expect(goal.kind, BodyGoalKind.maintain);
+      expect(goal.startDate, _day(0));
+      expect(goal.startWeightKg, 78.2);
+      expect(goal.targetDate, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('ohne frischen Check-in gibt es die Zeile nicht', (
+      tester,
+    ) async {
+      await _pump(tester, checkIns: {8: 78.2}, goal: BodyGoalKind.cut);
+      await openGoal(tester);
+      await chooseKind(tester, 'Halten');
+
+      expect(startToday, findsNothing);
     });
   });
 }

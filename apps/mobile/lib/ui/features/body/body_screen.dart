@@ -119,6 +119,9 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Läuft gerade ein Check-in-Editor? Dann wartet eine neue Anfrage.
   bool _editorOpen = false;
 
+  /// Ist der Ziel-Editor offen? Dann öffnet keine Anfrage den Check-in.
+  bool _goalEditorOpen = false;
+
   /// Zählt jedes Öffnen des Check-ins; ein später Autofokus gilt nur für
   /// das Öffnen, das ihn angefordert hat.
   int _checkInOpening = 0;
@@ -516,15 +519,37 @@ class _BodyScreenState extends State<BodyScreen> {
     _unit = bodyWeightUnitOf(model.weightUnit.value);
     final value = model.snapshot?.activeGoal?.value;
     _kind = value?.kind ?? BodyGoalKind.maintain;
-    _startWeight.text = value == null
-        ? ''
-        : _editableWeight(weightForDisplay(value.startWeightKg, _unit));
+    // Das erste Ziel startet beim jüngsten, frischen Check-in.
+    final recent = _recentCheckIn(model);
+    _startWeight.text = switch ((value, recent)) {
+      (final goal?, _) => _editableWeight(
+        weightForDisplay(goal.startWeightKg, _unit),
+      ),
+      (null, final entry?) => _editableWeight(
+        weightForDisplay(entry.weightKg, _unit),
+      ),
+      (null, null) => '',
+    };
     _targetWeight.text = value == null
         ? ''
         : _editableWeight(weightForDisplay(value.targetWeightKg, _unit));
     _startDate = DateTime.tryParse(value?.startDate ?? '') ?? _now();
     _targetDate = DateTime.tryParse(value?.targetDate ?? '');
-    await _showEditor(model, goal: true);
+    _goalEditorOpen = true;
+    try {
+      await _showEditor(model, goal: true);
+    } finally {
+      _goalEditorOpen = false;
+    }
+  }
+
+  /// Jüngster Check-in, solange er jünger als 7 Tage ist (ab 7 Tagen zeigt
+  /// die Gewichtskarte sein Alter als veraltet).
+  DailyCheckIn? _recentCheckIn(BodyViewModel model) {
+    final latest = model.snapshot?.checkIns.firstOrNull?.value;
+    if (latest == null) return null;
+    final age = WeightAge.fromDate(latest.localDate, _now());
+    return age.severity == WeightAgeSeverity.stale ? null : latest;
   }
 
   /// Öffnet den Check-in für [day], ohne Angabe für heute.
@@ -982,6 +1007,7 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerGroupedSection(
           header: 'Zeitraum',
           children: [
+            ?_startTodayRow(rebuild, today),
             GainerDateRow(
               key: const ValueKey('body-start-date'),
               title: 'Startdatum',
@@ -1031,6 +1057,40 @@ class _BodyScreenState extends State<BodyScreen> {
           ],
         ),
       ],
+    );
+  }
+
+  /// Nach einem Wechsel der Zielart: „Ab heute starten“ mit dem Gewicht des
+  /// jüngsten, frischen Check-ins. Setzt Start erst auf Tipp, nie von selbst;
+  /// ohne Wechsel, ohne frischen Check-in oder bei schon passendem Start null.
+  Widget? _startTodayRow(StateSetter rebuild, DateTime today) {
+    final model = widget.viewModel;
+    final active = model.snapshot?.activeGoal?.value;
+    final recent = _recentCheckIn(model);
+    if (active == null || recent == null || active.kind == _kind) return null;
+    final weightText = _editableWeight(
+      weightForDisplay(recent.weightKg, _unit),
+    );
+    if (_dayOf(_startDate) == today && _startWeight.text.trim() == weightText) {
+      return null;
+    }
+    return GainerListRow(
+      key: const ValueKey('body-goal-start-today'),
+      title: 'Ab heute starten',
+      leadingIcon: CupertinoIcons.arrow_counterclockwise,
+      value: _formatWeight(recent.weightKg),
+      valueColor: GainerDesign.colorsOf(context).accent,
+      onTap: () {
+        GainerHaptics.selection();
+        rebuild(() {
+          _startDate = today;
+          _startWeight.text = weightText;
+          // Ein Zieldatum vor dem neuen Start ergibt keinen Zeitraum.
+          if (_targetDate case final end? when !end.isAfter(today)) {
+            _targetDate = null;
+          }
+        });
+      },
     );
   }
 
