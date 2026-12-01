@@ -3,6 +3,8 @@ name: deliver-retro-issues
 description: Liefere eine feste Auswahl von agent-retro-Issues im Modus hybrid oder agentic. Jedes Issue durchläuft deliver-issue einschließlich abschließender Retro.
 metadata:
   layer: "5"
+  direct_skills: ["deliver-issue", "read-issue", "refine-issue", "retro"]
+  direct_scripts: []
 ---
 
 # Deliver Retro Issues

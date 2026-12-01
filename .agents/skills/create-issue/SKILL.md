@@ -3,6 +3,8 @@ name: create-issue
 description: Erstelle ein klar abgegrenztes GitHub-Issue oder ergänze ein bestehendes Duplikat mit belegter neuer Evidenz. Auch für agent-retro-Findings.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Create Issue

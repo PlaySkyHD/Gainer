@@ -1,295 +1,367 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "animate": {
       "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": []
     },
     "animation-vocabulary": {
       "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": []
     },
     "apple-design": {
       "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": []
     },
-    "codebase-design": {
+    "audit-animations": {
       "layer": 1,
-      "calls": []
-    },
-    "create-issue": {
-      "layer": 1,
-      "calls": []
-    },
-    "search-issue": {
-      "layer": 1,
-      "calls": []
-    },
-    "claim-issue": {
-      "layer": 1,
-      "calls": []
-    },
-    "set-issue-status": {
-      "layer": 1,
-      "calls": []
-    },
-    "link-issue-relations": {
-      "layer": 1,
-      "calls": []
-    },
-    "create-idea": {
-      "layer": 2,
-      "calls": [
-        "create-issue",
-        "set-issue-status",
-        "search-issue"
-      ]
-    },
-    "refinement": {
-      "layer": 3,
-      "calls": [
-        "read-issue",
-        "create-idea",
-        "refine-issue",
-        "graphify",
-        "openspec-explore",
-        "link-issue-relations",
-        "set-issue-status"
-      ]
-    },
-    "deliver-issue": {
-      "layer": 4,
-      "calls": [
-        "read-issue",
-        "prepare-worktree",
-        "refine-issue",
-        "implement-issue",
-        "pr-delivery",
-        "retro",
-        "graphify",
-        "improve-animations",
-        "implement-animation-plan",
-        "claim-issue",
-        "set-issue-status"
-      ]
-    },
-    "deliver-issues": {
-      "layer": 5,
-      "calls": [
-        "read-issue",
-        "refine-issue",
-        "deliver-issue",
-        "retro"
-      ]
-    },
-    "emil-design-eng": {
-      "layer": 1,
-      "calls": []
-    },
-    "find-animation-opportunities": {
-      "layer": 1,
-      "calls": []
-    },
-    "gainer-review": {
-      "layer": 1,
-      "calls": []
-    },
-    "implement-issue": {
-      "layer": 2,
-      "calls": [
-        "openspec-propose",
-        "openspec-apply-change",
-        "openspec-verify-change",
-        "gainer-review",
-        "animate",
-        "review-animations",
-        "code-review",
-        "set-issue-status"
-      ]
-    },
-    "improve-animations": {
-      "layer": 2,
-      "calls": [
-        "audit-animations"
-      ]
-    },
-    "openspec-apply-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-archive-change": {
-      "layer": 2,
-      "calls": [
-        "openspec-sync-specs"
-      ]
-    },
-    "openspec-continue-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-explore": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-ff-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-new-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-onboard": {
-      "layer": 3,
-      "calls": [
-        "openspec-explore",
-        "openspec-new-change",
-        "openspec-continue-change",
-        "openspec-apply-change",
-        "openspec-verify-change",
-        "openspec-archive-change"
-      ]
-    },
-    "openspec-propose": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-sync-specs": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-update-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "openspec-verify-change": {
-      "layer": 1,
-      "calls": []
-    },
-    "pr-delivery": {
-      "layer": 3,
-      "calls": [
-        "implement-issue",
-        "openspec-archive-change",
-        "gainer-review",
-        "create-pull-request",
-        "read-pull-request",
-        "watch-pull-request",
-        "read-sonar-issues",
-        "merge-pull-request",
-        "review-animations",
-        "code-review",
-        "set-issue-status"
-      ]
-    },
-    "prepare-worktree": {
-      "layer": 1,
-      "calls": []
-    },
-    "read-issue": {
-      "layer": 1,
-      "calls": []
-    },
-    "refine-issue": {
-      "layer": 2,
-      "calls": [
-        "read-issue",
-        "create-issue",
-        "audit-animations",
-        "apple-design",
-        "link-issue-relations",
-        "set-issue-status"
-      ]
-    },
-    "retro": {
-      "layer": 3,
-      "calls": [
-        "read-issue",
-        "create-issue",
-        "set-issue-status",
-        "search-issue"
-      ]
-    },
-    "review-animations": {
-      "layer": 1,
-      "calls": []
-    },
-    "tdd": {
-      "layer": 2,
-      "calls": [
-        "codebase-design",
-        "gainer-review"
-      ]
-    },
-    "create-pull-request": {
-      "layer": 1,
-      "calls": []
-    },
-    "file-pr": {
-      "layer": 2,
-      "calls": [
-        "leaving-pr-comments"
-      ]
-    },
-    "leaving-pr-comments": {
-      "layer": 1,
-      "calls": []
-    },
-    "sol-loop": {
-      "layer": 1,
-      "calls": []
-    },
-    "council": {
-      "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": []
     },
     "babysit-pr": {
       "layer": 2,
       "calls": [
         "leaving-pr-comments",
         "merge-pull-request"
+      ],
+      "scripts": [
+        "scripts/pr_wait.py"
       ]
+    },
+    "claim-issue": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "code-review": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "codebase-design": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "council": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "create-idea": {
+      "layer": 2,
+      "calls": [
+        "create-issue",
+        "search-issue",
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
+    "create-issue": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "create-pull-request": {
+      "layer": 1,
+      "calls": [],
+      "scripts": [
+        ".agents/skills/create-pull-request/scripts/issue_linkage.py"
+      ]
+    },
+    "deliver-issue": {
+      "layer": 4,
+      "calls": [
+        "claim-issue",
+        "graphify",
+        "implement-animation-plan",
+        "implement-issue",
+        "improve-animations",
+        "pr-delivery",
+        "prepare-worktree",
+        "read-issue",
+        "refine-issue",
+        "retro",
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
+    "deliver-issues": {
+      "layer": 5,
+      "calls": [
+        "deliver-issue",
+        "read-issue",
+        "refine-issue",
+        "retro"
+      ],
+      "scripts": []
+    },
+    "deliver-retro-issues": {
+      "layer": 5,
+      "calls": [
+        "deliver-issue",
+        "read-issue",
+        "refine-issue",
+        "retro"
+      ],
+      "scripts": []
+    },
+    "emil-design-eng": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "file-pr": {
+      "layer": 2,
+      "calls": [
+        "leaving-pr-comments"
+      ],
+      "scripts": [
+        "apps/mobile/tool/preview_goldens.sh"
+      ]
+    },
+    "find-animation-opportunities": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
     },
     "full-send": {
       "layer": 3,
       "calls": [
-        "sol-loop",
+        "babysit-pr",
         "code-review",
         "file-pr",
-        "babysit-pr",
-        "merge-pull-request"
+        "merge-pull-request",
+        "sol-loop"
+      ],
+      "scripts": [
+        "scripts/pr_wait.py"
       ]
     },
     "full-stop": {
       "layer": 4,
       "calls": [
         "full-send"
+      ],
+      "scripts": [
+        "scripts/pr_wait.py"
+      ]
+    },
+    "gainer-review": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "graphify": {
+      "layer": 2,
+      "calls": [],
+      "scripts": []
+    },
+    "implement-animation-plan": {
+      "layer": 3,
+      "calls": [
+        "animate",
+        "gainer-review",
+        "openspec-apply-change",
+        "openspec-archive-change",
+        "openspec-propose",
+        "openspec-verify-change",
+        "prepare-worktree",
+        "review-animations",
+        "set-issue-status",
+        "tdd"
+      ],
+      "scripts": []
+    },
+    "implement-issue": {
+      "layer": 2,
+      "calls": [
+        "animate",
+        "code-review",
+        "gainer-review",
+        "openspec-apply-change",
+        "openspec-propose",
+        "openspec-verify-change",
+        "review-animations",
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
+    "improve-animations": {
+      "layer": 2,
+      "calls": [
+        "audit-animations"
+      ],
+      "scripts": []
+    },
+    "leaving-pr-comments": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "link-issue-relations": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "merge-pull-request": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-apply-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-archive-change": {
+      "layer": 2,
+      "calls": [
+        "openspec-sync-specs"
+      ],
+      "scripts": []
+    },
+    "openspec-continue-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-explore": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-ff-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-new-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-onboard": {
+      "layer": 3,
+      "calls": [
+        "openspec-apply-change",
+        "openspec-archive-change",
+        "openspec-continue-change",
+        "openspec-explore",
+        "openspec-new-change",
+        "openspec-verify-change"
+      ],
+      "scripts": []
+    },
+    "openspec-propose": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-sync-specs": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-update-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "openspec-verify-change": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "pr-delivery": {
+      "layer": 3,
+      "calls": [
+        "code-review",
+        "create-pull-request",
+        "gainer-review",
+        "implement-issue",
+        "merge-pull-request",
+        "openspec-archive-change",
+        "read-pull-request",
+        "read-sonar-issues",
+        "review-animations",
+        "set-issue-status",
+        "watch-pull-request"
+      ],
+      "scripts": [
+        "scripts/pr_wait.py"
+      ]
+    },
+    "prepare-worktree": {
+      "layer": 1,
+      "calls": [],
+      "scripts": [
+        ".agents/skills/prepare-worktree/scripts/prepare_worktree.py"
+      ]
+    },
+    "read-issue": {
+      "layer": 1,
+      "calls": [],
+      "scripts": [
+        ".agents/skills/read-issue/scripts/read_issue.py"
       ]
     },
     "read-pull-request": {
       "layer": 1,
-      "calls": []
-    },
-    "watch-pull-request": {
-      "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": []
     },
     "read-sonar-issues": {
       "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": [
+        ".agents/skills/read-sonar-issues/scripts/read_sonar.py"
+      ]
     },
-    "merge-pull-request": {
-      "layer": 1,
-      "calls": []
-    },
-    "deliver-retro-issues": {
-      "layer": 5,
+    "refine-issue": {
+      "layer": 2,
       "calls": [
+        "apple-design",
+        "audit-animations",
+        "create-issue",
+        "link-issue-relations",
+        "read-issue",
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
+    "refinement": {
+      "layer": 3,
+      "calls": [
+        "create-idea",
+        "graphify",
+        "link-issue-relations",
+        "openspec-explore",
         "read-issue",
         "refine-issue",
-        "deliver-issue",
-        "retro"
+        "set-issue-status"
+      ],
+      "scripts": []
+    },
+    "retro": {
+      "layer": 3,
+      "calls": [
+        "create-issue",
+        "read-issue",
+        "search-issue",
+        "set-issue-status"
+      ],
+      "scripts": [
+        "scripts/agent-usage.py"
       ]
+    },
+    "review-animations": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
     },
     "run-with-retro": {
       "layer": 5,
@@ -297,13 +369,21 @@
         "animate",
         "animation-vocabulary",
         "apple-design",
+        "audit-animations",
+        "babysit-pr",
+        "code-review",
         "codebase-design",
+        "council",
         "create-idea",
-        "refinement",
+        "create-issue",
         "deliver-issue",
         "emil-design-eng",
         "find-animation-opportunities",
+        "full-send",
+        "full-stop",
         "gainer-review",
+        "graphify",
+        "implement-animation-plan",
         "implement-issue",
         "improve-animations",
         "openspec-apply-change",
@@ -319,48 +399,46 @@
         "openspec-verify-change",
         "pr-delivery",
         "refine-issue",
+        "refinement",
         "retro",
         "review-animations",
-        "tdd",
-        "create-issue",
-        "graphify",
-        "audit-animations",
-        "implement-animation-plan",
-        "code-review",
         "set-issue-status",
-        "full-stop",
-        "full-send",
-        "babysit-pr",
         "sol-loop",
-        "council"
+        "tdd"
+      ],
+      "scripts": []
+    },
+    "search-issue": {
+      "layer": 1,
+      "calls": [],
+      "scripts": [
+        ".agents/skills/search-issue/scripts/search_issue.py"
       ]
     },
-    "graphify": {
+    "set-issue-status": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "sol-loop": {
+      "layer": 1,
+      "calls": [],
+      "scripts": []
+    },
+    "tdd": {
       "layer": 2,
-      "calls": []
-    },
-    "audit-animations": {
-      "layer": 1,
-      "calls": []
-    },
-    "implement-animation-plan": {
-      "layer": 3,
       "calls": [
-        "prepare-worktree",
-        "openspec-propose",
-        "openspec-apply-change",
-        "animate",
-        "tdd",
-        "openspec-verify-change",
-        "review-animations",
-        "gainer-review",
-        "openspec-archive-change",
-        "set-issue-status"
-      ]
+        "codebase-design",
+        "gainer-review"
+      ],
+      "scripts": []
     },
-    "code-review": {
+    "watch-pull-request": {
       "layer": 1,
-      "calls": []
+      "calls": [],
+      "scripts": [
+        "scripts/pr_wait.py"
+      ]
     }
   }
 }

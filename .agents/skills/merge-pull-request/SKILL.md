@@ -3,6 +3,8 @@ name: merge-pull-request
 description: Merge einen autorisierten Pull Request nur bei vollständigen grünen Qualitätsbelegen für den aktuellen Head und bestätige Merge und Issue-Schließung.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Merge Pull Request

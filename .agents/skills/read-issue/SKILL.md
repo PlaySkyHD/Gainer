@@ -3,6 +3,8 @@ name: read-issue
 description: Lies ein GitHub-Issue mit allen Kommentaren als belegten Arbeitsauftrag. Nutze bei Issue-Nummer oder Issue-URL, ohne das Issue zu verändern.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: [".agents/skills/read-issue/scripts/read_issue.py"]
 ---
 
 # Read Issue

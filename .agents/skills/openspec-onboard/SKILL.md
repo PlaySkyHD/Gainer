@@ -6,6 +6,8 @@ license: MIT
 compatibility: Requires openspec CLI.
 metadata:
   layer: "3"
+  direct_skills: ["openspec-apply-change", "openspec-archive-change", "openspec-continue-change", "openspec-explore", "openspec-new-change", "openspec-verify-change"]
+  direct_scripts: []
   author: openspec
   version: "1.0"
   generatedBy: "1.14.2"

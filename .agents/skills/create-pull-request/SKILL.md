@@ -3,6 +3,8 @@ name: create-pull-request
 description: Erstelle oder finde den Pull Request eines vorbereiteten Feature-Branches, mit Issue-Verknüpfung, Prüfbelegen und T3-Registrierung.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: [".agents/skills/create-pull-request/scripts/issue_linkage.py"]
 ---
 
 # Create Pull Request

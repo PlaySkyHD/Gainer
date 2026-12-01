@@ -3,6 +3,8 @@ name: set-issue-status
 description: Setze und verifiziere GitHubs nativen Issue-Status passend zum belegten fachlichen Fortschritt, ohne fremde laufende Arbeit zu überschreiben.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Set Issue Status

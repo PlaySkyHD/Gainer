@@ -1,10 +1,50 @@
 #!/usr/bin/env python3
-"""Check the registered skill dependency graph, local calls and Claude aliases."""
+"""Validate direct calls from skill headers; generate the registry or call graph."""
 import argparse
 import json
 from pathlib import Path
 import re
 import sys
+
+
+def read_metadata(name, text):
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not match:
+        raise ValueError(f"{name}: missing YAML frontmatter")
+    blocks = re.findall(r"^metadata:\s*\n((?:[ \t]+[^\n]*\n|\n)*)", match[1] + "\n", re.M)
+    if len(blocks) != 1:
+        raise ValueError(f"{name}: expected exactly one metadata mapping")
+    block = blocks[0]
+    layers = re.findall(r'^  layer: ["\x27]?([1-5])["\x27]?\s*$', block, re.M)
+    if len(layers) != 1:
+        raise ValueError(f"{name}: metadata.layer must be an integer from 1 to 5")
+    spec = {"layer": int(layers[0])}
+    for field, key in [("direct_skills", "calls"), ("direct_scripts", "scripts")]:
+        values = re.findall(r"^  " + field + r":([^\n]*(?:\n(?!  \w+:)[^\n]*)*)", block, re.M)
+        if len(values) != 1:
+            raise ValueError(f"{name}: expected exactly one metadata.{field}")
+        try:
+            items = json.loads(values[0].strip())
+        except ValueError as error:
+            raise ValueError(f"{name}: metadata.{field} must be a JSON-compatible YAML flow list") from error
+        if not isinstance(items, list) or any(not isinstance(item, str) or not item for item in items):
+            raise ValueError(f"{name}: metadata.{field} must be a list of nonempty strings")
+        if len(items) != len(set(items)):
+            raise ValueError(f"{name}: duplicate calls in metadata.{field}")
+        spec[key] = sorted(items)
+    return spec
+
+
+def validate_scripts(name, scripts, root):
+    errors = []
+    for script in scripts:
+        path = Path(script)
+        if (not re.fullmatch(r"[A-Za-z0-9_./-]+", script) or path.is_absolute()
+                or path.as_posix() != script or any(p in ("..", ".") for p in script.split("/"))
+                or not (root / path).resolve().is_relative_to(root)
+                or not (root / path).is_file()):
+            errors.append(f"{name}: invalid/missing repository script {script}")
+    return errors
 
 
 def validate_alias_sources(aliases, discovered):
@@ -80,26 +120,92 @@ def validate_skill(name, spec, registry, path, aliases):
     return errors
 
 
-def validate(root):
+def load_registry(root):
+    """Return the canonical registry and source errors without changing any files."""
     root = Path(root).resolve()
     home = root / ".agents/skills"
-    registry = json.loads((home / "layers.json").read_text())["skills"]
     discovered = {p.parent.name: p for p in home.glob("*/SKILL.md")}
+    registry = {}
+    errors = []
+    for name, path in sorted(discovered.items()):
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+            errors.append(f"{name}: invalid skill name")
+            continue
+        try:
+            registry[name] = read_metadata(name, path.read_text())
+        except ValueError as error:
+            errors.append(str(error))
     aliases = root / ".claude/skills"
-    errors = validate_alias_sources(aliases, discovered)
-    errors.extend(f"{name}: missing registry entry" for name in sorted(set(discovered) - set(registry)))
-    errors.extend(f"{name}: registered skill has no SKILL.md" for name in sorted(set(registry) - set(discovered)))
+    errors.extend(validate_alias_sources(aliases, discovered))
     for name, spec in registry.items():
-        errors.extend(validate_skill(name, spec, registry, discovered.get(name), aliases))
+        errors.extend(validate_skill(name, spec, registry, discovered[name], aliases))
+        errors.extend(validate_scripts(name, spec["scripts"], root))
+    return {"version": 2, "skills": registry}, errors
+
+
+def validate(root, check_registry=True):
+    expected, errors = load_registry(root)
+    if check_registry:
+        actual = json.loads((Path(root) / ".agents/skills/layers.json").read_text())
+        if not isinstance(actual, dict) or not isinstance(actual.get("skills"), dict):
+            raise ValueError("layers.json must contain a skills mapping; regenerate with --write-registry")
+        for name in sorted(set(actual.get("skills", {})) - set(expected["skills"])):
+            errors.append(f"{name}: registered skill has no SKILL.md")
+        if actual != expected:
+            errors.append("layers.json differs from skill metadata; run python3 scripts/check_skill_layers.py --write-registry")
     return errors
+
+
+def call_graph(registry):
+    skills = registry["skills"]
+    scripts = sorted({script for spec in skills.values() for script in spec["scripts"]})
+    nodes = [{"id": "skill:" + name, "kind": "skill", "name": name, "layer": spec["layer"]}
+             for name, spec in sorted(skills.items())]
+    nodes.extend({"id": "script:" + path, "kind": "script", "path": path} for path in scripts)
+    edges = []
+    for name, spec in sorted(skills.items()):
+        for kind, field in [("skill", "calls"), ("script", "scripts")]:
+            edges.extend({"source": "skill:" + name, "target": kind + ":" + target, "kind": kind}
+                         for target in sorted(spec[field]))
+    return {"version": 1, "nodes": nodes, "edges": edges}
+
+
+def mermaid(graph):
+    ids = {node["id"]: f"n{index}" for index, node in enumerate(graph["nodes"])}
+    lines = ["flowchart TD"]
+    for layer in range(1, 6):
+        lines.append(f'  subgraph L{layer}["L{layer}"]')
+        for node in graph["nodes"]:
+            if node.get("layer") == layer:
+                lines.append(f'    {ids[node["id"]]}["{node["name"]}"]')
+        lines.append("  end")
+    lines.append('  subgraph scripts["Skripte"]')
+    for node in graph["nodes"]:
+        if node["kind"] == "script":
+            lines.append(f'    {ids[node["id"]]}["{node["path"]}"]')
+    lines.append("  end")
+    for edge in graph["edges"]:
+        lines.append(f'  {ids[edge["source"]]} -->|{edge["kind"]}| {ids[edge["target"]]}')
+    return "\n".join(lines) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--write-registry", action="store_true", help="Regenerate layers.json from valid skill headers")
+    action.add_argument("--format", choices=["json", "mermaid"], help="Export validated direct calls to stdout")
     args = parser.parse_args()
     try:
-        errors = validate(args.root)
+        errors = validate(args.root, check_registry=not args.write_registry)
+        if not errors:
+            registry, _ = load_registry(args.root)
+            if args.write_registry:
+                (args.root / ".agents/skills/layers.json").write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
+            elif args.format:
+                graph = call_graph(registry)
+                print(json.dumps(graph, indent=2, ensure_ascii=False) if args.format == "json" else mermaid(graph), end="\n" if args.format == "json" else "")
+                return 0
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"Skill validation failed: {error}", file=sys.stderr)
         return 1

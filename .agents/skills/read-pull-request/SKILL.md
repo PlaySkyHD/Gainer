@@ -3,6 +3,8 @@ name: read-pull-request
 description: Lies aktuellen PR-Head, vollständigen Diff, Review-Threads und CI-Status als Grundlage für Review oder Merge, ohne den Checkout zu wechseln.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Read Pull Request

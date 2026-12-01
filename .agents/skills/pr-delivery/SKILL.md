@@ -3,6 +3,8 @@ name: pr-delivery
 description: Führe einen implementierten Issue-Branch durch PR, Review, CI und Sonar bis zum geprüften Merge. Repariere Befunde am jeweils aktuellen PR-Commit.
 metadata:
   layer: "3"
+  direct_skills: ["code-review", "create-pull-request", "gainer-review", "implement-issue", "merge-pull-request", "openspec-archive-change", "read-pull-request", "read-sonar-issues", "review-animations", "set-issue-status", "watch-pull-request"]
+  direct_scripts: ["scripts/pr_wait.py"]
 ---
 
 # PR Delivery

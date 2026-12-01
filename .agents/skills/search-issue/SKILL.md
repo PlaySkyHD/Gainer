@@ -3,6 +3,8 @@ name: search-issue
 description: Suche ähnliche GitHub-Issues und mögliche Duplikate im angegebenen Repository, mit mehreren Suchvarianten, Status-/Label-Filtern und sichtbaren Suchgrenzen. Read-only, auch für Ideen und Retro-Findings.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: [".agents/skills/search-issue/scripts/search_issue.py"]
 ---
 
 # Search Issue

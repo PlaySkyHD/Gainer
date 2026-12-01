@@ -3,6 +3,8 @@ name: audit-animations
 description: Untersuche Animationen eines abgegrenzten Bereichs lesend und erstelle belegte Befunde sowie konkrete Umsetzungspläne. Keine Delegation und keine Implementierung.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Audit Animations

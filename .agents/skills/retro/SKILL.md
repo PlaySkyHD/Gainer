@@ -3,6 +3,8 @@ name: retro
 description: Retrospective after a completed domain skill or final abort, reporting evidenced agent-environment improvements as GitHub issues. Also use when explicitly requested.
 metadata:
   layer: "3"
+  direct_skills: ["create-issue", "read-issue", "search-issue", "set-issue-status"]
+  direct_scripts: ["scripts/agent-usage.py"]
 ---
 
 # Retro

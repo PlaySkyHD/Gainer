@@ -3,6 +3,8 @@ name: code-review
 description: Führe ein unabhängiges Claude-Code-Review eines Branch-Diffs oder PRs aus. Für Review vor dem Push, nach PR-Erstellung und nach fachlicher Überarbeitung; gainer-review liefert ergänzende Repository-Regeln.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Code Review

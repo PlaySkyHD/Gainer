@@ -3,6 +3,8 @@ name: implement-issue
 description: "Setze ein vorbereitetes Issue im isolierten Worktree um: zuerst OpenSpec-Proposal und Tasks, dann Implementierung, Prüfungen und Code-Review."
 metadata:
   layer: "2"
+  direct_skills: ["animate", "code-review", "gainer-review", "openspec-apply-change", "openspec-propose", "openspec-verify-change", "review-animations", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Implement Issue
