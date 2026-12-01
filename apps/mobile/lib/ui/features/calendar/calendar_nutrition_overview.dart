@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../nutrition/macro_remaining.dart';
 import '../nutrition/nutrition_day_kind.dart';
 import 'calendar_format.dart';
 import 'calendar_view_model.dart';
@@ -129,14 +130,22 @@ class CalendarNutritionOverview extends StatelessWidget {
         nutrition.proteinGrams,
         nutrition.targetProteinGrams,
         colors.protein,
+        complete: nutrition.proteinComplete,
       ),
       _macro(
         'Kohlenhydrate',
         nutrition.carbohydrateGrams,
         nutrition.targetCarbohydrateGrams,
         colors.carbohydrate,
+        complete: nutrition.carbohydrateComplete,
       ),
-      _macro('Fett', nutrition.fatGrams, nutrition.targetFatGrams, colors.fat),
+      _macro(
+        'Fett',
+        nutrition.fatGrams,
+        nutrition.targetFatGrams,
+        colors.fat,
+        complete: nutrition.fatComplete,
+      ),
     ];
     final target = nutrition.targetKilocalories;
     return LayoutBuilder(
@@ -190,19 +199,26 @@ class CalendarNutritionOverview extends StatelessWidget {
     );
   }
 
-  /// „161 / 260 g“ in ganzen Gramm mit Balken zum Ziel; ohne Ziel „161 g“
+  /// „161 / 260 g“ in ganzen Gramm mit Balken zum Ziel und dem Rest
+  /// („noch 99 g“), wenn alle Einträge das Makro kennen; ohne Ziel „161 g“
   /// ohne Balken, ohne erfassten Wert „nicht erfasst“.
   GainerMacroValue _macro(
     String name,
     double? value,
     double? target,
-    Color color,
-  ) => GainerMacroValue(
+    Color color, {
+    required bool complete,
+  }) => GainerMacroValue(
     name: name,
     color: color,
     value: value == null ? 'nicht erfasst' : calendarGramsOf(value, target),
     target: target == null || target <= 0 ? null : (value ?? 0) / target,
-    exceeded: target != null && target > 0 && (value ?? 0) > target,
+    exceeded: macroOverTarget(consumed: value ?? 0, target: target),
+    remaining: macroRemainingCaption(
+      consumed: value,
+      target: target,
+      complete: complete,
+    ),
   );
 
   /// Ballaststoffe (Mindestziel) und Salz (Obergrenze) als ruhige
@@ -257,7 +273,9 @@ class CalendarNutritionOverview extends StatelessWidget {
     return macros.every(
       (macro) =>
           measure(macro.name, nameStyle) + dot <= column &&
-          measure(macro.value, valueStyle) <= column,
+          measure(macro.value, valueStyle) <= column &&
+          (macro.remaining == null ||
+              measure(macro.remaining!, GainerTypography.caption) <= column),
     );
   }
 }
@@ -303,23 +321,22 @@ class _StackedMacro extends StatelessWidget {
         ),
         if (fraction != null) ...[
           const SizedBox(height: GainerSpacing.xxs),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: SizedBox(
-              height: 4,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ColoredBox(color: colors.elevatedSurface),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: fraction.clamp(0, 1).toDouble(),
-                    child: ColoredBox(
-                      color: macro.exceeded ? colors.warning : macro.color,
-                    ),
-                  ),
-                ],
-              ),
+          // Wie in der Zusammenfassung: Spur über die volle Breite, Füllung
+          // in der Makrofarbe, über dem Ziel in Warnfarbe.
+          GainerProgressBar(
+            consumed: fraction,
+            target: 1,
+            height: 4,
+            warnWhenExceeded: false,
+            color: macro.exceeded ? colors.warning : macro.color,
+          ),
+        ],
+        if (macro.remaining case final text?) ...[
+          const SizedBox(height: 2),
+          Text(
+            text,
+            style: GainerTypography.caption.copyWith(
+              color: colors.secondaryText,
             ),
           ),
         ],
@@ -367,9 +384,17 @@ class _Summary {
       double? value,
       double? goal, {
       int decimals = 0,
+      bool complete = false,
     }) => value == null
         ? '$name nicht erfasst'
-        : '$name ${calendarGrams(value, goal, decimals: decimals)}';
+        : [
+            '$name ${calendarGrams(value, goal, decimals: decimals)}',
+            ?macroRemainingCaption(
+              consumed: value,
+              target: goal,
+              complete: complete,
+            ),
+          ].join(' ');
     final left = formatGermanNumber(remaining.abs(), maxDecimals: 0);
     return [
       'Ernährung: ${calendarKcal(eaten, null)} gegessen',
@@ -377,13 +402,24 @@ class _Summary {
         '$left kcal ${exceeded ? 'zu viel' : 'übrig'}',
         'Ziel ${calendarKcal(target, null)}',
       ],
-      macro('Protein', nutrition.proteinGrams, nutrition.targetProteinGrams),
+      macro(
+        'Protein',
+        nutrition.proteinGrams,
+        nutrition.targetProteinGrams,
+        complete: nutrition.proteinComplete,
+      ),
       macro(
         'Kohlenhydrate',
         nutrition.carbohydrateGrams,
         nutrition.targetCarbohydrateGrams,
+        complete: nutrition.carbohydrateComplete,
       ),
-      macro('Fett', nutrition.fatGrams, nutrition.targetFatGrams),
+      macro(
+        'Fett',
+        nutrition.fatGrams,
+        nutrition.targetFatGrams,
+        complete: nutrition.fatComplete,
+      ),
       macro('Ballaststoffe', nutrition.fiberGrams, nutrition.targetFiberGrams),
       macro(
         'Salz',

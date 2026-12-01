@@ -6,11 +6,128 @@ const _composerRecentLimit = 5;
 
 /// „360 kcal je 100 g“, davor die Marke, danach das Stückgewicht. Die Quelle
 /// (Lizenz) steht im Mengenschritt.
-String _foodSubtitle(NutritionFood food) => [
-  ?food.brand,
-  '${_fmtKcal(food.per100Grams.kilocalories)} kcal je 100 g',
-  if (food.pieceGrams case final grams?) '1 Stück = ${_fmtGrams(grams)} g',
+String _foodSubtitle(NutritionFood food) => _per100Subtitle(
+  brand: food.brand,
+  per100Grams: food.per100Grams,
+  pieceGrams: food.pieceGrams,
+);
+
+String _per100Subtitle({
+  required String? brand,
+  required NutritionTotals per100Grams,
+  required double? pieceGrams,
+}) => [
+  ?brand,
+  '${_fmtKcal(per100Grams.kilocalories)} kcal je 100 g',
+  if (pieceGrams case final grams?) '1 Stück = ${_fmtGrams(grams)} g',
 ].join(' · ');
+
+/// Im Mengenschritt gewähltes Lebensmittel: ein Treffer aus Suche oder
+/// Barcode oder ein zuletzt verwendetes, auch manuell erfasstes (ohne
+/// [source]). [preset] ist die gewohnte Menge, mit der der Schritt beginnt;
+/// ohne sie beginnt er bei 100 g bzw. 1 Stück.
+class _FoodChoice {
+  const _FoodChoice({
+    required this.name,
+    required this.brand,
+    required this.per100Grams,
+    required this.source,
+    this.pieceGrams,
+    this.preset,
+  });
+
+  factory _FoodChoice.food(NutritionFood food, {RecentPortion? preset}) =>
+      _FoodChoice(
+        name: food.name,
+        brand: food.brand,
+        per100Grams: food.per100Grams,
+        source: food.source,
+        pieceGrams: food.pieceGrams,
+        preset: preset,
+      );
+
+  /// Zuletzt verwendet mit der gewohnten Menge in [meal] (ohne Mahlzeit die
+  /// jüngste überhaupt).
+  factory _FoodChoice.recent(RecentFood food, NutritionMeal? meal) =>
+      _FoodChoice(
+        name: food.name,
+        brand: food.brand,
+        per100Grams: food.per100Grams,
+        source: food.source,
+        pieceGrams: food.pieceGrams,
+        preset: meal == null ? food.last : food.portionFor(meal),
+      );
+
+  final String name;
+  final String? brand;
+  final NutritionTotals per100Grams;
+
+  /// Null für ein manuell erfasstes Lebensmittel; es wird wieder manuell
+  /// eingetragen.
+  final NutritionSource? source;
+  final double? pieceGrams;
+  final RecentPortion? preset;
+
+  /// Als Treffer mit Quelle; null für manuell erfasste.
+  NutritionFood? get food => switch (source) {
+    final source? => NutritionFood(
+      name: name,
+      brand: brand,
+      per100Grams: per100Grams,
+      source: source,
+      pieceGrams: pieceGrams,
+    ),
+    null => null,
+  };
+
+  /// Startmenge in Stück: nur, wenn die gewohnte Menge in Stück erfasst war
+  /// und das Stückgewicht bekannt ist.
+  double? get presetPieces => switch ((preset?.pieces, pieceGrams)) {
+    (final pieces?, _?) => pieces,
+    _ => null,
+  };
+
+  /// Startmenge in Gramm der gewohnten Portion.
+  double? get presetGrams => switch ((presetPieces, pieceGrams)) {
+    (final pieces?, final grams?) => gramsForPieces(pieces, grams),
+    _ => preset?.grams,
+  };
+
+  /// „Marke · 250 g · 158 kcal“ bzw. „2 Stück · 164 kcal“: genau das, womit
+  /// der Mengenschritt beginnt.
+  String get presetSubtitle {
+    final grams = presetGrams ?? 100;
+    final pieces = presetPieces;
+    final kcal = per100Grams.scaled(grams / 100).kilocalories;
+    return [
+      ?brand,
+      if (pieces != null)
+        '${_formatNumber(pieces, decimals: 2)} Stück'
+      else
+        '${_fmtGrams(grams)} g',
+      '${_fmtKcal(kcal)} kcal',
+    ].join(' · ');
+  }
+}
+
+/// Zuletzt verwendete Lebensmittel für die Mahlzeit [meal]: zuerst die, die
+/// schon in dieser Mahlzeit vorkamen (neueste zuerst), dann die übrigen.
+List<RecentFood> _recentForMeal(List<RecentFood> foods, NutritionMeal? meal) {
+  if (meal == null) return foods;
+  final inMeal =
+      [
+        for (final food in foods)
+          if (food.lastByMeal.containsKey(meal)) food,
+      ]..sort(
+        (a, b) =>
+            a.lastByMeal[meal]!.recency.compareTo(b.lastByMeal[meal]!.recency),
+      );
+  return [
+    ...inMeal,
+    for (final food in foods)
+      if (!food.lastByMeal.containsKey(meal)) food,
+  ];
+}
 
 /// Große Schrift: Segmente und Spalten passen nicht mehr nebeneinander.
 bool _largeText(BuildContext context, [double threshold = 1.15]) =>
@@ -322,7 +439,7 @@ class _AmountStep extends StatelessWidget {
     this.busy = false,
   });
 
-  final NutritionFood food;
+  final _FoodChoice food;
   final TextEditingController grams;
   final TextEditingController pieces;
   final bool inPieces;
@@ -368,14 +485,21 @@ class _AmountStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final pieceGrams = food.pieceGrams;
-    final source = _sourceName(food.source);
+    final source = switch (food.source) {
+      final value? => _sourceName(value),
+      null => null,
+    };
     return ListenableBuilder(
       listenable: Listenable.merge([grams, pieces]),
       builder: (context, _) {
         final amount = _amountGrams();
-        final kcal = amount == null
+        final portion = amount == null
             ? null
-            : food.per100Grams.scaled(amount / 100).kilocalories;
+            : food.per100Grams.scaled(amount / 100);
+        final kcal = portion?.kilocalories;
+        // Protein nur, wenn das Lebensmittel einen Wert hat.
+        final knowsProtein = food.per100Grams.proteinGrams != null;
+        final protein = portion?.proteinGrams;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -397,7 +521,11 @@ class _AmountStep extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _foodSubtitle(food),
+                    _per100Subtitle(
+                      brand: food.brand,
+                      per100Grams: food.per100Grams,
+                      pieceGrams: food.pieceGrams,
+                    ),
                     style: GainerTypography.label.copyWith(
                       color: colors.secondaryText,
                     ),
@@ -486,6 +614,13 @@ class _AmountStep extends StatelessWidget {
                   value: kcal == null ? '–' : '${_fmtKcal(kcal)} kcal',
                   valueColor: colors.primaryText,
                 ),
+                if (knowsProtein)
+                  GainerListRow(
+                    key: const ValueKey('nutrition-amount-protein'),
+                    title: 'Protein',
+                    value: protein == null ? '–' : '${_fmtGrams(protein)} g',
+                    valueColor: colors.primaryText,
+                  ),
               ],
             ),
             const SizedBox(height: GainerSpacing.l),
@@ -515,8 +650,10 @@ class _AmountStep extends StatelessWidget {
   }
 }
 
-/// Große, mittige Zahleneingabe für die Menge.
-class _BigNumberField extends StatelessWidget {
+/// Große, mittige Zahleneingabe für die Menge. Ein Tipp in das noch nicht
+/// fokussierte Feld markiert die ganze Zahl, sodass „80“ die Vorgabe ersetzt
+/// statt „10080“ zu ergeben; weitere Tipps setzen den Cursor wie gewohnt.
+class _BigNumberField extends StatefulWidget {
   const _BigNumberField({
     required this.controller,
     required this.semanticLabel,
@@ -525,6 +662,45 @@ class _BigNumberField extends StatelessWidget {
 
   final TextEditingController controller;
   final String semanticLabel;
+
+  @override
+  State<_BigNumberField> createState() => _BigNumberFieldState();
+}
+
+class _BigNumberFieldState extends State<_BigNumberField> {
+  final _focus = FocusNode();
+  bool _hadFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  /// Erst nach dem Frame markieren: Der Tipp setzt den Cursor beim Loslassen
+  /// und würde eine sofortige Markierung überschreiben.
+  void _onFocus() {
+    final gained = _focus.hasFocus && !_hadFocus;
+    _hadFocus = _focus.hasFocus;
+    if (!gained) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_focus.hasFocus) return;
+      final text = widget.controller.text;
+      widget.controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.length,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _focus
+      ..removeListener(_onFocus)
+      ..dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -537,9 +713,10 @@ class _BigNumberField extends StatelessWidget {
     );
     return MergeSemantics(
       child: Semantics(
-        label: semanticLabel,
+        label: widget.semanticLabel,
         child: CupertinoTextField.borderless(
-          controller: controller,
+          controller: widget.controller,
+          focusNode: _focus,
           textAlign: TextAlign.center,
           keyboardType: _decimalKeyboard,
           padding: EdgeInsets.zero,

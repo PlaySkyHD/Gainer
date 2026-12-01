@@ -9,6 +9,8 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/nutrition_averages.dart'
+    show shiftLocalDate;
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
@@ -21,6 +23,7 @@ import 'energy_calculator_sheet.dart';
 import 'energy_calculator_view_model.dart';
 import 'energy_derivation_sheet.dart';
 import 'food_add_target.dart';
+import 'macro_remaining.dart';
 import 'meal_dictation_controller.dart';
 import 'nutrition_averages_view.dart';
 import 'nutrition_day_kind.dart';
@@ -176,7 +179,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   /// Im Mengenschritt gewähltes Lebensmittel und ob die Menge in Stück
   /// gilt.
-  NutritionFood? _pickedFood;
+  _FoodChoice? _pickedFood;
   bool _amountInPieces = false;
 
   /// Führt nach einem Eintrag im Modus „Mehrere hinzufügen“ zurück zur
@@ -358,7 +361,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
               key: const ValueKey('nutrition-add-food'),
               icon: CupertinoIcons.add,
               semanticLabel: 'Lebensmittel hinzufügen',
-              onPressed: _openEntry,
+              onPressed: () {
+                // Heute nach Tageszeit, damit das Abendessen nicht im
+                // Frühstück vom Morgen landet.
+                vm.preselectMealForNow();
+                _openEntry();
+              },
             ),
           ),
           GainerMenuButton(
@@ -447,6 +455,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     return [
       _DayCard(
         totals: snapshot.day.totals,
+        complete: _MacroCompleteness.of(snapshot.day.entries),
         target: snapshot.dayTarget,
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
@@ -477,6 +486,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
               _openEntry();
             },
             onAddMultiple: () => _offerMultipleAdd(meal),
+            // „Wie gestern“ nur in leeren Mahlzeiten von heute und nicht neben
+            // dem Vorschlag einer Tagesvorlage.
+            previous: snapshot.suggestedTemplate == null
+                ? snapshot.previousMeals[meal]
+                : null,
+            today: vm.localDate,
+            onCopyPrevious: vm.canSave
+                ? (title) => _copyPreviousMeal(vm, meal, title)
+                : null,
             onEdit: _editEntry,
             onRemove: _removeEntry,
             onConfirmRemove: (entry) => confirmGainerDelete(
@@ -557,6 +575,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
       ],
     ),
   );
+
+  /// Übernimmt die Mahlzeit vom Vortag; das Ergebnis erscheint in der
+  /// Karte, die Pille bestätigt es.
+  Future<void> _copyPreviousMeal(
+    NutritionViewModel vm,
+    NutritionMeal meal,
+    String title,
+  ) async {
+    final phrase = '${title[0].toLowerCase()}${title.substring(1)}';
+    final copied = await vm.copyPreviousMeal(
+      meal,
+      successMessage: '${_mealName(meal)} $phrase übernommen.',
+    );
+    if (!copied) vm.reportRejected(NutritionErrorOperation.diary);
+  }
 
   Future<void> _applySuggestedTemplate(
     NutritionViewModel vm,
@@ -792,6 +825,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }) {
     final vm = widget.viewModel;
     vm.dismissActionError();
+    _entrySheetGeneration++;
     _addingMultiple = multiple && target is DayMealTarget;
     var mode = _NutritionEntryMode.choices;
     // Seite, von der aus ein Lebensmittel gewählt wurde; „Zurück“ im
@@ -809,7 +843,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               vm.dismissActionError();
               mode = next;
             });
-            void pickFood(NutritionFood food) => setSheetState(() {
+            void pickFood(_FoodChoice food) => setSheetState(() {
               vm.dismissActionError();
               _prepareAmount(food);
               pickedFrom = mode;
@@ -876,10 +910,22 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ).whenComplete(_resetEntrySheet);
   }
 
-  /// Bereitet den Mengenschritt vor: mit bekanntem Stückgewicht 1 Stück,
-  /// sonst 100 g.
-  void _prepareAmount(NutritionFood food) {
+  /// Bereitet den Mengenschritt vor: ein zuletzt verwendetes Lebensmittel
+  /// mit seiner gewohnten Menge und Einheit, sonst mit bekanntem Stückgewicht
+  /// 1 Stück, sonst 100 g.
+  void _prepareAmount(_FoodChoice food) {
     _pickedFood = food;
+    if (food.presetGrams case final grams?) {
+      final pieces = food.presetPieces;
+      _amountInPieces = pieces != null;
+      _amount.text = _grams(grams);
+      if (pieces != null) {
+        _addPieces.text = _formatNumber(pieces, decimals: 2);
+      } else {
+        _addPieces.clear();
+      }
+      return;
+    }
     _amountInPieces = food.pieceGrams != null;
     _amount.text = '100';
     if (_amountInPieces) {
@@ -915,7 +961,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     FoodAddTarget target,
     _NutritionEntryMode mode, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<NutritionFood> onPick,
+    required ValueChanged<_FoodChoice> onPick,
     required ValueChanged<bool>? onMultiple,
     required ValueChanged<bool> onUnitChanged,
   }) {
@@ -1009,7 +1055,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
       ],
     );
     if (choice != true || !mounted) return;
-    if (meal != null) widget.viewModel.selectMeal(meal);
+    if (meal != null) {
+      widget.viewModel.selectMeal(meal);
+    } else {
+      widget.viewModel.preselectMealForNow();
+    }
     await _openEntry(multiple: true);
   }
 
@@ -1088,12 +1138,16 @@ class _NutritionScreenState extends State<NutritionScreen> {
     NutritionViewModel vm,
     FoodAddTarget target, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<NutritionFood> onPick,
+    required ValueChanged<_FoodChoice> onPick,
     required ValueChanged<bool>? onMultiple,
   }) {
     final online = vm.canSearchOnline;
     final day = target is DayMealTarget;
-    final recent = vm.snapshot?.recentFoods ?? const <NutritionFood>[];
+    final meal = day ? vm.selectedMeal : null;
+    final recent = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
     final quick = [
       (mode: _NutritionEntryMode.barcode, label: 'Barcode'),
       if (day) (mode: _NutritionEntryMode.estimate, label: 'KI-Schätzung'),
@@ -1118,10 +1172,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
               icon: item.mode.icon,
               label: item.label,
               // Ohne Online-Anbindung würde der Weg erst nach Scan oder Foto
-              // scheitern; der Grund steht unter den Kacheln.
-              onTap: online || !item.mode.needsOnline
-                  ? () => onSelectMode(item.mode)
-                  : null,
+              // scheitern; der Grund steht unter den Kacheln. Die Kachel
+              // „Barcode“ öffnet gleich die Kamera.
+              onTap: !online && item.mode.needsOnline
+                  ? null
+                  : item.mode == _NutritionEntryMode.barcode
+                  ? (vm.isOnlineOperation
+                        ? null
+                        : () => _startBarcodeScan(vm, onSelectMode, onPick))
+                  : () => onSelectMode(item.mode),
             ),
         ],
       ),
@@ -1169,7 +1228,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
           actionKey: const ValueKey('nutrition-mode-recent'),
           onAction: () => onSelectMode(_NutritionEntryMode.recent),
         ),
-        _foodResults(recent.take(_composerRecentLimit).toList(), onPick),
+        _recentResults(
+          recent.take(_composerRecentLimit).toList(),
+          meal,
+          onPick,
+        ),
       ],
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
@@ -1202,7 +1265,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<NutritionFood> onPick,
+    required ValueChanged<_FoodChoice> onPick,
     required ValueChanged<bool> onUnitChanged,
   }) => [
     if (vm.errorMessage != null &&
@@ -1212,8 +1275,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
         vm.errorMessage!,
         padding: const EdgeInsets.symmetric(vertical: 6),
       ),
+    // Der Mengenschritt zeigt das Lebensmittel selbst; ein Hinweis der
+    // vorigen Seite („Produkt gefunden …“) wäre dort doppelt.
     if (vm.statusMessage case final message?
-        when vm.statusKind == NutritionStatusKind.info)
+        when vm.statusKind == NutritionStatusKind.info &&
+            mode != _NutritionEntryMode.amount)
       Semantics(liveRegion: true, child: _notice(context, message)),
     ..._entryTools(
       context,
@@ -1240,7 +1306,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft, {
     required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<NutritionFood> onPick,
+    required ValueChanged<_FoodChoice> onPick,
     required ValueChanged<bool> onUnitChanged,
   }) {
     return switch (mode) {
@@ -1276,10 +1342,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
               : () => _addManual(target, onDraft),
         ),
       ],
-      _NutritionEntryMode.recent => _recentTools(vm, onPick),
+      _NutritionEntryMode.recent => _recentTools(vm, target, onPick),
       _NutritionEntryMode.meals => _mealTools(vm),
-      _NutritionEntryMode.search => _searchTools(vm, onPick),
-      _NutritionEntryMode.barcode => _barcodeTools(vm, onPick),
+      _NutritionEntryMode.search => _searchTools(vm, target, onPick),
+      _NutritionEntryMode.barcode => _barcodeTools(vm, onPick, onSelectMode),
       _NutritionEntryMode.amount => _amountTools(
         vm,
         target,
@@ -1346,7 +1412,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Mengenschritt.
   Widget _foodResults(
     List<NutritionFood> foods,
-    ValueChanged<NutritionFood> onSelect, {
+    ValueChanged<_FoodChoice> onSelect, {
     String? header,
   }) => GainerGroupedSection(
     header: header,
@@ -1356,21 +1422,57 @@ class _NutritionScreenState extends State<NutritionScreen> {
           title: food.name,
           subtitle: _foodSubtitle(food),
           showChevron: true,
-          onTap: widget.viewModel.canSave ? () => onSelect(food) : null,
+          onTap: widget.viewModel.canSave
+              ? () => onSelect(_FoodChoice.food(food))
+              : null,
         ),
     ],
   );
 
+  /// Zeilen von „Zuletzt verwendet“: Der Untertitel nennt die gewohnte Menge
+  /// in [meal] mit ihren Kalorien; ein Tipp öffnet den Mengenschritt mit
+  /// genau dieser Menge.
+  Widget _recentResults(
+    List<RecentFood> foods,
+    NutritionMeal? meal,
+    ValueChanged<_FoodChoice> onSelect,
+  ) => GainerGroupedSection(
+    children: [
+      for (final food in foods)
+        Builder(
+          builder: (context) {
+            final choice = _FoodChoice.recent(food, meal);
+            return GainerListRow(
+              key: ValueKey('nutrition-recent-${food.name}'),
+              title: food.name,
+              subtitle: choice.presetSubtitle,
+              showChevron: true,
+              onTap: widget.viewModel.canSave ? () => onSelect(choice) : null,
+            );
+          },
+        ),
+    ],
+  );
+
+  /// Mahlzeit, deren gewohnte Mengen gelten; null für Gerichte und Vorlagen.
+  NutritionMeal? _recentMeal(NutritionViewModel vm, FoodAddTarget target) =>
+      target is DayMealTarget ? vm.selectedMeal : null;
+
   List<Widget> _recentTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    FoodAddTarget target,
+    ValueChanged<_FoodChoice> onSelect,
   ) {
-    final foods = vm.snapshot?.recentFoods ?? const <NutritionFood>[];
+    final meal = _recentMeal(vm, target);
+    final foods = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
     return [
       if (foods.isEmpty)
         _hint('Noch keine zuletzt verwendeten Lebensmittel.')
       else
-        _foodResults(foods, onSelect),
+        _recentResults(foods, meal, onSelect),
     ];
   }
 
@@ -1434,10 +1536,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Vor der Eingabe stehen die zuletzt verwendeten Lebensmittel da.
   List<Widget> _searchTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    FoodAddTarget target,
+    ValueChanged<_FoodChoice> onSelect,
   ) {
     final query = _search.text.trim();
-    final recent = vm.snapshot?.recentFoods ?? const <NutritionFood>[];
+    final meal = _recentMeal(vm, target);
+    final recent = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
     return [
       _FoodSearchField(
         key: const ValueKey('nutrition-entry-search'),
@@ -1451,14 +1558,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
       else if (recent.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.l),
         const _SectionTitle(title: 'Zuletzt verwendet'),
-        _foodResults(recent, onSelect),
+        _recentResults(recent, meal, onSelect),
       ],
     ];
   }
 
   List<Widget> _searchResults(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    ValueChanged<_FoodChoice> onSelect,
     String query,
   ) {
     final source = vm.searchSource;
@@ -1552,49 +1659,143 @@ class _NutritionScreenState extends State<NutritionScreen> {
     );
   }
 
+  /// Barcode-Seite nach einem Scan: Ein Treffer steht als „Gefunden“ da (nach
+  /// „Zurück“ aus dem Mengenschritt). Nach „nicht gefunden“ oder einem
+  /// Fehler bietet sie „Erneut scannen“ und „Manuell erfassen“ an, sonst einen
+  /// Knopf zum Scannen.
   List<Widget> _barcodeTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
-  ) => [
-    const GainerGroupedSection(
-      footer: 'Das Produkt wird in Open Food Facts gesucht.',
-      children: [
-        GainerListRow(
-          leadingIcon: CupertinoIcons.barcode_viewfinder,
-          title: 'Barcode der Verpackung scannen',
-          subtitle: 'Danach wählst du die Menge.',
+    ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_NutritionEntryMode> onSelectMode,
+  ) {
+    final online = vm.canSearchOnline;
+    final failed =
+        vm.errorOperation == NutritionErrorOperation.barcode &&
+        vm.errorMessage != null;
+    final found = vm.barcodeFood;
+    final canScan = !vm.isOnlineOperation && online;
+    void scan() => _lookupBarcode(vm, onFound: onSelect);
+    return [
+      if (found != null) ...[
+        _foodResults(
+          [found],
+          (_) => onSelect(_barcodeChoice(vm, found)),
+          header: 'Gefunden',
         ),
+        const SizedBox(height: GainerSpacing.l),
       ],
-    ),
-    const SizedBox(height: GainerSpacing.l),
-    GainerPillButton(
-      label: 'Barcode scannen',
-      icon: CupertinoIcons.barcode_viewfinder,
-      expand: true,
-      isLoading: vm.isOnlineOperation,
-      onPressed: vm.isOnlineOperation || !vm.canSearchOnline
-          ? null
-          : () => _lookupBarcode(vm),
-    ),
-    if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
-    if (vm.barcodeFood case final food?) ...[
-      const SizedBox(height: GainerSpacing.m),
-      _foodResults([food], onSelect, header: 'Gefunden'),
-    ],
-  ];
+      if ((vm.barcodeMissed || failed) && !vm.isOnlineOperation)
+        GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('nutrition-barcode-retry'),
+              leadingIcon: CupertinoIcons.barcode_viewfinder,
+              title: 'Erneut scannen',
+              enabled: canScan,
+              onTap: canScan ? scan : null,
+            ),
+            GainerListRow(
+              key: const ValueKey('nutrition-barcode-manual'),
+              leadingIcon: _NutritionEntryMode.manual.icon,
+              title: 'Manuell erfassen',
+              showChevron: true,
+              onTap: () => onSelectMode(_NutritionEntryMode.manual),
+            ),
+          ],
+        )
+      else
+        GainerPillButton(
+          key: const ValueKey('nutrition-barcode-scan'),
+          label: found != null
+              ? 'Erneut scannen'
+              : _addingMultiple
+              ? 'Nächsten Barcode scannen'
+              : 'Barcode scannen',
+          icon: CupertinoIcons.barcode_viewfinder,
+          variant: found != null
+              ? GainerPillVariant.tonal
+              : GainerPillVariant.filled,
+          expand: true,
+          isLoading: vm.isOnlineOperation,
+          onPressed: canScan ? scan : null,
+        ),
+      if (!online)
+        _hint(_needsConnectionLabel)
+      else
+        _hint('Das Produkt wird in Open Food Facts gesucht.'),
+    ];
+  }
+
+  /// Zählt geöffnete Hinzufügen-Sheets; ein Scan, der nach dem Schließen
+  /// endet, darf das nächste Sheet nicht verändern.
+  int _entrySheetGeneration = 0;
+
+  /// Kachel „Barcode“: zur Barcode-Seite und, sobald sie steht, gleich die
+  /// Kamera öffnen. Ein Treffer führt direkt in den Mengenschritt, ein
+  /// Abbruch zurück zur Startseite. Nur dieser Tipp startet die Kamera von
+  /// selbst, nie die Rückkehr auf die Seite.
+  void _startBarcodeScan(
+    NutritionViewModel vm,
+    ValueChanged<_NutritionEntryMode> onSelectMode,
+    ValueChanged<_FoodChoice> onPick,
+  ) {
+    vm.resetFoodSearch();
+    onSelectMode(_NutritionEntryMode.barcode);
+    final generation = _entrySheetGeneration;
+    // Die Kamera startet erst nach dem Seitenwechsel, nicht mitten im
+    // Übergang.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _entrySheetGeneration) return;
+      _lookupBarcode(
+        vm,
+        onFound: onPick,
+        onCancel: () => onSelectMode(_NutritionEntryMode.choices),
+      );
+    });
+  }
 
   /// Ein Treffer ist ein Erfolg, „nicht gefunden“ eine Warnung; beides ist
-  /// spürbar, die Meldung steht beim Werkzeug. Abbruch, Fehler und ein
-  /// abgewiesener Tipp geben hier keine Haptik; Fehler meldet
-  /// `GainerErrorText`.
-  Future<void> _lookupBarcode(NutritionViewModel vm) async {
+  /// spürbar. Ein Treffer öffnet über [onFound] den Mengenschritt (mit der
+  /// gewohnten Menge, wenn das Produkt zuletzt verwendet wurde); ein
+  /// abgebrochener Scan ruft [onCancel]. Fehler meldet `GainerErrorText` auf
+  /// der Barcode-Seite, ohne Haptik.
+  Future<void> _lookupBarcode(
+    NutritionViewModel vm, {
+    required ValueChanged<_FoodChoice> onFound,
+    VoidCallback? onCancel,
+  }) async {
+    final generation = _entrySheetGeneration;
+    bool stillOpen() =>
+        mounted &&
+        generation == _entrySheetGeneration &&
+        _closeEntrySheet != null;
     final looked = await vm.lookupBarcode();
-    if (!mounted || !looked) return;
-    if (vm.barcodeFood != null) {
-      await GainerHaptics.success();
-    } else {
-      await GainerHaptics.warning();
+    if (!stillOpen()) return;
+    if (!looked) {
+      final failed = vm.errorOperation == NutritionErrorOperation.barcode;
+      if (!failed) onCancel?.call();
+      return;
     }
+    final food = vm.barcodeFood;
+    if (food == null) {
+      await GainerHaptics.warning();
+      return;
+    }
+    await GainerHaptics.success();
+    if (!stillOpen() || vm.barcodeFood != food) return;
+    onFound(_barcodeChoice(vm, food));
+  }
+
+  /// Ein gescanntes Produkt, das zuletzt verwendet wurde, beginnt mit seiner
+  /// gewohnten Menge; sonst mit 100 g bzw. 1 Stück.
+  _FoodChoice _barcodeChoice(NutritionViewModel vm, NutritionFood food) {
+    final barcode = food.source.barcode;
+    final recent = barcode == null
+        ? null
+        : vm.snapshot?.recentFoods
+              .where((item) => item.source?.barcode == barcode)
+              .firstOrNull;
+    return _FoodChoice.food(food, preset: recent?.portionFor(vm.selectedMeal));
   }
 
   /// Selbst gesalzen: Schnellwahl oder eigene Menge. Salz ist ein Eintrag mit
@@ -1877,9 +2078,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ),
   );
 
-  /// Übernimmt ein gefundenes Lebensmittel in das [target].
+  /// Übernimmt ein gefundenes Lebensmittel in das [target]. Ein zuletzt
+  /// verwendetes manuelles Lebensmittel bleibt ohne Quelle.
   Future<void> _submitFood(
-    NutritionFood food,
+    _FoodChoice food,
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft,
   ) async {
@@ -1905,11 +2107,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
         : grams!;
     switch (target) {
       case DayMealTarget():
-        final saved = await widget.viewModel.addFood(
-          food,
-          amountGrams: amount,
-          pieceCount: pieces,
-        );
+        final saved = switch (food.food) {
+          final found? => await widget.viewModel.addFood(
+            found,
+            amountGrams: amount,
+            pieceCount: pieces,
+          ),
+          null => await widget.viewModel.addManualEntry(
+            productName: food.name,
+            brand: food.brand,
+            amountGrams: amount,
+            per100Grams: food.per100Grams,
+            pieceGrams: pieceGrams,
+            pieceCount: pieces,
+          ),
+        };
         final multiple = _addingMultiple;
         _closeAfterSave(saved);
         if (saved && multiple) _afterMultipleSave?.call();
@@ -3873,6 +4085,114 @@ class _AddRow extends StatelessWidget {
   }
 }
 
+/// „Wie gestern“, wenn [fromDate] der Vortag von [today] ist, sonst „Wie am
+/// Montag“ (höchstens sechs Tage zurück, der Wochentag ist eindeutig).
+String _previousTitle(String fromDate, String today) {
+  if (fromDate == shiftLocalDate(today, -1)) return 'Wie gestern';
+  final weekday = formatGermanLongDate(DateTime.parse(fromDate))
+      .split(',')
+      .first;
+  return 'Wie am $weekday';
+}
+
+/// Vorschlag in einer leeren Mahlzeit: dieselben Lebensmittel wie an einem
+/// Vortag mit ihren Kalorien. Nur die Pille „Übernehmen“ trägt ein; die Zeile
+/// selbst reagiert nicht, damit Scrollen oder ein Streiftipp nichts einträgt.
+/// Bei großer Schrift steht die Pille unter dem Text.
+class _CopyMealRow extends StatelessWidget {
+  const _CopyMealRow({
+    required this.title,
+    required this.entries,
+    required this.onCopy,
+    super.key,
+  });
+
+  final String title;
+  final List<NutritionEntry> entries;
+  final ValueChanged<String>? onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final names = entries.map((entry) => entry.productName).join(', ');
+    final kcal =
+        '${_fmtKcal(entries.fold<double>(0, (sum, e) => sum + e.totals.kilocalories))} kcal';
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final subtitleStyle = GainerTypography.label.copyWith(
+      color: colors.secondaryText,
+    );
+    final texts = ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: GainerTypography.body.copyWith(color: colors.primaryText),
+          ),
+          // Nur die Namen kürzen, die Kalorien bleiben immer lesbar.
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  names,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: subtitleStyle,
+                ),
+              ),
+              Text(' · $kcal', style: subtitleStyle),
+            ],
+          ),
+        ],
+      ),
+    );
+    final pill = GainerPillButton(
+      key: const ValueKey('nutrition-copy-meal'),
+      label: _applyLabel,
+      variant: GainerPillVariant.tonal,
+      onPressed: onCopy == null ? null : () => onCopy!(title),
+    );
+    final icon = Icon(
+      CupertinoIcons.arrow_counterclockwise,
+      size: 22,
+      color: colors.accent,
+    );
+    return Semantics(
+      container: true,
+      label: '$title: $names, $kcal',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: 11,
+          ),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    texts,
+                    const SizedBox(height: GainerSpacing.xs),
+                    pill,
+                  ],
+                )
+              : Row(
+                  children: [
+                    ExcludeSemantics(child: icon),
+                    const SizedBox(width: GainerSpacing.s),
+                    Expanded(child: texts),
+                    const SizedBox(width: GainerSpacing.xs),
+                    pill,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Zustand und Rückrufe eines geöffneten Gericht-Editors.
 class _RecipeEditorState {
   const _RecipeEditorState({
@@ -4262,10 +4582,23 @@ class _MealSection extends StatelessWidget {
     required this.onRemove,
     required this.onConfirmRemove,
     required this.onMoveTo,
+    this.previous,
+    this.today,
+    this.onCopyPrevious,
   });
   final NutritionMeal meal;
   final List<NutritionEntry> entries;
   final VoidCallback onAdd;
+
+  /// Dieselbe Mahlzeit an einem der Vortage; nur für heute gesetzt.
+  final PreviousMeal? previous;
+
+  /// Angezeigter Tag, für „Wie gestern“ oder „Wie am Montag“.
+  final String? today;
+
+  /// Übernimmt [previous] mit dem Titel der Zeile; null, solange gerade
+  /// nichts gespeichert werden kann.
+  final ValueChanged<String>? onCopyPrevious;
 
   /// Langes Drücken auf „Hinzufügen“.
   final VoidCallback onAddMultiple;
@@ -4297,6 +4630,13 @@ class _MealSection extends StatelessWidget {
         GainerGroupedSection(
           children: [
             for (final entry in ordered) _entryRow(context, ordered, entry),
+            if (entries.isEmpty && previous != null && today != null)
+              _CopyMealRow(
+                key: ValueKey('meal-copy-${meal.name}'),
+                title: _previousTitle(previous!.localDate, today!),
+                entries: previous!.entries,
+                onCopy: onCopyPrevious,
+              ),
             _AddRow(
               key: ValueKey('meal-add-${meal.name}'),
               label: _addLabel,
