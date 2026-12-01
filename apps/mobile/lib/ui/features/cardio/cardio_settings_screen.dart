@@ -123,6 +123,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
       LengthLimitingTextInputFormatter(3),
     ];
     final max = values.effectiveMaxHeartRate;
+    final heartValue = max == null ? 'nicht eingetragen' : '$max bpm max.';
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final personalData = _preferences.personalData;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,7 +139,10 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
               key: const ValueKey('cardio-settings-heart-data'),
               title: 'Herzdaten',
               leadingIcon: CupertinoIcons.person_crop_circle,
-              value: max == null ? 'nicht eingetragen' : '$max bpm max.',
+              // Bei großer Schrift unter dem Titel, sonst bricht „Herzdaten“
+              // mitten im Wort um.
+              value: stacked ? null : heartValue,
+              subtitle: stacked ? heartValue : null,
               showChevron: personalData != null,
               onTap: personalData == null
                   ? null

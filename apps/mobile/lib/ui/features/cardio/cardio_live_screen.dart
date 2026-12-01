@@ -358,31 +358,12 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       ),
       const SizedBox(height: GainerSpacing.m),
       // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
-      GainerCard(
-        key: const ValueKey('cardio-live-stats'),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _LiveStat(
-                label: 'Dauer',
-                value: formatCardioDuration(session.elapsed),
-              ),
-            ),
-            Expanded(
-              child: _LiveStat(
-                label: 'Ø-Puls',
-                value: average == null ? '–' : formatAverageBpm(average),
-              ),
-            ),
-            Expanded(
-              child: _LiveStat(
-                label: 'Max-Puls',
-                value: max == null ? '–' : formatBpm(max),
-              ),
-            ),
-          ],
-        ),
+      _LiveStats(
+        stats: [
+          ('Dauer', formatCardioDuration(session.elapsed)),
+          ('Ø-Puls', average == null ? '–' : formatAverageBpm(average)),
+          ('Max-Puls', max == null ? '–' : formatBpm(max)),
+        ],
       ),
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
@@ -607,6 +588,67 @@ class _PhaseCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Laufende Werte nebeneinander wie auf einer Trainingsuhr; bei großer
+/// Schrift untereinander, Beschriftung links und Wert rechts.
+class _LiveStats extends StatelessWidget {
+  const _LiveStats({required this.stats});
+
+  final List<(String, String)> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return GainerCard(
+        key: const ValueKey('cardio-live-stats'),
+        child: Column(
+          children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(height: GainerSpacing.xs),
+              Semantics(
+                label: '${stats[i].$1} ${stats[i].$2}',
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        stats[i].$1,
+                        style: GainerTypography.label.copyWith(
+                          color: colors.secondaryText,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      stats[i].$2,
+                      style: GainerTypography.cardTitle.copyWith(
+                        color: colors.primaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return GainerCard(
+      key: const ValueKey('cardio-live-stats'),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < stats.length; i++) ...[
+            if (i > 0) const SizedBox(width: GainerSpacing.s),
+            Expanded(
+              child: _LiveStat(label: stats[i].$1, value: stats[i].$2),
+            ),
+          ],
+        ],
       ),
     );
   }

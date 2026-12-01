@@ -58,59 +58,7 @@ class CalendarMonthGrid extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: GainerSpacing.xxs),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        calendarMonthTitle(month),
-                        key: const ValueKey('calendar-month-title'),
-                        style: GainerTypography.cardTitle.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Bei großer Schrift schrumpft „Heute“, statt die Pfeile
-                // aus der Zeile zu drängen.
-                if (onToday case final toToday?)
-                  Flexible(
-                    child: CupertinoButton(
-                      key: const ValueKey('calendar-today'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: GainerSpacing.xs,
-                      ),
-                      minimumSize: const Size(44, 44),
-                      onPressed: toToday,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Heute',
-                          maxLines: 1,
-                          style: GainerTypography.body.copyWith(
-                            color: colors.accent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_left,
-                  label: 'Vorheriger Monat',
-                  onPressed: () => onChangeMonth(-1),
-                ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_right,
-                  label: 'Nächster Monat',
-                  onPressed: () => onChangeMonth(1),
-                ),
-              ],
-            ),
+            ..._header(context, colors),
             const SizedBox(height: GainerSpacing.xxs),
             // Das Raster wächst nur begrenzt mit der Textgröße, damit sieben
             // Spalten auch bei Textgröße 2 ohne Überlauf passen.
@@ -180,6 +128,63 @@ class CalendarMonthGrid extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Monatstitel mit Pfeilen; „Heute“ steht daneben, bei großer Schrift in
+  /// eigener Zeile darunter, damit der Monatsname ganz bleibt.
+  List<Widget> _header(BuildContext context, GainerColors colors) {
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final today = switch (onToday) {
+      final toToday? => CupertinoButton(
+        key: const ValueKey('calendar-today'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        minimumSize: const Size(44, 44),
+        onPressed: toToday,
+        child: Text(
+          'Heute',
+          maxLines: 1,
+          style: GainerTypography.body.copyWith(
+            color: colors.accent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      null => null,
+    };
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: GainerSpacing.xxs),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  calendarMonthTitle(month),
+                  key: const ValueKey('calendar-month-title'),
+                  style: GainerTypography.cardTitle.copyWith(
+                    color: colors.primaryText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (today != null && !large) today,
+          _MonthButton(
+            icon: CupertinoIcons.chevron_left,
+            label: 'Vorheriger Monat',
+            onPressed: () => onChangeMonth(-1),
+          ),
+          _MonthButton(
+            icon: CupertinoIcons.chevron_right,
+            label: 'Nächster Monat',
+            onPressed: () => onChangeMonth(1),
+          ),
+        ],
+      ),
+      if (today != null && large)
+        Align(alignment: Alignment.centerLeft, child: today),
+    ];
   }
 
   /// Markierungen, die im sichtbaren Raster vorkommen, in fester Reihenfolge.

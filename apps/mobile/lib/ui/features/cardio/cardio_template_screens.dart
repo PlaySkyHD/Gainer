@@ -746,9 +746,8 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                       _TargetType.zone when zone != null =>
                         'Zone $_zoneNumber: ${zone.lowBpm}–${zone.highBpm} bpm',
                       _TargetType.zone =>
-                        'Für Zonen braucht Gainer deinen Maximalpuls in den '
-                            'Cardio-Einstellungen. Ohne ihn lässt sich die '
-                            'Vorlage nicht starten.',
+                        'Für Zonen braucht Gainer Maximalpuls oder '
+                            'Geburtsdatum unter „Persönliche Daten“.',
                       _ => null,
                     },
                     children: [
@@ -758,7 +757,8 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                           options: const {
                             _TargetType.zone: 'Zone',
                             _TargetType.bpm: 'bpm',
-                            _TargetType.none: 'Kein Ziel',
+                            // Kurz, damit es auch bei großer Schrift passt.
+                            _TargetType.none: 'Ohne',
                           },
                           value: _type,
                           onChanged: (value) => setState(() => _type = value),

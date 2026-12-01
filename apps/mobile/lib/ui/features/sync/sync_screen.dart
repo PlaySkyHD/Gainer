@@ -210,16 +210,22 @@ class _SyncScreenState extends State<SyncScreen> {
           header: 'Gerätewechsel',
           footer: 'Nur ein Gerät kann Daten ändern. Starte den Wechsel auf dem alten Gerät.',
           children: [
-            GainerListRow(
-              key: const ValueKey('sync-writer-status'),
-              title: 'Aktives Gerät',
-              leadingIcon: CupertinoIcons.device_phone_portrait,
-              value: switch (widget.isWriter) {
-                true => 'Dieses Gerät',
-                false => 'Anderes Gerät',
-                null => 'Wird geprüft …',
-              },
-            ),
+            // Bei großer Schrift steht der Wert unter dem Titel, damit
+            // keiner von beiden mitten im Wort umbricht.
+            if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+              GainerListRow(
+                key: const ValueKey('sync-writer-status'),
+                title: 'Aktives Gerät',
+                leadingIcon: CupertinoIcons.device_phone_portrait,
+                subtitle: _writerLabel,
+              )
+            else
+              GainerListRow(
+                key: const ValueKey('sync-writer-status'),
+                title: 'Aktives Gerät',
+                leadingIcon: CupertinoIcons.device_phone_portrait,
+                value: _writerLabel,
+              ),
             GainerListRow(
               title: 'Dieses Gerät ablösen',
               subtitle: switch (widget.isWriter) {
@@ -244,6 +250,12 @@ class _SyncScreenState extends State<SyncScreen> {
     }
     return _pendingHandoverSections(context, pending);
   }
+
+  String get _writerLabel => switch (widget.isWriter) {
+    true => 'Dieses Gerät',
+    false => 'Anderes Gerät',
+    null => 'Wird geprüft …',
+  };
 
   List<Widget> _conflictSection(BuildContext context) {
     if (_model.isLoading) {
