@@ -164,9 +164,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         string finalName = string.IsNullOrWhiteSpace(name) ? existing!.Name : name.Trim();
         if (existing is not null)
         {
-            string question = $"Gericht „{existing.Name}“ ändern" +
-                (items is null ? string.Empty : $" ({items.Count} Komponenten ersetzen)") +
-                (preparationNotes is null ? string.Empty : " (Zubereitung ändern)") + "?";
+            string question = SavedMealQuestion(existing.Name, items?.Count, preparationNotes is not null);
             string operation = string.Join('|', existing.ReusableMealId, existing.Version, finalName, description,
                 standardPortion?.ToString(CultureInfo.InvariantCulture),
                 preparationNotes,
@@ -195,6 +193,11 @@ public sealed class GainerNutritionLibraryWriteTools(
             return new WriteResult<SavedMealResult>(WriteStatus.Done, $"Gericht „{saved.Name}“ gespeichert.", Result: Meal(saved));
         }, cancellationToken));
     }
+
+    private static string SavedMealQuestion(string name, int? replacedComponents, bool changesNotes) =>
+        $"Gericht „{name}“ ändern" +
+        (replacedComponents is { } count ? $" ({count} Komponenten ersetzen)" : string.Empty) +
+        (changesNotes ? " (Zubereitung ändern)" : string.Empty) + "?";
 
     [McpServerTool(Name = "archive_saved_meal", Title = "Gericht archivieren", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
