@@ -8,6 +8,7 @@ on:
       - tests/**
       - .agents/skills/**
       - scripts/check_skill_layers.py
+      - scripts/pr_wait.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**
@@ -24,6 +25,7 @@ on:
       - tests/**
       - .agents/skills/**
       - scripts/check_skill_layers.py
+      - scripts/pr_wait.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**
