@@ -381,7 +381,7 @@ final class CardioTests: XCTestCase {
 
     let finished = CardioAlertMessage.make(for: .templateFinished, zoneLowBpm: nil, zoneHighBpm: nil)
     XCTAssertEqual(finished.title, "Vorlage beendet")
-    XCTAssertEqual(finished.body, "Du kannst beenden oder weiterfahren.")
+    XCTAssertEqual(finished.body, "Du kannst beenden oder weitermachen.")
     XCTAssertEqual(finished.kind, "phase")
     XCTAssertEqual(NativeCardioAlerts.identifier(forKind: "phase"), "com.gainer.mobile.cardio.phase")
   }

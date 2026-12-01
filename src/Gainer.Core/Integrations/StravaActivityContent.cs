@@ -22,6 +22,9 @@ public sealed record StravaStrengthSet(WorkoutSetType SetType, decimal? WeightKg
 public static class StravaActivityContent
 {
     public const int MaximumDescriptionLength = 2_000;
+
+    /// <summary>Strava <c>sport_type</c> of a strength workout, set after the upload.</summary>
+    public const string StrengthSportType = "WeightTraining";
     private const string TcxNamespace = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
@@ -75,7 +78,7 @@ public static class StravaActivityContent
             Description(description),
             Trainer: CardioActivityTypes.IsIndoor(session.ActivityType),
             file,
-            SportTypeAfterUpload: SportType(session.ActivityType));
+            SportTypeAfterUpload: CardioSportType(session.ActivityType));
 
         double? Distance(double offset) => totalMeters is { } meters ? meters * offset / totalSeconds : null;
     }
@@ -109,7 +112,7 @@ public static class StravaActivityContent
             Description(description),
             Trainer: false,
             file,
-            SportTypeAfterUpload: "WeightTraining");
+            SportTypeAfterUpload: StrengthSportType);
     }
 
     /// <summary>
@@ -143,7 +146,7 @@ public static class StravaActivityContent
     private static string ActivityName(string activityType) =>
         CardioActivityTypes.IsKnown(activityType) ? CardioActivityTypes.Label(activityType) : "Cardio";
 
-    /// <summary>TCX knows only Biking, Running and Other; <see cref="SportType"/> refines the type after the upload.</summary>
+    /// <summary>TCX knows only Biking, Running and Other; <see cref="CardioSportType"/> refines the type after the upload.</summary>
     private static string TcxSport(string activityType) => activityType switch
     {
         CardioActivityTypes.IndoorCycling => "Biking",
@@ -152,7 +155,7 @@ public static class StravaActivityContent
     };
 
     /// <summary>Strava <c>sport_type</c> set after the upload; null keeps what Strava derived (indoor cycling).</summary>
-    private static string? SportType(string activityType) => activityType switch
+    public static string? CardioSportType(string activityType) => activityType switch
     {
         CardioActivityTypes.Running => "Run",
         CardioActivityTypes.Walking => "Walk",

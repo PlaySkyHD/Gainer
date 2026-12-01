@@ -214,7 +214,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('cardio-phase-finished')), findsOne);
       expect(
-        find.text('Vorlage beendet – du kannst beenden oder weiterfahren.'),
+        find.text('Vorlage beendet – du kannst beenden oder weitermachen.'),
         findsOneWidget,
       );
       expect(find.text('Kein Zielbereich'), findsOneWidget);

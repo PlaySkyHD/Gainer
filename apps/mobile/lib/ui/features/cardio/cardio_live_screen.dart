@@ -541,7 +541,7 @@ class _PhaseCard extends StatelessWidget {
             ),
             const SizedBox(height: GainerSpacing.xxs),
             Text(
-              'Vorlage beendet – du kannst beenden oder weiterfahren.',
+              'Vorlage beendet – du kannst beenden oder weitermachen.',
               style: GainerTypography.label.copyWith(
                 color: colors.secondaryText,
               ),

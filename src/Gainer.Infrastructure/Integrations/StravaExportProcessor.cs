@@ -213,11 +213,12 @@ public sealed class StravaExportProcessor(
 
     private async Task FinishAsync(StravaExport export, long activityId, string accessToken, CancellationToken cancellationToken)
     {
-        if (export.Kind == StravaExportKind.Strength)
+        string? sportType = await SportTypeAsync(export, cancellationToken);
+        if (sportType is not null)
         {
             try
             {
-                await strava.SetSportTypeAsync(accessToken, activityId, "WeightTraining", cancellationToken);
+                await strava.SetSportTypeAsync(accessToken, activityId, sportType, cancellationToken);
             }
             catch (StravaApiException exception) when (exception.Failure == StravaFailure.Transient)
             {
@@ -232,6 +233,20 @@ public sealed class StravaExportProcessor(
             }
         }
         Complete(export, activityId);
+    }
+
+    /// <summary>
+    /// Type set after the upload: weight training, or the cardio activity's type (null keeps what Strava derived from
+    /// the file, e.g. for indoor cycling or a session deleted meanwhile).
+    /// </summary>
+    private async Task<string?> SportTypeAsync(StravaExport export, CancellationToken cancellationToken)
+    {
+        if (export.Kind == StravaExportKind.Strength) return StravaActivityContent.StrengthSportType;
+        string? activityType = await context.CardioSessions.AsNoTracking()
+            .Where(item => item.Id == export.ResourceId)
+            .Select(item => item.ActivityType)
+            .SingleOrDefaultAsync(cancellationToken);
+        return activityType is null ? null : StravaActivityContent.CardioSportType(activityType);
     }
 
     private async Task<StravaUpload?> BuildAsync(StravaExport export, CancellationToken cancellationToken)
