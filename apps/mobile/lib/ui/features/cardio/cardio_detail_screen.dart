@@ -543,7 +543,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       children: [
         GainerListRow(
           title: 'Dauer',
-          value: formatCardioDuration(session.duration),
+          value: formatClockDuration(session.duration),
         ),
         GainerListRow(
           title: 'Ø-Puls',

@@ -1,28 +1,38 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/theme.dart';
 
-/// Runder Start/Stopp-Button des Pausentimers. Laufend zeigt er orange mit
-/// Stopp-Symbol, sonst in Akzentfarbe mit Start-Symbol.
+/// Runder Knopf zum Anhalten und Fortsetzen der Pause, wie in der iOS-Uhr:
+/// Läuft sie, zeigt er orange ⏸ („Anhalten“), sonst in Akzentfarbe ▶
+/// („Fortsetzen“ bzw. „Pause starten“). Beendet wird die Pause nie hier,
+/// sondern über ✕ bzw. „Pause beenden“; ein ■ läse sich daneben wie ein
+/// zweites Beenden.
 class RestTimerToggleButton extends StatelessWidget {
   const RestTimerToggleButton({
-    required this.running,
+    required this.phase,
     required this.onPressed,
     this.diameter = GainerRadii.iconButtonDiameter,
     super.key,
   });
 
-  final bool running;
+  final RestTimerPhase phase;
   final VoidCallback onPressed;
   final double diameter;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final running = phase == RestTimerPhase.running;
     final background = running ? colors.warning : colors.accent;
     return Semantics(
       button: true,
-      label: running ? 'Pause stoppen' : 'Pause starten',
+      label: switch (phase) {
+        RestTimerPhase.running => 'Anhalten',
+        RestTimerPhase.paused => 'Fortsetzen',
+        RestTimerPhase.ready || RestTimerPhase.expired => 'Pause starten',
+      },
+      excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
         minimumSize: Size.square(diameter),
@@ -30,7 +40,7 @@ class RestTimerToggleButton extends StatelessWidget {
         borderRadius: GainerRadii.pill,
         onPressed: onPressed,
         child: Icon(
-          running ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill,
+          running ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
           size: diameter * 0.42,
           color: colors.onAccent,
         ),

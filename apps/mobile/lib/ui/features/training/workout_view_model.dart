@@ -60,6 +60,11 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Ansicht gibt darüber Haptik und VoiceOver-Ansage.
   void Function(String blockId, String setId)? onSetRecorded;
 
+  /// Wird vor jeder Änderung an einer Übung gerufen (Werte, Sätze, Notiz).
+  /// Die Ansicht weiß so, in welcher Übung gerade gearbeitet wird; der Stand
+  /// davor ist noch angezeigt.
+  void Function(String blockId)? onBlockEdited;
+
   /// Zeitpunkt, zu dem ein Satz zuletzt vollständig wurde, je Satz-ID. Nur im
   /// Speicher, für [wasJustRecorded].
   final Map<String, DateTime> _recordedAt = {};
@@ -571,6 +576,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (block == null) return Future.value(false);
     final updated = change(block);
     if (updated == block) return Future.value(false);
+    onBlockEdited?.call(blockId);
     return edit(
       (w) => w.copyWith(
         exercises: [

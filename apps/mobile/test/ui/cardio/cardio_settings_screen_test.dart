@@ -255,8 +255,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('cardio-settings-alerts')));
     await settle(tester);
-    // Die Aufwärmzeit steht vor der Sprach-Auswahl (die ebenfalls „5“ hat).
-    await tester.tap(find.text('5').first);
+    // Von 3 auf 5 min.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('cardio-warmup-more')),
+    );
+    await tester.tap(find.byKey(const ValueKey('cardio-warmup-more')));
     await settle(tester);
 
     final values = await stored(tester);

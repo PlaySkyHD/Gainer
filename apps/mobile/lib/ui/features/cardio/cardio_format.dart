@@ -7,6 +7,9 @@ import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../training/rest_timer_format.dart';
+
+export '../training/rest_timer_format.dart' show formatClockDuration;
 
 /// Symbol der Sportart in Liste, Kalender, Detail und Start-Sheet.
 IconData cardioActivityIcon(CardioActivityType type) => switch (type) {
@@ -64,24 +67,17 @@ String formatBpmChange(int change) {
 /// „78 %“.
 String formatPercent(double share) => '${(share * 100).round()} %';
 
-/// Dauer als „1:20 min“ (ohne führende Null bei Minuten), ab einer Stunde als
-/// „1:02 h“ (Stunden:Minuten, Sekunden entfallen).
+/// Dauer im Fließtext, etwa in Listen: die Uhr-Dauer nach
+/// [formatClockDuration] mit Einheit, „18:20 min“ bzw. ab einer Stunde
+/// „1:02:40 h“. Für Anzeigen mit Beschriftung („Dauer“) ohne Einheit
+/// [formatClockDuration] nutzen.
 String formatCardioDuration(Duration duration) {
-  final total = duration.isNegative ? Duration.zero : duration;
-  if (total.inHours > 0) {
-    final minutes = (total.inMinutes % 60).toString().padLeft(2, '0');
-    return '${total.inHours}:$minutes h';
-  }
-  final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
-  return '${total.inMinutes}:$seconds min';
+  final unit = duration.inHours > 0 ? 'h' : 'min';
+  return '${formatClockDuration(duration)} $unit';
 }
 
-/// Countdown als „0:42“ bzw. „2:30“ (Minuten ohne führende Null).
-String formatCountdown(Duration remaining) {
-  final total = remaining.isNegative ? Duration.zero : remaining;
-  final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
-  return '${total.inMinutes}:$seconds';
-}
+/// Countdown nach [formatClockDuration], etwa „0:42“ oder „2:30“.
+String formatCountdown(Duration remaining) => formatClockDuration(remaining);
 
 /// Statustext der Zonenlogik.
 String cardioZoneLabel(HeartRateZoneState state, {required bool hasSensor}) =>
@@ -134,16 +130,10 @@ String cardioSensorStatus(
       : '$connection · Akku $batteryPercent\u00A0%';
 }
 
-/// Dauer einer Phase als „10:00“ bzw. „1:05:00“ ab einer Stunde.
-String formatPhaseDuration(int seconds) {
-  final total = Duration(seconds: seconds < 0 ? 0 : seconds);
-  final secs = (total.inSeconds % 60).toString().padLeft(2, '0');
-  if (total.inHours > 0) {
-    final minutes = (total.inMinutes % 60).toString().padLeft(2, '0');
-    return '${total.inHours}:$minutes:$secs';
-  }
-  return '${total.inMinutes}:$secs';
-}
+/// Dauer einer Phase nach [formatClockDuration]: „10:00“, ab einer Stunde
+/// „1:05:00“.
+String formatPhaseDuration(int seconds) =>
+    formatClockDuration(Duration(seconds: seconds));
 
 /// Ziel einer aufgelösten Phase: „152–171 bpm“ oder „Kein Ziel“.
 String formatPhaseZone(CardioPhase phase) =>

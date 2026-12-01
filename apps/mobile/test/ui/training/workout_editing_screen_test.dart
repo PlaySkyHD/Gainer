@@ -122,6 +122,8 @@ void main() {
       ),
     );
     await settle(tester);
+    // Diese Tests arbeiten mit den Satzzeilen auch erledigter Übungen.
+    await expandCompletedBlocks(tester);
   }
 
   Future<Workout?> stored(WidgetTester tester, String workoutId) async {

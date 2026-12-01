@@ -25,11 +25,21 @@ class TrainingPlansSection extends StatefulWidget {
   const TrainingPlansSection({
     required this.repository,
     required this.activeWorkout,
+    this.editing = false,
+    this.onEditableChanged,
     super.key,
   });
 
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
+
+  /// Bearbeiten-Modus der Planliste (Archivieren, Umordnen). Geschaltet wird
+  /// er über „Bearbeiten“ in der Leiste des Trainings-Tabs, an derselben
+  /// Stelle wie im Tagebuch.
+  final bool editing;
+
+  /// Meldet, ob es Pläne zum Bearbeiten gibt; ohne Pläne fehlt „Bearbeiten“.
+  final ValueChanged<bool>? onEditableChanged;
 
   @override
   State<TrainingPlansSection> createState() => _TrainingPlansSectionState();
@@ -39,7 +49,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   late final TrainingPlansViewModel _viewModel = TrainingPlansViewModel(
     repository: widget.repository,
   );
-  bool _editing = false;
+  bool get _editing => widget.editing;
+
+  /// Zuletzt gemeldeter Stand für [TrainingPlansSection.onEditableChanged].
+  bool? _reportedEditable;
 
   /// Reihenfolge während eines Umordnens, bis das Speichern abgeschlossen ist.
   List<String>? _pendingOrder;
@@ -51,6 +64,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   @override
   void initState() {
     super.initState();
+    _viewModel.addListener(_reportEditable);
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.load());
   }
@@ -71,8 +85,17 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     _viewModel.load();
   }
 
+  /// Meldet nach jedem Laden, ob es Pläne gibt.
+  void _reportEditable() {
+    final editable = _viewModel.plans.isNotEmpty;
+    if (editable == _reportedEditable) return;
+    _reportedEditable = editable;
+    widget.onEditableChanged?.call(editable);
+  }
+
   @override
   void dispose() {
+    _viewModel.removeListener(_reportEditable);
     widget.activeWorkout.removeListener(_onActiveWorkoutChanged);
     _viewModel.dispose();
     super.dispose();
@@ -322,7 +345,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
         _buildScheduleRow(),
         const SizedBox(height: GainerSpacing.l),
       ],
-      _buildPlansHeader(colors, canEdit: plans.isNotEmpty),
+      _buildPlansHeader(colors),
       const SizedBox(height: GainerSpacing.xxs),
       if (_editing) _buildEditableList(plans) else _buildList(plans, colors),
       if (plans.isEmpty)
@@ -387,35 +410,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
-  /// Überschrift „Pläne“ mit „Bearbeiten“ als ruhigem Textknopf rechts.
-  Widget _buildPlansHeader(GainerColors colors, {required bool canEdit}) {
+  /// Überschrift „Pläne“. „Bearbeiten“ steht in der Leiste des Tabs.
+  Widget _buildPlansHeader(GainerColors colors) {
     return Padding(
-      padding: const EdgeInsets.only(left: GainerSpacing.m),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Pläne',
-              style: GainerTypography.label.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
-          ),
-          if (canEdit)
-            CupertinoButton(
-              key: const ValueKey('training-plans-edit-toggle'),
-              padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
-              minimumSize: const Size(44, 36),
-              onPressed: () => setState(() => _editing = !_editing),
-              child: Text(
-                _editing ? 'Fertig' : 'Bearbeiten',
-                style: GainerTypography.label.copyWith(
-                  color: colors.accent,
-                  fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ),
-        ],
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.xs,
+        GainerSpacing.m,
+        GainerSpacing.xxs,
+      ),
+      child: Text(
+        'Pläne',
+        style: GainerTypography.label.copyWith(color: colors.secondaryText),
       ),
     );
   }

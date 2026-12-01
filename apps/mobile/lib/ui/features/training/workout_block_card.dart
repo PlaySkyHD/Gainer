@@ -557,7 +557,8 @@ class WorkoutBlockCard extends StatelessWidget {
       context,
       repository: viewModel.repository,
       allowSuperset: false,
-      title: 'Übung ersetzen',
+      // Der Kopf nennt, was ersetzt wird.
+      title: '${block.exerciseNameSnapshot} ersetzen',
       excludedExerciseId: block.sourceExerciseId,
       replacingExerciseId: block.sourceExerciseId,
     );

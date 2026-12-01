@@ -52,6 +52,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
   TrainingSegment _segment = TrainingSegment.diary;
   bool _editing = false;
 
+  /// Ob das Segment „Pläne“ Pläne zum Bearbeiten hat; meldet die Planliste.
+  bool _plansEditable = false;
+
   /// Hält die Karte „Heute“ aktuell, wenn die App zurückkehrt; ein neuer Tag
   /// oder ein anderswo geänderter Rhythmus zeigt sonst „Starten“ für einen
   /// erledigten oder anderen Tag.
@@ -213,6 +216,44 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     );
   }
 
+  /// „Bearbeiten“ bzw. „Fertig“ links in der Leiste, in jedem Segment an
+  /// derselben Stelle und nur, wo der Inhalt bearbeitbar ist: Einträge im
+  /// Tagebuch, Pläne in „Pläne“. Die Statistik hat nichts zu bearbeiten.
+  Widget? _editButton() {
+    final key = switch (_segment) {
+      TrainingSegment.diary when _viewModel.items.isNotEmpty => const ValueKey(
+        'training-edit-toggle',
+      ),
+      TrainingSegment.plans when _plansEditable => const ValueKey(
+        'training-plans-edit-toggle',
+      ),
+      _ => null,
+    };
+    if (key == null) return null;
+    return CupertinoButton(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+      minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+      onPressed: () => setState(() => _editing = !_editing),
+      child: Text(
+        _editing ? 'Fertig' : 'Bearbeiten',
+        style: GainerTypography.body.copyWith(
+          color: GainerDesign.colorsOf(context).accent,
+          fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
+        ),
+      ),
+    );
+  }
+
+  void _onPlansEditableChanged(bool editable) {
+    if (!mounted || editable == _plansEditable) return;
+    setState(() {
+      _plansEditable = editable;
+      // Ohne Pläne gibt es nichts mehr zu bearbeiten.
+      if (!editable && _segment == TrainingSegment.plans) _editing = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDiary = _segment == TrainingSegment.diary;
@@ -220,25 +261,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       listenable: _viewModel,
       builder: (context, _) => GainerScaffold(
         title: 'Training',
-        // „Bearbeiten“ nur, wo es etwas zu bearbeiten gibt: Einträge im
-        // Tagebuch.
-        leading: isDiary && _viewModel.items.isNotEmpty
-            ? CupertinoButton(
-                key: const ValueKey('training-edit-toggle'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GainerSpacing.xs,
-                ),
-                minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-                onPressed: () => setState(() => _editing = !_editing),
-                child: Text(
-                  _editing ? 'Fertig' : 'Bearbeiten',
-                  style: GainerTypography.body.copyWith(
-                    color: GainerDesign.colorsOf(context).accent,
-                    fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              )
-            : null,
+        leading: _editButton(),
         trailing: [_addButton()],
         children: [
           GainerSegmentedControl<TrainingSegment>(
@@ -279,6 +302,8 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
             TrainingSegment.plans => TrainingPlansSection(
               repository: widget.repository,
               activeWorkout: widget.activeWorkout,
+              editing: _editing && _plansEditable,
+              onEditableChanged: _onPlansEditableChanged,
             ),
             TrainingSegment.statistics => TrainingStatisticsSection(
               repository: widget.repository,

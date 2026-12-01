@@ -165,7 +165,9 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('Knopf „…“ öffnet die Tagesaktionen', (tester) async {
+    testWidgets('Knopf „…“ öffnet ein Pull-down, Überspringen wirkt direkt', (
+      tester,
+    ) async {
       await tester.runAsync(() async {
         final plans = await seedPlans(['Push', 'Pull']);
         await saveCycle([plans[0].planId, plans[1].planId, null]);
@@ -175,8 +177,75 @@ void main() {
       expect(find.bySemanticsLabel('Tagesaktionen'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('training-today-actions')));
       await settle(tester);
+      // Ein Menü am Knopf statt eines Sheets mit Titel.
+      expect(find.byType(CupertinoMenuItem), findsNWidgets(2));
+      expect(find.textContaining('Push · '), findsNothing);
       expect(find.text('Verschieben…'), findsOneWidget);
       expect(find.text('Überspringen'), findsOneWidget);
+      expect(
+        find.text('Alle anderen Tage bleiben, wie sie sind.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Überspringen'));
+      await settle(tester);
+      expect(find.text('Push: Übersprungen'), findsOneWidget);
+      expect(find.byType(CupertinoMenuItem), findsNothing);
+      final outbox = await tester.runAsync(
+        () => harness.store.readOutbox(
+          aggregateType: trainingScheduleAggregateType,
+        ),
+      );
+      expect(outbox, hasLength(1));
+    });
+
+    testWidgets('Verschieben… im Pull-down öffnet die Auswahl der Tage', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId]);
+      });
+      await pumpSection(tester);
+
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      await tester.tap(find.text('Verschieben…'));
+      await settle(tester);
+      expect(find.text('Rhythmus +1 Tag'), findsOneWidget);
+      await tester.tap(find.text('Rhythmus +1 Tag'));
+      await settle(tester);
+      expect(find.text('Ruhetag · Nächstes: Push am So'), findsOneWidget);
+    });
+
+    testWidgets('mit zwei Trainings heute nennt das Pull-down das Training', (
+      tester,
+    ) async {
+      // Gestern Push verpasst und heute nachgeholt, heute ohnehin Pull.
+      harness.now = DateTime.utc(2026, 10, 16, 9);
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId]);
+      });
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      await tester.runAsync(() async {
+        final projection = await harness.repository.schedule.readProjection();
+        final missed = projection
+            .day(projection.today.addDays(-1))
+            .trainings
+            .single;
+        await harness.repository.schedule.applyAction(
+          missed,
+          const ScheduleAction.catchUpToday(),
+        );
+      });
+      await pumpSection(tester);
+
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      expect(find.text('Pull: Überspringen'), findsOneWidget);
+      expect(find.textContaining('Push: '), findsWidgets);
+      expect(find.text('Überspringen'), findsNothing);
     });
 
     testWidgets('Überspringen per langem Drücken und wieder aufheben', (

@@ -204,11 +204,13 @@ void main() {
       ],
     );
     await pumpWorkoutFromHost(tester, harness, active, id);
+    // Erledigt und zugeklappt: Das Übungsmenü steht auf der offenen Karte.
+    await expandCompletedBlocks(tester);
 
     await openBlockMenu(tester, 'Langhantel-Bankdrücken');
     await tester.tap(find.text('Ersetzen'));
     await settle(tester);
-    expect(find.text('Übung ersetzen'), findsOneWidget);
+    expect(find.text('Langhantel-Bankdrücken ersetzen'), findsOneWidget);
     await searchPicker(tester, 'Kurzhantel');
     await tester.tap(pickerRow('Kurzhantel-Bankdrücken'));
     await settle(tester);

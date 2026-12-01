@@ -102,7 +102,8 @@ void main() {
     expect(stateColor(tester), GainerStatusColors.success(Brightness.light));
     expect(find.text('Ziel'), findsOneWidget);
     expect(find.text('125–140 bpm'), findsOneWidget);
-    expect(find.text('1:30 min'), findsOneWidget);
+    // Laufende Dauer als Uhr ohne Einheit, wie der Pausentimer.
+    expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Polar H10'), findsOneWidget);
     expect(find.text('Verbunden · Akku 80\u00A0%'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -147,11 +148,11 @@ void main() {
   testWidgets('die Dauer läuft jede Sekunde weiter', (tester) async {
     await startRunning(tester, bpm: 130, after: const Duration(seconds: 10));
     await openLive(tester);
-    expect(find.text('0:10 min'), findsOneWidget);
+    expect(find.text('0:10'), findsOneWidget);
 
     harness.now = t0.add(const Duration(seconds: 12));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('0:12 min'), findsOneWidget);
+    expect(find.text('0:12'), findsOneWidget);
   });
 
   testWidgets('Zielbereich ändern gilt sofort', (tester) async {

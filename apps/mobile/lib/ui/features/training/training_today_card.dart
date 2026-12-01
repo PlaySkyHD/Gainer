@@ -6,15 +6,18 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
+import 'schedule_day_actions.dart';
 import 'training_schedule_format.dart';
 import 'workout_elapsed_text.dart';
 
 /// Karte „Heute“ nach `training-schedule` („Heutiges Training im
 /// Trainings-Tab“): geplantes Training mit „Starten“, erledigt, Ruhetag mit
 /// dem nächsten Training oder „Rhythmus einrichten“. Der Knopf „…“ oben
-/// rechts und langes Drücken öffnen die Tagesaktionen über [onActions]. Läuft ein Training, zeigt die Karte
-/// es mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
-/// und [onResume] gesetzt sind.
+/// rechts öffnet ein Pull-down mit den zulässigen Tagesaktionen; die gewählte
+/// läuft über [onActions] ohne weiteres Sheet. Langes Drücken und die
+/// VoiceOver-Aktion „Tagesaktionen“ öffnen das Kontext-Sheet. Läuft ein
+/// Training, zeigt die Karte es mit Laufzeit und „Fortsetzen“ statt
+/// „Starten“, sofern [activeWorkout] und [onResume] gesetzt sind.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,
@@ -87,7 +90,7 @@ class TrainingTodayCard extends StatelessWidget {
         lines: lines,
         open: open,
         showDoneIcon: open.isEmpty && done.isNotEmpty,
-        onActions: actionable.isEmpty ? null : openActions,
+        menu: actionable.isEmpty ? null : _menu(actionable),
       ),
     );
     if (actionable.isEmpty) {
@@ -120,13 +123,42 @@ class TrainingTodayCard extends StatelessWidget {
       training.status == ScheduledTrainingStatus.moved ||
       training.status == ScheduledTrainingStatus.skipped;
 
+  /// Pull-down „…“ mit den zulässigen Aktionen. Bei mehreren Trainings
+  /// heute nennt jeder Eintrag sein Training („Pull: Überspringen“).
+  Widget _menu(List<ScheduledTraining> actionable) {
+    final named = actionable.length > 1;
+    return GainerMenuButton(
+      buttonKey: const ValueKey('training-today-actions'),
+      icon: CupertinoIcons.ellipsis,
+      semanticLabel: 'Tagesaktionen',
+      items: [
+        for (final training in actionable)
+          for (final entry in scheduledTrainingMenuEntries(
+            projection,
+            training,
+          ))
+            GainerMenuItem(
+              label: named
+                  ? '${training.planName}: ${entry.label}'
+                  : entry.label,
+              icon: entry.icon,
+              subtitle: entry.hint,
+              onPressed: () => runWithScheduledTrainingChoice(
+                entry.choice,
+                () => onActions(training),
+              ),
+            ),
+      ],
+    );
+  }
+
   Widget _content(
     GainerColors colors, {
     required _Title title,
     required List<String> lines,
     required List<ScheduledTraining> open,
     required bool showDoneIcon,
-    VoidCallback? onActions,
+    Widget? menu,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,23 +174,7 @@ class TrainingTodayCard extends StatelessWidget {
               const SizedBox(width: GainerSpacing.xs),
             ],
             Expanded(child: title),
-            if (onActions != null)
-              Semantics(
-                button: true,
-                label: 'Tagesaktionen',
-                excludeSemantics: true,
-                child: CupertinoButton(
-                  key: const ValueKey('training-today-actions'),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size.square(44),
-                  onPressed: onActions,
-                  child: Icon(
-                    CupertinoIcons.ellipsis_circle,
-                    size: 24,
-                    color: colors.accent,
-                  ),
-                ),
-              ),
+            ?menu,
           ],
         ),
         for (final line in lines) ...[

@@ -157,8 +157,9 @@ class _RestTimerBarState extends State<RestTimerBar> {
             style: GainerTypography.timer.copyWith(color: colors.secondaryText),
           )
         : null;
+    // stop() hält nur an; beendet wird über das X.
     final toggle = RestTimerToggleButton(
-      running: running,
+      phase: phase,
       onPressed: () => running ? controller.stop() : controller.start(),
     );
     final expired = phase == RestTimerPhase.expired;
@@ -170,6 +171,8 @@ class _RestTimerBarState extends State<RestTimerBar> {
       effect: GainerPressEffect.dim,
       semanticLabel: expired
           ? '$restTimerExpiredText, Timer öffnen'
+          : phase == RestTimerPhase.paused
+          ? 'Pausentimer angehalten bei $countdownText, Timer öffnen'
           : 'Pausentimer $countdownText, Timer öffnen',
       child: Center(
         child: FittedBox(
@@ -178,11 +181,11 @@ class _RestTimerBarState extends State<RestTimerBar> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Benennt die Zahl, damit sie nicht mit der Trainingszeit
-              // verwechselt wird.
+              // verwechselt wird; angehalten steht der Zustand als Wort da.
               if (!expired)
                 ExcludeSemantics(
                   child: Text(
-                    'Pause',
+                    phase == RestTimerPhase.paused ? 'Angehalten' : 'Pause',
                     style: GainerTypography.caption.copyWith(
                       color: colors.secondaryText,
                     ),

@@ -360,7 +360,8 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
       _LiveStats(
         stats: [
-          ('Dauer', formatCardioDuration(session.elapsed)),
+          // Laufende Uhr mit Beschriftung: ohne Einheit.
+          ('Dauer', formatClockDuration(session.elapsed)),
           ('Ø-Puls', average == null ? '–' : formatAverageBpm(average)),
           ('Max-Puls', max == null ? '–' : formatBpm(max)),
         ],

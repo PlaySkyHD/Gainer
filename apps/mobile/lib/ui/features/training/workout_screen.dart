@@ -12,6 +12,7 @@ import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
 import 'active_workout_controller.dart';
+import 'completed_block_card.dart';
 import 'exercise_picker_sheet.dart';
 import 'reorder_blocks_sheet.dart';
 import 'repeat_workout_sheet.dart';
@@ -90,6 +91,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Hat der Nutzer selbst gescrollt, rührt das Öffnen die Position nicht an.
   bool _userScrolled = false;
 
+  /// Je Übung ein Schlüssel, um sie beim Zuklappen darüber an ihrer Stelle
+  /// zu halten.
+  final Map<String, GlobalKey> _blockKeys = {};
+
+  /// Erledigte Übungen, die trotzdem offen stehen: die, in der zuletzt
+  /// gearbeitet wurde, und aufgetippte. Alle anderen erledigten Übungen eines
+  /// laufenden Trainings sind zu einer Zeile zusammengeklappt. Eine Übung
+  /// klappt so nie im Moment ihres letzten Hakens zu, sondern erst, wenn in
+  /// einer anderen gearbeitet wird oder das Training wieder geöffnet wird.
+  final Set<String> _keptOpen = {};
+
+  /// Seit der letzten Pause ist ein Satz erfasst: „Pause starten“ ist dann
+  /// die Aktion des Moments, gefüllt und auch über der Zahlenleiste.
+  final ValueNotifier<bool> _restSuggested = ValueNotifier(false);
+
+  /// Pausentimer, auf dessen Phasenwechsel der Screen hört.
+  RestTimerController? _observedTimer;
+  RestTimerPhase? _observedPhase;
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +119,17 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       workoutId: widget.workoutId,
     );
     _viewModel.onSetRecorded = _onSetRecorded;
+    _viewModel.onBlockEdited = _onBlockEdited;
+    // Minimieren verwirft den Screen; der Vorschlag gilt danach weiter.
+    _restSuggested.value = widget.activeWorkout.restSuggestedFor(
+      widget.workoutId,
+    );
+    _restSuggested.addListener(
+      () => widget.activeWorkout.rememberRestSuggested(
+        widget.workoutId,
+        _restSuggested.value,
+      ),
+    );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
     _viewModel.load().then((_) => _restorePosition());
@@ -121,15 +152,26 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Beim Öffnen eines laufenden Trainings steht die Liste wieder dort, wo
   /// sie beim Minimieren war. Ohne gemerkte Position (Kaltstart, Öffnen über
   /// die Live Activity) springt sie zur ersten unvollständigen Übung, sofern
-  /// schon ein Satz erfasst ist. Ein frischer Start, ein beendetes Training
-  /// und jede eigene Bewegung oder Eingabe bleiben unberührt.
+  /// schon ein Satz erfasst ist. Ebenso, wenn beim Öffnen eine erledigte
+  /// Übung zuklappt, die beim Verlassen noch offen stand: Die gemerkte
+  /// Position gehört dann zu einer anderen Anordnung. Ein frischer Start, ein
+  /// beendetes Training und jede eigene Bewegung oder Eingabe bleiben
+  /// unberührt.
   Future<void> _restorePosition() async {
     final workout = _viewModel.workout;
     if (!mounted || workout == null || !workout.isActive) return;
     // Erst nach dem Frame mit allen Zusatzdaten (Vorwerte, Hinweise) messen.
     await WidgetsBinding.instance.endOfFrame;
     final saved = widget.activeWorkout.scrollOffsetFor(workout.workoutId);
-    if (saved != null) {
+    final openAtLeave = widget.activeWorkout.openCompleteBlocksFor(
+      workout.workoutId,
+    );
+    final layoutChanged = workout.exercises.any(
+      (block) =>
+          openAtLeave.contains(block.workoutExerciseId) &&
+          isBlockComplete(block),
+    );
+    if (saved != null && !layoutChanged) {
       await _jumpTo(saved);
     } else {
       await _revealFirstOpenGroup(workout);
@@ -195,6 +237,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// wird er über den gefüllten Satzkreis.
   void _onSetRecorded(String blockId, String setId) {
     if (!mounted) return;
+    _restSuggested.value = true;
     final blocks = _viewModel.workout?.exercises ?? const <WorkoutBlock>[];
     for (final block in blocks) {
       if (block.workoutExerciseId != blockId) continue;
@@ -241,11 +284,99 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
   }
 
+  /// Hört auf den Pausentimer des Trainings; er entsteht erst nach dem
+  /// Laden und kann wechseln.
+  void _observeTimer(RestTimerController? timer) {
+    if (identical(timer, _observedTimer)) return;
+    _observedTimer?.removeListener(_onTimerChanged);
+    _observedTimer = timer;
+    _observedPhase = timer?.phase;
+    timer?.addListener(_onTimerChanged);
+  }
+
+  /// Beginnt eine neue Pause, ist der Vorschlag eingelöst. Fortsetzen nach
+  /// dem Anhalten und das Ticken zählen nicht.
+  void _onTimerChanged() {
+    final phase = _observedTimer?.phase;
+    final previous = _observedPhase;
+    _observedPhase = phase;
+    if (phase == RestTimerPhase.running &&
+        previous != RestTimerPhase.running &&
+        previous != RestTimerPhase.paused) {
+      _restSuggested.value = false;
+    }
+  }
+
+  /// Eine Änderung in einer Übung: Erledigte Übungen, die noch offen
+  /// standen, klappen zu. Die bearbeitete Übung bleibt dabei an ihrer Stelle
+  /// im Bild, auch wenn darüber etwas kürzer wird.
+  void _onBlockEdited(String blockId) {
+    final workout = _viewModel.workout;
+    if (!mounted || workout == null || !workout.isActive) return;
+    final collapsing = workout.exercises.any(
+      (block) =>
+          block.workoutExerciseId != blockId &&
+          _keptOpen.contains(block.workoutExerciseId) &&
+          isBlockComplete(block),
+    );
+    if (!collapsing) {
+      _keptOpen
+        ..clear()
+        ..add(blockId);
+      return;
+    }
+    final before = _topOfBlock(blockId);
+    setState(() {
+      _keptOpen
+        ..clear()
+        ..add(blockId);
+    });
+    if (before == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final after = _topOfBlock(blockId);
+      if (!mounted || after == null || !_hasSingleList) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        (position.pixels + after - before).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  /// Oberkante der Übung auf dem Bildschirm; null, solange sie nicht gebaut ist.
+  double? _topOfBlock(String blockId) {
+    final box = _blockKeys[blockId]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return null;
+    return box.localToGlobal(Offset.zero).dy;
+  }
+
+  /// Zugeklappt sind erledigte Übungen eines laufenden Trainings, außer der
+  /// zuletzt bearbeiteten und aufgetippten. Beendete Trainings zeigen alles.
+  bool _isCollapsed(Workout workout, WorkoutBlock block) =>
+      workout.isActive &&
+      isBlockComplete(block) &&
+      !_keptOpen.contains(block.workoutExerciseId);
+
   @override
   void dispose() {
+    // Beim Wiederöffnen klappen diese Übungen zu; die gemerkte Position gilt
+    // dann nicht mehr.
+    final workout = _viewModel.workout;
+    if (workout != null && workout.isActive) {
+      widget.activeWorkout.rememberOpenCompleteBlocks(widget.workoutId, {
+        for (final block in workout.exercises)
+          if (isBlockComplete(block) &&
+              _keptOpen.contains(block.workoutExerciseId))
+            block.workoutExerciseId,
+      });
+    }
     WidgetsBinding.instance.removeObserver(this);
+    _observedTimer?.removeListener(_onTimerChanged);
     _scroll.dispose();
     _viewModel.dispose();
+    _restSuggested.dispose();
     _editingNumber.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -282,22 +413,30 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
+      // Wie ein iOS-Alert: Vorwerte übernehmen ist der Standard, ohne Werte
+      // zu beenden verwirft Eingaben und ist destruktiv, Weitertrainieren
+      // bricht ab.
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
-        title: 'Gewicht oder Wiederholungen fehlen',
+        title: missing.count == 1
+            ? '1 Satz ohne Werte'
+            : '${missing.count} Sätze ohne Werte',
         message: _missingValuesMessage(missing),
         actions: const [
           GainerDialogAction(
-            label: 'Ja, Vorwerte verwenden',
+            label: 'Vorwerte übernehmen',
             value: _FinishChoice.previousValues,
+            isDefault: true,
           ),
           GainerDialogAction(
-            label: 'Trotzdem beenden',
+            label: 'Ohne Werte beenden',
             value: _FinishChoice.anyway,
+            destructive: true,
           ),
           GainerDialogAction(
             label: 'Weitertrainieren',
             value: _FinishChoice.continueTraining,
+            isCancel: true,
           ),
         ],
       );
@@ -379,8 +518,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     });
   }
 
+  /// Zugeklappte Übungen haben keine Felder; „Weiter“ springt über sie.
   Iterable<(String, SetField)> _fieldOrder(Workout workout) sync* {
     for (final block in workout.exercises) {
+      if (_isCollapsed(workout, block)) continue;
       for (final set in block.sets) {
         if (block.exerciseTypeSnapshot != ExerciseKind.bodyweightOnly) {
           yield (set.setId, SetField.weight);
@@ -572,9 +713,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
           if (active) ...[
             const SizedBox(width: GainerSpacing.xs),
+            // Ruhige Kapsel: Der Ausgang ist nicht die Aktion des Moments.
+            // Die gefüllte Akzentfläche gehört „Pause starten“.
             GainerPillButton(
               label: 'Beenden',
               compact: true,
+              variant: GainerPillVariant.tonal,
               onPressed: _finish,
             ),
           ],
@@ -612,19 +756,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Felder: Ein Tipp auf die Leiste nimmt dem Feld den Fokus nicht.
   ///
   /// Die Pausenleiste erscheint nur, solange eine Pause läuft, angehalten oder
-  /// abgelaufen ist; gestartet wird sie über „Timer“ im Kopf. So verdeckt sie
-  /// ohne Pause nicht „Übung hinzufügen“.
+  /// abgelaufen ist. Ohne Pause steht unten „Pause starten“: ruhig, bis ein
+  /// Satz erfasst ist, danach gefüllt als Hauptaktion des Screens und auch
+  /// über der Zahlenleiste, damit die Pause nach dem Satz mit einem Tipp
+  /// beginnt.
   Widget _bottomBar(Workout? workout) {
     final timer = workout == null ? null : _restTimerFor(workout);
+    _observeTimer(timer);
     return ListenableBuilder(
-      listenable: Listenable.merge([_editingNumber, ?timer]),
+      listenable: Listenable.merge([_editingNumber, _restSuggested, ?timer]),
       builder: (context, _) {
         final editing = _editingNumber.value;
         final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
-        // Zwischen zwei Sätzen soll die Pause mit einem Tipp starten, auch
-        // wenn sie nicht automatisch läuft.
+        final suggested = _restSuggested.value;
+        // Startet die Pause nicht von selbst, startet sie mit einem Tipp.
         final quickStart =
-            timer != null && !showTimer && !editing && !timer.autoStartEnabled;
+            timer != null &&
+            !showTimer &&
+            !timer.autoStartEnabled &&
+            (!editing || suggested);
         if (!showTimer && !editing && !quickStart) {
           return const SizedBox.shrink();
         }
@@ -649,7 +799,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     child: GainerPillButton(
                       key: const ValueKey('rest-timer-quick-start'),
                       icon: CupertinoIcons.timer,
-                      variant: GainerPillVariant.tonal,
+                      variant: suggested
+                          ? GainerPillVariant.filled
+                          : GainerPillVariant.tonal,
                       expand: true,
                       label:
                           'Pause starten · '
@@ -776,7 +928,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           padding: const EdgeInsets.only(bottom: GainerSpacing.s),
           child: group.isSuperset
               ? _supersetBlock(workout, group, accent)
-              : _blockCard(workout.exercises[group.blockIndexes.single]),
+              : _blockCard(
+                  workout,
+                  workout.exercises[group.blockIndexes.single],
+                ),
         ),
     ];
   }
@@ -802,6 +957,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       : GainerSpacing.s,
                 ),
                 child: _blockCard(
+                  workout,
                   workout.exercises[group.blockIndexes[position]],
                   supersetLabel: group.labelAt(position),
                 ),
@@ -812,13 +968,28 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
   }
 
-  Widget _blockCard(WorkoutBlock block, {String? supersetLabel}) {
-    return WorkoutBlockCard(
-      viewModel: _viewModel,
-      block: block,
-      fieldFocus: _fieldFocus,
-      supersetLabel: supersetLabel,
-      onEditingChanged: _onEditingChanged,
+  Widget _blockCard(
+    Workout workout,
+    WorkoutBlock block, {
+    String? supersetLabel,
+  }) {
+    final id = block.workoutExerciseId;
+    return KeyedSubtree(
+      key: _blockKeys.putIfAbsent(id, GlobalKey.new),
+      child: _isCollapsed(workout, block)
+          ? CompletedBlockCard(
+              block: block,
+              unit: _viewModel.weightUnit,
+              supersetLabel: supersetLabel,
+              onExpand: () => setState(() => _keptOpen.add(id)),
+            )
+          : WorkoutBlockCard(
+              viewModel: _viewModel,
+              block: block,
+              fieldFocus: _fieldFocus,
+              supersetLabel: supersetLabel,
+              onEditingChanged: _onEditingChanged,
+            ),
     );
   }
 }
@@ -826,27 +997,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 /// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
 const _missingExerciseLines = 4;
 
-/// Nachricht des Fehlwerte-Dialogs: Zahl der Sätze, je Übung die offenen
-/// Sätze und was „Vorwerte verwenden“ bewirkt. Wer eine ganze Übung
-/// übersprungen hat, sieht so, dass Vorwerte sie erfinden würden.
+/// Nachricht des Fehlwerte-Dialogs: nur je Übung die offenen Sätze. Die Zahl
+/// steht im Titel. Wer eine ganze Übung übersprungen hat, sieht so, dass
+/// Vorwerte sie erfinden würden.
 String _missingValuesMessage(MissingValueSummary missing) {
-  final count = missing.count;
   final blocks = missing.blocks;
   final shown = blocks.take(_missingExerciseLines);
   final hidden = blocks.length - shown.length;
+  // Geschützte Leerzeichen halten „alle 3 Sätze“ und „Satz 2, 3“ zusammen:
+  // Bei großer Schrift bricht die Zeile nach dem Doppelpunkt um, nicht
+  // mitten in der Angabe.
+  const nbsp = '\u00A0';
   return [
-    '$count ${count == 1 ? 'Satz hat' : 'Sätze haben'} '
-        'noch keine vollständigen Werte:',
     for (final block in shown)
       if (block.allMissing && block.setCount >= 2)
-        '${block.exerciseName}: alle ${block.setCount} Sätze'
+        '${block.exerciseName}: alle$nbsp${block.setCount}${nbsp}Sätze'
       else
-        '${block.exerciseName}: Satz ${block.setLabels.join(', ')}',
+        '${block.exerciseName}: '
+            'Satz$nbsp${block.setLabels.join(',$nbsp')}',
     if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
-    // Leerzeile: Die Liste hebt sich von der Erklärung ab.
-    '',
-    'Vorwerte füllen nur leere Felder, eigene Werte bleiben. '
-        'Ohne Vorwert bleibt ein Feld leer.',
   ].join('\n');
 }
 
