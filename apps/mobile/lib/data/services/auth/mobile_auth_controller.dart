@@ -6,6 +6,7 @@ import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
+import '../../../ui/features/nutrition/energy_calculator_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
@@ -507,6 +508,11 @@ class MobileAuthController extends ChangeNotifier
       scheduleProjection: training.readScheduleProjection,
       localFoods: BlsFoodCatalog(),
     );
+    final energyCalculator = EnergyCalculatorFeature(
+      nutrition: nutrition,
+      body: body,
+      personalData: personalData,
+    );
     final bodyViewModel = BodyViewModel(
       body,
       trainingPreferences: training.preferences,
@@ -514,11 +520,13 @@ class MobileAuthController extends ChangeNotifier
         platform: health,
         accountId: session.userId,
       ),
+      energyCalculator: energyCalculator,
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
       dictation: dictation,
       localDate: DateTime.now().toIso8601String().substring(0, 10),
+      energyCalculator: energyCalculator,
     );
     late final AccountScope nextScope;
     final syncScheduler = SyncForegroundScheduler(

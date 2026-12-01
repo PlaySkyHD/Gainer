@@ -5,11 +5,20 @@ import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/training/workout_input.dart';
+import '../nutrition/energy_calculator_view_model.dart';
 
 class BodyViewModel extends ChangeNotifier {
-  BodyViewModel(this.repository, {this.health, this.trainingPreferences});
+  BodyViewModel(
+    this.repository, {
+    this.health,
+    this.trainingPreferences,
+    this.energyCalculator,
+  });
 
   final BodyRepository repository;
+
+  /// Bedarfsrechner am Körperziel; ohne ihn entfallen seine Einstiege.
+  final EnergyCalculatorFeature? energyCalculator;
 
   /// Kontoeinstellungen mit der Gewichtseinheit; ohne sie gilt kg.
   final TrainingPreferences? trainingPreferences;

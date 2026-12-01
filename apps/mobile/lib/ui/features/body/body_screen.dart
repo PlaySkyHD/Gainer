@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_format.dart';
 import '../cardio/cardio_hrv_measurement_screen.dart';
+import '../nutrition/energy_calculator_sheet.dart';
 import 'body_view_model.dart';
 import 'check_in_format.dart';
 import 'resting_history_card.dart';
@@ -186,7 +187,25 @@ class _BodyScreenState extends State<BodyScreen> {
       ),
       if (goal.targetDate case final date?)
         GainerListRow(title: 'Zieldatum', value: _prettyDate(date)),
+      if (model.energyCalculator case final feature?)
+        GainerListRow(
+          key: const ValueKey('body-calculate-energy'),
+          title: 'Kalorienziel berechnen',
+          leadingIcon: CupertinoIcons.flame,
+          showChevron: true,
+          onTap: () => showEnergyCalculatorSheet(context, feature: feature),
+        ),
     ];
+  }
+
+  /// Nach dem Sichern eines Körperziels: Kalorienziel jetzt berechnen?
+  Future<void> _offerCalculator(BodyViewModel model) async {
+    final feature = model.energyCalculator;
+    if (feature == null || !mounted) return;
+    final calculate = await showEnergyCalculatorOffer(context);
+    if (calculate && mounted) {
+      await showEnergyCalculatorSheet(context, feature: feature);
+    }
   }
 
   Widget? _restingCard(BodyViewModel model) {
@@ -515,6 +534,7 @@ class _BodyScreenState extends State<BodyScreen> {
           goal ? 'Ziel gesichert' : 'Check-in gesichert',
         ),
       );
+      if (goal) unawaited(_offerCalculator(liveModel));
     }
   }
 

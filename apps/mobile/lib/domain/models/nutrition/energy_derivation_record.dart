@@ -205,6 +205,45 @@ class EnergyDerivationRecord {
     );
   }
 
+  /// Liest eine gespeicherte Herleitung, wie [toJson] oder der Server sie
+  /// schreibt. Rechnet nichts neu: Alle Werte kommen aus dem JSON;
+  /// `adjustedByUser` und `userAdjustment` folgen aus den übernommenen und den
+  /// berechneten Zielen. Wirft [FormatException], wenn ein Feld fehlt oder
+  /// nicht passt.
+  factory EnergyDerivationRecord.fromJson(Map<String, Object?> json) {
+    final root = _JsonReader(json);
+    final formula = EnergyDerivation(
+      algorithmVersion: root.string('algorithmVersion'),
+      inputs: _inputsFrom(root.map('inputs')),
+      results: _resultsFrom(root.map('formulaResults')),
+      warnings: root.strings('warnings'),
+      sources: root.strings('sources'),
+    );
+    final origins = _originsFrom(root.map('inputOrigins'));
+    if (origins.sessions.length != formula.inputs.activity.sessions.length) {
+      throw const FormatException('Die Herkunft passt nicht zu den Einheiten.');
+    }
+    return EnergyDerivationRecord._(
+      formula: formula,
+      bodyGoal: _bodyGoalFrom(root.map('bodyGoal')),
+      inputOrigins: origins,
+      calculatedTargets: _calculated(formula.results.targets),
+      targets: _adoptedFrom(root.map('results')),
+    );
+  }
+
+  /// Wie [EnergyDerivationRecord.fromJson], aber null statt eines Fehlers,
+  /// etwa für die Herleitung einer manuellen Zielphase oder ein fremdes
+  /// Format.
+  static EnergyDerivationRecord? tryParse(Map<String, Object?>? json) {
+    if (json == null) return null;
+    try {
+      return EnergyDerivationRecord.fromJson(json);
+    } on FormatException {
+      return null;
+    }
+  }
+
   bool get adjustedByUser => targets != calculatedTargets;
 
   /// Zieltempo der berechneten Anpassung je Woche; mit Vorzeichen, 0 beim
@@ -321,6 +360,126 @@ class EnergyDerivationRecord {
     double proteinG,
     double fatG,
   ) => ((kilocalories - (4 * proteinG) - (9 * fatG)) / 4.0).floorToDouble();
+
+  static EnergyDerivationInputs _inputsFrom(_JsonReader json) =>
+      EnergyDerivationInputs(
+        person: EnergyPerson(
+          sex: json.byName(EnergySex.values, 'sex'),
+          ageYears: json.integer('ageYears'),
+          heightCm: json.number('heightCm'),
+          weightKg: json.number('weightKg'),
+          bodyFatPercent: json.optionalNumber('bodyFatPercent'),
+        ),
+        activity: EnergyActivity(
+          mode: json.byName(EnergyMode.values, 'mode'),
+          dailyActivityLevel: json.optionalByName(
+            EnergyDailyActivityLevel.values,
+            'dailyActivityLevel',
+          ),
+          palLevel: json.optionalByName(EnergyPalLevel.values, 'palLevel'),
+          sessions: List.unmodifiable([
+            for (final session in json.maps('sessions'))
+              EnergySession(
+                kind: session.string('kind'),
+                perWeek: session.number('perWeek'),
+                minutes: session.integer('minutes'),
+                intensity: session.byName(EnergyIntensity.values, 'intensity'),
+              ),
+          ]),
+        ),
+        target: EnergyTarget(
+          goal: json.byName(EnergyGoal.values, 'goal'),
+          rate: json.optionalByName(EnergyRate.values, 'rate'),
+          proteinGPerKg: json.number('proteinGPerKg'),
+        ),
+      );
+
+  static EnergyDerivationResults _resultsFrom(_JsonReader json) {
+    final restKcal = json.optionalInteger('restDayKcal');
+    final restCarbs = json.optionalInteger('restDayCarbsG');
+    if ((restKcal == null) != (restCarbs == null)) {
+      throw const FormatException('Das Ruhetag-Ziel ist unvollständig.');
+    }
+    final comparisons = json.map('comparisons');
+    return EnergyDerivationResults(
+      expenditure: EnergyExpenditure(
+        bmrKcal: json.integer('bmrKcal'),
+        comparisons: EnergyComparisons(
+          harrisBenedictKcal: comparisons.integer('harrisBenedictKcal'),
+          katchMcArdleKcal: comparisons.optionalInteger('katchMcArdleKcal'),
+        ),
+        factor: json.number('factor'),
+        restTdeeKcal: json.optionalInteger('restTdeeKcal'),
+        sportKcalPerDay: json.optionalInteger('sportKcalPerDay'),
+        sessionNetKcal: json.optionalInteger('sessionNetKcal'),
+      ),
+      total: EnergyTotal(
+        tdeeKcal: json.integer('tdeeKcal'),
+        formulaTdeeKcal: json.integer('formulaTdeeKcal'),
+        tdeeSource: json.string('tdeeSource'),
+        ratePercent: json.integer('ratePercent'),
+        adjustmentKcal: json.integer('adjustmentKcal'),
+      ),
+      targets: EnergyDayTargets(
+        restDayKcal: restKcal,
+        trainingDayKcal: json.integer('trainingDayKcal'),
+        proteinG: json.integer('proteinG'),
+        fatG: json.integer('fatG'),
+        restDayCarbsG: restCarbs,
+        trainingDayCarbsG: json.integer('trainingDayCarbsG'),
+      ),
+    );
+  }
+
+  /// Die übernommenen Ziele aus `results`; Protein und Fett ohne Präfix
+  /// gehören zum Hauptziel.
+  static EnergyAdoptedTargets _adoptedFrom(_JsonReader json) {
+    final restKcal = json.optionalNumber('restDayKcal');
+    return EnergyAdoptedTargets(
+      trainingDay: EnergyDayValues(
+        kilocalories: json.number('trainingDayKcal'),
+        proteinG: json.number('proteinG'),
+        carbsG: json.number('trainingDayCarbsG'),
+        fatG: json.number('fatG'),
+      ),
+      restDay: restKcal == null
+          ? null
+          : EnergyDayValues(
+              kilocalories: restKcal,
+              proteinG: json.number('restDayProteinG'),
+              carbsG: json.number('restDayCarbsG'),
+              fatG: json.number('restDayFatG'),
+            ),
+    );
+  }
+
+  static EnergyInputOrigins _originsFrom(_JsonReader json) =>
+      EnergyInputOrigins(
+        weightKg: json.byName(EnergyValueOrigin.values, 'weightKg'),
+        bodyFatPercent: json.optionalByName(
+          EnergyValueOrigin.values,
+          'bodyFatPercent',
+        ),
+        dailyActivityLevel: json.optionalByName(
+          EnergyValueOrigin.values,
+          'dailyActivityLevel',
+        ),
+        palLevel: json.optionalByName(EnergyValueOrigin.values, 'palLevel'),
+        sessions: List.unmodifiable([
+          for (final name in json.strings('sessions'))
+            _JsonReader.named(EnergyValueOrigin.values, name, 'sessions'),
+        ]),
+      );
+
+  static EnergyBodyGoalSnapshot _bodyGoalFrom(_JsonReader json) =>
+      EnergyBodyGoalSnapshot(
+        id: json.string('id'),
+        kind: json.byName(BodyGoalKind.values, 'kind'),
+        startWeightKg: json.number('startWeightKg'),
+        targetWeightKg: json.number('targetWeightKg'),
+        startDate: json.string('startDate'),
+        targetDate: json.optionalString('targetDate'),
+      );
 
   /// Jeder genutzte Wert braucht eine Herkunft, jede Einheit eine eigene; die
   /// Herkunft ungenutzter Werte entfällt. Nur das Gewicht kommt aus einem
@@ -507,6 +666,81 @@ class _Day {
   static double? _entered(double? value) {
     if (value == null || !value.isFinite) return value;
     return (value * 100).roundToDouble() / 100;
+  }
+}
+
+/// Liest die Felder eines JSON-Objekts der Herleitung. Zahlen dürfen als
+/// ganze oder gebrochene Zahl kommen, müssen aber endlich sein; Werte für ganze
+/// Zahlen dürfen keine Nachkommastellen haben.
+class _JsonReader {
+  const _JsonReader(this.json);
+
+  final Map<String, Object?> json;
+
+  T _typed<T>(String key) {
+    final value = json[key];
+    if (value is T) return value;
+    throw FormatException('Das Feld $key fehlt oder passt nicht.');
+  }
+
+  String string(String key) => _typed<String>(key);
+
+  String? optionalString(String key) => _typed<String?>(key);
+
+  double number(String key) => _finite(key, _typed<num>(key));
+
+  double? optionalNumber(String key) {
+    final value = _typed<num?>(key);
+    return value == null ? null : _finite(key, value);
+  }
+
+  int integer(String key) => _whole(key, _typed<num>(key));
+
+  int? optionalInteger(String key) {
+    final value = _typed<num?>(key);
+    return value == null ? null : _whole(key, value);
+  }
+
+  _JsonReader map(String key) => _JsonReader(_typed<Map<String, Object?>>(key));
+
+  List<_JsonReader> maps(String key) => [
+    for (final item in _typed<List<Object?>>(key))
+      if (item is Map<String, Object?>)
+        _JsonReader(item)
+      else
+        throw FormatException('Ein Eintrag in $key passt nicht.'),
+  ];
+
+  List<String> strings(String key) => List.unmodifiable([
+    for (final item in _typed<List<Object?>>(key))
+      if (item is String)
+        item
+      else
+        throw FormatException('Ein Eintrag in $key passt nicht.'),
+  ]);
+
+  T byName<T extends Enum>(List<T> values, String key) =>
+      named(values, string(key), key);
+
+  T? optionalByName<T extends Enum>(List<T> values, String key) {
+    final name = optionalString(key);
+    return name == null ? null : named(values, name, key);
+  }
+
+  static T named<T extends Enum>(List<T> values, String name, String key) =>
+      values.asNameMap()[name] ??
+      (throw FormatException('Unbekannter Wert in $key.'));
+
+  static double _finite(String key, num value) {
+    final number = value.toDouble();
+    if (number.isFinite) return number;
+    throw FormatException('Das Feld $key ist keine endliche Zahl.');
+  }
+
+  static int _whole(String key, num value) {
+    final number = _finite(key, value);
+    if (number == number.truncateToDouble()) return number.toInt();
+    throw FormatException('Das Feld $key ist keine ganze Zahl.');
   }
 }
 

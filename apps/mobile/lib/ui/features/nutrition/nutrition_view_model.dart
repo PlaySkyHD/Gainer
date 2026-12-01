@@ -7,12 +7,14 @@ import '../../../data/repositories/sync/local_sync_store.dart'
     show LocalResourceChangedException;
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import 'energy_calculator_view_model.dart';
 
 class NutritionViewModel extends ChangeNotifier {
   NutritionViewModel({
     required this.repository,
     required this.localDate,
     this.dictation,
+    this.energyCalculator,
   }) : _today = localDateOf(repository.clock()) {
     if (!isValidLocalDate(localDate)) {
       throw ArgumentError.value(localDate, 'localDate');
@@ -21,6 +23,10 @@ class NutritionViewModel extends ChangeNotifier {
   }
 
   final NutritionRepository repository;
+
+  /// Bedarfsrechner für „Aus Körperziel neu berechnen“ und die Herleitung;
+  /// ohne ihn entfallen beide.
+  final EnergyCalculatorFeature? energyCalculator;
 
   /// Gerätelokale Einstellungen (Wasser erfassen, Tagesziel).
   NutritionPreferenceValues get preferences =>
