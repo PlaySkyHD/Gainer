@@ -17,7 +17,8 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 
 - **VoiceOver:** Bedienelemente haben Beschriftungen und Rollen. Kennzahlen werden als Einheit aus Beschriftung und Wert gelesen („Wdh. 1.234“). Wischgesten und langes Drücken haben gleichwertige VoiceOver-Aktionen, etwa „Archivieren“, „Aktionen“, „Nach oben“ und „Nach unten“.
 - **Ansagen:** Erfolg und Fehler beim Speichern werden angesagt, nicht nur angezeigt.
-- **Große Schrift:** Zeilen mit Beschriftung, Eingabe und Einheit stapeln sich bei großer Schrift, statt überzulaufen. Widget-Tests prüfen das bei doppelter Textgröße.
+- **Große Schrift:** Zeilen mit Beschriftung, Eingabe und Einheit stapeln sich bei großer Schrift, statt überzulaufen; Zeilen mit Wert zeigen den Wert dann unter dem Titel. Kopfzeilen von Sheets wachsen wie iOS-Navigationsleisten nur begrenzt mit. Widget-Tests prüfen das bei doppelter Textgröße.
+- **Datum, Uhrzeit und Dauer:** Statt Drehrädern gibt es eigene Auswahlen (Monatskalender, Stunden- und Minutenraster, Minus/Plus). VoiceOver liest jeden Tag mit Wochentag und Monat („Dienstag, 1. Dezember 2026, heute“), meldet die Auswahl und gesperrte Tage. Der Kalender und die Uhrzeit wachsen mit der Textgröße bis etwa zum 1,35- bzw. 1,6-Fachen; größere Stufen skalieren die Anzeige in die verfügbare Breite.
 - **Trefferflächen:** Tippbare Elemente sind mindestens 44 × 44 pt groß.
 - **Zahlen:** Werte sind beschriftet und deutsch formatiert, damit sie auch vorgelesen verständlich sind.
 - **Haptik und Töne** ergänzen visuelle Rückmeldungen, ersetzen sie aber nicht.
