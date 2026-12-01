@@ -21,7 +21,7 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
     (d) async {
       await _startPlanWorkout(d);
       await d.tapSemantics('Timer');
-      await d.tapSemantics('Timer auf 01:00');
+      await d.tapSemantics('Timer auf 1:00');
     },
   ),
   ScreenshotScenario(

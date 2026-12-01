@@ -376,7 +376,7 @@ void main() {
     await startTimer(60);
     await settle(tester);
     expect(
-      find.descendant(of: _compactBar(), matching: find.text('01:00')),
+      find.descendant(of: _compactBar(), matching: find.text('1:00')),
       findsOneWidget,
     );
     tester.takeAnnouncements();
@@ -385,7 +385,7 @@ void main() {
     await settle(tester);
     expect(active.restTimer!.phase, RestTimerPhase.expired);
     expect(
-      find.descendant(of: _compactBar(), matching: find.text('00:00')),
+      find.descendant(of: _compactBar(), matching: find.text('0:00')),
       findsNothing,
     );
     expect(
@@ -445,7 +445,7 @@ void main() {
       expect(identical(active.restTimer, timer), isTrue);
       expect(timer.phase, RestTimerPhase.running);
       expect(
-        find.descendant(of: _compactBar(), matching: find.text('02:30')),
+        find.descendant(of: _compactBar(), matching: find.text('2:30')),
         findsOneWidget,
       );
 
@@ -453,7 +453,7 @@ void main() {
       await settle(tester);
 
       expect(identical(active.restTimer, timer), isTrue);
-      expect(find.text('02:30'), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
       disposeActive();
     },
   );

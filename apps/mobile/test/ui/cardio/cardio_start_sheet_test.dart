@@ -222,7 +222,8 @@ void main() {
       find.byKey(const ValueKey('cardio-zone-high')),
       '140',
     );
-    await tester.tap(find.text('5'));
+    // Von 3 auf 5 min.
+    await tester.tap(find.byKey(const ValueKey('cardio-warmup-more')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('cardio-start')));
     await pumpUi(tester);

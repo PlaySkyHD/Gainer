@@ -2,6 +2,7 @@ import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
+import 'rest_timer_format.dart';
 
 /// Volumen in der Kontoeinheit mit Tausenderpunkt, z. B. „12.345 kg“.
 String formatStatisticsVolume(double kg, WeightUnit unit) =>
@@ -76,14 +77,9 @@ String formatClockTime(DateTime local) =>
 String formatDurationMinutes(Duration duration) =>
     '${(duration.inSeconds + 30) ~/ 60} min';
 
-/// Verstrichene Zeit als „mm:ss“, ab einer Stunde als „h:mm:ss“.
-String formatElapsed(Duration elapsed) {
-  final total = elapsed.isNegative ? Duration.zero : elapsed;
-  final hours = total.inHours;
-  final minutes = (total.inMinutes % 60).toString().padLeft(2, '0');
-  final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
-  return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
-}
+/// Verstrichene Zeit nach [formatClockDuration]: „0:00“, „52:09“, ab einer
+/// Stunde „1:02:03“.
+String formatElapsed(Duration elapsed) => formatClockDuration(elapsed);
 
 String formatTrainingCount(int count) =>
     count == 1 ? '1 Training' : '$count Trainings';

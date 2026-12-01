@@ -358,8 +358,8 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
 }
 
 /// „Aufwärmen“ als Zeile der Einstellungsgruppe: Minuten ohne Alarm direkt
-/// daneben wählbar; bei großer Schrift oder schmalem Gerät steht die
-/// Auswahl darunter.
+/// daneben mit −/+ wählbar; bei großer Schrift oder schmalem Gerät steht
+/// die Auswahl darunter.
 class _WarmupRow extends StatelessWidget {
   const _WarmupRow({required this.seconds, required this.onChanged});
 
@@ -398,14 +398,14 @@ class _WarmupRow extends StatelessWidget {
               children: [
                 label,
                 const SizedBox(height: GainerSpacing.xs),
-                picker,
+                Center(child: picker),
               ],
             )
           : Row(
               children: [
                 Expanded(child: label),
                 const SizedBox(width: GainerSpacing.s),
-                SizedBox(width: 156, child: picker),
+                picker,
               ],
             ),
     );

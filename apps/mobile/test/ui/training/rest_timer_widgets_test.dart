@@ -10,7 +10,7 @@ import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
 
 void main() {
-  testWidgets('Leiste zeigt im Bereit-Zustand 03:00', (tester) {
+  testWidgets('Leiste zeigt im Bereit-Zustand 3:00', (tester) {
     return runRestTimerTest((fixture) async {
       final controller = fixture.controllerFor();
       await controller.load();
@@ -23,7 +23,7 @@ void main() {
         ),
       );
 
-      expect(find.text('03:00'), findsOneWidget);
+      expect(find.text('3:00'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
     });
   });
@@ -43,7 +43,7 @@ void main() {
         ),
       );
 
-      expect(find.text('02:30'), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
       // stop() hält nur an: ⏸ statt ■, damit es neben ✕ nicht wie ein
       // zweites Beenden aussieht.
       expect(find.byIcon(CupertinoIcons.pause_fill), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('03:00'));
+      await tester.tap(find.text('3:00'));
       await tester.pumpAndSettle();
 
       expect(
@@ -194,7 +194,7 @@ void main() {
       await tester.pump();
       expect(controller.remainingSeconds, 195);
 
-      await tester.tap(find.text('02:00'));
+      await tester.tap(find.text('2:00'));
       await tester.pump();
       expect(controller.remainingSeconds, 120);
       expect(controller.phase, RestTimerPhase.running);
@@ -375,7 +375,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text('+15 s'), findsOneWidget);
           expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
-          expect(find.text('03:00'), findsOneWidget);
+          expect(find.text('3:00'), findsOneWidget);
         });
       });
     }
@@ -403,7 +403,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('03:00'), findsWidgets);
+        expect(find.text('3:00'), findsWidgets);
         expect(
           find.byKey(const ValueKey('rest-timer-sheet-extend')),
           findsOneWidget,

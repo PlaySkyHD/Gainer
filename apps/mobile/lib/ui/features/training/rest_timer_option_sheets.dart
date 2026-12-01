@@ -10,6 +10,7 @@ import '../../core/components/gainer_sheet.dart';
 import '../../core/components/gainer_swipe_to_delete.dart';
 import '../../core/components/gainer_time_picker.dart';
 import '../../core/theme.dart';
+import 'duration_preset_grid.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
 
@@ -96,20 +97,31 @@ class RestTimerDurationPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GainerDurationPicker(
-      value: value,
-      step: const Duration(seconds: 5),
-      minimum: const Duration(seconds: 5),
-      maximum: const Duration(minutes: 30),
-      presets: const [
-        Duration(seconds: 30),
-        Duration(minutes: 1),
-        Duration(seconds: 90),
-        Duration(minutes: 2),
-        Duration(minutes: 3),
-        Duration(minutes: 5),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerDurationPicker(
+          value: value,
+          step: const Duration(seconds: 5),
+          minimum: const Duration(seconds: 5),
+          maximum: const Duration(minutes: 30),
+          onChanged: onChanged,
+        ),
+        const SizedBox(height: GainerSpacing.m),
+        DurationPresetGrid(
+          presets: const [
+            Duration(seconds: 30),
+            Duration(minutes: 1),
+            Duration(seconds: 90),
+            Duration(minutes: 2),
+            Duration(minutes: 3),
+            Duration(minutes: 5),
+          ],
+          value: value,
+          onChanged: onChanged,
+        ),
       ],
-      onChanged: onChanged,
     );
   }
 }

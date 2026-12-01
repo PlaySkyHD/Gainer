@@ -259,10 +259,12 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
                 children: [
                   const _Caption('Standard-Aufwärmzeit in Minuten'),
                   const SizedBox(height: GainerSpacing.xs),
-                  CardioWarmupPicker(
-                    seconds: values.warmupSeconds,
-                    onChanged: (seconds) => _update(
-                      (current) => current.copyWith(warmupSeconds: seconds),
+                  Center(
+                    child: CardioWarmupPicker(
+                      seconds: values.warmupSeconds,
+                      onChanged: (seconds) => _update(
+                        (current) => current.copyWith(warmupSeconds: seconds),
+                      ),
                     ),
                   ),
                 ],
