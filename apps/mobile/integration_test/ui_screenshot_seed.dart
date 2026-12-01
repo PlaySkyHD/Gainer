@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/repositories/training/training_log_repository
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
@@ -15,27 +16,66 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 /// aussehen. Nur synthetische Werte.
 const richScreenshotExercises = [
   CatalogExercise(
-    id: '00000000-0000-4000-8000-000000000101',
+    id: _squat,
+    name: 'Kniebeuge',
+    exerciseType: ExerciseKind.strength,
+    equipment: 'Langhantel',
+    primaryMuscles: [Muscle.quads, Muscle.glutes],
+    secondaryMuscles: [Muscle.hamstrings, Muscle.lowerBack],
+    isBase: true,
+  ),
+  CatalogExercise(
+    id: _row,
+    name: 'Rudern',
+    exerciseType: ExerciseKind.strength,
+    equipment: 'Langhantel',
+    primaryMuscles: [Muscle.lats, Muscle.traps],
+    secondaryMuscles: [Muscle.biceps, Muscle.rearDelts],
+    isBase: true,
+  ),
+  CatalogExercise(
+    id: _bench,
     name: 'Bankdrücken',
     exerciseType: ExerciseKind.strength,
+    equipment: 'Langhantel',
+    primaryMuscles: [Muscle.chest],
+    secondaryMuscles: [Muscle.frontDelts, Muscle.triceps],
     isBase: true,
   ),
   CatalogExercise(
-    id: '00000000-0000-4000-8000-000000000102',
+    id: _dumbbellBench,
+    name: 'Kurzhantel-Bankdrücken',
+    exerciseType: ExerciseKind.strength,
+    equipment: 'Kurzhantel',
+    primaryMuscles: [Muscle.chest],
+    secondaryMuscles: [Muscle.frontDelts, Muscle.triceps],
+    isBase: true,
+  ),
+  CatalogExercise(
+    id: _deadlift,
     name: 'Kreuzheben',
     exerciseType: ExerciseKind.strength,
+    equipment: 'Langhantel',
+    primaryMuscles: [Muscle.hamstrings, Muscle.glutes, Muscle.lowerBack],
+    secondaryMuscles: [Muscle.traps, Muscle.forearms],
     isBase: true,
   ),
   CatalogExercise(
-    id: '00000000-0000-4000-8000-000000000103',
+    id: _press,
     name: 'Schulterdrücken',
     exerciseType: ExerciseKind.strength,
+    equipment: 'Kurzhantel',
+    primaryMuscles: [Muscle.frontDelts, Muscle.sideDelts],
+    secondaryMuscles: [Muscle.triceps],
     isBase: true,
   ),
   CatalogExercise(
-    id: '00000000-0000-4000-8000-000000000104',
+    id: _pullUp,
     name: 'Klimmzüge',
     exerciseType: ExerciseKind.strength,
+    equipment: 'Klimmzugstange',
+    primaryMuscles: [Muscle.lats],
+    secondaryMuscles: [Muscle.biceps, Muscle.traps],
     isBase: true,
   ),
 ];
@@ -46,6 +86,7 @@ const _bench = '00000000-0000-4000-8000-000000000101';
 const _deadlift = '00000000-0000-4000-8000-000000000102';
 const _press = '00000000-0000-4000-8000-000000000103';
 const _pullUp = '00000000-0000-4000-8000-000000000104';
+const _dumbbellBench = '00000000-0000-4000-8000-000000000105';
 
 /// Füllt das Fixture-Konto mit vier Wochen Verlauf: Gewicht, Mahlzeiten von
 /// heute, Ziele, ein gespeichertes Gericht, ein zweiter Plan und beendete
@@ -300,11 +341,39 @@ Future<void> seedRichScreenshotData({
       previousValueSource: PreviousValueSource.exercise,
       entries: const [
         PlanEntry(entryId: 'plan-b-1', exerciseId: _deadlift),
+        PlanEntry(entryId: 'plan-b-4', exerciseId: _dumbbellBench),
         PlanEntry(entryId: 'plan-b-2', exerciseId: _press),
         PlanEntry(entryId: 'plan-b-3', exerciseId: _pullUp),
       ],
     ),
   );
+
+  // Ganzkörper B vor vier Tagen, damit beim Ersetzen von Bankdrücken eine
+  // eigene Alternative (Kurzhantel) erscheint.
+  clock = today
+      .subtract(const Duration(days: 4))
+      .add(const Duration(hours: 18));
+  final planB = await history.startFromPlan(
+    '00000000-0000-4000-8000-000000000007',
+  );
+  await history.saveWorkout(
+    planB.copyWith(
+      exercises: [
+        for (final block in planB.exercises)
+          block.copyWith(
+            sets: [
+              for (final set in block.sets)
+                set.copyWith(
+                  weightKg: () => _weightFor(block.sourceExerciseId),
+                  repetitions: () => 8,
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+  clock = clock.add(const Duration(minutes: 48));
+  await history.finishWorkout(planB.workoutId);
 
   for (final (daysAgo, base) in const [(9, 0.0), (6, 2.5), (2, 5.0)]) {
     clock = today

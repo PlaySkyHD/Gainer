@@ -496,21 +496,22 @@ class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
 
   @override
   Future<BaseCatalog> loadBaseCatalog() async => BaseCatalog(
-    exercises: [
-      if (rich) ...richScreenshotExercises,
-      const CatalogExercise(
-        id: '00000000-0000-4000-8000-000000000004',
-        name: 'Kniebeuge',
-        exerciseType: ExerciseKind.strength,
-        isBase: true,
-      ),
-      const CatalogExercise(
-        id: '00000000-0000-4000-8000-000000000005',
-        name: 'Rudern',
-        exerciseType: ExerciseKind.strength,
-        isBase: true,
-      ),
-    ],
+    exercises: rich
+        ? richScreenshotExercises
+        : const [
+            CatalogExercise(
+              id: '00000000-0000-4000-8000-000000000004',
+              name: 'Kniebeuge',
+              exerciseType: ExerciseKind.strength,
+              isBase: true,
+            ),
+            CatalogExercise(
+              id: '00000000-0000-4000-8000-000000000005',
+              name: 'Rudern',
+              exerciseType: ExerciseKind.strength,
+              isBase: true,
+            ),
+          ],
   );
 }
 

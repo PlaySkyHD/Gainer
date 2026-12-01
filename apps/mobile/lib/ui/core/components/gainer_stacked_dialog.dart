@@ -52,69 +52,83 @@ class GainerStackedDialog<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    // Bei großer Schrift scrollt der Dialog, statt abgeschnitten zu werden.
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(child: _dialogBox(context, colors)),
-        ),
-      ),
-    );
-  }
-
-  Widget _dialogBox(BuildContext context, GainerColors colors) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.m,
-          GainerSpacing.l,
-          GainerSpacing.m,
-          GainerSpacing.m,
-        ),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
+    // Der Dialog liegt eine Ebene über der Seite und bleibt in den sicheren
+    // Rändern. Bei großer Schrift scrollt nur der Text; die Aktionen bleiben
+    // stehen und erreichbar.
+    return GainerDesign.elevated(
+      context: context,
+      child: Builder(
+        builder: (context) {
+          final colors = GainerDesign.colorsOf(context);
+          return SafeArea(
+            minimum: const EdgeInsets.all(GainerSpacing.m),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(
+                    GainerSpacing.m,
+                    GainerSpacing.l,
+                    GainerSpacing.m,
+                    GainerSpacing.m,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    borderRadius: BorderRadius.circular(GainerRadii.sheet - 8),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                style: GainerTypography.cardTitle.copyWith(
+                                  color: colors.primaryText,
+                                ),
+                              ),
+                              const SizedBox(height: GainerSpacing.xs),
+                              Text(
+                                message,
+                                textAlign: TextAlign.center,
+                                style: GainerTypography.body.copyWith(
+                                  color: colors.secondaryText,
+                                ),
+                              ),
+                              if (content case final content?) ...[
+                                const SizedBox(height: GainerSpacing.m),
+                                content,
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: GainerSpacing.l),
+                      for (final (index, action) in actions.indexed) ...[
+                        if (index > 0) const SizedBox(height: GainerSpacing.xs),
+                        GainerPillButton(
+                          label: action.label,
+                          expand: true,
+                          variant: action.destructive
+                              ? GainerPillVariant.destructive
+                              : GainerPillVariant.tonal,
+                          onPressed: () =>
+                              Navigator.of(context).pop<T>(action.value),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: GainerSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GainerTypography.body.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
-            if (content case final content?) ...[
-              const SizedBox(height: GainerSpacing.m),
-              content,
-            ],
-            const SizedBox(height: GainerSpacing.l),
-            for (final (index, action) in actions.indexed) ...[
-              if (index > 0) const SizedBox(height: GainerSpacing.xs),
-              GainerPillButton(
-                label: action.label,
-                expand: true,
-                variant: action.destructive
-                    ? GainerPillVariant.destructive
-                    : GainerPillVariant.tonal,
-                onPressed: () => Navigator.of(context).pop<T>(action.value),
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
