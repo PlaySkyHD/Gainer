@@ -84,9 +84,7 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.tab('Check-in');
     await d.scrollToKey('body-open-goal');
     await d.tapKey('body-open-goal');
-    // Das erste Antippen übernimmt „In 12 Wochen“, das zweite klappt den
-    // Kalender auf.
-    await d.tapKey('body-target-date');
+    // Ein Tipp klappt den Kalender mit Schnellwahl auf.
     await d.tapKey('body-target-date');
   }),
   ScreenshotScenario('energy-calculator', 'Kalorienziel berechnen, oben', (
