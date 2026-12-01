@@ -9,6 +9,8 @@ class CheckInHealthSnapshot {
     this.weightKg,
     this.weightChecked = false,
     this.hasForeignWeight = false,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
     this.steps,
     this.sleep,
     this.sleepChecked = false,
@@ -25,6 +27,10 @@ class CheckInHealthSnapshot {
   /// Für den Tag liegt eine Probe einer anderen Quelle als Gainer vor.
   final bool hasForeignWeight;
 
+  /// Jüngster plausibler Wert des Tages: Körperfett 2–70 %, fettfreie Masse > 0.
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+
   final int? steps;
   final HealthSleepWindow? sleep;
   final bool sleepChecked;
@@ -32,7 +38,7 @@ class CheckInHealthSnapshot {
   bool get hasForeignSleep => sleep != null && !sleep!.fromGainer;
 }
 
-/// Liest Gewicht, Schritte und Schlaf für den Check-in und schreibt Gewicht und
+/// Liest Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf für den Check-in und schreibt Gewicht und
 /// Schlaf nach Apple Health zurück. Fehler blockieren nie das Speichern.
 class CheckInHealthCoordinator {
   CheckInHealthCoordinator({
@@ -106,12 +112,16 @@ class CheckInHealthCoordinator {
     final night = nightWindow(localDate);
 
     final weight = day == null ? null : await _readWeight(day);
+    final bodyFat = day == null ? null : await _readBodyFat(day);
+    final lean = day == null ? null : await _readLeanBodyMass(day);
     final steps = day == null ? null : await _readDaySteps(day);
     final sleep = night == null ? null : await _readNightSleep(night);
     return CheckInHealthSnapshot(
       weightKg: weight?.kilograms,
       weightChecked: weight != null,
       hasForeignWeight: weight?.foreign ?? false,
+      bodyFatPercent: bodyFat,
+      leanBodyMassKg: lean,
       steps: steps,
       sleep: sleep?.window,
       sleepChecked: sleep != null,
@@ -142,6 +152,55 @@ class CheckInHealthCoordinator {
       _onError(error);
       return null;
     }
+  }
+
+  Future<double?> _readBodyFat(({DateTime from, DateTime to}) day) async {
+    try {
+      return _latest(
+        await platform.readBodyFatPercentSamples(
+          fromUtc: day.from,
+          toUtc: day.to,
+        ),
+        day,
+        (value) => value >= 2 && value <= 70,
+      );
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  Future<double?> _readLeanBodyMass(({DateTime from, DateTime to}) day) async {
+    try {
+      return _latest(
+        await platform.readLeanBodyMassSamples(
+          fromUtc: day.from,
+          toUtc: day.to,
+        ),
+        day,
+        (value) => value > 0,
+      );
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  /// Jüngster gültiger Wert innerhalb des Tagesfensters; sonst null.
+  double? _latest(
+    List<BodyCompositionSample> samples,
+    ({DateTime from, DateTime to}) day,
+    bool Function(double value) isPlausible,
+  ) {
+    final valid = [
+      for (final sample in samples)
+        if (sample.value.isFinite &&
+            isPlausible(sample.value) &&
+            !sample.measuredAtUtc.isBefore(day.from) &&
+            sample.measuredAtUtc.isBefore(day.to))
+          sample,
+    ]..sort((a, b) => a.measuredAtUtc.compareTo(b.measuredAtUtc));
+    return valid.isEmpty ? null : valid.last.value;
   }
 
   Future<int?> _readDaySteps(({DateTime from, DateTime to}) day) async {

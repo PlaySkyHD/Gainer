@@ -292,6 +292,8 @@ class BodyRepository {
           sleepMinutes: prior.sleepMinutes,
           restingHeartRateBpm: prior.restingHeartRateBpm,
           restingHrvMs: prior.restingHrvMs,
+          bodyFatPercent: prior.bodyFatPercent,
+          leanBodyMassKg: prior.leanBodyMassKg,
           createdAtUtc: prior.createdAtUtc,
           updatedAtUtc: clock().toUtc().toIso8601String(),
         ),
@@ -436,7 +438,9 @@ class BodyRepository {
   }
 
   /// Speichert den Check-in des Tages. Für Kalorien, Makros, Schritte, Schlaf
-  /// und Ruhewerte gilt: null = gespeicherten Wert behalten. Schritte sind
+  /// Ruhewerte, Körperfett und fettfreie Masse gilt: null = gespeicherten Wert
+  /// behalten; Körperfett und fettfreie Masse leert nur das ausdrückliche
+  /// `clearBodyFat` bzw. `clearLeanBodyMass`. Schritte sind
   /// Tagessummen und steigen nur, also gewinnt der größere Wert; so
   /// überschreibt ein älterer Health-Stand aus dem offenen Editor keinen
   /// neueren Wert von `HealthStepsSync`.
@@ -487,6 +491,12 @@ class BodyRepository {
           restingHeartRateBpm ??
           prior?.restingHeartRateBpm,
       restingHrvMs: waiting?.hrv ?? restingHrvMs ?? prior?.restingHrvMs,
+      bodyFatPercent: input.clearBodyFat
+          ? null
+          : input.bodyFatPercent ?? prior?.bodyFatPercent,
+      leanBodyMassKg: input.clearLeanBodyMass
+          ? null
+          : input.leanBodyMassKg ?? prior?.leanBodyMassKg,
       createdAtUtc: prior?.createdAtUtc ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
     );
@@ -594,6 +604,8 @@ class BodyRepository {
       sleepMinutes: previous?['sleepMinutes'] as int?,
       restingHeartRateBpm: (previous?['restingHeartRateBpm'] as num?)?.toInt(),
       restingHrvMs: (previous?['restingHrvMs'] as num?)?.toInt(),
+      bodyFatPercent: (previous?['bodyFatPercent'] as num?)?.toDouble(),
+      leanBodyMassKg: (previous?['leanBodyMassKg'] as num?)?.toDouble(),
       createdAtUtc:
           previous?['createdAtUtc'] as String? ?? now.toIso8601String(),
       updatedAtUtc: now.toIso8601String(),
@@ -696,6 +708,8 @@ DailyCheckIn _copyCheckIn(
   sleepMinutes: prior.sleepMinutes,
   restingHeartRateBpm: restingHeartRateBpm ?? prior.restingHeartRateBpm,
   restingHrvMs: restingHrvMs ?? prior.restingHrvMs,
+  bodyFatPercent: prior.bodyFatPercent,
+  leanBodyMassKg: prior.leanBodyMassKg,
   createdAtUtc: prior.createdAtUtc,
   updatedAtUtc: updatedAtUtc,
 );

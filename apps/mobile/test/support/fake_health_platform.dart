@@ -5,6 +5,11 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 class FakeHealthPlatform implements HealthPlatform {
   bool available = true;
   List<BodyMassSample> bodyMass = const [];
+  List<BodyCompositionSample> bodyFat = const [];
+  List<BodyCompositionSample> leanBodyMass = const [];
+
+  /// Wirft nur beim Lesen von Körperfett bzw. fettfreier Masse, wenn gesetzt.
+  Object? bodyCompositionReadError;
   int? steps;
 
   /// Schritte je Tag nach Beginn des Lesefensters; ersetzt [steps].
@@ -40,6 +45,24 @@ class FakeHealthPlatform implements HealthPlatform {
     bodyMassReads.add((from: fromUtc, to: toUtc));
     if (readError != null) throw readError!;
     return bodyMass;
+  }
+
+  @override
+  Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
+    return bodyFat;
+  }
+
+  @override
+  Future<List<BodyCompositionSample>> readLeanBodyMassSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
+    return leanBodyMass;
   }
 
   @override

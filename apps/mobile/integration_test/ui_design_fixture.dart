@@ -465,6 +465,18 @@ class _FixtureNativeFeatures
       PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
+  Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
+  Future<List<BodyCompositionSample>> readLeanBodyMassSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
   Future<List<BodyMassSample>> readBodyMassSamples({
     required DateTime fromUtc,
     required DateTime toUtc,

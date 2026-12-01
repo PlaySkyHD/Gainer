@@ -44,6 +44,17 @@ class PlatformBodyMassSample {
   final String? syncIdentifier;
 }
 
+/// Körperfett (Prozent) oder fettfreie Masse (kg) aus Apple Health.
+class PlatformBodyCompositionSample {
+  const PlatformBodyCompositionSample({
+    required this.measuredAtUtcEpochMilliseconds,
+    required this.value,
+  });
+
+  final int measuredAtUtcEpochMilliseconds;
+  final double value;
+}
+
 /// Schlafanalyse einer Nacht: früheste Einschlafzeit bis späteste Aufwachzeit.
 class PlatformSleepWindow {
   const PlatformSleepWindow({
@@ -431,7 +442,22 @@ abstract class MobilePlatformApi {
     int toUtcEpochMilliseconds,
   );
 
-  /// Fragt Lesen (Gewicht, Schritte, Schlaf) und Schreiben (Gewicht, Schlaf)
+  /// Körperfett-Proben im Zeitraum, Wert in Prozent (0–100).
+  @async
+  List<PlatformBodyCompositionSample> readBodyFatPercentSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
+
+  /// Proben der fettfreien Masse im Zeitraum, Wert in kg.
+  @async
+  List<PlatformBodyCompositionSample> readLeanBodyMassSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
+
+  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
+  /// Schreiben (Gewicht, Schlaf)
   /// für den Check-in in einem Systemdialog an.
   @async
   PlatformAuthorizationRequestResult requestCheckInAuthorization();
