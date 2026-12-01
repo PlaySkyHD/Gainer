@@ -51,6 +51,7 @@ public sealed partial class ConnectorFlowTests
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
+        "search_mobility_exercises",
         "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
     ];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
@@ -589,6 +590,42 @@ public sealed partial class ConnectorFlowTests
 
         Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["region"] = "neck" })).IsError);
         Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["muscle"] = "neck" })).IsError);
+
+        await AssertMobilitySearchAsync(mcp);
+    }
+
+    // The mobility catalog is global and static: both users see the same entries, and it stays out of search_exercises.
+    private async Task AssertMobilitySearchAsync(McpClient mcp)
+    {
+        using (JsonDocument english = await JsonAsync(mcp, "search_mobility_exercises", new() { ["query"] = "hamstrings stretch" }))
+        {
+            JsonElement stretch = english.RootElement.GetProperty("exercises").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Beinbeuger-Dehnung");
+            Assert.AreEqual("Hamstring Stretch", stretch.GetProperty("englishName").GetString());
+            Assert.AreEqual("Stretch", stretch.GetProperty("kind").GetString());
+            Assert.IsTrue(stretch.GetProperty("perSide").GetBoolean());
+            Assert.AreEqual(30, stretch.GetProperty("defaultDurationSeconds").GetInt32());
+            Assert.AreEqual(AllRegionKeys.Length, english.RootElement.GetProperty("regions").GetArrayLength());
+        }
+
+        using (JsonDocument rollers = await JsonAsync(mcp, "search_mobility_exercises", new()
+        {
+            ["kind"] = "foamroll",
+            ["region"] = "Back",
+        }))
+        {
+            JsonElement[] items = [.. rollers.RootElement.GetProperty("exercises").EnumerateArray()];
+            Assert.IsNotEmpty(items);
+            Assert.IsTrue(items.All(item => item.GetProperty("kind").GetString() == "FoamRoll"));
+        }
+
+        using (JsonDocument none = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "Beinbeuger-Dehnung" }))
+        {
+            Assert.AreEqual(0, none.RootElement.GetProperty("exercises").GetArrayLength());
+        }
+
+        Assert.IsTrue((await CallAsync(mcp, "search_mobility_exercises", new() { ["kind"] = "cardio" })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "search_mobility_exercises", new() { ["region"] = "neck" })).IsError);
     }
 
     private async Task<(Guid Id, string Name)> BaseStrengthExerciseAsync(Guid userId)

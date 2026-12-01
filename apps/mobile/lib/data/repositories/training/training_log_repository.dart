@@ -11,6 +11,7 @@ import '../../models/local/local_mutation.dart';
 import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 import 'api_exercise_catalog_provider.dart';
+import 'mobility_catalog_provider.dart';
 import 'muscle_suggestion_service.dart';
 import 'training_preferences.dart';
 import 'training_schedule_repository.dart';
@@ -42,6 +43,7 @@ class TrainingLogRepository {
     DateTime Function()? clock,
     this.muscleSuggestions,
     this.personalData,
+    this.mobilityCatalog,
   }) : _ids = ids ?? newUuidV4,
        _clock = clock ?? DateTime.now;
 
@@ -53,6 +55,10 @@ class TrainingLogRepository {
 
   /// „Persönliche Daten“ mit der Gewichtseinheit; ohne Wert gilt die alte.
   final PersonalData? personalData;
+
+  /// Katalog für Dehnen, Mobilität und Faszienrolle; ohne Wert zeigt die
+  /// Übungsverwaltung ihn nicht.
+  final MobilityCatalogProvider? mobilityCatalog;
 
   /// Trainingseinstellungen des Kontos; ein gemeinsamer Stand für alle Beobachter.
   late final TrainingPreferences preferences = TrainingPreferences(

@@ -14,6 +14,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Workout-Erfassung mit Vorwerten, Aufwärmsätzen, Notizen und Zusammenfassung; Workouts lassen sich wiederholen oder als Plan speichern
 - Pausen-Timer mit Tönen, Benachrichtigungen und Live Activity auf dem Sperrbildschirm
 - Deutscher Übungskatalog (1.176 Kraft- und Körpergewichtsübungen, teils aus dem MIT-lizenzierten [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset)) mit Körperregionen, eigenen Übungen und Zusammenführen von Duplikaten
+- Eigener, nur lesbarer Katalog für Dehnen, Mobilität und Faszienrolle (78 Einträge, Suche auch unter dem englischen Namen, Filter nach Art und Region)
 - Muskelkarte mit Haupt- und Hilfsmuskeln; KI-Vorschlag der Muskeln für eigene Übungen
 - Statistiken je Übung, zum Beispiel geschätztes 1RM und Verlauf
 

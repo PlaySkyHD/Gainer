@@ -21,7 +21,7 @@ Die API SHALL unter `/api/v1/mcp` einen MCP-Server über Streamable HTTP anbiete
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -156,6 +156,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **THEN** enthält jede Version Herkunft (`Manual` oder `Calculated`), Rechner-Version, Begründung, Körperziel-ID und die Herleitung als JSON-Objekt
 - **AND** Ziel und Herleitung von Nutzer B fehlen
 - **AND** `set_nutrition_targets` speichert weiterhin nur manuelle Ziele
+
+#### Scenario: Dehn- und Mobilitätsübungen suchen
+- **GIVEN** der Mobilitätskatalog mit „Beinbeuger-Dehnung“ (englisch „Hamstring Stretch“, Art Dehnen, Region Beine) und „Rückendehnung (Faszienrolle)“ (Art Faszienrolle)
+- **WHEN** die verbundene App `search_mobility_exercises` mit „hamstring“, mit `kind` Stretch, mit `region` legs oder ohne Argumente aufruft
+- **THEN** enthält die Antwort jeweils die passenden Einträge mit ID, deutschem und englischem Namen, Art, Regionen, Equipment, „je Seite“, Standarddauer und Anleitung
+- **AND** `search_exercises` liefert diese Einträge nicht, und eine unbekannte Art oder Region ergibt einen Tool-Fehler
 
 ### Requirement: OAuth-Discovery
 

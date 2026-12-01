@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import 'exercise_catalog_format.dart';
 import 'exercise_editor_screen.dart';
 import 'exercise_library_view_model.dart';
+import 'mobility_catalog_view.dart';
 
 /// Übungsverwaltung: Basis- und eigene Übungen nach Körperregion gruppiert,
 /// mit Suche über alle, Regionsfilter, Archiv- und Muskel-Schalter. Tippen
@@ -30,12 +31,16 @@ class ExerciseLibraryScreen extends StatefulWidget {
 /// Platzhalter für „Alle Regionen“ im Auswahl-Sheet, da null dort „abbrechen“ bedeutet.
 const _allRegions = '';
 
+/// Die zwei Bereiche der Bibliothek.
+enum _LibrarySection { strength, mobility }
+
 class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   late final ExerciseLibraryViewModel _viewModel = ExerciseLibraryViewModel(
     repository: widget.repository,
     onlyWithoutMuscles: widget.onlyWithoutMuscles,
   );
   final _searchController = TextEditingController();
+  _LibrarySection _section = _LibrarySection.strength;
 
   @override
   void initState() {
@@ -98,52 +103,74 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
       listenable: _viewModel,
       builder: (context, _) {
         final exercises = _viewModel.visibleExercises;
+        final mobility = widget.repository.mobilityCatalog;
+        final showMobility =
+            mobility != null && _section == _LibrarySection.mobility;
         return GainerScaffold(
           title: 'Übungen',
           trailing: [
-            GainerToolbarButton(
-              icon: CupertinoIcons.add,
-              semanticLabel: 'Übung anlegen',
-              onPressed: () => _openEditor(null),
-            ),
+            if (!showMobility)
+              GainerToolbarButton(
+                icon: CupertinoIcons.add,
+                semanticLabel: 'Übung anlegen',
+                onPressed: () => _openEditor(null),
+              ),
           ],
           children: [
-            GainerSearchField(
-              controller: _searchController,
-              placeholder: 'Übung suchen',
-              onChanged: _viewModel.setQuery,
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            GainerGroupedSection(
-              children: [
-                GainerListRow(
-                  key: const ValueKey('exercise-library-region'),
-                  title: 'Region',
-                  value: _viewModel.region?.label ?? 'Alle',
-                  showChevron: true,
-                  onTap: _pickRegion,
-                ),
-                GainerListRow(
-                  title: 'Archivierte anzeigen',
-                  trailing: CupertinoSwitch(
-                    key: const ValueKey('exercise-library-archived'),
-                    value: _viewModel.showArchived,
-                    onChanged: _viewModel.setShowArchived,
+            if (mobility != null) ...[
+              GainerSegmentedControl<_LibrarySection>(
+                options: const {
+                  _LibrarySection.strength: 'Kraft',
+                  _LibrarySection.mobility: 'Dehnen & Mobilität',
+                },
+                value: _section,
+                onChanged: (value) => setState(() => _section = value),
+              ),
+              const SizedBox(height: GainerSpacing.m),
+            ],
+            if (showMobility)
+              MobilityCatalogView(
+                key: const ValueKey('mobility-catalog'),
+                provider: mobility,
+              )
+            else ...[
+              GainerSearchField(
+                controller: _searchController,
+                placeholder: 'Übung suchen',
+                onChanged: _viewModel.setQuery,
+              ),
+              const SizedBox(height: GainerSpacing.m),
+              GainerGroupedSection(
+                children: [
+                  GainerListRow(
+                    key: const ValueKey('exercise-library-region'),
+                    title: 'Region',
+                    value: _viewModel.region?.label ?? 'Alle',
+                    showChevron: true,
+                    onTap: _pickRegion,
                   ),
-                ),
-                GainerListRow(
-                  title: 'Nur ohne Muskeln',
-                  trailing: CupertinoSwitch(
-                    key: const ValueKey('exercise-library-without-muscles'),
-                    value: _viewModel.onlyWithoutMuscles,
-                    onChanged: _viewModel.setOnlyWithoutMuscles,
+                  GainerListRow(
+                    title: 'Archivierte anzeigen',
+                    trailing: CupertinoSwitch(
+                      key: const ValueKey('exercise-library-archived'),
+                      value: _viewModel.showArchived,
+                      onChanged: _viewModel.setShowArchived,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            ..._content(colors, exercises),
-            const SizedBox(height: GainerSpacing.l),
+                  GainerListRow(
+                    title: 'Nur ohne Muskeln',
+                    trailing: CupertinoSwitch(
+                      key: const ValueKey('exercise-library-without-muscles'),
+                      value: _viewModel.onlyWithoutMuscles,
+                      onChanged: _viewModel.setOnlyWithoutMuscles,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: GainerSpacing.m),
+              ..._content(colors, exercises),
+              const SizedBox(height: GainerSpacing.l),
+            ],
           ],
         );
       },
