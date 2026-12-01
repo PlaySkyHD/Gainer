@@ -174,90 +174,91 @@ class _CardioStatisticsAreaState extends State<CardioStatisticsArea> {
     listenable: _model,
     builder: (context, _) {
       final progress = _model.progress;
-      if (progress == null) {
-        final error = _model.errorMessage;
-        if (error == null) return const SizedBox.shrink();
-        return Column(
+      if (progress != null) return _progressArea(progress);
+      final error = _model.errorMessage;
+      return error == null ? const SizedBox.shrink() : _errorArea(error);
+    },
+  );
+
+  Widget _errorArea(String error) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const GainerSectionHeader(title: 'Cardio'),
+      const SizedBox(height: GainerSpacing.xs),
+      GainerCard(
+        key: const ValueKey('cardio-stats-error'),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const GainerSectionHeader(title: 'Cardio'),
-            const SizedBox(height: GainerSpacing.xs),
-            GainerCard(
-              key: const ValueKey('cardio-stats-error'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Der erste Fehler kommt beim Öffnen, ohne eigene Aktion;
-                  // erst ein gescheiterter neuer Versuch gibt Haptik.
-                  GainerErrorText(
-                    error,
-                    haptic: _model.failureCount > 1,
-                    occurrence: _model.failureCount,
-                  ),
-                  const SizedBox(height: GainerSpacing.s),
-                  GainerPillButton(
-                    key: const ValueKey('cardio-stats-retry'),
-                    label: 'Erneut versuchen',
-                    variant: GainerPillVariant.tonal,
-                    expand: true,
-                    isLoading: _model.isLoading,
-                    onPressed: _model.isLoading ? null : _model.load,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.l),
-          ],
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const GainerSectionHeader(title: 'Cardio'),
-          const SizedBox(height: GainerSpacing.xs),
-          // Filter oben, auch wenn die gewählte Sportart in den letzten
-          // Wochen keine Einheit hat, damit der Wechsel möglich bleibt.
-          if (_model.activityTypes.length > 1) ...[
-            GainerGroupedSection(
-              children: [
-                GainerListRow(
-                  key: const ValueKey('cardio-stats-activity'),
-                  title: 'Sportart',
-                  subtitle: _model.activityType.label,
-                  showChevron: true,
-                  onTap: _pickActivityType,
-                ),
-              ],
+            // Der erste Fehler kommt beim Öffnen, ohne eigene Aktion;
+            // erst ein gescheiterter neuer Versuch gibt Haptik.
+            GainerErrorText(
+              error,
+              haptic: _model.failureCount > 1,
+              occurrence: _model.failureCount,
             ),
             const SizedBox(height: GainerSpacing.s),
+            GainerPillButton(
+              key: const ValueKey('cardio-stats-retry'),
+              label: 'Erneut versuchen',
+              variant: GainerPillVariant.tonal,
+              expand: true,
+              isLoading: _model.isLoading,
+              onPressed: _model.isLoading ? null : _model.load,
+            ),
           ],
-          if (!progress.hasSessions)
-            const _CardioEmptyHint()
-          else ...[
-            _WeeksCard(model: _model, progress: progress),
-            // Die Leistungskurve gibt es nur bei Geräten mit Leistung.
-            if (_model.activityType.hasPower) ...[
-              const SizedBox(height: GainerSpacing.s),
-              _FitnessCard(progress: progress),
-            ],
-            if (progress.recoveryAverageBpm case final drop?) ...[
-              const SizedBox(height: GainerSpacing.s),
-              GainerGroupedSection(
-                children: [
-                  GainerListRow(
-                    key: const ValueKey('cardio-stats-recovery'),
-                    title:
-                        'Ø Erholung ${formatBpmChange(drop)} '
-                        '(letzte ${progress.recoverySampleCount})',
-                  ),
-                ],
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.l),
+    ],
+  );
+
+  Widget _progressArea(CardioProgress progress) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const GainerSectionHeader(title: 'Cardio'),
+      const SizedBox(height: GainerSpacing.xs),
+      // Filter oben, auch wenn die gewählte Sportart in den letzten
+      // Wochen keine Einheit hat, damit der Wechsel möglich bleibt.
+      if (_model.activityTypes.length > 1) ...[
+        GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('cardio-stats-activity'),
+              title: 'Sportart',
+              subtitle: _model.activityType.label,
+              showChevron: true,
+              onTap: _pickActivityType,
+            ),
+          ],
+        ),
+        const SizedBox(height: GainerSpacing.s),
+      ],
+      if (!progress.hasSessions)
+        const _CardioEmptyHint()
+      else ...[
+        _WeeksCard(model: _model, progress: progress),
+        // Die Leistungskurve gibt es nur bei Geräten mit Leistung.
+        if (_model.activityType.hasPower) ...[
+          const SizedBox(height: GainerSpacing.s),
+          _FitnessCard(progress: progress),
+        ],
+        if (progress.recoveryAverageBpm case final drop?) ...[
+          const SizedBox(height: GainerSpacing.s),
+          GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('cardio-stats-recovery'),
+                title:
+                    'Ø Erholung ${formatBpmChange(drop)} '
+                    '(letzte ${progress.recoverySampleCount})',
               ),
             ],
-          ],
-          const SizedBox(height: GainerSpacing.l),
+          ),
         ],
-      );
-    },
+      ],
+      const SizedBox(height: GainerSpacing.l),
+    ],
   );
 }
 

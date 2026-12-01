@@ -25,6 +25,7 @@ public sealed class SyncClientApiTests
     private const string Email = "sync-client@example.test";
     private const string Password = "Sync-client-password-42!";
     private static readonly string[] HeightOnly = ["heightCm"];
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
     private string? keyRingPath;
 
     [TestCleanup]
@@ -233,7 +234,7 @@ public sealed class SyncClientApiTests
             "saveCardioSession",
             [new ResourceVersionRequest("CardioSession", sessionId, 0)],
             null,
-            JsonSerializer.SerializeToElement(new { baseVersion = 0, session }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            JsonSerializer.SerializeToElement(new { baseVersion = 0, session }, WebJson));
 
         // A protocol-8 app cannot write a cardio session.
         using (HttpResponseMessage oldPush = await client.PutAsJsonAsync(
