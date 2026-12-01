@@ -2,7 +2,7 @@
 
 ### Requirement: Täglichen Check-in erfassen
 
-Das System SHALL je Check-in einen lokalen Kalendertag, ein positives endliches Körpergewicht und Erstellungszeitpunkt speichern. Es SHALL optional eine nicht negative ganze Schrittzahl, eine Schlafdauer zwischen 0 und 24 Stunden sowie Ruhepuls, HRV, Körperfett in Prozent (2 bis 70) und fettfreie Masse in kg (größer 0 und kleiner als das Gewicht desselben Check-ins) akzeptieren. Beide Körperzusammensetzungs-Felder SHALL mit zwei Nachkommastellen gespeichert werden; die fettfreie Masse SHALL wie das Gewicht in kg gespeichert und in der Kontoeinheit angezeigt werden. Kalorien und Makros früherer Check-ins SHALL der Server weiter annehmen; die App erfasst sie dort nicht mehr.
+Das System SHALL je Check-in einen lokalen Kalendertag, ein positives endliches Körpergewicht und Erstellungszeitpunkt speichern. Es SHALL optional Schritte, Schlafdauer (0 bis 24 Stunden), Ruhepuls, HRV, Körperfett (2 bis 70 %) und fettfreie Masse (größer 0, unter dem Gewicht, in kg) akzeptieren, die beiden letzten mit zwei Nachkommastellen. Kalorien und Makros früherer Check-ins SHALL der Server weiter annehmen; die App erfasst sie dort nicht mehr.
 
 #### Scenario: Check-in nur mit Pflichtwerten
 
@@ -48,7 +48,7 @@ Das System SHALL je Check-in einen lokalen Kalendertag, ein positives endliches 
 
 ### Requirement: Schlanker Check-in
 
-Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen. Körperfett und fettfreie Masse SHALL optionale Zeilen direkt unter dem Gewicht sein, die fettfreie Masse mit der Fußnote „Alles außer Fett: Muskeln, Knochen, Wasser, Organe. Nicht die Muskelmasse deiner Waage.“. Ist nur einer der beiden Werte gesetzt, SHALL „Heute“ den anderen berechnet und als „berechnet“ markiert zeigen (FFM = Gewicht × (1 − KF/100) bzw. KF = 100 × (1 − FFM/Gewicht)); berechnete Werte MUST NOT gespeichert werden. Der Verlauf SHALL hinter dem Gewicht „· 15,2 % KF“ zeigen, und die Kalender-Tagesansicht beide Werte, wenn gesetzt. Kalorien, Protein, Kohlenhydrate und Fett MUST NOT mehr eingegeben werden; vorhandene Werte alter Check-ins bleiben beim Speichern erhalten.
+Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen; Körperfett und fettfreie Masse als optionale Zeilen direkt unter dem Gewicht, die fettfreie Masse mit der Fußnote „Alles außer Fett: Muskeln, Knochen, Wasser, Organe. Nicht die Muskelmasse deiner Waage.“. Berechnete Werte MUST NOT gespeichert werden. Kalorien, Protein, Kohlenhydrate und Fett MUST NOT mehr eingegeben werden; vorhandene Werte alter Check-ins bleiben beim Speichern erhalten.
 
 #### Scenario: Neuer Check-in
 - **GIVEN** der Nutzer öffnet einen neuen Check-in
@@ -58,7 +58,12 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 #### Scenario: Abgeleitete fettfreie Masse
 - **GIVEN** ein Check-in mit 80 kg und 15 % Körperfett ohne fettfreie Masse
 - **WHEN** der Nutzer „Heute“ ansieht
-- **THEN** zeigt die App „Fettfreie Masse 68 kg (berechnet)“ und speichert den Wert nicht
+- **THEN** zeigt die App „Fettfreie Masse 68 kg (berechnet)“ (FFM = Gewicht × (1 − KF/100), bzw. KF = 100 × (1 − FFM/Gewicht) für den umgekehrten Fall) und speichert den Wert nicht
+
+#### Scenario: Verlauf und Kalender zeigen Körperfett
+- **GIVEN** ein Check-in mit 80 kg und gemessenem Körperfett von 15,2 %
+- **WHEN** der Nutzer den Verlauf oder die Kalender-Tagesansicht öffnet
+- **THEN** zeigt der Verlauf „80 kg · 15,2 % KF“ und die Tagesansicht beide Körperzusammensetzungs-Werte, sofern gesetzt
 
 #### Scenario: Health-Vorbelegung von Körperfett und fettfreier Masse
 - **GIVEN** Apple Health liefert für heute 15 % Körperfett und 68 kg fettfreie Masse und der Nutzer bearbeitet beide Felder noch nicht
@@ -88,7 +93,7 @@ Für das Check-in-Formular MUST das Öffnen oder der Wechsel des Check-in-Datums
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern. Gewichtsimport und Workout-Export MUST jeweils eigene Anforderungen sein. Ablehnung, Entzug oder nicht verfügbare Health-Daten MUST die Kernreise unverändert nutzbar lassen. Fehlende Leseergebnisse DÜRFEN nicht als sichere Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen. Ausnahmen sind Schritte aus Apple Health, siehe Szenario, sowie die Vorbelegung von Körperfett und fettfreier Masse im Check-in-Formular, die nichts speichert, bevor der Nutzer den Check-in speichert.
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern. Gewichtsimport und Workout-Export MUST jeweils eigene Anforderungen sein. Ablehnung, Entzug oder nicht verfügbare Health-Daten MUST die Kernreise unverändert nutzbar lassen. Fehlende Leseergebnisse DÜRFEN nicht als sichere Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen. Ausnahmen sind Schritte aus Apple Health, siehe Szenario, und die Vorbelegung von Körperfett und fettfreier Masse im Check-in-Formular.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert

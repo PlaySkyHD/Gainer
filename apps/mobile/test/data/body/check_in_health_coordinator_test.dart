@@ -135,6 +135,58 @@ void main() {
       );
     });
 
+    test('liefert jüngstes Körperfett und fettfreie Masse des Tages', () async {
+      BodyCompositionSample sample(int hour, double value) =>
+          BodyCompositionSample(
+            measuredAtUtc: DateTime(2026, 10, 18, hour).toUtc(),
+            value: value,
+          );
+      final platform = FakeHealthPlatform()
+        ..bodyFat = [sample(7, 15.9), sample(12, 15.2)]
+        ..leanBodyMass = [sample(7, 68.5), sample(12, 69.1)];
+      final snapshot = await _coordinator(platform, now).load('2026-10-18');
+
+      expect(snapshot.bodyFatPercent, 15.2);
+      expect(snapshot.leanBodyMassKg, 69.1);
+    });
+
+    test('ungültige Proben werden ignoriert', () async {
+      BodyCompositionSample sample(double value, {int day = 18}) =>
+          BodyCompositionSample(
+            measuredAtUtc: DateTime(2026, 10, day, 9).toUtc(),
+            value: value,
+          );
+      final platform = FakeHealthPlatform()
+        ..bodyFat = [
+          sample(1.5),
+          sample(70.5),
+          sample(double.nan),
+          sample(20, day: 17),
+        ]
+        ..leanBodyMass = [sample(0), sample(double.infinity)];
+      final snapshot = await _coordinator(platform, now).load('2026-10-18');
+
+      expect(snapshot.bodyFatPercent, isNull);
+      expect(snapshot.leanBodyMassKg, isNull);
+    });
+
+    test('ein Lesefehler bei Körperfett blockiert das Gewicht nicht', () async {
+      final errors = <Object>[];
+      final platform = FakeHealthPlatform()
+        ..bodyMass = [_weight(DateTime(2026, 10, 18, 7), 81.0)]
+        ..bodyCompositionReadError = StateError('nicht erlaubt');
+      final snapshot = await _coordinator(
+        platform,
+        now,
+        errors: errors,
+      ).load('2026-10-18');
+
+      expect(snapshot.weightKg, 81.0);
+      expect(snapshot.bodyFatPercent, isNull);
+      expect(snapshot.leanBodyMassKg, isNull);
+      expect(errors, hasLength(2));
+    });
+
     test('eigene Gainer-Proben zählen nicht als fremd', () async {
       final platform = FakeHealthPlatform()
         ..bodyMass = [

@@ -438,6 +438,106 @@ void main() {
     });
   });
 
+  group('Körperfett und fettfreie Masse', () {
+    Future<void> save({
+      double weight = 80,
+      double? fat,
+      double? lean,
+      bool clearFat = false,
+      bool clearLean = false,
+    }) => repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: '2026-10-12',
+        weightKg: weight,
+        bodyFatPercent: fat,
+        leanBodyMassKg: lean,
+        clearBodyFat: clearFat,
+        clearLeanBodyMass: clearLean,
+      ),
+    );
+
+    Future<DailyCheckIn> stored() async =>
+        (await repository.read()).checkIns.single.value;
+
+    test('speichert beide Werte, nur einen oder keinen', () async {
+      await save(fat: 15.2, lean: 67.8);
+      expect((await stored()).bodyFatPercent, 15.2);
+      expect((await stored()).leanBodyMassKg, 67.8);
+      await save(fat: 14);
+      expect((await stored()).bodyFatPercent, 14);
+      expect((await stored()).leanBodyMassKg, 67.8);
+    });
+
+    test(
+      'nicht übergeben erhält, ausdrückliches Leeren speichert null',
+      () async {
+        await save(fat: 15, lean: 68);
+        await save();
+        expect((await stored()).bodyFatPercent, 15);
+        expect((await stored()).leanBodyMassKg, 68);
+        await save(clearFat: true);
+        expect((await stored()).bodyFatPercent, isNull);
+        expect((await stored()).leanBodyMassKg, 68);
+        await save(clearLean: true);
+        expect((await stored()).leanBodyMassKg, isNull);
+        final outbox = await repository.store.readOutbox(
+          aggregateType: 'daily-check-in',
+        );
+        final last = outbox.last;
+        final values =
+            (SyncPayloadCodec.serverPayload(
+                      last,
+                      last.body as Map<String, dynamic>,
+                      1,
+                    )!
+                    as Map<String, Object?>)['values']
+                as Map<String, Object?>;
+        expect(values.containsKey('bodyFatPercent'), isFalse);
+        expect(values.containsKey('leanBodyMassKg'), isFalse);
+      },
+    );
+
+    test('beide Messwerte dürfen sich widersprechen', () async {
+      await save(fat: 15, lean: 60);
+      expect((await stored()).bodyFatPercent, 15);
+      expect((await stored()).leanBodyMassKg, 60);
+    });
+
+    test('Grenzen und Kreuzprüfung am Feld', () async {
+      for (final (fat, lean, field) in [
+        (1.9, null, 'bodyFatPercent'),
+        (70.1, null, 'bodyFatPercent'),
+        (null, 0.0, 'leanBodyMassKg'),
+        (null, 80.0, 'leanBodyMassKg'),
+        (null, double.nan, 'leanBodyMassKg'),
+      ]) {
+        await expectLater(
+          () => save(fat: fat, lean: lean),
+          throwsA(
+            isA<BodyTrackingValidationException>().having(
+              (error) => error.fields.keys,
+              'fields',
+              [field],
+            ),
+          ),
+        );
+      }
+      expect((await repository.read()).checkIns, isEmpty);
+    });
+
+    test('Gewichtsimport und Ruhewerte behalten beide Werte', () async {
+      await save(fat: 15, lean: 68);
+      await repository.recordRestingMeasurement(
+        localDate: '2026-10-12',
+        restingHeartRateBpm: 58,
+        restingHrvMs: 52,
+      );
+      await repository.updateSteps(localDate: '2026-10-12', steps: 500);
+      expect((await stored()).bodyFatPercent, 15);
+      expect((await stored()).leanBodyMassKg, 68);
+    });
+  });
+
   group('Ruhepuls und HRV', () {
     Future<String> checkIn(String date, {double weight = 71}) =>
         repository.saveCheckIn(

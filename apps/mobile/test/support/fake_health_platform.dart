@@ -10,6 +10,9 @@ class FakeHealthPlatform implements HealthPlatform {
 
   /// Wirft nur beim Lesen von Körperfett bzw. fettfreier Masse, wenn gesetzt.
   Object? bodyCompositionReadError;
+
+  /// Hält die Körperfett-Antwort zurück, bis das Future abgeschlossen ist.
+  Future<void>? bodyCompositionGate;
   int? steps;
 
   /// Schritte je Tag nach Beginn des Lesefensters; ersetzt [steps].
@@ -52,6 +55,7 @@ class FakeHealthPlatform implements HealthPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   }) async {
+    await bodyCompositionGate;
     if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
     return bodyFat;
   }
@@ -61,6 +65,7 @@ class FakeHealthPlatform implements HealthPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   }) async {
+    await bodyCompositionGate;
     if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
     return leanBodyMass;
   }

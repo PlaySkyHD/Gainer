@@ -131,8 +131,8 @@ class BodyViewModel extends ChangeNotifier {
     return loaded;
   }
 
-  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf und die
-  /// Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
+  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf, Körperfett,
+  /// fettfreie Masse und die Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
   /// übernimmt das Repository aus dem gespeicherten Check-in, nicht aus dem
   /// möglicherweise veralteten `snapshot`.
   /// Schreiben nach Health ist best effort und blockiert das Speichern nie.
@@ -142,6 +142,10 @@ class BodyViewModel extends ChangeNotifier {
     int? sleepMinutes,
     DateTime? bedtime,
     DateTime? wake,
+    double? bodyFatPercent,
+    double? leanBodyMassKg,
+    bool clearBodyFat = false,
+    bool clearLeanBodyMass = false,
   }) => _run(() async {
     final healthSnapshot = _checkInHealthDate == localDate
         ? checkInHealth
@@ -152,6 +156,10 @@ class BodyViewModel extends ChangeNotifier {
         weightKg: weightKg,
         steps: healthSnapshot?.steps,
         sleepMinutes: sleepMinutes,
+        bodyFatPercent: bodyFatPercent,
+        leanBodyMassKg: leanBodyMassKg,
+        clearBodyFat: clearBodyFat,
+        clearLeanBodyMass: clearLeanBodyMass,
       ),
     );
     if (_disposed) return;

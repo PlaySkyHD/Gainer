@@ -343,7 +343,7 @@ void main() {
       await tester.tap(find.text('Fertig'));
       await tester.pumpAndSettle();
       expect(dateRowValue, findsOneWidget);
-      expect(find.byType(CupertinoTextField), findsOneWidget);
+      expect(find.byType(CupertinoTextField), findsNWidgets(3));
       expect(
         tester
             .widget<CupertinoTextField>(
@@ -640,7 +640,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
     await tester.pumpAndSettle();
-    expect(sheetHeight(), lessThan(screenHeight * .8));
+    // Mit Körperfett und fettfreier Masse füllt der Check-in fast die Höhe;
+    // das Sheet bleibt scrollbar und bedeckt nicht den ganzen Bildschirm.
+    expect(sheetHeight(), lessThan(screenHeight));
   });
 
   testWidgets('„Zieldatum entfernen“ ist sichtbar und entfernt es', (
@@ -693,6 +695,11 @@ void main() {
   testWidgets(
     'dismissing while a check-in save is pending cannot pop the tab',
     (tester) async {
+      // Phone-Höhe: Das Sheet lässt oben Platz für den Hintergrund-Tap.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final database = LocalDatabase(NativeDatabase.memory());
       addTearDown(database.close);
       final completion = Completer<String>();

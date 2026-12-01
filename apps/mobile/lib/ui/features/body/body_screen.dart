@@ -16,13 +16,20 @@ import '../nutrition/energy_calculator_labels.dart';
 import '../nutrition/energy_calculator_sheet.dart';
 import '../nutrition/energy_calculator_view_model.dart';
 import 'body_view_model.dart';
+import 'check_in_body_composition.dart';
 import 'check_in_format.dart';
 import 'resting_history_card.dart';
 
 const _checkInTitle = 'Check-in';
 
 const _goalFieldKeys = {'startWeightKg', 'targetWeightKg'};
-const _checkInFieldKeys = {'weightKg', 'steps', 'sleepMinutes'};
+const _checkInFieldKeys = {
+  'weightKg',
+  'steps',
+  'sleepMinutes',
+  'bodyFatPercent',
+  'leanBodyMassKg',
+};
 
 /// Vorschlag für den Zeit-Picker, solange nichts gesetzt ist.
 const _defaultBedMinutes = 23 * 60;
@@ -52,6 +59,7 @@ class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _startWeight = TextEditingController();
   late final TextEditingController _targetWeight = TextEditingController();
   late final TextEditingController _checkInWeight = TextEditingController();
+  final _composition = CheckInBodyComposition();
   BodyGoalKind _kind = BodyGoalKind.maintain;
 
   /// Eingabeeinheit im Editor; startet bei jedem Öffnen in der Kontoeinheit.
@@ -109,6 +117,7 @@ class _BodyScreenState extends State<BodyScreen> {
     for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
       controller.dispose();
     }
+    _composition.dispose();
     super.dispose();
   }
 
@@ -283,6 +292,11 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     return [
       GainerListRow(title: 'Gewicht', value: _formatWeight(entry.weightKg)),
+      for (final line in bodyCompositionLines(
+        entry,
+        widget.viewModel.weightUnit.value,
+      ))
+        GainerListRow(title: line.label, value: line.value),
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
           title: 'Kalorien',
@@ -336,7 +350,7 @@ class _BodyScreenState extends State<BodyScreen> {
           GainerListRow(
             key: ValueKey('body-history-${item.value.localDate}'),
             title: _prettyDate(item.value.localDate),
-            value: _formatWeight(item.value.weightKg),
+            value: _historyValue(item.value),
             showChevron: true,
             // Öffnet den Check-in dieses Tages zum Ansehen und Ändern.
             onTap: model.isSaving
@@ -348,6 +362,13 @@ class _BodyScreenState extends State<BodyScreen> {
           ),
       ],
     );
+  }
+
+  /// Gewicht, bei gemessenem Körperfett dahinter „· 15,2 % KF“.
+  String _historyValue(DailyCheckIn entry) {
+    final fat = entry.bodyFatPercent;
+    final weight = _formatWeight(entry.weightKg);
+    return fat == null ? weight : '$weight · ${formatBodyFatPercent(fat)} KF';
   }
 
   Future<void> _openGoal(BodyViewModel model) async {
@@ -377,6 +398,9 @@ class _BodyScreenState extends State<BodyScreen> {
       final kilograms = weightToKilograms(value, _unit);
       controller.text = _editableWeight(weightForDisplay(kilograms, next));
     }
+    _composition.changeUnit(
+      (value) => weightForDisplay(weightToKilograms(value, _unit), next),
+    );
     _unit = next;
   }
 
@@ -412,6 +436,12 @@ class _BodyScreenState extends State<BodyScreen> {
       _checkInWeight.text = text;
       _healthWeightText = text;
     }
+    final weight = _parseEditableDouble(_checkInWeight);
+    _composition.applyHealth(
+      loaded,
+      fromKg: (kg) => weightForDisplay(kg, _unit),
+      weightKg: weight == null ? null : weightToKilograms(weight, _unit),
+    );
     if (_bedMinutes == null && _wakeMinutes == null && loaded.sleep != null) {
       final bed = loaded.sleep!.bedtimeUtc.toLocal();
       final wake = loaded.sleep!.wakeUtc.toLocal();
@@ -429,6 +459,7 @@ class _BodyScreenState extends State<BodyScreen> {
         ? ''
         : _editableWeight(weightForDisplay(existing.weightKg, _unit));
     _healthWeightText = null;
+    _composition.reset(existing, (kg) => weightForDisplay(kg, _unit));
     _bedMinutes = null;
     _wakeMinutes = null;
     _existingSleepMinutes = existing?.sleepMinutes;
@@ -455,7 +486,10 @@ class _BodyScreenState extends State<BodyScreen> {
           child: Consumer<BodyViewModel>(
             builder: (sheetContext, liveModel, _) => StatefulBuilder(
               builder: (sheetContext, setSheetState) {
-                if (!goal) _sheetSetState = setSheetState;
+                // Nicht mehr merken, sobald das Sheet geschlossen ist: Die
+                // Ausblend-Animation baut es sonst noch einmal und hinterlässt
+                // einen toten State für die nächste Health-Antwort.
+                if (!goal && _editorOpen) _sheetSetState = setSheetState;
                 return _editorSheet(
                   sheetContext,
                   liveModel,
@@ -703,6 +737,8 @@ class _BodyScreenState extends State<BodyScreen> {
           ),
         ),
         const SizedBox(height: GainerSpacing.m),
+        _composition.section(unitLabel: unitLabel, errors: errors),
+        const SizedBox(height: GainerSpacing.m),
         ..._sleepSection(rebuild, errors['sleepMinutes']),
         const SizedBox(height: GainerSpacing.m),
         ..._stepsSection(model, errors['steps']),
@@ -854,6 +890,10 @@ class _BodyScreenState extends State<BodyScreen> {
 
   Future<void> _saveCheckIn(BodyViewModel model) async {
     final sleep = _sleepWindow();
+    final composition = _composition.input(
+      _checkInFor(model, _dateOnly(_checkInDate)),
+      (value) => weightToKilograms(value, _unit),
+    );
     await model.saveCheckIn(
       localDate: _dateOnly(_checkInDate),
       weightKg: weightToKilograms(
@@ -865,6 +905,10 @@ class _BodyScreenState extends State<BodyScreen> {
       sleepMinutes: sleep?.minutes,
       bedtime: sleep?.bedtime,
       wake: sleep?.wake,
+      bodyFatPercent: composition.bodyFat,
+      leanBodyMassKg: composition.leanMassKg,
+      clearBodyFat: composition.clearBodyFat,
+      clearLeanBodyMass: composition.clearLeanMass,
     );
   }
 

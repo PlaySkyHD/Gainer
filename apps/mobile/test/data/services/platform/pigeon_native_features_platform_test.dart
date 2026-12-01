@@ -88,6 +88,21 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     int toUtcEpochMilliseconds,
   ) async => bodyMassSamples;
 
+  List<PlatformBodyCompositionSample> bodyFatSamples = const [];
+  List<PlatformBodyCompositionSample> leanBodyMassSamples = const [];
+
+  @override
+  Future<List<PlatformBodyCompositionSample>> readBodyFatPercentSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async => bodyFatSamples;
+
+  @override
+  Future<List<PlatformBodyCompositionSample>> readLeanBodyMassSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async => leanBodyMassSamples;
+
   @override
   Future<PlatformAuthorizationRequestResult>
   requestCheckInAuthorization() async {
@@ -286,6 +301,38 @@ void main() {
       expect(receipt.syncVersion, 1);
     },
   );
+
+  test('Check-in-Port bildet Körperfett und fettfreie Masse ab', () async {
+    final api = _FakeMobilePlatformApi()
+      ..bodyFatSamples = [
+        PlatformBodyCompositionSample(
+          measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
+          value: 15.2,
+        ),
+      ]
+      ..leanBodyMassSamples = [
+        PlatformBodyCompositionSample(
+          measuredAtUtcEpochMilliseconds: 1_791_805_800_000,
+          value: 69.1,
+        ),
+      ];
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    final from = DateTime.utc(2026, 10, 12);
+    final to = DateTime.utc(2026, 10, 13);
+
+    final fat = await platform.readBodyFatPercentSamples(
+      fromUtc: from,
+      toUtc: to,
+    );
+    final lean = await platform.readLeanBodyMassSamples(
+      fromUtc: from,
+      toUtc: to,
+    );
+
+    expect(fat.single.value, 15.2);
+    expect(fat.single.measuredAtUtc.isUtc, isTrue);
+    expect(lean.single.value, 69.1);
+  });
 
   test('Check-in-Port bildet Schritte, Schlaf und Sync-ID ab', () async {
     final api = _FakeMobilePlatformApi()
