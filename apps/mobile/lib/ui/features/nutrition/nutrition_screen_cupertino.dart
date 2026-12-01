@@ -1017,7 +1017,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
       shaderCallback: (bounds) => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: const [Color(0x00000000), Color(0xFF000000)],
+        // Maske: nur die Deckkraft zählt.
+        colors: const [CupertinoColors.transparent, CupertinoColors.black],
         stops: [
           0,
           bounds.height <= 0 ? 1 : math.min(1, GainerSpacing.s / bounds.height),
