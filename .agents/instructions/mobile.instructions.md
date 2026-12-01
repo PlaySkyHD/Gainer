@@ -28,7 +28,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 
 ## MCP-Connector
 
-- Jede neue Ansicht, Karte, Grafik oder Kennzahl muss auch über den MCP-Server abfragbar sein. Liegen die Daten nur auf dem Gerät, gehören sie zuerst in den Sync; rechnet die App etwas Neues, zieht der Server die Berechnung mit derselben Fixture nach (siehe `backend.instructions.md`, Abschnitt „MCP-Connector“). Eine neue Eingabe der App braucht ein Schreib-Tool (siehe dort).
+- Jede neue Ansicht, Karte, Grafik oder Kennzahl muss auch über den MCP-Server abfragbar sein. Liegen die Daten nur auf dem Gerät, gehören sie zuerst in den Sync; rechnet die App etwas Neues, zieht der Server die Berechnung mit derselben Fixture nach (siehe `backend.instructions.md`, Abschnitt „MCP-Connector“). Eine neue Eingabe der App braucht ein Schreib-Tool (siehe dort); ausgenommen sind Cardio und laufende Trainings, die nur das Gerät erfasst.
 
 ## Prüfen
 
