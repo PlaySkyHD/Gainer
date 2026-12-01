@@ -9,6 +9,8 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class InsightsControllerTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -92,7 +94,7 @@ public sealed class InsightsControllerTests
             timeZone: "UTC", cancellationToken: TestContext.CancellationToken);
 
         var ok = Assert.IsInstanceOfType<OkObjectResult>(result.Result);
-        using JsonDocument json = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        using JsonDocument json = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value, WebJson));
         JsonElement composition = json.RootElement.GetProperty("bodyComposition");
         JsonElement bodyFat = composition.GetProperty("bodyFatPercent");
         Assert.AreEqual("2026-08-17", bodyFat.GetProperty("date").GetString());

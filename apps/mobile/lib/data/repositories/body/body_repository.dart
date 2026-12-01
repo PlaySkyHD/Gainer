@@ -313,16 +313,7 @@ class BodyRepository {
     double? bodyFatPercent,
     double? leanBodyMassKg,
   }) async {
-    if (bodyFatPercent != null &&
-        (!bodyFatPercent.isFinite ||
-            bodyFatPercent < 2 ||
-            bodyFatPercent > 70)) {
-      throw ArgumentError.value(bodyFatPercent, 'bodyFatPercent');
-    }
-    if (leanBodyMassKg != null &&
-        (!leanBodyMassKg.isFinite || leanBodyMassKg <= 0)) {
-      throw ArgumentError.value(leanBodyMassKg, 'leanBodyMassKg');
-    }
+    _requireBodyComposition(bodyFatPercent, leanBodyMassKg);
     if (bodyFatPercent == null && leanBodyMassKg == null) return false;
     return _serializedCheckIn(() async {
       final existing = _findCheckInForDay(
@@ -707,6 +698,20 @@ class BodyRepository {
       HealthCheckInCommitStatus.imported,
       checkInId: id,
     );
+  }
+}
+
+/// Körperfett 2–70 % und eine positive fettfreie Masse, wie im Formular; die
+/// Grenze „unter dem Gewicht“ prüft [BodyRepository.updateBodyComposition]
+/// am gespeicherten Check-in.
+void _requireBodyComposition(double? bodyFatPercent, double? leanBodyMassKg) {
+  if (bodyFatPercent != null &&
+      (!bodyFatPercent.isFinite || bodyFatPercent < 2 || bodyFatPercent > 70)) {
+    throw ArgumentError.value(bodyFatPercent, 'bodyFatPercent');
+  }
+  if (leanBodyMassKg != null &&
+      (!leanBodyMassKg.isFinite || leanBodyMassKg <= 0)) {
+    throw ArgumentError.value(leanBodyMassKg, 'leanBodyMassKg');
   }
 }
 

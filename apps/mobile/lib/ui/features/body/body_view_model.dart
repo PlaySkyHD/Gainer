@@ -207,14 +207,16 @@ class BodyViewModel extends ChangeNotifier {
       );
     }
     if (_disposed) return;
-    // Eine Waagenmessung des Tages kommt mit dem Check-in an, auch wenn das
-    // Formular sie nicht vorbelegt hatte (Messung erst danach).
-    if (await _bodyComposition?.syncDay(localDate) ?? false) {
-      final updated = await repository.read();
-      if (_disposed) return;
-      snapshot = updated;
-    }
+    await _syncBodyCompositionDay(localDate);
   }, saving: true);
+
+  /// Eine Waagenmessung des Tages kommt mit dem Check-in an, auch wenn das
+  /// Formular sie nicht vorbelegt hatte (Messung erst danach).
+  Future<void> _syncBodyCompositionDay(String localDate) async {
+    if (!(await _bodyComposition?.syncDay(localDate) ?? false)) return;
+    final updated = await repository.read();
+    if (!_disposed) snapshot = updated;
+  }
 
   Future<void> _run(
     Future<void> Function() action, {

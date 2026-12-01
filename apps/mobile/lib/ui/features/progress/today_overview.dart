@@ -251,17 +251,6 @@ class _WeightCard extends StatelessWidget {
         : ApiWeightPoint(date: _isoDate(today), weightKg: local);
     final trend = data.weight.trendKgPerWeek;
     final goal = data.activeGoal;
-    final todayIso = _isoDate(today);
-    final bodyFat = shownBodyCompositionValue(
-      data.bodyComposition?.bodyFatPercent,
-      todayBodyFatPercent,
-      todayIso,
-    );
-    final leanMass = shownBodyCompositionValue(
-      data.bodyComposition?.leanBodyMassKg,
-      todayLeanBodyMassKg,
-      todayIso,
-    );
     return _OverviewCard(
       title: 'Gewicht',
       onTap: onTap,
@@ -308,30 +297,13 @@ class _WeightCard extends StatelessWidget {
             const SizedBox(height: GainerSpacing.s),
             _WeightChart(points: data.weightSeries, unit: unit),
           ],
-          if (bodyFat != null) ...[
-            const SizedBox(height: GainerSpacing.xs),
-            _BodyCompositionLine(
-              key: const ValueKey('overview-body-fat'),
-              value: 'Körperfett ${formatBodyFatPercent(bodyFat.value)}',
-              change: switch (bodyFat.change) {
-                final change? => '${_signed(change)} %-Punkte',
-                null => null,
-              },
-            ),
-          ],
-          if (leanMass != null) ...[
-            const SizedBox(height: GainerSpacing.xxs),
-            _BodyCompositionLine(
-              key: const ValueKey('overview-lean-mass'),
-              value:
-                  'Fettfreie Masse ${formatBodyWeight(leanMass.value, unit)}',
-              change: switch (leanMass.change) {
-                final change? =>
-                  '${_signed(unit.fromKg(change))} ${unit.label}',
-                null => null,
-              },
-            ),
-          ],
+          _BodyCompositionLines(
+            data: data.bodyComposition,
+            todayIso: _isoDate(today),
+            todayBodyFatPercent: todayBodyFatPercent,
+            todayLeanBodyMassKg: todayLeanBodyMassKg,
+            unit: unit,
+          ),
           if (goal != null) ...[
             const SizedBox(height: GainerSpacing.xs),
             Text(
@@ -341,6 +313,65 @@ class _WeightCard extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ],
+    );
+  }
+}
+
+/// Körperfett und fettfreie Masse unter dem Gewichtsverlauf; ohne Werte
+/// leer.
+class _BodyCompositionLines extends StatelessWidget {
+  const _BodyCompositionLines({
+    required this.data,
+    required this.todayIso,
+    required this.todayBodyFatPercent,
+    required this.todayLeanBodyMassKg,
+    required this.unit,
+  });
+
+  final ApiBodyCompositionInsights? data;
+  final String todayIso;
+  final double? todayBodyFatPercent;
+  final double? todayLeanBodyMassKg;
+  final WeightUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final bodyFat = shownBodyCompositionValue(
+      data?.bodyFatPercent,
+      todayBodyFatPercent,
+      todayIso,
+    );
+    final leanMass = shownBodyCompositionValue(
+      data?.leanBodyMassKg,
+      todayLeanBodyMassKg,
+      todayIso,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (bodyFat != null) ...[
+          const SizedBox(height: GainerSpacing.xs),
+          _BodyCompositionLine(
+            key: const ValueKey('overview-body-fat'),
+            value: 'Körperfett ${formatBodyFatPercent(bodyFat.value)}',
+            change: switch (bodyFat.change) {
+              final change? => '${_signed(change)} %-Punkte',
+              null => null,
+            },
+          ),
+        ],
+        if (leanMass != null) ...[
+          const SizedBox(height: GainerSpacing.xxs),
+          _BodyCompositionLine(
+            key: const ValueKey('overview-lean-mass'),
+            value: 'Fettfreie Masse ${formatBodyWeight(leanMass.value, unit)}',
+            change: switch (leanMass.change) {
+              final change? => '${_signed(unit.fromKg(change))} ${unit.label}',
+              null => null,
+            },
+          ),
         ],
       ],
     );
