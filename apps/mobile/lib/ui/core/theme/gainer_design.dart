@@ -18,6 +18,13 @@ class GainerDesign extends StatelessWidget {
     );
   }
 
+  /// Symbolgröße im Inhalt, die wie SF Symbols mit der Textgröße wächst
+  /// (höchstens um den Faktor 1,75). Leisten und Tableiste bleiben fest.
+  static double glyph(BuildContext context, double size) {
+    final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+    return size * scale.clamp(1.0, 1.75);
+  }
+
   /// Gibt [child] die Rollen der nächsthöheren Ebene, etwa im Sheet:
   /// dunkel sind Fläche und Zeilen dort heller als auf der Seite.
   static Widget elevated({

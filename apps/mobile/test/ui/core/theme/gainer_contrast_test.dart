@@ -49,9 +49,13 @@ void main() {
         expect(contrast(c.accent, c.surface), greaterThanOrEqualTo(3));
       });
 
-      test('onAccent on accent and accentFill is at least 4.5:1', () {
+      test('onAccent on accent and onAccentFill on accentFill is at least '
+          '4.5:1', () {
         expect(contrast(c.onAccent, c.accent), greaterThanOrEqualTo(4.5));
-        expect(contrast(c.onAccent, c.accentFill), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(c.onAccentFill, c.accentFill),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('destructive on surface meets the mode threshold', () {

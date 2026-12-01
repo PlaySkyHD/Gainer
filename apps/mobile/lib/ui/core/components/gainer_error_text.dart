@@ -73,7 +73,7 @@ class _GainerErrorTextState extends State<GainerErrorText> {
               padding: const EdgeInsets.only(top: 1),
               child: Icon(
                 CupertinoIcons.exclamationmark_circle_fill,
-                size: 18,
+                size: GainerDesign.glyph(context, 18),
                 color: colors.destructive,
               ),
             ),

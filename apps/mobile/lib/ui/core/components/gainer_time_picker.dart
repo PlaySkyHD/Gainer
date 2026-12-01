@@ -428,6 +428,9 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = widget.onStep != null;
+    // Das Symbol wächst mit der Schrift, der Kreis bleibt mindestens 52 pt.
+    final glyph = GainerDesign.glyph(context, 22);
+    final side = glyph * 2.4 > 52 ? glyph * 2.4 : 52.0;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -456,8 +459,8 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
         onLongPressEnd: (_) => _stop(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 100),
-          width: 52,
-          height: 52,
+          width: side,
+          height: side,
           decoration: BoxDecoration(
             color: _pressed ? colors.highlight : colors.elevatedSurface,
             shape: BoxShape.circle,
@@ -496,7 +499,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
             ),
             null => Icon(
               widget.icon,
-              size: 22,
+              size: glyph,
               color: enabled ? colors.accent : colors.placeholderText,
             ),
           },

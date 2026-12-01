@@ -46,7 +46,7 @@ class GainerPillButton extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null && !isLoading;
     final (background, foreground) = switch (variant) {
-      GainerPillVariant.filled => (colors.accentFill, colors.onAccent),
+      GainerPillVariant.filled => (colors.accentFill, colors.onAccentFill),
       GainerPillVariant.tonal => (colors.elevatedSurface, colors.accent),
       GainerPillVariant.destructive => (
         colors.elevatedSurface,
@@ -54,16 +54,16 @@ class GainerPillButton extends StatelessWidget {
       ),
       GainerPillVariant.plain => (CupertinoColors.transparent, colors.accent),
     };
-    // Deaktiviert bleibt ein Hauptknopf als blasse Akzentfläche erkennbar,
-    // statt wie ein grauer, aktiver Knopf zu wirken.
     final filled = variant == GainerPillVariant.filled;
+    // Deaktiviert: blasse Akzentfläche mit lesbarer, gedämpfter Schrift –
+    // erkennbar als Hauptknopf, aber nicht als aktiv.
     final contentColor = enabled || isLoading
         ? foreground
         : filled
-        ? foreground.withValues(alpha: 0.75)
+        ? colors.secondaryText
         : colors.placeholderText;
     final disabledFill = filled
-        ? background.withValues(alpha: 0.35)
+        ? background.withValues(alpha: 0.3)
         : variant == GainerPillVariant.plain
         ? CupertinoColors.transparent
         : colors.elevatedSurface;
@@ -81,7 +81,11 @@ class GainerPillButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon case final symbol?) ...[
-          Icon(symbol, size: 18, color: contentColor),
+          Icon(
+            symbol,
+            size: GainerDesign.glyph(context, 18),
+            color: contentColor,
+          ),
           const SizedBox(width: GainerSpacing.xs),
         ],
         Flexible(

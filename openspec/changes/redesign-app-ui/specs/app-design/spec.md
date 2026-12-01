@@ -101,3 +101,17 @@ Ein Bestätigungsdialog SHALL wie ein iOS-Alert höchstens eine Standardaktion (
 - **WHEN** der Dialog erscheint
 - **THEN** steht „Weitertrainieren“ in einer Zeile
 
+### Requirement: Symbole wachsen mit der Schrift
+
+Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Knöpfen und Minus/Plus) SHALL wie SF Symbols mit der Textgröße wachsen, höchstens um den Faktor 1,75; Leisten und Tableiste bleiben fest. Gefüllte Hauptknöpfe tragen im Dunkelmodus ein tiefes Türkis mit weißer Schrift; deaktiviert bleiben sie als blasse Akzentfläche mit lesbarer, gedämpfter Schrift erkennbar.
+
+#### Scenario: Große Schrift in „Mehr“
+- **GIVEN** Textgröße 200 %
+- **WHEN** der Nutzer „Mehr“ öffnet
+- **THEN** sind Zeilensymbole und Pfeile größer als bei Standardgröße und stehen neben ihrem Text
+
+#### Scenario: Deaktivierter Hauptknopf im Dunkelmodus
+- **GIVEN** Dunkelmodus und „Gerätewechsel bestätigen“ ist noch nicht möglich
+- **WHEN** der Nutzer „Sync & Gerät“ öffnet
+- **THEN** ist die Beschriftung lesbar und der Knopf erkennbar deaktiviert
+

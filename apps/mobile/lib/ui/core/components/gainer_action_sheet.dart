@@ -164,7 +164,11 @@ class _QuickAction<T> extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(action.icon, size: 26, color: tint),
+            Icon(
+              action.icon,
+              size: GainerDesign.glyph(context, 26),
+              color: tint,
+            ),
             const SizedBox(height: GainerSpacing.xxs),
             Text(
               action.label,
@@ -232,7 +236,7 @@ class _GroupRow<T> extends StatelessWidget {
               ),
               Icon(
                 action.icon,
-                size: 20,
+                size: GainerDesign.glyph(context, 20),
                 color: action.destructive
                     ? colors.destructive
                     : colors.secondaryText,

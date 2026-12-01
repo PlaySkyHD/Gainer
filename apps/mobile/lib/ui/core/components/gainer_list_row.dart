@@ -108,7 +108,12 @@ class GainerListRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  ..._trailing(colors, constraints, includeValue: false),
+                  ..._trailing(
+                    context,
+                    colors,
+                    constraints,
+                    includeValue: false,
+                  ),
                 ],
               );
             }
@@ -116,7 +121,7 @@ class GainerListRow extends StatelessWidget {
               children: [
                 ..._leading(colors),
                 Expanded(child: _texts(colors)),
-                ..._trailing(colors, constraints),
+                ..._trailing(context, colors, constraints),
               ],
             );
           },
@@ -171,6 +176,7 @@ class GainerListRow extends StatelessWidget {
 
   /// Wert, Bedienelement, Haken und Pfeil rechts.
   List<Widget> _trailing(
+    BuildContext context,
     GainerColors colors,
     BoxConstraints constraints, {
     bool includeValue = true,
@@ -199,7 +205,7 @@ class GainerListRow extends StatelessWidget {
         spaced(
           Icon(
             CupertinoIcons.checkmark_alt,
-            size: 20,
+            size: GainerDesign.glyph(context, 20),
             color: enabled ? colors.accent : colors.placeholderText,
           ),
         ),
@@ -207,7 +213,7 @@ class GainerListRow extends StatelessWidget {
         spaced(
           Icon(
             CupertinoIcons.chevron_forward,
-            size: 16,
+            size: GainerDesign.glyph(context, 16),
             color: colors.secondaryText,
           ),
         ),
@@ -265,17 +271,22 @@ class _LeadingIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final tile = background;
     if (tile == null) {
-      return Icon(icon, size: 22, color: color);
+      return Icon(icon, size: GainerDesign.glyph(context, 22), color: color);
     }
+    final side = GainerDesign.glyph(context, 28);
     return Container(
-      width: 28,
-      height: 28,
+      width: side,
+      height: side,
       decoration: BoxDecoration(
         color: tile,
         borderRadius: BorderRadius.circular(8),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: 16, color: onBackground),
+      child: Icon(
+        icon,
+        size: GainerDesign.glyph(context, 16),
+        color: onBackground,
+      ),
     );
   }
 }
