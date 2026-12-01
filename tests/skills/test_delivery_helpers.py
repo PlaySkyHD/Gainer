@@ -359,11 +359,11 @@ class LayerTests(unittest.TestCase):
     def test_cli_detects_drift_regenerates_and_exports_without_mutating_sources(self):
         self.skill("a", 1)
         self.registry(a={"layer": 1, "calls": []})
-        script = str(ROOT / "scripts/check_skill_layers.py")
+        script = self.copy_cli()
         registry_path = self.home / "layers.json"
         registry_path.write_text('{"version": 1, "skills": {}}')
         def run(*args):
-            return subprocess.run([sys.executable, script, "--root", str(self.root), *args], capture_output=True, text=True)
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
         result = run("--format", "json")
         self.assertEqual(1, result.returncode)
         self.assertEqual("", result.stdout)
@@ -381,6 +381,24 @@ class LayerTests(unittest.TestCase):
         path.write_text(path.read_text().replace('direct_scripts: []', 'direct_scripts: ["missing.py"]'))
         self.assertEqual(1, run("--write-registry").returncode)
         self.assertEqual(before, registry_path.read_bytes())
+
+    def copy_cli(self):
+        script = self.root / "scripts/check_skill_layers.py"
+        script.parent.mkdir(exist_ok=True)
+        script.write_bytes((ROOT / "scripts/check_skill_layers.py").read_bytes())
+        return script
+
+    def test_cli_cannot_redirect_registry_writes_to_another_repository(self):
+        script = self.copy_cli()
+        with tempfile.TemporaryDirectory() as foreign:
+            outside_registry = Path(foreign) / ".agents/skills/layers.json"
+            outside_registry.parent.mkdir(parents=True)
+            outside_registry.write_text("keep this registry")
+            result = subprocess.run([sys.executable, str(script), "--root", foreign, "--write-registry"],
+                                    capture_output=True, text=True)
+            self.assertEqual(2, result.returncode, result.stderr)
+            self.assertIn("unrecognized arguments", result.stderr)
+            self.assertEqual("keep this registry", outside_registry.read_text())
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ Getrennte direkte Skill- und Skriptkanten, reproduzierbarer Export und driftfrei
 - metadata.direct_skills und metadata.direct_scripts sind explizite JSON-kompatible YAML-Flow-Listen. Auch leere Listen sind Pflicht. Das begrenzte Format lässt sich mit der Python-Standardbibliothek lesen; keine zusätzliche YAML-Dependency.
 - Skripte sind eindeutige Repository-relative Einstiegspfade, keine Argumente, Globs, absoluten oder externen Pfade. Existenz und Auflösung innerhalb des Repository werden geprüft.
 - Das bestehende Prüfskript bündelt Validierung, Manifest-Erzeugung und JSON-/Mermaid-Ausgabe. Sortierte Knoten und Kanten ohne Zeitstempel ergeben identische Bytes bei identischen Metadaten.
+- Die CLI bindet ihre Repository-Wurzel an den Speicherort der eigenen Skriptdatei, statt LLM-gelieferte Zielverzeichnisse anzunehmen. Bibliotheksfunktionen bleiben für isolierte Tests mit expliziter Wurzel wiederverwendbar. CLI-Tests kopieren das Skript in das Fixture-Repository und prüfen, dass ein fremdes Ziel weder gewählt noch überschrieben werden kann.
 - layers.json bleibt als generierte kompatible Sicht erhalten. CI lehnt Abweichungen ab. Exporte enthalten ausschließlich deklarierte direkte Kanten und getrennte Knotentypen.
 - Die günstige Skill-Prüfung läuft ohne Pfadfilter für alle PRs nach main und alle main-Pushes. Damit werden auch gelöschte oder umbenannte deklarierte Skripte außerhalb des Skill-Verzeichnisses zuverlässig erkannt; neue Skriptziele brauchen keine manuelle Trigger-Erweiterung.
 

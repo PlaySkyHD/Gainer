@@ -15,12 +15,12 @@ def read_metadata(name, text):
     if len(blocks) != 1:
         raise ValueError(f"{name}: expected exactly one metadata mapping")
     block = blocks[0]
-    layers = re.findall(r'^  layer: ["\x27]?([1-5])["\x27]?\s*$', block, re.M)
+    layers = re.findall(r'^ {2}layer: ["\x27]?([1-5])["\x27]?\s*$', block, re.M)
     if len(layers) != 1:
         raise ValueError(f"{name}: metadata.layer must be an integer from 1 to 5")
     spec = {"layer": int(layers[0])}
     for field, key in [("direct_skills", "calls"), ("direct_scripts", "scripts")]:
-        values = re.findall(r"^  " + field + r":([^\n]*(?:\n(?!  \w+:)[^\n]*)*)", block, re.M)
+        values = re.findall(r"^ {2}" + field + r":([^\n]*(?:\n(?! {2}\w+:)[^\n]*)*)", block, re.M)
         if len(values) != 1:
             raise ValueError(f"{name}: expected exactly one metadata.{field}")
         try:
@@ -78,7 +78,7 @@ def validate_frontmatter(name, layer, text):
     errors = []
     if not re.search(r"^name: " + re.escape(name) + r"\s*$", frontmatter, re.M):
         errors.append(f"{name}: folder and frontmatter name disagree")
-    if not re.search(r'^  layer: ["\x27]?' + str(layer) + r'["\x27]?\s*$', frontmatter, re.M):
+    if not re.search(r'^ {2}layer: ["\x27]?' + str(layer) + r'["\x27]?\s*$', frontmatter, re.M):
         errors.append(f"{name}: metadata.layer disagrees with registry")
     return errors
 
@@ -191,17 +191,17 @@ def mermaid(graph):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--write-registry", action="store_true", help="Regenerate layers.json from valid skill headers")
     action.add_argument("--format", choices=["json", "mermaid"], help="Export validated direct calls to stdout")
     args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
     try:
-        errors = validate(args.root, check_registry=not args.write_registry)
+        errors = validate(root, check_registry=not args.write_registry)
         if not errors:
-            registry, _ = load_registry(args.root)
+            registry, _ = load_registry(root)
             if args.write_registry:
-                (args.root / ".agents/skills/layers.json").write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
+                (root / ".agents/skills/layers.json").write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
             elif args.format:
                 graph = call_graph(registry)
                 print(json.dumps(graph, indent=2, ensure_ascii=False) if args.format == "json" else mermaid(graph), end="\n" if args.format == "json" else "")
