@@ -193,7 +193,15 @@ class EnergyDerivationRecord {
       bodyGoal: bodyGoal,
       inputOrigins: checkedOrigins,
       calculatedTargets: calculated,
-      targets: _adopt(calculated, adjustment),
+      targets: _adopt(
+        calculated,
+        adjustment,
+        _followingFat(
+          derivation.inputs.person.weightKg,
+          calculated,
+          adjustment,
+        ),
+      ),
     );
   }
 
@@ -258,13 +266,21 @@ class EnergyDerivationRecord {
   String _adjustmentText() {
     final original = calculatedTargets;
     final rest = original.restDay;
+    // Die übernommenen kcal sind schon geprüft, es zählt keine Änderung mehr.
+    final followingFatG = _followingFat(
+      formula.inputs.person.weightKg,
+      targets,
+      null,
+    );
+    bool changed(EnergyDayValues before, EnergyDayValues after) =>
+        _macrosChanged(before, after, followingFatG);
     final parts = [
       if (original.trainingDay.kilocalories !=
               targets.trainingDay.kilocalories ||
           rest?.kilocalories != targets.restDay?.kilocalories)
         _kilocaloriesText(),
-      if (_macrosChanged(original.trainingDay, targets.trainingDay) ||
-          (rest != null && _macrosChanged(rest, targets.restDay!)))
+      if (changed(original.trainingDay, targets.trainingDay) ||
+          (rest != null && changed(rest, targets.restDay!)))
         'Makros',
     ];
     return ' · angepasst: ${parts.join(', ')}';
@@ -279,20 +295,26 @@ class EnergyDerivationRecord {
         : 'Trainingstag $training, Ruhetag ${german(rest.kilocalories)} kcal';
   }
 
-  /// Kohlenhydrate, die nur neuen kcal folgen, gelten nicht als geändert.
+  /// Fett und Kohlenhydrate, die nur neuen kcal folgen, gelten nicht als
+  /// geändert.
   static bool _macrosChanged(
     EnergyDayValues original,
     EnergyDayValues adopted,
+    double followingFatG,
   ) =>
       original.proteinG != adopted.proteinG ||
-      original.fatG != adopted.fatG ||
-      (adopted.carbsG != original.carbsG &&
-          adopted.carbsG !=
-              _remainingCarbs(
-                adopted.kilocalories,
-                adopted.proteinG,
-                adopted.fatG,
-              ));
+      _changedOnItsOwn(original.fatG, adopted.fatG, followingFatG) ||
+      _changedOnItsOwn(
+        original.carbsG,
+        adopted.carbsG,
+        _remainingCarbs(adopted.kilocalories, adopted.proteinG, adopted.fatG),
+      );
+
+  static bool _changedOnItsOwn(
+    double original,
+    double adopted,
+    double following,
+  ) => adopted != original && adopted != following;
 
   static double _remainingCarbs(
     double kilocalories,
@@ -352,20 +374,48 @@ class EnergyDerivationRecord {
     );
   }
 
-  /// Geänderte Werte bleiben erhalten. Nicht geändertes Protein und Fett
-  /// bleiben wie berechnet, nicht geänderte Kohlenhydrate tragen den
-  /// Unterschied zu den kcal wie im Rechner.
+  /// Das Fett, das den übernommenen kcal folgt, an beiden Tagen gleich: wie im
+  /// Rechner aus dem Ruhetag-Ziel, im Schnell-Modus aus dem einzigen Ziel.
+  /// Unveränderte kcal ergeben das berechnete Fett. Liegt das Ziel außerhalb
+  /// der Grenzen, bleibt das berechnete Fett, so werden nur die kcal als
+  /// ungültig genannt.
+  static double _followingFat(
+    double weightKg,
+    EnergyAdoptedTargets original,
+    EnergyTargetAdjustment? adjustment,
+  ) {
+    final rest = original.restDay;
+    final lower = rest ?? original.trainingDay;
+    final kilocalories = _Day.adoptedKilocalories(
+      lower,
+      rest == null ? adjustment?.trainingDay : adjustment?.restDay,
+    );
+    return _isWithin(kilocalories, _maxDailyKilocalories)
+        ? EnergyCalculator.fatFor(weightKg, kilocalories).toDouble()
+        : lower.fatG;
+  }
+
+  /// Geänderte Werte bleiben erhalten. Nicht geändertes Protein bleibt wie
+  /// berechnet, nicht geändertes Fett folgt den übernommenen kcal, nicht
+  /// geänderte Kohlenhydrate tragen den Rest der kcal wie im Rechner.
   static EnergyAdoptedTargets _adopt(
     EnergyAdoptedTargets original,
     EnergyTargetAdjustment? adjustment,
+    double followingFatG,
   ) {
     final rest = original.restDay;
     if (adjustment?.restDay != null && rest == null) {
       _requireValid([_restDay]);
     }
     final days = [
-      _Day.from(_trainingDay, original.trainingDay, adjustment?.trainingDay),
-      if (rest != null) _Day.from(_restDay, rest, adjustment?.restDay),
+      _Day.from(
+        _trainingDay,
+        original.trainingDay,
+        adjustment?.trainingDay,
+        followingFatG,
+      ),
+      if (rest != null)
+        _Day.from(_restDay, rest, adjustment?.restDay, followingFatG),
     ];
     _checkLimits(days);
     return EnergyAdoptedTargets(
@@ -423,11 +473,11 @@ class _Day {
     String name,
     EnergyDayValues original,
     EnergyDayAdjustment? change,
+    double followingFatG,
   ) {
-    final kilocalories =
-        _entered(change?.kilocalories) ?? original.kilocalories;
+    final kilocalories = adoptedKilocalories(original, change);
     final protein = _entered(change?.proteinG) ?? original.proteinG;
-    final fat = _entered(change?.fatG) ?? original.fatG;
+    final fat = _entered(change?.fatG) ?? followingFatG;
     final carbs = _entered(change?.carbsG);
     return _Day(
       name,
@@ -446,6 +496,11 @@ class _Day {
   final String name;
   final EnergyDayValues values;
   final bool carbsGiven;
+
+  static double adoptedKilocalories(
+    EnergyDayValues original,
+    EnergyDayAdjustment? change,
+  ) => _entered(change?.kilocalories) ?? original.kilocalories;
 
   /// Zwei Nachkommastellen, wie eine Zielphase sie speichert. Nicht endliche
   /// Werte bleiben und fallen durch die Grenzen.

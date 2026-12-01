@@ -2,7 +2,7 @@
   "rules": [
     "Gespeicherte Herleitung einer berechneten Zielphase, gebaut aus dem Ergebnis von kcal-calc-v1 (EnergyDerivationRecords in C#, EnergyDerivationRecord.create in Dart).",
     "formulaResults sind die unveränderten Rechner-Ergebnisse. results hat dieselben Felder mit den übernommenen kcal und Gramm; proteinG und fatG gelten für das Hauptziel, restDayProteinG und restDayFatG stehen am Ende und sind ohne Ruhetag null.",
-    "Geänderte Werte bleiben erhalten (auf zwei Nachkommastellen, halbe Werte weg von null). Nicht geändertes Protein und Fett bleiben wie berechnet; nicht geänderte Kohlenhydrate sind floor((kcal − 4·Protein − 9·Fett) / 4).",
+    "Geänderte Werte bleiben erhalten (auf zwei Nachkommastellen, halbe Werte weg von null). Nicht geändertes Protein bleibt wie berechnet. Nicht geändertes Fett folgt wie im Rechner dem übernommenen Ruhetag-Ziel, im Schnell-Modus dem einzigen Ziel: round(max(0,8·kg, 0,25·Ziel/9)) mit inputs.weightKg, an beiden Tagen gleich; liegt dieses Ziel außerhalb der Grenzen, bleibt das berechnete Fett und nur die kcal werden genannt. Nicht geänderte Kohlenhydrate sind je Tag floor((kcal − 4·Protein − 9·Fett) / 4). Gramm, die so nur den kcal folgen, nennt die Begründung nicht als geänderte Makros.",
     "Zielphasen-Regeln: kcal über 0 bis 20000, jedes Makro über 0 bis 2000 g. Berechnete Kohlenhydrate von höchstens 0 ergeben macrosExceedEnergy.",
     "adjustedByUser ist genau dann wahr, wenn ein übernommener Wert vom berechneten abweicht; nur dann gibt es userAdjustment und den Zusatz in reasonText.",
     "rateTargetKgPerWeek folgt der berechneten Anpassung: adjustmentKcal · 7 / 5500 beim Zunehmen, / 7700 beim Abnehmen, 0 beim Halten.",
@@ -219,7 +219,7 @@
     },
     {
       "name": "genau-aufbau-nur-kcal",
-      "description": "Nur kcal geändert: Protein und Fett bleiben, die Kohlenhydrate tragen den Unterschied. Zieltempo und formulaResults bleiben.",
+      "description": "Nur kcal geändert: Protein bleibt, Fett folgt dem übernommenen Ruhetag-Ziel (0,25·2800/9 = 77,8 → 78 g an beiden Tagen), die Kohlenhydrate tragen den Rest (floor((3300−644−702)/4) = 488, floor((2800−644−702)/4) = 363). Zieltempo und formulaResults bleiben.",
       "energyInput": {
         "sex": "male",
         "birthDate": "2004-03-10",
@@ -292,8 +292,121 @@
           "restDayKcal": 2800,
           "trainingDayKcal": 3300,
           "proteinG": 161,
+          "fatG": 78,
+          "restDayCarbsG": 363,
+          "trainingDayCarbsG": 488,
+          "restDayProteinG": 161,
+          "restDayFatG": 78
+        },
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Iraki 2019", "Helms 2023"],
+        "rateTargetKgPerWeek": 0.3296363636363636,
+        "inputOrigins": {
+          "weightKg": "checkIn",
+          "bodyFatPercent": null,
+          "dailyActivityLevel": "suggested",
+          "palLevel": null,
+          "sessions": ["manual"]
+        },
+        "bodyGoal": {
+          "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21",
+          "kind": "bulk",
+          "startWeightKg": 80.5,
+          "targetWeightKg": 85,
+          "startDate": "2026-11-01",
+          "targetDate": null
+        },
+        "adjustedByUser": true,
+        "userAdjustment": {
+          "original": {
+            "trainingDay": { "kcal": 3138, "proteinG": 161, "carbsG": 452, "fatG": 76 },
+            "restDay": { "kcal": 2730, "proteinG": 161, "carbsG": 350, "fatG": 76 }
+          },
+          "final": {
+            "trainingDay": { "kcal": 3300, "proteinG": 161, "carbsG": 488, "fatG": 78 },
+            "restDay": { "kcal": 2800, "proteinG": 161, "carbsG": 363, "fatG": 78 }
+          }
+        }
+      },
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal"
+    },
+    {
+      "name": "genau-aufbau-nur-trainingstag-kcal",
+      "description": "Nur der Trainingstag geändert: Das Ruhetag-Ziel bleibt 2730, also bleibt Fett bei 76 g (0,25·2730/9 = 75,8). Nur die Kohlenhydrate des Trainingstags ändern sich (floor((3300−644−684)/4) = 493).",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }],
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "bodyGoal": {
+        "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21",
+        "kind": "bulk",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 85,
+        "startDate": "2026-11-01",
+        "targetDate": null
+      },
+      "inputOrigins": { "weightKg": "checkIn", "dailyActivityLevel": "suggested", "sessions": ["manual"] },
+      "adjustment": { "trainingDay": { "kcal": 3300 } },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {
+          "sex": "male",
+          "ageYears": 22,
+          "heightCm": 180.9,
+          "weightKg": 80.47,
+          "bodyFatPercent": null,
+          "mode": "detailed",
+          "dailyActivityLevel": "sedentary",
+          "palLevel": null,
+          "sessions": [{ "kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate" }],
+          "goal": "gain",
+          "rate": "moderate",
+          "proteinGPerKg": 2
+        },
+        "formulaResults": {
+          "bmrKcal": 1830,
+          "comparisons": { "harrisBenedictKcal": 1924, "katchMcArdleKcal": null },
+          "factor": 1.35,
+          "restTdeeKcal": 2471,
+          "sportKcalPerDay": 116,
+          "sessionNetKcal": 408,
+          "tdeeKcal": 2587,
+          "formulaTdeeKcal": 2587,
+          "tdeeSource": "formula",
+          "ratePercent": 10,
+          "adjustmentKcal": 259,
+          "restDayKcal": 2730,
+          "trainingDayKcal": 3138,
+          "proteinG": 161,
           "fatG": 76,
-          "restDayCarbsG": 368,
+          "restDayCarbsG": 350,
+          "trainingDayCarbsG": 452
+        },
+        "results": {
+          "bmrKcal": 1830,
+          "comparisons": { "harrisBenedictKcal": 1924, "katchMcArdleKcal": null },
+          "factor": 1.35,
+          "restTdeeKcal": 2471,
+          "sportKcalPerDay": 116,
+          "sessionNetKcal": 408,
+          "tdeeKcal": 2587,
+          "formulaTdeeKcal": 2587,
+          "tdeeSource": "formula",
+          "ratePercent": 10,
+          "adjustmentKcal": 259,
+          "restDayKcal": 2730,
+          "trainingDayKcal": 3300,
+          "proteinG": 161,
+          "fatG": 76,
+          "restDayCarbsG": 350,
           "trainingDayCarbsG": 493,
           "restDayProteinG": 161,
           "restDayFatG": 76
@@ -324,11 +437,122 @@
           },
           "final": {
             "trainingDay": { "kcal": 3300, "proteinG": 161, "carbsG": 493, "fatG": 76 },
-            "restDay": { "kcal": 2800, "proteinG": 161, "carbsG": 368, "fatG": 76 }
+            "restDay": { "kcal": 2730, "proteinG": 161, "carbsG": 350, "fatG": 76 }
           }
         }
       },
-      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal"
+      "reasonText": "Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat) · angepasst: Trainingstag 3.300, Ruhetag 2.730 kcal"
+    },
+    {
+      "name": "schnell-halten-nur-kcal",
+      "description": "Schnell-Modus: Fett folgt dem einzigen Ziel (0,25·3200/9 = 88,9 → 89 g), Kohlenhydrate floor((3200−640−801)/4) = 439.",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "1996-01-15",
+        "onDate": "2026-11-30",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "quick",
+        "palLevel": "moderate",
+        "goal": "maintain"
+      },
+      "bodyGoal": {
+        "id": "9b2d4c77-1e05-4a8f-b3c1-5d8e2f9a0b34",
+        "kind": "maintain",
+        "startWeightKg": 80,
+        "targetWeightKg": 80,
+        "startDate": "2026-11-01",
+        "targetDate": null
+      },
+      "inputOrigins": { "weightKg": "manual", "palLevel": "manual", "sessions": [] },
+      "adjustment": { "trainingDay": { "kcal": 3200 } },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {
+          "sex": "male",
+          "ageYears": 30,
+          "heightCm": 180,
+          "weightKg": 80,
+          "bodyFatPercent": null,
+          "mode": "quick",
+          "dailyActivityLevel": null,
+          "palLevel": "moderate",
+          "sessions": [],
+          "goal": "maintain",
+          "rate": null,
+          "proteinGPerKg": 2
+        },
+        "formulaResults": {
+          "bmrKcal": 1780,
+          "comparisons": { "harrisBenedictKcal": 1858, "katchMcArdleKcal": null },
+          "factor": 1.55,
+          "restTdeeKcal": null,
+          "sportKcalPerDay": null,
+          "sessionNetKcal": null,
+          "tdeeKcal": 2759,
+          "formulaTdeeKcal": 2759,
+          "tdeeSource": "formula",
+          "ratePercent": 0,
+          "adjustmentKcal": 0,
+          "restDayKcal": null,
+          "trainingDayKcal": 2759,
+          "proteinG": 160,
+          "fatG": 77,
+          "restDayCarbsG": null,
+          "trainingDayCarbsG": 356
+        },
+        "results": {
+          "bmrKcal": 1780,
+          "comparisons": { "harrisBenedictKcal": 1858, "katchMcArdleKcal": null },
+          "factor": 1.55,
+          "restTdeeKcal": null,
+          "sportKcalPerDay": null,
+          "sessionNetKcal": null,
+          "tdeeKcal": 2759,
+          "formulaTdeeKcal": 2759,
+          "tdeeSource": "formula",
+          "ratePercent": 0,
+          "adjustmentKcal": 0,
+          "restDayKcal": null,
+          "trainingDayKcal": 3200,
+          "proteinG": 160,
+          "fatG": 89,
+          "restDayCarbsG": null,
+          "trainingDayCarbsG": 439,
+          "restDayProteinG": null,
+          "restDayFatG": null
+        },
+        "warnings": [],
+        "sources": ["Mifflin 1990"],
+        "rateTargetKgPerWeek": 0,
+        "inputOrigins": {
+          "weightKg": "manual",
+          "bodyFatPercent": null,
+          "dailyActivityLevel": null,
+          "palLevel": "manual",
+          "sessions": []
+        },
+        "bodyGoal": {
+          "id": "9b2d4c77-1e05-4a8f-b3c1-5d8e2f9a0b34",
+          "kind": "maintain",
+          "startWeightKg": 80,
+          "targetWeightKg": 80,
+          "startDate": "2026-11-01",
+          "targetDate": null
+        },
+        "adjustedByUser": true,
+        "userAdjustment": {
+          "original": {
+            "trainingDay": { "kcal": 2759, "proteinG": 160, "carbsG": 356, "fatG": 77 },
+            "restDay": null
+          },
+          "final": {
+            "trainingDay": { "kcal": 3200, "proteinG": 160, "carbsG": 439, "fatG": 89 },
+            "restDay": null
+          }
+        }
+      },
+      "reasonText": "Mifflin-St Jeor 1.780 · PAL ×1,55 · ±0 % (Halten) · angepasst: Ziel 3.200 kcal"
     },
     {
       "name": "genau-aufbau-makros-ausdruecklich",
@@ -658,7 +882,7 @@
     },
     {
       "name": "kcal-unter-protein-und-fett",
-      "description": "Bei zu wenig kcal bleiben für die Kohlenhydrate höchstens 0 g.",
+      "description": "Bei zu wenig kcal bleiben für die Kohlenhydrate höchstens 0 g: Fett folgt dem Ziel bis zur Untergrenze 0,8·80 = 64 g, floor((1219−640−576)/4) = 0.",
       "energyInput": {
         "sex": "male",
         "birthDate": "1996-01-15",
@@ -678,8 +902,34 @@
         "targetDate": null
       },
       "inputOrigins": { "weightKg": "manual", "palLevel": "manual", "sessions": [] },
-      "adjustment": { "trainingDay": { "kcal": 1336 } },
+      "adjustment": { "trainingDay": { "kcal": 1219 } },
       "expectedError": { "code": "macrosExceedEnergy", "fields": [] }
+    },
+    {
+      "name": "ruhetag-kcal-ueber-dem-limit",
+      "description": "Aus einem Ruhetag-Ziel außerhalb der Grenzen folgt kein Fett: Genannt werden nur die eingegebenen kcal.",
+      "energyInput": {
+        "sex": "male",
+        "birthDate": "2004-03-10",
+        "onDate": "2026-11-30",
+        "heightCm": 180.9,
+        "weightKg": 80.47,
+        "mode": "detailed",
+        "dailyActivityLevel": "sedentary",
+        "goal": "gain",
+        "rate": "moderate"
+      },
+      "bodyGoal": {
+        "id": "3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21",
+        "kind": "bulk",
+        "startWeightKg": 80.5,
+        "targetWeightKg": 85,
+        "startDate": "2026-11-01",
+        "targetDate": null
+      },
+      "inputOrigins": { "weightKg": "checkIn", "dailyActivityLevel": "manual", "sessions": [] },
+      "adjustment": { "restDay": { "kcal": 100000 } },
+      "expectedError": { "code": "invalidInput", "fields": ["restDay.kcal"] }
     },
     {
       "name": "werte-ausserhalb-der-zielphasen-regeln",

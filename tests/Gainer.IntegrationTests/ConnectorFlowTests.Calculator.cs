@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
@@ -122,17 +123,22 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("only for adults", await ToolErrorAsync(mcp, Apply, quick));
         await ChangeBirthDateAsync(owner, new DateOnly(1996, 1, 15));
 
+        // The kcal depend on the age of today, so the question is compared with the preview.
+        string kilocalories;
         using (JsonDocument preview = await JsonAsync(mcp, Preview, quick))
         {
             // A given weight needs no check-in and counts as manual; the quick mode has no rest day.
             JsonElement derivation = preview.RootElement.GetProperty("derivation");
+            kilocalories = derivation.GetProperty("results").GetProperty("trainingDayKcal").GetInt32()
+                .ToString("#,##0", CultureInfo.GetCultureInfo("de-DE"));
             Assert.AreEqual("manual", derivation.GetProperty("inputOrigins").GetProperty("weightKg").GetString());
             Assert.IsTrue(IsEmpty(derivation.GetProperty("results"), "restDayKcal"));
             Assert.AreEqual(0, derivation.GetProperty("rateTargetKgPerWeek").GetDouble());
             Assert.IsTrue(IsEmpty(preview.RootElement, "weightCheckInDate"));
         }
 
-        string token = await ConfirmationTokenAsync(mcp, Apply, quick);
+        string token = await ApplyTokenAsync(mcp, quick, $"Neues Kalorienziel ab heute: {kilocalories} kcal " +
+            "(Halten, ±0 %). Das aktuelle Ziel endet gestern. Übernehmen?");
         using (JsonDocument saved = await WriteAsync(mcp, Apply, new(quick) { ["confirmationToken"] = token }))
         {
             Assert.Contains("kcal", saved.RootElement.GetProperty("summary").GetString()!);

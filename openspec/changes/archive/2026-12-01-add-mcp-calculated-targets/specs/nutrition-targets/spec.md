@@ -18,13 +18,25 @@ Backend und App MUST die Herleitung eines berechneten Ziels als reine Funktion i
 
 ### Requirement: Angepasste Ziele in der Herleitung
 
-Geänderte Werte MUST auf zwei Nachkommastellen erhalten bleiben. Unverändertes Protein und Fett bleiben wie berechnet, unveränderte Kohlenhydrate sind `floor((kcal − 4·Protein − 9·Fett) / 4)`. Jeder Wert MUST über 0 und im Tageslimit liegen. Weicht ein Wert ab, MUST es `adjustedByUser`, `userAdjustment` mit `original` und `final` je Tag und einen Zusatz „angepasst“ in der Begründung (höchstens 500 Zeichen) geben.
+Geänderte Werte MUST auf zwei Nachkommastellen erhalten bleiben. Unverändertes Protein bleibt. Unverändertes Fett MUST an beiden Tagen nach „Makroziele des Bedarfsrechners“ dem übernommenen Ruhetag-Ziel folgen (Schnell-Modus: dem Ziel), unveränderte Kohlenhydrate je Tag dem kcal-Rest. Jeder Wert MUST über 0 und im Tageslimit liegen. Abweichungen MUST `adjustedByUser`, `userAdjustment` (`original`, `final`) und „angepasst“ in der Begründung (höchstens 500 Zeichen) ergeben.
 
 #### Scenario: Nur kcal geändert
 
-- **GIVEN** 3.138 und 2.730 kcal mit 161 g Protein und 76 g Fett
+- **GIVEN** 80,47 kg, 3.138 und 2.730 kcal mit 161 g Protein und 76 g Fett
 - **WHEN** der Nutzer 3.300 und 2.800 kcal übernimmt
-- **THEN** bleiben Protein und Fett, die Kohlenhydrate sind 493 und 368 g, und die Begründung endet mit „angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal“
+- **THEN** bleibt das Protein, an beiden Tagen gelten `round(max(0,8·kg, 0,25·2.800/9))` = 78 g Fett, die Kohlenhydrate `floor((kcal − 4·Protein − 9·Fett) / 4)` sind 488 und 363 g
+- **AND** die Begründung endet mit „angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal“, weil Gramm, die nur den kcal folgen, nicht als geänderte Makros zählen
+
+#### Scenario: Nur Trainingstag geändert
+
+- **GIVEN** dieselben berechneten Ziele
+- **WHEN** der Nutzer nur am Trainingstag 3.300 kcal übernimmt
+- **THEN** bleibt mit dem Ruhetag-Ziel das Fett bei 76 g, und die Kohlenhydrate sind 493 und 350 g
+
+#### Scenario: Ruhetag-Ziel außerhalb der Grenzen
+
+- **WHEN** der Nutzer am Ruhetag 100.000 kcal einträgt
+- **THEN** folgt daraus kein Fett, und `invalidInput` nennt nur `restDay.kcal`
 
 #### Scenario: Makros ausdrücklich geändert
 

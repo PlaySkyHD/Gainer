@@ -19,9 +19,17 @@ public sealed class EnergyDerivationRecordTests
     private static readonly BodyGoalKind[] GoalKinds = [BodyGoalKind.Bulk, BodyGoalKind.Maintain, BodyGoalKind.Cut];
     private static readonly EnergyGoal[] CalculatorGoals = [EnergyGoal.Gain, EnergyGoal.Maintain, EnergyGoal.Lose];
     private static readonly string[] ProteinField = ["trainingDay.proteinG"];
+    private static readonly string[] RestKcalField = ["restDay.kcal"];
 
     public static IEnumerable<object[]> Names => CaseNames(FileName);
 
+    // The pure kcal changes follow the macro rules of the calculator: P = round(2·80.47) = 161 stays and
+    // F = round(max(0.8·kg, 0.25·rest-day target/9)) applies to both days.
+    // genau-aufbau-nur-kcal, 3300/2800: F = round(max(64.4, 77.8)) = 78,
+    //   carbs floor((3300−644−702)/4) = 488 and floor((2800−644−702)/4) = 363.
+    // genau-aufbau-nur-trainingstag-kcal, 3300/2730: F = round(75.8) = 76, carbs 493 and 350.
+    // schnell-halten-nur-kcal, 80 kg, 3200: F = round(88.9) = 89, carbs floor((3200−640−801)/4) = 439.
+    // kcal-unter-protein-und-fett, 80 kg, 1219: F = max(64, 33.9) = 64, carbs floor((1219−640−576)/4) = 0.
     [TestMethod]
     [DynamicData(nameof(Names))]
     public void FixtureCaseMatchesRecord(string caseName)
@@ -92,6 +100,19 @@ public sealed class EnergyDerivationRecordTests
 
         Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
         Assert.AreSequenceEqual(ProteinField, exception.Fields.ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(double.NaN)]
+    [DataRow(double.PositiveInfinity)]
+    [DataRow(double.NegativeInfinity)]
+    public void NonFiniteRestDayKcalNameOnlyTheKcal(double value)
+    {
+        EnergyCalculationException exception = Assert.ThrowsExactly<EnergyCalculationException>(
+            () => Largest(new EnergyTargetAdjustment(RestDay: new EnergyDayAdjustment(value))));
+
+        Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+        Assert.AreSequenceEqual(RestKcalField, exception.Fields.ToArray());
     }
 
     /// <summary>16 sessions, body fat, a fast cut and optional changes of both days.</summary>

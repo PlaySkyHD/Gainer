@@ -34,7 +34,8 @@ public static class EnergyDerivationRecords
         if (derivation.Inputs.Goal != GoalFor(request.BodyGoal.Kind)) throw Invalid("bodyGoal");
         EnergyInputOrigins origins = Origins(derivation.Inputs, request.Origins);
         EnergyAdoptedTargets original = Calculated(derivation.Results);
-        EnergyAdoptedTargets adopted = Adopt(original, request.Adjustment);
+        double followingFatG = FollowingFat(derivation.Inputs.WeightKg, original, request.Adjustment);
+        EnergyAdoptedTargets adopted = Adopt(original, request.Adjustment, followingFatG);
         bool adjusted = adopted != original;
         var record = new EnergyDerivationRecord
         {
@@ -51,7 +52,8 @@ public static class EnergyDerivationRecords
             UserAdjustment = adjusted ? new EnergyUserAdjustment(original, adopted) : null,
         };
         string reason = EnergyCalculator.ReasonText(derivation);
-        return new EnergyAdoption(record, adopted, adjusted ? reason + AdjustmentText(original, adopted) : reason);
+        return new EnergyAdoption(
+            record, adopted, adjusted ? reason + AdjustmentText(original, adopted, followingFatG) : reason);
     }
 
     /// <summary>Weeks of 7 days; a kilogram gained counts 5,500 kcal, a kilogram lost 7,700 kcal.</summary>
@@ -97,14 +99,31 @@ public static class EnergyDerivationRecords
             : null);
 
     /// <summary>
-    /// Changed values are kept. Unchanged protein and fat stay as calculated, and carbohydrates that were not changed
-    /// carry the difference to the kcal, as in the calculator.
+    /// The fat that follows the adopted kcal, the same on both days: as in the calculator it comes from the rest-day
+    /// target, in the quick mode from the only one. Unchanged kcal give the calculated fat. A target outside the limits
+    /// keeps the calculated fat, so only its kcal are named as invalid.
     /// </summary>
-    private static EnergyAdoptedTargets Adopt(EnergyAdoptedTargets original, EnergyTargetAdjustment? adjustment)
+    private static double FollowingFat(double weightKg, EnergyAdoptedTargets original, EnergyTargetAdjustment? adjustment)
+    {
+        (EnergyDayValues lower, EnergyDayAdjustment? change) = original.RestDay is { } rest
+            ? (rest, adjustment?.RestDay)
+            : (original.TrainingDay, adjustment?.TrainingDay);
+        double kilocalories = Day.AdoptedKilocalories(lower, change);
+        return IsWithin(kilocalories, NutritionLimits.MaxDailyKilocalories)
+            ? EnergyCalculator.FatFor(weightKg, kilocalories)
+            : lower.FatG;
+    }
+
+    /// <summary>
+    /// Changed values are kept. Unchanged protein stays as calculated, unchanged fat follows the adopted kcal, and
+    /// carbohydrates that were not changed carry the rest of the kcal, as in the calculator.
+    /// </summary>
+    private static EnergyAdoptedTargets Adopt(
+        EnergyAdoptedTargets original, EnergyTargetAdjustment? adjustment, double followingFatG)
     {
         if (adjustment?.RestDay is not null && original.RestDay is null) throw Invalid(RestDay);
-        List<Day> days = [Day.From(TrainingDay, original.TrainingDay, adjustment?.TrainingDay)];
-        if (original.RestDay is { } rest) days.Add(Day.From(RestDay, rest, adjustment?.RestDay));
+        List<Day> days = [Day.From(TrainingDay, original.TrainingDay, adjustment?.TrainingDay, followingFatG)];
+        if (original.RestDay is { } rest) days.Add(Day.From(RestDay, rest, adjustment?.RestDay, followingFatG));
         CheckLimits(days);
         return new EnergyAdoptedTargets(days[0].Values, days.Count > 1 ? days[1].Values : null);
     }
@@ -156,17 +175,18 @@ public static class EnergyDerivationRecords
     }
 
     /// <summary>Names the new kcal and whether grams were changed on their own.</summary>
-    private static string AdjustmentText(EnergyAdoptedTargets original, EnergyAdoptedTargets adopted)
+    private static string AdjustmentText(
+        EnergyAdoptedTargets original, EnergyAdoptedTargets adopted, double followingFatG)
     {
         var parts = new List<string>();
-        if (original.TrainingDay.Kilocalories != adopted.TrainingDay.Kilocalories
-            || original.RestDay?.Kilocalories != adopted.RestDay?.Kilocalories)
+        if (!SameHundredths(original.TrainingDay.Kilocalories, adopted.TrainingDay.Kilocalories)
+            || !SameHundredths(original.RestDay?.Kilocalories, adopted.RestDay?.Kilocalories))
         {
             parts.Add(KilocaloriesText(adopted));
         }
 
-        if (MacrosChanged(original.TrainingDay, adopted.TrainingDay)
-            || (original.RestDay is { } rest && MacrosChanged(rest, adopted.RestDay!)))
+        if (MacrosChanged(original.TrainingDay, adopted.TrainingDay, followingFatG)
+            || (original.RestDay is { } rest && MacrosChanged(rest, adopted.RestDay!, followingFatG)))
         {
             parts.Add("Makros");
         }
@@ -180,12 +200,23 @@ public static class EnergyDerivationRecords
                 + $"Ruhetag {EnergyCalculator.German(rest.Kilocalories)} kcal"
             : $"Ziel {EnergyCalculator.German(adopted.TrainingDay.Kilocalories)} kcal";
 
-    /// <summary>Carbohydrates that only follow the new kcal do not count as changed.</summary>
-    private static bool MacrosChanged(EnergyDayValues original, EnergyDayValues adopted) =>
-        original.ProteinG != adopted.ProteinG
-        || original.FatG != adopted.FatG
-        || (adopted.CarbsG != original.CarbsG
-            && adopted.CarbsG != RemainingCarbs(adopted.Kilocalories, adopted.ProteinG, adopted.FatG));
+    /// <summary>Fat and carbohydrates that only follow the new kcal do not count as changed.</summary>
+    private static bool MacrosChanged(EnergyDayValues original, EnergyDayValues adopted, double followingFatG) =>
+        !SameHundredths(original.ProteinG, adopted.ProteinG)
+        || ChangedOnItsOwn(original.FatG, adopted.FatG, followingFatG)
+        || ChangedOnItsOwn(
+            original.CarbsG, adopted.CarbsG, RemainingCarbs(adopted.Kilocalories, adopted.ProteinG, adopted.FatG));
+
+    private static bool ChangedOnItsOwn(double original, double adopted, double following) =>
+        !SameHundredths(adopted, original) && !SameHundredths(adopted, following);
+
+    /// <summary>
+    /// Compares exactly, as whole hundredths: the precision a target phase stores. Null equals only null.
+    /// </summary>
+    private static bool SameHundredths(double? left, double? right) => Hundredths(left) == Hundredths(right);
+
+    private static long? Hundredths(double? value) =>
+        value is { } given ? (long)Math.Round(given * 100, MidpointRounding.AwayFromZero) : null;
 
     private static double RemainingCarbs(double kilocalories, double proteinG, double fatG) =>
         Math.Floor((kilocalories - (4 * proteinG) - (9 * fatG)) / 4.0);
@@ -202,11 +233,15 @@ public static class EnergyDerivationRecords
     /// <summary>One day with the user's values applied.</summary>
     private sealed record Day(string Name, EnergyDayValues Values, bool CarbsGiven)
     {
-        public static Day From(string name, EnergyDayValues original, EnergyDayAdjustment? change)
+        public static double AdoptedKilocalories(EnergyDayValues original, EnergyDayAdjustment? change) =>
+            Entered(change?.Kilocalories) ?? original.Kilocalories;
+
+        public static Day From(
+            string name, EnergyDayValues original, EnergyDayAdjustment? change, double followingFatG)
         {
-            double kilocalories = Entered(change?.Kilocalories) ?? original.Kilocalories;
+            double kilocalories = AdoptedKilocalories(original, change);
             double protein = Entered(change?.ProteinG) ?? original.ProteinG;
-            double fat = Entered(change?.FatG) ?? original.FatG;
+            double fat = Entered(change?.FatG) ?? followingFatG;
             double? carbs = Entered(change?.CarbsG);
             return new Day(
                 name,

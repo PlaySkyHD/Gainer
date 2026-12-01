@@ -14,6 +14,17 @@ import '../../support/energy_input_fixture.dart';
 void main() {
   final cases = loadFixtureCases('energy-derivation-record.json');
 
+  // Reine kcal-Änderungen folgen den Makro-Regeln des Rechners: P =
+  // round(2·80,47) = 161 bleibt, F = round(max(0,8·kg, 0,25·Ruhetag-Ziel/9))
+  // gilt an beiden Tagen.
+  // genau-aufbau-nur-kcal, 3300/2800: F = round(max(64,4; 77,8)) = 78,
+  //   KH floor((3300−644−702)/4) = 488 und floor((2800−644−702)/4) = 363.
+  // genau-aufbau-nur-trainingstag-kcal, 3300/2730: F = round(75,8) = 76,
+  //   KH 493 und 350.
+  // schnell-halten-nur-kcal, 80 kg, 3200: F = round(88,9) = 89,
+  //   KH floor((3200−640−801)/4) = 439.
+  // kcal-unter-protein-und-fett, 80 kg, 1219: F = max(64; 33,9) = 64,
+  //   KH floor((1219−640−576)/4) = 0.
   for (final testCase in cases) {
     test('Fall ${testCase['name']}', () => _verify(testCase));
   }
@@ -50,6 +61,26 @@ void main() {
             (error) => error.fields,
             'fields',
             ['trainingDay.proteinG'],
+          ),
+        ),
+        reason: '$value',
+      );
+    }
+  });
+
+  test('nicht endliche Ruhetag-kcal nennen nur die kcal', () {
+    for (final value in [double.nan, double.infinity, -double.infinity]) {
+      expect(
+        () => _largestRecord(
+          adjustment: EnergyTargetAdjustment(
+            restDay: EnergyDayAdjustment(kilocalories: value),
+          ),
+        ),
+        throwsA(
+          isA<EnergyCalculationException>().having(
+            (error) => error.fields,
+            'fields',
+            ['restDay.kcal'],
           ),
         ),
         reason: '$value',
