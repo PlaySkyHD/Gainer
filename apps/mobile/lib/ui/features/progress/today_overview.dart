@@ -294,6 +294,16 @@ class _WeightCard extends StatelessWidget {
           ),
           const SizedBox(height: GainerSpacing.xxs),
           _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
+          // Das Gewicht ist nicht von heute: Die Karte führt zum Check-in.
+          if (onTap != null &&
+              local == null &&
+              latest.date != _isoDate(today)) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            Text(
+              'Check-in eintragen',
+              style: GainerTypography.body.copyWith(color: colors.accent),
+            ),
+          ],
           if (data.weightSeries.length > 1) ...[
             const SizedBox(height: GainerSpacing.s),
             _WeightChart(

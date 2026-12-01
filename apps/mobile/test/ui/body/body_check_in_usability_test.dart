@@ -492,4 +492,150 @@ void main() {
       expect(startToday, findsNothing);
     });
   });
+
+  group('Heute-Einstieg aus Widget und Kurzbefehl', () {
+    final saveCheckIn = find.byKey(const ValueKey('body-save-checkin'));
+
+    testWidgets('Kaltstart: die Anfrage wartet auf das erste Laden', (
+      tester,
+    ) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final gate = Completer<void>();
+      final model = BodyViewModel(
+        _GatedBodyRepository(
+          store: LocalSyncStore(database: database, accountId: _account),
+          clock: () => _now,
+          gate: gate.future,
+        ),
+      )..requestTodayCheckIn();
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _now),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(saveCheckIn, findsNothing);
+      expect(model.todayCheckInRequested, isTrue);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsOneWidget);
+      expect(_weightFocused(tester), isTrue);
+      expect(model.todayCheckInRequested, isFalse);
+    });
+
+    testWidgets('ein Ladefehler verwirft die Anfrage', (tester) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = _GatedBodyRepository(
+        store: LocalSyncStore(database: database, accountId: _account),
+        clock: () => _now,
+      )..failing = true;
+      final model = BodyViewModel(repository)..requestTodayCheckIn();
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _now),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(model.errorMessage, isNotNull);
+      expect(model.todayCheckInRequested, isFalse);
+
+      // Ein späteres Laden öffnet kein Sheet mehr.
+      repository.failing = false;
+      await tester.runAsync(model.load);
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+
+    testWidgets('mit heutigem Check-in bleibt es beim Tab', (tester) async {
+      final setup = await _pump(tester, checkIns: {0: 82.4});
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(saveCheckIn, findsNothing);
+      expect(setup.model.todayCheckInRequested, isFalse);
+    });
+
+    testWidgets('ohne heutigen Check-in öffnet das Formular von heute', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(saveCheckIn, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('body-checkin-date')),
+          matching: find.text('Heute'),
+        ),
+        findsOneWidget,
+      );
+      // Öffnen speichert nichts.
+      expect(
+        (await tester.runAsync(setup.repository.read))!.checkIns,
+        hasLength(1),
+      );
+    });
+
+    testWidgets('ein offener Ziel-Editor bekommt kein Sheet darüber', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-save-goal')), findsOneWidget);
+      expect(saveCheckIn, findsNothing);
+      expect(setup.model.todayCheckInRequested, isFalse);
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+
+    testWidgets('ein offener Check-in-Editor verwirft die Anfrage', (
+      tester,
+    ) async {
+      final setup = await _pump(tester, checkIns: {1: 82.5});
+      await tester.tap(find.byKey(ValueKey('body-history-${_day(1)}')));
+      await tester.pumpAndSettle();
+      setup.model.requestTodayCheckIn();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsOneWidget);
+      expect(setup.model.todayCheckInRequested, isFalse);
+
+      // Nach dem Schließen taucht kein Sheet nachträglich auf.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      setup.model.requestCheckIn(_day(5));
+      setup.model.takeCheckInRequest();
+      await tester.pumpAndSettle();
+      expect(saveCheckIn, findsNothing);
+    });
+  });
+}
+
+/// Liest erst, wenn [gate] erfüllt ist; ein fehlgeschlagenes Tor wirft.
+class _GatedBodyRepository extends BodyRepository {
+  _GatedBodyRepository({required super.store, super.clock, this.gate});
+
+  final Future<void>? gate;
+
+  /// Lesen scheitert, solange gesetzt.
+  bool failing = false;
+
+  @override
+  Future<BodyTrackingSnapshot> read() async {
+    await gate;
+    if (failing) throw StateError('offline');
+    return super.read();
+  }
 }

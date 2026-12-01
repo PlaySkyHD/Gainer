@@ -166,6 +166,7 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Öffnet den Check-in eines Tages, den der Kalender angefordert hat. Nach
   /// dem Frame, damit der Tab-Wechsel zuerst sichtbar ist.
   void _onCheckInRequest() {
+    if (widget.viewModel.todayCheckInRequested) _scheduleTodayRequest();
     if (widget.viewModel.requestedCheckInDate == null || _editorOpen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _editorOpen) return;
@@ -175,6 +176,39 @@ class _BodyScreenState extends State<BodyScreen> {
       if (date == null) return;
       await _openCheckIn(widget.viewModel, day: date);
     });
+  }
+
+  /// Ob [_onTodayRequest] schon auf das nächste Bild wartet.
+  bool _todayRequestScheduled = false;
+
+  void _scheduleTodayRequest() {
+    if (_todayRequestScheduled) return;
+    _todayRequestScheduled = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _todayRequestScheduled = false;
+        if (mounted) _onTodayRequest();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Widget oder Kurzbefehl: öffnet das Formular von heute, wenn heute noch
+  /// kein Check-in gesichert ist und nichts anderes offen ist. Bis das erste
+  /// Laden fertig ist (Kaltstart), wartet die Anfrage; danach gilt sie genau
+  /// einmal, auch wenn sie nichts öffnet.
+  void _onTodayRequest() {
+    final model = widget.viewModel;
+    if (!model.todayCheckInRequested) return;
+    if (model.snapshot == null && model.errorMessage == null) return;
+    model.takeTodayCheckInRequest();
+    if (model.snapshot == null ||
+        _todayEntry(model) != null ||
+        _editorOpen ||
+        _goalEditorOpen ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return;
+    }
+    unawaited(_openCheckIn(model));
   }
 
   @override
