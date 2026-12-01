@@ -12,6 +12,7 @@ import '../body/check_in_format.dart';
 import '../cardio/cardio_format.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
+import '../training/active_workout_controller.dart';
 import '../training/training_format.dart';
 import '../training/training_schedule_format.dart';
 import '../training/training_today_card.dart';
@@ -38,9 +39,17 @@ class CalendarDayView extends StatelessWidget {
     this.onOpenTraining,
     this.liveSteps,
     this.overview,
+    this.activeWorkout,
+    this.onResume,
     required this.weightUnit,
     super.key,
   });
+
+  /// Aktives Training: Die Karte „Heute“ zeigt dann „Fortsetzen“.
+  final ActiveWorkoutController? activeWorkout;
+
+  /// Öffnet das laufende Training.
+  final VoidCallback? onResume;
 
   final CalendarDay day;
   final LocalDay today;
@@ -133,6 +142,8 @@ class CalendarDayView extends StatelessWidget {
             onStart: onStart,
             onSetup: onSetup,
             onActions: onActions,
+            activeWorkout: activeWorkout,
+            onResume: onResume,
           )
         : _planSection();
     return [

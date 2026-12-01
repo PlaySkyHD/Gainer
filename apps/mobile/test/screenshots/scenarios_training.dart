@@ -1,24 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
-import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
-import '../ui/training/rest_timer_test_support.dart';
 import 'screenshot_harness.dart';
 
-/// Öffnet den Pausentimer über dem laufenden Training. Die Vorschau-Fixture
-/// baut das Konto ohne Timer-Fabrik; der Timer kommt deshalb aus der
-/// Test-Fixture des Bereichs, mit echter Uhr und Standard-Shortcuts.
-Future<void> _openRestTimer(ScreenshotDriver d) async {
-  final fixture = RestTimerFixture(start: DateTime.now().toUtc());
-  final controller = fixture.controllerFor();
-  await d.tester.runAsync(controller.load);
-  final context = d.tester.element(find.byType(WorkoutScreen));
-  unawaited(showRestTimerSheet(context, controller));
-  await d.settle();
-}
+/// Öffnet den Pausentimer über den „Timer“-Knopf des laufenden Trainings.
+Future<void> _openRestTimer(ScreenshotDriver d) => d.tapSemantics('Timer');
 
 /// Startet das Training aus dem Plan über die Heute-Karte der Übersicht.
 Future<void> _startPlanWorkout(ScreenshotDriver d) async {

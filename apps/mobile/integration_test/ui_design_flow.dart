@@ -35,7 +35,7 @@ Future<void> runProgrammaticTabChecks(
 
   fixture.controller.shell.selectTab(MobileArea.body.index);
   await tester.pumpAndSettle();
-  expect(find.text('Verlauf'), findsOneWidget);
+  expect(find.byKey(const ValueKey('body-open-checkin')), findsOneWidget);
   fixture.controller.shell.selectTab(MobileArea.nutrition.index);
   await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('nutrition-entry-name')), findsOneWidget);
@@ -70,7 +70,7 @@ Future<void> runUiDesignCaptureFlow(
   await tester.pumpAndSettle();
 
   await _tapTab(tester, 'Check-in');
-  expect(find.text('Verlauf'), findsOneWidget);
+  expect(find.byKey(const ValueKey('body-open-checkin')), findsOneWidget);
   await capture('tab-checkin');
   await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
   await tester.pumpAndSettle();

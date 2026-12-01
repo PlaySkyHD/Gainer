@@ -260,6 +260,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     await _reload();
   }
 
+  /// Öffnet das laufende Training aus der Karte „Heute“.
+  Future<void> _resume() async {
+    final running = widget.activeWorkout.active;
+    if (running == null) return;
+    await openWorkoutScreen(
+      context,
+      repository: widget.training,
+      activeWorkout: widget.activeWorkout,
+      workoutId: running.workoutId,
+    );
+    await _reload();
+  }
+
   /// „Zählt als“ für einen Tag; ändert nur das Ernährungsziel.
   Future<void> _chooseDayKind(CalendarDay day) async {
     final nutrition = widget.nutrition;
@@ -483,6 +496,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     overview: widget.overview,
     weightUnit: unit,
     onStart: _start,
+    activeWorkout: widget.activeWorkout,
+    onResume: _resume,
     onSetup: _openSchedule,
     onActions: _openActions,
     onOpenWorkout: _openWorkout,

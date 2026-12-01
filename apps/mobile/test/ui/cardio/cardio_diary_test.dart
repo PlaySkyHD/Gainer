@@ -253,6 +253,9 @@ void main() {
   testWidgets('Herz-Button öffnet das Start-Sheet', (tester) async {
     await pumpHome(tester);
 
+    // Cardio startet über das „+“-Menü des Tagebuchs.
+    await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
+    await pumpUi(tester);
     await tester.tap(find.bySemanticsLabel('Cardio starten'));
     await pumpUi(tester);
 
@@ -284,6 +287,8 @@ void main() {
       expect(find.byType(CardioLiveScreen), findsNothing);
 
       // Nur eine laufende Einheit: der Herz-Button öffnet die laufende.
+      await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
+      await pumpUi(tester);
       await tester.tap(find.bySemanticsLabel('Cardio starten'));
       await pumpUi(tester);
       expect(find.byType(CardioLiveScreen), findsOneWidget);

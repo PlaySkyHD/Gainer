@@ -15,6 +15,7 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
+import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
@@ -22,6 +23,7 @@ import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/auth/sync_foreground_scheduler.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/native/native_feature_lifecycle_coordinator.dart';
+import 'package:gainer_mobile/data/services/native/rest_timer_alert_port.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
@@ -41,6 +43,7 @@ import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 
 import 'ui_screenshot_seed.dart';
 
@@ -233,7 +236,21 @@ Future<UiDesignFixture> createUiDesignFixture({
     ),
     trainingPreferences: trainingLog.preferences,
   );
-  final activeWorkout = ActiveWorkoutController(trainingLog);
+  // Mit richData wie in der App mit Pausentimer, damit „Timer“ bedienbar ist.
+  final restTimerStore = RestTimerStore(store: store);
+  final activeWorkout = richData
+      ? ActiveWorkoutController(
+          trainingLog,
+          restTimerFactory: (workoutId) => RestTimerController(
+            workoutId: workoutId,
+            store: restTimerStore,
+            notifications: native,
+            haptics: native,
+            alerts: native,
+            preferences: trainingLog.preferences,
+          ),
+        )
+      : ActiveWorkoutController(trainingLog);
   final cardioRepository = CardioRepository(
     store: store,
     personalData: personalData,
@@ -517,12 +534,16 @@ class _FixtureHeartRate implements HeartRatePlatform {
 
 class _FixtureNativeFeatures
     implements
+        RestTimerAlertPort,
         CapturePlatform,
         TimerNotificationPlatform,
         HapticsPlatform,
         HealthPlatform,
         ExtensionSnapshotPlatform,
         LiveActivityPlatform {
+  @override
+  Future<void> playSound(String soundId) async {}
+
   @override
   Future<String?> scanBarcode() async => null;
 
