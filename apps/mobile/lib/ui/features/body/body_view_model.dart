@@ -131,8 +131,8 @@ class BodyViewModel extends ChangeNotifier {
     return loaded;
   }
 
-  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf und die
-  /// Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
+  /// Speichert den Check-in. Übergeben werden nur Gewicht, Schlaf, Körperfett,
+  /// fettfreie Masse und die Health-Schritte; alles andere (Kalorien, Makros, bisherige Schritte)
   /// übernimmt das Repository aus dem gespeicherten Check-in, nicht aus dem
   /// möglicherweise veralteten `snapshot`.
   /// Schreiben nach Health ist best effort und blockiert das Speichern nie.
@@ -142,6 +142,7 @@ class BodyViewModel extends ChangeNotifier {
     int? sleepMinutes,
     DateTime? bedtime,
     DateTime? wake,
+    BodyCompositionInput composition = BodyCompositionInput.none,
   }) => _run(() async {
     final healthSnapshot = _checkInHealthDate == localDate
         ? checkInHealth
@@ -152,22 +153,32 @@ class BodyViewModel extends ChangeNotifier {
         weightKg: weightKg,
         steps: healthSnapshot?.steps,
         sleepMinutes: sleepMinutes,
+        bodyFatPercent: composition.bodyFatPercent,
+        leanBodyMassKg: composition.leanBodyMassKg,
+        clearBodyFat: composition.clearBodyFat,
+        clearLeanBodyMass: composition.clearLeanBodyMass,
       ),
     );
-    if (_disposed) return;
-    if (health != null && healthSnapshot != null) {
-      await health!.writeBack(
-        localDate: localDate,
-        snapshot: healthSnapshot,
-        weightKg: weightKg,
-        bedtime: bedtime,
-        wake: wake,
-      );
-    }
     if (_disposed) return;
     final loaded = await repository.read();
     if (_disposed) return;
     snapshot = loaded;
+    if (health != null && healthSnapshot != null) {
+      // Gespeicherter, gemessener oder eingegebener Wert; nie ein berechneter.
+      final stored = loaded.checkIns
+          .where((item) => item.value.localDate == localDate)
+          .firstOrNull
+          ?.value;
+      await health!.writeBack(
+        localDate: localDate,
+        snapshot: healthSnapshot,
+        weightKg: weightKg,
+        bodyFatPercent: stored?.bodyFatPercent,
+        leanBodyMassKg: stored?.leanBodyMassKg,
+        bedtime: bedtime,
+        wake: wake,
+      );
+    }
   }, saving: true);
 
   Future<void> _run(

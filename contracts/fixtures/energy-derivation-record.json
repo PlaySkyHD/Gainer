@@ -6,7 +6,7 @@
     "Zielphasen-Regeln: kcal über 0 bis 20000, jedes Makro über 0 bis 2000 g. Berechnete Kohlenhydrate von höchstens 0 ergeben macrosExceedEnergy.",
     "adjustedByUser ist genau dann wahr, wenn ein übernommener Wert vom berechneten abweicht; nur dann gibt es userAdjustment und den Zusatz in reasonText.",
     "rateTargetKgPerWeek folgt der berechneten Anpassung: adjustmentKcal · 7 / 5500 beim Zunehmen, / 7700 beim Abnehmen, 0 beim Halten.",
-    "Herkunft: weightKg checkIn oder manual; dailyActivityLevel und palLevel suggested, manual oder previousTarget (aus der Herleitung des zuvor gültigen berechneten Ziels, weil es keinen Vorschlag gab); bodyFatPercent und sessions suggested oder manual, sessions je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
+    "Herkunft: weightKg checkIn oder manual; bodyFatPercent checkIn, suggested oder manual; dailyActivityLevel und palLevel suggested, manual oder previousTarget (aus der Herleitung des zuvor gültigen berechneten Ziels, weil es keinen Vorschlag gab); sessions suggested oder manual, je Eintrag von inputs.sessions. Ungenutzte Werte haben null.",
     "Begrenzung einer Neuberechnung (limit.previousKcal = Hauptziel der bisherigen Zielphase, über 0 bis 20000): Weicht das berechnete Hauptziel um mehr als 200 kcal ab (Vergleich in ganzen Hundertsteln), gilt previousKcal ± 200; derselbe Korrekturbetrag gilt für das Ruhetag-Ziel, die Makros folgen wie bei einer reinen kcal-Änderung. recalculationLimit nennt maxChangeKcal, previousKcal, correctionKcal, original (berechnet) und final (begrenzt) und fehlt, wenn die Begrenzung nicht greift. Werte des Nutzers gehen den begrenzten kcal vor; adjustedByUser und userAdjustment vergleichen dann mit den begrenzten Zielen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“."
   ],
   "cases": [
@@ -1774,7 +1774,7 @@
     },
     {
       "name": "genau-diaet-eigenes-tempo-vorheriges-ziel",
-      "description": "Diät mit eigenem Tempo −25 % und Körperfett 23 % (manuell); die Alltagsstufe stammt aus dem vorherigen berechneten Ziel (previousTarget). inputs nennt customRatePercent, rate ist null.",
+      "description": "Diät mit eigenem Tempo −25 % und Körperfett 23 % aus dem neuesten Check-in (checkIn); die Alltagsstufe stammt aus dem vorherigen berechneten Ziel (previousTarget). inputs nennt customRatePercent, rate ist null.",
       "energyInput": {
         "sex": "male",
         "birthDate": "2004-03-10",
@@ -1798,7 +1798,7 @@
       },
       "inputOrigins": {
         "weightKg": "checkIn",
-        "bodyFatPercent": "manual",
+        "bodyFatPercent": "checkIn",
         "dailyActivityLevel": "previousTarget",
         "sessions": []
       },
@@ -1879,7 +1879,7 @@
         "rateTargetKgPerWeek": -0.5645454545454546,
         "inputOrigins": {
           "weightKg": "checkIn",
-          "bodyFatPercent": "manual",
+          "bodyFatPercent": "checkIn",
           "dailyActivityLevel": "previousTarget",
           "palLevel": null,
           "sessions": []

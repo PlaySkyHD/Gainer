@@ -35,9 +35,9 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Gainer wandelt deine diktierte Mahlzeitbeschreibung auf dem iPhone in Text um. Die Aufnahme verlässt das Gerät nicht.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Gainer liest Körpergewicht, Schritte und Schlaf, um deinen Check-in vorauszufüllen und Körpergewichtsproben auf deine Anfrage zu prüfen. Außerdem liest Gainer Schritte, aktive Energie, Workouts, Puls und Distanz, um deine Tagesaktivität und Cardio-Einheiten aus Apple Health zu übernehmen.</string>
+	<string>Gainer liest Körpergewicht, Körperfett und fettfreie Masse, Schritte und Schlaf, um deinen Check-in vorauszufüllen und Körpergewichtsproben auf deine Anfrage zu prüfen. Außerdem liest Gainer Schritte, aktive Energie, Workouts, Puls und Distanz, um deine Tagesaktivität und Cardio-Einheiten aus Apple Health zu übernehmen.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Gainer schreibt dein Gewicht und deinen Schlaf aus dem Check-in sowie abgeschlossene Workouts sowie Cardio-Einheiten mit Puls nach deiner Bestätigung in Apple Health.</string>
+	<string>Gainer schreibt dein Gewicht, Körperfett, deine fettfreie Masse und deinen Schlaf aus dem Check-in sowie abgeschlossene Workouts sowie Cardio-Einheiten mit Puls nach deiner Bestätigung in Apple Health.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>GainerAppGroupIdentifier</key>

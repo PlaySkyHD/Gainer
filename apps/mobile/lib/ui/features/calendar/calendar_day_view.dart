@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -314,6 +315,8 @@ class CalendarDayView extends StatelessWidget {
           value: calendarWeight(checkIn.weightKg, weightUnit),
           onTap: onOpenCheckIn,
         ),
+      for (final line in bodyCompositionLines(checkIn, weightUnit))
+        _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
       if (steps != null)
         _ValueRow(
           label: 'Schritte',

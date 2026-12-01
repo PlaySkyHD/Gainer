@@ -34,7 +34,7 @@ Die Anpassung MUST `round(Gesamtumsatz · Rate / 100)` sein: Abnehmen −10, −
 
 ### Requirement: Zieltempo, Herkunft und Körperziel in der Herleitung
 
-Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/5500` beim Zunehmen, `·7/7700` beim Abnehmen, 0 beim Halten), `inputOrigins` und den Snapshot des Körperziels (`id`, `kind`, Start- und Zielgewicht, Start- und Zieldatum). Gewicht: `checkIn` oder `manual`; Alltagsstufe und PAL: `suggested`, `manual` oder `previousTarget`; Körperfett und Einheiten: `suggested` oder `manual`. Ungenutzte Werte haben keine Herkunft.
+Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/5500` beim Zunehmen, `·7/7700` beim Abnehmen, 0 beim Halten), `inputOrigins` und den Snapshot des Körperziels (`id`, `kind`, Start- und Zielgewicht, Start- und Zieldatum). Gewicht: `checkIn` oder `manual`; Körperfett: `checkIn`, `suggested` oder `manual`; Alltagsstufe und PAL: `suggested`, `manual` oder `previousTarget`; Einheiten: `suggested` oder `manual`. Ungenutzte Werte haben keine Herkunft.
 
 #### Scenario: Zieltempo beim Aufbau
 

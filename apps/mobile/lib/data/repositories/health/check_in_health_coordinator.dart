@@ -9,6 +9,12 @@ class CheckInHealthSnapshot {
     this.weightKg,
     this.weightChecked = false,
     this.hasForeignWeight = false,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.bodyFatChecked = false,
+    this.leanBodyMassChecked = false,
+    this.hasForeignBodyFat = false,
+    this.hasForeignLeanBodyMass = false,
     this.steps,
     this.sleep,
     this.sleepChecked = false,
@@ -25,6 +31,18 @@ class CheckInHealthSnapshot {
   /// Für den Tag liegt eine Probe einer anderen Quelle als Gainer vor.
   final bool hasForeignWeight;
 
+  /// Jüngster plausibler Wert des Tages: Körperfett 2–70 %, fettfreie Masse > 0.
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+
+  /// Das Lesen war erfolgreich; nur dann wird später geschrieben.
+  final bool bodyFatChecked;
+  final bool leanBodyMassChecked;
+
+  /// Für den Tag liegt eine Probe einer anderen Quelle als Gainer vor.
+  final bool hasForeignBodyFat;
+  final bool hasForeignLeanBodyMass;
+
   final int? steps;
   final HealthSleepWindow? sleep;
   final bool sleepChecked;
@@ -32,7 +50,7 @@ class CheckInHealthSnapshot {
   bool get hasForeignSleep => sleep != null && !sleep!.fromGainer;
 }
 
-/// Liest Gewicht, Schritte und Schlaf für den Check-in und schreibt Gewicht und
+/// Liest Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf für den Check-in und schreibt Gewicht und
 /// Schlaf nach Apple Health zurück. Fehler blockieren nie das Speichern.
 class CheckInHealthCoordinator {
   CheckInHealthCoordinator({
@@ -106,12 +124,20 @@ class CheckInHealthCoordinator {
     final night = nightWindow(localDate);
 
     final weight = day == null ? null : await _readWeight(day);
+    final bodyFat = day == null ? null : await _readBodyFat(day);
+    final lean = day == null ? null : await _readLeanBodyMass(day);
     final steps = day == null ? null : await _readDaySteps(day);
     final sleep = night == null ? null : await _readNightSleep(night);
     return CheckInHealthSnapshot(
       weightKg: weight?.kilograms,
       weightChecked: weight != null,
       hasForeignWeight: weight?.foreign ?? false,
+      bodyFatPercent: bodyFat?.value,
+      leanBodyMassKg: lean?.value,
+      bodyFatChecked: bodyFat != null,
+      leanBodyMassChecked: lean != null,
+      hasForeignBodyFat: bodyFat?.foreign ?? false,
+      hasForeignLeanBodyMass: lean?.foreign ?? false,
       steps: steps,
       sleep: sleep?.window,
       sleepChecked: sleep != null,
@@ -142,6 +168,63 @@ class CheckInHealthCoordinator {
       _onError(error);
       return null;
     }
+  }
+
+  Future<({double? value, bool foreign})?> _readBodyFat(
+    ({DateTime from, DateTime to}) day,
+  ) async {
+    try {
+      return _latest(
+        await platform.readBodyFatPercentSamples(
+          fromUtc: day.from,
+          toUtc: day.to,
+        ),
+        day,
+        (value) => value >= 2 && value <= 70,
+      );
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  Future<({double? value, bool foreign})?> _readLeanBodyMass(
+    ({DateTime from, DateTime to}) day,
+  ) async {
+    try {
+      return _latest(
+        await platform.readLeanBodyMassSamples(
+          fromUtc: day.from,
+          toUtc: day.to,
+        ),
+        day,
+        (value) => value > 0,
+      );
+    } catch (error) {
+      _onError(error);
+      return null;
+    }
+  }
+
+  /// Jüngster gültiger Wert innerhalb des Tagesfensters und ob eine Probe
+  /// einer anderen Quelle als Gainer vorliegt.
+  ({double? value, bool foreign}) _latest(
+    List<BodyCompositionSample> samples,
+    ({DateTime from, DateTime to}) day,
+    bool Function(double value) isPlausible,
+  ) {
+    final valid = [
+      for (final sample in samples)
+        if (sample.value.isFinite &&
+            isPlausible(sample.value) &&
+            !sample.measuredAtUtc.isBefore(day.from) &&
+            sample.measuredAtUtc.isBefore(day.to))
+          sample,
+    ]..sort((a, b) => a.measuredAtUtc.compareTo(b.measuredAtUtc));
+    return (
+      value: valid.isEmpty ? null : valid.last.value,
+      foreign: valid.any((sample) => !sample.isFromGainer),
+    );
   }
 
   Future<int?> _readDaySteps(({DateTime from, DateTime to}) day) async {
@@ -177,36 +260,65 @@ class CheckInHealthCoordinator {
     }
   }
 
-  /// Schreibt Gewicht und Schlaf nach Health, sofern keine fremde Probe
-  /// vorliegt. Fehler und fehlende Berechtigung werden nur protokolliert.
+  /// Schreibt Gewicht, Körperfett, fettfreie Masse und Schlaf nach Health,
+  /// sofern keine fremde Probe vorliegt. Körperfett und fettfreie Masse sind
+  /// nur gemessene oder eingegebene Werte, nie berechnete. Fehler und fehlende
+  /// Berechtigung werden nur protokolliert.
   Future<void> writeBack({
     required String localDate,
     required CheckInHealthSnapshot snapshot,
     required double weightKg,
+    double? bodyFatPercent,
+    double? leanBodyMassKg,
     DateTime? bedtime,
     DateTime? wake,
   }) async {
     final now = _clock();
+    final day = DateTime.parse(localDate);
+    final isToday =
+        day.year == now.year && day.month == now.month && day.day == now.day;
+    // Heute zählt der Speicherzeitpunkt, frühere Tage mittags.
+    final measuredAt =
+        (isToday ? now : DateTime(day.year, day.month, day.day, 12)).toUtc();
     if (snapshot.weightChecked &&
         !snapshot.hasForeignWeight &&
         weightKg.isFinite &&
         weightKg > 0) {
-      final day = DateTime.parse(localDate);
-      final isToday =
-          day.year == now.year && day.month == now.month && day.day == now.day;
-      // Heute zählt der Speicherzeitpunkt, frühere Tage mittags.
-      final measuredAt = isToday
-          ? now
-          : DateTime(day.year, day.month, day.day, 12);
-      try {
-        await platform.writeBodyMass(
+      await _attempt(
+        () => platform.writeBodyMass(
           kilograms: weightKg,
-          measuredAtUtc: measuredAt.toUtc(),
+          measuredAtUtc: measuredAt,
           syncIdentifier: _syncIdentifier(localDate, 'weight'),
-        );
-      } catch (error) {
-        _onError(error);
-      }
+        ),
+      );
+    }
+    if (snapshot.bodyFatChecked &&
+        !snapshot.hasForeignBodyFat &&
+        bodyFatPercent != null &&
+        bodyFatPercent.isFinite &&
+        bodyFatPercent >= 2 &&
+        bodyFatPercent <= 70) {
+      await _attempt(
+        () => platform.writeBodyFatPercent(
+          percent: bodyFatPercent,
+          measuredAtUtc: measuredAt,
+          syncIdentifier: _syncIdentifier(localDate, 'bodyfat'),
+        ),
+      );
+    }
+    if (snapshot.leanBodyMassChecked &&
+        !snapshot.hasForeignLeanBodyMass &&
+        leanBodyMassKg != null &&
+        leanBodyMassKg.isFinite &&
+        leanBodyMassKg > 0 &&
+        leanBodyMassKg < weightKg) {
+      await _attempt(
+        () => platform.writeLeanBodyMass(
+          kilograms: leanBodyMassKg,
+          measuredAtUtc: measuredAt,
+          syncIdentifier: _syncIdentifier(localDate, 'leanmass'),
+        ),
+      );
     }
     if (snapshot.sleepChecked &&
         !snapshot.hasForeignSleep &&
@@ -223,6 +335,14 @@ class CheckInHealthCoordinator {
       } catch (error) {
         _onError(error);
       }
+    }
+  }
+
+  Future<void> _attempt(Future<Object?> Function() write) async {
+    try {
+      await write();
+    } catch (error) {
+      _onError(error);
     }
   }
 

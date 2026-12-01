@@ -5,6 +5,14 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 class FakeHealthPlatform implements HealthPlatform {
   bool available = true;
   List<BodyMassSample> bodyMass = const [];
+  List<BodyCompositionSample> bodyFat = const [];
+  List<BodyCompositionSample> leanBodyMass = const [];
+
+  /// Wirft nur beim Lesen von Körperfett bzw. fettfreier Masse, wenn gesetzt.
+  Object? bodyCompositionReadError;
+
+  /// Hält die Körperfett-Antwort zurück, bis das Future abgeschlossen ist.
+  Future<void>? bodyCompositionGate;
   int? steps;
 
   /// Schritte je Tag nach Beginn des Lesefensters; ersetzt [steps].
@@ -22,6 +30,8 @@ class FakeHealthPlatform implements HealthPlatform {
   final List<({DateTime from, DateTime to})> stepReads = [];
   final List<({DateTime from, DateTime to})> sleepReads = [];
   final List<({double kg, DateTime at, String id})> bodyMassWrites = [];
+  final List<({double percent, DateTime at, String id})> bodyFatWrites = [];
+  final List<({double kg, DateTime at, String id})> leanBodyMassWrites = [];
   final List<({DateTime bed, DateTime wake, String id})> sleepWrites = [];
 
   @override
@@ -40,6 +50,26 @@ class FakeHealthPlatform implements HealthPlatform {
     bodyMassReads.add((from: fromUtc, to: toUtc));
     if (readError != null) throw readError!;
     return bodyMass;
+  }
+
+  @override
+  Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    await bodyCompositionGate;
+    if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
+    return bodyFat;
+  }
+
+  @override
+  Future<List<BodyCompositionSample>> readLeanBodyMassSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    await bodyCompositionGate;
+    if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
+    return leanBodyMass;
   }
 
   @override
@@ -78,6 +108,36 @@ class FakeHealthPlatform implements HealthPlatform {
   }) async {
     if (writeError != null) throw writeError!;
     bodyMassWrites.add((kg: kilograms, at: measuredAtUtc, id: syncIdentifier));
+    return writeResult;
+  }
+
+  @override
+  Future<HealthWriteStatus> writeBodyFatPercent({
+    required double percent,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async {
+    if (writeError != null) throw writeError!;
+    bodyFatWrites.add((
+      percent: percent,
+      at: measuredAtUtc,
+      id: syncIdentifier,
+    ));
+    return writeResult;
+  }
+
+  @override
+  Future<HealthWriteStatus> writeLeanBodyMass({
+    required double kilograms,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async {
+    if (writeError != null) throw writeError!;
+    leanBodyMassWrites.add((
+      kg: kilograms,
+      at: measuredAtUtc,
+      id: syncIdentifier,
+    ));
     return writeResult;
   }
 

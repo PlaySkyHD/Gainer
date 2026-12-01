@@ -56,8 +56,9 @@ public sealed record CalculationArguments(
     public const string WeightHelp =
         "Body weight in kg for this calculation only; default is the newest check-in. It is not saved as a check-in.";
     public const string BodyFatHelp =
-        "Body fat in percent (2 to 70), e.g. from a smart scale, for this calculation only: adds the Katch-McArdle " +
-        "comparison and lean mass with protein per kg lean mass. The targets still follow Mifflin-St Jeor.";
+        "Body fat in percent (2 to 70) for this calculation only; default is the newest check-in with body fat of the " +
+        "last 90 days (e.g. a smart scale through Apple Health). Adds the Katch-McArdle comparison and lean mass with " +
+        "protein per kg lean mass; the targets still follow Mifflin-St Jeor.";
 }
 
 /// <summary>A calculated target of today with everything it was derived from; nothing is saved yet.</summary>
@@ -67,7 +68,8 @@ public sealed record CalculatedTargetPlan(
     EnergyAdoption Adoption,
     ActivitySuggestion Suggestion,
     DateOnly? WeightCheckInDate,
-    EnergyDerivation Derivation);
+    EnergyDerivation Derivation,
+    DateOnly? BodyFatCheckInDate = null);
 
 /// <summary>One compared pace: its plan, or the reason why there is none.</summary>
 public sealed record CalculatedScenarioPlan(EnergyRate? Rate, int? RatePercent, CalculatedTargetPlan? Plan, string? Error);
@@ -85,6 +87,9 @@ public sealed class CalculatedTargetPlanner(
     TimeProvider timeProvider)
 {
     private const int AdultAge = 18;
+
+    /// <summary>An older body fat value is too stale to be a default.</summary>
+    private const int BodyFatDays = 90;
     private const string UnderAge =
         "The calorie calculator is only for adults aged 18 or older; Gainer calculates no target.";
 
@@ -131,7 +136,13 @@ public sealed class CalculatedTargetPlanner(
         EnergyCalculatorInput input = Input(context, rate ?? (ratePercent is null ? EnergyRate.Moderate : null), ratePercent);
         (EnergyDerivation derivation, EnergyAdoption adoption) = Calculate(input, context.Goal, Origins(context));
         return new CalculatedTargetPlan(
-            context.Today, context.Goal, adoption, context.Suggestion, context.WeightCheckInDate, derivation);
+            context.Today,
+            context.Goal,
+            adoption,
+            context.Suggestion,
+            context.WeightCheckInDate,
+            derivation,
+            context.BodyFat.Date);
     }
 
     /// <summary>
@@ -151,6 +162,9 @@ public sealed class CalculatedTargetPlanner(
             ? await bodyTracking.GetLatestCheckInAsync(today, cancellationToken)
             : null;
         double? weight = arguments.WeightKg ?? (double?)checkIn?.Values.WeightKg;
+        BodyFatChoice bodyFat = arguments.BodyFatPercent is { } given
+            ? new BodyFatChoice(given, EnergyValueOrigin.Manual, null)
+            : await StoredBodyFatAsync(today, cancellationToken);
         ActivitySuggestion suggestion = await activities.GetAsync(today, McpDates.TimeZone, cancellationToken);
         EnergyDerivationInputs? previous = await PreviousInputsAsync(today, cancellationToken);
         EnergyMode mode = arguments.Mode ?? EnergyMode.Detailed;
@@ -204,7 +218,17 @@ public sealed class CalculatedTargetPlanner(
         }
 
         return new PlanContext(
-            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, arguments);
+            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, bodyFat, arguments);
+    }
+
+    /// <summary>The newest body fat of the check-ins of the last <see cref="BodyFatDays"/> days, or none.</summary>
+    private async Task<BodyFatChoice> StoredBodyFatAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DailyCheckInSnapshot> checkIns = await bodyTracking.GetCheckInsBetweenAsync(
+            today.AddDays(1 - BodyFatDays), today, cancellationToken);
+        return checkIns.LastOrDefault(item => item.Values.BodyFatPercent is not null) is { } latest
+            ? new BodyFatChoice((double)latest.Values.BodyFatPercent!.Value, EnergyValueOrigin.CheckIn, latest.LocalDate)
+            : default;
     }
 
     /// <summary>The inputs of the calculated target that applies today, or null without a readable one.</summary>
@@ -231,7 +255,7 @@ public sealed class CalculatedTargetPlanner(
         OnDate = context.Today,
         HeightCm = (double)context.Profile.HeightCm!.Value,
         WeightKg = context.WeightKg,
-        BodyFatPercent = context.Arguments.BodyFatPercent,
+        BodyFatPercent = context.BodyFat.Value,
         Mode = context.Mode,
         PalLevel = context.Pal.Value,
         DailyActivityLevel = context.Daily.Value,
@@ -257,7 +281,7 @@ public sealed class CalculatedTargetPlanner(
         List<EnergySession> unmatched = [.. context.Suggestion.Sessions];
         return new EnergyInputOrigins(
             context.Arguments.WeightKg is null ? EnergyValueOrigin.CheckIn : EnergyValueOrigin.Manual,
-            context.Arguments.BodyFatPercent is null ? null : EnergyValueOrigin.Manual,
+            context.BodyFat.Origin,
             context.Daily.Origin,
             context.Pal.Origin,
             [.. inputs.Sessions.Select(session =>
@@ -320,6 +344,9 @@ public sealed class CalculatedTargetPlanner(
         _ => $"{field} is outside the limits of a nutrition target.",
     };
 
+    /// <summary>The body fat of the calculation, its origin and the day of its check-in.</summary>
+    private readonly record struct BodyFatChoice(double? Value, EnergyValueOrigin? Origin, DateOnly? Date);
+
     /// <summary>A chosen activity level and where it came from; both null without a value.</summary>
     private readonly record struct Choice<T>(T? Value, EnergyValueOrigin? Origin)
         where T : struct;
@@ -335,5 +362,6 @@ public sealed class CalculatedTargetPlanner(
         EnergyMode Mode,
         Choice<EnergyDailyActivityLevel> Daily,
         Choice<EnergyPalLevel> Pal,
+        BodyFatChoice BodyFat,
         CalculationArguments Arguments);
 }

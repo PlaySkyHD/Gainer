@@ -44,6 +44,23 @@ class PlatformBodyMassSample {
   final String? syncIdentifier;
 }
 
+/// Körperfett (Prozent) oder fettfreie Masse (kg) aus Apple Health.
+class PlatformBodyCompositionSample {
+  const PlatformBodyCompositionSample({
+    required this.measuredAtUtcEpochMilliseconds,
+    required this.value,
+    required this.sourceName,
+    this.syncIdentifier,
+  });
+
+  final int measuredAtUtcEpochMilliseconds;
+  final double value;
+  final String sourceName;
+
+  /// `HKMetadataKeySyncIdentifier` der Probe; null bei fremden Quellen.
+  final String? syncIdentifier;
+}
+
 /// Schlafanalyse einer Nacht: früheste Einschlafzeit bis späteste Aufwachzeit.
 class PlatformSleepWindow {
   const PlatformSleepWindow({
@@ -431,7 +448,22 @@ abstract class MobilePlatformApi {
     int toUtcEpochMilliseconds,
   );
 
-  /// Fragt Lesen (Gewicht, Schritte, Schlaf) und Schreiben (Gewicht, Schlaf)
+  /// Körperfett-Proben im Zeitraum, Wert in Prozent (0–100).
+  @async
+  List<PlatformBodyCompositionSample> readBodyFatPercentSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
+
+  /// Proben der fettfreien Masse im Zeitraum, Wert in kg.
+  @async
+  List<PlatformBodyCompositionSample> readLeanBodyMassSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
+
+  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
+  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
   /// für den Check-in in einem Systemdialog an.
   @async
   PlatformAuthorizationRequestResult requestCheckInAuthorization();
@@ -448,6 +480,23 @@ abstract class MobilePlatformApi {
 
   @async
   PlatformHealthWriteStatus writeBodyMass(
+    double kilograms,
+    int measuredAtUtcEpochMilliseconds,
+    String syncIdentifier,
+  );
+
+  /// Schreibt Körperfett (Wert in Prozent 0–100) als Probe; dieselbe
+  /// `syncIdentifier` ersetzt sie.
+  @async
+  PlatformHealthWriteStatus writeBodyFatPercent(
+    double percent,
+    int measuredAtUtcEpochMilliseconds,
+    String syncIdentifier,
+  );
+
+  /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
+  @async
+  PlatformHealthWriteStatus writeLeanBodyMass(
     double kilograms,
     int measuredAtUtcEpochMilliseconds,
     String syncIdentifier,

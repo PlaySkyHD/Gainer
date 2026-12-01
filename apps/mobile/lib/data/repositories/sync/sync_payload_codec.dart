@@ -217,7 +217,12 @@ class SyncPayloadCodec {
         if (body.containsKey(key)) key: body[key],
       // Neue optionale Werte nur senden, wenn gesetzt (alte Server kennen sie
       // nicht).
-      for (final key in ['restingHeartRateBpm', 'restingHrvMs'])
+      for (final key in [
+        'restingHeartRateBpm',
+        'restingHrvMs',
+        'bodyFatPercent',
+        'leanBodyMassKg',
+      ])
         if (body[key] != null) key: body[key],
     };
     return mutation.operation == LocalMutationOperation.create

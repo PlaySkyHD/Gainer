@@ -10,6 +10,14 @@ struct NativeBodyMassSample {
   let syncIdentifier: String?
 }
 
+/// Körperfett (Prozent, 0–100) oder fettfreie Masse (kg) aus Apple Health.
+struct NativeBodyCompositionSample {
+  let measuredAtUtcEpochMilliseconds: Int64
+  let value: Double
+  let sourceName: String
+  let syncIdentifier: String?
+}
+
 /// Ein Schlaf-Abschnitt aus der Health-Schlafanalyse (`rawValue` = `HKCategoryValueSleepAnalysis`).
 struct NativeSleepSegment {
   let start: Date
@@ -239,16 +247,57 @@ final class NativeHealthKit {
     }
   }
 
-  /// Ein Systemdialog für alle Check-in-Typen: Lesen Gewicht, Schritte, Schlaf;
+  /// Körperfett in Prozent; HealthKit liefert einen Anteil von 0 bis 1.
+  func readBodyFatPercentSamples(from start: Date, to end: Date) async throws -> [NativeBodyCompositionSample] {
+    try await readBodyComposition(identifier: .bodyFatPercentage, from: start, to: end) {
+      $0.doubleValue(for: HKUnit.percent()) * 100
+    }
+  }
+
+  /// Fettfreie Masse in kg (`leanBodyMass`), nicht Muskelmasse.
+  func readLeanBodyMassSamples(from start: Date, to end: Date) async throws -> [NativeBodyCompositionSample] {
+    try await readBodyComposition(identifier: .leanBodyMass, from: start, to: end) {
+      $0.doubleValue(for: .gramUnit(with: .kilo))
+    }
+  }
+
+  private func readBodyComposition(
+    identifier: HKQuantityTypeIdentifier,
+    from start: Date,
+    to end: Date,
+    convert: (HKQuantity) -> Double
+  ) async throws -> [NativeBodyCompositionSample] {
+    guard isAvailable(), let type = HKObjectType.quantityType(forIdentifier: identifier) else {
+      throw NativeHealthKitError.unavailable
+    }
+    try validateRange(from: start, to: end)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+    let samples = try await queryBodyMass(type: type, predicate: predicate, sort: sort)
+    return samples.compactMap { sample in
+      let value = convert(sample.quantity)
+      guard value.isFinite, value > 0 else { return nil }
+      return NativeBodyCompositionSample(
+        measuredAtUtcEpochMilliseconds: Int64(sample.startDate.timeIntervalSince1970 * 1000),
+        value: value,
+        sourceName: sample.sourceRevision.source.name,
+        syncIdentifier: sample.metadata?[HKMetadataKeySyncIdentifier] as? String
+      )
+    }
+  }
+
+  /// Ein Systemdialog für alle Check-in-Typen: Lesen Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf;
   /// Schreiben Gewicht und Schlaf. Das Ergebnis verrät keine Lese-Berechtigung.
   func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
     guard isAvailable(),
       let bodyMass = HKObjectType.quantityType(forIdentifier: .bodyMass),
       let steps = HKObjectType.quantityType(forIdentifier: .stepCount),
+      let bodyFat = HKObjectType.quantityType(forIdentifier: .bodyFatPercentage),
+      let leanBodyMass = HKObjectType.quantityType(forIdentifier: .leanBodyMass),
       let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
     else { throw NativeHealthKitError.unavailable }
-    let share: Set<HKSampleType> = [bodyMass, sleep]
-    let read: Set<HKObjectType> = [bodyMass, steps, sleep]
+    let share: Set<HKSampleType> = [bodyMass, bodyFat, leanBodyMass, sleep]
+    let read: Set<HKObjectType> = [bodyMass, bodyFat, leanBodyMass, steps, sleep]
     try await store.requestAuthorization(toShare: share, read: read)
     return .requestCompleted
   }
@@ -334,6 +383,74 @@ final class NativeHealthKit {
     let quantity = HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kilograms)
     let sample = HKQuantitySample(
       type: bodyMass,
+      quantity: quantity,
+      start: measuredAt,
+      end: measuredAt,
+      metadata: Self.syncMetadata(identifier: syncIdentifier, version: version)
+    )
+    do {
+      try await store.save(sample)
+      return .saved
+    } catch {
+      throw NativeHealthKitError.saveFailed
+    }
+  }
+
+  /// Körperfett in Prozent (0–100); HealthKit speichert einen Anteil von 0 bis 1.
+  func writeBodyFatPercent(
+    percent: Double,
+    measuredAt: Date,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    guard percent.isFinite, percent >= 2, percent <= 70 else {
+      throw NativeHealthKitError.invalidSample
+    }
+    return try await writeQuantity(
+      identifier: .bodyFatPercentage,
+      quantity: HKQuantity(unit: HKUnit.percent(), doubleValue: percent / 100),
+      measuredAt: measuredAt,
+      syncIdentifier: syncIdentifier
+    )
+  }
+
+  /// Fettfreie Masse in kg.
+  func writeLeanBodyMass(
+    kilograms: Double,
+    measuredAt: Date,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    guard kilograms.isFinite, kilograms > 0, kilograms < 700 else {
+      throw NativeHealthKitError.invalidSample
+    }
+    return try await writeQuantity(
+      identifier: .leanBodyMass,
+      quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kilograms),
+      measuredAt: measuredAt,
+      syncIdentifier: syncIdentifier
+    )
+  }
+
+  /// Schreibt eine Messprobe; dieselbe `syncIdentifier` ersetzt sie (kein Duplikat).
+  private func writeQuantity(
+    identifier: HKQuantityTypeIdentifier,
+    quantity: HKQuantity,
+    measuredAt: Date,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    guard isAvailable(), let type = HKObjectType.quantityType(forIdentifier: identifier) else {
+      throw NativeHealthKitError.unavailable
+    }
+    guard measuredAt <= now().addingTimeInterval(300), Self.validCheckInSyncIdentifier(syncIdentifier)
+    else { throw NativeHealthKitError.invalidSample }
+    guard store.authorizationStatus(for: type) == .sharingAuthorized else {
+      return .notAuthorized
+    }
+    let version = Int64(now().timeIntervalSince1970 * 1000)
+    if try await hasSample(type: type, syncIdentifier: syncIdentifier, atLeastVersion: version) {
+      return .alreadyPresent
+    }
+    let sample = HKQuantitySample(
+      type: type,
       quantity: quantity,
       start: measuredAt,
       end: measuredAt,

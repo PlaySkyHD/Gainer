@@ -52,6 +52,11 @@ Mit `bodyFatPercent` MUST die Vorschau `leanMass` liefern: Körperfett, fettfrei
 - **WHEN** die Vorschau berechnet wird
 - **THEN** nennt `leanMass` 62,8 kg fettfreie Masse, und `inputOrigins.bodyFatPercent` ist `manual`
 
+#### Scenario: Körperfett aus dem Check-in
+- **GIVEN** der neueste Check-in der letzten 90 Tage hat 22,5 % Körperfett
+- **WHEN** die Vorschau ohne `bodyFatPercent` aufgerufen wird
+- **THEN** rechnet sie mit 22,5 %, Herkunft `checkIn`, und `bodyFatCheckInDate` nennt den Tag
+
 ### Requirement: Tagesaktivität in den Check-ins über MCP
 
 `list_check_ins` MUST je lokalem Tag eine Zeile liefern, wenn es einen Check-in oder Tagesaktivität aus Apple Health gibt: Gewicht (ohne Check-in null), Werte des Check-ins, Schritte (der höhere Wert beider Quellen) und aktive Energie. Tage ohne beides fehlen; null heißt keine Daten, nie 0. Aktive Energie MUST NOT in Kalorienziele einfließen.

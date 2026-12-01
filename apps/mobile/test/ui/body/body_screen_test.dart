@@ -343,7 +343,7 @@ void main() {
       await tester.tap(find.text('Fertig'));
       await tester.pumpAndSettle();
       expect(dateRowValue, findsOneWidget);
-      expect(find.byType(CupertinoTextField), findsOneWidget);
+      expect(find.byType(CupertinoTextField), findsNWidgets(3));
       expect(
         tester
             .widget<CupertinoTextField>(
@@ -640,7 +640,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
     await tester.pumpAndSettle();
-    expect(sheetHeight(), lessThan(screenHeight * .8));
+    // Mit Körperfett und fettfreier Masse füllt der Check-in fast die Höhe;
+    // das Sheet bleibt scrollbar und bedeckt nicht den ganzen Bildschirm.
+    expect(sheetHeight(), lessThan(screenHeight));
   });
 
   testWidgets('„Zieldatum entfernen“ ist sichtbar und entfernt es', (
@@ -693,6 +695,11 @@ void main() {
   testWidgets(
     'dismissing while a check-in save is pending cannot pop the tab',
     (tester) async {
+      // Phone-Höhe: Das Sheet lässt oben Platz für den Hintergrund-Tap.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final database = LocalDatabase(NativeDatabase.memory());
       addTearDown(database.close);
       final completion = Completer<String>();
@@ -814,6 +821,43 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
     await tester.pumpAndSettle();
     expect(find.text('lbs'), findsWidgets);
+  });
+
+  testWidgets('fettfreie Masse folgt der Kontoeinheit lbs', (tester) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: accountId);
+    final repository = BodyRepository(store: store, clock: () => _fixedNow);
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_fixedNow),
+        weightKg: 80,
+        leanBodyMassKg: 68,
+      ),
+    );
+    final preferences = TrainingPreferences(store: store);
+    await seedTrainingPreferences(
+      preferences,
+      const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+    );
+    final model = BodyViewModel(repository, trainingPreferences: preferences);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('149,9 lbs'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+    final lean = find.byKey(const ValueKey('body-checkin-lean-mass'));
+    expect(tester.widget<CupertinoTextField>(lean).controller!.text, '149,91');
+    // Speichern ohne Änderung lässt die fettfreie Masse in kg stehen.
+    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+    await tester.pumpAndSettle();
+    final saved = (await repository.read()).checkIns.single.value;
+    expect(saved.leanBodyMassKg, closeTo(68, 0.01));
   });
 
   testWidgets('Verlaufszeile öffnet den Check-in dieses Tages', (tester) async {

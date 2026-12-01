@@ -281,10 +281,15 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual("manual", stored.GetProperty("inputOrigins").GetProperty("dailyActivityLevel").GetString());
         Assert.Contains("eigenes Tempo", (await TargetScheduleAsync(owner))!.Versions.Single().Reason!);
 
-        // One step day suggests nothing: the daily level of the current target applies and says so.
+        // One step day suggests nothing: the daily level of the current target applies and says so. The body fat of
+        // the newest check-in (a scale through Apple Health) is the default.
+        await SetBodyFatAsync(owner, Today.AddDays(-1), 22.5m);
         using (JsonDocument again = await JsonAsync(mcp, Preview, []))
         {
             JsonElement derivation = again.RootElement.GetProperty("derivation");
+            Assert.AreEqual(22.5, derivation.GetProperty("inputs").GetProperty("bodyFatPercent").GetDouble());
+            Assert.AreEqual("checkIn", derivation.GetProperty("inputOrigins").GetProperty("bodyFatPercent").GetString());
+            Assert.AreEqual(Iso(Today.AddDays(-1)), again.RootElement.GetProperty("bodyFatCheckInDate").GetString());
             Assert.AreEqual("sedentary", derivation.GetProperty("inputs").GetProperty("dailyActivityLevel").GetString());
             Assert.AreEqual("previousTarget",
                 derivation.GetProperty("inputOrigins").GetProperty("dailyActivityLevel").GetString());
@@ -308,6 +313,15 @@ public sealed partial class ConnectorFlowTests
         }
 
         Assert.IsNull(await TargetScheduleAsync(other));
+    }
+
+    private async Task SetBodyFatAsync(Guid userId, DateOnly day, decimal bodyFatPercent)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        DailyCheckIn checkIn = await context.DailyCheckIns.SingleAsync(
+            item => item.LocalDate == day, TestContext.CancellationToken);
+        checkIn.BodyFatPercent = bodyFatPercent;
+        await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
     private Dictionary<string, object?> CutGoal() => new()

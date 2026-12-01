@@ -16,7 +16,7 @@ Schritte SHALL als Tagessumme aus Apple Health angezeigt und mit dem Check-in ge
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen. Fehlende Leseergebnisse DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten und, nach Freigabe, Tagesaktivität und Workouts (siehe Szenarien).
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung im Check-in und nach Freigabe Tagesaktivität und Workouts.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert

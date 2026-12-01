@@ -160,7 +160,7 @@ public sealed class GainerNutritionTools(
         "suggestion). Pace gives the kcal adjustment, kg and % body weight per week (signed); goalProjection the weeks " +
         "to the target weight of the body goal as a range (min if the real expenditure is 10 % above the estimate, " +
         "max if 10 % below, null when the pace could then be zero): never promise a date. leanMass appears with " +
-        "bodyFatPercent. scenarios compares further paces with the same inputs, each with its own error if it is not " +
+        "bodyFatPercent or a stored body fat (bodyFatCheckInDate names its check-in). scenarios compares further paces with the same inputs, each with its own error if it is not " +
         "possible. Every missing input is named in one tool error with how to add it; the calculator is only for " +
         "adults. An estimate, no measurement and no medical advice.")]
     public async Task<CalculatedTargetsPreview> PreviewNutritionTargets(
@@ -363,6 +363,9 @@ public sealed record CalculatedTargetsPreview(
     /// <summary>Only when scenarios were asked for.</summary>
     public IReadOnlyList<RateScenarioResult>? Scenarios { get; init; }
 
+    /// <summary>The day of the check-in whose body fat was used by default; null without one or when given.</summary>
+    public DateOnly? BodyFatCheckInDate { get; init; }
+
     internal static CalculatedTargetsPreview From(
         CalculatedTargetPlan plan,
         IReadOnlyList<CalculatedScenarioPlan>? scenarios = null) =>
@@ -377,6 +380,7 @@ public sealed record CalculatedTargetsPreview(
             GoalProjection = Projection(plan),
             LeanMass = LeanMassResult.From(plan.Derivation),
             Scenarios = scenarios?.Select(RateScenarioResult.From).ToList(),
+            BodyFatCheckInDate = plan.BodyFatCheckInDate,
         };
 
     internal static EnergyGoalProjection? Projection(CalculatedTargetPlan plan) =>

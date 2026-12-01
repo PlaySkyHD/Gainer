@@ -99,7 +99,9 @@ internal static class BodyTrackingSnapshots
             checkIn.Steps,
             checkIn.SleepMinutes,
             checkIn.RestingHeartRateBpm,
-            checkIn.RestingHrvMs),
+            checkIn.RestingHrvMs,
+            checkIn.BodyFatPercent,
+            checkIn.LeanBodyMassKg),
         checkIn.CreatedAtUtc,
         checkIn.UpdatedAtUtc,
         checkIn.Version);

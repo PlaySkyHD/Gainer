@@ -165,7 +165,8 @@ void main() {
     final h = _harness(tester, FakeHealthPlatform());
     await _open(tester, h);
 
-    expect(find.byType(CupertinoTextField), findsOneWidget);
+    // Gewicht, Körperfett und fettfreie Masse.
+    expect(find.byType(CupertinoTextField), findsNWidgets(3));
     for (final label in ['Kalorien', 'Protein', 'Kohlenhydrate', 'Fett']) {
       expect(find.text(label), findsNothing);
     }

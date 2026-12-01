@@ -41,11 +41,12 @@ public sealed class GainerBodyTools(
     [McpServerTool(Name = "list_check_ins", Title = "Check-ins", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Daily check-ins in a range of local days, oldest first: body weight in kg, logged calories and macros, " +
-        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms) and active energy in kcal. Steps " +
-        "and active energy come from Apple Health per day, also on days without a weight; such days have weightKg " +
-        "null. When a check-in and Apple Health both have steps, the higher value counts. Active energy is a " +
-        "wearable estimate and is not used in the calorie targets. Days with neither a check-in nor Apple Health " +
-        "data are missing, not zero; a null value means no data. Defaults to the last 30 days; at most 366 days.")]
+        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms), body fat (percent), lean body " +
+        "mass (kg, everything but fat, not muscle mass) and active energy in kcal. Steps and active energy come from " +
+        "Apple Health per day, also on days without a weight; such days have weightKg null. When a check-in and " +
+        "Apple Health both have steps, the higher value counts. Active energy is a wearable estimate and is not used " +
+        "in the calorie targets. Days with neither a check-in nor Apple Health data are missing, not zero; a null " +
+        "value means no data. Defaults to the last 30 days; at most 366 days.")]
     public async Task<CheckInListResult> ListCheckIns(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,
@@ -82,6 +83,8 @@ public sealed class GainerBodyTools(
             values?.SleepMinutes,
             values?.RestingHeartRateBpm,
             values?.RestingHrvMs,
+            values?.BodyFatPercent,
+            values?.LeanBodyMassKg,
             activity?.ActiveEnergyKcal);
     }
 }
@@ -141,4 +144,6 @@ public sealed record CheckInResult(
     int? SleepMinutes,
     int? RestingHeartRateBpm,
     int? RestingHrvMs,
+    decimal? BodyFatPercent,
+    decimal? LeanBodyMassKg,
     int? ActiveEnergyKcal);

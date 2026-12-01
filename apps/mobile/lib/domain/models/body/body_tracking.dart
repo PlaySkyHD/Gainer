@@ -74,6 +74,8 @@ class DailyCheckIn {
     required this.sleepMinutes,
     this.restingHeartRateBpm,
     this.restingHrvMs,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
     required this.createdAtUtc,
     required this.updatedAtUtc,
   });
@@ -90,6 +92,11 @@ class DailyCheckIn {
   /// Ruhepuls (25–150 bpm) und HRV als RMSSD (1–300 ms) aus der HRV-Messung.
   final int? restingHeartRateBpm;
   final int? restingHrvMs;
+
+  /// Körperfett in Prozent (2–70) und fettfreie Masse in kg (> 0, unter dem
+  /// Gewicht), gemessen oder eingegeben. Berechnete Werte werden nie gespeichert.
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
   final String createdAtUtc;
   final String updatedAtUtc;
 
@@ -104,6 +111,8 @@ class DailyCheckIn {
     sleepMinutes: json['sleepMinutes'] as int?,
     restingHeartRateBpm: (json['restingHeartRateBpm'] as num?)?.toInt(),
     restingHrvMs: (json['restingHrvMs'] as num?)?.toInt(),
+    bodyFatPercent: _nullableNumber(json, 'bodyFatPercent'),
+    leanBodyMassKg: _nullableNumber(json, 'leanBodyMassKg'),
     createdAtUtc: _requiredString(json, 'createdAtUtc'),
     updatedAtUtc: _requiredString(json, 'updatedAtUtc'),
   );
@@ -119,6 +128,8 @@ class DailyCheckIn {
     'sleepMinutes': sleepMinutes,
     'restingHeartRateBpm': ?restingHeartRateBpm,
     'restingHrvMs': ?restingHrvMs,
+    'bodyFatPercent': ?bodyFatPercent,
+    'leanBodyMassKg': ?leanBodyMassKg,
     'createdAtUtc': createdAtUtc,
     'updatedAtUtc': updatedAtUtc,
   };
@@ -179,6 +190,10 @@ class DailyCheckInInput {
     this.sleepMinutes,
     this.restingHeartRateBpm,
     this.restingHrvMs,
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.clearBodyFat = false,
+    this.clearLeanBodyMass = false,
   });
 
   final String localDate;
@@ -191,6 +206,30 @@ class DailyCheckInInput {
   final int? sleepMinutes;
   final int? restingHeartRateBpm;
   final int? restingHrvMs;
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+
+  /// Bewusst geleert: speichert null statt den bisherigen Wert zu behalten.
+  final bool clearBodyFat;
+  final bool clearLeanBodyMass;
+}
+
+/// Körperfett und fettfreie Masse aus dem Check-in-Formular. `null` heißt
+/// „nicht angegeben“ (Bestand bleibt); `clear…` leert den Bestand ausdrücklich.
+class BodyCompositionInput {
+  const BodyCompositionInput({
+    this.bodyFatPercent,
+    this.leanBodyMassKg,
+    this.clearBodyFat = false,
+    this.clearLeanBodyMass = false,
+  });
+
+  static const none = BodyCompositionInput();
+
+  final double? bodyFatPercent;
+  final double? leanBodyMassKg;
+  final bool clearBodyFat;
+  final bool clearLeanBodyMass;
 }
 
 void validateDailyCheckIn(DailyCheckInInput input) {
@@ -238,10 +277,44 @@ void validateDailyCheckIn(DailyCheckInInput input) {
     300,
     'Die HRV muss zwischen 1 und 300 ms liegen.',
   );
+  _validateBodyComposition(
+    errors,
+    weightKg,
+    input.bodyFatPercent,
+    input.leanBodyMassKg,
+  );
   if (errors.isNotEmpty) {
     throw BodyTrackingValidationException(errors);
   }
 }
+
+/// Körperfett 2–70 %, fettfreie Masse > 0 und unter dem Gewicht.
+void _validateBodyComposition(
+  Map<String, String> errors,
+  double weightKg,
+  double? bodyFatPercent,
+  double? leanBodyMassKg,
+) {
+  if (bodyFatPercent != null &&
+      (!bodyFatPercent.isFinite || bodyFatPercent < 2 || bodyFatPercent > 70)) {
+    errors['bodyFatPercent'] = 'Körperfett muss zwischen 2 und 70 % liegen.';
+  }
+  if (leanBodyMassKg != null &&
+      (!leanBodyMassKg.isFinite ||
+          leanBodyMassKg <= 0 ||
+          (weightKg.isFinite && leanBodyMassKg >= weightKg))) {
+    errors['leanBodyMassKg'] =
+        'Die fettfreie Masse muss positiv und kleiner als das Gewicht sein.';
+  }
+}
+
+/// Fettfreie Masse aus Gewicht und Körperfett (nur Anzeige, nie gespeichert).
+double leanBodyMassFromBodyFat(double weightKg, double bodyFatPercent) =>
+    weightKg * (1 - bodyFatPercent / 100);
+
+/// Körperfett in Prozent aus Gewicht und fettfreier Masse (nur Anzeige).
+double bodyFatFromLeanBodyMass(double weightKg, double leanBodyMassKg) =>
+    100 * (1 - leanBodyMassKg / weightKg);
 
 void _validateNutritionValues(
   Map<String, String> errors,

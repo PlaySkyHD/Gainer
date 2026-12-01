@@ -6,7 +6,7 @@ using Gainer.Core.BodyTracking;
 namespace Gainer.Core.Nutrition;
 
 /// <summary>
-/// Where a value the user may override came from; <see cref="CheckIn"/> is only valid for the weight.
+/// Where a value the user may override came from; <see cref="CheckIn"/> is only valid for the weight and the body fat.
 /// <see cref="PreviousTarget"/>: taken from the derivation of the calculated target that applied before, because there
 /// was no suggestion; only for the daily activity and PAL level.
 /// </summary>

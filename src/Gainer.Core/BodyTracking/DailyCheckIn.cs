@@ -27,6 +27,12 @@ public sealed class DailyCheckIn : UserOwnedEntity
 
     public int? RestingHrvMs { get; set; }
 
+    /// <summary>Body fat in percent (2 to 70), measured or entered.</summary>
+    public decimal? BodyFatPercent { get; set; }
+
+    /// <summary>Lean body mass in kg (not muscle mass), stored in kg like the weight.</summary>
+    public decimal? LeanBodyMassKg { get; set; }
+
     public DateTime CreatedAtUtc { get; init; }
 
     public DateTime UpdatedAtUtc { get; set; }

@@ -8,7 +8,8 @@ import '../body/body_tracking.dart';
 import '../german_number_format.dart';
 import 'energy_calculator.dart';
 
-/// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur beim Gewicht.
+/// Woher ein überschreibbarer Wert stammt; [checkIn] gilt nur bei Gewicht und
+/// Körperfett.
 /// [previousTarget]: aus der Herleitung des zuvor gültigen berechneten Ziels
 /// übernommen, weil es keinen Vorschlag gab; nur bei Alltags- und PAL-Stufe.
 enum EnergyValueOrigin { checkIn, suggested, manual, previousTarget }
@@ -679,7 +680,8 @@ class EnergyDerivationRecord {
       if (given.weightKg != EnergyValueOrigin.checkIn &&
           given.weightKg != EnergyValueOrigin.manual)
         'inputOrigins.weightKg',
-      if (!fits(usesBodyFat, given.bodyFatPercent))
+      if (!fits(usesBodyFat, given.bodyFatPercent) &&
+          !(usesBodyFat && given.bodyFatPercent == EnergyValueOrigin.checkIn))
         'inputOrigins.bodyFatPercent',
       if (!fitsLevel(usesDaily, given.dailyActivityLevel))
         'inputOrigins.dailyActivityLevel',

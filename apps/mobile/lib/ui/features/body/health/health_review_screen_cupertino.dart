@@ -88,7 +88,15 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           ),
         ],
       ),
-      if (result != null)
+      if (result != null && !result.workoutsRead)
+        _notice(
+          context,
+          'Apple Health hat nichts geliefert. Ist Apple Health auf diesem '
+          'Gerät verfügbar, prüfe in der Health-App unter Teilen → Apps → '
+          'Gainer, ob Gainer lesen darf.',
+          isError: true,
+        )
+      else if (result != null)
         _notice(
           context,
           'Übernommen: ${result.daysSaved} '
