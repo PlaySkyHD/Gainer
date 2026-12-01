@@ -50,6 +50,9 @@ const _addSeveralLabel = 'Mehrere hinzufügen';
 const _addSeveralHint = 'Das Fenster bleibt nach jedem Eintrag offen.';
 const _addSaltLabel = 'Salz hinzufügen';
 
+/// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
+const _returnToTodayAfter = Duration(minutes: 30);
+
 /// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind. Die
 /// Online-Dienste fehlen genau dann, wenn die App ohne Verbindung geöffnet
 /// wurde ([NutritionViewModel.canSearchOnline]).
@@ -171,6 +174,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
   late final AppLifecycleListener _lifecycle;
   Timer? _midnight;
 
+  /// Zeitpunkt, zu dem die App in den Hintergrund ging; null, solange sie
+  /// sichtbar ist oder nur inaktiv war (Face ID, Mitteilungen).
+  DateTime? _hiddenAt;
+
   /// Schließt das offene Hinzufügen-Sheet; null, wenn keines offen ist.
   VoidCallback? _closeEntrySheet;
 
@@ -236,7 +243,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
     if (!widget.viewModel.checkToday()) widget.viewModel.load();
   }
 
+  void _onHide() => _hiddenAt = widget.viewModel.repository.clock();
+
   void _onResume() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    final longPause =
+        hiddenAt != null &&
+        widget.viewModel.repository.clock().difference(hiddenAt) >=
+            _returnToTodayAfter;
+    if (longPause && _returnToToday()) {
+      _scheduleMidnight();
+      return;
+    }
     // Nach der Rückkehr in die App kann ein neuer Tag begonnen haben.
     if (_visible) {
       _reload();
@@ -244,6 +263,16 @@ class _NutritionScreenState extends State<NutritionScreen> {
       widget.viewModel.checkToday();
     }
     _scheduleMidnight();
+  }
+
+  /// Wie die Übersicht: nach längerer Pause wieder heute, außer ein Sheet
+  /// oder Vollbild liegt offen über dem Tagebuch.
+  bool _returnToToday() {
+    if (_closeEntrySheet != null) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (Navigator.of(context, rootNavigator: true).canPop()) return false;
+    return widget.viewModel.returnToToday();
   }
 
   /// Weckt kurz nach Mitternacht, damit „heute“ mitwandert, auch wenn die App
@@ -284,7 +313,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     widget.refresh?.addListener(_onRefresh);
     _shownStatusId = widget.viewModel.statusId;
     widget.viewModel.addListener(_onStatus);
-    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
     widget.viewModel.load();

@@ -130,6 +130,17 @@ class NutritionViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// Nach längerer Pause zählt wieder heute, auch wenn bewusst ein anderer
+  /// Tag gewählt war: Ein abends nachgetragener Vortag soll morgens nicht das
+  /// Frühstück aufnehmen. Liefert true, wenn die Ansicht wechselt.
+  bool returnToToday() {
+    final today = localDateOf(repository.clock());
+    _today = today;
+    if ((_pendingDate ?? localDate) == today) return false;
+    _loadDay(today);
+    return true;
+  }
+
   Future<void> selectDate(String value) {
     if (!isValidLocalDate(value)) {
       reportInputError('Bitte ein gültiges Datum im Format JJJJ-MM-TT wählen.');

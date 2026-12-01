@@ -1302,6 +1302,52 @@ void main() {
 
       expect(harness.viewModel.localDate, '2026-10-10');
     });
+
+    Future<void> background(WidgetTester tester, void Function() away) async {
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      away();
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('returns to today after a long pause from a chosen day', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 10, 12, 22);
+      final harness = await _pumpDiary(tester, [], clock: () => now);
+      await harness.viewModel.selectDate('2026-10-11');
+      await tester.pumpAndSettle();
+
+      await background(tester, () => now = DateTime.utc(2026, 10, 13, 7));
+
+      expect(harness.viewModel.localDate, '2026-10-13');
+    });
+
+    testWidgets('a short pause keeps a chosen day', (tester) async {
+      var now = DateTime.utc(2026, 10, 12, 10);
+      final harness = await _pumpDiary(tester, [], clock: () => now);
+      await harness.viewModel.selectDate('2026-10-11');
+      await tester.pumpAndSettle();
+
+      await background(
+        tester,
+        () => now = now.add(const Duration(minutes: 10)),
+      );
+
+      expect(harness.viewModel.localDate, '2026-10-11');
+    });
   });
 
   testWidgets('day card without targets shows actuals and a targets action', (
