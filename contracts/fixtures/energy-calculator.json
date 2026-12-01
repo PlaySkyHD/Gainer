@@ -12,7 +12,7 @@
     "Statt rate darf customRatePercent stehen (ganze Prozent des Gesamtumsatzes als Betrag, die Richtung kommt aus goal): lose 1 bis 40, gain 1 bis 15 (höchstens die Stufe fast); rate und customRatePercent zusammen sind ungültig (invalidInput customRatePercent), bei maintain wird customRatePercent ignoriert. In inputs steht customRatePercent nach rate und nur, wenn gesetzt; rate ist dann null. fastRate gilt auch ab customRatePercent 20 (lose) bzw. 15 (gain).",
     "Grenze beim Abnehmen mit customRatePercent: |adjustmentKcal| · 7 / 7700 darf 1 % von weightKg nicht überschreiten, sonst rateAboveLimit (fields [customRatePercent]) mit maxCustomRatePercent, dem höchsten ganzen Prozentwert, der die Grenze mit derselben Rundung einhält (0, wenn keiner passt). Geprüft nach ageBelow18 und vor macrosExceedEnergy. Die festen Stufen behalten nur die Warnung cutAboveOnePercentPerWeek. Mit observed gilt die Grenze für die gemischte Anpassung und den gemischten Gesamtumsatz.",
     "reasonText ist deutsch formatiert (Tausenderpunkt, Komma, typografisches Minus) und höchstens 500 Zeichen lang.",
-    "Mit observed (tdee-observed-v1: observedTdeeKcal über 0 bis 20000, observedWeight 0 bis 1, sonst invalidInput mit Feld observed) gilt effektiv = Formel · (1 − Gewicht) + beobachtet · Gewicht, ungerundet. Der Ruhetag-Umsatz verschiebt sich um effektiv − Formel, die Netto-Energie einer Einheit bleibt. adjustmentKcal = round(effektiv · ratePercent / 100); Tagesziele, Makros und Warnungen folgen dem effektiven Wert. results nennt tdeeSource blended und die effektiven Werte, formulaResults die reinen, observed das Fenster, den beobachteten Wert, das Gewicht sowie den ungerundeten Formel- und Mischwert. reasonText endet dann mit „· Verlauf … kcal (Anteil … %)“."
+    "Mit observed (tdee-observed-v1: observedTdeeKcal über 0 bis 20000, observedWeight 0 bis 1, sonst invalidInput mit Feld observed) gilt effektiv = Formel · (1 − Gewicht) + beobachtet · Gewicht, ungerundet. Der Ruhetag-Umsatz verschiebt sich um effektiv − Formel, die Netto-Energie einer Einheit bleibt. adjustmentKcal = round(effektiv · ratePercent / 100); Tagesziele, Makros und Warnungen folgen dem effektiven Wert. results nennt tdeeSource blended und die effektiven Werte, formulaResults die reinen, observed das Fenster, den beobachteten Wert, das Gewicht sowie den ungerundeten Formel- und Mischwert. reasonText endet dann mit „· Verlauf … kcal (Anteil … %)“. macrosExceedEnergy folgt nur dem effektiven Wert: Bleiben in formulaResults keine Kohlenhydrate übrig, stehen dort 0 g, alle übrigen reinen Werte bleiben."
   ],
   "met": {
     "strength": [3.5, 5.0, 6.0],
@@ -865,6 +865,29 @@
       "input": {"sex": "male", "birthDate": "2004-03-10", "onDate": "2026-11-30", "heightCm": 180.9, "weightKg": 80.47, "mode": "detailed", "palLevel": "extreme", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 2, "minutes": 75, "intensity": "moderate"}], "goal": "gain", "rate": "moderate"},
       "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 0, "observedWeight": 0.5},
       "expectedError": {"code": "invalidInput", "fields": ["observed"]}
+    },
+    {
+      "name": "gemischt-formel-ohne-kohlenhydrate",
+      "description": "Beobachtet 3600, Gewicht 0,7: gemischt 3322,8, Anpassung round(3322,8 · −0,20) = −665, Ruhetag 3020 − 665 = 2355, Trainingstag 3727 − 665 = 3062; 286 g Eiweiß und 104 g Fett lassen 68 und 245 g Kohlenhydrate. Die reine Formel (2675,9, Ruhetag 1838) ließe am Ruhetag floor(−242 / 4) = −61 g: formulaResults nennen dort 0 g, Trainingstag 116 g, Gesamtumsatz und Ziele bleiben. Kein macrosExceedEnergy.",
+      "input": {"sex": "female", "birthDate": "1956-01-15", "onDate": "2026-11-30", "heightCm": 155, "weightKg": 130, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 3, "minutes": 60, "intensity": "high"}], "goal": "lose", "rate": "fast", "proteinGPerKg": 2.2},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 3600, "observedWeight": 0.7},
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "female", "ageYears": 70, "heightCm": 155.0, "weightKg": 130.0, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "sedentary", "palLevel": null, "sessions": [{"kind": "strength", "perWeek": 3.0, "minutes": 60, "intensity": "high"}], "goal": "lose", "rate": "fast", "proteinGPerKg": 2.2},
+        "formulaResults": {"bmrKcal": 1758, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 2373, "sportKcalPerDay": 303, "sessionNetKcal": 707, "tdeeKcal": 2676, "formulaTdeeKcal": 2676, "tdeeSource": "formula", "ratePercent": -20, "adjustmentKcal": -535, "restDayKcal": 1838, "trainingDayKcal": 2545, "proteinG": 286, "fatG": 104, "restDayCarbsG": 0, "trainingDayCarbsG": 116},
+        "results": {"bmrKcal": 1758, "comparisons": {"harrisBenedictKcal": 1858, "katchMcArdleKcal": null}, "factor": 1.35, "restTdeeKcal": 3020, "sportKcalPerDay": 303, "sessionNetKcal": 707, "tdeeKcal": 3323, "formulaTdeeKcal": 2676, "tdeeSource": "blended", "ratePercent": -20, "adjustmentKcal": -665, "restDayKcal": 2355, "trainingDayKcal": 3062, "proteinG": 286, "fatG": 104, "restDayCarbsG": 68, "trainingDayCarbsG": 245},
+        "warnings": ["fastRate"],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Helms 2014", "Garthe 2011"],
+        "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 3600, "observedWeight": 0.7, "formulaTdeeKcal": 2675.8598214285716, "blendedTdeeKcal": 3322.757946428572}
+      },
+      "reasonText": "Mifflin-St Jeor 1.758 · Alltag ×1,35 + Sport 303 · −20 % (Diät, schnell) · Verlauf 3.600 kcal (Anteil 70 %)"
+    },
+    {
+      "name": "gemischt-makros-ueber-dem-ziel",
+      "description": "Dieselbe Person mit beobachteten 2000 kcal, Gewicht 0,7: gemischt 2202,8, Ruhetag 1900 − 441 = 1459 kcal; 286 g Eiweiß und 104 g Fett brauchen 2080 kcal. Der effektive Wert ist ungültig, der Fehler bleibt.",
+      "input": {"sex": "female", "birthDate": "1956-01-15", "onDate": "2026-11-30", "heightCm": 155, "weightKg": 130, "mode": "detailed", "dailyActivityLevel": "sedentary", "sessions": [{"kind": "strength", "perWeek": 3, "minutes": 60, "intensity": "high"}], "goal": "lose", "rate": "fast", "proteinGPerKg": 2.2},
+      "observed": {"algorithmVersion": "tdee-observed-v1", "windowFrom": "2026-11-02", "windowThrough": "2026-11-29", "completeDays": 26, "weighIns": 24, "observedTdeeKcal": 2000, "observedWeight": 0.7},
+      "expectedError": {"code": "macrosExceedEnergy", "fields": []}
     }
   ]
 }
