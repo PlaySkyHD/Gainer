@@ -3,17 +3,26 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_pill_button.dart';
 
-/// Aktion im Bestätigungsdialog. Keine Aktion ist als Standard markiert.
+/// Aktion im Bestätigungsdialog. Wie bei iOS-Alerts trägt höchstens eine
+/// Aktion den Standard ([isDefault], gefüllt), destruktive sind rot, und
+/// [isCancel] steht als ruhiger Text am Ende. Ohne Rolle ist sie tonal.
 final class GainerDialogAction<T> {
   const GainerDialogAction({
     required this.label,
     required this.value,
     this.destructive = false,
-  });
+    this.isDefault = false,
+    this.isCancel = false,
+  }) : assert(
+         !(isDefault && (destructive || isCancel)),
+         'Die Standardaktion ist weder destruktiv noch Abbrechen.',
+       );
 
   final String label;
   final T value;
   final bool destructive;
+  final bool isDefault;
+  final bool isCancel;
 }
 
 /// Zeigt den Dialog; liefert die gewählte Aktion oder null bei Abbruch über den Hintergrund.
@@ -115,9 +124,15 @@ class GainerStackedDialog<T> extends StatelessWidget {
                         GainerPillButton(
                           label: action.label,
                           expand: true,
-                          variant: action.destructive
-                              ? GainerPillVariant.destructive
-                              : GainerPillVariant.tonal,
+                          variant: switch (action) {
+                            GainerDialogAction(isDefault: true) =>
+                              GainerPillVariant.filled,
+                            GainerDialogAction(destructive: true) =>
+                              GainerPillVariant.destructive,
+                            GainerDialogAction(isCancel: true) =>
+                              GainerPillVariant.plain,
+                            _ => GainerPillVariant.tonal,
+                          },
                           onPressed: () =>
                               Navigator.of(context).pop<T>(action.value),
                         ),

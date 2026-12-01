@@ -3,7 +3,15 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_sheet.dart';
 
-enum GainerPillVariant { filled, tonal, destructive }
+enum GainerPillVariant {
+  filled,
+  tonal,
+  destructive,
+
+  /// Ohne Fläche, nur Akzenttext, etwa „Abbrechen“ unter gestapelten
+  /// Dialogaktionen.
+  plain,
+}
 
 /// Pillenförmiger Button. `filled` ist die Abschlussaktion, `destructive` markiert Löschen.
 /// Im Ladezustand ist der Button deaktiviert und zeigt statt des Labels einen Spinner;
@@ -44,6 +52,7 @@ class GainerPillButton extends StatelessWidget {
         colors.elevatedSurface,
         colors.destructive,
       ),
+      GainerPillVariant.plain => (CupertinoColors.transparent, colors.accent),
     };
     // Deaktiviert bleibt ein Hauptknopf als blasse Akzentfläche erkennbar,
     // statt wie ein grauer, aktiver Knopf zu wirken.
@@ -55,6 +64,8 @@ class GainerPillButton extends StatelessWidget {
         : colors.placeholderText;
     final disabledFill = filled
         ? background.withValues(alpha: 0.35)
+        : variant == GainerPillVariant.plain
+        ? CupertinoColors.transparent
         : colors.elevatedSurface;
     if (GainerHeaderActionScope.of(context)) {
       return _headerAction(
@@ -74,9 +85,12 @@ class GainerPillButton extends StatelessWidget {
           const SizedBox(width: GainerSpacing.xs),
         ],
         Flexible(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
+          child: _PillLabel(
+            label: label,
+            // Volle Breite: ein langes Wort darf nicht mitten im Wort
+            // umbrechen. Nur hier messen; schmale Knöpfe stehen auch in
+            // Leisten, die ihre Breite vorab erfragen.
+            keepWords: expand,
             style: GainerTypography.body.copyWith(
               fontWeight: FontWeight.w600,
               color: contentColor,
@@ -159,6 +173,54 @@ class GainerPillButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Beschriftung eines Knopfs. Mit [keepWords] wird sie so weit verkleinert,
+/// dass ihr längstes Wort in eine Zeile passt; umbrochen wird dann nur an
+/// Leerzeichen, nie mitten in „Weitertrainieren“.
+class _PillLabel extends StatelessWidget {
+  const _PillLabel({
+    required this.label,
+    required this.style,
+    required this.keepWords,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool keepWords;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget text(TextScaler scaler) => Text(
+      label,
+      textAlign: TextAlign.center,
+      textScaler: scaler,
+      style: style,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    if (!keepWords) return text(scaler);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth;
+        if (!available.isFinite) return text(scaler);
+        var widest = 0.0;
+        for (final word in label.split(RegExp(r'\s+'))) {
+          if (word.isEmpty) continue;
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > widest) widest = painter.width;
+          painter.dispose();
+        }
+        if (widest <= available) return text(scaler);
+        final factor = scaler.scale(1) * available / widest * 0.98;
+        return text(TextScaler.linear(factor));
+      },
     );
   }
 }

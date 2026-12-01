@@ -8,11 +8,10 @@ import '../nutrition/nutrition_day_kind.dart';
 import 'calendar_format.dart';
 import 'calendar_view_model.dart';
 
-/// Ernährungsübersicht eines Tages in derselben Form wie im Essen-Tab
-/// ([GainerNutritionSummary]): Ring mit den übrigen Kalorien, daneben
-/// gegessen und Ziel, darunter Protein, Kohlenhydrate und Fett und eine
-/// Nebenzeile für Ballaststoffe und Salz. Ohne Ziel gibt es keinen Ring,
-/// nur die gegessene Menge. Die ganze Karte öffnet den Essen-Tab für den Tag.
+/// Ernährung eines Tages für den schnellen Blick, in der kompakten Form von
+/// [GainerNutritionSummary]: Ring mit den übrigen Kalorien, darunter gegessen
+/// und Ziel, daneben je Makro der Rest mit Balken. Ohne Ziel gibt es keinen
+/// Ring, nur die gegessene Menge. Die ganze Karte öffnet den Essen-Tab.
 class CalendarNutritionOverview extends StatelessWidget {
   const CalendarNutritionOverview({
     required this.nutrition,
@@ -34,8 +33,8 @@ class CalendarNutritionOverview extends StatelessWidget {
 
   /// Kompakter Ring für die Übersicht; bei großer Schrift wächst er mit,
   /// damit die übrigen Kalorien in der Mitte lesbar bleiben.
-  static const _ringDiameter = 104.0;
-  static const _largeRingDiameter = 140.0;
+  static const _ringDiameter = 96.0;
+  static const _largeRingDiameter = 128.0;
 
   @override
   Widget build(BuildContext context) {
@@ -148,54 +147,22 @@ class CalendarNutritionOverview extends StatelessWidget {
       ),
     ];
     final target = nutrition.targetKilocalories;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Passen Namen und Werte nicht in drei Spalten, stehen die Makros
-        // untereinander, statt „Kohlenhydrate“ abzuschneiden.
-        final columns = _macrosFitInColumns(
-          context,
-          macros,
-          constraints.maxWidth,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GainerNutritionSummary(
-              key: const ValueKey('calendar-nutrition-summary'),
-              ringKey: const ValueKey('calendar-nutrition-ring'),
-              centreKey: const ValueKey('calendar-nutrition-centre'),
-              ringDiameter: ringDiameter,
-              eaten: calendarWholeNumber(summary.eaten),
-              target: target == null ? null : calendarWholeNumber(target),
-              remaining: target == null
-                  ? null
-                  : calendarWholeNumber(summary.remaining.abs()),
-              exceeded: summary.exceeded,
-              progress: summary.progress,
-              macros: columns ? macros : const [],
-              secondary: columns ? _secondaryText() : null,
-            ),
-            if (!columns) ...[
-              const SizedBox(height: GainerSpacing.m),
-              for (final (index, macro) in macros.indexed) ...[
-                if (index > 0) const SizedBox(height: GainerSpacing.s),
-                _StackedMacro(
-                  key: ValueKey('calendar-nutrition-macro-$index'),
-                  macro: macro,
-                ),
-              ],
-              const SizedBox(height: GainerSpacing.s),
-              Text(
-                _secondaryText(),
-                key: const ValueKey('calendar-nutrition-secondary'),
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+    // Für den schnellen Blick: übrige Kalorien im Ring, je Makro nur der
+    // Rest. Ballaststoffe, Salz und die Einzelwerte stehen im Essen-Tab.
+    return GainerNutritionSummary(
+      key: const ValueKey('calendar-nutrition-summary'),
+      ringKey: const ValueKey('calendar-nutrition-ring'),
+      centreKey: const ValueKey('calendar-nutrition-centre'),
+      compact: true,
+      ringDiameter: ringDiameter,
+      eaten: calendarWholeNumber(summary.eaten),
+      target: target == null ? null : calendarWholeNumber(target),
+      remaining: target == null
+          ? null
+          : calendarWholeNumber(summary.remaining.abs()),
+      exceeded: summary.exceeded,
+      progress: summary.progress,
+      macros: macros,
     );
   }
 
@@ -220,129 +187,6 @@ class CalendarNutritionOverview extends StatelessWidget {
       complete: complete,
     ),
   );
-
-  /// Ballaststoffe (Mindestziel) und Salz (Obergrenze) als ruhige
-  /// Nebenzeile: „Ballaststoffe 18 / 30 g · Salz nicht erfasst“.
-  String _secondaryText() {
-    String part(String name, double? value, double? target, int decimals) =>
-        value == null
-        ? '$name nicht erfasst'
-        : '$name ${calendarGramsOf(value, target, decimals: decimals)}';
-    return [
-      part(
-        'Ballaststoffe',
-        nutrition.fiberGrams,
-        nutrition.targetFiberGrams,
-        0,
-      ),
-      part('Salz', nutrition.saltGrams, nutrition.targetSaltGrams, 1),
-    ].join(' · ');
-  }
-
-  /// Ob Name und Wert jedes Makros einzeilig in eine von drei Spalten der
-  /// Zusammenfassung passen. Schriften wie dort, damit die Messung stimmt.
-  static bool _macrosFitInColumns(
-    BuildContext context,
-    List<GainerMacroValue> macros,
-    double width,
-  ) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final column = (width - 2 * GainerSpacing.s) / macros.length;
-    double measure(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textScaler: scaler,
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      final result = painter.width;
-      painter.dispose();
-      return result;
-    }
-
-    final nameStyle = GainerTypography.caption.copyWith(
-      fontWeight: FontWeight.w600,
-    );
-    final valueStyle = GainerTypography.body.copyWith(
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    // Farbpunkt (7 pt) und Abstand davor.
-    const dot = 7 + GainerSpacing.xxs;
-    return macros.every(
-      (macro) =>
-          measure(macro.name, nameStyle) + dot <= column &&
-          measure(macro.value, valueStyle) <= column &&
-          (macro.remaining == null ||
-              measure(macro.remaining!, GainerTypography.caption) <= column),
-    );
-  }
-}
-
-/// Ein Makro über die volle Breite für große Schrift: Name mit Farbpunkt,
-/// Wert darunter und ein schmaler Balken zum Ziel.
-class _StackedMacro extends StatelessWidget {
-  const _StackedMacro({required this.macro, super.key});
-
-  final GainerMacroValue macro;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final fraction = macro.target;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: macro.color,
-                shape: BoxShape.circle,
-              ),
-              child: const SizedBox.square(dimension: 8),
-            ),
-            const SizedBox(width: GainerSpacing.xs),
-            Flexible(
-              child: Text(
-                macro.name,
-                style: GainerTypography.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.primaryText,
-                ),
-              ),
-            ),
-          ],
-        ),
-        Text(
-          macro.value,
-          style: GainerTypography.label.copyWith(color: colors.secondaryText),
-        ),
-        if (fraction != null) ...[
-          const SizedBox(height: GainerSpacing.xxs),
-          // Wie in der Zusammenfassung: Spur über die volle Breite, Füllung
-          // in der Makrofarbe, über dem Ziel in Warnfarbe.
-          GainerProgressBar(
-            consumed: fraction,
-            target: 1,
-            height: 4,
-            warnWhenExceeded: false,
-            color: macro.exceeded ? colors.warning : macro.color,
-          ),
-        ],
-        if (macro.remaining case final text?) ...[
-          const SizedBox(height: 2),
-          Text(
-            text,
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
 }
 
 /// Werte für Ring und VoiceOver, aus ganzen Kilokalorien gerechnet, damit

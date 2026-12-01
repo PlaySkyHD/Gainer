@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_pill_button.dart';
 import 'gainer_segmented_control.dart';
 
 String _two(int value) => value.toString().padLeft(2, '0');
@@ -26,8 +27,9 @@ class GainerTimeOfDayPicker extends StatefulWidget {
   final ValueChanged<int> onChanged;
   final int minuteStep;
 
-  /// true: [minuteOfDay] ist nur ein Vorschlag; die Anzeige ist blass und
-  /// sagt „Vorschlag“, bis eine Stunde oder Minute gewählt ist.
+  /// true: [minuteOfDay] ist nur ein Vorschlag; die Anzeige ist blass, und
+  /// „23:00 übernehmen“ setzt ihn mit einem Tipp, bis eine Stunde oder
+  /// Minute gewählt ist.
   final bool suggestion;
 
   /// Nach der Wahl einer Minute: Stunde und Minute stehen fest, etwa um die
@@ -71,6 +73,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
                 GainerStepperButton(
                   icon: CupertinoIcons.minus,
                   text: '−${widget.minuteStep}',
+                  unit: 'min',
                   semanticLabel: '${widget.minuteStep} Minuten früher',
                   onStep: () => _shift(-widget.minuteStep),
                 ),
@@ -104,20 +107,29 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
                 GainerStepperButton(
                   icon: CupertinoIcons.plus,
                   text: '+${widget.minuteStep}',
+                  unit: 'min',
                   semanticLabel: '${widget.minuteStep} Minuten später',
                   onStep: () => _shift(widget.minuteStep),
                 ),
               ],
             ),
           ),
+          // Ein Vorschlag lässt sich unverändert übernehmen, statt ihn über
+          // Stunde und Minute nachzutippen.
           if (widget.suggestion)
             Padding(
-              padding: const EdgeInsets.only(top: GainerSpacing.xxs),
-              child: Text(
-                'Vorschlag – wähle eine Stunde',
-                textAlign: TextAlign.center,
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
+              padding: const EdgeInsets.only(top: GainerSpacing.xs),
+              child: Center(
+                child: GainerPillButton(
+                  key: const ValueKey('gainer-time-accept'),
+                  label: '${_two(_hour)}:${_two(_minute)} übernehmen',
+                  variant: GainerPillVariant.tonal,
+                  compact: true,
+                  onPressed: () {
+                    GainerHaptics.selection();
+                    widget.onChanged(widget.minuteOfDay);
+                    widget.onCompleted?.call();
+                  },
                 ),
               ),
             ),
@@ -378,6 +390,7 @@ class GainerStepperButton extends StatefulWidget {
     required this.semanticLabel,
     required this.onStep,
     this.text,
+    this.unit,
     super.key,
   });
 
@@ -387,6 +400,9 @@ class GainerStepperButton extends StatefulWidget {
 
   /// Statt des Symbols ein kurzer Text wie „−5“, der die Schrittweite zeigt.
   final String? text;
+
+  /// Einheit klein unter [text], etwa „min“, damit „−5“ eindeutig ist.
+  final String? unit;
 
   @override
   State<GainerStepperButton> createState() => _GainerStepperButtonState();
@@ -448,14 +464,33 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
           ),
           alignment: Alignment.center,
           child: switch (widget.text) {
-            final text? => FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                text,
-                style: GainerTypography.body.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: enabled ? colors.accent : colors.placeholderText,
+            final text? => Padding(
+              padding: const EdgeInsets.all(GainerSpacing.xxs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      text,
+                      style: GainerTypography.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: enabled ? colors.accent : colors.placeholderText,
+                        height: 1.1,
+                      ),
+                    ),
+                    if (widget.unit case final unit?)
+                      Text(
+                        unit,
+                        style: GainerTypography.caption.copyWith(
+                          color: enabled
+                              ? colors.accent
+                              : colors.placeholderText,
+                          height: 1,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

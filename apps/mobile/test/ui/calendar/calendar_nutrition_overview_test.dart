@@ -129,14 +129,13 @@ void main() {
 
     expect(_centre(tester), '2.724');
     expect(find.text('kcal übrig'), findsOneWidget);
-    expect(find.text('kcal gegessen'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('kcal Ziel'), findsOneWidget);
-    expect(find.text('0 / 332 g'), findsOneWidget);
-    expect(find.text('0 / 180 g'), findsOneWidget);
-    expect(find.text('0 / 80 g'), findsOneWidget);
-    // Ballaststoffe und Salz stehen als ruhige Nebenzeile ohne Balken.
-    expect(find.text('Ballaststoffe 0 / 30 g · Salz 0 / 6 g'), findsOneWidget);
+    // Für den schnellen Blick: gegessen und Ziel als eine Zeile unter dem
+    // Ring, je Makro nur der Rest; Ballaststoffe und Salz im Essen-Tab.
+    expect(find.text('0 / 2.724 kcal'), findsOneWidget);
+    expect(find.text('noch 332 g'), findsOneWidget);
+    expect(find.text('noch 180 g'), findsOneWidget);
+    expect(find.text('noch 80 g'), findsOneWidget);
+    expect(find.textContaining('Ballaststoffe'), findsNothing);
     expect(find.byType(GainerNutritionSummary), findsOneWidget);
     expect(
       _label(tester),
@@ -154,17 +153,9 @@ void main() {
 
     expect(_centre(tester), '1.484');
     expect(find.text('kcal übrig'), findsOneWidget);
-    expect(find.text('1.240'), findsOneWidget);
-    expect(find.text('2.724'), findsOneWidget);
-    expect(find.text('120 / 332 g'), findsOneWidget);
-    expect(find.text('82 / 180 g'), findsOneWidget);
-    expect(find.text('42 / 80 g'), findsOneWidget);
-    expect(
-      find.text('Ballaststoffe 18 / 30 g · Salz 3,4 / 6 g'),
-      findsOneWidget,
-    );
+    expect(find.text('1.240 / 2.724 kcal'), findsOneWidget);
     expect(find.text('Verbrannt'), findsNothing);
-    // Rest aus ganzen Gramm, passend zu „82 / 180 g“.
+    // Rest aus ganzen Gramm, passend zu „82 von 180 g“ in der Beschriftung.
     expect(find.text('noch 98 g'), findsOneWidget);
     expect(find.text('noch 212 g'), findsOneWidget);
     expect(find.text('noch 38 g'), findsOneWidget);
@@ -241,12 +232,8 @@ void main() {
     expect(find.text('kcal Ziel'), findsNothing);
     expect(find.text('120 g'), findsOneWidget);
     expect(find.text('82 g'), findsOneWidget);
-    // Fehlende Werte heißen „nicht erfasst“, auch in der Nebenzeile.
+    // Fehlende Werte heißen „nicht erfasst“.
     expect(find.text('nicht erfasst'), findsOneWidget);
-    expect(
-      find.text('Ballaststoffe nicht erfasst · Salz nicht erfasst'),
-      findsOneWidget,
-    );
     expect(
       _label(tester),
       'Ernährung: 1.240 kcal gegessen, Protein 82 g, Kohlenhydrate 120 g, '
@@ -255,7 +242,7 @@ void main() {
   });
 
   // Die Tagesart rückt ab `> 1.2` oder unter 360 pt unter den Titel; die
-  // Makros stapeln, sobald sie nicht in drei Spalten passen. 1,1 und 1,2
+  // Makros rücken unter den Ring, ab `> 1.35` ohne Ring. 1,1 und 1,2
   // liegen unter bzw. an der Schwelle, 1,3 und 1,5 darüber.
   for (final (width, scale) in [
     for (final width in [320.0, 390.0])
@@ -274,8 +261,11 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         await _pumpCard(tester, nutrition, textScale: scale);
 
+        // Bei großer Schrift ersetzt eine Zahl den Ring.
         for (final key in [
-          'calendar-nutrition-ring',
+          scale > 1.35
+              ? 'calendar-nutrition-centre'
+              : 'calendar-nutrition-ring',
           'calendar-nutrition-summary',
         ]) {
           final finder = find.byKey(ValueKey(key));
@@ -306,12 +296,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     _expectNoTruncatedText(tester);
-    final protein = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-macro-0')),
-    );
-    final carbs = tester.getRect(
-      find.byKey(const ValueKey('calendar-nutrition-macro-1')),
-    );
+    final protein = tester.getRect(find.text('Protein'));
+    final carbs = tester.getRect(find.text('Kohlenhydrate'));
     // Protein zuerst, darunter Kohlenhydrate.
     expect(carbs.top, greaterThanOrEqualTo(protein.bottom));
     expect(find.text('Kohlenhydrate'), findsOneWidget);
@@ -462,7 +448,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('calendar-nutrition-summary')),
-          matching: find.text('2.600'),
+          matching: find.textContaining('/ 2.600 kcal'),
         ),
         findsOneWidget,
       );
@@ -476,7 +462,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('calendar-nutrition-summary')),
-          matching: find.text('2.200'),
+          matching: find.textContaining('/ 2.200 kcal'),
         ),
         findsOneWidget,
       );

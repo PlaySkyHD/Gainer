@@ -49,7 +49,7 @@ Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per
 
 ### Requirement: Datumsauswahl
 
-Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
+Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite und Einheit („−5 min“) gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“, das den Vorschlag mit einem Tipp setzt und die Auswahl zuklappt. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
 
 #### Scenario: Zeitraum für Apple Health
 - **GIVEN** die Apple-Health-Prüfung
@@ -60,6 +60,11 @@ Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werd
 - **GIVEN** das Check-in-Sheet ist offen
 - **WHEN** der Nutzer „Datum“ antippt und „Gestern“ wählt
 - **THEN** zeigt die Zeile gestern, der Kalender klappt zu und es öffnet sich kein weiteres Sheet
+
+#### Scenario: Vorschlag übernehmen
+- **GIVEN** „Zu Bett“ ist leer und zeigt „Vorschlag 23:00“
+- **WHEN** der Nutzer „23:00 übernehmen“ tippt
+- **THEN** steht 23:00 in der Zeile und die Auswahl klappt zu
 
 #### Scenario: Geburtsdatum
 - **GIVEN** die Seite „Persönliche Daten“
@@ -84,3 +89,15 @@ Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ i
 - **GIVEN** der Nutzer bestätigt „Wechselcode kopieren“
 - **WHEN** der Wechselcode in der Zwischenablage liegt
 - **THEN** erscheint oben kurz „Kopiert“
+
+## ADDED Requirements
+
+### Requirement: Dialoge mit Rollen
+
+Ein Bestätigungsdialog SHALL wie ein iOS-Alert höchstens eine Standardaktion (gefüllt), destruktive Aktionen in Rot und „Abbrechen“ bzw. „Weitertrainieren“ als ruhigen Text ohne Fläche zeigen. Bei großer Schrift scrollt nur der Text, die Aktionen bleiben stehen. Eine Knopfbeschriftung MUST nur an Leerzeichen umbrechen; passt ihr längstes Wort nicht in die Breite, wird die Beschriftung verkleinert.
+
+#### Scenario: Langes Wort bei großer Schrift
+- **GIVEN** Textgröße 200 % und ein Dialog mit „Weitertrainieren“
+- **WHEN** der Dialog erscheint
+- **THEN** steht „Weitertrainieren“ in einer Zeile
+

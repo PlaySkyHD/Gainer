@@ -48,8 +48,14 @@ class GainerNutritionSummary extends StatelessWidget {
     this.ringDiameter = 116,
     this.ringKey,
     this.centreKey,
+    this.compact = false,
     super.key,
   });
+
+  /// Für den schnellen Blick in der Übersicht: Ring mit übrigen Kalorien,
+  /// daneben je Makro nur der Rest („noch 60 g“) mit Balken, gegessen und
+  /// Ziel als eine Zeile unter dem Ring, ohne Nebenzeile.
+  final bool compact;
 
   /// Formatierte Zahlen ohne Einheit, etwa „1.264“.
   final String eaten;
@@ -71,6 +77,7 @@ class GainerNutritionSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) return _compact(context);
     final colors = GainerDesign.colorsOf(context);
     final hasTarget = target != null && remaining != null;
     final figures = Column(
@@ -131,6 +138,166 @@ class GainerNutritionSummary extends StatelessWidget {
       ],
     );
   }
+
+  Widget _compact(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final hasTarget = target != null && remaining != null;
+    // Ab großer Schrift stehen die Makros unter dem Ring, sonst daneben.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    final sideBySide = !large && MediaQuery.sizeOf(context).width >= 340;
+    final totals = Text(
+      hasTarget ? '$eaten / $target kcal' : '$eaten kcal gegessen',
+      textAlign: hasTarget && !large ? TextAlign.center : TextAlign.start,
+      style: GainerTypography.label.copyWith(
+        color: colors.secondaryText,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final lead = hasTarget
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GainerCalorieRing(
+                key: ringKey,
+                centreKey: centreKey,
+                progress: progress,
+                exceeded: exceeded,
+                value: remaining!,
+                label: exceeded ? 'kcal zu viel' : 'kcal übrig',
+                diameter: ringDiameter,
+              ),
+              const SizedBox(height: GainerSpacing.xxs),
+              // So breit wie der Ring; bei großer Schrift bricht die Zeile
+              // um, statt die Makros daneben zu verdrängen.
+              SizedBox(
+                width: ringDiameter + GainerSpacing.l,
+                child: Semantics(
+                  label: '$eaten von $target kcal gegessen',
+                  excludeSemantics: true,
+                  child: totals,
+                ),
+              ),
+            ],
+          )
+        : _Figure(value: eaten, label: 'kcal gegessen', colors: colors);
+    final macroList = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, macro) in macros.indexed) ...[
+          if (index > 0) const SizedBox(height: GainerSpacing.s),
+          _CompactMacro(macro: macro, colors: colors),
+        ],
+      ],
+    );
+    // Bei großer Schrift ersetzt eine Zahl den Ring: So stehen übrige
+    // Kalorien und Protein ohne Scrollen untereinander.
+    final Widget first = large && hasTarget
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Figure(
+                valueKey: centreKey,
+                value: remaining!,
+                label: exceeded ? 'kcal zu viel' : 'kcal übrig',
+                colors: colors,
+                valueColor: exceeded ? colors.warning : null,
+              ),
+              Semantics(
+                label: '$eaten von $target kcal gegessen',
+                excludeSemantics: true,
+                child: totals,
+              ),
+            ],
+          )
+        : lead;
+    if (!sideBySide || macros.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(alignment: Alignment.centerLeft, child: first),
+          if (macros.isNotEmpty) ...[
+            const SizedBox(height: GainerSpacing.m),
+            macroList,
+          ],
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        lead,
+        const SizedBox(width: GainerSpacing.l),
+        Expanded(child: macroList),
+      ],
+    );
+  }
+}
+
+/// Makro in der kompakten Form: Name klein, darunter der Rest („noch 60 g“)
+/// oder ohne Ziel der Wert und der Balken; so passt es auch schmal und groß.
+class _CompactMacro extends StatelessWidget {
+  const _CompactMacro({required this.macro, required this.colors});
+
+  final GainerMacroValue macro;
+  final GainerColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = macro.target;
+    return Semantics(
+      label: [macro.name, macro.value, ?macro.remaining].join(', '),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: macro.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: GainerSpacing.xxs),
+              Flexible(
+                child: Text(
+                  macro.name,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            macro.remaining ?? macro.value,
+            style: GainerTypography.body.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: colors.primaryText,
+            ),
+          ),
+          if (fraction != null) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            GainerProgressBar(
+              consumed: fraction,
+              target: 1,
+              height: 4,
+              warnWhenExceeded: false,
+              color: macro.exceeded ? colors.warning : macro.color,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Figure extends StatelessWidget {
@@ -138,11 +305,15 @@ class _Figure extends StatelessWidget {
     required this.value,
     required this.label,
     required this.colors,
+    this.valueColor,
+    this.valueKey,
   });
 
   final String value;
   final String label;
   final GainerColors colors;
+  final Color? valueColor;
+  final Key? valueKey;
 
   @override
   Widget build(BuildContext context) {
@@ -155,11 +326,12 @@ class _Figure extends StatelessWidget {
         children: [
           Text(
             value,
+            key: valueKey,
             style: GainerTypography.title.copyWith(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
-              color: colors.primaryText,
+              color: valueColor ?? colors.primaryText,
             ),
           ),
           Text(

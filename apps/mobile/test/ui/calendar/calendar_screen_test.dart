@@ -126,10 +126,10 @@ void main() {
         .first;
     double offset() => tester.state<ScrollableState>(scroll).position.pixels;
 
-    // Ein Tipp auf den Text scrollt zum Kalender unten.
+    // Ein Tipp auf den Text scrollt zum Kalender unten, soweit er nicht
+    // schon ganz sichtbar ist.
     await tester.tap(pill);
     await settle(tester);
-    expect(offset(), greaterThan(0));
     expect(find.text('Oktober 2026').hitTestable(), findsOneWidget);
 
     // Ein Tag im Kalender führt zurück nach oben zu seinen Werten.
@@ -392,15 +392,15 @@ void main() {
     expect(find.text('Erledigt'), findsOneWidget);
     expect(find.text('Pull'), findsNWidgets(2));
     expect(find.text('58 min · Volumen 1.200 kg'), findsOneWidget);
-    expect(find.text('2.350'), findsOneWidget);
+    expect(find.textContaining('2.350'), findsOneWidget);
     expect(find.text('kcal übrig'), findsOneWidget);
-    expect(find.text('142 / 180 g'), findsOneWidget);
+    expect(find.text('noch 38 g'), findsOneWidget);
     expect(find.text('82,4 kg'), findsOneWidget);
     expect(find.text('8.432'), findsOneWidget);
     expect(find.text('7 h 35 min'), findsOneWidget);
     expect(find.text('Keine Einträge'), findsNothing);
 
-    await tester.tap(find.text('2.350'));
+    await tester.tap(find.textContaining('2.350'));
     await settle(tester);
     expect(days, ['2026-10-14']);
 

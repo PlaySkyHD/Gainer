@@ -31,12 +31,12 @@ Jeder Tag im Raster SHALL höchstens diese Markierungen in fester Reihenfolge ze
 
 ### Requirement: Ernährungskarte
 
-Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten zeigen: links einen offenen Ring mit den übrigen oder überschrittenen Kalorien, rechts daneben „gegessen“ und „Ziel“. Darunter stehen Protein, Kohlenhydrate und Fett in dieser Reihenfolge mit ganzen Gramm und Balken, danach eine Nebenzeile für Ballaststoffe und Salz. Ohne Ziel steht nur „gegessen“ im Ring. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet den Tab „Essen“ für diesen Tag.
+Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten für den schnellen Blick zeigen: links einen offenen Ring mit den übrigen oder überschrittenen Kalorien und darunter „gegessen / Ziel kcal“, rechts daneben Protein, Kohlenhydrate und Fett in dieser Reihenfolge, jeweils mit dem Rest („noch 60 g“) oder ohne Ziel dem Wert und einem Balken. Ballaststoffe, Salz und die Einzelwerte stehen im Tab „Essen“. Bei großer Schrift ersetzt die Zahl der übrigen Kalorien den Ring, und die Makros stehen darunter. Ohne Ziel gibt es keinen Ring, nur die gegessene Menge. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet den Tab „Essen“ für diesen Tag.
 
 #### Scenario: Teil des Ziels gegessen
 - **GIVEN** am 14. wurden 2.350 kcal bei einem Ziel von 2.600 kcal erfasst
 - **WHEN** der Nutzer den 14. wählt
-- **THEN** zeigt die Karte „gegessen“ 2.350 kcal, „Ziel“ 2.600 kcal und im Ring 250 kcal übrig
+- **THEN** zeigt die Karte im Ring 250 kcal übrig und darunter „2.350 / 2.600 kcal“
 
 #### Scenario: Zurück aus dem Ernährungs-Tab
 - **GIVEN** die Karte zeigt für heute 100 kcal gegessen
