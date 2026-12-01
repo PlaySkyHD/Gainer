@@ -79,8 +79,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
       await d.tapSemantics('Timer');
       await d.tapSemantics('Timer auf 1:00');
       await d.tapSemantics('Anhalten');
-      await d.tester.tapAt(const Offset(200, 120));
-      await d.settle();
+      // Der Pfeil im Sheet minimiert; die Pause bleibt angehalten.
+      await d.tapSemantics('Minimieren');
     },
   ),
   ScreenshotScenario(

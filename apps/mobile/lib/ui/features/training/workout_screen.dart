@@ -120,6 +120,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     _viewModel.onSetRecorded = _onSetRecorded;
     _viewModel.onBlockEdited = _onBlockEdited;
+    // Minimieren verwirft den Screen; der Vorschlag gilt danach weiter.
+    _restSuggested.value = widget.activeWorkout.restSuggestedFor(
+      widget.workoutId,
+    );
+    _restSuggested.addListener(
+      () => widget.activeWorkout.rememberRestSuggested(
+        widget.workoutId,
+        _restSuggested.value,
+      ),
+    );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
     _viewModel.load().then((_) => _restorePosition());

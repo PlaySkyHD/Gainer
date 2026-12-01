@@ -288,6 +288,12 @@ void main() {
       await openSheet(tester, textScale: scale);
 
       expect(find.text('Ski-Ergometer'), findsOneWidget);
+      // Die runden −/+-Knöpfe der Aufwärmzeit passen neben bzw. unter die
+      // Beschriftung (Schwelle > 1,3).
+      expect(
+        find.byKey(const ValueKey('cardio-warmup-more'), skipOffstage: false),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }

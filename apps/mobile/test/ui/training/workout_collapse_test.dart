@@ -204,6 +204,44 @@ void main() {
     );
   });
 
+  testWidgets('knapp unter der Stapel-Schwelle steht die Satzzahl daneben', (
+    tester,
+  ) async {
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [
+        _block('Kurzhantel-Bankdrücken', sets: 3, done: 3),
+        _block('Rudern', sets: 2),
+      ],
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 1.25,
+        home: WorkoutScreen(
+          repository: harness.repository,
+          activeWorkout: active,
+          workoutId: id,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(
+        of: _collapsed('Kurzhantel-Bankdrücken'),
+        matching: find.text('3/3 Sätze'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('beendetes Training klappt nichts zu', (tester) async {
     final workout = await tester.runAsync(
       () => harness.seedWorkout(

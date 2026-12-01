@@ -622,6 +622,49 @@ void main() {
       disposeActive();
     });
 
+    testWidgets('bleibt nach Minimieren und Wiederöffnen gefüllt', (
+      tester,
+    ) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => openWorkoutScreen(
+                context,
+                repository: harness.repository,
+                activeWorkout: active,
+                workoutId: id,
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await settle(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester);
+      expect(variant(tester), GainerPillVariant.filled);
+
+      await tester.tap(_labelled('Minimieren'));
+      await settle(tester);
+      await tester.tap(find.text('Öffnen'));
+      await settle(tester);
+
+      expect(variant(tester), GainerPillVariant.filled);
+      disposeActive();
+    });
+
     testWidgets('bei Textgröße 2 mit Tastatur ohne Überlauf', (tester) async {
       final id = await seedActive(blocks: [twoEmptySets()]);
       usePhoneSize(tester);

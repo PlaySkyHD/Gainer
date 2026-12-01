@@ -70,6 +70,25 @@ class ActiveWorkoutController extends ChangeNotifier {
     _scrollOffsets[workoutId] = offset;
   }
 
+  /// Trainings, in denen seit der letzten Pause ein Satz erfasst ist; dort ist
+  /// „Pause starten“ die Hauptaktion. Nur im Speicher, damit Minimieren den
+  /// Zustand nicht verliert.
+  final Set<String> _restSuggested = {};
+
+  /// Ob seit der letzten Pause ein Satz erfasst ist.
+  bool restSuggestedFor(String workoutId) => _restSuggested.contains(workoutId);
+
+  /// Merkt, ob „Pause starten“ gerade die Hauptaktion ist, solange das
+  /// Training aktiv ist.
+  void rememberRestSuggested(String workoutId, bool suggested) {
+    if (_active?.workoutId != workoutId) return;
+    if (suggested) {
+      _restSuggested.add(workoutId);
+    } else {
+      _restSuggested.remove(workoutId);
+    }
+  }
+
   /// Erledigte Übungen, die beim letzten Verlassen offen standen; leer ohne
   /// Wert.
   Set<String> openCompleteBlocksFor(String workoutId) =>
@@ -95,6 +114,7 @@ class ActiveWorkoutController extends ChangeNotifier {
       // Endet, verschwindet oder wechselt das Training, verfällt die Position.
       _scrollOffsets.removeWhere((id, _) => id != workout?.workoutId);
       _openCompleteBlocks.removeWhere((id, _) => id != workout?.workoutId);
+      _restSuggested.removeWhere((id) => id != workout?.workoutId);
       _syncRestTimer();
       notifyListeners();
     } catch (error, stackTrace) {
