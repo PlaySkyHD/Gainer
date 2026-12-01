@@ -206,6 +206,8 @@ void main() {
     );
     expect(find.text('157,6 lbs'), findsOneWidget);
     expect(find.textContaining(' kg'), findsNothing);
+    // Messzeit nach der Datumsregel: heute mit Uhrzeit, nicht „14.10.2026“.
+    expect(find.text('Heute, 11:00 · Test Apple Watch'), findsOneWidget);
   });
 
   testWidgets(
