@@ -218,35 +218,63 @@ void main() {
       expect(find.text('Ruhetag · Nächstes: Push am So'), findsOneWidget);
     });
 
-    testWidgets('mit zwei Trainings heute nennt das Pull-down das Training', (
-      tester,
-    ) async {
-      // Gestern Push verpasst und heute nachgeholt, heute ohnehin Pull.
-      harness.now = DateTime.utc(2026, 10, 16, 9);
-      await tester.runAsync(() async {
-        final plans = await seedPlans(['Push', 'Pull']);
-        await saveCycle([plans[0].planId, plans[1].planId]);
-      });
-      harness.now = DateTime.utc(2026, 10, 17, 9);
-      await tester.runAsync(() async {
-        final projection = await harness.repository.schedule.readProjection();
-        final missed = projection
-            .day(projection.today.addDays(-1))
-            .trainings
-            .single;
-        await harness.repository.schedule.applyAction(
-          missed,
-          const ScheduleAction.catchUpToday(),
-        );
-      });
-      await pumpSection(tester);
+    testWidgets(
+      'mit zwei Trainings heute gruppiert das Pull-down je Training',
+      (tester) async {
+        // Gestern Push verpasst und heute nachgeholt, heute ohnehin Pull.
+        harness.now = DateTime.utc(2026, 10, 16, 9);
+        await tester.runAsync(() async {
+          final plans = await seedPlans(['Push', 'Pull']);
+          await saveCycle([plans[0].planId, plans[1].planId]);
+        });
+        harness.now = DateTime.utc(2026, 10, 17, 9);
+        await tester.runAsync(() async {
+          final projection = await harness.repository.schedule.readProjection();
+          final missed = projection
+              .day(projection.today.addDays(-1))
+              .trainings
+              .single;
+          await harness.repository.schedule.applyAction(
+            missed,
+            const ScheduleAction.catchUpToday(),
+          );
+        });
+        await pumpSection(tester);
 
-      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
-      await settle(tester);
-      expect(find.text('Pull: Überspringen'), findsOneWidget);
-      expect(find.textContaining('Push: '), findsWidgets);
-      expect(find.text('Überspringen'), findsNothing);
-    });
+        await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+        await settle(tester);
+        // Je Training ein Abschnitt mit Namen als Überschrift, kein Präfix.
+        final menu = find.byType(CupertinoMenuAnchor);
+        expect(
+          find.descendant(of: menu, matching: find.text('Pull')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: menu, matching: find.text('Push')),
+          findsOneWidget,
+        );
+        expect(find.text('Pull: Überspringen'), findsNothing);
+        expect(find.text('Überspringen'), findsNWidgets(2));
+
+        // Der Eintrag unter „Pull“ wirkt direkt auf Pull, ohne weiteres Sheet.
+        final pullTitle = tester.getRect(
+          find.descendant(of: menu, matching: find.text('Pull')),
+        );
+        final skips = find.text('Überspringen');
+        final pullSkip =
+            [
+              for (var i = 0; i < 2; i++)
+                if (tester.getRect(skips.at(i)).top >= pullTitle.bottom)
+                  skips.at(i),
+            ]..sort(
+              (a, b) => tester.getRect(a).top.compareTo(tester.getRect(b).top),
+            );
+        await tester.tap(pullSkip.first);
+        await settle(tester);
+        expect(find.byType(CupertinoMenuItem), findsNothing);
+        expect(find.text('Pull: Übersprungen'), findsOneWidget);
+      },
+    );
 
     testWidgets('Überspringen per langem Drücken und wieder aufheben', (
       tester,

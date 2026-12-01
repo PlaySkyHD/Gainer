@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
@@ -49,6 +50,7 @@ class CalendarScreen extends StatefulWidget {
     this.onOpenCheckInDay,
     this.steps,
     this.bodyComposition,
+    this.body,
     this.visibility,
     this.isVisible,
     this.takeRequestedDay,
@@ -86,6 +88,11 @@ class CalendarScreen extends StatefulWidget {
 
   /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
   final HealthBodyCompositionSync? bodyComposition;
+
+  /// Lokale Körperdaten für das aktive Ziel im Gewichtsverlauf von heute.
+  /// Ohne Wert gilt das Repository der Apple-Health-Abgleiche, das in der
+  /// App dasselbe ist; ohne beides zeigt der Verlauf das Ziel des Dashboards.
+  final BodyRepository? body;
 
   /// Meldet Tab-Wechsel; zusammen mit [isVisible] lädt der Kalender neu,
   /// sobald der Tab wieder sichtbar wird.
@@ -128,6 +135,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   /// Schritte von heute aus Apple Health; null ohne Zugriff oder Daten.
   int? _todaySteps;
+
+  /// Zielgewicht des lokal gesicherten aktiven Körperziels. Wie im
+  /// Check-in-Tab gilt ein gerade geändertes Ziel sofort, auch bevor das
+  /// Dashboard es kennt; null ohne Ziel oder ohne lokale Körperdaten.
+  double? _goalWeightKg;
+
+  BodyRepository? get _body =>
+      widget.body ?? widget.bodyComposition?.body ?? widget.steps?.body;
 
   bool get _visible => widget.isVisible?.call() ?? true;
 
@@ -194,7 +209,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
     _refreshBodyComposition(),
+    _refreshGoal(),
   ]);
+
+  /// Liest das lokal gesicherte Ziel. Ein Fehler lässt das Ziel des
+  /// Dashboards stehen, statt das Neuladen abzubrechen.
+  Future<void> _refreshGoal() async {
+    final body = _body;
+    if (body == null) return;
+    double? goal;
+    try {
+      goal = (await body.read()).activeGoal?.value.targetWeightKg;
+    } catch (_) {
+      goal = null;
+    }
+    if (mounted && goal != _goalWeightKg) setState(() => _goalWeightKg = goal);
+  }
 
   /// Liest die Schritte von heute live und zieht vergangene Check-ins nach;
   /// hat sich dabei etwas geändert, lädt der Kalender die Tage neu.
@@ -365,7 +395,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (changed) await _reload();
   }
 
-  Future<void> _openActions(ScheduledTraining training) async {
+  Future<void> _openActions(
+    ScheduledTraining training, {
+    ScheduledTrainingChoice? choice,
+  }) async {
     final projection = _viewModel.projection;
     if (projection == null) return;
     final changed = await showScheduledTrainingActions(
@@ -373,6 +406,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       repository: widget.training,
       projection: projection,
       training: training,
+      choice: choice,
     );
     if (changed) await _reload();
   }
@@ -572,5 +606,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
       null => null,
     },
     liveSteps: _todaySteps,
+    goalWeightKg: _goalWeightKg,
   );
 }

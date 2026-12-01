@@ -144,7 +144,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (changed && mounted) await _viewModel.load();
   }
 
-  Future<void> _openDayActions(ScheduledTraining training) async {
+  Future<void> _openDayActions(
+    ScheduledTraining training, {
+    ScheduledTrainingChoice? choice,
+  }) async {
     final projection = _viewModel.projection;
     if (projection == null) return;
     final changed = await showScheduledTrainingActions(
@@ -152,6 +155,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       repository: widget.repository,
       projection: projection,
       training: training,
+      choice: choice,
     );
     if (changed && mounted) await _viewModel.load();
   }

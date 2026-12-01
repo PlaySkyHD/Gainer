@@ -12,12 +12,14 @@ import 'workout_elapsed_text.dart';
 
 /// Karte „Heute“ nach `training-schedule` („Heutiges Training im
 /// Trainings-Tab“): geplantes Training mit „Starten“, erledigt, Ruhetag mit
-/// dem nächsten Training oder „Rhythmus einrichten“. Der Knopf „…“ oben
-/// rechts öffnet ein Pull-down mit den zulässigen Tagesaktionen; die gewählte
-/// läuft über [onActions] ohne weiteres Sheet. Langes Drücken und die
-/// VoiceOver-Aktion „Tagesaktionen“ öffnen das Kontext-Sheet. Läuft ein
-/// Training, zeigt die Karte es mit Laufzeit und „Fortsetzen“ statt
-/// „Starten“, sofern [activeWorkout] und [onResume] gesetzt sind.
+/// dem nächsten Training oder „Rhythmus einrichten“. Der ruhige Knopf „…“
+/// oben rechts öffnet ein Pull-down mit den zulässigen Tagesaktionen, bei
+/// mehreren Trainings heute je Training ein Abschnitt mit dessen Namen; die
+/// gewählte meldet [onActions] mit `choice`, ohne weiteres Sheet. Langes
+/// Drücken und die VoiceOver-Aktion „Tagesaktionen“ melden ohne `choice`
+/// und öffnen so das Kontext-Sheet. Läuft ein Training, zeigt die Karte es
+/// mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
+/// und [onResume] gesetzt sind.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,
@@ -45,8 +47,9 @@ class TrainingTodayCard extends StatelessWidget {
   final ValueChanged<String> onStart;
   final VoidCallback onSetup;
 
-  /// Tagesaktionen für ein Training von heute.
-  final ValueChanged<ScheduledTraining> onActions;
+  /// Tagesaktionen für ein Training von heute; `choice` ist die im Menü „…“
+  /// gewählte Aktion und fehlt bei langem Drücken.
+  final ScheduledTrainingActionsCallback onActions;
 
   @override
   Widget build(BuildContext context) {
@@ -124,30 +127,34 @@ class TrainingTodayCard extends StatelessWidget {
       training.status == ScheduledTrainingStatus.skipped;
 
   /// Pull-down „…“ mit den zulässigen Aktionen. Bei mehreren Trainings
-  /// heute nennt jeder Eintrag sein Training („Pull: Überspringen“).
+  /// heute steht je Training ein Abschnitt mit dessen Namen als Überschrift,
+  /// statt jedem Eintrag ein Präfix („Pull: Überspringen“) zu geben. Der
+  /// Knopf steht ohne Fläche im Kartenkopf, damit er leiser ist als Titel
+  /// und „Starten“.
   Widget _menu(List<ScheduledTraining> actionable) {
     final named = actionable.length > 1;
     return GainerMenuButton(
       buttonKey: const ValueKey('training-today-actions'),
-      icon: CupertinoIcons.ellipsis,
+      icon: CupertinoIcons.ellipsis_circle,
       semanticLabel: 'Tagesaktionen',
-      items: [
+      plain: true,
+      sections: [
         for (final training in actionable)
-          for (final entry in scheduledTrainingMenuEntries(
-            projection,
-            training,
-          ))
-            GainerMenuItem(
-              label: named
-                  ? '${training.planName}: ${entry.label}'
-                  : entry.label,
-              icon: entry.icon,
-              subtitle: entry.hint,
-              onPressed: () => runWithScheduledTrainingChoice(
-                entry.choice,
-                () => onActions(training),
-              ),
-            ),
+          GainerMenuSection(
+            title: named ? training.planName : null,
+            items: [
+              for (final entry in scheduledTrainingMenuEntries(
+                projection,
+                training,
+              ))
+                GainerMenuItem(
+                  label: entry.label,
+                  icon: entry.icon,
+                  subtitle: entry.hint,
+                  onPressed: () => onActions(training, choice: entry.choice),
+                ),
+            ],
+          ),
       ],
     );
   }

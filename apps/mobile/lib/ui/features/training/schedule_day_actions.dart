@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -12,19 +10,13 @@ import 'training_schedule_format.dart';
 /// „Heute“ und das Kontext-Sheet anbieten.
 enum ScheduledTrainingChoice { move, skip, catchUp, continueFromToday, undo }
 
-/// Schlüssel der Zone, in der das Menü der Karte „Heute“ seine Wahl an
-/// [showScheduledTrainingActions] weitergibt.
-final Object _choiceZoneKey = Object();
-
-/// Ruft [run] so auf, dass ein darin synchron gestartetes
-/// [showScheduledTrainingActions] [choice] ausführt, statt erst ein Sheet zu
-/// zeigen. So bleibt die Rückmeldung `ValueChanged<ScheduledTraining>` der
-/// Karte für alle Aufrufer gleich. Die Wahl gilt nur in dieser Zone und
-/// verfällt mit ihr; ein späteres langes Drücken zeigt wieder das Sheet.
-void runWithScheduledTrainingChoice(
-  ScheduledTrainingChoice choice,
-  void Function() run,
-) => runZoned(run, zoneValues: {_choiceZoneKey: choice});
+/// Rückmeldung der Tagesaktionen für [training]. [choice] ist die im Menü
+/// „…“ schon gewählte Aktion; ohne Wert (langes Drücken, VoiceOver-Aktion,
+/// Planzeile) zeigt [showScheduledTrainingActions] erst das Kontext-Sheet.
+typedef ScheduledTrainingActionsCallback = void Function(
+  ScheduledTraining training, {
+  ScheduledTrainingChoice? choice,
+});
 
 /// Ein Eintrag der Tagesaktionen mit Beschriftung, Symbol und Hinweis.
 typedef ScheduledTrainingMenuEntry = ({
@@ -85,39 +77,36 @@ bool _allows(
 
 /// Tagesaktionen für ein geplantes Training (D7). Ohne vorab gewählte Aktion
 /// zeigt es ein Kontext-Sheet (langes Drücken, VoiceOver); hat das Menü „…“
-/// sie schon gewählt ([runWithScheduledTrainingChoice]), wird sie nach
-/// erneuter Prüfung direkt ausgeführt. Angeboten wird nur, was nach
-/// `training-schedule` zulässig ist; ohne zulässige Aktion geschieht nichts.
-/// Jede Aktion schreibt sofort lokal. Liefert true, wenn der Rhythmus
-/// geändert wurde.
+/// sie schon gewählt ([choice]), wird sie nach erneuter Prüfung direkt
+/// ausgeführt. Angeboten wird nur, was nach `training-schedule` zulässig
+/// ist; ohne zulässige Aktion geschieht nichts. Jede Aktion schreibt sofort
+/// lokal. Liefert true, wenn der Rhythmus geändert wurde.
 Future<bool> showScheduledTrainingActions(
   BuildContext context, {
   required TrainingLogRepository repository,
   required TrainingScheduleProjection projection,
   required ScheduledTraining training,
+  ScheduledTrainingChoice? choice,
 }) async {
-  // Synchron lesen: Nach dem ersten await gälte sonst womöglich eine andere
-  // Zone.
-  final preselected = Zone.current[_choiceZoneKey] as ScheduledTrainingChoice?;
   final actions = projection.actionsFor(training);
   if (actions.isEmpty) return false;
   final moves = _moves(actions);
 
-  final ScheduledTrainingChoice? choice;
-  if (preselected != null) {
+  final ScheduledTrainingChoice? chosen;
+  if (choice != null) {
     // Der Stand kann sich seit dem Öffnen des Menüs geändert haben.
-    if (!_allows(preselected, actions, moves)) return false;
-    choice = preselected;
+    if (!_allows(choice, actions, moves)) return false;
+    chosen = choice;
   } else {
-    choice = await showGainerActionSheet<ScheduledTrainingChoice>(
+    chosen = await showGainerActionSheet<ScheduledTrainingChoice>(
       context: context,
       title: '${training.planName} · ${scheduleDateLabel(training.date)}',
       groups: _mainGroups(projection, training, actions, moves),
     );
   }
-  if (choice == null || !context.mounted) return false;
+  if (chosen == null || !context.mounted) return false;
 
-  final ScheduleAction? action = switch (choice) {
+  final ScheduleAction? action = switch (chosen) {
     ScheduledTrainingChoice.move => await _chooseMove(
       context,
       projection,
