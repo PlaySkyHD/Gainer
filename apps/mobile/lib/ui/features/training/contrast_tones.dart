@@ -25,17 +25,20 @@ double graphicContrast({required bool highContrast}) =>
     highContrast ? 4.5 : 3.0;
 
 /// Erste Farbe auf dem Weg [path] (Teilstrecken linear gemischt), die gegen
-/// den Anfang des Wegs mindestens [ratio] erreicht; sonst das Ende des Wegs.
-Color toneAtContrast(List<Color> path, double ratio) {
+/// den Anfang des Wegs (bzw. gegen alle Farben in [against]) mindestens
+/// [ratio] erreicht; sonst das Ende des Wegs.
+Color toneAtContrast(List<Color> path, double ratio, {List<Color>? against}) {
   assert(path.length >= 2, 'Ein Weg braucht Anfang und Ende.');
   const steps = 256;
-  final base = path.first;
+  final bases = against ?? [path.first];
   final segments = path.length - 1;
   for (var step = 1; step <= steps; step++) {
     final position = segments * step / steps;
     final index = position.floor().clamp(0, segments - 1);
     final tone = Color.lerp(path[index], path[index + 1], position - index)!;
-    if (contrastRatio(tone, base) >= ratio) return tone;
+    if (bases.every((base) => contrastRatio(tone, base) >= ratio)) {
+      return tone;
+    }
   }
   return path.last;
 }
@@ -73,13 +76,11 @@ Color roleTint(GainerColors colors, Color role) =>
     Color.alphaBlend(role.withValues(alpha: .10), colors.surface);
 
 /// Ruhige Grafik, die gerade noch sicher zu sehen ist (leerer Auswahlkreis,
-/// Marker „nichts erfasst“): Sekundärtext so weit aufgehellt bzw.
-/// abgedunkelt, dass er auf [on] (Standard: Karte) die Grafik-Schwelle hält.
-Color quietGraphic(
-  GainerColors colors, {
-  required bool highContrast,
-  Color? on,
-}) => toneAtContrast([
-  on ?? colors.surface,
-  colors.secondaryText,
-], graphicContrast(highContrast: highContrast));
+/// Marker „nichts erfasst“): Sekundärtext so weit zur Fläche hin gemischt,
+/// dass er auf Seite und Karte die Grafik-Schwelle hält.
+Color quietGraphic(GainerColors colors, {required bool highContrast}) =>
+    toneAtContrast(
+      [colors.surface, colors.secondaryText],
+      graphicContrast(highContrast: highContrast),
+      against: [colors.background, colors.surface],
+    );

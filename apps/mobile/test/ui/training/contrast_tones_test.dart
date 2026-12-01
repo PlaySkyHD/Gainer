@@ -40,11 +40,13 @@ void main() {
       for (final MapEntry(key: name, value: (colors, highContrast))
           in allPalettes.entries) {
         final quiet = quietGraphic(colors, highContrast: highContrast);
-        expect(
-          contrastRatio(quiet, colors.surface),
-          greaterThanOrEqualTo(highContrast ? 4.5 : 3),
-          reason: name,
-        );
+        for (final under in [colors.background, colors.surface]) {
+          expect(
+            contrastRatio(quiet, under),
+            greaterThanOrEqualTo(highContrast ? 4.5 : 3),
+            reason: name,
+          );
+        }
         expect(
           contrastRatio(quiet, colors.surface),
           lessThan(contrastRatio(colors.secondaryText, colors.surface)),
