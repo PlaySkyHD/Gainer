@@ -380,7 +380,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             'Noch nicht fertig? Training fortsetzen',
             textAlign: TextAlign.center,
             style: GainerTypography.label.copyWith(
-              color: _resuming ? colors.placeholderText : colors.accent,
+              color: _resuming ? colors.disabledText : colors.accent,
               fontWeight: FontWeight.w600,
             ),
           ),

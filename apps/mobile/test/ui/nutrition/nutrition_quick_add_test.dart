@@ -7,6 +7,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
@@ -291,7 +292,24 @@ void main() {
         ),
       );
       // Die Kachel bleibt.
-      expect(find.byKey(const ValueKey('nutrition-mode-barcode')), findsOne);
+      final tile = find.byKey(const ValueKey('nutrition-mode-barcode'));
+      expect(tile, findsOne);
+      // Gesperrtes ist blasser als Hinweise (disabledText).
+      final colors = GainerDesign.colorsOf(tester.element(barcode));
+      Color iconColor(Finder of) => tester
+          .widget<Icon>(find.descendant(of: of, matching: find.byType(Icon)))
+          .color!;
+      expect(iconColor(barcode), colors.disabledText);
+      expect(iconColor(tile), colors.disabledText);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(of: tile, matching: find.byType(Text)),
+            )
+            .style!
+            .color,
+        colors.disabledText,
+      );
       handle.dispose();
     });
   });
