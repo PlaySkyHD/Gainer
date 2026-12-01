@@ -4,6 +4,7 @@ import 'package:gainer_mobile/domain/models/nutrition/activity_suggestions.dart'
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart';
 import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 
@@ -97,6 +98,65 @@ void main() {
       );
       expect(reasonOn(LocalDay(2026, 12, 27)), isNull);
       expect(reasonOn(LocalDay(2026, 12, 28)), RecalculationReason.age);
+    });
+  });
+
+  group('Rate verfehlt', () {
+    ObservedExpenditureWindow window(String through, double trend) =>
+        ObservedExpenditureWindow(
+          algorithmVersion: 'tdee-observed-v1',
+          windowFrom: '2026-11-01',
+          windowThrough: through,
+          completeDays: 26,
+          weighIns: 24,
+          trendKgPerWeek: trend,
+          observedTdeeKcal: 2566,
+          formulaTdeeKcal: 2587,
+          observedWeight: 0.69,
+        );
+    final missed = ObservedExpenditure(
+      current: window('2026-12-29', 0.12),
+      previousWeek: window('2026-12-22', 0.10),
+    );
+    RecalculationHint? on(LocalDay today, {ObservedExpenditure? observed}) =>
+        RecalculationHints.evaluate(
+          _baseState(
+            records,
+            today: today,
+            weights: [
+              RecalculationWeight(localDate: today.toIso(), weightKg: 80.47),
+            ],
+            observed: observed,
+          ),
+        );
+
+    test('vor der Routine-Prüfung, nach der Ruhezeit', () {
+      expect(on(LocalDay(2026, 12, 13), observed: missed), isNull);
+      final hint = on(LocalDay(2026, 12, 14), observed: missed)!;
+      expect(hint.reason, RecalculationReason.rateMiss);
+      expect(hint.rateMiss!.deltaKcal, 160);
+      expect(
+        on(LocalDay(2026, 12, 30), observed: missed)!.reason,
+        RecalculationReason.rateMiss,
+      );
+    });
+
+    test('offline bleibt es bei der Routine-Prüfung', () {
+      expect(on(LocalDay(2026, 12, 30))!.reason, RecalculationReason.age);
+    });
+
+    test('ein geändertes Gewicht geht vor', () {
+      final hint = RecalculationHints.evaluate(
+        _baseState(
+          records,
+          today: LocalDay(2026, 12, 30),
+          weights: const [
+            RecalculationWeight(localDate: '2026-12-30', weightKg: 76),
+          ],
+          observed: missed,
+        ),
+      );
+      expect(hint!.reason, RecalculationReason.weight);
     });
   });
 
@@ -560,6 +620,7 @@ RecalculationState _baseState(
   List<RecalculationWeight> weights = const [],
   ActivitySuggestion? suggestion,
   String targetVersionId = 't-1',
+  ObservedExpenditure? observed,
 }) => RecalculationState(
   today: today,
   target: _target(records['genau-aufbau-unveraendert']!)
@@ -568,6 +629,7 @@ RecalculationState _baseState(
   weights: weights,
   suggestion: suggestion,
   person: _person,
+  observed: observed,
 );
 
 NutritionTargetVersion _target(Map<String, Object?> derivation) =>

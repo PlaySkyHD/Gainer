@@ -2,6 +2,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
+import '../../../domain/models/nutrition/rate_miss_hint.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 
 /// Deutsche Beschriftungen des Bedarfsrechners für Rechner- und
@@ -120,6 +121,9 @@ abstract final class EnergyLabels {
   static String kcal(num value) =>
       '${formatGermanNumber(value, maxDecimals: 0)} kcal';
 
+  /// „69 %“.
+  static String percent(int value) => '${formatGermanNumber(value)} %';
+
   /// „161 g“; übernommene Werte können zwei Nachkommastellen haben.
   static String grams(num value) =>
       '${formatGermanNumber(value, maxDecimals: 2)} g';
@@ -155,6 +159,10 @@ abstract final class EnergyLabels {
           hint.dailyActivityLevel,
         ),
         RecalculationReason.step => 'Nächster Schritt zum berechneten Ziel.',
+        RecalculationReason.rateMiss => switch (hint.rateMiss) {
+          final miss? => RateMissHints.reason(miss),
+          null => 'Dein Gewicht folgt nicht dem geplanten Tempo.',
+        },
         RecalculationReason.age =>
           'Letzte Berechnung vor ${hint.ageDays ~/ 7} Wochen.',
       };

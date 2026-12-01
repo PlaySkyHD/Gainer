@@ -1,12 +1,17 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/observed_expenditure_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
@@ -44,6 +49,7 @@ Future<_Harness> _pump(
   double textScale = 1,
   Brightness brightness = Brightness.light,
   double height = 844,
+  Future<ObservedExpenditure> Function()? observed,
 }) async {
   tester.view.physicalSize = Size(390, height);
   tester.view.devicePixelRatio = 1;
@@ -88,6 +94,9 @@ Future<_Harness> _pump(
     nutrition: repository,
     body: body,
     personalData: personalData,
+    observed: observed == null
+        ? null
+        : ObservedExpenditureSource(load: observed, clock: () => now),
   );
   final viewModel = NutritionViewModel(
     repository: repository,
@@ -149,6 +158,27 @@ Future<void> _saveTarget(
 }
 
 final _hint = find.byKey(const ValueKey('nutrition-recalculation-hint'));
+final _rateMiss = find.byKey(const ValueKey('nutrition-rate-miss-hint'));
+final _apply = find.byKey(const ValueKey('nutrition-rate-miss-apply'));
+
+/// Trend +0,12 und Vorwoche +0,10 kg/Woche bei erwarteten +0,33: verfehlt.
+ObservedExpenditureWindow _window(String through, double trend) =>
+    ObservedExpenditureWindow(
+      algorithmVersion: 'tdee-observed-v1',
+      windowFrom: '2026-12-01',
+      windowThrough: through,
+      completeDays: 26,
+      weighIns: 24,
+      trendKgPerWeek: trend,
+      observedTdeeKcal: 2566,
+      formulaTdeeKcal: 2587,
+      observedWeight: 0.69,
+    );
+
+Future<ObservedExpenditure> _missed() async => ObservedExpenditure(
+  current: _window('2026-12-28', 0.12),
+  previousWeek: _window('2026-12-21', 0.10),
+);
 final _dismiss = find.byKey(const ValueKey('nutrition-recalculation-dismiss'));
 
 Finder _page() => find
@@ -253,6 +283,103 @@ void main() {
       },
     );
   }
+
+  group('Rate verfehlt', () {
+    testWidgets('nennt Grund und Frage und bietet „Anpassen“', (tester) async {
+      await _pump(tester, observed: _missed);
+
+      expect(_hint, findsNothing);
+      expect(
+        find.descendant(
+          of: _rateMiss,
+          matching: find.text('Ziel um +160 kcal anheben?'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _rateMiss,
+          matching: find.text(
+            'Gewicht steigt langsamer als geplant (+0,12 statt +0,33 '
+            'kg/Woche).',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(_apply, findsOneWidget);
+      expect(_dismiss, findsOneWidget);
+    });
+
+    testWidgets('„Anpassen“ legt eine berechnete Zielphase ab heute an', (
+      tester,
+    ) async {
+      final harness = await _pump(tester, observed: _missed);
+
+      await tester.scrollUntilVisible(_apply, 120, scrollable: _page());
+      await tester.tap(_apply);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Ziel um +160 kcal angepasst.'), findsOneWidget);
+      await finishConfirmation(tester);
+      final target = (await harness.repository.currentTargets())!;
+      expect(target.isCalculated, isTrue);
+      expect(target.effectiveFrom, '2026-12-29');
+      expect(target.kilocalories, 3138 + 160);
+      expect(target.restDay!.kilocalories, 2730 + 160);
+      expect(target.reason, endsWith('· angepasst nach Verlauf +160'));
+      final record = EnergyDerivationRecord.fromJson(target.derivation!);
+      expect(record.observedAdjustments.single.deltaKcal, 160);
+      expect(record.observedAdjustments.single.date, '2026-12-29');
+      expect(record.formula.results.total.adjustmentKcal, 259);
+      // Die neue Zielphase ist jung, der Hinweis verschwindet.
+      expect(_rateMiss, findsNothing);
+    });
+
+    testWidgets('offline bleibt der übliche Hinweis, ohne Fehlermeldung', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        observed: () async => throw const SocketException('offline'),
+      );
+
+      expect(_rateMiss, findsNothing);
+      expect(_hint, findsOneWidget);
+      expect(find.textContaining('Fehler'), findsNothing);
+    });
+
+    for (final scale in const [1.3, 2.0]) {
+      testWidgets('Textgröße $scale: kein Überlauf', (tester) async {
+        await _pump(tester, textScale: scale, observed: _missed);
+
+        for (final row in [_rateMiss, _apply, _dismiss]) {
+          await tester.scrollUntilVisible(row, 120, scrollable: _page());
+          expect(row, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('Rate verfehlt ${brightness.name}', (tester) async {
+        await _pump(
+          tester,
+          brightness: brightness,
+          height: 700,
+          observed: _missed,
+        );
+
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(NutritionScreen),
+          matchesGoldenFile(
+            'goldens/nutrition_rate_miss_hint_${brightness.name}.png',
+          ),
+        );
+      }, tags: ['golden']);
+    }
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('Hinweis ${brightness.name}', (tester) async {

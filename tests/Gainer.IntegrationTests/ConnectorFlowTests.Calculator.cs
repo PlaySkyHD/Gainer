@@ -231,6 +231,13 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(2, session.GetProperty("perWeek").GetDouble());
         Assert.AreEqual("8 Krafttrainings in 4 Wochen, Ø 75 min", session.GetProperty("text").GetString());
         Assert.AreEqual(1, suggestion.GetProperty("stepDays").GetInt32());
+        // Without enough nutrition days nothing is blended, and the reason is named.
+        JsonElement observed = root.GetProperty("observedExpenditure");
+        Assert.IsFalse(observed.GetProperty("applied").GetBoolean());
+        Assert.Contains("notEnoughCompleteDays", Strings(observed.GetProperty("reasons")));
+        Assert.IsTrue(IsEmpty(observed, "observedTdeeKcal"));
+        Assert.IsFalse(derivation.TryGetProperty("observed", out _));
+        Assert.AreEqual("formula", derivation.GetProperty("results").GetProperty("tdeeSource").GetString());
     }
 
     /// <summary>A repeated suggested session stays suggested, an added one is manual, and the rate changes the targets.</summary>

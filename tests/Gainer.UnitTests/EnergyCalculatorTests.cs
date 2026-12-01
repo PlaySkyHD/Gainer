@@ -13,6 +13,7 @@ public sealed class EnergyCalculatorTests
 
     private static readonly string[] BirthDateField = ["birthDate"];
     private static readonly string[] SessionsField = ["sessions"];
+    private static readonly string[] ObservedField = ["observed"];
     private static readonly string[] NumberFields = ["heightCm", "weightKg", "bodyFatPercent", "sessions", "proteinGPerKg"];
 
     public static IEnumerable<object[]> Names => CaseNames(FileName);
@@ -23,11 +24,12 @@ public sealed class EnergyCalculatorTests
     {
         JsonElement item = Case(FileName, caseName);
         EnergyCalculatorInput input = ToInput(item.GetProperty("input"));
+        EnergyObservedInput? observed = ToObserved(item);
 
         if (item.TryGetProperty("expectedError", out JsonElement error))
         {
             EnergyCalculationException exception =
-                Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input));
+                Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(input, observed));
             Assert.AreEqual(error.GetProperty("code").GetString(), exception.Code);
             Assert.AreSequenceEqual(
                 error.GetProperty("fields").EnumerateArray().Select(field => field.GetString()!).ToArray(),
@@ -35,7 +37,7 @@ public sealed class EnergyCalculatorTests
             return;
         }
 
-        EnergyDerivation derivation = EnergyCalculator.Calculate(input);
+        EnergyDerivation derivation = EnergyCalculator.Calculate(input, observed);
         JsonElement expected = item.GetProperty("expected");
         JsonNode actual = JsonSerializer.SerializeToNode(derivation, EnergyCalculator.JsonOptions)!;
         AssertJsonMatches(caseName, expected, actual);
@@ -75,6 +77,70 @@ public sealed class EnergyCalculatorTests
 
         Assert.AreEqual(json, JsonSerializer.Serialize(restored, EnergyCalculator.JsonOptions));
     }
+
+    [TestMethod]
+    public void BlendedDerivationHasTheFieldsInTheAgreedOrderAndCanBeReadAgain()
+    {
+        JsonElement item = Case(FileName, "gemischt-genau-aufbau");
+        EnergyDerivation derivation = EnergyCalculator.Calculate(ToInput(item.GetProperty("input")), ToObserved(item));
+        string json = JsonSerializer.Serialize(derivation, EnergyCalculator.JsonOptions);
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        Assert.AreEqual(
+            "algorithmVersion,inputs,formulaResults,results,warnings,sources,observed", FieldNames(document.RootElement));
+        Assert.AreEqual(
+            "algorithmVersion,windowFrom,windowThrough,completeDays,weighIns,observedTdeeKcal,observedWeight,"
+            + "formulaTdeeKcal,blendedTdeeKcal",
+            FieldNames(document.RootElement.GetProperty("observed")));
+        EnergyDerivation restored = JsonSerializer.Deserialize<EnergyDerivation>(json, EnergyCalculator.JsonOptions)!;
+        Assert.AreEqual(json, JsonSerializer.Serialize(restored, EnergyCalculator.JsonOptions));
+    }
+
+    [TestMethod]
+    [DataRow(double.NaN, 0.5)]
+    [DataRow(double.PositiveInfinity, 0.5)]
+    [DataRow(-1.0, 0.5)]
+    [DataRow(20000.5, 0.5)]
+    [DataRow(2500.0, double.NaN)]
+    [DataRow(2500.0, -0.01)]
+    [DataRow(2500.0, double.PositiveInfinity)]
+    public void InvalidObservedValuesAreNamed(double kilocalories, double weight)
+    {
+        EnergyObservedInput observed = Observed(kilocalories, weight);
+
+        EnergyCalculationException exception =
+            Assert.ThrowsExactly<EnergyCalculationException>(() => EnergyCalculator.Calculate(ValidInput(), observed));
+
+        Assert.AreEqual(EnergyCalculationErrors.InvalidInput, exception.Code);
+        Assert.AreSequenceEqual(ObservedField, exception.Fields.ToArray());
+    }
+
+    [TestMethod]
+    public void TheInputIsCheckedBeforeTheObservedValue()
+    {
+        EnergyCalculationException exception = Assert.ThrowsExactly<EnergyCalculationException>(
+            () => EnergyCalculator.Calculate(ValidInput() with { BirthDate = null }, Observed(0, 2)));
+
+        Assert.AreSequenceEqual(BirthDateField, exception.Fields.ToArray());
+    }
+
+    [TestMethod]
+    public void TheLimitsOfTheObservedValueAreValid()
+    {
+        EnergyDerivation derivation = EnergyCalculator.Calculate(ValidInput(), Observed(20000, 0));
+
+        Assert.AreEqual("blended", derivation.Results.TdeeSource);
+        Assert.AreEqual(derivation.FormulaResults!.TdeeKcal, derivation.Results.TdeeKcal);
+    }
+
+    [TestMethod]
+    [DataRow(0, 0.0)]
+    [DataRow(14, 0.0)]
+    [DataRow(21, 0.4)]
+    [DataRow(28, 0.8)]
+    [DataRow(40, 0.8)]
+    public void ObservedWeightFollowsTheCompleteDays(int completeDays, double weight) =>
+        Assert.AreEqual(weight, Gainer.Core.Insights.EnergyExpenditure.ObservedWeightFor(completeDays), 1e-15);
 
     [TestMethod]
     public void MetTableMatchesTheFixture()
@@ -265,6 +331,16 @@ public sealed class EnergyCalculatorTests
         Goal = EnergyGoal.Maintain,
     };
 
+    private static EnergyObservedInput Observed(double kilocalories, double weight) => new()
+    {
+        WindowFrom = "2026-11-02",
+        WindowThrough = "2026-11-29",
+        CompleteDays = 26,
+        WeighIns = 24,
+        ObservedTdeeKcal = kilocalories,
+        ObservedWeight = weight,
+    };
+
     private static EnergySession Strength(double perWeek) =>
         new(EnergyActivityKinds.Strength, perWeek, 60, EnergyIntensity.High);
 
@@ -294,6 +370,21 @@ public sealed class EnergyCalculatorTests
         Rate = OptionalEnum<EnergyRate>(input, "rate"),
         ProteinGPerKg = OptionalNumber(input, "proteinGPerKg") ?? new EnergyCalculatorInput().ProteinGPerKg,
     };
+
+    /// <summary>The observed total expenditure of a fixture case (<c>observed</c>), otherwise null.</summary>
+    internal static EnergyObservedInput? ToObserved(JsonElement item) =>
+        item.TryGetProperty("observed", out JsonElement observed)
+            ? new EnergyObservedInput
+            {
+                AlgorithmVersion = observed.GetProperty("algorithmVersion").GetString()!,
+                WindowFrom = observed.GetProperty("windowFrom").GetString()!,
+                WindowThrough = observed.GetProperty("windowThrough").GetString()!,
+                CompleteDays = observed.GetProperty("completeDays").GetInt32(),
+                WeighIns = observed.GetProperty("weighIns").GetInt32(),
+                ObservedTdeeKcal = observed.GetProperty("observedTdeeKcal").GetDouble(),
+                ObservedWeight = observed.GetProperty("observedWeight").GetDouble(),
+            }
+            : null;
 
     private static TEnum? OptionalEnum<TEnum>(JsonElement item, string name)
         where TEnum : struct, Enum =>

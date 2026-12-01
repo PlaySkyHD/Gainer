@@ -239,7 +239,8 @@ public static class RecalculationHints
     {
         RecalculationState state = context.State;
         EnergyDerivationRecord record = context.Record;
-        int saved = record.FormulaResults.TdeeKcal;
+        // The formula basis, also when the target was blended with the observed expenditure.
+        int saved = record.FormulaResults.FormulaTdeeKcal;
         if (Expenditure(context) is { } current && ExpenditureChanged(saved, current))
         {
             return context.Hint(RecalculationReason.Expenditure, expenditureChangeKcal: current - saved);

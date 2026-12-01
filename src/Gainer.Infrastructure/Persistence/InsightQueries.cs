@@ -6,6 +6,7 @@ using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Gainer.Infrastructure.Persistence;
 
@@ -97,8 +98,10 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
         CurrentUser();
         DateOnly previousThrough = through.AddDays(-EnergyExpenditure.PreviousWeekOffsetDays);
         DateOnly from = EnergyExpenditure.WindowStart(previousThrough);
-        await using var transaction = await context.Database.BeginTransactionAsync(
-            IsolationLevel.RepeatableRead, cancellationToken);
+        // The calculator of a connector write reads the estimate inside the write's transaction and joins it.
+        await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+            : null;
         List<DailyCheckIn> checkIns = await context.DailyCheckIns.AsNoTracking()
             .Where(item => item.LocalDate >= from && item.LocalDate <= through)
             .OrderBy(item => item.LocalDate)
@@ -128,7 +131,7 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
         var formulas = new FormulaSource(context, versions, formulaWeights, timeZone);
         decimal? formula = await formulas.OnAsync(through, cancellationToken);
         decimal? previousFormula = await formulas.OnAsync(previousThrough, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         return EnergyExpenditure.Calculate(
             new EnergyExpenditureInput(through, days, weights, formula),

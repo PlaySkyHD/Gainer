@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../domain/models/nutrition/observed_expenditure.dart';
+
 class ApiSession {
   const ApiSession({
     required this.userId,
@@ -750,6 +752,49 @@ class ApiWeightInsights {
         averageKg: _nullableDouble(json, 'averageKg'),
         trendKgPerWeek: _nullableDouble(json, 'trendKgPerWeek'),
       );
+}
+
+/// Beobachteter Gesamtumsatz von `GET /api/v1/insights/energy-expenditure`:
+/// das Fenster bis gestern und, unabhängig berechnet, die Vorwoche.
+class ApiEnergyExpenditure {
+  const ApiEnergyExpenditure({
+    required this.current,
+    required this.previousWeek,
+  });
+
+  final ObservedExpenditureWindow current, previousWeek;
+
+  ObservedExpenditure toDomain() =>
+      ObservedExpenditure(current: current, previousWeek: previousWeek);
+
+  factory ApiEnergyExpenditure.fromJson(Map<String, dynamic> json) =>
+      ApiEnergyExpenditure(
+        current: _energyWindow(json),
+        previousWeek: _energyWindow(_requiredObject(json, 'previousWeek')),
+      );
+
+  static ObservedExpenditureWindow _energyWindow(Map<String, dynamic> json) {
+    int? whole(String name) => _nullableDouble(json, name)?.round();
+    final reasons = json['reasons'];
+    if (reasons is! List || reasons.any((item) => item is! String)) {
+      throw const FormatException('Missing or invalid "reasons".');
+    }
+    return ObservedExpenditureWindow(
+      algorithmVersion: _requiredString(json, 'algorithmVersion'),
+      windowFrom: _requiredString(json, 'windowFrom'),
+      windowThrough: _requiredString(json, 'windowThrough'),
+      completeDays: _requiredInt(json, 'completeDays'),
+      weighIns: _requiredInt(json, 'weighIns'),
+      avgIntakeKcal: whole('avgIntakeKcal'),
+      trendKgPerWeek: _nullableDouble(json, 'trendKgPerWeek'),
+      energyDensityKcalPerKg: whole('energyDensityKcalPerKg'),
+      observedTdeeKcal: whole('observedTdeeKcal'),
+      formulaTdeeKcal: whole('formulaTdeeKcal'),
+      observedWeight: _nullableDouble(json, 'observedWeight'),
+      blendedTdeeKcal: whole('blendedTdeeKcal'),
+      reasons: List.unmodifiable(reasons.cast<String>()),
+    );
+  }
 }
 
 class ApiActiveGoalInsight {

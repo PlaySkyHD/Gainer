@@ -11,16 +11,21 @@ import 'activity_suggestions.dart';
 import 'energy_calculator.dart';
 import 'energy_derivation_record.dart';
 import 'nutrition.dart';
+import 'observed_expenditure.dart';
+import 'rate_miss_hint.dart';
 
 /// Warum eine Neuberechnung vorgeschlagen wird, in der Reihenfolge der
 /// Prüfung; genannt wird der erste zutreffende Grund. [step]: Die Zielphase
-/// wurde auf ±200 kcal begrenzt, der nächste Schritt steht an.
+/// wurde auf ±200 kcal begrenzt, der nächste Schritt steht an. [rateMiss]:
+/// Der Gewichtstrend verfehlt das Zieltempo (nur in der App, siehe
+/// `rate_miss_hint.dart`).
 enum RecalculationReason {
   bodyGoal,
   weight,
   expenditure,
   dailyActivity,
   step,
+  rateMiss,
   age,
 }
 
@@ -51,6 +56,7 @@ class RecalculationState {
     this.weights = const [],
     this.suggestion,
     this.person = const RecalculationPerson(),
+    this.observed,
   });
 
   final LocalDay today;
@@ -68,6 +74,10 @@ class RecalculationState {
   /// nicht lesbar sind.
   final ActivitySuggestion? suggestion;
   final RecalculationPerson person;
+
+  /// Beobachteter Gesamtumsatz vom Server; null offline oder bei Fehlern,
+  /// dann entfällt der Grund [RecalculationReason.rateMiss].
+  final ObservedExpenditure? observed;
 }
 
 /// Eine Einheit der Neuberechnung mit ihrer Herkunft.
@@ -109,6 +119,7 @@ class RecalculationHint {
     this.weightChangeKg,
     this.expenditureChangeKcal,
     this.dailyActivityLevel,
+    this.rateMiss,
   });
 
   final RecalculationReason reason;
@@ -134,6 +145,10 @@ class RecalculationHint {
   /// Die vorgeschlagene Alltagsstufe; nur beim Grund
   /// [RecalculationReason.dailyActivity].
   final EnergyDailyActivityLevel? dailyActivityLevel;
+
+  /// Der Vorschlag nach dem Verlauf; nur beim Grund
+  /// [RecalculationReason.rateMiss].
+  final RateMissHint? rateMiss;
 }
 
 /// Ein ausgeblendeter Hinweis: gilt für ein Konto und eine Zielphase bis
@@ -220,6 +235,7 @@ abstract final class RecalculationHints {
     return _weightHint(context) ??
         _activityHint(context) ??
         _stepHint(context) ??
+        _rateMissHint(context) ??
         _ageHint(context);
   }
 
@@ -456,7 +472,8 @@ abstract final class RecalculationHints {
     final state = context.state;
     final record = context.record;
     final activity = RecalculationHints.activity(record, state.suggestion);
-    final saved = record.formula.results.total.tdeeKcal;
+    // Die Formelbasis, auch wenn die Zielphase gemischt wurde.
+    final saved = record.formula.results.total.formulaTdeeKcal;
     final current = _expenditure(context, activity);
     if (current != null && expenditureChanged(saved, current)) {
       return context.hint(
@@ -511,6 +528,19 @@ abstract final class RecalculationHints {
         : context.hint(RecalculationReason.step);
   }
 
+  /// Trend und Vorwoche verfehlen das Zieltempo; nur mit Daten vom Server.
+  static RecalculationHint? _rateMissHint(_Context context) {
+    final observed = context.state.observed;
+    if (observed == null) return null;
+    final miss = RateMissHints.evaluate(
+      record: context.record,
+      observed: observed,
+    );
+    return miss == null
+        ? null
+        : context.hint(RecalculationReason.rateMiss, rateMiss: miss);
+  }
+
   static RecalculationHint? _ageHint(_Context context) =>
       context.ageDays >= routineDays
       ? context.hint(RecalculationReason.age)
@@ -548,6 +578,7 @@ class _Context {
     double? weightChangeKg,
     int? expenditureChangeKcal,
     EnergyDailyActivityLevel? dailyActivityLevel,
+    RateMissHint? rateMiss,
   }) => RecalculationHint(
     reason: reason,
     targetVersionId: target.targetVersionId,
@@ -557,5 +588,6 @@ class _Context {
     weightChangeKg: weightChangeKg,
     expenditureChangeKcal: expenditureChangeKcal,
     dailyActivityLevel: dailyActivityLevel,
+    rateMiss: rateMiss,
   );
 }

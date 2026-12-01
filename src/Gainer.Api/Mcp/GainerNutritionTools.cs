@@ -190,8 +190,13 @@ public sealed class GainerNutritionTools(
         "of the last 28 days up to yesterday; every argument overrides one of them. Derivation is exactly what " +
         "apply_calculated_nutrition_targets would store: formulaResults (pure calculation), results (the targets; " +
         "trainingDay fields are the main target, in the quick mode the only one), inputs and where they came from. " +
-        "ActivitySuggestion explains the suggested values. Missing data is a tool error that says what to add; the " +
-        "calculator is only for adults. An estimate, no measurement and no medical advice.")]
+        "ActivitySuggestion explains the suggested values. As in the app, the total expenditure is blended with the " +
+        "observed one of the 28 days up to yesterday (get_energy_expenditure) once there are enough complete days and " +
+        "weigh-ins: then results.tdeeSource is blended, formulaResults stay the pure formula and derivation.observed " +
+        "names value, window and weight. ObservedExpenditure says whether it was applied (Applied), with which weight, " +
+        "or why not (Reasons, e.g. notEnoughCompleteDays); it is omitted when the estimate could not be read. Missing " +
+        "data is a tool error that says what to add; the calculator is only for adults. An estimate, no measurement " +
+        "and no medical advice.")]
     public async Task<CalculatedTargetsPreview> PreviewNutritionTargets(
         [Description(CalculationArguments.ModeHelp)] EnergyMode? mode = null,
         [Description(CalculationArguments.PalLevelHelp)] EnergyPalLevel? palLevel = null,
@@ -379,21 +384,56 @@ public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult>
 
 /// <summary>
 /// A calculated target that is not saved: it would apply from <paramref name="EffectiveFrom"/> with this reason and
-/// derivation. <paramref name="WeightCheckInDate"/> is null when the weight was given.
+/// derivation. <paramref name="WeightCheckInDate"/> is null when the weight was given;
+/// <paramref name="ObservedExpenditure"/> is null when the observed expenditure could not be read.
 /// </summary>
 public sealed record CalculatedTargetsPreview(
     DateOnly EffectiveFrom,
     string Reason,
     JsonElement Derivation,
     ActivitySuggestionResult ActivitySuggestion,
-    DateOnly? WeightCheckInDate)
+    DateOnly? WeightCheckInDate,
+    ObservedExpenditurePreview? ObservedExpenditure)
 {
     internal static CalculatedTargetsPreview From(CalculatedTargetPlan plan) => new(
         plan.Today,
         plan.Adoption.Reason,
         plan.Adoption.ToJson(),
         ActivitySuggestionResult.From(plan.Suggestion, plan.Today),
-        plan.WeightCheckInDate);
+        plan.WeightCheckInDate,
+        plan.Observed is { } observed ? ObservedExpenditurePreview.From(observed) : null);
+}
+
+/// <summary>
+/// The observed total expenditure of the window up to yesterday as the calculator used it.
+/// <paramref name="ObservedWeight"/> is the weight of the blend (null when not applied); <paramref name="Reasons"/>
+/// say why there is no observed value, invalidObservedEstimate also when the value lies outside the calculator's limits.
+/// </summary>
+public sealed record ObservedExpenditurePreview(
+    int? ObservedTdeeKcal,
+    DateOnly WindowFrom,
+    DateOnly WindowThrough,
+    int CompleteDays,
+    int WeighIns,
+    double? ObservedWeight,
+    bool Applied,
+    IReadOnlyList<string> Reasons)
+{
+    internal static ObservedExpenditurePreview From(ObservedExpenditurePlan plan)
+    {
+        EnergyExpenditureFigures window = plan.Window;
+        bool refused = plan.BlendInput is not null && !plan.Applied
+            && !window.Reasons.Contains(EnergyExpenditureReasons.InvalidObservedEstimate);
+        return new ObservedExpenditurePreview(
+            window.ObservedTdeeKcal,
+            window.WindowFrom,
+            window.WindowThrough,
+            window.CompleteDays,
+            window.WeighIns,
+            plan.Applied ? plan.BlendInput!.ObservedWeight : null,
+            plan.Applied,
+            refused ? [.. window.Reasons, EnergyExpenditureReasons.InvalidObservedEstimate] : window.Reasons);
+    }
 }
 
 /// <summary>

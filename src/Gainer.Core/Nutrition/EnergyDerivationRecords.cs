@@ -49,11 +49,12 @@ public static class EnergyDerivationRecords
         {
             AlgorithmVersion = derivation.AlgorithmVersion,
             Inputs = derivation.Inputs,
-            FormulaResults = derivation.Results,
+            FormulaResults = derivation.FormulaResults ?? derivation.Results,
             Results = Results(derivation.Results, adopted),
             Warnings = derivation.Warnings,
             Sources = derivation.Sources,
             RateTargetKgPerWeek = RateTarget(derivation.Inputs.Goal, derivation.Results.AdjustmentKcal),
+            Observed = derivation.Observed,
             InputOrigins = origins,
             BodyGoal = request.BodyGoal,
             RecalculationLimit = limit?.Applied,
@@ -215,10 +216,12 @@ public static class EnergyDerivationRecords
     // False for NaN, so only finite numbers pass.
     private static bool IsWithin(double value, decimal max) => value > 0 && value <= (double)max;
 
-    /// <summary>The formula results with the adopted values; replaced fields keep their place.</summary>
-    private static JsonObject Results(EnergyDerivationResults formula, EnergyAdoptedTargets adopted)
+    /// <summary>
+    /// The calculator results (blended when the derivation is) with the adopted values; replaced fields keep their place.
+    /// </summary>
+    private static JsonObject Results(EnergyDerivationResults calculated, EnergyAdoptedTargets adopted)
     {
-        JsonObject results = JsonSerializer.SerializeToNode(formula, EnergyCalculator.JsonOptions)!.AsObject();
+        JsonObject results = JsonSerializer.SerializeToNode(calculated, EnergyCalculator.JsonOptions)!.AsObject();
         results["restDayKcal"] = adopted.RestDay?.Kilocalories;
         results["trainingDayKcal"] = adopted.TrainingDay.Kilocalories;
         results["proteinG"] = adopted.TrainingDay.ProteinG;

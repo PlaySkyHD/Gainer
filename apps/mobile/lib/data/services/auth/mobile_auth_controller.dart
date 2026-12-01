@@ -19,6 +19,7 @@ import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/health_review_coordinator.dart';
 import '../../repositories/insights/insights_repository.dart';
+import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
@@ -514,6 +515,12 @@ class MobileAuthController extends ChangeNotifier
       nutrition: nutrition,
       body: body,
       personalData: personalData,
+      observed: online
+          ? ObservedExpenditureSource(
+              load: InsightsRepository(api).loadEnergyExpenditure,
+              clock: DateTime.now,
+            )
+          : null,
     );
     final bodyViewModel = BodyViewModel(
       body,

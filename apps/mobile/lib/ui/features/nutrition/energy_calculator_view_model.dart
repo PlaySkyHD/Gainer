@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
+import '../../../data/repositories/insights/observed_expenditure_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../domain/models/body/body_tracking.dart';
@@ -9,6 +12,7 @@ import '../../../domain/models/nutrition/activity_suggestions.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
@@ -21,11 +25,19 @@ class EnergyCalculatorFeature {
     required this.nutrition,
     required this.body,
     required this.personalData,
+    this.observed,
   });
 
   final NutritionRepository nutrition;
   final BodyRepository body;
   final PersonalData personalData;
+
+  /// Beobachteter Gesamtumsatz vom Server; null ohne Online-Sitzung.
+  final ObservedExpenditureSource? observed;
+
+  /// Null offline, bei Fehlern oder ohne Online-Sitzung.
+  Future<ObservedExpenditure?> readObservedExpenditure() async =>
+      await observed?.read();
 
   /// Ohne aktives Körperziel bietet die App den Rechner nicht an. Ein nicht
   /// lesbarer Stand zählt wie keines, damit der Ziel-Editor trotzdem öffnet.
@@ -64,6 +76,7 @@ class EnergyCalculatorFeature {
         ],
         suggestion: await _suggestion(),
         person: energyPersonOf(personalData.state.value.values),
+        observed: await readObservedExpenditure(),
       );
       return RecalculationHints.visible(
         state,
@@ -74,6 +87,45 @@ class EnergyCalculatorFeature {
       if (kDebugMode) debugPrint('Neuberechnung: ${error.runtimeType}');
       return null;
     }
+  }
+
+  /// „Anpassen“ eines Hinweises „Rate verfehlt“: dieselbe Herleitung mit
+  /// einem weiteren Schritt nach dem Verlauf als neue berechnete Zielphase ab
+  /// heute. Liefert die neuen Ziele. Wirft [StateError], wenn die heutige
+  /// Zielphase nicht mehr die des Hinweises ist, und die Fehler des
+  /// Speicherns.
+  Future<EnergyAdoptedTargets> applyRateMiss(RecalculationHint hint) async {
+    final miss = hint.rateMiss;
+    final target = await nutrition.currentTargets();
+    final record = target == null || !target.isCalculated
+        ? null
+        : EnergyDerivationRecord.tryParse(target.derivation);
+    if (miss == null ||
+        record == null ||
+        target!.targetVersionId != hint.targetVersionId) {
+      throw StateError('Das Ziel hat sich inzwischen geändert.');
+    }
+    final next = record.withObservedAdjustment(
+      miss.adjustmentOn(_today.toIso()),
+    );
+    final targets = next.targets;
+    await nutrition.saveCalculatedTargets(
+      training: energyDayTarget(targets.trainingDay),
+      restDay: switch (targets.restDay) {
+        final rest? => energyDayTarget(rest),
+        null => null,
+      },
+      saltGrams: target.saltGrams,
+      fiberGrams: target.fiberGrams,
+      calculation: NutritionTargetCalculation(
+        algorithmVersion: next.formula.algorithmVersion,
+        reason: next.reason,
+        derivation: next.toJson(),
+        bodyGoalId: target.bodyGoalId,
+        category: target.category,
+      ),
+    );
+    return targets;
   }
 
   /// „Ausblenden“: 14 Tage für dieses Konto und diese Zielphase.
@@ -96,6 +148,16 @@ class EnergyCalculatorFeature {
     }
   }
 }
+
+/// Tagesziel in Gramm aus übernommenen Werten.
+NutritionDayTarget energyDayTarget(EnergyDayValues values) =>
+    NutritionDayTarget(
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: values.kilocalories,
+      proteinGrams: values.proteinG,
+      carbohydrateGrams: values.carbsG,
+      fatGrams: values.fatG,
+    );
 
 /// Persönliche Daten für den Rechner.
 RecalculationPerson energyPersonOf(UserProfile profile) {
@@ -288,6 +350,10 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   /// Profilangaben, mit denen zuletzt gerechnet wurde.
   (ProfileSex?, String?, double?)? _calculatedProfile;
 
+  /// Beobachteter Gesamtumsatz vom Server; kommt nach dem Laden, null
+  /// offline oder bei Fehlern.
+  ObservedExpenditure? observed;
+
   EnergyDerivation? derivation;
   EnergyCalculationException? calculationError;
 
@@ -350,6 +416,7 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
           ? null
           : EnergyRecalculationLimit(previousKcal: current.kilocalories);
       _recalculate();
+      unawaited(_loadObserved());
     } on Object catch (error) {
       if (kDebugMode) debugPrint('Bedarfsrechner: ${error.runtimeType}');
       loadError = 'Die Angaben für den Rechner konnten nicht geladen werden.';
@@ -358,6 +425,19 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// Lädt den beobachteten Gesamtumsatz nach und rechnet damit neu; eigene
+  /// Werte im Übernahme-Teil bleiben. Ohne Ergebnis bleibt die Formel.
+  Future<void> _loadObserved() async {
+    final value = await feature.readObservedExpenditure();
+    if (_disposed || value == null) return;
+    observed = value;
+    _recalculate();
+    _notify();
+  }
+
+  /// Die aktuelle Schätzung des Servers für die Anzeige.
+  ObservedExpenditureWindow? get observedWindow => observed?.current;
 
   EnergyCalculatorChoices _initialChoices(
     EnergyDerivationRecord? saved,
@@ -483,9 +563,9 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
     try {
       final targets = adopted.targets;
       await feature.nutrition.saveCalculatedTargets(
-        training: _dayTarget(targets.trainingDay),
+        training: energyDayTarget(targets.trainingDay),
         restDay: switch (targets.restDay) {
-          final rest? => _dayTarget(rest),
+          final rest? => energyDayTarget(rest),
           null => null,
         },
         saltGrams: null,
@@ -506,15 +586,6 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
       _notify();
     }
   }
-
-  static NutritionDayTarget _dayTarget(EnergyDayValues values) =>
-      NutritionDayTarget(
-        inputMode: NutritionTargetInputMode.grams,
-        kilocalories: values.kilocalories,
-        proteinGrams: values.proteinG,
-        carbohydrateGrams: values.carbsG,
-        fatGrams: values.fatG,
-      );
 
   static String _saveMessage(Object error) => switch (error) {
     NutritionSaveException(:final message) => message,
@@ -556,13 +627,29 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
   void _recalculate() {
     _calculatedProfile = _profileInputs;
     try {
-      derivation = EnergyCalculator.calculate(_input);
+      derivation = _calculate();
       calculationError = null;
     } on EnergyCalculationException catch (error) {
       derivation = null;
       calculationError = error;
     }
     _buildRecord();
+  }
+
+  /// Mit beobachtetem Wert gemischt; ist er für die Rechnung ungültig, gilt
+  /// die reine Formel.
+  EnergyDerivation _calculate() {
+    final blend = switch (observed) {
+      final value? => ObservedExpenditures.blendInput(value.current),
+      null => null,
+    };
+    if (blend == null) return EnergyCalculator.calculate(_input);
+    try {
+      return EnergyCalculator.calculate(_input, observed: blend);
+    } on EnergyCalculationException catch (error) {
+      if (!error.fields.contains('observed')) rethrow;
+      return EnergyCalculator.calculate(_input);
+    }
   }
 
   EnergyCalculatorInput get _input {
