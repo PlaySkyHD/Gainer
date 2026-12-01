@@ -13,16 +13,19 @@ metadata:
 
 `direct_skills` nennt ausschließlich mögliche direkte Skill-Aufrufe, einschließlich bedingter Wege und Fallbacks. `direct_scripts` nennt ausschließlich direkt angeordnete Repository-Skripte als Repository-relative Einstiegspfade ohne Argumente, etwa `scripts/pr_wait.py`. Ruft A den Skill B auf und B ein Skript, gehört das Skript nur zu B. Von einem Skript importierte Hilfsmodule, reine Dokumentverweise, externe CLI-Tools und unverbindliche Empfehlungen sind keine direkten Kanten. Beide Listen sind immer vorhanden, auch leer. Die Einträge sind JSON-kompatible YAML-Flow-Listen (doppelt zitierte Strings, keine Kommentare innerhalb der Liste); die Standardbibliothek liest dieses begrenzte Format ohne zusätzliche Dependency. Mehrzeilige Flow-Listen sind ebenfalls möglich.
 
-Metadaten sind die Quelle. Nach Änderungen `python3 scripts/check_skill_layers.py --write-registry` ausführen; normale Validierung und Export schreiben keine Dateien. Die CLI arbeitet ausschließlich im Repository ihrer eigenen Skriptdatei, unabhängig vom aktuellen Arbeitsverzeichnis; kein frei übergebenes Zielverzeichnis. Unbekannte oder schichtwidrige Skill-Ziele, doppelte Einträge, fehlende/ausbrechende Skriptpfade und Drift in layers.json sind Fehler. Deklarationen beschreiben mögliche Aufrufe, keine bereits erfolgten Laufzeitaufrufe und keine automatische Vollständigkeitsgarantie für Fließtext.
+Metadaten sind die Quelle. Nach Änderungen `python3 scripts/check_skill_layers.py --write-registry` ausführen; das aktualisiert layers.json und die [interaktive HTML-Ansicht](../../docs/skill-graph.html) gemeinsam. Normale Validierung und Exporte schreiben keine Dateien und prüfen beide generierten Dateien auf Drift, auch nach Änderungen der HTML-Vorlage `scripts/skill_graph.html`. Die CLI arbeitet ausschließlich im Repository ihrer eigenen Skriptdatei, unabhängig vom aktuellen Arbeitsverzeichnis; kein frei übergebenes Zielverzeichnis. Unbekannte oder schichtwidrige Skill-Ziele, doppelte Einträge, fehlende/ausbrechende Skriptpfade und Drift sind Fehler. Deklarationen beschreiben mögliche Aufrufe, keine bereits erfolgten Laufzeitaufrufe und keine automatische Vollständigkeitsgarantie für Fließtext.
 
 Deterministische Exporte aus denselben validierten Metadaten:
 
 ```bash
 python3 scripts/check_skill_layers.py --format json > /tmp/skill-graph.json
 python3 scripts/check_skill_layers.py --format mermaid > /tmp/skill-graph.mmd
+python3 scripts/check_skill_layers.py --format html > /tmp/skill-graph.html
 ```
 
 JSON enthält typisierte Skill-/Skriptknoten mit stabilen IDs (`skill:<name>` und `script:<pfad>`) und direkte Kanten; Mermaid gruppiert Skills nach Schichten und Skripte separat. Die Ausgabe ist sortiert und ohne Zeitstempel. Transitive Kanten werden nicht ergänzt. Die normale CI-Prüfung validiert dieselbe Quelle und den generierten Manifeststand.
+
+Die selbstständige HTML kann lokal ohne Server, Netzwerk oder zusätzliche Bibliothek geöffnet werden. Sie zeigt L5 bis L1 von oben nach unten, gerichtete direkte Skill-Kanten und Suche/Hover/Klick/Tastatur-Fokus. Skripte stehen im Tooltip und einer separaten Box ohne Layer. Die Skill-CI validiert den Snapshot und exportiert bei jedem main-PR/main-Push das Download-Artefakt `skill-graph`. Die Ansicht ist versionierter Build-Output, nicht von Hand bearbeiten; Aktualisierung erfolgt durch denselben Generator wie das Manifest, ohne Bot-Commits auf main.
 
 ## Abhängigkeitsregel
 

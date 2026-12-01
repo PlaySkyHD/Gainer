@@ -386,7 +386,62 @@ class LayerTests(unittest.TestCase):
         script = self.root / "scripts/check_skill_layers.py"
         script.parent.mkdir(exist_ok=True)
         script.write_bytes((ROOT / "scripts/check_skill_layers.py").read_bytes())
+        (script.parent / "skill_graph.html").write_bytes((ROOT / "scripts/skill_graph.html").read_bytes())
         return script
+
+    def test_html_snapshot_refreshes_from_metadata_and_cli_rejects_stale_output(self):
+        self.skill("a", 1)
+        self.registry(a={"layer": 1, "calls": []})
+        script = self.copy_cli()
+        def run(*args):
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+        self.assertEqual(0, run("--write-registry").returncode)
+        snapshot = self.root / "docs/skill-graph.html"
+        before = snapshot.read_bytes()
+        exported = run("--format", "html")
+        self.assertEqual(0, exported.returncode, exported.stderr)
+        self.assertEqual(before, exported.stdout.encode())
+        self.assertEqual(0, run("--write-registry").returncode)
+        self.assertEqual(before, snapshot.read_bytes())
+        self.skill("b", 2)
+        self.registry(a={"layer": 1, "calls": []}, b={"layer": 2, "calls": []})
+        result = run("--format", "html")
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("docs/skill-graph.html", result.stderr)
+        self.assertEqual(before, snapshot.read_bytes())
+        self.assertEqual(0, run("--write-registry").returncode)
+        after = snapshot.read_bytes()
+        self.assertNotEqual(before, after)
+        self.assertIn(b'"id":"skill:b"', after)
+        snapshot.unlink()
+        self.assertEqual(1, run().returncode)
+        self.assertEqual(0, run("--write-registry").returncode)
+        self.assertEqual(after, snapshot.read_bytes())
+        template = script.parent / "skill_graph.html"
+        template.write_text(template.read_text() + "\n<!-- template update -->\n")
+        self.assertEqual(1, run().returncode)
+        self.assertEqual(0, run("--write-registry").returncode)
+        self.assertTrue(snapshot.read_text().endswith("<!-- template update -->\n"))
+        registry_before = (self.home / "layers.json").read_bytes()
+        snapshot_before = snapshot.read_bytes()
+        template.write_text(template.read_text().replace("__SKILL_GRAPH_DATA__", "missing"))
+        self.assertEqual(1, run("--write-registry").returncode)
+        self.assertEqual(registry_before, (self.home / "layers.json").read_bytes())
+        self.assertEqual(snapshot_before, snapshot.read_bytes())
+
+    def test_html_embeds_inert_roundtrippable_json_without_network_dependencies(self):
+        graph = {"version": 1, "nodes": [{"id": "skill:example", "kind": "skill", "layer": 1,
+                 "name": '</script><img src=x onerror=alert(1)> & \u2028\u2029'}], "edges": []}
+        rendered = layers.render_html(graph)
+        data = rendered.split('<script id="graph-data" type="application/json">', 1)[1].split('</script>', 1)[0]
+        self.assertEqual(graph, json.loads(data))
+        self.assertNotIn("<", data)
+        self.assertNotIn("&", data)
+        self.assertNotIn("\u2028", data)
+        self.assertNotIn("\u2029", data)
+        self.assertNotIn('<script src=', rendered)
+        self.assertNotIn('https://', rendered)
 
     def test_cli_cannot_redirect_registry_writes_to_another_repository(self):
         script = self.copy_cli()
