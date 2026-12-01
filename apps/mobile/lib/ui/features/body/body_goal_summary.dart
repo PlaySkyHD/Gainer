@@ -4,6 +4,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../training/contrast_tones.dart';
 
 /// Zeitraum zwischen zwei Tagen als reine Datumsdifferenz: „12 Wochen“,
 /// „12 Wochen, 3 Tage“ oder „5 Tage“. `null`, wenn [target] nicht nach
@@ -235,7 +236,7 @@ class _Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: color.withValues(alpha: .12),
+      color: roleTint(GainerDesign.colorsOf(context), color),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Padding(

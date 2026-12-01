@@ -246,7 +246,12 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
           child: SizedBox(
             height: 200,
             child: BodyMap(
-              fills: roleFills(primary, secondary, colors),
+              fills: roleFills(
+                primary,
+                secondary,
+                colors,
+                highContrast: MediaQuery.highContrastOf(context),
+              ),
               semanticLabel:
                   'Vorschlag: Primär ${_names(primary)}, '
                   'Sekundär ${_names(secondary)}',

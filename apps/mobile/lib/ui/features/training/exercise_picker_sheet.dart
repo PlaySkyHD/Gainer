@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_rules.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 import 'exercise_catalog_format.dart';
 
 /// Ergebnis der Übungsauswahl. Im Normalmodus liefert sie genau eine Übung,
@@ -544,7 +545,15 @@ class _SelectionMark extends StatelessWidget {
       margin: const EdgeInsets.all(1),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: colors.separator, width: 1.5),
+        // Bedienrand: mindestens 3:1 (WCAG 1.4.11), mit „Kontrast erhöhen“
+        // 4,5:1; die Trennlinienfarbe erreichte nur 1,4:1.
+        border: Border.all(
+          color: quietGraphic(
+            colors,
+            highContrast: MediaQuery.highContrastOf(context),
+          ),
+          width: 1.5,
+        ),
       ),
     );
   }

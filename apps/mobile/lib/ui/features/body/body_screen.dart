@@ -21,6 +21,7 @@ import '../nutrition/energy_calculator_view_model.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
 import '../progress/weight_age.dart';
+import '../training/contrast_tones.dart';
 import 'body_goal_summary.dart';
 import 'body_view_model.dart';
 import 'body_weight_hero.dart';
@@ -1710,7 +1711,7 @@ class _NoticeCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: colors.destructive.withValues(alpha: .10),
+        color: roleTint(colors, colors.destructive),
         borderRadius: BorderRadius.circular(GainerRadii.field),
       ),
       child: Text(message, style: TextStyle(color: colors.destructive)),

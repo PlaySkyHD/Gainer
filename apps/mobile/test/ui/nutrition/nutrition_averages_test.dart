@@ -9,6 +9,9 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_averages_view.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
+
+import '../training/contrast_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000004';
 const today = '2026-10-19';
@@ -83,12 +86,16 @@ Future<NutritionRepository> seededRepository({
   return repository;
 }
 
-Widget app(Widget home, {double textScale = 1}) => CupertinoApp(
+Widget app(
+  Widget home, {
+  double textScale = 1,
+  Brightness brightness = Brightness.light,
+}) => CupertinoApp(
   debugShowCheckedModeBanner: false,
-  theme: GainerTheme.forBrightness(Brightness.light),
+  theme: GainerTheme.forBrightness(brightness),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(
-      platformBrightness: Brightness.light,
+      platformBrightness: brightness,
       textScaler: TextScaler.linear(textScale),
     ),
     child: GainerDesign(child: child!),
@@ -236,6 +243,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5 von 7 Tagen erfasst'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('chart: target ticks stay visible on bars, empty days reach '
+        '3:1 (${brightness.name})', (tester) async {
+      tester.view.physicalSize = const Size(390, 1480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = await seededRepository();
+      final overview = await repository.readAverages(today);
+      await tester.pumpWidget(
+        app(
+          CupertinoPageScaffold(
+            child: NutritionAveragesSheet(overview: overview),
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final chart = find.byKey(const ValueKey('nutrition-averages-chart'));
+      final painter =
+          tester.widget<CustomPaint>(chart).painter!
+              as NutritionDailyBarsPainter;
+      final backdrop = backdropAround(tester, chart);
+      // Tage ohne Eintrag: Strich und Legendenfeld mit 3:1.
+      expect(
+        contrastRatio(painter.emptyColor, backdrop),
+        greaterThanOrEqualTo(3),
+      );
+      final legend = find.ancestor(
+        of: find.text('2 Tage nichts erfasst'),
+        matching: find.byType(Row),
+      );
+      final swatch = find.descendant(
+        of: legend.first,
+        matching: find.byType(Container),
+      );
+      expect(
+        (tester.widget<Container>(swatch.first).decoration! as BoxDecoration)
+            .color,
+        painter.emptyColor,
+      );
+
+      // 15.10. liegt mit 2.530 kcal über dem Ziel von 2.300 kcal.
+      final days = painter.days;
+      final size = tester.getSize(chart);
+      final barWidth = (size.width - 8 * (days.length - 1)) / days.length;
+      final maxValue = NutritionDailyBarsPainter.maxOf(days);
+      final index = days.indexWhere((day) => day.localDate == '2026-10-15');
+      final goal = days[index].targetKilocalories!;
+      final pixel = await pixelsOf(tester, chart);
+      expect(
+        maxContrastNear(
+          pixel,
+          center: Offset(
+            index * (barWidth + 8) + barWidth / 2,
+            size.height - size.height * goal / maxValue,
+          ),
+          against: painter.barColor,
+          dx: 3,
+        ),
+        greaterThanOrEqualTo(3),
+      );
+    });
+  }
 
   testWidgets('without target no comparison is shown', (tester) async {
     tester.view.physicalSize = const Size(390, 1480);

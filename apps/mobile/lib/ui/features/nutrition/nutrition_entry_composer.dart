@@ -301,7 +301,7 @@ class _FoodSearchField extends StatelessWidget {
             child: Icon(
               CupertinoIcons.barcode_viewfinder,
               size: 22 * scale,
-              color: enabled ? colors.accent : colors.placeholderText,
+              color: enabled ? colors.accent : colors.disabledText,
             ),
           ),
         ),
@@ -352,7 +352,7 @@ class _QuickAddButton extends StatelessWidget {
           child: Icon(
             CupertinoIcons.add,
             size: 18 * scale,
-            color: enabled ? colors.accent : colors.placeholderText,
+            color: enabled ? colors.accent : colors.disabledText,
           ),
         ),
       ),
@@ -420,14 +420,14 @@ class _QuickActionTile extends StatelessWidget {
     final icon = Icon(
       action.icon,
       size: 24 * scale,
-      color: enabled ? colors.accent : colors.placeholderText,
+      color: enabled ? colors.accent : colors.disabledText,
     );
     final label = Text(
       action.label,
       textAlign: TextAlign.center,
       style: GainerTypography.label.copyWith(
         fontWeight: FontWeight.w600,
-        color: enabled ? colors.primaryText : colors.placeholderText,
+        color: enabled ? colors.primaryText : colors.disabledText,
       ),
     );
     return GainerPressable(

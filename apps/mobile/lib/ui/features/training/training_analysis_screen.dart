@@ -7,6 +7,7 @@ import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 import 'exercise_links_widgets.dart';
 import 'training_analysis_view_model.dart';
 import 'training_format.dart';
@@ -246,7 +247,7 @@ class AnalysisStatusBadge extends StatelessWidget {
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: roleTint(colors, color),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(

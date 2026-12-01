@@ -4218,7 +4218,7 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final color = onPressed == null ? colors.placeholderText : colors.accent;
+    final color = onPressed == null ? colors.disabledText : colors.accent;
     // Das „+“ steht im Text: Es wächst mit der Schrift und bleibt bei großer
     // Schrift vor dem ersten Wort, statt allein in einer eigenen Zeile.
     final text = Text.rich(
@@ -5420,7 +5420,7 @@ class _RoundIconButton extends StatelessWidget {
         ? colors.accent
         : colors.accent.withValues(alpha: 0.14);
     final foreground = !enabled
-        ? colors.placeholderText
+        ? colors.disabledText
         : prominent
         ? colors.onAccent
         : colors.accent;

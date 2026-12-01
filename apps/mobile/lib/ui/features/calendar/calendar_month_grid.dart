@@ -374,8 +374,22 @@ class _DayCell extends StatelessWidget {
 
 const double _dotSize = 6;
 
-/// Punkt einer Markierung: erledigt gefüllt, geplant als Ring, verpasst als
-/// Ring in Warnfarbe.
+/// Form eines Kalenderpunkts. Sie trägt die Bedeutung zusätzlich zur Farbe
+/// (WCAG 1.4.1): Erledigtes ist gefüllt (Kraft rund, Cardio als Raute,
+/// Check-in eckig), Geplantes ein Ring, Verpasstes ein Kreuz.
+enum CalendarMarkerShape { circle, diamond, square, ring, cross }
+
+CalendarMarkerShape calendarMarkerShape(CalendarMarker marker) =>
+    switch (marker) {
+      CalendarMarker.strength => CalendarMarkerShape.circle,
+      CalendarMarker.cardio => CalendarMarkerShape.diamond,
+      CalendarMarker.checkIn => CalendarMarkerShape.square,
+      CalendarMarker.planned => CalendarMarkerShape.ring,
+      CalendarMarker.missed => CalendarMarkerShape.cross,
+    };
+
+/// Punkt einer Markierung in Raster und Legende, in Farbe und Form
+/// ([calendarMarkerShape]).
 class CalendarMarkerDot extends StatelessWidget {
   const CalendarMarkerDot({required this.marker, super.key});
 
@@ -385,21 +399,72 @@ class CalendarMarkerDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final brightness = CupertinoTheme.brightnessOf(context);
-    final (Color color, bool filled) = switch (marker) {
-      CalendarMarker.strength => (colors.accent, true),
-      CalendarMarker.cardio => (GainerStatusColors.cardio(brightness), true),
-      CalendarMarker.checkIn => (colors.secondaryText, true),
-      CalendarMarker.planned => (colors.accent, false),
-      CalendarMarker.missed => (colors.warning, false),
+    final color = switch (marker) {
+      CalendarMarker.strength => colors.accent,
+      CalendarMarker.cardio => GainerStatusColors.cardio(brightness),
+      CalendarMarker.checkIn => colors.secondaryText,
+      CalendarMarker.planned => colors.accent,
+      CalendarMarker.missed => colors.warning,
     };
-    return Container(
-      width: _dotSize,
-      height: _dotSize,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: filled ? color : null,
-        border: filled ? null : Border.all(color: color, width: 1.5),
+    return SizedBox.square(
+      dimension: _dotSize,
+      child: CustomPaint(
+        painter: _MarkerPainter(
+          shape: calendarMarkerShape(marker),
+          color: color,
+        ),
       ),
     );
   }
+}
+
+class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter({required this.shape, required this.color});
+
+  final CalendarMarkerShape shape;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final center = bounds.center;
+    final fill = Paint()..color = color;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    switch (shape) {
+      case CalendarMarkerShape.circle:
+        canvas.drawCircle(center, size.shortestSide / 2, fill);
+      case CalendarMarkerShape.diamond:
+        canvas.drawPath(
+          Path()
+            ..moveTo(center.dx, bounds.top)
+            ..lineTo(bounds.right, center.dy)
+            ..lineTo(center.dx, bounds.bottom)
+            ..lineTo(bounds.left, center.dy)
+            ..close(),
+          fill,
+        );
+      case CalendarMarkerShape.square:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(bounds, const Radius.circular(1.2)),
+          fill,
+        );
+      case CalendarMarkerShape.ring:
+        canvas.drawCircle(center, (size.shortestSide - 1.5) / 2, stroke);
+      case CalendarMarkerShape.cross:
+        // Ein Kreuz statt eines durchgestrichenen Rings: Bei 6 pt liefe
+        // „⊘“ zu einem vollen Punkt zu.
+        final inner = bounds.deflate(.75);
+        stroke.strokeCap = StrokeCap.round;
+        canvas
+          ..drawLine(inner.topLeft, inner.bottomRight, stroke)
+          ..drawLine(inner.bottomLeft, inner.topRight, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarkerPainter old) =>
+      old.shape != shape || old.color != color;
 }

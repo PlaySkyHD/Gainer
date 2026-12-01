@@ -137,6 +137,25 @@ class CardioChartPainter extends CustomPainter {
 
   void _paintBands(Canvas canvas, Rect plot, double Function(num) yOf) {
     final bandPaint = Paint()..color = lineColor.withValues(alpha: .16);
+    // Die Fläche allein hebt sich kaum ab (1,3:1); gestrichelte Kanten in
+    // der Linienfarbe zeigen den Zielbereich (WCAG 1.4.11) und bleiben von
+    // der durchgezogenen Pulskurve unterscheidbar.
+    final edgePaint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1;
+    void band(Rect rect) {
+      canvas.drawRect(rect, bandPaint);
+      for (final y in [rect.top, rect.bottom]) {
+        for (var x = rect.left; x < rect.right; x += 6) {
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(math.min(x + 3, rect.right), y),
+            edgePaint,
+          );
+        }
+      }
+    }
+
     if (phases.isNotEmpty) {
       // Stufen: je Phase ein Band über deren Zeitraum, am Ende der Kurve
       // abgeschnitten.
@@ -150,27 +169,25 @@ class CardioChartPainter extends CustomPainter {
           continue;
         }
         final end = math.min(phase.endOffsetSeconds, totalSeconds);
-        canvas.drawRect(
+        band(
           Rect.fromLTRB(
             plot.left + plot.width * phase.startOffsetSeconds / totalSeconds,
             yOf(phaseZone.highBpm),
             plot.left + plot.width * end / totalSeconds,
             yOf(phaseZone.lowBpm),
           ),
-          bandPaint,
         );
       }
     }
-    final band = phases.isEmpty ? zone : null;
-    if (band != null) {
-      canvas.drawRect(
+    final zoneBand = phases.isEmpty ? zone : null;
+    if (zoneBand != null) {
+      band(
         Rect.fromLTRB(
           plot.left,
-          yOf(band.highBpm),
+          yOf(zoneBand.highBpm),
           plot.right,
-          yOf(band.lowBpm),
+          yOf(zoneBand.lowBpm),
         ),
-        bandPaint,
       );
     }
   }

@@ -63,7 +63,10 @@ class RestingHistoryCard extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final brightness = MediaQuery.platformBrightnessOf(context);
     final hrvColor = colors.accent;
-    final rateColor = GainerStatusColors.info(brightness);
+    final rateColor = GainerStatusColors.info(
+      brightness,
+      highContrast: MediaQuery.highContrastOf(context),
+    );
     double x(DateTime date) =>
         date.difference(from).inDays.clamp(0, days - 1) / (days - 1);
     final hrv = [

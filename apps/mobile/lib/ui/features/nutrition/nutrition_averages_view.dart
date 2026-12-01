@@ -6,6 +6,7 @@ import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../training/contrast_tones.dart';
 
 /// Anzeige-Format: deutsches Komma, Tausenderpunkt, keine Nullen am Ende.
 String formatNutritionNumber(double value, {int decimals = 0}) {
@@ -414,6 +415,12 @@ class _ChartCard extends StatelessWidget {
     final first = averages.days.first.localDate;
     final last = averages.days.last.localDate;
     final empty = averages.windowDays - averages.loggedDays;
+    // Tage ohne Eintrag: ruhig, aber mit 3:1 (mit „Kontrast erhöhen“
+    // 4,5:1) zu sehen, im Diagramm wie in der Legende.
+    final emptyColor = quietGraphic(
+      colors,
+      highContrast: MediaQuery.highContrastOf(context),
+    );
     return GainerCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -438,8 +445,9 @@ class _ChartCard extends StatelessWidget {
                 painter: NutritionDailyBarsPainter(
                   days: averages.days,
                   barColor: colors.accent,
-                  emptyColor: colors.separator,
+                  emptyColor: emptyColor,
                   targetColor: colors.secondaryText,
+                  surfaceColor: colors.surface,
                 ),
               ),
             ),
@@ -466,7 +474,7 @@ class _ChartCard extends StatelessWidget {
                 ),
               if (empty > 0)
                 _LegendItem(
-                  color: colors.separator,
+                  color: emptyColor,
                   label: empty == 1
                       ? '1 Tag nichts erfasst'
                       : '$empty Tage nichts erfasst',
@@ -519,20 +527,24 @@ class _LegendItem extends StatelessWidget {
 }
 
 /// Balken je Kalendertag. Tage ohne Einträge bekommen keinen Nullbalken,
-/// sondern nur einen blassen Strich an der Grundlinie. Das Tagesziel ist eine
-/// gestrichelte Linie je Tag und folgt Zielwechseln im Zeitraum.
+/// sondern nur einen ruhigen Strich an der Grundlinie. Das Tagesziel ist eine
+/// gestrichelte Linie je Tag und folgt Zielwechseln im Zeitraum; sie liegt in
+/// einer schmalen Fuge in [surfaceColor] und bleibt so auch auf Balken über
+/// dem Ziel sichtbar.
 class NutritionDailyBarsPainter extends CustomPainter {
   const NutritionDailyBarsPainter({
     required this.days,
     required this.barColor,
     required this.emptyColor,
     required this.targetColor,
+    required this.surfaceColor,
   });
 
   final List<NutritionAverageDay> days;
   final Color barColor;
   final Color emptyColor;
   final Color targetColor;
+  final Color surfaceColor;
 
   /// Obere Grenze der y-Achse: größter Wert oder Ziel, mit Luft darüber.
   static double maxOf(List<NutritionAverageDay> days) {
@@ -556,6 +568,9 @@ class NutritionDailyBarsPainter extends CustomPainter {
     final target = Paint()
       ..color = targetColor
       ..strokeWidth = 1.5;
+    final joint = Paint()
+      ..color = surfaceColor
+      ..strokeWidth = 4.5;
     for (var i = 0; i < days.length; i++) {
       final x = i * (barWidth + gap);
       final kcal = days[i].kilocalories;
@@ -580,6 +595,7 @@ class NutritionDailyBarsPainter extends CustomPainter {
       }
       if (days[i].targetKilocalories case final goal?) {
         final y = yOf(goal);
+        canvas.drawLine(Offset(x, y), Offset(x + barWidth, y), joint);
         // Gestrichelt: Strichlänge passt sich der Balkenbreite an.
         final dash = math.max(2.0, math.min(4.0, barWidth / 3));
         for (var dx = x; dx < x + barWidth; dx += dash * 2) {
@@ -598,5 +614,6 @@ class NutritionDailyBarsPainter extends CustomPainter {
       old.days != days ||
       old.barColor != barColor ||
       old.emptyColor != emptyColor ||
-      old.targetColor != targetColor;
+      old.targetColor != targetColor ||
+      old.surfaceColor != surfaceColor;
 }

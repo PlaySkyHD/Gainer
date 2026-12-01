@@ -5,8 +5,10 @@ import 'package:gainer_mobile/domain/models/training/muscle_regions.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_picker_sheet.dart';
 
+import 'contrast_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -28,12 +30,14 @@ void main() {
     String? excludedExerciseId,
     String? replacingExerciseId,
     double textScale = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     usePhoneSize(tester);
     final results = <ExercisePickerResult?>[];
     await tester.pumpWidget(
       trainingTestApp(
         textScale: textScale,
+        brightness: brightness,
         home: Builder(
           builder: (context) => Center(
             child: CupertinoButton(
@@ -180,6 +184,35 @@ void main() {
       'Trizeps Drücken',
     ]);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('leerer Auswahlkreis hebt sich ab (3:1, ${brightness.name})', (
+      tester,
+    ) async {
+      await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
+      await pumpPicker(tester, brightness: brightness);
+      await tester.tap(find.text('Superset'));
+      await settle(tester);
+      await search(tester, 'Kniebeuge');
+
+      final ring = find.descendant(
+        of: pickerRow('Kniebeuge'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        ),
+      );
+      final border =
+          (tester.widget<Container>(ring).decoration! as BoxDecoration).border!
+              as Border;
+      expect(
+        contrastRatio(border.top.color, backdropAround(tester, ring)),
+        greaterThanOrEqualTo(3),
+      );
+    });
+  }
 
   testWidgets('„Normal | Superset“ steht unter dem Suchfeld, nicht unten', (
     tester,

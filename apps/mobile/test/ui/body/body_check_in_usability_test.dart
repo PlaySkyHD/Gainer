@@ -23,6 +23,7 @@ import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import '../../support/fake_health_platform.dart';
 import '../../support/legacy_preferences.dart';
 import '../feedback_test_support.dart';
+import '../training/contrast_test_support.dart';
 
 const _account = '00000000-0000-4000-8000-000000000003';
 
@@ -1022,6 +1023,36 @@ void main() {
       await tester.runAsync(model.load);
       await tester.pumpAndSettle();
       expect(saveCheckIn, findsNothing);
+    });
+
+    testWidgets('der Fehlerhinweis ist auf der Seite lesbar (4,5:1)', (
+      tester,
+    ) async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = _GatedBodyRepository(
+        store: LocalSyncStore(database: database, accountId: _account),
+        clock: () => _now,
+      )..failing = true;
+      final model = BodyViewModel(repository);
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _now),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final message = find.descendant(
+        of: find.byKey(const ValueKey('body-error')),
+        matching: find.byType(Text),
+      );
+      final element = tester.element(message);
+      expectReadableOnTint(
+        tester.widget<Text>(message).style!.color!,
+        fillAround(tester, message),
+        GainerDesign.colorsOf(element),
+        reason: 'Fehlerhinweis',
+      );
     });
 
     testWidgets('mit heutigem Check-in bleibt es beim Tab', (tester) async {
