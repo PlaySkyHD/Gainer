@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 8];
+    private static readonly int[] ExpectedProtocolWindow = [2, 9];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -95,11 +95,20 @@ public sealed class SyncContractTests
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.TrainingContractVersion).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.CustomExercise), nameof(ResourceKind.UserProfile) },
+            new[]
+            {
+                nameof(ResourceKind.CustomExercise), nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession),
+            },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.CategoriesRemovedVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.UserProfile) },
-            SyncResourceProtocol.TypesNewerThan(SyncProtocol.UserProfileVersion - 1).ToArray());
+            new[] { nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.UserProfileVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.CardioSession) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.CardioActivityTypesVersion - 1).ToArray());
+        Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.UserProfileVersion, nameof(ResourceKind.CardioSession)));
+        Assert.IsTrue(SyncResourceProtocol.Supports(
+            SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingMergeVersion, nameof(ResourceKind.UserProfile)));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.UserProfileVersion, nameof(ResourceKind.UserProfile)));
         Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.CurrentVersion));
@@ -130,13 +139,15 @@ public sealed class SyncContractTests
             {
                 SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion,
                 SyncProtocol.CategoriesRemovedVersion, SyncProtocol.ForeignMergeVersion,
-                SyncProtocol.TrainingMergeVersion, SyncProtocol.UserProfileVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.TrainingMergeVersion, SyncProtocol.UserProfileVersion,
+                SyncProtocol.CardioActivityTypesVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
                 SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree,
                 SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.ProtocolSix,
-                SyncResourceProtocol.ProtocolSeven, SyncResourceProtocol.ProtocolEight, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolSeven, SyncResourceProtocol.ProtocolEight,
+                SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.CurrentVersion,
             });
     }
 

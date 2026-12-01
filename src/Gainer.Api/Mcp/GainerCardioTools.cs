@@ -14,7 +14,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
 
     [McpServerTool(Name = "list_cardio_sessions", Title = "Cardio-Einheiten", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Cardio sessions that started on a range of local days, newest first: activity type, name of the " +
+    [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
+        "Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper) with its German label, name of the " +
         "guided template (null for free sessions), start, end, duration in minutes, average and maximum heart rate " +
         "in bpm (from the recorded series, null without signal), distance in km, average power in watts, energy in " +
         "kcal and note. Defaults to the last 30 days; at most 366 days. Use get_cardio_session for the series.")]
@@ -29,6 +30,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
             .Select(item => new CardioSessionListItemResult(
                 item.SessionId,
                 item.ActivityType,
+                CardioActivityTypes.Label(item.ActivityType),
                 item.TemplateName,
                 item.StartedAtUtc,
                 item.EndedAtUtc,
@@ -65,6 +67,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         return new CardioSessionResult(
             session.SessionId,
             session.ActivityType,
+            CardioActivityTypes.Label(session.ActivityType),
             session.TemplateName,
             session.StartedAtUtc,
             session.EndedAtUtc,
@@ -107,6 +110,7 @@ public sealed record CardioSessionListResult(
 public sealed record CardioSessionListItemResult(
     Guid SessionId,
     string ActivityType,
+    string ActivityLabel,
     string? TemplateName,
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,
@@ -121,6 +125,7 @@ public sealed record CardioSessionListItemResult(
 public sealed record CardioSessionResult(
     Guid SessionId,
     string ActivityType,
+    string ActivityLabel,
     string? TemplateName,
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,

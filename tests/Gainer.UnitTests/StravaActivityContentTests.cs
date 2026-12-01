@@ -66,6 +66,30 @@ public sealed class StravaActivityContentTests
     }
 
     [TestMethod]
+    [DataRow(CardioActivityTypes.IndoorCycling, "Rad-Ergometer", "Biking", true, null)]
+    [DataRow(CardioActivityTypes.Running, "Laufen", "Running", false, "Run")]
+    [DataRow(CardioActivityTypes.Walking, "Gehen", "Other", false, "Walk")]
+    [DataRow(CardioActivityTypes.Rowing, "Rudergerät", "Other", true, "Rowing")]
+    [DataRow(CardioActivityTypes.Elliptical, "Crosstrainer", "Other", true, "Elliptical")]
+    [DataRow(CardioActivityTypes.SkiErgometer, "Ski-Ergometer", "Other", true, "NordicSki")]
+    [DataRow(CardioActivityTypes.StairStepper, "Stepper", "Other", true, "StairStepper")]
+    public void CardioIsNamedAndTypedAfterItsActivity(
+        string activityType, string name, string tcxSport, bool trainer, string? sportType)
+    {
+        CardioSession session = Cardio();
+        session.ActivityType = activityType;
+        session.TemplateName = null;
+
+        StravaUpload upload = StravaActivityContent.ForCardio(session);
+
+        Assert.AreEqual(name, upload.Name);
+        Assert.AreEqual(trainer, upload.Trainer);
+        Assert.AreEqual(sportType, upload.SportTypeAfterUpload);
+        XElement activity = XDocument.Load(new MemoryStream(upload.TcxFile)).Descendants(Tcx + "Activity").Single();
+        Assert.AreEqual(tcxSport, activity.Attribute("Sport")!.Value);
+    }
+
+    [TestMethod]
     public void StrengthIsUploadedAsOtherAndRetypedWithExerciseSummary()
     {
         var workout = new Workout

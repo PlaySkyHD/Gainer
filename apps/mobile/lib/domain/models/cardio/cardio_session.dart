@@ -1,20 +1,51 @@
 import 'cardio_template.dart';
 
 /// Sportart einer Cardio-Einheit. [wireName] ist der Wert im Sync-Vertrag.
+///
+/// [hasPower]: das Gerät zeigt eine Leistung, nur dann gibt es „Ø Leistung“
+/// (der Server lehnt sie sonst ab). [isIndoor]: stationäres Gerät, in Apple
+/// Health als Indoor-Workout.
 enum CardioActivityType {
-  indoorCycling('IndoorCycling', 'Rad-Ergometer');
+  indoorCycling(
+    'IndoorCycling',
+    'Rad-Ergometer',
+    hasPower: true,
+    isIndoor: true,
+  ),
+  running('Running', 'Laufen', hasPower: false, isIndoor: false),
+  walking('Walking', 'Gehen', hasPower: false, isIndoor: false),
+  rowing('Rowing', 'Rudergerät', hasPower: true, isIndoor: true),
+  elliptical('Elliptical', 'Crosstrainer', hasPower: false, isIndoor: true),
+  skiErgometer('SkiErgometer', 'Ski-Ergometer', hasPower: true, isIndoor: true),
+  stairStepper('StairStepper', 'Stepper', hasPower: false, isIndoor: true);
 
-  const CardioActivityType(this.wireName, this.label);
+  const CardioActivityType(
+    this.wireName,
+    this.label, {
+    required this.hasPower,
+    required this.isIndoor,
+  });
 
   final String wireName;
 
   /// Anzeigename in der Oberfläche.
   final String label;
 
+  final bool hasPower;
+  final bool isIndoor;
+
   static CardioActivityType fromWireName(Object? value) => values.firstWhere(
     (type) => type.wireName == value,
     orElse: () => throw FormatException('Unbekannte Sportart: $value.'),
   );
+
+  /// Wie [fromWireName], aber null statt Fehler (lokale Einstellungen).
+  static CardioActivityType? tryFromWireName(Object? value) {
+    for (final type in values) {
+      if (type.wireName == value) return type;
+    }
+    return null;
+  }
 }
 
 /// Zielbereich in bpm: 40 <= [lowBpm] < [highBpm] <= 230.

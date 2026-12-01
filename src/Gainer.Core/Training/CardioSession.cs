@@ -6,10 +6,42 @@ namespace Gainer.Core.Training;
 public static class CardioActivityTypes
 {
     public const string IndoorCycling = "IndoorCycling";
+    public const string Running = "Running";
+    public const string Walking = "Walking";
+    public const string Rowing = "Rowing";
+    public const string Elliptical = "Elliptical";
+    public const string SkiErgometer = "SkiErgometer";
+    public const string StairStepper = "StairStepper";
 
-    public static IReadOnlyList<string> Known { get; } = [IndoorCycling];
+    private static readonly Dictionary<string, CardioActivityKind> Kinds = new(StringComparer.Ordinal)
+    {
+        [IndoorCycling] = new("Rad-Ergometer", HasPower: true, IsIndoor: true),
+        [Running] = new("Laufen", HasPower: false, IsIndoor: false),
+        [Walking] = new("Gehen", HasPower: false, IsIndoor: false),
+        [Rowing] = new("Rudergerät", HasPower: true, IsIndoor: true),
+        [Elliptical] = new("Crosstrainer", HasPower: false, IsIndoor: true),
+        [SkiErgometer] = new("Ski-Ergometer", HasPower: true, IsIndoor: true),
+        [StairStepper] = new("Stepper", HasPower: false, IsIndoor: true),
+    };
 
-    public static bool IsKnown(string? value) => value is not null && Known.Contains(value, StringComparer.Ordinal);
+    public static IReadOnlyList<string> Known { get; } =
+        [IndoorCycling, Running, Walking, Rowing, Elliptical, SkiErgometer, StairStepper];
+
+    public static bool IsKnown(string? value) => value is not null && Kinds.ContainsKey(value);
+
+    /// <summary>German display name; the wire name itself for an unknown type.</summary>
+    public static string Label(string activityType) =>
+        Kinds.TryGetValue(activityType, out CardioActivityKind? kind) ? kind.Label : activityType;
+
+    /// <summary>True when the device shows power, so an average power may be stored.</summary>
+    public static bool HasPower(string activityType) =>
+        Kinds.TryGetValue(activityType, out CardioActivityKind? kind) && kind.HasPower;
+
+    /// <summary>True for stationary machines (indoor workout in Apple Health, trainer activity in Strava).</summary>
+    public static bool IsIndoor(string activityType) =>
+        Kinds.TryGetValue(activityType, out CardioActivityKind? kind) && kind.IsIndoor;
+
+    private sealed record CardioActivityKind(string Label, bool HasPower, bool IsIndoor);
 }
 
 /// <summary>One recorded cardio session with a heart rate time series.</summary>

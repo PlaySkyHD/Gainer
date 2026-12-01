@@ -194,6 +194,39 @@ public sealed class CardioSessionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task RunningIsStoredWithoutPowerAndRejectedWithPower()
+    {
+        (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        CardioSessionValues running = Session(Guid.NewGuid()) with
+        {
+            ActivityType = CardioActivityTypes.Running,
+            DistanceKm = 5.2m,
+            EnergyKcal = 320m,
+        };
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSessionValidationException error = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
+                Processor(context, user).ProcessAsync(
+                    Save(Guid.NewGuid(), client, 1, 0, running with { AveragePowerWatts = 200m }), TestContext.CancellationToken));
+            Assert.IsTrue(error.Errors.ContainsKey(nameof(CardioSessionValues.AveragePowerWatts)));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            await Processor(context, user).ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, running), TestContext.CancellationToken);
+        }
+        await using (AppDbContext verify = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSession stored = await verify.CardioSessions.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(CardioActivityTypes.Running, stored.ActivityType);
+            Assert.AreEqual(5.2m, stored.DistanceKm);
+            Assert.IsNull(stored.AveragePowerWatts);
+        }
+    }
+
+    [TestMethod]
     public async Task InvalidSeriesIsRejectedWithFieldErrorsAndNothingIsStored()
     {
         (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();

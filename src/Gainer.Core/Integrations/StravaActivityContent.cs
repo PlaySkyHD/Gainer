@@ -48,7 +48,7 @@ public static class StravaActivityContent
         points.Add(new TrackPoint(end, totalMeters, null));
 
         byte[] file = Tcx(
-            "Biking",
+            TcxSport(session.ActivityType),
             start,
             new TcxLap(
                 totalSeconds,
@@ -73,9 +73,9 @@ public static class StravaActivityContent
             ExternalId(StravaExportKind.Cardio, session.Id),
             string.IsNullOrWhiteSpace(session.TemplateName) ? ActivityName(session.ActivityType) : session.TemplateName.Trim(),
             Description(description),
-            Trainer: true,
+            Trainer: CardioActivityTypes.IsIndoor(session.ActivityType),
             file,
-            SportTypeAfterUpload: null);
+            SportTypeAfterUpload: SportType(session.ActivityType));
 
         double? Distance(double offset) => totalMeters is { } meters ? meters * offset / totalSeconds : null;
     }
@@ -140,10 +140,27 @@ public static class StravaActivityContent
         }));
     }
 
-    private static string ActivityName(string activityType) => activityType switch
+    private static string ActivityName(string activityType) =>
+        CardioActivityTypes.IsKnown(activityType) ? CardioActivityTypes.Label(activityType) : "Cardio";
+
+    /// <summary>TCX knows only Biking, Running and Other; <see cref="SportType"/> refines the type after the upload.</summary>
+    private static string TcxSport(string activityType) => activityType switch
     {
-        CardioActivityTypes.IndoorCycling => "Rad-Ergometer",
-        _ => "Cardio",
+        CardioActivityTypes.IndoorCycling => "Biking",
+        CardioActivityTypes.Running => "Running",
+        _ => "Other",
+    };
+
+    /// <summary>Strava <c>sport_type</c> set after the upload; null keeps what Strava derived (indoor cycling).</summary>
+    private static string? SportType(string activityType) => activityType switch
+    {
+        CardioActivityTypes.Running => "Run",
+        CardioActivityTypes.Walking => "Walk",
+        CardioActivityTypes.Rowing => "Rowing",
+        CardioActivityTypes.Elliptical => "Elliptical",
+        CardioActivityTypes.SkiErgometer => "NordicSki",
+        CardioActivityTypes.StairStepper => "StairStepper",
+        _ => null,
     };
 
     private static string? Description(List<string> lines)

@@ -6,6 +6,7 @@ using Gainer.Api.Security;
 using Gainer.Contracts.Security;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Profile;
+using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -200,6 +201,73 @@ public sealed class SyncClientApiTests
         using HttpResponseMessage oldRegistration = await client.PutAsJsonAsync(
             $"/api/v1/sync/clients/{oldDevice}",
             new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.TrainingMergeVersion, false), cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
+        Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
+    }
+
+    [TestMethod]
+    public async Task ProtocolEightAppsAreAskedToUpdateOnceACardioSessionIsInTheFeed()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        _ = await CreateUserAsync(app);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri(TestOrigin);
+        await client.AuthenticateAsync(Email, Password);
+        Guid clientId = Guid.NewGuid();
+        using (HttpResponseMessage registration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{clientId}",
+            new RegisterSyncClientRequest(clientId, "Neues iPhone", SyncProtocol.CurrentVersion, false), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, registration.StatusCode, await registration.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        Guid sessionId = Guid.NewGuid();
+        DateTime start = new(2026, 10, 18, 8, 0, 0, DateTimeKind.Utc);
+        var session = new CardioSessionValues(
+            sessionId, CardioActivityTypes.Running, start, start.AddMinutes(30), new CardioTargetZone(120, 140), 5,
+            [120, 125], [], null, 5.2m, null, null, null);
+        PushMutationRequest Save(int protocol, long sequence) => new(
+            protocol,
+            clientId,
+            sequence,
+            "saveCardioSession",
+            [new ResourceVersionRequest("CardioSession", sessionId, 0)],
+            null,
+            JsonSerializer.SerializeToElement(new { baseVersion = 0, session }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        // A protocol-8 app cannot write a cardio session.
+        using (HttpResponseMessage oldPush = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.UserProfileVersion, 1), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, oldPush.StatusCode, await oldPush.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldPush));
+        }
+        using (HttpResponseMessage push = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.CurrentVersion, 1), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, push.StatusCode, await push.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        using (HttpResponseMessage old = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.UserProfileVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
+        }
+        using (HttpResponseMessage current = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.CardioActivityTypesVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
+            PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;
+            SyncChangeResponse change = page.Batches.Single().Changes.Single();
+            Assert.AreEqual("CardioSession", change.ResourceType);
+            Assert.AreEqual("Running", change.Snapshot!.Value.GetProperty("activityType").GetString());
+        }
+
+        Guid oldDevice = Guid.NewGuid();
+        using HttpResponseMessage oldRegistration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{oldDevice}",
+            new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.UserProfileVersion, false), cancellationToken: TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
         Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
     }

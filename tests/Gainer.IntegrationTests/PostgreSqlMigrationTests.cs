@@ -313,6 +313,82 @@ public sealed class PostgreSqlMigrationTests
     }
 
     [TestMethod]
+    public async Task AddCardioActivityTypesKeepsIndoorCyclingSessionsAndAcceptsTheNewTypes()
+    {
+        const string previousMigration = "20261201061458_AddMobilityCatalog";
+        Guid userId = Guid.NewGuid();
+        Guid cyclingId = Guid.NewGuid();
+        DateTime start = new(2026, 10, 18, 8, 0, 0, DateTimeKind.Utc);
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+            previous.Users.Add(new AppUser
+            {
+                Id = userId,
+                UserName = "cardio@example.test",
+                NormalizedUserName = "CARDIO@EXAMPLE.TEST",
+                Email = "cardio@example.test",
+                NormalizedEmail = "CARDIO@EXAMPLE.TEST",
+                IsActive = true,
+                SecurityStamp = Guid.NewGuid().ToString("N"),
+                ConcurrencyStamp = Guid.NewGuid().ToString("N"),
+            });
+            await previous.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            previous.CardioSessions.Add(CardioRow(cyclingId, CardioActivityTypes.IndoorCycling, start, 165m));
+            await previous.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            previous.CardioSessions.Add(CardioRow(Guid.NewGuid(), CardioActivityTypes.Running, start.AddDays(1), null));
+            await Assert.ThrowsAsync<DbUpdateException>(() => previous.SaveChangesAsync(TestContext.CancellationToken));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(cyclingId, stored.Id);
+            Assert.AreEqual(CardioActivityTypes.IndoorCycling, stored.ActivityType);
+            Assert.AreEqual(165m, stored.AveragePowerWatts);
+            Assert.AreEqual(3, stored.Version);
+            foreach ((string type, int day) in CardioActivityTypes.Known.Skip(1).Select((type, index) => (type, index + 1)))
+            {
+                context.CardioSessions.Add(CardioRow(Guid.NewGuid(), type, start.AddDays(day), null));
+            }
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+            Assert.AreEqual(
+                CardioActivityTypes.Known.Count,
+                await context.CardioSessions.CountAsync(TestContext.CancellationToken));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            context.CardioSessions.Add(CardioRow(Guid.NewGuid(), "Swimming", start.AddDays(20), null));
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
+    private static CardioSession CardioRow(Guid id, string activityType, DateTime start, decimal? powerWatts) => new()
+    {
+        Id = id,
+        ActivityType = activityType,
+        StartedAtUtc = start,
+        EndedAtUtc = start.AddMinutes(30),
+        SampleIntervalSeconds = 5,
+        HeartRateBpm = [120, 125],
+        AveragePowerWatts = powerWatts,
+        CreatedAtUtc = start,
+        UpdatedAtUtc = start,
+        Version = 3,
+    };
+
+    [TestMethod]
     public async Task AddTrainingSchedulePurgesRotationHistoryAndReceiptsAndKeepsOtherChanges()
     {
         const string previousMigration = "20261021062600_AddStravaExport";
