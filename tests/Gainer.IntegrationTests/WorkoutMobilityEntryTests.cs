@@ -252,7 +252,7 @@ public sealed class WorkoutMobilityEntryTests
 
     private static MutationMetadata Metadata() => MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1);
 
-    private static object WorkoutPayload(
+    private static Dictionary<string, object?> WorkoutPayload(
         Guid workoutId,
         string title,
         Guid exerciseId,

@@ -5,6 +5,8 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class WorkoutDomainTests
 {
+    private static readonly int[] ExpectedMobilityDurations = [5, 1_800];
+
     [TestMethod]
     public void UnknownSetTypeFallsBackToNormal()
     {
@@ -70,7 +72,7 @@ public sealed class WorkoutDomainTests
             mobility: [Mobility(5), Mobility(1_800, perSide: true)]));
 
         Assert.IsNotNull(normalized.MobilityEntries);
-        Assert.AreSequenceEqual(new[] { 5, 1_800 }, normalized.MobilityEntries.Select(item => item.DurationSeconds).ToArray());
+        Assert.AreSequenceEqual(ExpectedMobilityDurations, normalized.MobilityEntries.Select(item => item.DurationSeconds).ToArray());
         Assert.IsEmpty(WorkoutValidation.Normalize(Workout(endedAt: null, mobility: [])).MobilityEntries!);
     }
 
