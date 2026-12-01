@@ -2,7 +2,7 @@
 
 ### Requirement: Schlanker Check-in
 
-Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen. Datum und Gewicht stehen zusammen oben. Körperfett und fettfreie Masse SHALL unter „Weitere Messwerte“ stehen: eingeklappt, solange beide leer sind, sonst offen; eingeklappt zeigt die Zeile die vorhandenen Werte. Die fettfreie Masse trägt eine einzeilige Erklärung („Alles außer Fett, nicht die Muskelmasse deiner Waage.“). Der Hinweis auf ein fehlendes Gewicht MUST erst nach einem Speicherversuch erscheinen und verschwinden, sobald sich die Eingabe ändert. Berechnete Werte MUST NOT gespeichert werden. Kalorien, Protein, Kohlenhydrate und Fett MUST NOT mehr eingegeben werden; vorhandene Werte alter Check-ins bleiben beim Speichern erhalten.
+Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen. Datum und Gewicht stehen zusammen oben. Körperfett und fettfreie Masse SHALL unter „Weitere Messwerte“ stehen: eingeklappt, solange beide leer sind, sonst offen; eingeklappt zeigt die Zeile die vorhandenen Werte. Die fettfreie Masse trägt eine einzeilige Erklärung („Alles außer Fett, nicht die Muskelmasse deiner Waage.“). Der Hinweis auf ein fehlendes Gewicht MUST erst nach einem Speicherversuch erscheinen und verschwinden, sobald sich die Eingabe ändert. Ein neuer Check-in ohne Gewicht aus Apple Health SHALL das Gewichtsfeld fokussieren und die Zahlentastatur öffnen, sobald Health geantwortet hat; beim Bearbeiten, nach einem Datumswechsel, nach einer Berührung des Sheets und unter VoiceOver nicht. Das leere Gewichtsfeld zeigt den jüngsten Check-in der letzten 30 Tage als Platzhalter („zuletzt 82,5“). Weicht ein eingegebenes Gewicht um mehr als 10 % davon ab, MUST „Sichern“ zuerst nicht speichern, sondern am Feld „Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut „Sichern“ tippen.“ zeigen und ansagen; ein zweites „Sichern“ frühestens nach 600 ms übernimmt den Wert, jede Änderung im Feld setzt die Rückfrage zurück. Nach einem Sync lädt der sichtbare Check-in-Tab Gewichtskarte und Verlauf neu, ein verdeckter beim nächsten Anzeigen. Berechnete Werte MUST NOT gespeichert werden. Kalorien, Protein, Kohlenhydrate und Fett MUST NOT mehr eingegeben werden; vorhandene Werte alter Check-ins bleiben beim Speichern erhalten.
 
 #### Scenario: Neuer Check-in
 - **GIVEN** der Nutzer öffnet einen neuen Check-in
@@ -88,6 +88,16 @@ Gewichte im Körper-Tab, in der Gewichtskarte, im Kalender und in der Health-Pr�
 - **WHEN** der Körper-Tab das Ziel zeigt
 - **THEN** steht dort „82 kg“, nicht „82,0 kg“
 
+#### Scenario: Gewicht sofort tippbereit
+- **GIVEN** Apple Health liefert für heute kein Gewicht, der letzte Check-in vor zwei Tagen hatte 82,5 kg
+- **WHEN** der Nutzer morgens einen neuen Check-in öffnet
+- **THEN** hat das Gewichtsfeld den Fokus, die Zahlentastatur ist offen und das Feld zeigt „zuletzt 82,5“
+
+#### Scenario: Ausreißer bestätigen
+- **GIVEN** der letzte Check-in hatte 82,5 kg
+- **WHEN** der Nutzer 28,2 eingibt und „Sichern“ tippt
+- **THEN** speichert die App nicht, sondern zeigt „Deutlich anders als zuletzt (82,5 kg). Zum Übernehmen erneut „Sichern“ tippen.“; erst ein zweites „Sichern“ speichert 28,2 kg
+
 ## ADDED Requirements
 
 ### Requirement: Körperziel-Editor mit Zusammenfassung
@@ -103,3 +113,17 @@ Der Ziel-Editor SHALL oben Start- und Zielgewicht als „84 → 78 kg“ mit der
 - **GIVEN** ein aktives Ziel der Art `Cut`
 - **WHEN** der Nutzer den Check-in-Tab und den Editor öffnet
 - **THEN** heißt die Zielart an beiden Stellen „Abnehmen“
+
+### Requirement: Startgewicht aus dem letzten Check-in
+
+Ohne aktives Ziel SHALL der Editor das Gewicht eines Check-ins, der jünger als 7 Tage ist, als Startgewicht vorbelegen. Nach einem Wechsel der Zielart bietet die Aktionszeile „Ab heute starten“ mit diesem Gewicht an, Startdatum und Startgewicht neu zu setzen; sie ändert nichts ohne Tipp und entfernt ein Zieldatum, das danach nicht mehr nach dem Start läge.
+
+#### Scenario: Startgewicht aus dem Check-in
+- **GIVEN** der Nutzer hat kein aktives Ziel und vor drei Tagen 84 kg eingetragen
+- **WHEN** er das Körperziel öffnet
+- **THEN** ist das Startgewicht mit 84 kg vorbelegt
+
+#### Scenario: Neue Phase ab heute
+- **GIVEN** ein aktives Ziel „Aufbau“ seit März und ein Check-in von heute mit 82,4 kg
+- **WHEN** der Nutzer die Zielart auf „Abnehmen“ wechselt und „Ab heute starten · 82,4 kg“ tippt
+- **THEN** sind Startdatum heute und Startgewicht 82,4 kg gesetzt

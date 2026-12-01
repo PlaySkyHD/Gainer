@@ -15,7 +15,7 @@ Die App wirkte wie aus iOS-Bausteinen zusammengesetzt, aber nicht nativ: Sheets 
   - Training: Pausenleiste mit „Pause“, „+15 s“ und „Pause beenden“, Schnellstart „Pause starten“, große Timeransicht minimiert statt zu beenden; Position beim Wiederöffnen, Feldinhalt beim Antippen markiert, versehentlich erfasster Satz per Haken wieder offen, Alternativen beim Ersetzen, offene Sätze im Fehlwerte-Dialog, Heute-Karte auch im Tagebuch und Tagesaktionen über „…“.
   - Essen: Suche zuerst, „Wie gestern“, Zuletzt verwendet mit der letzten Menge, Mahlzeit nach Tageszeit, Barcode scannt sofort, Mengenschritt nennt das Ziel, direkte Aktionen bei Gerichten und Vorlagen.
   - Check-in: Körperziel mit Zusammenfassung und Zieldatum inline, Gewichtsfeld sofort tippbereit mit letztem Wert und Rückfrage bei Ausreißern, Startgewicht aus dem letzten Check-in, Ziel und Zeitraum im Gewichtsverlauf.
-  - Übersicht: nach längerer Pause wieder heute.
+  - Übersicht und Essen: nach längerer Pause wieder heute; Gewichtskarte lädt zum Check-in ein, Widget und Kurzbefehl öffnen das Formular von heute.
 - Gerätewechsel mit Wechselcode statt nur QR.
 
 ## Capabilities
@@ -23,10 +23,11 @@ Die App wirkte wie aus iOS-Bausteinen zusammengesetzt, aber nicht nativ: Sheets 
 ### Modified Capabilities
 
 - `app-design`: Flächen und Rundungen, Sheets und Kontextmenüs, Sheets mit Griff, Datumsauswahl, Kopieren mit Bestätigung.
-- `body-tracking`: schlanker Check-in, Schlaf, Zieldatum, Gewicht in der Kontoeinheit, Körperziel-Editor.
-- `meal-tracking`: Menge in Stück, Übernehmen, Trefferliste, Online-Suche, Mehrere hinzufügen, gegliederte Startseite, direkte Aktionen, Mengenschritt, wie zuletzt, Tageszeit, Barcode.
+- `body-tracking`: schlanker Check-in mit Autofokus, letztem Wert und Ausreißer-Rückfrage, Schlaf, Zieldatum, Gewicht in der Kontoeinheit, Körperziel-Editor, Startgewicht aus dem Check-in.
+- `meal-tracking`: Menge in Stück, Übernehmen, Trefferliste, Online-Suche, Mehrere hinzufügen, gegliederte Startseite, direkte Aktionen, Mengenschritt, wie zuletzt, Tageszeit, Barcode, nach Pause wieder heute.
+- `ios-app`: Widget und Kurzbefehl „Check-in öffnen“ öffnen das Formular von heute.
 - `offline-sync`: abgesicherte Geräteübergabe mit Wechselcode.
-- `overview`: Tageswechsel, Tagesmarkierungen, Ernährungskarte, farbige Makros, Ziel im Gewichtsverlauf.
+- `overview`: Tageswechsel mit Rückkehr zu heute, Tagesmarkierungen, Ernährungskarte, farbige Makros, Gewichtskarte mit „Check-in eintragen“, Ziel im Gewichtsverlauf.
 - `rest-timer`: kompakte Leiste, kompakte und große Ansicht, Shortcuts, Schließen, Ablauf, Anpassen.
 - `training-schedule`: Heutiges Training mit „Fortsetzen“, im Tagebuch und mit „…“.
 - `training-session`: Vorwerte, Kopf, Metadaten, Übungskarte, Satzzeile, Übungsauswahl, Satzstatus, Trefferflächen, Plan-Ansichten, Minimieren, Fehlwerte-Dialog, Ersetzen, Zahleneingabe, Trainingsmenü, Neues Training.

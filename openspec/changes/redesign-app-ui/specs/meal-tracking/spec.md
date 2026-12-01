@@ -130,3 +130,17 @@ Die Kachel „Barcode“ SHALL sofort die Kamera öffnen. Ein Treffer führt dir
 - **GIVEN** der gescannte Barcode ist unbekannt
 - **WHEN** der Scan endet
 - **THEN** bietet die Seite „Erneut scannen“ und „Manuell erfassen“ an
+
+### Requirement: Tagebuch nach längerer Pause wieder heute
+
+War die App mindestens 30 Minuten im Hintergrund, SHALL das Ernährungstagebuch bei der Rückkehr heute zeigen, auch wenn vorher bewusst ein anderer Tag gewählt war; ein offenes Sheet oder Vollbild und eine kürzere Pause lassen den Tag unverändert.
+
+#### Scenario: Frühstück nach einem nachgetragenen Abend
+- **GIVEN** der Nutzer hat um 22 Uhr den Vortag gewählt, um etwas nachzutragen, und die App in den Hintergrund geschickt
+- **WHEN** er sie am nächsten Morgen wieder öffnet
+- **THEN** zeigt das Tagebuch heute
+
+#### Scenario: Kurze Pause
+- **GIVEN** der Nutzer hat gestern gewählt
+- **WHEN** er für zehn Minuten in eine andere App wechselt und zurückkehrt
+- **THEN** zeigt das Tagebuch weiter gestern

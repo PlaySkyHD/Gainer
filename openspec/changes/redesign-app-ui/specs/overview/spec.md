@@ -2,7 +2,7 @@
 
 ### Requirement: Tageswechsel oben
 
-Oben links SHALL die Tages-Pille stehen; sie ist die einzige Datumsanzeige der Seite, eine Datumsüberschrift über den Karten entfällt. VoiceOver MUST zur Pille das volle Datum vorlesen („Heute, Dienstag, 1. Dezember“). Die Pfeile SHALL einen Tag zurück oder vor wechseln, auch über Monatsgrenzen. Ein Tipp auf den Text SHALL zum Monatskalender scrollen. Ist ein anderer Tag als heute gewählt oder zeigt der Kalender einen anderen Monat, SHALL „Heute“ im Kopf des Monatskalenders zurück zum heutigen Tag führen. Der Rhythmus-Knopf trägt ein Listen-Symbol und heißt für VoiceOver „Trainingsrhythmus“.
+Oben links SHALL die Tages-Pille stehen; sie ist die einzige Datumsanzeige der Seite, eine Datumsüberschrift über den Karten entfällt. VoiceOver MUST zur Pille das volle Datum vorlesen („Heute, Dienstag, 1. Dezember“). Die Pfeile SHALL einen Tag zurück oder vor wechseln, auch über Monatsgrenzen. Ein Tipp auf den Text SHALL zum Monatskalender scrollen. Ist ein anderer Tag als heute gewählt oder zeigt der Kalender einen anderen Monat, SHALL „Heute“ im Kopf des Monatskalenders zurück zum heutigen Tag führen. Der Rhythmus-Knopf trägt ein Listen-Symbol und heißt für VoiceOver „Trainingsrhythmus“. War die App mindestens 30 Minuten im Hintergrund, SHALL die Übersicht bei der Rückkehr wieder heute zeigen und nach oben springen, außer ein Sheet oder Vollbild liegt über ihr; eine nur inaktive App (Face ID, Mitteilungen) bleibt, wie sie ist.
 
 #### Scenario: Ein Tag zurück
 - **GIVEN** die Übersicht zeigt den 1. November
@@ -13,6 +13,11 @@ Oben links SHALL die Tages-Pille stehen; sie ist die einzige Datumsanzeige der S
 - **GIVEN** die Übersicht zeigt den 18. Oktober
 - **WHEN** der Nutzer im Monatskalender „Heute“ antippt
 - **THEN** zeigt sie den heutigen Tag oben, und der Button verschwindet
+
+#### Scenario: Rückkehr nach längerer Pause
+- **GIVEN** der Nutzer hat abends den Vortag angesehen und die App in den Hintergrund geschickt
+- **WHEN** er sie am nächsten Morgen wieder öffnet
+- **THEN** zeigt die Übersicht heute oben mit der Karte des heutigen Trainings
 
 ### Requirement: Tagesmarkierungen
 
@@ -51,6 +56,35 @@ Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht un
 - **GIVEN** Fett 95 g bei einem Ziel von 80 g
 - **WHEN** die Karte angezeigt wird
 - **THEN** ist der Fett-Balken voll und in Warnfarbe
+
+### Requirement: Gewichtskarte zeigt das Alter des Eintrags
+
+Die Gewichtskarte SHALL unter dem letzten Gewicht das Alter des Eintrags in Kalendertagen gegenüber dem lokalen heutigen Datum zeigen. 0 Tage: „Heute“; 1 Tag: „Gestern“ (beide in Sekundärfarbe); 2 bis 6 Tage: „vor N Tagen“ in Warnfarbe; ab 7 Tagen: „vor N Tagen“ in Fehlerfarbe. Das Label MUST für Screenreader als „Letztes Gewicht: …“ erreichbar sein. Ist das letzte Gewicht nicht von heute, SHALL die Karte darunter „Check-in eintragen“ in Akzentfarbe zeigen; ein Tipp öffnet den Check-in.
+
+#### Scenario: Gewicht von heute
+- **GIVEN** der letzte Eintrag ist von heute
+- **WHEN** die Karte erscheint
+- **THEN** steht „Heute“ in Sekundärfarbe darunter
+
+#### Scenario: Gewicht von gestern
+- **GIVEN** der letzte Eintrag ist von gestern
+- **WHEN** die Karte erscheint
+- **THEN** steht „Gestern“ in Sekundärfarbe darunter
+
+#### Scenario: Gewicht von vor 2 bis 6 Tagen
+- **GIVEN** der letzte Eintrag ist 2 Tage alt (oder 6 Tage alt)
+- **WHEN** die Karte erscheint
+- **THEN** steht „vor 2 Tagen“ (bzw. „vor 6 Tagen“) in Warnfarbe darunter
+
+#### Scenario: Gewicht von vor 7 Tagen oder älter
+- **GIVEN** der letzte Eintrag ist 7 Tage alt
+- **WHEN** die Karte erscheint
+- **THEN** steht „vor 7 Tagen“ in Fehlerfarbe darunter
+
+#### Scenario: Einladung zum Check-in
+- **GIVEN** der letzte Eintrag ist von gestern
+- **WHEN** die Karte erscheint
+- **THEN** steht unter „Gestern“ die Zeile „Check-in eintragen“
 
 ## ADDED Requirements
 
