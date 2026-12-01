@@ -33,6 +33,7 @@ final class CardioPreferenceValues {
     this.offerAfterStrength = true,
     this.voiceEnabled = false,
     this.voiceIntervalMinutes = 0,
+    this.lastActivityType = CardioActivityType.indoorCycling,
   });
 
   static const defaultWeeklyTargetMinutes = 150;
@@ -82,6 +83,10 @@ final class CardioPreferenceValues {
   final bool voiceEnabled;
   final int voiceIntervalMinutes;
 
+  /// Zuletzt genutzte Sportart: Vorbelegung im Start-Sheet, beim Angebot nach
+  /// dem Krafttraining und als Filter der Cardio-Statistik.
+  final CardioActivityType lastActivityType;
+
   /// Mitgelieferte Vorlagen zuerst, dann eigene.
   List<CardioTemplate> get allTemplates => [
     ...CardioTemplate.builtIns,
@@ -128,6 +133,7 @@ final class CardioPreferenceValues {
     bool? offerAfterStrength,
     bool? voiceEnabled,
     int? voiceIntervalMinutes,
+    CardioActivityType? lastActivityType,
   }) => CardioPreferenceValues(
     maxHeartRate: maxHeartRate == null ? this.maxHeartRate : maxHeartRate(),
     age: age == null ? this.age : age(),
@@ -147,6 +153,7 @@ final class CardioPreferenceValues {
     offerAfterStrength: offerAfterStrength ?? this.offerAfterStrength,
     voiceEnabled: voiceEnabled ?? this.voiceEnabled,
     voiceIntervalMinutes: voiceIntervalMinutes ?? this.voiceIntervalMinutes,
+    lastActivityType: lastActivityType ?? this.lastActivityType,
   );
 
   Map<String, Object?> toJson() => {
@@ -164,6 +171,7 @@ final class CardioPreferenceValues {
     'offerAfterStrength': offerAfterStrength,
     'voiceEnabled': voiceEnabled,
     'voiceIntervalMinutes': voiceIntervalMinutes,
+    'lastActivityType': lastActivityType.wireName,
   };
 
   @override
@@ -182,7 +190,8 @@ final class CardioPreferenceValues {
       other.lastTemplateId == lastTemplateId &&
       other.offerAfterStrength == offerAfterStrength &&
       other.voiceEnabled == voiceEnabled &&
-      other.voiceIntervalMinutes == voiceIntervalMinutes;
+      other.voiceIntervalMinutes == voiceIntervalMinutes &&
+      other.lastActivityType == lastActivityType;
 
   @override
   int get hashCode => Object.hash(
@@ -200,6 +209,7 @@ final class CardioPreferenceValues {
     offerAfterStrength,
     voiceEnabled,
     voiceIntervalMinutes,
+    lastActivityType,
   );
 }
 
@@ -364,6 +374,11 @@ class CardioPreferences {
           )
           ? (raw['voiceIntervalMinutes'] as num).toInt()
           : 0,
+      // Unbekannte Werte (z. B. von einer neueren App) fallen auf das
+      // Rad-Ergometer zurück, statt die Einstellungen zu verwerfen.
+      lastActivityType:
+          CardioActivityType.tryFromWireName(raw['lastActivityType']) ??
+          CardioActivityType.indoorCycling,
     );
   }
 

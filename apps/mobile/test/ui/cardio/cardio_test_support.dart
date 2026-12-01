@@ -304,6 +304,7 @@ class CardioHarness {
     List<int>? heartRate,
     CardioTargetZone? zone = const CardioTargetZone(lowBpm: 120, highBpm: 140),
     List<int> rr = const [],
+    CardioActivityType activityType = CardioActivityType.indoorCycling,
   }) {
     final samples =
         heartRate ??
@@ -312,6 +313,7 @@ class CardioHarness {
     return repository.saveFinished(
       CardioSession(
         sessionId: repository.newSessionId(),
+        activityType: activityType,
         startedAtUtc: start,
         endedAtUtc: start.add(length),
         targetZone: zone,

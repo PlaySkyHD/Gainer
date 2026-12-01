@@ -1,10 +1,48 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
+
+/// Symbol der Sportart in Liste, Kalender, Detail und Start-Sheet.
+IconData cardioActivityIcon(CardioActivityType type) => switch (type) {
+  CardioActivityType.indoorCycling => CupertinoIcons.speedometer,
+  CardioActivityType.running => CupertinoIcons.hare_fill,
+  CardioActivityType.walking => CupertinoIcons.tortoise_fill,
+  CardioActivityType.rowing => CupertinoIcons.arrow_left_right,
+  CardioActivityType.elliptical => CupertinoIcons.arrow_2_circlepath,
+  CardioActivityType.skiErgometer => CupertinoIcons.snow,
+  CardioActivityType.stairStepper => CupertinoIcons.chart_bar_alt_fill,
+};
+
+/// Auswahl der Sportart als Aktions-Sheet; liefert null bei Abbruch.
+Future<CardioActivityType?> pickCardioActivityType(
+  BuildContext context, {
+  required String title,
+  required CardioActivityType selected,
+  Iterable<CardioActivityType> options = CardioActivityType.values,
+}) {
+  return showGainerActionSheet<CardioActivityType>(
+    context: context,
+    title: title,
+    groups: [
+      [
+        for (final type in options)
+          GainerSheetAction(
+            label: type.label,
+            icon: type == selected
+                ? CupertinoIcons.checkmark_circle_fill
+                : cardioActivityIcon(type),
+            value: type,
+          ),
+      ],
+    ],
+  );
+}
 
 /// „132 bpm“.
 String formatBpm(num value) =>

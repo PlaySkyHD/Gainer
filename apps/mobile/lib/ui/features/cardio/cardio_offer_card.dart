@@ -104,7 +104,10 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
         final template = values.lastTemplate;
         final missingZones =
             template != null && template.needsZones && values.zones.isEmpty;
-        final target = template?.name ?? 'Zielbereich ${values.lastZone} bpm';
+        // Sportart zuerst, damit klar ist, womit „Starten“ beginnt.
+        final target =
+            '${values.lastActivityType.label} · '
+            '${template?.name ?? 'Zielbereich ${values.lastZone} bpm'}';
         final strap = _strapText(session);
         return Padding(
           padding: const EdgeInsets.only(top: GainerSpacing.m),
@@ -116,7 +119,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                 Row(
                   children: [
                     Icon(
-                      CupertinoIcons.heart_fill,
+                      cardioActivityIcon(values.lastActivityType),
                       size: 22,
                       color: colors.accent,
                     ),

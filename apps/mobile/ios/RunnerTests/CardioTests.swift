@@ -1,3 +1,4 @@
+import HealthKit
 import UserNotifications
 import XCTest
 @testable import Runner
@@ -419,6 +420,33 @@ final class CardioTests: XCTestCase {
       NativeHealthKit.stableWorkoutSyncIdentifier(accountId: account, workoutId: session)
     )
     XCTAssertNil(NativeHealthKit.stableCardioSyncIdentifier(accountId: "nope", sessionId: session))
+  }
+
+  func testCardioWorkoutKindFollowsTheActivityTable() throws {
+    let cycling = try XCTUnwrap(NativeHealthKit.cardioWorkoutKind(for: "IndoorCycling"))
+    XCTAssertEqual(cycling.activityType, .cycling)
+    XCTAssertTrue(cycling.indoor)
+    XCTAssertEqual(cycling.distance, .distanceCycling)
+    let running = try XCTUnwrap(NativeHealthKit.cardioWorkoutKind(for: "Running"))
+    XCTAssertEqual(running.activityType, .running)
+    XCTAssertFalse(running.indoor)
+    XCTAssertEqual(running.distance, .distanceWalkingRunning)
+    let walking = try XCTUnwrap(NativeHealthKit.cardioWorkoutKind(for: "Walking"))
+    XCTAssertEqual(walking.activityType, .walking)
+    XCTAssertFalse(walking.indoor)
+    let expectedIndoor: [(String, HKWorkoutActivityType)] = [
+      ("Rowing", .rowing),
+      ("Elliptical", .elliptical),
+      ("SkiErgometer", .crossCountrySkiing),
+      ("StairStepper", .stairClimbing),
+    ]
+    for (wireName, activityType) in expectedIndoor {
+      let kind = try XCTUnwrap(NativeHealthKit.cardioWorkoutKind(for: wireName))
+      XCTAssertEqual(kind.activityType, activityType)
+      XCTAssertTrue(kind.indoor)
+      XCTAssertNil(kind.distance)
+    }
+    XCTAssertNil(NativeHealthKit.cardioWorkoutKind(for: "Swimming"))
   }
 
   func testHeartRateWindowsSkipNoSignalAndClampToTheEnd() {

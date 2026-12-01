@@ -188,6 +188,7 @@ class CardioSession {
   /// Nullable Felder werden über Funktionen gesetzt, damit `null` übergeben
   /// werden kann (`notes: () => null`).
   CardioSession copyWith({
+    CardioActivityType? activityType,
     DateTime? startedAtUtc,
     DateTime? endedAtUtc,
     CardioTargetZone? Function()? targetZone,
@@ -206,7 +207,7 @@ class CardioSession {
     DateTime? Function()? deletedAtUtc,
   }) => CardioSession(
     sessionId: sessionId,
-    activityType: activityType,
+    activityType: activityType ?? this.activityType,
     startedAtUtc: startedAtUtc ?? this.startedAtUtc,
     endedAtUtc: endedAtUtc ?? this.endedAtUtc,
     targetZone: targetZone == null ? this.targetZone : targetZone(),

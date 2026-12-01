@@ -433,7 +433,7 @@ class _CardioRow extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        CupertinoIcons.heart_fill,
+                        cardioActivityIcon(session.activityType),
                         size: 16,
                         color: colors.destructive,
                       ),

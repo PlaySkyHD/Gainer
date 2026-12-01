@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
 
 import '../../support/legacy_preferences.dart';
@@ -33,12 +34,14 @@ void main() {
     int bpm = 130,
     double? power,
     (int, int)? recovery,
+    CardioActivityType activityType = CardioActivityType.indoorCycling,
   }) async {
     await tester.runAsync(() async {
       final session = await harness.seedSession(
         start: start.toUtc(),
         length: Duration(minutes: length),
         heartRate: _series(length, inZone ?? length, bpm: bpm),
+        activityType: activityType,
       );
       if (power != null) {
         await harness.repository.updateDetails(
@@ -202,6 +205,91 @@ void main() {
     }
     await openArea(tester);
     expect(find.text('Ø Erholung −26 bpm (letzte 5)'), findsOneWidget);
+  });
+
+  testWidgets('ohne zweite Sportart gibt es keinen Filter', (tester) async {
+    await seed(tester, start: DateTime(2026, 10, 20, 8));
+    await openArea(tester);
+    expect(find.byKey(const ValueKey('cardio-stats-activity')), findsNothing);
+    expect(find.byKey(const ValueKey('cardio-stats-fitness')), findsOneWidget);
+  });
+
+  testWidgets('Spec: Filter auf Laufen zählt nur Laufen, ohne Aerobe Form', (
+    tester,
+  ) async {
+    await seed(tester, start: DateTime(2026, 10, 19, 8), power: 150);
+    await seed(tester, start: DateTime(2026, 10, 20, 8), power: 155);
+    await seed(
+      tester,
+      start: DateTime(2026, 10, 21, 8),
+      length: 40,
+      activityType: CardioActivityType.running,
+    );
+    await tester.runAsync(
+      () => harness.repository.preferences.update(
+        (current) =>
+            current.copyWith(lastActivityType: CardioActivityType.running),
+      ),
+    );
+    await openArea(tester);
+
+    final filter = find.byKey(const ValueKey('cardio-stats-activity'));
+    expect(
+      find.descendant(of: filter, matching: find.text('Laufen')),
+      findsOneWidget,
+    );
+    expect(find.text('Diese Woche 40 / 150 min'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cardio-stats-fitness')), findsNothing);
+
+    // Wechsel auf das Rad-Ergometer: nur diese Einheiten, mit Aerobe Form.
+    await tester.tap(filter);
+    await settle(tester);
+    // Nur Sportarten mit Einheiten stehen zur Wahl.
+    expect(find.text('Rudergerät'), findsNothing);
+    await tester.tap(find.text('Rad-Ergometer').last);
+    await settle(tester);
+    expect(find.text('Diese Woche 60 / 150 min'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cardio-stats-fitness')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'ohne Einheiten der zuletzt genutzten Sportart gilt die neueste',
+    (tester) async {
+      await seed(tester, start: DateTime(2026, 10, 19, 8));
+      await seed(
+        tester,
+        start: DateTime(2026, 10, 20, 8),
+        activityType: CardioActivityType.elliptical,
+      );
+      await tester.runAsync(
+        () => harness.repository.preferences.update(
+          (current) =>
+              current.copyWith(lastActivityType: CardioActivityType.rowing),
+        ),
+      );
+      await openArea(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('cardio-stats-activity')),
+          matching: find.text('Crosstrainer'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('Filter bei Textgröße 2 läuft nicht über', (tester) async {
+    await seed(tester, start: DateTime(2026, 10, 19, 8), power: 150);
+    await seed(
+      tester,
+      start: DateTime(2026, 10, 20, 8),
+      activityType: CardioActivityType.skiErgometer,
+      power: 140,
+    );
+    await openArea(tester, textScale: 2);
+    expect(find.byKey(const ValueKey('cardio-stats-activity')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Textgröße 2 läuft nicht über', (tester) async {

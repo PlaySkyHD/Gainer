@@ -1008,7 +1008,7 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   var accountId: String
   var sessionId: String
   var syncVersion: Int64
-  /// `IndoorCycling`.
+  /// Wire-Name der Sportart, z. B. `IndoorCycling` oder `Running`.
   var activityType: String
   var startedAtUtcEpochMilliseconds: Int64
   var endedAtUtcEpochMilliseconds: Int64
