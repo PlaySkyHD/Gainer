@@ -60,16 +60,10 @@ public static class MobilityExerciseKinds
 
     public static bool TryParse(string? value, out MobilityExerciseKind kind)
     {
-        foreach (MobilityExerciseKind candidate in Enum.GetValues<MobilityExerciseKind>())
-        {
-            if (string.Equals(value?.Trim(), ToStorageValue(candidate), StringComparison.OrdinalIgnoreCase))
-            {
-                kind = candidate;
-                return true;
-            }
-        }
-
-        kind = default;
-        return false;
+        MobilityExerciseKind[] matches = Enum.GetValues<MobilityExerciseKind>()
+            .Where(candidate => string.Equals(value?.Trim(), ToStorageValue(candidate), StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        kind = matches.Length > 0 ? matches[0] : default;
+        return matches.Length > 0;
     }
 }
