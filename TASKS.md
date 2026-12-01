@@ -4,17 +4,17 @@ Branch `feat/coach-calculator-health`. Eine Zeile je Punkt des Auftrags; Befunde
 
 ## Checkliste
 
-- [ ] 1. Flexibles Tempo: `ratePercent` (% des Gesamtumsatzes) neben slow/moderate/fast, harte Grenze 1,0 % KG/Woche beim Abnehmen im Rechner, Ergebnis immer mit kcal, % KG/Woche und kg/Woche
-- [ ] 2. `bodyFatPercent` als Eingabe von Vorschau und Übernahme, Herkunft in `inputOrigins`, Katch-McArdle, Eiweiß je kg fettfreie Masse als Zusatzangabe
-- [ ] 3. Alle fehlenden Eingaben in einem Fehler, jede mit Weg zum Nachtragen
-- [ ] 4. Rückfall auf die Werte der Herleitung des aktuellen berechneten Ziels (Herkunft `previousTarget`)
-- [ ] 5. Mehrere Szenarien in einer Vorschau, Wochen bis zum Zielgewicht als Spanne
-- [ ] 6. BodyGoal-Hinweis nur bei echter Zieländerung (Test)
-- [ ] 7. Memory-Tools prüfen (nur Bericht, keine Änderung)
-- [ ] 8. Cardio-Einheiten aus Apple Health automatisch importieren, ohne Dubletten
-- [ ] 9. Schritte und aktive Energie je Tag aus Apple Health, unabhängig vom Gewicht; `list_check_ins` liefert sie
-- [ ] Doku: Tool-Beschreibungen, Server-Anweisungen, Skills `fitness-data-principles` und `nutrition-energy-macros`, OpenSpec
-- [ ] Prüfungen: Unit-, Integrations- und App-Tests der betroffenen Bereiche; Regressionsfälle slow/moderate/fast unverändert
+- [x] 1. Flexibles Tempo: `ratePercent` (% des Gesamtumsatzes) neben slow/moderate/fast, harte Grenze 1,0 % KG/Woche beim Abnehmen im Rechner, Ergebnis immer mit kcal, % KG/Woche und kg/Woche
+- [x] 2. `bodyFatPercent` als Eingabe von Vorschau und Übernahme, Herkunft in `inputOrigins`, Katch-McArdle, Eiweiß je kg fettfreie Masse als Zusatzangabe
+- [x] 3. Alle fehlenden Eingaben in einem Fehler, jede mit Weg zum Nachtragen
+- [x] 4. Rückfall auf die Werte der Herleitung des aktuellen berechneten Ziels (Herkunft `previousTarget`)
+- [x] 5. Mehrere Szenarien in einer Vorschau, Wochen bis zum Zielgewicht als Spanne
+- [x] 6. BodyGoal-Hinweis nur bei echter Zieländerung (Test)
+- [x] 7. Memory-Tools prüfen (nur Bericht, keine Änderung)
+- [x] 8. Cardio-Einheiten aus Apple Health automatisch importieren, ohne Dubletten
+- [x] 9. Schritte und aktive Energie je Tag aus Apple Health, unabhängig vom Gewicht; `list_check_ins` liefert sie
+- [x] Doku: Tool-Beschreibungen, Server-Anweisungen, Skills `fitness-data-principles` und `nutrition-energy-macros`, OpenSpec
+- [x] Prüfungen: Unit-, Integrations- und App-Tests der betroffenen Bereiche; Regressionsfälle slow/moderate/fast unverändert
 
 ## Befunde
 
