@@ -228,7 +228,7 @@ void main() {
 
       expect(_labelled('Satz 1'), findsOneWidget);
       expect(_labelled('Satz 1, Vorwert übernehmen'), findsNothing);
-      for (final label in ['Satzmenü', 'Übungsmenü', 'Verlauf']) {
+      for (final label in ['Satzmenü', 'Übungsmenü']) {
         final size = tester.getSize(_labelled(label).first);
         expect(size.width, greaterThanOrEqualTo(44), reason: label);
         expect(size.height, greaterThanOrEqualTo(44), reason: label);

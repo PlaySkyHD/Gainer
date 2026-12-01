@@ -12,9 +12,29 @@ import 'workout_view_model.dart';
 String formatWorkoutDateTime(DateTime local) =>
     '${formatWeekdayShort(local)}. ${formatShortDate(local)}, ${formatClockTime(local)}';
 
-/// Karte oberhalb der Übungen: Titel, Start- und Endzeit sowie Notizen.
-/// Die Zeiten werden nur über den Zeitwähler geändert; ungültige Werte
-/// lehnt das Sheet ab und lassen den bisherigen Stand stehen.
+/// Startzeit knapp: „Heute, 17:41“, „Gestern, 17:41“, sonst
+/// „Do. 15. Okt., 17:41“.
+String formatWorkoutStart(DateTime local, {required DateTime now}) {
+  final relative = formatGermanRelativeDate(local, today: now);
+  if (relative == 'Heute' || relative == 'Gestern') {
+    return '$relative, ${formatClockTime(local)}';
+  }
+  return formatWorkoutDateTime(local);
+}
+
+/// Endzeit knapp: am Tag des Starts nur die Uhrzeit, sonst mit Datum.
+String formatWorkoutEnd(DateTime endLocal, {required DateTime startLocal}) {
+  final sameDay =
+      endLocal.year == startLocal.year &&
+      endLocal.month == startLocal.month &&
+      endLocal.day == startLocal.day;
+  return sameDay ? formatClockTime(endLocal) : formatWorkoutDateTime(endLocal);
+}
+
+/// Karte oberhalb der Übungen: Start- und Endzeit (nach dem Beenden) sowie
+/// Notizen. Titel und Laufzeit stehen im Kopf des Screens. Die Zeiten werden nur über den Zeitwähler
+/// geändert; ungültige Werte lehnt das Sheet ab und lassen den bisherigen
+/// Stand stehen.
 class WorkoutMetadataCard extends StatelessWidget {
   const WorkoutMetadataCard({
     required this.viewModel,
@@ -27,80 +47,33 @@ class WorkoutMetadataCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final endedAt = workout.endedAtUtc;
-    return GainerCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GainerPressable(
-            onTap: () => _editTitle(context),
-            semanticLabel: 'Titel bearbeiten: ${workout.title}',
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(GainerRadii.card),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.m,
-                GainerSpacing.m,
-                GainerSpacing.s,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      workout.title,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    CupertinoIcons.pencil,
-                    size: 18,
-                    color: colors.secondaryText,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          _Separator(color: colors.separator),
-          GainerListRow(
-            title: 'Startzeit',
-            value: formatWorkoutDateTime(workout.startedAtUtc.toLocal()),
-            onTap: () => _editStart(context),
-          ),
-          _Separator(color: colors.separator),
+    final startLocal = workout.startedAtUtc.toLocal();
+    final now = viewModel.repository.nowUtc().toLocal();
+    final notes = _preview(workout.notes);
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          title: 'Startzeit',
+          value: formatWorkoutStart(startLocal, now: now),
+          onTap: () => _editStart(context),
+        ),
+        // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
+        // Endzeit gibt es erst nach dem Beenden.
+        if (endedAt != null)
           GainerListRow(
             title: 'Endzeit',
-            value: endedAt == null
-                ? 'läuft'
-                : formatWorkoutDateTime(endedAt.toLocal()),
-            onTap: endedAt == null ? null : () => _editEnd(context),
+            value: formatWorkoutEnd(endedAt.toLocal(), startLocal: startLocal),
+            onTap: () => _editEnd(context),
           ),
-          _Separator(color: colors.separator),
-          GainerListRow(
-            title: 'Notizen',
-            subtitle: _preview(workout.notes),
-            showChevron: true,
-            onTap: () => _editNotes(context),
-          ),
-        ],
-      ),
+        GainerListRow(
+          title: 'Notizen',
+          subtitle: notes,
+          showChevron: true,
+          onTap: () => _editNotes(context),
+        ),
+      ],
     );
-  }
-
-  Future<void> _editTitle(BuildContext context) async {
-    final text = await showWorkoutTextSheet(
-      context: context,
-      title: 'Titel',
-      initialText: workout.title,
-      placeholder: 'Trainingstitel',
-      validate: viewModel.validateTitle,
-    );
-    if (text != null) await viewModel.setTitle(text);
   }
 
   Future<void> _editStart(BuildContext context) async {
@@ -143,21 +116,6 @@ String? _preview(String? notes) {
   if (text.isEmpty) return null;
   final firstLine = text.split('\n').first;
   return firstLine.length > 60 ? '${firstLine.substring(0, 60)}…' : firstLine;
-}
-
-class _Separator extends StatelessWidget {
-  const _Separator({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 0.5,
-      margin: const EdgeInsets.only(left: GainerSpacing.m),
-      color: color,
-    );
-  }
 }
 
 /// Zeitwähler im Sheet. Liefert die gewählte Zeit in UTC (minutengenau) oder `null` bei

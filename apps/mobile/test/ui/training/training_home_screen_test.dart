@@ -181,11 +181,11 @@ void main() {
     await tester.tap(find.text('Pläne'));
     await settle(tester);
     expect(find.text('Noch keine Trainings'), findsNothing);
-    // „Neuer Plan“ trägt das „+“; die Assertion war Platzhalterzeit.
+    // „Neuer Plan“ steht als letzte Zeile der Planliste.
     expect(
       find.descendant(
-        of: find.widgetWithText(GainerPillButton, 'Neuer Plan'),
-        matching: find.byIcon(CupertinoIcons.add),
+        of: find.byKey(const ValueKey('training-plans-new')),
+        matching: find.text('Neuer Plan'),
       ),
       findsOneWidget,
     );

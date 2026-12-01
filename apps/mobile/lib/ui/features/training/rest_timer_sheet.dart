@@ -66,52 +66,44 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final controller = _controller;
-        final phase = controller.phase;
-        final running = phase == RestTimerPhase.running;
-        // Nur während die Pause läuft, sind die Shortcuts ausgeblendet.
-        final showShortcuts = !running;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.background,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(GainerRadii.card),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
+    // Farben aus dem Sheet-Kontext: Das Sheet liegt eine Ebene höher.
+    return GainerSheetFrame(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final colors = GainerDesign.colorsOf(context);
+          final controller = _controller;
+          final phase = controller.phase;
+          final running = phase == RestTimerPhase.running;
+          // Nur während die Pause läuft, sind die Shortcuts ausgeblendet.
+          final showShortcuts = !running;
+          return SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 GainerSpacing.m,
-                GainerSpacing.xs,
+                0,
                 GainerSpacing.m,
                 GainerSpacing.m,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: colors.separator,
-                      borderRadius: BorderRadius.circular(3),
+                  GainerSheetHeader(
+                    title: 'Pausentimer',
+                    leading: GainerToolbarButton(
+                      icon: CupertinoIcons.xmark,
+                      semanticLabel: 'Timer schließen',
+                      onPressed: _closeTimer,
+                    ),
+                    trailing: Builder(
+                      builder: (buttonContext) => GainerToolbarButton(
+                        icon: CupertinoIcons.ellipsis,
+                        semanticLabel: 'Timer-Optionen',
+                        onPressed: () => _openMenu(buttonContext),
+                      ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      const Spacer(),
-                      GainerToolbarButton(
-                        icon: CupertinoIcons.xmark,
-                        semanticLabel: 'Timer schließen',
-                        onPressed: _closeTimer,
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: GainerSpacing.xs),
                   _RingCountdown(
                     progress: controller.progress,
                     seconds: controller.remainingSeconds,
@@ -157,28 +149,14 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                     ],
                   ),
                   const SizedBox(height: GainerSpacing.l),
-                  Container(height: 1, color: colors.separator),
-                  const SizedBox(height: GainerSpacing.m),
-                  Row(
-                    children: [
-                      Text(
-                        'Timer',
-                        style: GainerTypography.title.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                      const Spacer(),
-                      Builder(
-                        builder: (buttonContext) => GainerToolbarButton(
-                          icon: CupertinoIcons.ellipsis,
-                          semanticLabel: 'Timer-Optionen',
-                          onPressed: () => _openMenu(buttonContext),
-                        ),
-                      ),
-                    ],
-                  ),
                   if (showShortcuts) ...[
-                    const SizedBox(height: GainerSpacing.s),
+                    Text(
+                      'Schnellwahl',
+                      style: GainerTypography.label.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                    const SizedBox(height: GainerSpacing.xs),
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: GainerSpacing.s,
@@ -212,9 +190,9 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                 ],
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

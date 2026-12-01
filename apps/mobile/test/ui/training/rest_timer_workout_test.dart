@@ -402,7 +402,7 @@ void main() {
 
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
-    await tester.tap(find.text('Löschen').last);
+    await tester.tap(find.text('Training löschen'));
     await settle(tester);
     await tester.tap(
       find.descendant(

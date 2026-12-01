@@ -6,6 +6,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
@@ -21,8 +22,11 @@ import 'set_row.dart';
 import 'training_format.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
+import 'workout_elapsed_text.dart';
+import 'workout_menu_sheet.dart';
 import 'workout_metadata_card.dart';
 import 'workout_summary_screen.dart';
+import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
 /// Öffnet ein Training als Vollbild-Modal über der Shell.
@@ -60,17 +64,6 @@ class WorkoutScreen extends StatefulWidget {
 
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
-}
-
-enum _WorkoutMenuAction {
-  repeat,
-  savePlan,
-  reorder,
-  weightUnit,
-  toggleRir,
-  toggleLiveActivityDetails,
-  warmupHint,
-  delete,
 }
 
 /// Antwort im Fehlwerte-Dialog beim Beenden.
@@ -301,99 +294,51 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   Future<void> _showMenu(Workout workout) async {
-    final choice = await showGainerActionSheet<_WorkoutMenuAction>(
-      context: context,
-      title: workout.title,
-      quickActions: const [
-        GainerSheetAction(
-          label: 'Löschen',
-          icon: CupertinoIcons.trash,
-          value: _WorkoutMenuAction.delete,
-          destructive: true,
-        ),
-      ],
-      groups: [
-        [
-          if (!workout.isActive)
-            const GainerSheetAction(
-              label: 'Training wiederholen',
-              icon: CupertinoIcons.arrow_2_circlepath,
-              value: _WorkoutMenuAction.repeat,
-            ),
-          const GainerSheetAction(
-            label: 'Als Trainingsplan speichern',
-            icon: CupertinoIcons.square_list,
-            value: _WorkoutMenuAction.savePlan,
-          ),
-        ],
-        [
-          if (workout.exercises.length > 1)
-            const GainerSheetAction(
-              label: 'Übungen neu anordnen',
-              icon: CupertinoIcons.arrow_up_arrow_down,
-              value: _WorkoutMenuAction.reorder,
-            ),
-          if (_viewModel.personalData != null)
-            GainerSheetAction(
-              label: 'Gewichtseinheit: ${_viewModel.weightUnit.label}',
-              icon: CupertinoIcons.person_crop_circle,
-              value: _WorkoutMenuAction.weightUnit,
-              hint: 'Unter „Persönliche Daten“ ändern',
-            ),
-          GainerSheetAction(
-            label: _viewModel.showRir ? 'RIR ausblenden' : 'RIR anzeigen',
-            icon: CupertinoIcons.gauge,
-            value: _WorkoutMenuAction.toggleRir,
-          ),
-          const GainerSheetAction(
-            label: 'Aufwärmhinweis',
-            icon: CupertinoIcons.flame,
-            value: _WorkoutMenuAction.warmupHint,
-          ),
-          GainerSheetAction(
-            label: _viewModel.liveActivityDetails
-                ? 'Details auf Sperrbildschirm aus'
-                : 'Details auf Sperrbildschirm an',
-            icon: CupertinoIcons.lock,
-            value: _WorkoutMenuAction.toggleLiveActivityDetails,
-            hint: 'Zeigt Training, Übung und Satzposition, nie Gewichte.',
-          ),
-        ],
-      ],
+    final choice = await showWorkoutMenuSheet(
+      context,
+      viewModel: _viewModel,
+      workout: workout,
     );
     if (!mounted) return;
     switch (choice) {
-      case _WorkoutMenuAction.repeat:
+      case WorkoutMenuAction.repeat:
         await showRepeatWorkoutSheet(
           context,
           repository: widget.repository,
           activeWorkout: widget.activeWorkout,
           source: workout,
         );
-      case _WorkoutMenuAction.savePlan:
+      case WorkoutMenuAction.savePlan:
         await saveWorkoutAsPlanFlow(
           context,
           repository: widget.repository,
           workout: workout,
         );
-      case _WorkoutMenuAction.reorder:
+      case WorkoutMenuAction.reorder:
         await _reorderBlocks(workout);
-      case _WorkoutMenuAction.weightUnit:
+      case WorkoutMenuAction.rename:
+        await _editTitle(workout);
+      case WorkoutMenuAction.weightUnit:
         if (_viewModel.personalData case final personalData?) {
           await openPersonalData(context, personalData, rootNavigator: true);
         }
-      case _WorkoutMenuAction.toggleRir:
-        await _viewModel.setShowRir(!_viewModel.showRir);
-      case _WorkoutMenuAction.toggleLiveActivityDetails:
-        await _viewModel.setLiveActivityDetails(
-          !_viewModel.liveActivityDetails,
-        );
-      case _WorkoutMenuAction.warmupHint:
+      case WorkoutMenuAction.warmupHint:
         await showWarmupSettingsSheet(context, _viewModel);
-      case _WorkoutMenuAction.delete:
+      case WorkoutMenuAction.delete:
         await _confirmDelete();
       case null:
     }
+  }
+
+  Future<void> _editTitle(Workout workout) async {
+    final text = await showWorkoutTextSheet(
+      context: context,
+      title: 'Titel',
+      initialText: workout.title,
+      placeholder: 'Trainingstitel',
+      validate: _viewModel.validateTitle,
+    );
+    if (text != null) await _viewModel.setTitle(text);
   }
 
   Future<void> _confirmDelete() async {
@@ -459,26 +404,59 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return null;
   }
 
+  /// Kopf wie eine Navigationsleiste: links Minimieren (aktiv) bzw. Fertig
+  /// (beendet), mittig Titel mit Laufzeit bzw. Datum, rechts Timer und Menü
+  /// sowie „Beenden“ als kompakte Abschlusspille.
   Widget _header(Workout? workout) {
+    final active = workout?.isActive ?? false;
+    final timer = workout == null ? null : _restTimerFor(workout);
     return _Header(
-      leading: _leading(workout),
-      title: workout == null
-          ? ''
-          : formatShortDate(workout.startedAtUtc.toLocal()),
-      trailing: GainerToolbarGroup(
-        actions: [
-          GainerToolbarAction(
-            icon: CupertinoIcons.timer,
-            semanticLabel: 'Timer',
-            onPressed: workout == null || !workout.isActive
-                ? null
-                : () => _openTimer(workout),
+      leading: active
+          ? GainerToolbarButton(
+              icon: CupertinoIcons.chevron_down,
+              semanticLabel: 'Minimieren',
+              onPressed: _close,
+            )
+          : _AccentCloseButton(onPressed: _close),
+      title: workout?.title ?? '',
+      subtitle: switch (workout) {
+        null => null,
+        final workout when workout.isActive => WorkoutElapsedText(
+          startedAtUtc: workout.startedAtUtc,
+          now: widget.repository.nowUtc,
+        ),
+        final workout => Text(
+          '${formatWeekdayShort(workout.startedAtUtc.toLocal())}. '
+          '${formatGermanMediumDate(workout.startedAtUtc.toLocal(), today: widget.repository.nowUtc().toLocal())}',
+        ),
+      },
+      onTitleTap: workout == null ? null : () => _editTitle(workout),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GainerToolbarGroup(
+            actions: [
+              if (active)
+                GainerToolbarAction(
+                  icon: CupertinoIcons.timer,
+                  semanticLabel: 'Timer',
+                  onPressed: timer == null ? null : () => _openTimer(workout!),
+                ),
+              GainerToolbarAction(
+                icon: CupertinoIcons.ellipsis,
+                semanticLabel: 'Weitere Aktionen',
+                onPressed: workout == null ? null : () => _showMenu(workout),
+              ),
+            ],
           ),
-          GainerToolbarAction(
-            icon: CupertinoIcons.ellipsis,
-            semanticLabel: 'Weitere Aktionen',
-            onPressed: workout == null ? null : () => _showMenu(workout),
-          ),
+          if (active) ...[
+            const SizedBox(width: GainerSpacing.xs),
+            GainerPillButton(
+              label: 'Beenden',
+              compact: true,
+              onPressed: _finish,
+            ),
+          ],
         ],
       ),
     );
@@ -539,26 +517,6 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     if (timer != null) await showRestTimerSheet(context, timer);
   }
 
-  /// Minimieren und Beenden (aktiv) bzw. Schließen (historisch). Die Pille
-  /// wächst nur mit ihrem Inhalt.
-  Widget _leading(Workout? workout) {
-    if (workout != null && workout.isActive) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GainerToolbarButton(
-            icon: CupertinoIcons.chevron_down,
-            semanticLabel: 'Minimieren',
-            onPressed: _close,
-          ),
-          const SizedBox(width: GainerSpacing.xs),
-          GainerPillButton(label: 'Beenden', onPressed: _finish),
-        ],
-      );
-    }
-    return _AccentCloseButton(onPressed: _close);
-  }
-
   List<Widget> _content(Workout workout) {
     return [
       if (workout.isActive)
@@ -602,11 +560,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 color: GainerDesign.colorsOf(context).accent,
               ),
               const SizedBox(width: GainerSpacing.xxs),
-              Text(
-                'Übung hinzufügen',
-                style: GainerTypography.label.copyWith(
-                  color: GainerDesign.colorsOf(context).accent,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  'Übung hinzufügen',
+                  style: GainerTypography.label.copyWith(
+                    color: GainerDesign.colorsOf(context).accent,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -673,21 +633,51 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 }
 
-/// Kopfzeile: Datum liegt zwischen den Seitenaktionen und wird bei Platzmangel gekürzt.
+/// Kopfzeile: Titel und Untertitel liegen zwischen den Seitenaktionen und
+/// werden bei Platzmangel gekürzt. Ein Tipp auf den Titel ändert ihn.
 class _Header extends StatelessWidget {
   const _Header({
     required this.leading,
     required this.title,
+    required this.subtitle,
+    required this.onTitleTap,
     required this.trailing,
   });
 
   final Widget leading;
   final String title;
+  final Widget? subtitle;
+  final VoidCallback? onTitleTap;
   final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final sub = subtitle;
+    final titleBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: GainerTypography.title.copyWith(color: colors.primaryText),
+        ),
+        if (sub != null)
+          DefaultTextStyle(
+            style: GainerTypography.label.copyWith(
+              color: colors.secondaryText,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            child: sub,
+          ),
+      ],
+    );
+    final tap = onTitleTap;
     // Wie eine Navigationsleiste: Bei sehr großer Schrift passen „Beenden“
     // und die Werkzeuge sonst nicht mehr in eine Zeile.
     return MediaQuery.withClampedTextScaling(
@@ -700,17 +690,18 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             leading,
+            const SizedBox(width: GainerSpacing.xs),
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: GainerTypography.title.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
+              child: tap == null
+                  ? titleBlock
+                  : GainerPressable(
+                      onTap: tap,
+                      semanticLabel: 'Titel bearbeiten: $title',
+                      effect: GainerPressEffect.dim,
+                      child: titleBlock,
+                    ),
             ),
+            const SizedBox(width: GainerSpacing.xs),
             trailing,
           ],
         ),

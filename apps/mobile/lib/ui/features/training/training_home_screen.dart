@@ -20,6 +20,8 @@ import 'workout_screen.dart';
 
 enum TrainingSegment { diary, plans, statistics }
 
+enum _StartChoice { strength, cardio }
+
 /// Trainings-Tab mit Segmenten Tagebuch, Pläne und Statistik.
 class TrainingHomeScreen extends StatefulWidget {
   const TrainingHomeScreen({
@@ -33,7 +35,7 @@ class TrainingHomeScreen extends StatefulWidget {
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
 
-  /// Cardio mit Pulsgurt; ohne Wert entfällt der Herz-Button.
+  /// Cardio mit Pulsgurt; ohne Wert startet „+“ direkt ein leeres Training.
   final CardioFeature? cardio;
 
   /// Öffnet einen Tag im Kalender, etwa aus der Heatmap der Statistik.
@@ -128,6 +130,41 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (workoutId != null && mounted) await _openById(workoutId);
   }
 
+  /// „+“ im Tagebuch: leeres Krafttraining oder Cardio. Trainings aus einem
+  /// Plan starten über die Karte „Heute“ und die Planliste.
+  Future<void> _showStartMenu() async {
+    final choice = await showGainerActionSheet<_StartChoice>(
+      context: context,
+      title: 'Neues Training',
+      groups: [
+        [
+          const GainerSheetAction(
+            label: 'Leeres Training starten',
+            icon: CupertinoIcons.add_circled,
+            value: _StartChoice.strength,
+            hint: 'Krafttraining ohne Plan',
+          ),
+          GainerSheetAction(
+            label: 'Cardio starten',
+            icon: CupertinoIcons.heart,
+            value: _StartChoice.cardio,
+            hint: widget.cardio?.session.isRunning ?? false
+                ? 'Läuft gerade, öffnet die Einheit'
+                : 'Mit Pulsgurt',
+          ),
+        ],
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case _StartChoice.strength:
+        await _startWorkout();
+      case _StartChoice.cardio:
+        await _startCardio();
+      case null:
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDiary = _segment == TrainingSegment.diary;
@@ -136,26 +173,35 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       builder: (context, _) => GainerScaffold(
         title: 'Training',
         leading: isDiary
-            ? GainerPillButton(
+            ? CupertinoButton(
                 key: const ValueKey('training-edit-toggle'),
-                label: _editing ? 'Fertig' : 'Bearbeiten',
-                variant: GainerPillVariant.tonal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GainerSpacing.xs,
+                ),
+                minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
                 onPressed: () => setState(() => _editing = !_editing),
+                child: Text(
+                  _editing ? 'Fertig' : 'Bearbeiten',
+                  style: GainerTypography.body.copyWith(
+                    color: GainerDesign.colorsOf(context).accent,
+                    fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
               )
             : null,
         trailing: [
-          if (isDiary && widget.cardio != null)
-            GainerToolbarButton(
-              icon: CupertinoIcons.heart,
-              semanticLabel: 'Cardio starten',
-              onPressed: _startCardio,
-            ),
           if (isDiary)
-            GainerToolbarButton(
-              icon: CupertinoIcons.add,
-              semanticLabel: 'Leeres Training starten',
-              onPressed: _startWorkout,
-            ),
+            widget.cardio == null
+                ? GainerToolbarButton(
+                    icon: CupertinoIcons.add,
+                    semanticLabel: 'Leeres Training starten',
+                    onPressed: _startWorkout,
+                  )
+                : GainerToolbarButton(
+                    icon: CupertinoIcons.add,
+                    semanticLabel: 'Training hinzufügen',
+                    onPressed: _showStartMenu,
+                  ),
         ],
         children: [
           GainerSegmentedControl<TrainingSegment>(

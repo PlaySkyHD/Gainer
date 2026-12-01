@@ -50,7 +50,8 @@ void main() {
   ) async {
     await pumpSection(tester);
 
-    expect(find.textContaining('Noch keine Pläne'), findsOneWidget);
+    expect(find.textContaining('Lege einen Plan an'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-plans-new')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
     expect(find.text('Rhythmus einrichten'), findsNothing);
   });

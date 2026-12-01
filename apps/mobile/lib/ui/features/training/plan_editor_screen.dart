@@ -531,38 +531,39 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     ];
   }
 
+  /// „Training beginnen“ als ruhige Pille: Bearbeiten ist die Hauptaufgabe
+  /// des Screens, „Speichern“ oben die einzige gefüllte Aktion. Der Hinweis
+  /// erscheint nur, solange der Start nicht geht.
   Widget _buildStartCard(bool canStart) {
     final colors = GainerDesign.colorsOf(context);
-    final hint = canStart
-        ? 'Startet ein Training mit diesem Plan.'
-        : 'Speichere den Plan, um ein Training zu beginnen.';
-    return GainerCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Training beginnen',
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerPillButton(
+          key: const ValueKey('plan-editor-start'),
+          label: 'Training beginnen',
+          icon: CupertinoIcons.play_fill,
+          variant: GainerPillVariant.tonal,
+          expand: true,
+          onPressed: canStart ? _startPlan : null,
+        ),
+        if (!canStart)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              0,
+            ),
+            child: Text(
+              'Speichere den Plan, um ein Training zu beginnen.',
+              textAlign: TextAlign.center,
+              style: GainerTypography.caption.copyWith(
+                color: colors.secondaryText,
+              ),
             ),
           ),
-          const SizedBox(height: GainerSpacing.xxs),
-          Text(
-            hint,
-            style: GainerTypography.caption.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.s),
-          GainerPillButton(
-            key: const ValueKey('plan-editor-start'),
-            label: 'Training beginnen',
-            icon: CupertinoIcons.play_fill,
-            expand: true,
-            onPressed: canStart ? _startPlan : null,
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -590,11 +591,11 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
           ),
           if (_errors['name'] != null) _fieldError(_errors['name']!),
           const SizedBox(height: GainerSpacing.m),
-          _fieldLabel('Vorwerte'),
+          _fieldLabel('Gewichte übernehmen aus'),
           GainerSegmentedControl<PreviousValueSource>(
             options: const {
-              PreviousValueSource.exercise: 'Aktuellste',
-              PreviousValueSource.plan: 'Trainingsplan',
+              PreviousValueSource.exercise: 'Letztem Training',
+              PreviousValueSource.plan: 'Diesem Plan',
             },
             value: _source == PreviousValueSource.plan
                 ? PreviousValueSource.plan
@@ -603,8 +604,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
           ),
           const SizedBox(height: GainerSpacing.xs),
           Text(
-            'Aktuellste: Vorwerte jeder Übung aus dem letzten Training. '
-            'Trainingsplan: Vorwerte aus diesem Plan.',
+            _source == PreviousValueSource.plan
+                ? 'Gewicht und Wiederholungen vom letzten Training mit diesem Plan.'
+                : 'Gewicht und Wiederholungen jeder Übung von ihrem letzten Training.',
             style: GainerTypography.caption.copyWith(
               color: colors.secondaryText,
             ),

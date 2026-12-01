@@ -30,14 +30,12 @@ Future<ExercisePickerResult?> showExercisePicker(
 }) {
   return showCupertinoModalPopup<ExercisePickerResult>(
     context: context,
-    builder: (_) => GainerKeyboardInset(
-      child: GainerSwipeToDismiss(
-        child: _ExercisePickerSheet(
-          repository: repository,
-          allowSuperset: allowSuperset,
-          title: title,
-          excludedExerciseId: excludedExerciseId,
-        ),
+    builder: (_) => GainerSwipeToDismiss(
+      child: _ExercisePickerSheet(
+        repository: repository,
+        allowSuperset: allowSuperset,
+        title: title,
+        excludedExerciseId: excludedExerciseId,
       ),
     ),
   );
@@ -180,7 +178,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   Future<void> _createExercise() async {
     final created = await showCupertinoModalPopup<CatalogExercise>(
       context: context,
-      builder: (_) => GainerKeyboardInset(
+      builder: (_) => GainerSwipeToDismiss(
         child: _QuickCreateSheet(repository: widget.repository),
       ),
     );
@@ -204,76 +202,41 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: gainerSheetHeight(context, 0.9),
-        margin: const EdgeInsets.all(GainerSpacing.xs),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: GainerSpacing.xs),
-              child: GainerSheetGrabber(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.xs,
-                GainerSpacing.xxs,
-                GainerSpacing.xs,
-                0,
-              ),
-              child: Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  GainerToolbarButton(
-                    icon: CupertinoIcons.add,
-                    semanticLabel: 'Eigene Übung anlegen',
-                    onPressed: _data == null ? null : _createExercise,
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.s,
-                GainerSpacing.m,
-                GainerSpacing.xs,
-              ),
-              child: GainerSearchField(
-                controller: _searchController,
-                placeholder: 'Übung suchen',
-                onChanged: (value) => setState(() => _query = value),
-              ),
-            ),
-            Expanded(child: _buildBody(colors)),
-            if (widget.allowSuperset) _buildFooter(),
-          ],
-        ),
+    return GainerSheetFrame(
+      heightFactor: 0.9,
+      child: Builder(
+        builder: (context) => _buildContent(GainerDesign.colorsOf(context)),
       ),
+    );
+  }
+
+  Widget _buildContent(GainerColors colors) {
+    return Column(
+      children: [
+        GainerSheetHeader(
+          title: widget.title,
+          trailing: GainerToolbarButton(
+            icon: CupertinoIcons.add,
+            semanticLabel: 'Eigene Übung anlegen',
+            onPressed: _data == null ? null : _createExercise,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.s,
+            GainerSpacing.m,
+            GainerSpacing.xs,
+          ),
+          child: GainerSearchField(
+            controller: _searchController,
+            placeholder: 'Übung suchen',
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        Expanded(child: _buildBody(colors)),
+        if (widget.allowSuperset) _buildFooter(),
+      ],
     );
   }
 
@@ -520,83 +483,69 @@ class _QuickCreateSheetState extends State<_QuickCreateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return GainerSheetFrame(child: Builder(builder: _buildContent));
+  }
+
+  Widget _buildContent(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.all(GainerSpacing.xs),
-        padding: const EdgeInsets.all(GainerSpacing.m),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Neue Übung',
-              textAlign: TextAlign.center,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            CupertinoTextField(
-              key: const ValueKey('quick-create-name'),
-              controller: _nameController,
-              autofocus: true,
-              placeholder: 'Name der Übung',
-              placeholderStyle: GainerTypography.body.copyWith(
-                color: colors.placeholderText,
-              ),
-              style: GainerTypography.body.copyWith(color: colors.primaryText),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(GainerRadii.field),
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                child: Text(
-                  _error!,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.destructive,
-                  ),
-                ),
-              ),
-            const SizedBox(height: GainerSpacing.m),
-            GainerCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final kind in ExerciseKind.values)
-                    GainerListRow(
-                      title: _kindLabel(kind),
-                      trailing: kind == _kind
-                          ? Icon(
-                              CupertinoIcons.checkmark,
-                              color: colors.accent,
-                              size: 20,
-                            )
-                          : null,
-                      onTap: () => setState(() => _kind = kind),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            GainerPillButton(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        0,
+        GainerSpacing.m,
+        GainerSpacing.m,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GainerSheetHeader(
+            title: 'Neue Übung',
+            trailing: GainerPillButton(
               label: 'Anlegen',
-              expand: true,
               isLoading: _saving,
               onPressed: _saving ? null : _save,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          CupertinoTextField(
+            key: const ValueKey('quick-create-name'),
+            controller: _nameController,
+            autofocus: true,
+            placeholder: 'Name der Übung',
+            placeholderStyle: GainerTypography.body.copyWith(
+              color: colors.placeholderText,
+            ),
+            style: GainerTypography.body.copyWith(color: colors.primaryText),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(GainerRadii.field),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: GainerSpacing.xs),
+              child: Text(
+                _error!,
+                style: GainerTypography.caption.copyWith(
+                  color: colors.destructive,
+                ),
+              ),
+            ),
+          const SizedBox(height: GainerSpacing.m),
+          GainerGroupedSection(
+            header: 'Art',
+            children: [
+              for (final kind in ExerciseKind.values)
+                GainerListRow(
+                  title: _kindLabel(kind),
+                  selected: kind == _kind,
+                  onTap: () => setState(() => _kind = kind),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

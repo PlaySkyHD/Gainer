@@ -85,7 +85,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('+15 s'), findsOneWidget);
-      expect(find.text('Timer'), findsOneWidget);
+      expect(find.text('Pausentimer'), findsOneWidget);
     });
   });
 

@@ -164,7 +164,13 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
           onChanged: model.setPeriod,
         ),
       const SizedBox(height: GainerSpacing.m),
-      MuscleVolumeCard(volume: volume, onMuscleTap: _openMuscle),
+      // Etwas flacher als die volle Breite, damit die Sätze je Muskel direkt
+      // unter der Karte ins Bild kommen.
+      MuscleVolumeCard(
+        volume: volume,
+        onMuscleTap: _openMuscle,
+        mapHeight: 280,
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(
           GainerSpacing.m,
@@ -176,19 +182,6 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
           _explanation(model),
           style: GainerTypography.caption.copyWith(color: colors.secondaryText),
         ),
-      ),
-      if (volume.exercisesWithoutMuscles.isNotEmpty) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _MissingMusclesSection(
-          exercises: volume.exercisesWithoutMuscles,
-          canOpen: model.canOpenExercise,
-          onOpen: _openExercise,
-        ),
-      ],
-      const SizedBox(height: GainerSpacing.m),
-      _AllWithoutMusclesRow(
-        count: model.catalogExercisesWithoutMuscles,
-        onOpen: _openAllWithoutMuscles,
       ),
       const SizedBox(height: GainerSpacing.m),
       GainerGroupedSection(
@@ -205,6 +198,19 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
               onTap: () => _openMuscle(muscle),
             ),
         ],
+      ),
+      if (volume.exercisesWithoutMuscles.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.m),
+        _MissingMusclesSection(
+          exercises: volume.exercisesWithoutMuscles,
+          canOpen: model.canOpenExercise,
+          onOpen: _openExercise,
+        ),
+      ],
+      const SizedBox(height: GainerSpacing.m),
+      _AllWithoutMusclesRow(
+        count: model.catalogExercisesWithoutMuscles,
+        onOpen: _openAllWithoutMuscles,
       ),
       const SizedBox(height: GainerSpacing.l),
     ];
