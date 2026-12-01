@@ -16,6 +16,8 @@ public sealed class GainerNutritionTools(
     IWaterIntakeQueries water,
     INutritionDayTemplateQueries dayTemplates,
     ITrainingScheduleQueries schedules,
+    CalculatedTargetPlanner planner,
+    RecalculationHintReader recalculation,
     TimeProvider timeProvider)
 {
     private const int MaximumNutritionDays = 31;
@@ -124,12 +126,48 @@ public sealed class GainerNutritionTools(
     [Description("All versions of the nutrition target schedule, oldest first: kcal, protein, carbohydrates and fat " +
         "in grams (and percent when entered so), fiber, salt, the separate rest-day target and the dates each version " +
         "applies. Which of the two targets applies on a day is in get_nutrition_days (AppliedTarget). Origin " +
-        "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it.")]
-    public async Task<NutritionTargetsResult> GetNutritionTargets(CancellationToken cancellationToken = default) =>
-        new(((await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [])
+        "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it. " +
+        "RecalculationHint is set when the app suggests recalculating today's calculated target, with the first " +
+        "reason: BodyGoal (the active body goal differs from the one calculated for), Weight (7-day average at least " +
+        "2 kg or 2.5 % from the calculation), Expenditure (recalculated total expenditure at least 75 kcal or 3 % " +
+        "off), DailyActivity (suggested daily activity level changed), Step (the target was limited to ±200 kcal " +
+        "and the next step is due) or Age (28 days or older); none in the first 14 days except BodyGoal. The app may " +
+        "hide it on the device. Recalculate only when the user asks.")]
+    public async Task<NutritionTargetsResult> GetNutritionTargets(CancellationToken cancellationToken = default)
+    {
+        NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        return new NutritionTargetsResult((schedule?.Versions ?? [])
             .OrderBy(version => version.EffectiveFrom)
             .Select(Target)
-            .ToList());
+            .ToList())
+        {
+            RecalculationHint = await recalculation.ReadAsync(schedule, cancellationToken),
+        };
+    }
+
+    [McpServerTool(Name = "preview_nutrition_targets", Title = "Kalorienziel berechnen (Vorschau)", ReadOnly = true,
+        Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Calculates calorie and macro targets with Gainer's calorie calculator (kcal-calc-v1) as the app does " +
+        "and saves nothing. Only when the user explicitly asks for a calculation or recalculation. Inputs: the " +
+        "personal data (birth date, height, sex), the newest check-in weight, the active body goal (its kind gives the " +
+        "direction) and, in the detailed mode, the activity suggestions from the steps, workouts and cardio sessions " +
+        "of the last 28 days up to yesterday; every argument overrides one of them. Derivation is exactly what " +
+        "apply_calculated_nutrition_targets would store: formulaResults (pure calculation), results (the targets; " +
+        "trainingDay fields are the main target, in the quick mode the only one), inputs and where they came from. " +
+        "ActivitySuggestion explains the suggested values. Missing data is a tool error that says what to add; the " +
+        "calculator is only for adults. An estimate, no measurement and no medical advice.")]
+    public async Task<CalculatedTargetsPreview> PreviewNutritionTargets(
+        [Description(CalculationArguments.ModeHelp)] EnergyMode? mode = null,
+        [Description(CalculationArguments.PalLevelHelp)] EnergyPalLevel? palLevel = null,
+        [Description(CalculationArguments.DailyActivityLevelHelp)] EnergyDailyActivityLevel? dailyActivityLevel = null,
+        [Description(CalculationArguments.SessionsHelp)] IReadOnlyList<EnergySessionArgument>? sessions = null,
+        [Description(CalculationArguments.RateHelp)] EnergyRate? rate = null,
+        [Description(CalculationArguments.ProteinHelp)] double? proteinGPerKg = null,
+        [Description(CalculationArguments.WeightHelp)] double? weightKg = null,
+        CancellationToken cancellationToken = default) =>
+        CalculatedTargetsPreview.From(await planner.PlanAsync(
+            new CalculationArguments(mode, palLevel, dailyActivityLevel, sessions, rate, proteinGPerKg, weightKg),
+            cancellationToken));
 
     [McpServerTool(Name = "list_saved_meals", Title = "Gespeicherte Gerichte", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
@@ -274,7 +312,66 @@ public sealed record NutritionAveragesResult(
 
 public sealed record NutritionAverageDayResult(DateOnly Date, decimal? Kilocalories, decimal? TargetKilocalories, bool? WithinTarget);
 
-public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult> Versions);
+public sealed record NutritionTargetsResult(IReadOnlyList<NutritionTargetResult> Versions)
+{
+    /// <summary>Why the app suggests recalculating today's calculated target; null without a suggestion.</summary>
+    public RecalculationHintResult? RecalculationHint { get; init; }
+}
+
+/// <summary>
+/// A calculated target that is not saved: it would apply from <paramref name="EffectiveFrom"/> with this reason and
+/// derivation. <paramref name="WeightCheckInDate"/> is null when the weight was given.
+/// </summary>
+public sealed record CalculatedTargetsPreview(
+    DateOnly EffectiveFrom,
+    string Reason,
+    JsonElement Derivation,
+    ActivitySuggestionResult ActivitySuggestion,
+    DateOnly? WeightCheckInDate)
+{
+    internal static CalculatedTargetsPreview From(CalculatedTargetPlan plan) => new(
+        plan.Today,
+        plan.Adoption.Reason,
+        plan.Adoption.ToJson(),
+        ActivitySuggestionResult.From(plan.Suggestion, plan.Today),
+        plan.WeightCheckInDate);
+}
+
+/// <summary>
+/// What the app suggests as activity inputs, from the local days <paramref name="WindowFrom"/> to
+/// <paramref name="WindowThrough"/>, with the German explanations the app shows. Notes are codes such as
+/// notEnoughStepDays, unknownKind:… or perWeekCapped:….
+/// </summary>
+public sealed record ActivitySuggestionResult(
+    DateOnly WindowFrom,
+    DateOnly WindowThrough,
+    EnergyDailyActivityLevel? DailyActivityLevel,
+    int? AverageSteps,
+    int StepDays,
+    string? DailyActivityText,
+    IReadOnlyList<SuggestedSessionResult> Sessions,
+    IReadOnlyList<string> Notes)
+{
+    internal static ActivitySuggestionResult From(ActivitySuggestion suggestion, DateOnly today) => new(
+        ActivitySuggestions.WindowStart(today),
+        today.AddDays(-1),
+        suggestion.DailyActivityLevel,
+        suggestion.AvgSteps,
+        suggestion.StepDays,
+        ActivitySuggestions.StepText(suggestion),
+        suggestion.Sessions
+            .Select(session => new SuggestedSessionResult(session.Kind, session.PerWeek, session.Minutes,
+                session.Intensity, ActivitySuggestions.SessionText(suggestion, session)))
+            .ToList(),
+        suggestion.Notes);
+}
+
+public sealed record SuggestedSessionResult(
+    string Kind,
+    double PerWeek,
+    int Minutes,
+    EnergyIntensity Intensity,
+    string Text);
 
 public sealed record NutritionTargetResult(
     string Name,

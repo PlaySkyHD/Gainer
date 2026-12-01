@@ -55,6 +55,26 @@ public sealed class StravaExportTests
     }
 
     [TestMethod]
+    public async Task RowingIsRetypedAfterTheUploadAndAfterAProcessingCheck()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        await AddCardioAsync(db, user, Connected.AddDays(1), CardioActivityTypes.Rowing);
+        strava.Upload = _ => new StravaUploadState(78, null, null, null);
+
+        await RunAsync(db, user);
+        Assert.HasCount(1, strava.Uploads);
+        Assert.IsEmpty(strava.SportTypes, "The type is set once the activity exists.");
+
+        strava.Poll = id => new StravaUploadState(id, 9002, null, null);
+        time.Advance(TimeSpan.FromSeconds(10));
+        await RunAsync(db, user);
+
+        Assert.AreEqual((9002L, "Rowing"), strava.SportTypes.Single());
+        Assert.AreEqual(StravaExportStatus.Completed, (await SingleExportAsync(db, user)).Status);
+    }
+
+    [TestMethod]
     public async Task RecentlyChangedRecordsWaitUntilSettled()
     {
         (string db, Guid user, Guid _) = await CreateDatabaseAsync();
@@ -527,12 +547,14 @@ public sealed class StravaExportTests
         await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
-    private static async Task<Guid> AddCardioAsync(string db, Guid user, DateTime endedAtUtc)
+    private static async Task<Guid> AddCardioAsync(
+        string db, Guid user, DateTime endedAtUtc, string activityType = CardioActivityTypes.IndoorCycling)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
         var session = new CardioSession
         {
             Id = Guid.NewGuid(),
+            ActivityType = activityType,
             StartedAtUtc = endedAtUtc.AddMinutes(-30),
             EndedAtUtc = endedAtUtc,
             SampleIntervalSeconds = 5,

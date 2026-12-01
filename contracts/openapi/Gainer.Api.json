@@ -1092,6 +1092,40 @@
         }
       }
     },
+    "/api/v1/mobility-exercises": {
+      "get": {
+        "tags": [
+          "MobilityCatalog"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobilityExerciseCatalogResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobilityExerciseCatalogResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobilityExerciseCatalogResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/exercises/muscle-suggestions": {
       "post": {
         "tags": [
@@ -4341,6 +4375,79 @@
           }
         }
       },
+      "MobilityExerciseCatalogResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MobilityExerciseItemResponse"
+            }
+          }
+        }
+      },
+      "MobilityExerciseItemResponse": {
+        "required": [
+          "id",
+          "name",
+          "englishName",
+          "instructions",
+          "kind",
+          "regions",
+          "equipment",
+          "perSide",
+          "defaultDurationSeconds",
+          "catalogVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "equipment": {
+            "type": "string"
+          },
+          "perSide": {
+            "type": "boolean"
+          },
+          "defaultDurationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "catalogVersion": {
+            "type": "string"
+          }
+        }
+      },
       "MuscleSuggestionRequest": {
         "required": [
           "name",
@@ -6412,6 +6519,9 @@
     },
     {
       "name": "InvitationAcceptance"
+    },
+    {
+      "name": "MobilityCatalog"
     },
     {
       "name": "MuscleSuggestions"

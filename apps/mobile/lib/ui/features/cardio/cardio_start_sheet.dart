@@ -65,6 +65,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
 
   /// Gewählte Vorlage; null = freie Einheit mit festem Zielbereich.
   CardioTemplate? _template;
+
+  /// Gewähltes Gerät, vorbelegt mit der zuletzt genutzten Sportart.
+  CardioActivityType _activityType = CardioActivityType.indoorCycling;
   bool _starting = false;
   HeartRateSensor? _selected;
   String? _error;
@@ -79,6 +82,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     _zone = _initialZone;
     _warmupSeconds = values.warmupSeconds;
     _template = values.lastTemplate;
+    _activityType = values.lastActivityType;
     _session.watch();
     widget.feature.repository.preferences.read().then((loaded) {
       if (!mounted || _touched) return;
@@ -86,6 +90,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         _warmupSeconds = loaded.warmupSeconds;
         _zone = loaded.lastZone;
         _template = loaded.lastTemplate;
+        _activityType = loaded.lastActivityType;
       });
       _zoneKey.currentState?.setZone(loaded.lastZone);
     });
@@ -105,6 +110,19 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
       _template != null && _template!.needsZones && _values.zones.isEmpty;
 
   bool get _canStart => _template != null ? !_missingZones : _zone != null;
+
+  Future<void> _pickActivityType() async {
+    final picked = await pickCardioActivityType(
+      context,
+      title: 'Gerät',
+      selected: _activityType,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _touched = true;
+      _activityType = picked;
+    });
+  }
 
   Future<void> _pickTemplate() async {
     final templates = _values.allTemplates;
@@ -156,6 +174,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     });
     try {
       await _session.start(
+        activityType: _activityType,
         template: template,
         zone: template == null ? zone : null,
         warmupSeconds: _warmupSeconds,
@@ -182,13 +201,11 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     }
   }
 
-  Future<void> _openSettings() async {
-    await openCardioSettings(
-      context,
-      preferences: widget.feature.repository.preferences,
-      feature: widget.feature,
-    );
-  }
+  Future<void> _openSettings() => openHeartData(
+    context,
+    preferences: widget.feature.repository.preferences,
+    feature: widget.feature,
+  );
 
   String _phasesFooter(CardioTemplate template) {
     final count = template.phases.length;
@@ -211,8 +228,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
             key: const ValueKey('cardio-start-missing-zones'),
             title: 'Zonen fehlen',
             subtitle:
-                'Diese Vorlage nutzt Pulszonen. Gib Maximalpuls oder Alter '
-                'in den Cardio-Einstellungen an, dann lässt sie sich starten.',
+                'Diese Vorlage nutzt Pulszonen. Trage unter „Persönliche '
+                'Daten“ Geburtsdatum oder maximale Herzfrequenz ein, dann '
+                'lässt sie sich starten.',
             leadingIcon: CupertinoIcons.exclamationmark_circle,
             leadingIconBackground: colors.accent,
             showChevron: true,
@@ -251,6 +269,13 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                     const SizedBox(height: GainerSpacing.l),
                     GainerGroupedSection(
                       children: [
+                        GainerListRow(
+                          key: const ValueKey('cardio-start-activity'),
+                          title: 'Gerät',
+                          subtitle: _activityType.label,
+                          showChevron: true,
+                          onTap: _pickActivityType,
+                        ),
                         GainerListRow(
                           key: const ValueKey('cardio-start-template'),
                           title: 'Vorlage',

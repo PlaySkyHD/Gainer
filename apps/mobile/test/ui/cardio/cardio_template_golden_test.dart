@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -26,7 +27,8 @@ void main() {
       );
       addTearDown(() => tester.runAsync(harness!.dispose));
       await tester.runAsync(() async {
-        await harness!.repository.preferences.write(
+        await seedCardioPreferences(
+          harness!.repository.preferences,
           const CardioPreferenceValues(maxHeartRate: 190),
         );
         await harness.controller.start(template: CardioTemplate.norwegian);
@@ -63,7 +65,8 @@ void main() {
       final harness = await tester.runAsync(CardioHarness.create);
       addTearDown(() => tester.runAsync(harness!.dispose));
       await tester.runAsync(
-        () => harness!.repository.preferences.write(
+        () => seedCardioPreferences(
+          harness!.repository.preferences,
           const CardioPreferenceValues(
             maxHeartRate: 190,
             lastTemplateId: CardioTemplate.norwegianId,

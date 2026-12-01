@@ -6,6 +6,7 @@ import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
+import '../../../ui/features/nutrition/energy_calculator_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
@@ -21,11 +22,14 @@ import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
+import '../../repositories/profile/personal_data.dart';
+import '../../repositories/profile/profile_repository.dart';
 import '../../repositories/sync/local_sync_store.dart';
 import '../../repositories/sync/sync_repository.dart';
 import '../../repositories/sync/sync_status.dart';
 import '../../repositories/timer/rest_timer_store.dart';
 import '../../repositories/training/api_exercise_catalog_provider.dart';
+import '../../repositories/training/mobility_catalog_provider.dart';
 import '../../repositories/training/muscle_suggestion_service.dart';
 import '../../repositories/training/training_log_repository.dart';
 import '../../services/api/api_client.dart';
@@ -460,10 +464,20 @@ class MobileAuthController extends ChangeNotifier
       handoverSecrets: handoverSecrets,
     );
     final body = BodyRepository(store: store);
+    final personalData = PersonalData(
+      store: store,
+      profiles: ProfileRepository(
+        store: store,
+        ids: newUuidV4,
+        clock: DateTime.now,
+      ),
+    );
     final training = TrainingLogRepository(
       store: store,
       catalog: ApiExerciseCatalogProvider(api, store: store),
+      mobilityCatalog: ApiMobilityCatalogProvider(api, store: store),
       muscleSuggestions: ApiMuscleSuggestionService(api),
+      personalData: personalData,
     );
     final restTimerStore = RestTimerStore(store: store);
     final activeWorkout = ActiveWorkoutController(
@@ -477,7 +491,7 @@ class MobileAuthController extends ChangeNotifier
         preferences: training.preferences,
       ),
     );
-    final cardio = CardioRepository(store: store);
+    final cardio = CardioRepository(store: store, personalData: personalData);
     final cardioSession = CardioSessionController(
       repository: cardio,
       platform: nativeFeatures,
@@ -496,6 +510,11 @@ class MobileAuthController extends ChangeNotifier
       scheduleProjection: training.readScheduleProjection,
       localFoods: BlsFoodCatalog(),
     );
+    final energyCalculator = EnergyCalculatorFeature(
+      nutrition: nutrition,
+      body: body,
+      personalData: personalData,
+    );
     final bodyViewModel = BodyViewModel(
       body,
       trainingPreferences: training.preferences,
@@ -503,11 +522,13 @@ class MobileAuthController extends ChangeNotifier
         platform: health,
         accountId: session.userId,
       ),
+      energyCalculator: energyCalculator,
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
       dictation: dictation,
       localDate: DateTime.now().toIso8601String().substring(0, 10),
+      energyCalculator: energyCalculator,
     );
     late final AccountScope nextScope;
     final syncScheduler = SyncForegroundScheduler(
@@ -548,6 +569,7 @@ class MobileAuthController extends ChangeNotifier
       isSessionActive: () =>
           identical(account, nextScope) && _sessionGeneration == generation,
       online: online,
+      personalData: personalData,
       bodyViewModel: bodyViewModel,
       training: training,
       activeWorkout: activeWorkout,
@@ -577,6 +599,7 @@ class MobileAuthController extends ChangeNotifier
     );
     account = nextScope;
     nextScope.nativeLifecycle.activate();
+    unawaited(nextScope.personalData.ready);
     unawaited(nextScope.syncScheduler.start());
     unawaited(nextScope.cardioSession.load());
     unawaited(
@@ -714,6 +737,7 @@ class AccountScope {
     required this.syncScheduler,
     required this.isSessionActive,
     required this.online,
+    required this.personalData,
     required this.bodyViewModel,
     required this.training,
     required this.activeWorkout,
@@ -744,6 +768,9 @@ class AccountScope {
   final SyncForegroundScheduler syncScheduler;
   final bool Function() isSessionActive;
   final bool online;
+
+  /// „Persönliche Daten“: Profil, Übernahme der alten Werte, Hinweis.
+  final PersonalData personalData;
   final BodyViewModel bodyViewModel;
   final TrainingLogRepository training;
   final ActiveWorkoutController activeWorkout;
@@ -771,7 +798,10 @@ class AccountScope {
   /// Zählt wartende Änderungen und Konflikte neu, etwa nachdem der Nutzer
   /// Konflikte unter „Sync & Gerät“ aufgelöst hat.
   Future<void> refreshSyncStatus() async {
-    if (isSessionActive()) await _syncStatusTracker.refreshPending();
+    if (!isSessionActive()) return;
+    await _syncStatusTracker.refreshPending();
+    // „Sync & Gerät“ zieht und löst Konflikte am Profil vorbei auf.
+    await personalData.refresh();
   }
 
   /// Hält fest, dass dieses Gerät nach einer Übergabe das Schreibgerät ist.
@@ -829,6 +859,9 @@ class AccountScope {
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
+    // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
+    // alten Werte geht danach weiter.
+    await personalData.onSyncFinished(pulled: report.pullCompleted);
     if ({
       SyncRunState.idle,
       SyncRunState.synced,
@@ -848,6 +881,7 @@ class AccountScope {
 
   Future<void> dispose({bool closeApi = true}) async {
     await _localCommitSubscription.cancel();
+    await personalData.dispose();
     _syncStatusTracker.dispose();
     await trainingLiveActivity.dispose();
     await cardioSession.close();

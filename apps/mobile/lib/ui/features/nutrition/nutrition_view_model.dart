@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -7,12 +9,15 @@ import '../../../data/repositories/sync/local_sync_store.dart'
     show LocalResourceChangedException;
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
+import 'energy_calculator_view_model.dart';
 
 class NutritionViewModel extends ChangeNotifier {
   NutritionViewModel({
     required this.repository,
     required this.localDate,
     this.dictation,
+    this.energyCalculator,
   }) : _today = localDateOf(repository.clock()) {
     if (!isValidLocalDate(localDate)) {
       throw ArgumentError.value(localDate, 'localDate');
@@ -21,6 +26,10 @@ class NutritionViewModel extends ChangeNotifier {
   }
 
   final NutritionRepository repository;
+
+  /// Bedarfsrechner für „Aus Körperziel neu berechnen“ und die Herleitung;
+  /// ohne ihn entfallen beide.
+  final EnergyCalculatorFeature? energyCalculator;
 
   /// Gerätelokale Einstellungen (Wasser erfassen, Tagesziel).
   NutritionPreferenceValues get preferences =>
@@ -93,7 +102,15 @@ class NutritionViewModel extends ChangeNotifier {
   /// neuen Tag.
   String _today;
 
-  Future<void> load() => _loadDay(_pendingDate ?? _failedDate ?? localDate);
+  /// Vorschlag, das heutige Kalorienziel neu zu berechnen; null ohne.
+  RecalculationHint? recalculationHint;
+  int _hintGeneration = 0;
+
+  /// Lädt den Tag und prüft dabei den Hinweis zur Neuberechnung.
+  Future<void> load() {
+    unawaited(refreshRecalculationHint());
+    return _loadDay(_pendingDate ?? _failedDate ?? localDate);
+  }
 
   /// Hat ein neuer Tag begonnen (über Nacht geöffnet oder Rückkehr in die
   /// App) und zeigt die Ansicht noch den alten Tag als „heute“, wechselt sie
@@ -312,10 +329,49 @@ class NutritionViewModel extends ChangeNotifier {
       );
       await _refresh();
       _status('Ziele gesichert.', NutritionStatusKind.success);
+      // Ein manuelles Ziel bekommt keinen Hinweis mehr.
+      unawaited(refreshRecalculationHint());
     },
     saving: true,
     operation: NutritionErrorOperation.planning,
   );
+
+  /// Prüft, ob das heutige Kalorienziel neu berechnet werden sollte. Läuft
+  /// beim Öffnen des Tabs, nicht bei jedem Tageswechsel, weil die Vorschläge
+  /// alle Trainings lesen.
+  Future<void> refreshRecalculationHint() async {
+    final calculator = energyCalculator;
+    if (calculator == null) return;
+    final generation = ++_hintGeneration;
+    final hint = await calculator.readRecalculationHint();
+    if (_disposed || generation != _hintGeneration) return;
+    recalculationHint = hint;
+    _notify();
+  }
+
+  /// „Ausblenden“: 14 Tage für dieses Konto und diese Zielphase. Liefert
+  /// false, wenn es nicht gespeichert werden konnte; dann bleibt der Hinweis.
+  Future<bool> dismissRecalculationHint() async {
+    final hint = recalculationHint;
+    final calculator = energyCalculator;
+    if (hint == null || calculator == null) return false;
+    ++_hintGeneration;
+    recalculationHint = null;
+    _notify();
+    try {
+      await calculator.snoozeRecalculation(hint);
+      return true;
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('Ausblenden: ${error.runtimeType}');
+      if (_disposed) return false;
+      recalculationHint ??= hint;
+      reportInputError(
+        'Der Hinweis ließ sich nicht ausblenden.',
+        operation: NutritionErrorOperation.diary,
+      );
+      return false;
+    }
+  }
 
   /// Legt die Tagesart des geöffneten Tages fest; null heißt automatisch.
   Future<bool> setDayKind(NutritionDayKind? kind) => _run(

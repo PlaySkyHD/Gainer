@@ -36,7 +36,7 @@ struct CardioAlertMessage: Equatable {
       return CardioAlertMessage(kind: "phase", title: title, body: phaseTarget, playsSound: true)
     case .templateFinished:
       return CardioAlertMessage(
-        kind: "phase", title: "Vorlage beendet", body: "Du kannst beenden oder weiterfahren.",
+        kind: "phase", title: "Vorlage beendet", body: "Du kannst beenden oder weitermachen.",
         playsSound: true)
     }
   }

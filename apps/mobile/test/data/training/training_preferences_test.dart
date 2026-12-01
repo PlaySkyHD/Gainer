@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_sound.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 
+import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../../ui/training/training_test_support.dart';
 
 void main() {
@@ -59,7 +62,8 @@ void main() {
   test(
     'update ändert nur das Gewünschte und erhält die übrigen Werte',
     () async {
-      await preferences.write(
+      await seedTrainingPreferences(
+        preferences,
         const TrainingPreferenceValues(
           showRir: true,
           weightUnit: WeightUnit.lbs,
@@ -77,6 +81,61 @@ void main() {
       expect(values.autoStartRestTimer, isTrue);
     },
   );
+
+  group('Gewichtseinheit aus „Persönliche Daten“ (#424)', () {
+    test('Schreiben ändert die alte Einheit nie, auch nicht auf kg', () async {
+      await seedTrainingPreferences(
+        preferences,
+        const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+      );
+
+      await preferences.update(
+        (v) => v.copyWith(showRir: true, weightUnit: WeightUnit.kg),
+      );
+
+      final raw =
+          await harness.store.readSyncMetadata(trainingPreferencesKey) as Map;
+      expect(raw['weightUnit'], 'lbs');
+      expect(raw['showRir'], isTrue);
+    });
+
+    test('ohne gespeicherte Einheit schreibt write auch keine', () async {
+      await preferences.update((v) => v.copyWith(showRir: true));
+
+      final raw =
+          await harness.store.readSyncMetadata(trainingPreferencesKey) as Map;
+      expect(raw.containsKey('weightUnit'), isFalse);
+    });
+
+    test('Training liest die Einheit aus dem Profil und folgt Änderungen '
+        'dort sofort', () async {
+      final personalData = personalDataFor(harness.store);
+      addTearDown(personalData.dispose);
+      final fromProfile = TrainingPreferences(
+        store: harness.store,
+        personalData: personalData,
+      );
+      // Eine alte Einheit lbs gilt nur, solange das Profil nichts sagt.
+      await seedTrainingPreferences(
+        fromProfile,
+        const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+      );
+      await saveProfileValues(
+        personalData,
+        const UserProfile(weightUnit: WeightUnit.kg),
+      );
+
+      expect((await fromProfile.read()).weightUnit, WeightUnit.kg);
+      expect(fromProfile.weightUnit.value, WeightUnit.kg);
+
+      await saveProfileValues(
+        personalData,
+        const UserProfile(weightUnit: WeightUnit.lbs),
+      );
+      expect(fromProfile.weightUnit.value, WeightUnit.lbs);
+      expect((await fromProfile.read()).weightUnit, WeightUnit.lbs);
+    });
+  });
 
   test('Gleichheit und Hash berücksichtigen die Timerwerte', () {
     const a = TrainingPreferenceValues(timerSoundId: 'gong');

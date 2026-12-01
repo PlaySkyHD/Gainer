@@ -535,3 +535,378 @@ Ziele, Fortschrittswerte und Sync-Changes MUST ausschließlich aus Daten des aut
 - **GIVEN** heute gilt eine berechnete Zielphase
 - **WHEN** der Nutzer den Ziel-Editor öffnet und sichert, ohne Trainingstag, Ruhetag, Salz oder Ballaststoffe zu ändern, verglichen mit zwei Nachkommastellen wie im Editor
 - **THEN** bleibt die Zielphase mit Herkunft, Begründung, Körperziel-ID und Herleitung unverändert, und die App schreibt nichts
+
+### Requirement: Aktivitätsvorschläge für den Bedarfsrechner
+
+Server und App MUST gleich aus den 28 lokalen Tagen bis einschließlich gestern vorschlagen: `dailyActivityLevel`, `avgSteps`, `stepDays`, `sessions` im Format des Rechners und `notes`. Workouts und Cardio-Einheiten gehören zum lokalen Tag ihres Beginns. Nur beendete Einheiten mit Ende nach Beginn zählen; die Dauer ist die Differenz der UTC-Zeitpunkte.
+
+#### Scenario: Fensterränder
+
+- **GIVEN** Trainings vor 29 und 28 Tagen, gestern und heute
+- **WHEN** die Vorschläge am heutigen Tag berechnet werden
+- **THEN** zählen nur das Training vor 28 Tagen und das von gestern
+
+### Requirement: Vorgeschlagene Alltagsstufe aus Schritten
+
+Nur Tage mit Schrittwert MUST zählen, auch mit 0; ein Tag zählt einmal. Unter 14 solchen Tagen fehlen Stufe und Mittelwert, `notes` enthält `notEnoughStepDays`. Sonst ergibt der kaufmännisch gerundete Mittelwert: unter 5.000 `sedentary`, bis 7.499 `light`, bis 9.999 `active`, ab 10.000 `veryActive`.
+
+#### Scenario: Genug Schritt-Tage
+
+- **GIVEN** 24 Tage mit durchschnittlich 8.214 Schritten
+- **WHEN** die Vorschläge berechnet werden
+- **THEN** ist die Stufe `active`
+
+#### Scenario: Zu wenige Schritt-Tage
+
+- **GIVEN** 13 Tage mit Schrittwert
+- **WHEN** die Vorschläge berechnet werden
+- **THEN** gibt es weder Stufe noch Mittelwert und `notes` enthält `notEnoughStepDays`
+
+### Requirement: Keine Doppelzählung von Geh- und Laufschritten
+
+Vor dem Mittelwert MUST je Tag die Dauer der beendeten Einheiten der Art `Walking` mal 110 und `Running` mal 160 Schritte je Minute von dessen Schritten abgezogen werden, höchstens bis 0. Dabei zählt die erfasste Dauer, ohne die 10- und 180-Minuten-Grenze der Einheiten. HealthKit DARF dafür NICHT abgefragt werden.
+
+#### Scenario: Spaziergang
+
+- **GIVEN** ein Tag mit 6.000 Schritten und 30 Minuten `Walking`
+- **WHEN** die Vorschläge berechnet werden
+- **THEN** geht der Tag mit 2.700 Schritten in den Mittelwert ein
+
+### Requirement: Vorgeschlagene Einheiten aus Training und Cardio
+
+Je Art (Workouts als `strength`, Cardio nach Sportart) MUST aus Einheiten ab 10 Minuten eine Einheit mit `intensity` `moderate` entstehen; längere als 180 Minuten zählen mit 180. `perWeek` ist Anzahl durch 4, höchstens 21; `minutes` die kaufmännisch gerundete mittlere Dauer. Eine dem Rechner unbekannte Art entfällt mit `unknownKind:<Art>`, eine gekappte Häufigkeit meldet `perWeekCapped:<Art>`.
+
+#### Scenario: Krafttraining
+
+- **GIVEN** 8 beendete Workouts zu je 74 Minuten
+- **WHEN** die Vorschläge berechnet werden
+- **THEN** gibt es `strength` mit `perWeek` 2, 74 Minuten und `moderate`
+
+#### Scenario: Zu kurz und zu lang
+
+- **GIVEN** je ein Workout mit 5 und mit 240 Minuten
+- **WHEN** die Vorschläge berechnet werden
+- **THEN** gibt es `strength` mit `perWeek` 0,25 und 180 Minuten
+
+### Requirement: Herleitung der Aktivitätsvorschläge
+
+Server und App MUST zu Stufe und Einheiten gleiche deutsche Herleitungstexte mit deutsch formatierten Zahlen liefern, bei gekappter Häufigkeit mit „Mehr als“. Ohne Stufe gibt es keinen Schritt-Text.
+
+#### Scenario: Texte
+
+- **GIVEN** 24 Tage mit Ø 8.214 Schritten und 8 Krafttrainings zu je 74 Minuten
+- **WHEN** die Herleitung angezeigt wird
+- **THEN** lautet sie „Ø 8.214 Schritte an 24 Tagen → Aktiv“ und „8 Krafttrainings in 4 Wochen, Ø 74 min“
+
+### Requirement: Datengrundlage der Aktivitätsvorschläge
+
+Quellen MUST die Schritte der Check-ins, beendete, nicht gelöschte Workouts und gespeicherte Cardio-Einheiten sein. Der Server liest nur Daten des angemeldeten Nutzers, mit dem Tag in der übergebenen Zeitzone. Die App liest ihren lokalen Speicher, ohne Netz, mit dem Tag in der Gerätezeitzone, und reicht die gespeicherte Sportart unverändert weiter.
+
+#### Scenario: Zwei Konten
+
+- **GIVEN** zwei Nutzer mit eigenen Check-ins und Trainings
+- **WHEN** der Server die Vorschläge für einen liest
+- **THEN** fließen nur dessen Daten ein
+
+#### Scenario: Offline
+
+- **GIVEN** lokale Check-ins, Workouts und Cardio-Einheiten ohne Netz
+- **WHEN** die App die Vorschläge liest
+- **THEN** berechnet sie diese aus dem lokalen Stand
+
+### Requirement: Gespeicherte Herleitung berechneter Ziele
+
+Backend und App MUST die Herleitung eines berechneten Ziels als reine Funktion identisch bauen (Fixture `energy-derivation-record.json`). Sie MUST die unveränderten Rechner-Ergebnisse als `formulaResults` und die übernommenen kcal und Gramm in `results` mit denselben Feldern enthalten, dazu `restDayProteinG` und `restDayFatG`. `results.formulaTdeeKcal` bleibt die Formelbasis. Sie MUST kompakt höchstens 8192 Byte groß sein.
+
+#### Scenario: Ohne Anpassung
+
+- **GIVEN** das Ergebnis des Genau-Modus mit Krafttraining beim Aufbau
+- **WHEN** die Herleitung ohne Anpassung gebaut wird
+- **THEN** nennen `formulaResults` und `results` je 2.730 und 3.138 kcal, `adjustedByUser` ist falsch und `userAdjustment` fehlt
+
+#### Scenario: Größter Fall
+
+- **GIVEN** 16 Einheiten, Körperfett und eine Anpassung beider Tage
+- **WHEN** die Herleitung gebaut wird
+- **THEN** bleibt sie unter der Hälfte des Limits einer Zielphase
+
+### Requirement: Angepasste Ziele in der Herleitung
+
+Geänderte Werte MUST auf zwei Nachkommastellen erhalten bleiben. Unverändertes Protein bleibt. Unverändertes Fett MUST an beiden Tagen nach „Makroziele des Bedarfsrechners“ dem übernommenen Ruhetag-Ziel folgen (Schnell-Modus: dem Ziel), unveränderte Kohlenhydrate je Tag dem kcal-Rest. Jeder Wert MUST über 0 und im Tageslimit liegen. Abweichungen vom Vorschlag MUST `adjustedByUser`, `userAdjustment` (`original`, `final`) und „angepasst“ in der Begründung (höchstens 500 Zeichen) ergeben.
+
+#### Scenario: Nur kcal geändert
+
+- **GIVEN** 80,47 kg, 3.138 und 2.730 kcal mit 161 g Protein und 76 g Fett
+- **WHEN** der Nutzer 3.300 und 2.800 kcal übernimmt
+- **THEN** bleibt das Protein, an beiden Tagen gelten `round(max(0,8·kg, 0,25·2.800/9))` = 78 g Fett, die Kohlenhydrate `floor((kcal − 4·Protein − 9·Fett) / 4)` sind 488 und 363 g
+- **AND** die Begründung endet mit „angepasst: Trainingstag 3.300, Ruhetag 2.800 kcal“, weil Gramm, die nur den kcal folgen, nicht als geänderte Makros zählen
+
+#### Scenario: Nur Trainingstag geändert
+
+- **GIVEN** dieselben berechneten Ziele
+- **WHEN** der Nutzer nur am Trainingstag 3.300 kcal übernimmt
+- **THEN** bleibt mit dem Ruhetag-Ziel das Fett bei 76 g, und die Kohlenhydrate sind 493 und 350 g
+
+#### Scenario: Ruhetag-Ziel außerhalb der Grenzen
+
+- **WHEN** der Nutzer am Ruhetag 100.000 kcal einträgt
+- **THEN** folgt daraus kein Fett, und `invalidInput` nennt nur `restDay.kcal`
+
+#### Scenario: Makros ausdrücklich geändert
+
+- **WHEN** der Nutzer am Ruhetag 90 g Fett und 300 g Kohlenhydrate einträgt
+- **THEN** bleiben genau diese Werte erhalten
+
+#### Scenario: Ungültige Werte
+
+- **WHEN** ein Makro 0 g ist, ein Wert über dem Tageslimit liegt oder Protein und Fett keine Kohlenhydrate übrig lassen
+- **THEN** gibt es keine Herleitung, sondern `invalidInput` mit den Feldern oder `macrosExceedEnergy`
+
+#### Scenario: Voller Wert trotz Begrenzung
+
+- **GIVEN** eine Begrenzung auf 2.988 und 2.580 kcal
+- **WHEN** der Nutzer 3.138 und 2.730 kcal übernimmt
+- **THEN** bleibt `recalculationLimit`, `userAdjustment.original` sind die begrenzten Ziele und die Begründung nennt Begrenzung und Anpassung ohne „Makros“
+
+### Requirement: Zieltempo, Herkunft und Körperziel in der Herleitung
+
+Sie MUST `rateTargetKgPerWeek` aus der berechneten Anpassung enthalten (`·7/5500` beim Zunehmen, `·7/7700` beim Abnehmen, 0 beim Halten), `inputOrigins` und den Snapshot des Körperziels (`id`, `kind`, Start- und Zielgewicht, Start- und Zieldatum). Das Gewicht stammt aus `checkIn` oder `manual`, Körperfett, Alltagsstufe, PAL und jede Einheit aus `suggested` oder `manual`; ungenutzte Werte haben keine Herkunft.
+
+#### Scenario: Zieltempo beim Aufbau
+
+- **GIVEN** eine berechnete Anpassung von +259 kcal
+- **WHEN** die Herleitung auch mit geänderten kcal gebaut wird
+- **THEN** ist `rateTargetKgPerWeek` 259·7/5500, etwa 0,33 kg je Woche
+
+#### Scenario: Richtung passt nicht
+
+- **GIVEN** ein Körperziel „Cut“ und ein Rechner-Ergebnis für Halten
+- **WHEN** die Herleitung gebaut wird
+- **THEN** gibt es `invalidInput` für `bodyGoal`
+
+### Requirement: Einstiege des Bedarfsrechners
+
+Die App MUST genau einen Bedarfsrechner haben, der am aktiven Körperziel rechnet. Unter Essen SHALL der Ziel-Editor nur die Zeile „Aus Körperziel neu berechnen“ zeigen, die denselben Rechner öffnet. Ohne aktives Körperziel MUST die Zeile deaktiviert sein und „Lege zuerst ein Körperziel an.“ erklären.
+
+#### Scenario: Ohne Körperziel
+
+- **GIVEN** kein aktives Körperziel
+- **WHEN** der Nutzer den Ziel-Editor öffnet
+- **THEN** ist „Aus Körperziel neu berechnen“ deaktiviert und erklärt „Lege zuerst ein Körperziel an.“
+
+#### Scenario: Mit Körperziel
+
+- **GIVEN** ein aktives Körperziel
+- **WHEN** der Nutzer im Ziel-Editor „Aus Körperziel neu berechnen“ antippt
+- **THEN** schließt der Editor und der Bedarfsrechner öffnet sich
+
+### Requirement: Ablauf des Bedarfsrechners
+
+Der Rechner MUST eine scrollbare Seite sein: Profil, Aktivität, Ziel, Ergebnis und Übernahme. Aktivität SHALL „Genau“ (Standard: Alltagsstufe und änderbare Einheiten, Herleitung als Fußnote) oder „Schnell“ (Aktivitätsstufe) sein. Die Richtung MUST aus dem Körperziel kommen; die Rate ist „Langsam“, „Moderat“ (Standard) oder „Schnell“, beim Halten keine. Das Ergebnis MUST live Verbrauch, Anpassung, Tagesziele, Makros, Warnungen, Vergleichsformeln und Quellen zeigen.
+
+#### Scenario: Ergebnis im Genau-Modus
+
+- **GIVEN** Mann, 22 Jahre, 180,9 cm, Check-in 80,47 kg, Körperziel Aufbau, überwiegend sitzend, 2 × 75 min Krafttraining moderat
+- **WHEN** der Rechner mit Rate „Moderat“ rechnet
+- **THEN** zeigt er Gesamtumsatz 2.587 kcal, Anpassung „+10 % · +259 kcal“, Ziel Ruhetag 2.730 kcal und Ziel Trainingstag 3.138 kcal
+
+#### Scenario: Schnell-Modus
+
+- **WHEN** der Nutzer „Schnell“ und eine Aktivitätsstufe wählt
+- **THEN** zeigt das Ergebnis nur „Ziel“ ohne Ruhetag
+
+### Requirement: Fehlende Angaben im Bedarfsrechner
+
+Fehlen Profilangaben, MUST der Rechner statt eines Ergebnisses „Profil vervollständigen“ zeigen, das „Persönliche Daten“ öffnet. Fehlt ein Gewicht im Check-in, SHALL der Nutzer es im Rechner eintragen. Unter 18 Jahren MUST ein Hinweis statt eines Ergebnisses stehen. Ohne Schritte bleibt die Alltagsstufe ungewählt, ohne Trainings die Liste leer. Gewicht und Körperfett im Rechner MUST nur für die Rechnung gelten.
+
+#### Scenario: Profil fehlt
+
+- **GIVEN** Geburtsdatum, Größe oder Geschlecht fehlen
+- **WHEN** der Rechner öffnet
+- **THEN** gibt es kein Ergebnis und keine Übernahme, nur „Profil vervollständigen“
+- **AND** nach dem Eintragen in „Persönliche Daten“ erscheint das Ergebnis
+
+#### Scenario: Unter 18 Jahren
+
+- **GIVEN** der Nutzer ist 16 Jahre alt
+- **WHEN** alle anderen Angaben vorliegen
+- **THEN** steht ein Hinweis auf das Mindestalter 18 statt eines Ergebnisses
+
+### Requirement: Berechnetes Ziel übernehmen
+
+„Als Zielphase übernehmen“ MUST eine berechnete Zielphase ab heute speichern: Eingabe in Gramm, Salz und Ballaststoffe als Standard, Körperziel-ID und Herleitung in einem Schreibvorgang mit denselben Werten. Im Genau-Modus ist das Hauptziel der Trainingstag und `restDay` der Ruhetag, im Schnell-Modus gibt es kein `restDay`. Angepasste Werte MUST gespeichert und als `adjustedByUser` vermerkt werden. Danach schließt das Sheet mit einer Bestätigung.
+
+#### Scenario: Übernahme im Genau-Modus
+
+- **GIVEN** das Ergebnis 3.138 und 2.730 kcal
+- **WHEN** der Nutzer übernimmt
+- **THEN** gilt ab heute eine Zielphase mit Herkunft `Calculated`, 3.138 kcal und `restDay` 2.730 kcal
+- **AND** die Bestätigung lautet „Kalorienziel ab heute: 3.138 / 2.730 kcal“
+
+#### Scenario: Angepasste kcal
+
+- **WHEN** der Nutzer vor der Übernahme 3.300 und 2.800 kcal einträgt
+- **THEN** folgen Fett und Kohlenhydrate den neuen kcal, die Zielphase speichert 3.300 und 2.800 kcal, und die Herleitung hat `adjustedByUser`
+
+#### Scenario: Ausdrücklich geänderte Makros
+
+- **WHEN** der Nutzer am Ruhetag 90 g Fett und 300 g Kohlenhydrate einträgt
+- **THEN** bleiben genau diese Werte erhalten; weichen kcal und Makro-Energie um mehr als 10 % ab, steht das unter den Werten
+
+### Requirement: Herleitung berechneter Ziele anzeigen
+
+Eine berechnete Zielphase MUST unter Essen „Berechnet · Körperziel …“ mit der Art des Körperziels und ihre Begründung zeigen. Antippen SHALL das Sheet „Herleitung“ öffnen, das die gespeicherte Herleitung nur lesend zeigt: zuerst die übernommenen Ziele, darunter Begrenzung (berechnet → begrenzt), Anpassung, reine Rechnung und Eingaben. Es MUST NOT mit aktuellen Profilwerten neu rechnen.
+
+#### Scenario: Dieselben Zahlen wie beim Berechnen
+
+- **GIVEN** eine übernommene Zielphase aus 3.138 und 2.730 kcal beim Aufbau
+- **WHEN** der Nutzer „Berechnet · Körperziel Aufbau“ antippt
+- **THEN** zeigt die Herleitung 3.138 und 2.730 kcal und Gesamtumsatz 2.587 kcal, auch nach einer Änderung des Profils
+
+#### Scenario: Begrenzte Zielphase
+
+- **GIVEN** eine auf 2.988 statt 3.138 kcal begrenzte Zielphase
+- **WHEN** der Nutzer die Herleitung öffnet
+- **THEN** zeigt sie die Begrenzung mit dem bisherigen Ziel und „Schrittweise begrenzt.“ unter den übernommenen Zielen
+
+### Requirement: Gespeicherte Eingaben des Bedarfsrechners
+
+Beim Öffnen MUST der Rechner Modus, Alltags- oder Aktivitätsstufe, Rate und Einheiten samt Herkunft aus der Herleitung der aktuellen berechneten Zielphase übernehmen, ohne zusätzlichen Speicher. Ohne berechnete Zielphase gelten die Aktivitätsvorschläge. Öffnet ihn der Hinweis zur Neuberechnung, gelten „Eigene Angaben bei der Neuberechnung“ und „Begrenzung der Neuberechnung“.
+
+#### Scenario: Erneut öffnen
+
+- **GIVEN** eine übernommene Zielphase mit „Überwiegend sitzend“ und 2 × 75 min Krafttraining
+- **WHEN** der Nutzer den Rechner wieder öffnet
+- **THEN** sind diese Eingaben gewählt und das Ergebnis ist wieder 3.138 und 2.730 kcal
+
+### Requirement: Neuberechnung vorschlagen
+
+Für die heute gültige Zielphase mit Herkunft `Calculated`, lesbarer Herleitung und aktivem Körperziel MUST die App beim Öffnen von Essen und Körper prüfen, ob eine Neuberechnung nahe liegt. Manuelle Ziele bekommen nie einen Hinweis. Genannt wird der erste zutreffende Grund: Körperziel, Gewicht, Gesamtumsatz, Alltagsstufe, nächster Schritt einer Begrenzung, Alter ab 28 Tagen. In den ersten 14 Tagen MUST nur ein geändertes Körperziel zählen.
+
+#### Scenario: Manuelles Ziel
+
+- **GIVEN** ein manuelles Ziel, 40 Tage alt, und ein anderes Körperziel
+- **WHEN** der Nutzer Essen öffnet
+- **THEN** gibt es keinen Hinweis
+
+#### Scenario: Ruhezeit
+
+- **GIVEN** eine berechnete Zielphase mit 80,47 kg und ein Check-in mit 76 kg
+- **WHEN** die Zielphase 13 Tage alt ist
+- **THEN** gibt es keinen Hinweis
+- **AND** am 14. Tag lautet der Grund „Gewicht −4,5 kg seit der Berechnung.“
+
+#### Scenario: Routine-Prüfung
+
+- **GIVEN** unveränderte Daten
+- **WHEN** die Zielphase 28 Tage alt ist
+- **THEN** lautet der Grund „Letzte Berechnung vor 4 Wochen.“, mit 27 Tagen gibt es keinen Hinweis
+
+### Requirement: Auslöser der Neuberechnung
+
+Körperziel: andere ID oder anderer Snapshot (Art, Start-, Zielgewicht, Daten), Anzeigedaten zählen nicht. Gewicht: Ø der Check-ins von heute und den 6 Tagen davor (je Tag ein Wert) gegenüber der Berechnung, ab 2 kg oder 2,5 %; ohne Werte entfällt er. Gesamtumsatz: Neuberechnung mit aktuellem Profil und neuestem Check-in, ab 75 kcal oder 3 %. Alltagsstufe: eine vorgeschlagene weicht vom aktuellen Vorschlag ab. Vergleiche MUST in ganzen Hundertsteln gelten.
+
+#### Scenario: Gewicht an der Grenze
+
+- **GIVEN** 80,47 kg in der Herleitung
+- **WHEN** das Ø-Gewicht 78,48 kg ist
+- **THEN** gibt es keinen Hinweis, bei 78,47 kg (−2,00 kg) den Grund Gewicht
+
+#### Scenario: Gesamtumsatz an der Grenze
+
+- **GIVEN** 2.587 kcal Gesamtumsatz mit 2 × 75 min Krafttraining als Vorschlag
+- **WHEN** der aktuelle Vorschlag 3 × pro Woche nennt (2.646 kcal, +59)
+- **THEN** gibt es keinen Hinweis, bei 4 × (2.704 kcal, +117) den Grund Gesamtumsatz
+
+#### Scenario: Körperziel unter gleicher ID geändert
+
+- **GIVEN** dieselbe Körperziel-ID mit 87 statt 85 kg Zielgewicht
+- **WHEN** die Zielphase einen Tag alt ist
+- **THEN** lautet der Grund „Dein Körperziel hat sich geändert.“
+
+### Requirement: Eigene Angaben bei der Neuberechnung
+
+Die Neuberechnung MUST eigene Angaben (`manual`) beibehalten. Nur übernommene Vorschläge (`suggested`) SHALL den aktuellen Aktivitätsvorschlägen folgen: die Alltagsstufe dem vorgeschlagenen Wert, eine Einheit dem Vorschlag ihrer Art; andere Arten kommen nicht hinzu. Körperfett gilt wie im Rechner nur für eine Rechnung. Nach einer Übernahme aus dem Hinweis mit unveränderten Daten MUST bis zur Routine-Prüfung kein neuer Hinweis entstehen, außer dem nächsten Schritt einer Begrenzung.
+
+#### Scenario: Eigene Alltagsstufe
+
+- **GIVEN** eine gespeicherte eigene Alltagsstufe „Überwiegend sitzend“
+- **WHEN** der aktuelle Vorschlag „Leicht aktiv“ ist
+- **THEN** gibt es keinen Hinweis, und die Neuberechnung bleibt bei „Überwiegend sitzend“
+
+#### Scenario: Eigene Einheit
+
+- **GIVEN** eine eigene Einheit Krafttraining 2 × pro Woche
+- **WHEN** der Vorschlag Krafttraining 4 × pro Woche nennt
+- **THEN** bleibt die eigene Einheit, und der Gesamtumsatz ändert sich nicht
+
+#### Scenario: Gelöschter Vorschlag
+
+- **GIVEN** eine ohne die vorgeschlagene Krafteinheit übernommene Zielphase
+- **WHEN** der Vorschlag weiter Krafttraining nennt
+- **THEN** kommt die Einheit nicht zurück, und es gibt keinen Hinweis
+
+### Requirement: Hinweis zur Neuberechnung anzeigen
+
+Unter der Ziel-Karte unter Essen SHALL am heutigen Tag „Kalorienziel neu berechnen?“ mit dem Grund stehen, z. B. „Gewicht −2,3 kg seit der Berechnung.“; am Körperziel zeigt „Kalorienziel berechnen“ dieselbe Frage. Antippen MUST den Rechner als Neuberechnung öffnen. „Ausblenden“ MUST mit Bestätigung 14 Tage aufschieben, lokal je Konto und Zielphase ohne Sync; ein neues oder geändertes Körperziel hebt das auf.
+
+#### Scenario: Ausblenden
+
+- **GIVEN** ein Hinweis unter der Ziel-Karte
+- **WHEN** der Nutzer „Ausblenden“ antippt
+- **THEN** verschwindet er mit „Hinweis für 14 Tage ausgeblendet.“ und erscheint 14 Tage lang nicht, auch nach erneutem Öffnen
+
+#### Scenario: Kontowechsel
+
+- **GIVEN** ein auf diesem Gerät ausgeblendeter Hinweis
+- **WHEN** ein anderes Konto dieselbe Prüfung hat
+- **THEN** sieht es seinen Hinweis
+
+#### Scenario: Neues Körperziel trotz Aufschub
+
+- **GIVEN** ein ausgeblendeter Hinweis
+- **WHEN** der Nutzer ein neues Körperziel anlegt
+- **THEN** erscheint der Hinweis mit dem Grund Körperziel sofort
+
+### Requirement: Begrenzung der Neuberechnung
+
+Weicht im Rechner einer Neuberechnung das berechnete Hauptziel um mehr als 200 kcal vom bisherigen ab, MUST die Übernahme das bisherige Hauptziel ± 200 kcal vorschlagen und denselben Korrekturbetrag am Ruhetag anwenden; die Makros folgen den kcal. Sie erklärt „Große Sprünge schrittweise, nächste Prüfung in 2 Wochen.“ „Vollen Wert übernehmen“ SHALL die berechneten kcal eintragen. Die Begrenzung gilt für jede Rechnung in derselben Richtung des Körperziels.
+
+#### Scenario: Deckel greift
+
+- **GIVEN** ein bisheriges Hauptziel von 2.788 kcal
+- **WHEN** die Neuberechnung 3.138 und 2.730 kcal ergibt (+350)
+- **THEN** schlägt der Rechner 2.988 und 2.580 kcal vor, mit 72 g Fett an beiden Tagen
+
+#### Scenario: Deckel greift nicht
+
+- **GIVEN** ein bisheriges Hauptziel von 2.988 kcal
+- **WHEN** die Neuberechnung 3.138 kcal ergibt (+150)
+- **THEN** schlägt der Rechner 3.138 kcal vor
+
+#### Scenario: Voller Wert
+
+- **WHEN** der Nutzer bei einer Begrenzung „Vollen Wert übernehmen“ antippt
+- **THEN** stehen 3.138 und 2.730 kcal in der Übernahme, und die Herleitung vermerkt Begrenzung und Anpassung
+
+#### Scenario: Richtungswechsel
+
+- **GIVEN** ein bisheriges Ziel aus „Aufbau“ mit 3.138 kcal
+- **WHEN** das Körperziel jetzt „Abnehmen“ ist
+- **THEN** begrenzt der Rechner nicht, und die Übernahme zeigt das volle Diät-Ziel
+
+### Requirement: Begrenzung in der Herleitung
+
+Backend und App MUST eine gegriffene Begrenzung als `recalculationLimit` mit `maxChangeKcal`, `previousKcal`, `correctionKcal`, `original` (berechnet) und `final` (begrenzt) speichern; sonst fehlt der Block. Die begrenzten Ziele sind dann der Vorschlag, die Begrenzung allein MUST NOT `adjustedByUser` setzen. Die Begründung nennt „begrenzt auf ±200 kcal, berechnet: …“. Ein bisheriges Ziel außerhalb der Grenzen ergibt `invalidInput` für `recalculationLimit.previousKcal`.
+
+#### Scenario: Begrenzt ohne Anpassung
+
+- **GIVEN** 3.138 und 2.730 kcal berechnet, bisher 2.788 kcal
+- **WHEN** die Herleitung mit Begrenzung gebaut wird
+- **THEN** nennt `results` 2.988 und 2.580 kcal, `formulaResults` bleibt, `correctionKcal` ist −150 und `adjustedByUser` ist falsch
+
+#### Scenario: Genau 200 kcal
+
+- **GIVEN** bisher 2.938 kcal
+- **WHEN** die Herleitung 3.138 kcal ergibt
+- **THEN** fehlt `recalculationLimit`; bei bisher 2.937,99 kcal greift sie mit 3.137,99 kcal

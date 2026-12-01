@@ -1,13 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/hrv_measurement_controller.dart';
 
+import '../../support/personal_data_support.dart';
 import '../feedback_test_support.dart';
 import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
@@ -19,7 +22,9 @@ void main() {
   final t0 = DateTime(2026, 10, 19, 6, 30);
 
   setUp(() async {
-    harness = await CardioHarness.create(now: t0.toUtc());
+    // Der Ruhepuls landet in „Persönliche Daten“ (#424).
+    harness = await CardioHarness.create(now: t0.toUtc(), personalData: true);
+    await harness.personalData!.ready;
     var id = 500;
     body = BodyRepository(
       store: harness.store,
@@ -235,8 +240,19 @@ void main() {
       expect(controller.medianRestingHeartRate, 58);
       expect(controller.canAdopt, isTrue);
       expect(await controller.adoptRestingHeartRate(), isTrue);
+      await untilPersonalData(
+        harness.personalData!,
+        (state) => state.restingHeartRate == 58,
+      );
+      expect(
+        harness.personalData!.state.value.values.initializedFields,
+        contains(UserProfileField.restingHeartRateBpm),
+      );
       final prefs = await harness.repository.preferences.read();
       expect(prefs.restingHeartRate, 58);
+      // Die alten Cardio-Einstellungen bekommen keinen Ruhepuls mehr.
+      final raw = await harness.store.readSyncMetadata(cardioPreferencesKey);
+      expect(raw is Map && raw['restingHeartRate'] != null, isFalse);
       // Die Zonen rechnen nach Karvonen mit Ruhepuls 58.
       expect(prefs.copyWith(maxHeartRate: () => 180).zones.first.lowBpm, 119);
     });
@@ -502,6 +518,12 @@ void main() {
       expect(
         find.text('Ruhepuls 58 bpm für die Zonen übernommen.'),
         findsOneWidget,
+      );
+      await tester.runAsync(
+        () => untilPersonalData(
+          harness.personalData!,
+          (state) => state.restingHeartRate == 58,
+        ),
       );
       final prefs = await tester.runAsync(harness.repository.preferences.read);
       expect(prefs!.restingHeartRate, 58);

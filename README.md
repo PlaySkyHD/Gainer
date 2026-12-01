@@ -14,6 +14,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Workout-Erfassung mit Vorwerten, Aufwärmsätzen, Notizen und Zusammenfassung; Workouts lassen sich wiederholen oder als Plan speichern
 - Pausen-Timer mit Tönen, Benachrichtigungen und Live Activity auf dem Sperrbildschirm
 - Deutscher Übungskatalog (1.176 Kraft- und Körpergewichtsübungen, teils aus dem MIT-lizenzierten [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset)) mit Körperregionen, eigenen Übungen und Zusammenführen von Duplikaten
+- Eigener, nur lesbarer Katalog für Dehnen, Mobilität und Faszienrolle (78 Einträge, Suche auch unter dem englischen Namen, Filter nach Art und Region)
 - Muskelkarte mit Haupt- und Hilfsmuskeln; KI-Vorschlag der Muskeln für eigene Übungen
 - Statistiken je Übung, zum Beispiel geschätztes 1RM und Verlauf
 
@@ -38,6 +39,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Mengen in Gramm oder Stück (z. B. 4 Eier); das Stückgewicht merkt sich die App
 - Kalorien, Eiweiß, Kohlenhydrate, Fett und **Salz**; eigenes Salz („eine Prise“) als eigener Eintrag
 - Gespeicherte Gerichte, Zielphasen mit Makros in Gramm oder Prozent und eine Salzgrenze (Standard 6 g)
+- Kalorienbedarf am Körperziel berechnen (Mifflin-St Jeor, Alltag und Training aus Schritten und Trainings): Ziele für Trainings- und Ruhetag, vor der Übernahme anpassbar, mit nachlesbarer Herleitung
 - Durchschnitte über 7 und 30 Tage
 
 ### Check-in und Fortschritt
@@ -53,6 +55,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Konto und Sync
 
+- „Persönliche Daten“ unter Mehr an einer Stelle: Geburtsdatum, Größe, Geschlecht, Herzdaten für die Cardio-Zonen und Gewichtseinheit, synchronisiert auf alle Geräte
 - Einladungen statt öffentlicher Registrierung, Anmeldung mit Passwort oder Passkey, Kontoverwaltung für den Betreiber
 - Offline-first mit lokaler Datenbank (Drift) und Outbox; der Server ist führend
 - Ein Gerät pro Konto schreibt; der Gerätewechsel ist eine geführte Übergabe

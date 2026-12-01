@@ -775,12 +775,16 @@ abstract final class EnergyCalculator {
         _ => 0,
       };
 
+  /// Fett in Gramm: ein Viertel des niedrigeren Ziels, mindestens 0,8 g je kg.
+  static int fatFor(double weightKg, num lowerKcal) =>
+      math.max(0.8 * weightKg, 0.25 * lowerKcal / 9).round();
+
   /// Eiweiß und Fett gelten an beiden Tagen; Fett folgt dem niedrigeren Ziel.
   static _Macros _macrosFor(EnergyDerivationInputs inputs, int lowerKcal) {
     final weightKg = inputs.person.weightKg;
     final macros = _Macros(
       (inputs.target.proteinGPerKg * weightKg).round(),
-      math.max(0.8 * weightKg, 0.25 * lowerKcal / 9).round(),
+      fatFor(weightKg, lowerKcal),
     );
     // Der andere Tag hat mindestens so viele kcal, das niedrigere Ziel zählt.
     if (macros.carbsFor(lowerKcal) < 0) {

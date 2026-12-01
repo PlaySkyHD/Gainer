@@ -122,7 +122,7 @@ Auf Wunsch des Nutzers DARF ein Assistent Kalorien- und Makroziele als gekennzei
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Cardio, Ziele, Check-ins, Ernährung mit Zielen und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST ausschließlich Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer Bereich ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, berechneter Vorschau und Durchschnitt, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training
@@ -220,7 +220,7 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **GIVEN** eine Einheit von Nutzer A mit Zielbereich, Pulsreihe und Erholungspuls
 - **WHEN** die verbundene App `get_cardio_session` aufruft
 - **THEN** enthalten die Kennzahlen Dauer, Durchschnittspuls, Zeit und Anteil im Zielbereich und die Erholung wie in der App
-- **AND** die HRV fehlt bei weniger als 30 gültigen RR-Differenzen; Pulszonen, Wochenziel und Maximalpuls liegen nur auf dem Telefon
+- **AND** die HRV fehlt bei weniger als 30 gültigen RR-Differenzen; Pulszonen und Wochenziel liegen nur auf dem Telefon, maximale Herzfrequenz und Ruhepuls liefert `get_profile`
 
 #### Scenario: Ernährungsdurchschnitt
 - **GIVEN** Nutzer A hat heute nichts und an drei der letzten sieben Tage gegessen, einer davon als Ruhetag festgelegt
@@ -245,6 +245,12 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **WHEN** die verbundene App `get_nutrition_days` für diese Tage aufruft
 - **THEN** nennt jeder Tag die automatische Tagesart und das geltende Ziel: das Trainingstag-Ziel am Trainingstag und am festgelegten Tag, das Ruhetag-Ziel am Ruhetag laut Rhythmus
 
+#### Scenario: Persönliche Daten
+- **GIVEN** Nutzer A hat Größe und Geschlecht gespeichert, Nutzer B ein vollständiges Profil
+- **WHEN** die verbundene App von Nutzer A `get_profile` aufruft
+- **THEN** enthält die Antwort nur die Werte von A, leere Felder bleiben leer, und als fehlend für den Rechner steht das Geburtsdatum
+- **AND** mit Geburtsdatum enthält sie das Alter am heutigen Tag
+
 #### Scenario: Berechnetes Ernährungsziel
 - **GIVEN** Nutzer A und Nutzer B haben je ein aus dem Bedarfsrechner übernommenes Ziel
 - **WHEN** die verbundene App von Nutzer A `get_nutrition_targets` aufruft
@@ -252,9 +258,15 @@ Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Über
 - **AND** Ziel und Herleitung von Nutzer B fehlen
 - **AND** `set_nutrition_targets` speichert weiterhin nur manuelle Ziele
 
+#### Scenario: Dehn- und Mobilitätsübungen suchen
+- **GIVEN** der Mobilitätskatalog mit „Beinbeuger-Dehnung“ (englisch „Hamstring Stretch“, Art Dehnen, Region Beine) und „Rückendehnung (Faszienrolle)“ (Art Faszienrolle)
+- **WHEN** die verbundene App `search_mobility_exercises` mit „hamstring“, mit `kind` Stretch, mit `region` legs oder ohne Argumente aufruft
+- **THEN** enthält die Antwort jeweils die passenden Einträge mit ID, deutschem und englischem Namen, Art, Regionen, Equipment, „je Seite“, Standarddauer und Anleitung
+- **AND** `search_exercises` liefert diese Einträge nicht, und eine unbekannte Art oder Region ergibt einen Tool-Fehler
+
 ### Requirement: Skill mit Grundsätzen
 
-Der MCP-Server SHALL über die Skills-Erweiterung (`io.modelcontextprotocol/skills`, SEP-2640) den Skill `fitness-data-principles` anbieten. Er beschreibt, welches Tool welche Frage beantwortet, wie die Kennzahlen zu lesen, wie Ratschläge zu formulieren sind und wie das Nutzergedächtnis gepflegt wird. Jedes Tool, das ein Skill in einer seiner Dateien nennt, MUST existieren. Kein Skill DARF `allowed-tools` setzen.
+Der MCP-Server SHALL über die Skills-Erweiterung (`io.modelcontextprotocol/skills`, SEP-2640) den Skill `fitness-data-principles` anbieten. Er beschreibt, welches Tool welche Frage beantwortet, wie Kennzahlen zu lesen und Ratschläge zu formulieren sind und wie das Nutzergedächtnis gepflegt wird. Das Berechnen von Zielen MUST er nur auf ausdrücklichen Wunsch erlauben: erst Vorschau zeigen, dann übernehmen. Jedes Tool, das ein Skill nennt, MUST existieren. Kein Skill DARF `allowed-tools` setzen.
 
 #### Scenario: Skill laden
 - **GIVEN** eine verbundene App mit gültigem Token

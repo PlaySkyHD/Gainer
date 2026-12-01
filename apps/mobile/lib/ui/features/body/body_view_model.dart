@@ -1,15 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/workout_input.dart';
+import '../nutrition/energy_calculator_view_model.dart';
 
 class BodyViewModel extends ChangeNotifier {
-  BodyViewModel(this.repository, {this.health, this.trainingPreferences});
+  BodyViewModel(
+    this.repository, {
+    this.health,
+    this.trainingPreferences,
+    this.energyCalculator,
+  });
 
   final BodyRepository repository;
+
+  /// Bedarfsrechner am Körperziel; ohne ihn entfallen seine Einstiege.
+  final EnergyCalculatorFeature? energyCalculator;
 
   /// Kontoeinstellungen mit der Gewichtseinheit; ohne sie gilt kg.
   final TrainingPreferences? trainingPreferences;
@@ -62,7 +74,24 @@ class BodyViewModel extends ChangeNotifier {
     final loaded = await repository.read();
     if (_disposed) return;
     snapshot = loaded;
+    unawaited(refreshRecalculationHint());
   });
+
+  /// Vorschlag, das Kalorienziel neu zu berechnen; derselbe wie unter Essen.
+  RecalculationHint? recalculationHint;
+  int _hintGeneration = 0;
+
+  /// Prüft beim Öffnen des Tabs, ob das Kalorienziel neu berechnet werden
+  /// sollte, etwa nach einem geänderten Körperziel.
+  Future<void> refreshRecalculationHint() async {
+    final calculator = energyCalculator;
+    if (calculator == null) return;
+    final generation = ++_hintGeneration;
+    final hint = await calculator.readRecalculationHint();
+    if (_disposed || generation != _hintGeneration) return;
+    recalculationHint = hint;
+    _notify();
+  }
 
   Future<void> saveGoal({
     required BodyGoalKind kind,
@@ -82,6 +111,8 @@ class BodyViewModel extends ChangeNotifier {
     final loaded = await repository.read();
     if (_disposed) return;
     snapshot = loaded;
+    // Ein neues Körperziel kann eine Neuberechnung nahelegen.
+    unawaited(refreshRecalculationHint());
   }, saving: true);
 
   /// Liest die Health-Werte des Tages; null ohne Anbindung oder wenn eine

@@ -54,12 +54,14 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<INutritionDayTemplateMutationHandler, NutritionDayTemplateMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeMutationHandler, WaterIntakeMutationHandler>();
         builder.Services.AddScoped<IWaterIntakeQueries, WaterIntakeQueries>();
+        builder.Services.AddScoped<IActivitySuggestionQueries, ActivitySuggestionQueries>();
         builder.Services.AddScoped<IUserProfileMutationHandler, UserProfileMutationHandler>();
         builder.Services.AddScoped<IUserProfileQueries, UserProfileQueries>();
         builder.Services.AddScoped<INutritionDayTemplateQueries, NutritionDayTemplateQueries>();
         builder.Services.AddScoped<INutritionTargetScheduleMutationHandler, NutritionTargetScheduleMutationHandler>();
         builder.Services.AddScoped<IExerciseCatalogQueries, ExerciseCatalogQueries>();
         builder.Services.AddScoped<IExerciseResolver, ExerciseCatalogQueries>();
+        builder.Services.AddScoped<IMobilityCatalogQueries, MobilityCatalogQueries>();
         builder.Services.AddScoped<ICustomExerciseMutationHandler, CustomExerciseMutationHandler>();
         builder.Services.AddScoped<IExerciseMuscleCorrector, ExerciseMuscleCorrector>();
         builder.Services.AddScoped<Gainer.Core.Connectors.IConnectorWriter, ConnectorWriter>();

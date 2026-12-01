@@ -1,0 +1,270 @@
+import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
+import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
+
+import '../../support/contract_fixture.dart';
+import '../../support/personal_data_support.dart';
+import '../training/training_test_support.dart';
+
+const _accountId = '00000000-0000-4000-8000-000000000418';
+
+/// Körperziel-ID aus Fall 4 der Fixture `energy-derivation-record.json`.
+const _goalId = '3f6c2a10-8a51-4d0a-9d2e-6a1f0c7b5e21';
+
+/// Die Zielphase beginnt am 01.12., geprüft wird am 29.12. (28 Tage).
+final _start = DateTime(2026, 12, 1, 12);
+final _today = DateTime(2026, 12, 29, 12);
+
+class _Harness {
+  _Harness(this.viewModel, this.repository, this.feature);
+
+  final NutritionViewModel viewModel;
+  final NutritionRepository repository;
+  final EnergyCalculatorFeature feature;
+}
+
+/// Ernährung mit Körperziel „Aufbau“ und einer Zielphase vom 01.12.; mit
+/// [calculated] aus Fall 4 des Rechners, sonst manuell. Gezeigt wird
+/// [localDate] am 29.12.
+Future<_Harness> _pump(
+  WidgetTester tester, {
+  bool calculated = true,
+  String localDate = '2026-12-29',
+  double textScale = 1,
+  Brightness brightness = Brightness.light,
+  double height = 844,
+}) async {
+  tester.view.physicalSize = Size(390, height);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final database = LocalDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  final store = LocalSyncStore(database: database, accountId: _accountId);
+  var now = _start;
+  var next = 100;
+  String id() =>
+      '00000000-0000-4000-8000-${(next++).toString().padLeft(12, '0')}';
+  final goalIds = [_goalId];
+  final repository = NutritionRepository(
+    store: store,
+    ids: id,
+    clock: () => now,
+    scheduleProjection: () async => TrainingScheduleProjection(
+      schedule: null,
+      plans: const [],
+      workouts: const [],
+      today: LocalDay.of(now),
+    ),
+  );
+  final body = BodyRepository(
+    store: store,
+    ids: () => goalIds.isEmpty ? id() : goalIds.removeAt(0),
+    clock: () => now,
+  );
+  await body.activateGoal(
+    kind: BodyGoalKind.bulk,
+    startWeightKg: 80.5,
+    targetWeightKg: 85,
+    startDate: '2026-11-01',
+    targetDate: '2027-03-31',
+  );
+  await _saveTarget(repository, calculated: calculated);
+  now = _today;
+  final personalData = personalDataFor(store, now: _today);
+  addTearDown(personalData.dispose);
+  final feature = EnergyCalculatorFeature(
+    nutrition: repository,
+    body: body,
+    personalData: personalData,
+  );
+  final viewModel = NutritionViewModel(
+    repository: repository,
+    localDate: localDate,
+    energyCalculator: feature,
+  );
+  addTearDown(viewModel.dispose);
+  await tester.pumpWidget(
+    trainingTestApp(
+      textScale: textScale,
+      brightness: brightness,
+      home: NutritionScreen(viewModel: viewModel),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return _Harness(viewModel, repository, feature);
+}
+
+Future<void> _saveTarget(
+  NutritionRepository repository, {
+  required bool calculated,
+}) {
+  const training = NutritionDayTarget(
+    inputMode: NutritionTargetInputMode.grams,
+    kilocalories: 3138,
+    proteinGrams: 161,
+    carbohydrateGrams: 452,
+    fatGrams: 76,
+  );
+  const rest = NutritionDayTarget(
+    inputMode: NutritionTargetInputMode.grams,
+    kilocalories: 2730,
+    proteinGrams: 161,
+    carbohydrateGrams: 350,
+    fatGrams: 76,
+  );
+  if (!calculated) {
+    return repository.saveTargets(
+      training: training,
+      restDay: rest,
+      saltGrams: null,
+      fiberGrams: null,
+    );
+  }
+  final testCase = loadFixtureCases('energy-derivation-record.json')
+      .singleWhere((item) => item['name'] == 'genau-aufbau-unveraendert');
+  return repository.saveCalculatedTargets(
+    training: training,
+    restDay: rest,
+    saltGrams: null,
+    fiberGrams: null,
+    calculation: NutritionTargetCalculation(
+      algorithmVersion: 'kcal-calc-v1',
+      reason: testCase['reasonText']! as String,
+      derivation: testCase['expected']! as Map<String, Object?>,
+      bodyGoalId: _goalId,
+    ),
+  );
+}
+
+final _hint = find.byKey(const ValueKey('nutrition-recalculation-hint'));
+final _dismiss = find.byKey(const ValueKey('nutrition-recalculation-dismiss'));
+
+Finder _page() => find
+    .byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    )
+    .first;
+
+void main() {
+  testWidgets('nach 28 Tagen steht der Hinweis unter der Ziel-Karte', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    expect(_hint, findsOneWidget);
+    expect(
+      find.descendant(
+        of: _hint,
+        matching: find.text('Kalorienziel neu berechnen?'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: _hint,
+        matching: find.text('Letzte Berechnung vor 4 Wochen.'),
+      ),
+      findsOneWidget,
+    );
+    // Unter der Karte, nicht in ihr.
+    final card = find.byKey(const ValueKey('nutrition-target-card'));
+    expect(find.descendant(of: card, matching: _hint), findsNothing);
+    expect(
+      tester.getTopLeft(_hint).dy,
+      greaterThan(tester.getBottomLeft(card).dy),
+    );
+  });
+
+  testWidgets('ein manuelles Ziel zeigt keinen Hinweis', (tester) async {
+    await _pump(tester, calculated: false);
+
+    expect(find.byKey(const ValueKey('nutrition-target-card')), findsOne);
+    expect(_hint, findsNothing);
+  });
+
+  testWidgets('an einem anderen Tag als heute steht kein Hinweis', (
+    tester,
+  ) async {
+    await _pump(tester, localDate: '2026-12-28');
+
+    expect(find.byKey(const ValueKey('nutrition-target-card')), findsOne);
+    expect(_hint, findsNothing);
+  });
+
+  testWidgets('Antippen öffnet den Rechner als Neuberechnung', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(_hint);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+    final sheet = tester.widget<EnergyCalculatorSheet>(
+      find.byType(EnergyCalculatorSheet),
+    );
+    expect(sheet.recalculation?.targetVersionId, isNotNull);
+  });
+
+  testWidgets('„Ausblenden“ bestätigt und blendet 14 Tage aus, auch nach '
+      'erneutem Öffnen', (tester) async {
+    final harness = await _pump(tester);
+
+    await tester.tap(_dismiss);
+    await tester.pump();
+
+    expect(_hint, findsNothing);
+    expect(find.text('Hinweis für 14 Tage ausgeblendet.'), findsOneWidget);
+    await finishConfirmation(tester);
+    final snooze = await harness.repository.preferences
+        .readRecalculationSnooze();
+    expect(snooze?.until, '2027-01-12');
+    expect(snooze?.accountId, _accountId);
+
+    // Ein neuer Stand des Tabs liest das Ausblenden mit.
+    await harness.viewModel.load();
+    await tester.pumpAndSettle();
+    expect(_hint, findsNothing);
+    expect(await harness.feature.readRecalculationHint(), isNull);
+  });
+
+  for (final scale in const [1.3, 2.0]) {
+    testWidgets(
+      'Textgröße $scale: Hinweis und „Ausblenden“ laufen nicht über',
+      (tester) async {
+        await _pump(tester, textScale: scale);
+
+        for (final row in [_hint, _dismiss]) {
+          await tester.scrollUntilVisible(row, 120, scrollable: _page());
+          expect(row, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Hinweis ${brightness.name}', (tester) async {
+      await _pump(tester, brightness: brightness, height: 640);
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(NutritionScreen),
+        matchesGoldenFile(
+          'goldens/nutrition_recalculation_hint_${brightness.name}.png',
+        ),
+      );
+    }, tags: ['golden']);
+  }
+}

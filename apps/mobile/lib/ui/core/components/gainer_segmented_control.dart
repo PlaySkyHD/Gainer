@@ -13,7 +13,9 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
 
   /// Reihenfolge der Map bestimmt die Reihenfolge der Segmente.
   final Map<T, String> options;
-  final T value;
+
+  /// Gewähltes Segment; `null` zeigt keins als gewählt (Angabe fehlt noch).
+  final T? value;
   final ValueChanged<T> onChanged;
 
   @override

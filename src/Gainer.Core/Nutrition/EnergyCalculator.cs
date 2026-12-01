@@ -61,7 +61,7 @@ public static class EnergyCalculator
         return $"{sign}{German(Math.Abs(ratePercent))} % ({goal}, {rate})";
     }
 
-    private static string German(double value) => value.ToString("#,0.###", GermanNumbers);
+    internal static string German(double value) => value.ToString("#,0.###", GermanNumbers);
 
     private static EnergyDerivationResults Results(EnergyDerivationInputs inputs)
     {
@@ -165,12 +165,14 @@ public static class EnergyCalculator
         _ => 0,
     };
 
+    /// <summary>Fat in grams: a quarter of the lower target, at least 0.8 g per kg.</summary>
+    internal static int FatFor(double weightKg, double lowerKcal) =>
+        Round(Math.Max(0.8 * weightKg, 0.25 * lowerKcal / 9));
+
     /// <summary>Protein and fat are the same on both days; fat follows the lower target.</summary>
     private static Macros MacrosFor(EnergyDerivationInputs inputs, int lowerKcal)
     {
-        var macros = new Macros(
-            Round(inputs.ProteinGPerKg * inputs.WeightKg),
-            Round(Math.Max(0.8 * inputs.WeightKg, 0.25 * lowerKcal / 9)));
+        var macros = new Macros(Round(inputs.ProteinGPerKg * inputs.WeightKg), FatFor(inputs.WeightKg, lowerKcal));
         // The other day has at least as many kcal, so the lower target decides.
         if (macros.CarbsFor(lowerKcal) < 0) throw new EnergyCalculationException(EnergyCalculationErrors.MacrosExceedEnergy);
         return macros;

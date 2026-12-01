@@ -1134,7 +1134,7 @@ class PlatformCardioExport {
 
   int syncVersion;
 
-  /// `IndoorCycling`.
+  /// Wire-Name der Sportart, z. B. `IndoorCycling` oder `Running`.
   String activityType;
 
   int startedAtUtcEpochMilliseconds;

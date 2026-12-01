@@ -6,11 +6,18 @@ import 'package:flutter/semantics.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/nutrition/day_target.dart';
+import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../training/training_schedule_sheet.dart';
+import 'energy_calculator_labels.dart';
+import 'energy_calculator_sheet.dart';
+import 'energy_calculator_view_model.dart';
+import 'energy_derivation_sheet.dart';
 import 'food_add_target.dart';
 import 'meal_dictation_controller.dart';
 import 'nutrition_averages_view.dart';
@@ -453,6 +460,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
       for (final entry in snapshot.day.entries)
         if (!_removedEntryIds.contains(entry.entryId)) entry,
     ];
+    final hint = vm.recalculationHint;
+    final calculator = vm.energyCalculator;
+    final showsToday = vm.localDate == _dateString(vm.repository.clock());
     return [
       _DayCard(
         totals: snapshot.day.totals,
@@ -460,6 +470,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
       ),
+      // Der Hinweis gehört zum heutigen Ziel und steht unter der Karte, nicht
+      // in ihr: Die Karte gibt als Ganzes beim Drücken nach.
+      if (hint != null && calculator != null && showsToday)
+        _RecalculationHintSection(
+          hint: hint,
+          onOpen: () => _recalculateFromHint(calculator, hint),
+          onDismiss: _dismissRecalculationHint,
+        ),
       if (vm.preferences.waterEnabled) _waterCard(context, vm),
       if (snapshot.suggestedTemplate case final template?)
         _templateSuggestion(vm, template),
@@ -676,6 +694,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
     vm.dismissActionError();
     final current = await vm.repository.currentTargets();
     final projection = await vm.repository.readProjection();
+    final calculator = vm.energyCalculator;
+    final hasBodyGoal = await calculator?.hasActiveGoal() ?? false;
     if (!mounted) return;
     final training = widget.training;
     await showNutritionTargetsEditor(
@@ -685,6 +705,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onSetUpSchedule: training == null
           ? null
           : () => showTrainingScheduleSheet(context, repository: training),
+      onRecalculate: calculator == null
+          ? null
+          : () => unawaited(_recalculateTargets(calculator)),
+      hasBodyGoal: hasBodyGoal,
       onSave: (input) async =>
           await vm.saveTargets(
             training: input.training,
@@ -696,6 +720,57 @@ class _NutritionScreenState extends State<NutritionScreen> {
           : vm.failureMessage(),
     );
   }
+
+  /// Derselbe Rechner wie am Körperziel; nach der Übernahme gilt das neue
+  /// Ziel sofort.
+  Future<void> _recalculateTargets(EnergyCalculatorFeature calculator) async {
+    final adopted = await showEnergyCalculatorSheet(
+      context,
+      feature: calculator,
+    );
+    if (adopted && mounted) _reload();
+  }
+
+  /// Der Rechner als Neuberechnung: aktuelle Vorschläge, große Sprünge
+  /// begrenzt. Nach der Übernahme prüft das Neuladen den Hinweis neu.
+  Future<void> _recalculateFromHint(
+    EnergyCalculatorFeature calculator,
+    RecalculationHint hint,
+  ) async {
+    widget.viewModel.dismissActionError();
+    final adopted = await showEnergyCalculatorSheet(
+      context,
+      feature: calculator,
+      recalculation: hint,
+    );
+    if (adopted && mounted) _reload();
+  }
+
+  Future<void> _dismissRecalculationHint() async {
+    if (!await widget.viewModel.dismissRecalculationHint() || !mounted) return;
+    unawaited(
+      showGainerConfirmation(
+        context,
+        'Hinweis für ${RecalculationHints.snoozeDays} Tage ausgeblendet.',
+      ),
+    );
+  }
+
+  /// Gespeicherte Herleitung einer berechneten Zielphase, nur lesend.
+  Future<void> _showDerivation(EnergyDerivationRecord record) =>
+      showEnergyDerivationSheet(
+        context,
+        record: record,
+        weightUnit:
+            widget
+                .viewModel
+                .energyCalculator
+                ?.personalData
+                .state
+                .value
+                .weightUnit ??
+            WeightUnit.kg,
+      );
 
   Future<void> _chooseDayKind(NutritionSnapshot snapshot) async {
     final result = await showDayKindSheet(
@@ -1719,6 +1794,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             _dateString(vm.repository.clock()),
           ),
           onEdit: _editTargets,
+          onDerivation: _showDerivation,
         ),
       ];
 
@@ -3729,12 +3805,36 @@ class _OwnedState<T> extends State<_Owned<T>> {
 /// Datum öffnet die Datumsauswahl.
 /// Eine Tageskarte: Kalorien groß mit Fortschritt, darunter drei kompakte
 /// Makro-Spalten. Ohne Ziele nur die Ist-Werte und der Weg zu den Zielen.
-/// Aktuelle Ziele im Bereich „Ziele“; Antippen öffnet den Editor.
+/// Aktuelle Ziele im Bereich „Ziele“; Antippen öffnet den Editor, bei einem
+/// berechneten Ziel die Zeile „Berechnet“ die Herleitung.
 class _TargetsSummary extends StatelessWidget {
-  const _TargetsSummary({required this.target, required this.onEdit});
+  const _TargetsSummary({
+    required this.target,
+    required this.onEdit,
+    required this.onDerivation,
+  });
 
   final NutritionTargetVersion? target;
   final VoidCallback onEdit;
+  final ValueChanged<EnergyDerivationRecord> onDerivation;
+
+  /// „Berechnet · Körperziel Aufbau“ samt Begründung; ohne lesbare Herleitung
+  /// nur „Berechnet“, und Antippen öffnet den Editor.
+  Widget _calculatedRow(NutritionTargetVersion current) {
+    final record = EnergyDerivationRecord.tryParse(current.derivation);
+    return GainerListRow(
+      key: const ValueKey('nutrition-targets-calculated'),
+      title: switch (record) {
+        final value? =>
+          'Berechnet · Körperziel ${EnergyLabels.bodyGoal(value.bodyGoal.kind)}',
+        null => 'Berechnet',
+      },
+      subtitle: current.reason,
+      leadingIcon: CupertinoIcons.function,
+      showChevron: record != null,
+      onTap: record == null ? onEdit : () => onDerivation(record),
+    );
+  }
 
   String _line(NutritionDayTarget value) =>
       '${_fmtKcal(value.kilocalories)} kcal · Protein ${_fmtGrams(value.proteinGrams)} g · Kohlenhydrate ${_fmtGrams(value.carbohydrateGrams)} g · Fett ${_fmtGrams(value.fatGrams)} g';
@@ -3757,14 +3857,7 @@ class _TargetsSummary extends StatelessWidget {
               ),
             ]
           : [
-              if (current.isCalculated)
-                GainerListRow(
-                  key: const ValueKey('nutrition-targets-calculated'),
-                  title: 'Berechnet',
-                  subtitle: current.reason,
-                  leadingIcon: CupertinoIcons.function,
-                  onTap: onEdit,
-                ),
+              if (current.isCalculated) _calculatedRow(current),
               GainerListRow(
                 key: const ValueKey('nutrition-targets-training'),
                 title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
@@ -3793,6 +3886,45 @@ class _TargetsSummary extends StatelessWidget {
             ],
     );
   }
+}
+
+/// Hinweis zur Neuberechnung unter der Ziel-Karte: Antippen öffnet den
+/// Rechner, „Ausblenden“ schiebt ihn auf. Zwei Zeilen statt eines Knopfs in
+/// der Zeile, damit bei großer Schrift nichts gequetscht wird.
+class _RecalculationHintSection extends StatelessWidget {
+  const _RecalculationHintSection({
+    required this.hint,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final RecalculationHint hint;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: GainerSpacing.s),
+    child: GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('nutrition-recalculation-hint'),
+          title: EnergyLabels.recalculationQuestion,
+          subtitle: EnergyLabels.recalculationReason(hint),
+          leadingIcon: CupertinoIcons.arrow_2_circlepath,
+          showChevron: true,
+          onTap: onOpen,
+        ),
+        GainerListRow(
+          key: const ValueKey('nutrition-recalculation-dismiss'),
+          title: 'Ausblenden',
+          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
+          leadingIcon: CupertinoIcons.eye_slash,
+          onTap: onDismiss,
+        ),
+      ],
+    ),
+  );
 }
 
 class _DayCard extends StatelessWidget {

@@ -16,6 +16,7 @@ import 'package:gainer_mobile/ui/features/body/health/health_review_screen.dart'
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
+import '../../support/legacy_preferences.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000006';
 
@@ -162,8 +163,10 @@ void main() {
     final store = LocalSyncStore(database: database, accountId: accountId);
     // Gespeichert ist lbs, die frische Instanz kennt das noch nicht.
     await tester.runAsync(
-      () => TrainingPreferences(store: store)
-          .write(const TrainingPreferenceValues(weightUnit: WeightUnit.lbs)),
+      () => seedTrainingPreferences(
+        TrainingPreferences(store: store),
+        const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
+      ),
     );
     final preferences = TrainingPreferences(store: store);
     expect(preferences.weightUnit.value, WeightUnit.kg);

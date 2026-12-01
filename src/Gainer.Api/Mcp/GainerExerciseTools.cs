@@ -8,11 +8,15 @@ namespace Gainer.Api.Mcp;
 
 /// <summary>Linked views of one exercise: its context in plans, sessions, analysis and muscles, and its alternatives.</summary>
 [McpServerToolType]
-public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeProvider timeProvider)
+public sealed class GainerExerciseTools(
+    ITrainingAnalysisQueries analysis,
+    IMobilityCatalogQueries mobility,
+    TimeProvider timeProvider)
 {
     private const int DefaultAlternatives = 5;
     private const int MaximumAlternatives = 20;
     private const int MaximumListedCandidates = 10;
+    private const int MaximumMobilityQueryLength = 100;
     private const string NotFound = "The exercise was not found.";
 
     [McpServerTool(Name = "get_exercise_context", Title = "Übungskontext", ReadOnly = true, Idempotent = true,
@@ -104,6 +108,60 @@ public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeP
             snapshot.Alternatives.Select(ToResult).ToList());
     }
 
+    [McpServerTool(Name = "search_mobility_exercises", Title = "Dehn- und Mobilitätsübungen suchen", ReadOnly = true,
+        Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Searches the separate read-only catalog of stretching, mobility and foam-rolling exercises. It is " +
+        "not part of search_exercises: these entries have no sets, volume, statistics or alternatives and cannot be " +
+        "used in get_exercise_context. An entry has a German name and English name, short German instructions, a " +
+        "Kind (Stretch, Mobility or FoamRoll), the body regions it targets (chest, back, shoulders, arms, legs, " +
+        "core), equipment (\"none\" or a German equipment name), PerSide (done once per side) and a default " +
+        "duration in seconds. Filters: query (every word must appear in the German or English name; a trailing " +
+        "plural s is optional), kind and region. Results are ordered by name.")]
+    public async Task<MobilityExerciseListResult> SearchMobilityExercises(
+        [Description("Words of the German or English name, e.g. \"Waden\" or \"hamstring\"; empty lists all.")]
+        string? query = null,
+        [Description("Only this kind: Stretch, Mobility or FoamRoll (any case).")] string? kind = null,
+        [Description("Only entries targeting this body region: chest, back, shoulders, arms, legs or core.")]
+        string? region = null,
+        CancellationToken cancellationToken = default)
+    {
+        string? search = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+        if (search?.Length > MaximumMobilityQueryLength)
+        {
+            throw new McpException("query must have at most 100 characters.");
+        }
+
+        MobilityExerciseKind? parsedKind = null;
+        if (!string.IsNullOrWhiteSpace(kind))
+        {
+            parsedKind = MobilityExerciseKinds.TryParse(kind, out MobilityExerciseKind found)
+                ? found
+                : throw new McpException("kind must be Stretch, Mobility or FoamRoll.");
+        }
+
+        string? regionKey = null;
+        if (!string.IsNullOrWhiteSpace(region))
+        {
+            regionKey = MuscleRegions.FindIgnoringCase(region.Trim())?.Key
+                ?? throw new McpException("region must be chest, back, shoulders, arms, legs or core.");
+        }
+
+        IReadOnlyList<MobilityCatalogItem> items = await mobility.ListAsync(
+            new MobilityCatalogFilter(search, parsedKind, regionKey), cancellationToken);
+        return new MobilityExerciseListResult(
+            items.Select(item => new MobilityExerciseResult(
+                item.Id,
+                item.Name,
+                item.EnglishName,
+                item.Kind.ToString(),
+                item.Regions,
+                item.Equipment,
+                item.PerSide,
+                item.DefaultDurationSeconds,
+                item.Instructions)).ToList(),
+            MuscleRegions.All.Select(item => new MuscleRegionResult(item.Key, item.Label, item.Muscles)).ToList());
+    }
+
     internal static ExerciseAlternativeResult ToResult(ExerciseAlternative item) => new(
         item.ExerciseId,
         item.Name,
@@ -154,6 +212,21 @@ public sealed class GainerExerciseTools(ITrainingAnalysisQueries analysis, TimeP
 
     private static decimal Round(decimal value) => TrainingStatistics.RoundForOutput(value);
 }
+
+public sealed record MobilityExerciseListResult(
+    IReadOnlyList<MobilityExerciseResult> Exercises,
+    IReadOnlyList<MuscleRegionResult> Regions);
+
+public sealed record MobilityExerciseResult(
+    Guid MobilityExerciseId,
+    string Name,
+    string? EnglishName,
+    string Kind,
+    IReadOnlyList<string> Regions,
+    string Equipment,
+    bool PerSide,
+    int DefaultDurationSeconds,
+    string Instructions);
 
 public sealed record ExerciseContextResult(
     TrendPeriod Period,

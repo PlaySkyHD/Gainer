@@ -6,8 +6,9 @@
 /// zusammen; erst dann schreibt der Server selbst. Version 7 führt auch
 /// Trainingspläne, den Rhythmus, Trainings und eigene Übungen zusammen; erst
 /// dann schreibt der Server diese Typen. Version 8 kennt das Nutzerprofil
-/// (`UserProfile`, persönliche Daten). Ältere Versionen beantwortet der
+/// (`UserProfile`, persönliche Daten). Version 9 kennt alle Cardio-Sportarten
+/// (Laufen, Rudern …); Cardio-Einheiten verlangen sie. Ältere Versionen beantwortet der
 /// Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 8;
+const nativeSyncProtocolVersion = 9;

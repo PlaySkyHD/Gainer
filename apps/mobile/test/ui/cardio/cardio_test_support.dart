@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
@@ -15,6 +16,8 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
+
+import '../../support/personal_data_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 
@@ -168,7 +171,12 @@ class FakeCardioHealth implements CardioHealthPlatform {
 
 /// Cardio-Repository, dessen Entwurf-Löschen der Test scheitern lassen kann.
 class FlakyCardioRepository extends CardioRepository {
-  FlakyCardioRepository({required super.store, super.ids, super.clock});
+  FlakyCardioRepository({
+    required super.store,
+    super.ids,
+    super.clock,
+    super.personalData,
+  });
 
   /// So oft scheitert `clearDraft` noch.
   var clearDraftFailures = 0;
@@ -217,11 +225,15 @@ class CardioHarness {
     this.health,
     this.controller,
     this._clock,
+    this.personalData,
   );
 
   final LocalDatabase database;
   final LocalSyncStore store;
   final FlakyCardioRepository repository;
+
+  /// „Persönliche Daten“, wenn mit `personalData: true` angelegt.
+  final PersonalData? personalData;
   final FakeHeartRate platform;
   final FakeCardioHealth health;
   final CardioSessionController controller;
@@ -245,15 +257,24 @@ class CardioHarness {
     strava: strava,
   );
 
-  static Future<CardioHarness> create({DateTime? now}) async {
+  /// Mit [personalData] kommen Puls und Alter aus „Persönliche Daten“ wie in
+  /// der App; ohne gelten nur die alten, lokal gespeicherten Werte.
+  static Future<CardioHarness> create({
+    DateTime? now,
+    bool personalData = false,
+  }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: accountId);
     final clock = _Clock(now ?? DateTime.utc(2026, 10, 18, 10));
     var id = 100;
+    final personal = personalData
+        ? personalDataFor(store, now: clock.value)
+        : null;
     final repository = FlakyCardioRepository(
       store: store,
       ids: () => testId(id++),
       clock: () => clock.value,
+      personalData: personal,
     );
     final platform = FakeHeartRate();
     final controller = CardioSessionController(
@@ -272,6 +293,7 @@ class CardioHarness {
       FakeCardioHealth(),
       controller,
       clock,
+      personal,
     );
   }
 
@@ -282,6 +304,7 @@ class CardioHarness {
     List<int>? heartRate,
     CardioTargetZone? zone = const CardioTargetZone(lowBpm: 120, highBpm: 140),
     List<int> rr = const [],
+    CardioActivityType activityType = CardioActivityType.indoorCycling,
   }) {
     final samples =
         heartRate ??
@@ -290,6 +313,7 @@ class CardioHarness {
     return repository.saveFinished(
       CardioSession(
         sessionId: repository.newSessionId(),
+        activityType: activityType,
         startedAtUtc: start,
         endedAtUtc: start.add(length),
         targetZone: zone,
@@ -304,6 +328,7 @@ class CardioHarness {
 
   Future<void> dispose() async {
     controller.dispose();
+    await personalData?.dispose();
     await database.close();
   }
 }

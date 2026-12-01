@@ -58,7 +58,7 @@ Summarise everything you will change in one list and ask for a clear yes. The wr
 | Part | How |
 |---|---|
 | Body goal | `set_body_goal` with Cut, Maintain or Bulk and the target weight. Leave the target date empty and keep the range in the conversation and the memory. Store a date only if the user asks for one; then use the late edge of the range and say that it is the late edge, not a promise. Replacing an active goal needs confirmation. |
-| Nutrition targets | Follow nutrition-energy-macros. Prefer Gainer's calculator at the body goal in the app; otherwise propose numbers with their derivation (pace, trend, protein per kg). `set_nutrition_targets` only with the numbers the user accepted, with the confirmation flow. |
+| Nutrition targets | Follow nutrition-energy-macros. Prefer Gainer's calculator: after the body goal is set, show `preview_nutrition_targets` with the agreed pace (`rate`) and save it with `apply_calculated_nutrition_targets` once the user agrees. Otherwise propose numbers with their derivation (pace, trend, protein per kg); `set_nutrition_targets` only with the numbers the user accepted, with the confirmation flow. |
 | Training plan and rhythm | Follow training-plan-builder (interview gaps, proposal, `save_training_plan`, `save_training_schedule`). Keep a working plan if the goal does not need a new one. |
 | Memory | Offer to save the goal with its why, the date range, the process goals and the re-fit date with `save_user_memory`; replace the earlier goal entry instead of adding a second one, and keep the old one as goal history if the user wants. |
 

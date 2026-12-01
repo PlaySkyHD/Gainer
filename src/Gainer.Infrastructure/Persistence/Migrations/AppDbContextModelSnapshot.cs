@@ -1477,7 +1477,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cardio_sessions", "training", t =>
                         {
-                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling')");
+                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_end_after_start", "\"EndedAtUtc\" > \"StartedAtUtc\"");
 
@@ -23081,6 +23081,1083 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             TargetMuscle = "Bizeps",
                             UpdatedAtUtc = new DateTime(2026, 10, 17, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 1L
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.MobilityExercise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CatalogVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("DefaultDurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EnglishName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Equipment")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<bool>("PerSide")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("Regions")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("mobility_exercises", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_mobility_exercises_duration", "\"DefaultDurationSeconds\" > 0 AND \"DefaultDurationSeconds\" <= 3600");
+
+                            t.HasCheckConstraint("CK_mobility_exercises_kind", "\"Kind\" IN ('stretch', 'mobility', 'foamRoll')");
+
+                            t.HasCheckConstraint("CK_mobility_exercises_name", "length(trim(\"Name\")) > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("93736fdd-5506-528b-b603-0b90f3b12df3"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Circles Knee Stretch",
+                            Equipment = "none",
+                            Instructions = "Stelle die Füße hüftbreit auf, die Hände auf die Hüften. Beuge die Knie leicht und gehe auf die Fußballen. Kreise mit den Knien kontrolliert erst in die eine, dann in die andere Richtung.",
+                            Kind = "mobility",
+                            Name = "Kniekreisen",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("7491809d-efcd-54d6-9b32-cb4bbbb0e134"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Lying (side) Quads Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf die Seite, die Beine gestreckt. Beuge das obere Bein, greife den Knöchel und ziehe die Ferse sanft zum Gesäß, bis du die Dehnung vorn am Oberschenkel spürst. Halte die Position und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Quadrizeps-Dehnung im Seitliegen",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("8f46be10-2f70-520b-940f-8b3bbfbf68f2"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Overhead Triceps Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke einen Arm über den Kopf und beuge den Ellbogen, sodass die Hand zum gegenüberliegenden Schulterblatt zeigt. Ziehe den Ellbogen mit der anderen Hand sanft zur Gegenseite des Kopfes. Halte die Dehnung und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Trizepsdehnung über Kopf",
+                            PerSide = true,
+                            Regions = new[] { "arms" }
+                        },
+                        new
+                        {
+                            Id = new Guid("21bf9a52-16f0-561f-b145-ac241e4ae86f"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Rear Deltoid Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe aufrecht und führe einen Arm gestreckt vor der Brust zur Gegenseite. Drücke ihn mit der anderen Hand am Ellbogen sanft zum Körper, bis du die Dehnung in der hinteren Schulter spürst. Halte sie und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Dehnung der hinteren Schulter",
+                            PerSide = true,
+                            Regions = new[] { "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("42767ce0-c2f9-59a6-b352-3559279d0da9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Seated Lower Back Stretch",
+                            Equipment = "none",
+                            Instructions = "Setze dich auf die Stuhlkante, die Füße flach am Boden, die Hände auf den Oberschenkeln. Beuge den Oberkörper mit geradem Rücken langsam aus der Hüfte nach vorn, bis du die Dehnung im unteren Rücken spürst, und halte sie.",
+                            Kind = "stretch",
+                            Name = "Dehnung unterer Rücken im Sitzen",
+                            PerSide = false,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("13e8cdce-0e7f-52f3-bb4c-d4c0d75e165b"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Side Push Neck Stretch",
+                            Equipment = "none",
+                            Instructions = "Sitze oder stehe aufrecht mit entspannten Schultern. Neige den Kopf zur Seite und lege die Hand sanft auf die Kopfseite, um die Dehnung leicht zu verstärken. Halte sie ohne Ruck und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Nackendehnung mit Handdruck zur Seite",
+                            PerSide = true,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("df6f933e-21bb-53cc-aa6d-eb51e59fcc39"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Side Wrist Pull Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke einen Arm seitlich auf Schulterhöhe aus, die Handfläche zeigt nach unten. Ziehe die Hand mit der anderen Hand sanft zum Körper, bis du die Dehnung im Unterarm spürst. Halte sie und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Handgelenkdehnung seitlich",
+                            PerSide = true,
+                            Regions = new[] { "arms" }
+                        },
+                        new
+                        {
+                            Id = new Guid("e753ba58-a563-5085-b12c-01ae22e3a4a0"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Standing Lateral Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit mit leicht gebeugten Knien und strecke die Arme seitlich aus. Neige den Oberkörper langsam zu einer Seite, bis du die Dehnung an der Körperflanke spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Seitliche Rumpfdehnung stehend",
+                            PerSide = true,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("daccb74e-02cb-599e-b1f3-7a64574e530b"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Triceps Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke einen Arm nach oben und beuge den Ellbogen hinter dem Kopf. Greife den Ellbogen mit der anderen Hand und ziehe ihn sanft zum Kopf. Halte die Dehnung und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Trizepsdehnung",
+                            PerSide = true,
+                            Regions = new[] { "arms" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9ce8e378-5ce8-5491-a4b0-65af827559d4"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Dynamic Chest Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe aufrecht und strecke die Arme seitlich aus. Führe sie langsam nach vorn und kreuze sie vor dem Körper, öffne sie dann wieder weit. Wiederhole die Bewegung fließend und kontrolliert.",
+                            Kind = "mobility",
+                            Name = "Dynamisches Brustdehnen",
+                            PerSide = false,
+                            Regions = new[] { "chest", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("55e49857-464b-5402-b93e-c2ba8be0c5a9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Behind Head Chest Stretch",
+                            Equipment = "none",
+                            Instructions = "Verschränke die Finger hinter dem Kopf, die Ellbogen zeigen nach außen. Ziehe die Schulterblätter zusammen und schiebe die Brust nach vorn. Halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Brustdehnung hinter dem Kopf",
+                            PerSide = false,
+                            Regions = new[] { "chest", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("1af0a5a8-d6e9-5938-8388-6b172405a066"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Chest and Front of Shoulder Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke die Arme nach vorn, kreuze sie, verschränke die Finger und drücke die Handflächen zusammen. Ziehe die Schulterblätter zusammen und schiebe die Hände nach vorn. Halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Dehnung für Brust und vordere Schulter",
+                            PerSide = false,
+                            Regions = new[] { "chest", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6a843963-610a-5230-8b8d-b7370932b060"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Chest Stretch with Exercise Ball",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze aufrecht auf dem Gymnastikball und halte einen Ball mit gestreckten Armen vor dir. Führe ihn langsam zur Brust, bis du die Dehnung in der Brustmuskulatur spürst, und halte sie kurz.",
+                            Kind = "stretch",
+                            Name = "Brustdehnung am Gymnastikball",
+                            PerSide = false,
+                            Regions = new[] { "chest" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9855cbb5-b950-56e8-a712-03fd838d4e4c"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Hug",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze aufrecht auf dem Gymnastikball und halte einen Ball eng an die Brust. Spanne den Rumpf an und lehne dich mit geradem Rücken langsam zurück, bis du die Dehnung im Rücken spürst. Halte sie kurz.",
+                            Kind = "stretch",
+                            Name = "Rückendehnung mit Ball im Sitzen",
+                            PerSide = false,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("94fac147-dc7f-563a-a672-119c264a2b69"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Lat Stretch",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze aufrecht auf dem Gymnastikball und strecke einen Arm über den Kopf, optional mit einer Hantel. Neige dich langsam zur Gegenseite, bis du die Dehnung im Latissimus spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Latissimus-Dehnung auf Gymnastikball",
+                            PerSide = true,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("a0a66695-83f3-55cf-8b69-2b9e3e15320d"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Lower Back Stretch (pyramid)",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze mit 90° gebeugten Knien auf dem Ball und laufe mit den Füßen nach vorn, bis der untere Rücken auf dem Ball liegt. Hände hinter den Kopf oder vor die Brust, den Rumpf anspannen und den Oberkörper langsam nach hinten absenken. Halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Rückendehnung auf Gymnastikball (Pyramide)",
+                            PerSide = false,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("b73c4d06-7e91-5bc0-959f-e96053be3cd8"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Lying Side Lat Stretch",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Lege dich seitlich mit gestreckten Beinen so hin, dass der Kopf auf dem Ball ruht, und stütze den oberen Arm auf dem Ball ab. Strecke den oberen Arm über den Kopf und drehe den Rumpf leicht, bis du die Dehnung seitlich am Rücken spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Seitliche Latissimus-Dehnung im Liegen auf Gymnastikball",
+                            PerSide = true,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("f4e9e452-bd3e-5bed-adfa-2671c4ff994b"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Kneeling Lat Stretch",
+                            Equipment = "none",
+                            Instructions = "Knie dich hüftbreit hin, Arme über Kopf mit verschränkten Fingern. Neige den Oberkörper mit geradem Rücken zur Seite, bis du die Dehnung im gegenüberliegenden Latissimus spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Lat-Dehnung kniend",
+                            PerSide = true,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("32028ab1-6fd8-54c4-8370-1e7e8e041552"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "One Arm against Wall",
+                            Equipment = "none",
+                            Instructions = "Stelle dich vor eine Wand, lege eine Handfläche mit gestrecktem Arm an die Wand und lehne den Oberkörper mit flachem Rücken nach vorn. Drücke sanft gegen die Wand, bis du die Dehnung seitlich am Rücken spürst. Halte sie und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Lat-Dehnung an der Wand (einarmig)",
+                            PerSide = true,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("4612efbd-125e-553f-aa21-e8515fb3d24b"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Side Lying Floor Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich seitlich auf den Boden, der untere Arm liegt gestreckt über dem Kopf. Greife mit dem oberen Arm an etwas Stabiles wie eine Wand und dehne die Körperseite. Halte die Position und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Seitliegende Dehnung am Boden",
+                            PerSide = true,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("fef70748-460c-50f1-9d23-c11a311e188a"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Sphinx",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Bauch, die Unterarme flach am Boden, die Ellbogen unter den Schultern. Hebe die Brust an, den Nacken in neutraler Haltung. Halte die Position einige Sekunden und senke dich langsam ab.",
+                            Kind = "stretch",
+                            Name = "Sphinx",
+                            PerSide = false,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("d766d280-160f-503c-b6d5-b1701c325d67"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Spine Stretch",
+                            Equipment = "none",
+                            Instructions = "Setze dich mit gestreckten Beinen hin und stütze die Hände hinter dir auf, die Finger zeigen zum Körper. Spanne den Rumpf an und lehne dich mit geradem Rücken langsam zurück, bis du die Dehnung spürst. Halte sie kurz.",
+                            Kind = "stretch",
+                            Name = "Wirbelsäulendehnung",
+                            PerSide = false,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("79658a5d-eb13-53a7-b544-d6277a47e0fe"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Standing Pelvic Tilt",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit mit leicht gebeugten Knien, die Hände an den Hüften. Spanne den Rumpf an und kippe das Becken nach vorn und zurück. Halte die Endposition kurz und wiederhole die Bewegung kontrolliert.",
+                            Kind = "mobility",
+                            Name = "Beckenkippen stehend",
+                            PerSide = false,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("365a3e0b-af95-5e6e-98bc-228ff2d57a53"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Upper Back Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke die Arme nach vorn, verschränke die Finger und drehe die Handflächen nach außen. Hebe die gestreckten Arme langsam über den Kopf und ziehe dabei die Schulterblätter zusammen. Halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Dehnung des oberen Rückens",
+                            PerSide = false,
+                            Regions = new[] { "back", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9cf150f0-55f9-5bcf-8a50-a6a4b87ed99d"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Upward Facing Dog",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Bauch, die Hände neben den unteren Rippen. Drücke dich mit gestreckten Armen hoch, sodass Oberkörper und Oberschenkel vom Boden abheben. Ziehe die Schultern zurück und nach unten, öffne die Brust und halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Nach oben schauender Hund",
+                            PerSide = false,
+                            Regions = new[] { "chest", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("d779fc37-604d-5cd8-8ccb-172d6848ecb6"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Ankle Circles",
+                            Equipment = "none",
+                            Instructions = "Sitze mit ausgestreckten Beinen am Boden und hebe ein Bein an. Kreise mit dem Fußgelenk kontrolliert in die eine, dann in die andere Richtung. Wiederhole mit dem anderen Fuß.",
+                            Kind = "mobility",
+                            Name = "Fußkreisen",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("f7c75cd8-b18f-5148-ad99-2d3b46377022"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Calf Stretch with Hands against Wall",
+                            Equipment = "none",
+                            Instructions = "Stelle dich vor eine Wand und stütze die Hände auf Schulterhöhe ab. Setze einen Fuß nach hinten, die Ferse bleibt am Boden, das Bein gestreckt, und beuge das vordere Knie. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung an der Wand",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("ee2978a5-c1bb-5a1a-b24e-1b827528c990"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Calf Stretch with Rope",
+                            Equipment = "Seil",
+                            Instructions = "Stelle dich vor eine Wand oder einen stabilen Gegenstand und lege ein Seil um den Fußballen. Setze das andere Bein zurück, Ferse am Boden, und neige dich gerade nach vorn, während du sanft am Seil ziehst. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung mit Seil",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("7e2aa434-f702-5727-9668-e60eb9f2072f"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Peroneals Stretch",
+                            Equipment = "Seil",
+                            Instructions = "Sitze mit ausgestreckten Beinen, lege ein Seil um den Fußballen und halte die Enden mit den Händen. Ziehe das Seil sanft zu dir und beuge den Fuß, bis du die Dehnung an der Wade und Fußaußenseite spürst. Halte sie und wechsle den Fuß.",
+                            Kind = "stretch",
+                            Name = "Peroneus-Dehnung (Seil)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("8d2fa3dd-f530-5a89-85f7-7cf2e59b2af9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Posterior Tibialis Stretch",
+                            Equipment = "Seil",
+                            Instructions = "Sitze mit ausgestreckten Beinen, lege ein Seil um den Fußballen und halte die Enden mit den Händen. Ziehe den Fuß sanft zu dir, bis du die Dehnung in Wade und Schienbeininnenseite spürst. Halte sie und wechsle den Fuß.",
+                            Kind = "stretch",
+                            Name = "Tibialis-posterior-Dehnung (Seil)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("4a7ace72-906f-500a-b93a-a31c4c87b1aa"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Seated Calf Stretch",
+                            Equipment = "none",
+                            Instructions = "Setze dich auf die Kante eines Stuhls und strecke ein Bein mit aufgestellter Ferse nach vorn. Neige den Oberkörper leicht nach vorn, bis du die Dehnung in der Wade spürst. Halte sie und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung im Sitzen",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6eac014e-fdf0-54c9-9dfb-5e1a41ab86ee"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Standing Calves Calf Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe etwa eine Armlänge vor einer Wand und stütze die Hände auf Schulterhöhe ab. Setze einen Fuß zurück, die Ferse bleibt am Boden, das hintere Bein gestreckt, und beuge das vordere Knie leicht. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung stehend",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("245ae7d8-f667-5885-b191-5aa4bc29a9d0"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Neck Side Stretch",
+                            Equipment = "none",
+                            Instructions = "Sitze oder stehe aufrecht mit entspannten Schultern. Neige das Ohr zur Schulter und halte die Dehnung ohne Ruck. Wechsle danach die Seite.",
+                            Kind = "stretch",
+                            Name = "Nackendehnung zur Seite",
+                            PerSide = true,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("c6f8f404-7cf6-573d-ab27-205af0f30db1"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Back Pec Stretch",
+                            Equipment = "none",
+                            Instructions = "Strecke die Arme nach vorn, kreuze sie, verschränke die Finger und drehe die Handflächen nach außen. Hebe die Arme langsam vom Körper weg, bis du die Dehnung in Schultern und oberem Rücken spürst. Halte sie.",
+                            Kind = "stretch",
+                            Name = "Schulter- und Rückendehnung mit verschränkten Armen",
+                            PerSide = false,
+                            Regions = new[] { "back", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6c280583-d8e6-58e7-b2bd-e016626b84ef"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Calf Push Stretch with Hands against Wall",
+                            Equipment = "none",
+                            Instructions = "Stelle dich vor eine Wand und stütze die Hände auf Schulterhöhe ab. Setze einen Fuß zurück, Ferse am Boden, das Bein gestreckt, und lehne dich mit leicht gebeugtem vorderem Knie nach vorn. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung mit Druck gegen die Wand",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9aa20fa4-853f-5c55-aa4c-1e2a0c8208fb"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Hug Knees to Chest",
+                            Equipment = "none",
+                            Instructions = "Gehe aus dem schulterbreiten Stand tief in die Hocke und umfasse die Knie mit den Armen. Ziehe sie zur Brust, halte kurz und stehe langsam wieder auf.",
+                            Kind = "mobility",
+                            Name = "Knie zur Brust ziehen",
+                            PerSide = false,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("45bfc535-4f3b-5929-9b21-7a8b2a2c0542"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Iron Cross Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, die Arme seitlich ausgestreckt, und hebe die gestreckten Beine zur Decke. Senke die Beine langsam zu einer Seite, bis die Füße fast den Boden berühren. Halte kurz, hole die Beine zurück und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Iron Cross (Dehnung)",
+                            PerSide = true,
+                            Regions = new[] { "back", "legs", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("1b391afd-6f2a-5f07-82dd-326d18da56dc"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Seated Glute Stretch",
+                            Equipment = "none",
+                            Instructions = "Sitze mit ausgestreckten Beinen und lege den Knöchel eines Beins über den gegenüberliegenden Oberschenkel. Stütze dich mit einer Hand hinter dir ab und drücke das Knie mit der anderen Hand sanft nach unten. Halte die Dehnung und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Gesäßdehnung im Sitzen",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("663390c1-3763-59d7-9f6b-3b6d0f1ab4d9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Wrist Circles",
+                            Equipment = "none",
+                            Instructions = "Strecke die Arme nach vorn und balle beide Hände zu Fäusten. Kreise mit den Handgelenken kontrolliert, die Arme bleiben ruhig. Wechsle zwischendurch die Drehrichtung.",
+                            Kind = "mobility",
+                            Name = "Handgelenkkreisen",
+                            PerSide = false,
+                            Regions = new[] { "arms" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6b94557d-d6cc-5135-94a8-c9db392eb70e"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Crab Twist Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Sitze mit angewinkelten Knien, stütze die Hände hinter dir auf und hebe die Hüfte an. Strecke ein Bein nach vorn und greife gleichzeitig mit der Gegenhand zu den Zehen. Kehre zurück und wechsle die Seite im Wechsel.",
+                            Kind = "mobility",
+                            Name = "Crab Twist mit Zehenberührung",
+                            PerSide = false,
+                            Regions = new[] { "legs", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("d6af4fc9-de34-5f40-903e-9892531926bd"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Butterfly Yoga Pose",
+                            Equipment = "none",
+                            Instructions = "Sitze am Boden, bringe die Fußsohlen zusammen und lasse die Knie nach außen fallen. Halte die Füße mit den Händen, richte den Rücken auf und drücke die Knie sanft Richtung Boden. Halte die Dehnung der Innenseite der Oberschenkel.",
+                            Kind = "stretch",
+                            Name = "Schmetterlingsdehnung",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("0c4bab96-a5c1-58e1-bd9f-dc86e83e1a50"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Hamstring Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit und setze einen Fuß nach vorn, das Gewicht liegt auf dem vorderen Bein. Beuge dich mit geradem Rücken langsam aus der Hüfte nach vorn und greife mit beiden Händen zum Fuß. Halte die Dehnung und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Beinbeuger-Dehnung",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("f4ef9604-f72c-5753-b975-12b9d3327c6e"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "All Fours Quad Stretch",
+                            Equipment = "none",
+                            Instructions = "Gehe in den Vierfüßlerstand, Hände unter den Schultern, Knie unter der Hüfte. Strecke ein Bein nach hinten, beuge das Knie und senke die Hüfte Richtung Boden, bis du die Dehnung vorn am Oberschenkel spürst. Halte sie und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Quadrizepsdehnung auf allen Vieren",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9b7d20c1-bb12-590d-a2eb-7c47202fe656"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Chair Leg Extended Stretch",
+                            Equipment = "none",
+                            Instructions = "Setze dich aufrecht auf die Stuhlkante und strecke ein Bein mit aufgestellter Ferse nach vorn. Neige den Oberkörper leicht nach vorn, bis du die Dehnung im Bein spürst. Halte sie und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Beindehnung auf dem Stuhl (Bein gestreckt)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("51932881-6834-579c-94a7-3c326b21825f"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Hip Flexor Stretch",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Knie dich vor den Gymnastikball und stelle einen Fuß mit 90° gebeugtem Knie vorn auf den Ball. Strecke das andere Bein gestreckt nach hinten und schiebe die Hüfte nach vorn, bis du die Dehnung im Hüftbeuger spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Hüftbeuger-Dehnung auf Gymnastikball",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("d9bef83d-ef3e-565e-9f51-eb894d4c6a37"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Seated Hamstring Stretch",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze mit 90° gebeugten Knien auf dem Ball und laufe mit den Füßen nach vorn, bis der obere Rücken auf dem Ball liegt und die Beine gestreckt sind. Lege die Hände an die Hüften, spanne den Rumpf an und senke dich langsam ab. Halte die Dehnung.",
+                            Kind = "stretch",
+                            Name = "Beinbeuger-Dehnung sitzend auf Gymnastikball",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("9461e434-c617-57c1-9d89-3fade6de3ea0"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Intermediate Hip Flexor and Quad Stretch",
+                            Equipment = "Seil",
+                            Instructions = "Stehe aufrecht und halte dich an etwas Stabilem fest. Beuge ein Knie, greife das Seil am Fuß und ziehe die Ferse langsam zum Gesäß. Halte die Dehnung vorn am Oberschenkel und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Hüftbeuger- und Quadrizepsdehnung (fortgeschritten)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("41c67b14-c995-572a-aa35-714c160fc1d9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Leg Up Hamstring Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken und ziehe ein Knie zur Brust, die Hände halten Oberschenkel oder Schienbein. Strecke das Bein so weit wie möglich nach oben. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Beinbeuger-Dehnung mit angehobenem Bein",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("62c47c9b-c61a-5f2d-8348-6c14f4e5e4bc"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Reclining Big Toe Pose with Rope",
+                            Equipment = "Seil",
+                            Instructions = "Lege dich auf den Rücken und lege ein Seil um den Fußballen eines Beins. Hebe das gestreckte Bein mit angezogenem Fuß Richtung Brust und ziehe sanft am Seil. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Liegende Zehenfass-Dehnung mit Seil",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("2eeeb603-f69a-575a-a3b9-9658af1cf279"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Runners Stretch",
+                            Equipment = "none",
+                            Instructions = "Stehe hüftbreit, mache einen Schritt nach vorn und beuge das vordere Knie, das hintere Bein bleibt gestreckt. Stütze die Hände auf den vorderen Oberschenkel und halte die Dehnung. Wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Läuferdehnung",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("f18238c2-69ab-5dfd-93a4-3a81f9ed89e2"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Seated Wide Angle Pose Sequence",
+                            Equipment = "none",
+                            Instructions = "Sitze mit weit gegrätschten, gestreckten Beinen, die Füße angezogen, die Hände hinter dir aufgestützt. Beuge dich mit geradem Rücken aus der Hüfte nach vorn, bis du die Dehnung in den Beinen spürst. Halte sie einige Atemzüge.",
+                            Kind = "stretch",
+                            Name = "Grätschsitz-Dehnung (Folge)",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("1809bb92-6de7-52cf-b08c-b4d7a2db8849"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Standing Hamstring and Calf Stretch with Strap",
+                            Equipment = "Seil",
+                            Instructions = "Stehe aufrecht und lege einen Gurt um den Fußballen eines Beins, die Enden in beiden Händen. Halte das Bein gestreckt und neige dich mit geradem Rücken aus der Hüfte nach vorn. Halte die Dehnung in Beinbeuger und Wade und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Beinbeuger-Dehnung stehend mit Gurt",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("4c43c233-a94e-58d5-87ef-15a306b6fb8e"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "World Greatest Stretch",
+                            Equipment = "none",
+                            Instructions = "Gehe in den Ausfallschritt und setze beide Hände neben den vorderen Fuß. Senke das hintere Knie, drehe den Oberkörper zur Seite und strecke den Arm zur Decke. Kehre zurück, strecke das vordere Bein und wechsle die Seite.",
+                            Kind = "mobility",
+                            Name = "World Greatest Stretch",
+                            PerSide = true,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("0750f831-1825-5ea2-839c-34d35754f7c0"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Lying Calves Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, ein Bein ist gestreckt. Ziehe die Zehen des anderen Fußes mit den Händen oder einem Handtuch sanft zum Körper, bis du die Dehnung in der Wade spürst. Halte sie und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Wadendehnung mit Hilfe liegend",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("31061a08-64c9-5846-8a2c-f3e757421d9f"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Lying Glutes Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, beuge ein Knie und lege den Knöchel auf den gegenüberliegenden Oberschenkel. Umfasse den Oberschenkel und ziehe ihn sanft zur Brust. Halte die Dehnung und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Gesäßdehnung mit Hilfe liegend",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("91d92274-6137-5bb7-9077-a0bf5d47e30c"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Lying Gluteus and Piriformis Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, den Knöchel eines Beins knapp über dem gegenüberliegenden Knie. Ziehe den unteren Oberschenkel mit beiden Händen zur Brust, bis du die Dehnung tief im Gesäß spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Gesäß- und Piriformis-Dehnung mit Hilfe liegend",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("99ccab41-0ca7-5eb0-833f-b804faf42964"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Side Lying Adductor Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich seitlich, die Beine gestreckt übereinander, das untere Bein leicht gebeugt. Stelle den oberen Fuß auf eine stabile Erhöhung wie Bank oder Stufe und senke das gestreckte Bein langsam ab, bis du die Dehnung an der Innenseite des Oberschenkels spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Adduktorendehnung seitlich liegend mit Hilfe",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("3e9de2a9-f77b-5461-8174-4cb3b6aa037d"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Prone Lying Quads Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Bauch, die Beine gestreckt. Beuge ein Knie, greife Fuß oder Knöchel und ziehe die Ferse sanft zum Gesäß. Halte die Dehnung und wechsle das Bein.",
+                            Kind = "stretch",
+                            Name = "Quadrizepsdehnung liegend mit Hilfe (Bauchlage)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("a28b27f2-9d9c-51d9-b48c-beeec7a989df"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Prone Rectus Femoris Stretch",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Bauch, die Beine gestreckt. Beuge ein Knie, greife den Fuß und ziehe ihn sanft zum Gesäß, bis du die Dehnung vorn am Oberschenkel spürst. Halte sie und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Dehnung Rectus femoris mit Hilfe (Bauchlage)",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("f198f0e4-5158-5a3b-930b-3b3cb50d5274"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Assisted Seated Pectoralis Major Stretch with Stability Ball",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze aufrecht auf dem Gymnastikball und halte einen Ball mit gestreckten Armen vor dir. Führe ihn langsam zur Brust, bis du die Dehnung in der Brustmuskulatur spürst, und kehre kontrolliert zurück.",
+                            Kind = "stretch",
+                            Name = "Brustdehnung sitzend mit Gymnastikball und Hilfe",
+                            PerSide = false,
+                            Regions = new[] { "chest" }
+                        },
+                        new
+                        {
+                            Id = new Guid("8fa81d83-f2e2-54df-be54-0fceff2e0cd4"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Exercise Ball Seated Triceps Stretch",
+                            Equipment = "Gymnastikball",
+                            Instructions = "Sitze aufrecht auf dem Gymnastikball, einen Arm mit Hantel über dem Kopf. Beuge den Ellbogen und senke das Gewicht hinter den Kopf, der Oberarm bleibt am Ohr. Halte die Dehnung kurz und wechsle den Arm.",
+                            Kind = "stretch",
+                            Name = "Trizeps-Dehnung sitzend auf Gymnastikball",
+                            PerSide = true,
+                            Regions = new[] { "arms" }
+                        },
+                        new
+                        {
+                            Id = new Guid("745accf4-a376-5e8a-a3cb-6b5d71effe0a"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Hip Stretch",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Sitze mit ausgestreckten Beinen und lege die Rolle unter das Gesäß, die Hände stützen hinter dir. Rolle langsam vor und zurück und ziehe dabei die Knie zur Brust. Halte kurz inne, wenn du eine verspannte Stelle findest.",
+                            Kind = "foamRoll",
+                            Name = "Hüftdehnung (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("5a838903-ef87-553b-97b4-b2294345c34f"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Seated Shoulder Flexor Depresor Retractor",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Sitze mit ausgestreckten Beinen und lege die Rolle mit beiden Händen auf die Oberschenkel. Neige dich leicht nach vorn und rolle die Rolle mit gestreckten Armen vom Körper weg. Halte kurz und rolle sie langsam zurück.",
+                            Kind = "foamRoll",
+                            Name = "Schultermobilisation sitzend (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "chest", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("5cdf5c05-d5ef-5467-8485-abb16c66bdd3"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Hip Lat Stretch",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Knie dich hin, die Rolle liegt unter der Hüfte, die Hände stützen auf der Rolle. Rolle langsam nach vorn und strecke dabei die Hüfte. Halte die Dehnung kurz und rolle zurück.",
+                            Kind = "foamRoll",
+                            Name = "Hüft- und Latdehnung (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("77735f96-0fba-5e28-9ee2-fed09098a97a"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Side Lat Stretch",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Stehe schulterbreit mit leicht gebeugten Knien und halte die Rolle mit beiden Händen vor dem Körper. Kippe den Oberkörper mit geradem Rücken aus der Hüfte nach vorn und rolle die Rolle mit gestreckten Armen Richtung Füße. Halte die Dehnung im Latissimus kurz.",
+                            Kind = "foamRoll",
+                            Name = "Seitliche Lat-Dehnung (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("eb4558ea-c220-53f2-988f-32fdb6be3da8"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Back Stretch",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Sitze mit ausgestreckten Beinen und lege die Rolle quer unter das Gesäß. Rolle den Körper langsam nach hinten, bis die Rolle am oberen Rücken liegt. Halte kurz inne und rolle zurück.",
+                            Kind = "foamRoll",
+                            Name = "Rückendehnung (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "back" }
+                        },
+                        new
+                        {
+                            Id = new Guid("1736dc67-da91-5fba-ae5d-b2f935c3b2bf"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 60,
+                            EnglishName = "Roller Seated Single Leg Shoulder Flexor Depresor Retractor",
+                            Equipment = "Faszienrolle",
+                            Instructions = "Sitze mit ausgestreckten Beinen und halte die Rolle mit beiden Händen auf den Oberschenkeln. Lehne dich leicht zurück, spanne den Rumpf an und hebe die Rolle mit gestreckten Armen auf Schulterhöhe. Senke sie langsam wieder ab.",
+                            Kind = "foamRoll",
+                            Name = "Schultermobilisation sitzend einbeinig (Faszienrolle)",
+                            PerSide = false,
+                            Regions = new[] { "chest", "shoulders" }
+                        },
+                        new
+                        {
+                            Id = new Guid("049430de-da89-5754-9ad0-1c67d55ac9b9"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Seated Piriformis Stretch",
+                            Equipment = "none",
+                            Instructions = "Sitze mit ausgestreckten Beinen, stelle einen Fuß außen neben das gegenüberliegende Knie. Setze den Gegenellbogen außen ans Knie und drehe den Oberkörper sanft zur Seite. Halte die Dehnung und wechsle die Seite.",
+                            Kind = "stretch",
+                            Name = "Piriformis-Dehnung im Sitzen",
+                            PerSide = true,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("eb0fc91e-77a3-5079-937b-bd98355f6eca"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Rocking Frog Stretch",
+                            Equipment = "none",
+                            Instructions = "Knie dich hüftbreit hin und stütze die Hände vor dir auf. Verlagere das Gewicht nach vorn und schiebe die Hüfte kontrolliert zurück und nach oben. Halte die Dehnung und achte auf einen geraden Rücken.",
+                            Kind = "stretch",
+                            Name = "Rocking-Frog-Dehnung",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("b2d84342-d409-50d2-9842-1d5e87221089"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Pelvic Tilt",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, die Knie gebeugt und die Füße flach am Boden. Spanne den Bauch an und kippe das Becken, sodass der untere Rücken in den Boden drückt. Halte kurz und löse die Spannung wieder.",
+                            Kind = "mobility",
+                            Name = "Beckenkippen im Liegen",
+                            PerSide = false,
+                            Regions = new[] { "back", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("1603f6da-8614-572e-86ba-d6a718bddd35"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Basic Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit, die Arme hängen seitlich. Beuge dich mit geradem Rücken und leicht gebeugten Knien aus der Hüfte nach vorn und greife in Richtung der Zehen. Halte unten kurz und richte dich langsam wieder auf.",
+                            Kind = "mobility",
+                            Name = "Zehenberühren",
+                            PerSide = false,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("976044da-6dad-51b9-a1ae-d72323eb290d"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Side-to-side Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit mit seitlich ausgestreckten Armen. Beuge dich zur Seite und führe die Hand zum gleichseitigen Fuß, richte dich auf und wechsle die Seite. Bewege dich kontrolliert.",
+                            Kind = "mobility",
+                            Name = "Zehenberühren seitlich im Wechsel",
+                            PerSide = false,
+                            Regions = new[] { "legs", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6f582896-3410-5561-8d38-100e078eacea"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Arms Apart Circular Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit, die Arme seitlich ausgestreckt. Beuge dich mit geradem Bein aus der Hüfte nach vorn, berühre mit einer Hand die Zehen und hebe dabei das andere Bein gestreckt nach hinten an. Halte das Gleichgewicht und wechsle die Seite.",
+                            Kind = "mobility",
+                            Name = "Zehenberühren mit Beinheben",
+                            PerSide = false,
+                            Regions = new[] { "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("6ed2e2fb-79c4-5b98-a041-7cb9d662556a"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Hands Reversed Clasped Circular Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit, beuge dich mit geradem Rücken und leicht gebeugten Knien nach vorn und verschränke die Hände hinter den Beinen. Führe sie in einer Kreisbewegung nach oben über den Kopf, die Beine bleiben gestreckt. Kehre kontrolliert zurück.",
+                            Kind = "mobility",
+                            Name = "Kreisendes Zehenberühren mit umgekehrt verschränkten Händen",
+                            PerSide = false,
+                            Regions = new[] { "shoulders", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("c4d56525-1a25-569b-bf82-e9c501b774b4"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Hands Clasped Circular Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit, die Hände vor der Brust verschränkt. Beuge dich mit geradem Rücken aus der Hüfte nach vorn und führe die Hände in einem Kreis Richtung Zehen, so weit es ohne Zwang geht. Halte unten kurz und richte dich langsam auf.",
+                            Kind = "mobility",
+                            Name = "Kreisendes Zehenberühren mit verschränkten Händen",
+                            PerSide = false,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("169a360d-6088-58b9-894d-c5ffcc5c096e"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Two Toe Touch",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit, die Arme seitlich ausgestreckt. Beuge dich mit geradem Rücken und leicht gebeugten Knien nach vorn und greife mit beiden Händen in Richtung der Zehen. Halte unten kurz und richte dich langsam auf.",
+                            Kind = "mobility",
+                            Name = "Zehenberühren mit ausgestreckten Armen",
+                            PerSide = false,
+                            Regions = new[] { "back", "legs" }
+                        },
+                        new
+                        {
+                            Id = new Guid("7e0fa16f-3448-5e86-9c02-4fbb1bcc977d"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Swing 360",
+                            Equipment = "none",
+                            Instructions = "Stehe schulterbreit mit leicht gebeugten Knien und strecke die Arme nach vorn. Spanne den Rumpf an und schwinge die Arme in einer Kreisbewegung mit drehendem Oberkörper. Wiederhole die Bewegung kontrolliert.",
+                            Kind = "mobility",
+                            Name = "Swing 360",
+                            PerSide = false,
+                            Regions = new[] { "shoulders", "core" }
+                        },
+                        new
+                        {
+                            Id = new Guid("5ba94ad7-a93e-5adb-8ec3-8c97cb8c186b"),
+                            CatalogVersion = "2026.12.1-mobility",
+                            DefaultDurationSeconds = 30,
+                            EnglishName = "Bent Knee Lying Twist",
+                            Equipment = "none",
+                            Instructions = "Lege dich auf den Rücken, die Knie gebeugt, die Arme seitlich ausgestreckt. Senke die geschlossenen Knie langsam zu einer Seite Richtung Boden, halte kurz und hole sie mit Rumpfspannung zurück. Wechsle die Seite.",
+                            Kind = "mobility",
+                            Name = "Liegende Rumpfdrehung mit gebeugten Knien",
+                            PerSide = true,
+                            Regions = new[] { "back", "legs", "core" }
                         });
                 });
 

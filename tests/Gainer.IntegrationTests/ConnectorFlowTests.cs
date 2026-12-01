@@ -51,7 +51,9 @@ public sealed partial class ConnectorFlowTests
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",
         "get_training_today", "get_training_analysis", "get_exercise_context", "get_exercise_alternatives",
-        "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "get_user_memory",
+        "search_mobility_exercises",
+        "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
+        "get_user_memory",
     ];
     private static readonly string[] ExpectedSkills =
     [
@@ -487,9 +489,12 @@ public sealed partial class ConnectorFlowTests
             ["from"] = Today.AddDays(-45).ToString("yyyy-MM-dd"),
         }))
         {
-            Guid[] ids = longer.RootElement.GetProperty("sessions").EnumerateArray()
-                .Select(item => item.GetProperty("sessionId").GetGuid()).ToArray();
+            JsonElement[] sessions = longer.RootElement.GetProperty("sessions").EnumerateArray().ToArray();
+            Guid[] ids = sessions.Select(item => item.GetProperty("sessionId").GetGuid()).ToArray();
             Assert.AreSequenceEqual(new[] { own.CardioSessionId, own.OldCardioSessionId }, ids);
+            Assert.AreEqual("Rad-Ergometer", sessions[0].GetProperty("activityLabel").GetString());
+            Assert.AreEqual("Rowing", sessions[1].GetProperty("activityType").GetString());
+            Assert.AreEqual("Rudergerät", sessions[1].GetProperty("activityLabel").GetString());
         }
 
         using (JsonDocument detail = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own.CardioSessionId }))
@@ -498,6 +503,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(ExpectedHeartRate, root.GetProperty("heartRateBpm").EnumerateArray().Select(item => item.GetInt32()).ToArray());
             Assert.AreSequenceEqual(ExpectedRrIntervals, root.GetProperty("rrIntervalsMs").EnumerateArray().Select(item => item.GetInt32()).ToArray());
             Assert.AreEqual(5, root.GetProperty("sampleIntervalSeconds").GetInt32());
+            Assert.AreEqual("Rad-Ergometer", root.GetProperty("activityLabel").GetString());
             Assert.AreEqual(110, root.GetProperty("targetZone").GetProperty("lowBpm").GetInt32());
             Assert.AreEqual("Warm-up", root.GetProperty("phases")[0].GetProperty("name").GetString());
             Assert.AreEqual(150, root.GetProperty("recoveryStartBpm").GetInt32());
@@ -620,6 +626,42 @@ public sealed partial class ConnectorFlowTests
 
         Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["region"] = "neck" })).IsError);
         Assert.IsTrue((await CallAsync(mcp, "search_exercises", new() { ["muscle"] = "neck" })).IsError);
+
+        await AssertMobilitySearchAsync(mcp);
+    }
+
+    // The mobility catalog is global and static: both users see the same entries, and it stays out of search_exercises.
+    private async Task AssertMobilitySearchAsync(McpClient mcp)
+    {
+        using (JsonDocument english = await JsonAsync(mcp, "search_mobility_exercises", new() { ["query"] = "hamstrings stretch" }))
+        {
+            JsonElement stretch = english.RootElement.GetProperty("exercises").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Beinbeuger-Dehnung");
+            Assert.AreEqual("Hamstring Stretch", stretch.GetProperty("englishName").GetString());
+            Assert.AreEqual("Stretch", stretch.GetProperty("kind").GetString());
+            Assert.IsTrue(stretch.GetProperty("perSide").GetBoolean());
+            Assert.AreEqual(30, stretch.GetProperty("defaultDurationSeconds").GetInt32());
+            Assert.AreEqual(AllRegionKeys.Length, english.RootElement.GetProperty("regions").GetArrayLength());
+        }
+
+        using (JsonDocument rollers = await JsonAsync(mcp, "search_mobility_exercises", new()
+        {
+            ["kind"] = "foamroll",
+            ["region"] = "Back",
+        }))
+        {
+            JsonElement[] items = [.. rollers.RootElement.GetProperty("exercises").EnumerateArray()];
+            Assert.IsNotEmpty(items);
+            Assert.IsTrue(items.All(item => item.GetProperty("kind").GetString() == "FoamRoll"));
+        }
+
+        using (JsonDocument none = await JsonAsync(mcp, "search_exercises", new() { ["query"] = "Beinbeuger-Dehnung" }))
+        {
+            Assert.AreEqual(0, none.RootElement.GetProperty("exercises").GetArrayLength());
+        }
+
+        Assert.IsTrue((await CallAsync(mcp, "search_mobility_exercises", new() { ["kind"] = "cardio" })).IsError);
+        Assert.IsTrue((await CallAsync(mcp, "search_mobility_exercises", new() { ["region"] = "neck" })).IsError);
     }
 
     private async Task<(Guid Id, string Name)> BaseStrengthExerciseAsync(Guid userId)
@@ -683,7 +725,7 @@ public sealed partial class ConnectorFlowTests
         DateTime cardioStart = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-1), Gainer.Core.Insights.LocalDays.Default).AddHours(17);
         context.CardioSessions.AddRange(
             Cardio(seed.CardioSessionId, cardioStart, $"Intervalle {label}", now),
-            Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now));
+            Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now, CardioActivityTypes.Rowing));
         context.WaterIntakeDays.AddRange(
             Water(Today, waterTodayMl, now),
             Water(Today.AddDays(-3), 2000, now));
@@ -740,29 +782,32 @@ public sealed partial class ConnectorFlowTests
             SupersetId = supersetId,
         };
 
-    private static CardioSession Cardio(Guid id, DateTime startedAtUtc, string? templateName, DateTime now) => new()
-    {
-        Id = id,
-        StartedAtUtc = startedAtUtc,
-        EndedAtUtc = startedAtUtc.AddMinutes(30),
-        TargetZoneLowBpm = 110,
-        TargetZoneHighBpm = 140,
-        SampleIntervalSeconds = 5,
-        HeartRateBpm = [0, 120, 130, 140],
-        RrIntervalsMs = [500, 510],
-        SensorName = "Gurt",
-        DistanceKm = 12.5m,
-        AveragePowerWatts = 180m,
-        EnergyKcal = 300m,
-        Notes = "Locker",
-        RecoveryStartBpm = 150,
-        RecoveryEndBpm = 120,
-        TemplateName = templateName,
-        Phases = templateName is null ? null : [new CardioPhaseValues(0, 600, "Warm-up", 100, 120)],
-        CreatedAtUtc = now,
-        UpdatedAtUtc = now,
-        Version = 1,
-    };
+    private static CardioSession Cardio(
+        Guid id, DateTime startedAtUtc, string? templateName, DateTime now,
+        string activityType = CardioActivityTypes.IndoorCycling) => new()
+        {
+            Id = id,
+            ActivityType = activityType,
+            StartedAtUtc = startedAtUtc,
+            EndedAtUtc = startedAtUtc.AddMinutes(30),
+            TargetZoneLowBpm = 110,
+            TargetZoneHighBpm = 140,
+            SampleIntervalSeconds = 5,
+            HeartRateBpm = [0, 120, 130, 140],
+            RrIntervalsMs = [500, 510],
+            SensorName = "Gurt",
+            DistanceKm = 12.5m,
+            AveragePowerWatts = 180m,
+            EnergyKcal = 300m,
+            Notes = "Locker",
+            RecoveryStartBpm = 150,
+            RecoveryEndBpm = 120,
+            TemplateName = templateName,
+            Phases = templateName is null ? null : [new CardioPhaseValues(0, 600, "Warm-up", 100, 120)],
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            Version = 1,
+        };
 
     private static WaterIntakeDay Water(DateOnly date, int amountMl, DateTime now) => new()
     {

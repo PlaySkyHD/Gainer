@@ -46,7 +46,8 @@ public sealed partial class ConnectorFlowTests
             CallToolResult result = await CallAsync(mcp, tool.Name, []);
             if (result.IsError ?? false)
             {
-                // Tools that need one of several optional arguments have no result here; any other error fails below.
+                // Tools that need one of several optional arguments, or data this account lacks (the calorie calculator needs
+                // the personal data), have no result here; any other error fails below.
                 needArguments.Add(tool.Name);
                 continue;
             }
@@ -66,7 +67,7 @@ public sealed partial class ConnectorFlowTests
     private static readonly string[] ToolsWithEmptyFields =
         ["get_training_today", "get_body_goals", "get_overview", "get_nutrition_targets", "get_training_schedule"];
 
-    private static readonly string[] ToolsWithAlternativeArguments = ["get_exercise_context"];
+    private static readonly string[] ToolsWithAlternativeArguments = ["get_exercise_context", "preview_nutrition_targets"];
 
     private static bool HasRequiredArguments(JsonElement inputSchema) =>
         inputSchema.TryGetProperty("required", out JsonElement required) && required.GetArrayLength() > 0;

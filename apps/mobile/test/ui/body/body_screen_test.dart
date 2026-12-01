@@ -4,16 +4,25 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
+import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
+import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
 
+import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
@@ -785,7 +794,8 @@ void main() {
       ),
     );
     final preferences = TrainingPreferences(store: store);
-    await preferences.write(
+    await seedTrainingPreferences(
+      preferences,
       const TrainingPreferenceValues(weightUnit: WeightUnit.lbs),
     );
     final model = BodyViewModel(repository, trainingPreferences: preferences);
@@ -882,6 +892,205 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
   });
+
+  group('Bedarfsrechner am Körperziel', () {
+    /// Mit [calculatedDaysAgo] gibt es eine berechnete Zielphase für das
+    /// Körperziel, die so viele Tage vor heute begann.
+    Future<void> pumpWithCalculator(
+      WidgetTester tester, {
+      required bool goal,
+      int? calculatedDaysAgo,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final store = LocalSyncStore(database: database, accountId: accountId);
+      final repository = BodyRepository(store: store, clock: () => _fixedNow);
+      if (goal) {
+        await repository.activateGoal(
+          kind: BodyGoalKind.bulk,
+          startWeightKg: 80,
+          targetWeightKg: 85,
+          startDate: '2026-10-01',
+          targetDate: null,
+        );
+      }
+      var now = _fixedNow;
+      final nutrition = NutritionRepository(store: store, clock: () => now);
+      if (calculatedDaysAgo != null) {
+        now = _fixedNow.subtract(Duration(days: calculatedDaysAgo));
+        await _saveCalculatedTarget(nutrition, repository, now);
+        now = _fixedNow;
+      }
+      final personalData = personalDataFor(store, now: _fixedNow);
+      addTearDown(personalData.dispose);
+      final model = BodyViewModel(
+        repository,
+        energyCalculator: EnergyCalculatorFeature(
+          nutrition: nutrition,
+          body: repository,
+          personalData: personalData,
+        ),
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('mit Hinweis zur Neuberechnung fragt die Zeile und öffnet den '
+        'Rechner als Neuberechnung', (tester) async {
+      await pumpWithCalculator(tester, goal: true, calculatedDaysAgo: 28);
+
+      final row = find.byKey(const ValueKey('body-calculate-energy'));
+      for (final text in [
+        'Kalorienziel neu berechnen?',
+        'Letzte Berechnung vor 4 Wochen.',
+      ]) {
+        expect(
+          find.descendant(of: row, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      final sheet = tester.widget<EnergyCalculatorSheet>(
+        find.byType(EnergyCalculatorSheet),
+      );
+      expect(sheet.recalculation?.reason, RecalculationReason.age);
+    });
+
+    testWidgets('eine junge berechnete Zielphase zeigt keinen Hinweis', (
+      tester,
+    ) async {
+      await pumpWithCalculator(tester, goal: true, calculatedDaysAgo: 27);
+
+      final row = find.byKey(const ValueKey('body-calculate-energy'));
+      expect(
+        find.descendant(of: row, matching: find.text('Kalorienziel berechnen')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ohne aktives Körperziel gibt es keine Zeile', (tester) async {
+      await pumpWithCalculator(tester, goal: false);
+
+      expect(find.text('Körperziel festlegen'), findsOneWidget);
+      expect(find.byKey(const ValueKey('body-calculate-energy')), findsNothing);
+    });
+
+    testWidgets('die Zeile „Kalorienziel berechnen“ öffnet den Rechner', (
+      tester,
+    ) async {
+      await pumpWithCalculator(tester, goal: true);
+
+      await tester.tap(find.byKey(const ValueKey('body-calculate-energy')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+      // Ohne persönliche Daten führt der Rechner zuerst dorthin.
+      expect(find.text('Profil vervollständigen'), findsOneWidget);
+    });
+
+    testWidgets('nach dem Sichern des Körperziels: „Kalorienziel berechnen?“', (
+      tester,
+    ) async {
+      await pumpWithCalculator(tester, goal: true);
+
+      Future<void> saveGoal() async {
+        await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('body-save-goal')));
+        await tester.pumpAndSettle();
+        expect(find.text('Kalorienziel berechnen?'), findsOneWidget);
+      }
+
+      await saveGoal();
+      await tester.tap(find.byKey(const ValueKey('energy-offer-later')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kalorienziel berechnen?'), findsNothing);
+      expect(find.byType(EnergyCalculatorSheet), findsNothing);
+
+      await saveGoal();
+      await tester.tap(find.byKey(const ValueKey('energy-offer-calculate')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EnergyCalculatorSheet), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+  });
+}
+
+/// Speichert ab [day] eine berechnete Zielphase für das aktive Körperziel:
+/// 22 Jahre, 180,9 cm, 80,47 kg, überwiegend sitzend, 2 × 75 min Kraft.
+Future<void> _saveCalculatedTarget(
+  NutritionRepository nutrition,
+  BodyRepository body,
+  DateTime day,
+) async {
+  final goal = (await body.read()).activeGoal!;
+  final record = EnergyDerivationRecord.create(
+    derivation: EnergyCalculator.calculate(
+      EnergyCalculatorInput(
+        person: EnergyPersonInput(
+          sex: EnergySex.male,
+          birthDate: DateTime(2004, 3, 10),
+          onDate: day,
+          heightCm: 180.9,
+          weightKg: 80.47,
+        ),
+        activity: const EnergyActivityInput(
+          mode: EnergyMode.detailed,
+          dailyActivityLevel: EnergyDailyActivityLevel.sedentary,
+          sessions: [
+            EnergySession(
+              kind: EnergyActivityKinds.strength,
+              perWeek: 2,
+              minutes: 75,
+              intensity: EnergyIntensity.moderate,
+            ),
+          ],
+        ),
+        target: const EnergyTargetInput(
+          goal: EnergyGoal.gain,
+          rate: EnergyRate.moderate,
+        ),
+      ),
+    ),
+    bodyGoal: RecalculationHints.goalSnapshot(goal.id, goal.value),
+    origins: const EnergyInputOrigins(
+      weightKg: EnergyValueOrigin.checkIn,
+      dailyActivityLevel: EnergyValueOrigin.manual,
+      sessions: [EnergyValueOrigin.suggested],
+    ),
+  );
+  NutritionDayTarget target(EnergyDayValues values) => NutritionDayTarget(
+    inputMode: NutritionTargetInputMode.grams,
+    kilocalories: values.kilocalories,
+    proteinGrams: values.proteinG,
+    carbohydrateGrams: values.carbsG,
+    fatGrams: values.fatG,
+  );
+  await nutrition.saveCalculatedTargets(
+    training: target(record.targets.trainingDay),
+    restDay: target(record.targets.restDay!),
+    saltGrams: null,
+    fiberGrams: null,
+    calculation: NutritionTargetCalculation(
+      algorithmVersion: record.formula.algorithmVersion,
+      reason: record.reason,
+      derivation: record.toJson(),
+      bodyGoalId: goal.id,
+    ),
+  );
 }
 
 String _localDate(DateTime date) =>

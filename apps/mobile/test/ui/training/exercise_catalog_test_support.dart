@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
+import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
@@ -68,7 +69,9 @@ class CatalogHarness {
 
   set now(DateTime value) => _clock.value = value;
 
-  static Future<CatalogHarness> create() async {
+  static Future<CatalogHarness> create({
+    MobilityCatalogProvider? mobilityCatalog,
+  }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
       database: database,
@@ -79,6 +82,7 @@ class CatalogHarness {
     final repository = TrainingLogRepository(
       store: store,
       catalog: _FixedCatalog(),
+      mobilityCatalog: mobilityCatalog,
       ids: () => testId(id++),
       clock: () => clock.value,
     );

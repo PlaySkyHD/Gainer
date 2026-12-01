@@ -1,0 +1,215 @@
+import 'package:flutter/cupertino.dart';
+
+import '../../../domain/models/nutrition/energy_calculator.dart';
+import '../../core/components/components.dart';
+import '../../core/theme.dart';
+import 'energy_calculator_labels.dart';
+
+/// Ergebnis einer Rechnung: Verbrauch, Anpassung, Tagesziele, Makros,
+/// Warnungen und eingeklappt die Vergleichsformeln. Zeigt nur, was in
+/// [derivation] steht, und rechnet nichts neu; so zeigt die Herleitung einer
+/// alten Zielphase dieselben Zahlen wie beim Berechnen.
+class EnergyResultSection extends StatelessWidget {
+  const EnergyResultSection({
+    required this.derivation,
+    this.header = 'Ergebnis',
+    super.key,
+  });
+
+  final EnergyDerivation derivation;
+  final String header;
+
+  @override
+  Widget build(BuildContext context) {
+    final warnings = derivation.warnings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GainerGroupedSection(
+          header: header,
+          children: _EnergyRows(derivation).rows(),
+        ),
+        const SizedBox(height: GainerSpacing.m),
+        GainerGroupedSection(
+          header: 'Makros pro Tag',
+          children: _macroRows(derivation),
+        ),
+        if (warnings.isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.m),
+          GainerGroupedSection(
+            children: [
+              for (final code in warnings)
+                GainerListRow(
+                  key: ValueKey('energy-warning-$code'),
+                  title: EnergyLabels.warning(code),
+                  leadingIcon: CupertinoIcons.exclamationmark_triangle,
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: GainerSpacing.m),
+        _OtherFormulas(derivation: derivation),
+      ],
+    );
+  }
+
+  static List<Widget> _macroRows(EnergyDerivation derivation) {
+    final targets = derivation.results.targets;
+    final restCarbs = targets.restDayCarbsG;
+    return [
+      GainerListRow(
+        title: 'Protein',
+        value: EnergyLabels.grams(targets.proteinG),
+      ),
+      GainerListRow(title: 'Fett', value: EnergyLabels.grams(targets.fatG)),
+      if (restCarbs == null)
+        GainerListRow(
+          title: 'Kohlenhydrate',
+          value: EnergyLabels.grams(targets.trainingDayCarbsG),
+        )
+      else ...[
+        GainerListRow(
+          title: 'Kohlenhydrate Ruhetag',
+          value: EnergyLabels.grams(restCarbs),
+        ),
+        GainerListRow(
+          title: 'Kohlenhydrate Trainingstag',
+          value: EnergyLabels.grams(targets.trainingDayCarbsG),
+        ),
+      ],
+    ];
+  }
+}
+
+/// Zeilen für Verbrauch und Tagesziele; der Schnell-Modus hat ein Ziel.
+class _EnergyRows {
+  const _EnergyRows(this.derivation);
+
+  final EnergyDerivation derivation;
+
+  List<Widget> rows() {
+    final expenditure = derivation.results.expenditure;
+    final total = derivation.results.total;
+    return [
+      GainerListRow(
+        title: 'Grundumsatz',
+        value: EnergyLabels.kcal(expenditure.bmrKcal),
+      ),
+      ..._activityRows(),
+      GainerListRow(
+        key: const ValueKey('energy-result-tdee'),
+        title: 'Gesamtumsatz',
+        value: EnergyLabels.kcal(total.tdeeKcal),
+      ),
+      GainerListRow(
+        title: 'Anpassung',
+        value: EnergyLabels.adjustment(total.ratePercent, total.adjustmentKcal),
+      ),
+      ..._targetRows(),
+    ];
+  }
+
+  List<Widget> _activityRows() {
+    final expenditure = derivation.results.expenditure;
+    final rest = expenditure.restTdeeKcal;
+    if (rest == null) {
+      return [
+        GainerListRow(
+          title: 'Aktivität',
+          value: EnergyLabels.factor(expenditure.factor),
+        ),
+      ];
+    }
+    return [
+      GainerListRow(
+        title: 'Alltag',
+        subtitle: EnergyLabels.factor(expenditure.factor),
+        value: EnergyLabels.kcal(rest),
+      ),
+      GainerListRow(
+        title: 'Sport/Tag',
+        subtitle: switch (expenditure.sessionNetKcal) {
+          final perSession? when perSession > 0 =>
+            'Ø ${EnergyLabels.kcal(perSession)} je Einheit',
+          _ => null,
+        },
+        value: EnergyLabels.kcal(expenditure.sportKcalPerDay ?? 0),
+      ),
+    ];
+  }
+
+  List<Widget> _targetRows() {
+    final targets = derivation.results.targets;
+    final rest = targets.restDayKcal;
+    if (rest == null) {
+      return [
+        GainerListRow(
+          key: const ValueKey('energy-result-target'),
+          title: 'Ziel',
+          value: EnergyLabels.kcal(targets.trainingDayKcal),
+        ),
+      ];
+    }
+    return [
+      GainerListRow(
+        key: const ValueKey('energy-result-rest-day'),
+        title: 'Ziel Ruhetag',
+        value: EnergyLabels.kcal(rest),
+      ),
+      GainerListRow(
+        key: const ValueKey('energy-result-training-day'),
+        title: 'Ziel Trainingstag',
+        value: EnergyLabels.kcal(targets.trainingDayKcal),
+      ),
+    ];
+  }
+}
+
+/// Harris-Benedict und Katch-McArdle, eingeklappt; darunter Quellen und der
+/// Hinweis auf die Schätzung.
+class _OtherFormulas extends StatefulWidget {
+  const _OtherFormulas({required this.derivation});
+
+  final EnergyDerivation derivation;
+
+  @override
+  State<_OtherFormulas> createState() => _OtherFormulasState();
+}
+
+class _OtherFormulasState extends State<_OtherFormulas> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final comparisons = widget.derivation.results.expenditure.comparisons;
+    final katch = comparisons.katchMcArdleKcal;
+    return GainerGroupedSection(
+      footer:
+          'Quellen: ${widget.derivation.sources.join(', ')}. '
+          '${EnergyLabels.disclaimer}',
+      children: [
+        GainerListRow(
+          key: const ValueKey('energy-other-formulas'),
+          title: 'Andere Formeln',
+          trailing: Icon(
+            _open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+            size: 16,
+            color: GainerDesign.colorsOf(context).secondaryText,
+          ),
+          onTap: () => setState(() => _open = !_open),
+        ),
+        if (_open) ...[
+          GainerListRow(
+            title: 'Harris-Benedict',
+            value: EnergyLabels.kcal(comparisons.harrisBenedictKcal),
+          ),
+          GainerListRow(
+            title: 'Katch-McArdle',
+            subtitle: katch == null ? 'braucht Körperfett' : null,
+            value: katch == null ? '–' : EnergyLabels.kcal(katch),
+          ),
+        ],
+      ],
+    );
+  }
+}

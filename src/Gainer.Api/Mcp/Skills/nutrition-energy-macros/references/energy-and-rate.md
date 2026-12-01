@@ -125,7 +125,7 @@ Defaults (Derivation): a moderate deficit below about 500 kcal/day, protein 1.6�
 
 ## 9. Gainer's calculator against the evidence
 
-What `kcal-calc-v1` does (from the app; there is no MCP tool to run it):
+What `kcal-calc-v1` does (the app and the tools `preview_nutrition_targets` and `apply_calculated_nutrition_targets` compute the same):
 
 - BMR by Mifflin-St Jeor; Harris-Benedict and Katch-McArdle are shown only for comparison.
 - Quick mode: BMR × activity factor 1.2 / 1.375 / 1.55 / 1.725 / 1.9. Detailed mode: BMR × daily-life factor 1.35 / 1.45 / 1.55 / 1.65 plus net sport energy from MET values.
@@ -147,4 +147,4 @@ How to explain it against the evidence:
 | Training-day and rest-day targets | Not an evidence-based fat-loss lever; the weekly mean counts. Fine as a preference. |
 | Warnings | The 1 % and 0.5 % limits match the evidence bands. For lean users even below 1 % can be fast (0.5–0.7 %). |
 
-After 2–4 weeks the calculator's result is only a hypothesis: run the check in section 3 and, if the trend misses the band, suggest a new calculation in the app or a small adjustment the user chooses.
+After 2–4 weeks the calculator's result is only a hypothesis: run the check in section 3 and, if the trend misses the band, suggest a new calculation (`preview_nutrition_targets`, on request) or a small adjustment the user chooses.

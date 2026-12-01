@@ -104,7 +104,10 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
         final template = values.lastTemplate;
         final missingZones =
             template != null && template.needsZones && values.zones.isEmpty;
-        final target = template?.name ?? 'Zielbereich ${values.lastZone} bpm';
+        // Sportart zuerst, damit klar ist, womit „Starten“ beginnt.
+        final target =
+            '${values.lastActivityType.label} · '
+            '${template?.name ?? 'Zielbereich ${values.lastZone} bpm'}';
         final strap = _strapText(session);
         return Padding(
           padding: const EdgeInsets.only(top: GainerSpacing.m),
@@ -116,7 +119,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                 Row(
                   children: [
                     Icon(
-                      CupertinoIcons.heart_fill,
+                      cardioActivityIcon(values.lastActivityType),
                       size: 22,
                       color: colors.accent,
                     ),
@@ -151,8 +154,8 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                   GainerPressable(
                     key: const ValueKey('cardio-offer-missing-zones'),
                     effect: GainerPressEffect.dim,
-                    semanticHint: 'Öffnet die Cardio-Einstellungen',
-                    onTap: () => openCardioSettings(
+                    semanticHint: 'Öffnet Persönliche Daten',
+                    onTap: () => openHeartData(
                       context,
                       preferences: _preferences,
                       feature: widget.feature,
@@ -160,8 +163,9 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Diese Vorlage braucht Pulszonen. Gib Maximalpuls oder '
-                        'Alter in den Cardio-Einstellungen an.',
+                        'Diese Vorlage braucht Pulszonen. Trage unter '
+                        '„Persönliche Daten“ Geburtsdatum oder maximale '
+                        'Herzfrequenz ein.',
                         style: GainerTypography.label.copyWith(
                           color: colors.accent,
                         ),

@@ -11,6 +11,8 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 
+import '../../support/legacy_preferences.dart';
+
 const accountId = '00000000-0000-4000-8000-000000000001';
 String testId(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
@@ -220,6 +222,17 @@ void main() {
       () => repository.updateDetails(id, notes: 'x' * 2001),
       throwsArgumentError,
     );
+
+    final runningId = repository.newSessionId();
+    await repository.saveFinished(
+      finished(runningId).copyWith(activityType: CardioActivityType.running),
+    );
+    expect(
+      () => repository.updateDetails(runningId, averagePowerWatts: 150),
+      throwsArgumentError,
+    );
+    final running = await repository.updateDetails(runningId, distanceKm: 5);
+    expect(running.distanceKm, 5);
   });
 
   test('deleting a not yet synced session drops the queued create', () async {
@@ -254,7 +267,8 @@ void main() {
     expect(prefs.warmupSeconds, 180);
     expect(prefs.alertsEnabled, isTrue);
     expect(prefs.zones, isEmpty);
-    await repository.preferences.write(
+    await seedCardioPreferences(
+      repository.preferences,
       const CardioPreferenceValues(age: 30, restingHeartRate: null),
     );
     final back = await repository.preferences.read();
@@ -290,6 +304,15 @@ void main() {
       expect(clean.averagePowerWatts, 200);
       expect(clean.energyKcal, isNull);
       expect(clean.notes, hasLength(2000));
+      // Ohne Leistung (Laufen) entfällt die Ø-Leistung, Distanz bleibt.
+      final running = CardioRepository.sanitize(
+        dirty.copyWith(
+          activityType: CardioActivityType.running,
+          distanceKm: () => 5.2,
+        ),
+      );
+      expect(running.averagePowerWatts, isNull);
+      expect(running.distanceKm, 5.2);
     });
 
     test('limits RR count, duration and end after start', () {

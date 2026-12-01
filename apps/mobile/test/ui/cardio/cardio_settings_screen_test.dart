@@ -2,10 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
+import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
+import '../../support/legacy_preferences.dart';
+import '../../support/personal_data_support.dart';
 import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
 
@@ -20,6 +24,8 @@ void main() {
 
   Future<void> openSettings(WidgetTester tester) async {
     phoneSize(tester, height: 1200);
+    // „Persönliche Daten“ laden wie in der App vor dem ersten Screen.
+    await tester.runAsync(() async => harness.personalData?.ready);
     await tester.pumpWidget(
       trainingTestApp(
         home: CardioSettingsScreen(preferences: harness.repository.preferences),
@@ -31,92 +37,138 @@ void main() {
   Future<CardioPreferenceValues> stored(WidgetTester tester) async =>
       (await tester.runAsync(harness.repository.preferences.read))!;
 
-  testWidgets('Alter zeigt den geschätzten Maximalpuls', (tester) async {
-    await openSettings(tester);
-    expect(find.text('optional'), findsNWidgets(3));
-
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-age')),
-      '40',
+  /// Speichert Angaben in „Persönliche Daten“ wie die Seite.
+  Future<void> saveProfile(WidgetTester tester, UserProfile values) async {
+    await tester.runAsync(
+      () => saveProfileValues(harness.personalData!, values),
     );
     await settle(tester);
+  }
 
-    expect(find.text('geschätzt 180'), findsOneWidget);
-    expect((await stored(tester)).age, 40);
-    // Zonen aus 180 bpm: Zone 2 = 108–126.
-    expect(find.text('108–126 bpm'), findsOneWidget);
+  group('mit „Persönliche Daten“', () {
+    setUp(() async {
+      await harness.dispose();
+      harness = await CardioHarness.create(personalData: true);
+    });
+
+    testWidgets('keine Eingaben für Alter, Maximalpuls und Ruhepuls mehr, '
+        'stattdessen die Zeile „Herzdaten“', (tester) async {
+      await openSettings(tester);
+
+      expect(find.byType(CupertinoTextField), findsOneWidget); // Wochenziel
+      for (final gone in ['Alter', 'Maximalpuls', 'Ruhepuls']) {
+        expect(find.text(gone), findsNothing);
+      }
+      expect(find.text('Herzdaten'), findsOneWidget);
+      expect(find.text('nicht eingetragen'), findsOneWidget);
+      expect(
+        find.textContaining('Trage unter „Persönliche Daten“'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Zonen rechnen mit der Max-HF 180 aus dem Profil', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      await saveProfile(tester, const UserProfile(maxHeartRateBpm: 180));
+
+      expect(find.text('180 bpm max.'), findsOneWidget);
+      // 50/60/70/80/90/100 % von 180.
+      for (final bounds in [
+        '90–108 bpm',
+        '108–126 bpm',
+        '126–144 bpm',
+        '144–162 bpm',
+        '162–180 bpm',
+      ]) {
+        await scrollIntoView(tester, find.text(bounds));
+        expect(find.text(bounds), findsOneWidget);
+      }
+      expect((await stored(tester)).maxHeartRate, 180);
+    });
+
+    testWidgets('Ruhepuls aus dem Profil rechnet nach Karvonen', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      await saveProfile(
+        tester,
+        const UserProfile(maxHeartRateBpm: 190, restingHeartRateBpm: 60),
+      );
+
+      await scrollIntoView(tester, find.text('138–151 bpm'));
+      expect(find.text('138–151 bpm'), findsOneWidget);
+    });
+
+    testWidgets('ohne Max-HF schätzt Cardio sie aus dem Geburtsdatum', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      // Am 18.10.2026 ist, wer am 18.10.1986 geboren ist, 40: 208 − 28 = 180.
+      await saveProfile(tester, const UserProfile(birthDate: '1986-10-18'));
+
+      expect(find.text('180 bpm max.'), findsOneWidget);
+      await scrollIntoView(tester, find.text('108–126 bpm'));
+      expect(find.text('108–126 bpm'), findsOneWidget);
+    });
+
+    testWidgets('„Herzdaten“ öffnet „Persönliche Daten“', (tester) async {
+      await openSettings(tester);
+
+      await tester.tap(
+        find.byKey(const ValueKey('cardio-settings-heart-data')),
+      );
+      await settle(tester);
+
+      expect(find.byType(PersonalDataScreen), findsOneWidget);
+    });
   });
 
-  testWidgets('angegebener Maximalpuls und Ruhepuls bestimmen die Zonen', (
+  testWidgets('ohne Profil gelten die alten, lokal gespeicherten Werte', (
     tester,
   ) async {
+    await tester.runAsync(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
+        const CardioPreferenceValues(maxHeartRate: 190, restingHeartRate: 60),
+      ),
+    );
     await openSettings(tester);
-    expect(
-      find.textContaining('Gib Maximalpuls oder Alter an'),
-      findsOneWidget,
-    );
 
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-max')),
-      '190',
-    );
-    await settle(tester);
-    expect(find.text('Zone 2'), findsOneWidget);
-    expect(find.text('114–133 bpm'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-rest')),
-      '60',
-    );
-    await settle(tester);
+    expect(find.text('190 bpm max.'), findsOneWidget);
+    await scrollIntoView(tester, find.text('138–151 bpm'));
     expect(find.text('138–151 bpm'), findsOneWidget);
-    final values = await stored(tester);
-    expect((values.maxHeartRate, values.restingHeartRate), (190, 60));
   });
 
-  testWidgets('Werte außerhalb des Bereichs werden nicht gespeichert', (
+  testWidgets('Einstellungen schreiben die alten Pulswerte nie mehr', (
     tester,
   ) async {
+    await tester.runAsync(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
+        const CardioPreferenceValues(maxHeartRate: 190, age: 34),
+      ),
+    );
     await openSettings(tester);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-max')),
-      '50',
-    );
+    await tester.tap(find.byKey(const ValueKey('cardio-settings-alerts')));
     await settle(tester);
 
-    expect(find.text('Erlaubt sind 100 bis 230.'), findsOneWidget);
-    expect((await stored(tester)).maxHeartRate, isNull);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-max')),
-      '',
-    );
-    await settle(tester);
-    expect(find.text('Erlaubt sind 100 bis 230.'), findsNothing);
-  });
-
-  testWidgets('Maximalpuls über 230 wird abgelehnt und der Grund steht da', (
-    tester,
-  ) async {
-    await openSettings(tester);
-    expect(find.textContaining('höchstens mit 230 bpm'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-settings-max')),
-      '240',
-    );
-    await settle(tester);
-
-    expect(find.text('Erlaubt sind 100 bis 230.'), findsOneWidget);
-    expect((await stored(tester)).maxHeartRate, isNull);
+    final raw = await tester.runAsync(
+      () => harness.store.readSyncMetadata(cardioPreferencesKey),
+    ) as Map;
+    expect(raw['alertsEnabled'], isFalse);
+    expect((raw['maxHeartRate'], raw['age']), (190, 34));
+    expect(raw.containsKey('restingHeartRate'), isFalse);
   });
 
   testWidgets('ein älterer Maximalpuls über 230 endet in Zone 5 bei 230', (
     tester,
   ) async {
     await tester.runAsync(
-      () => harness.repository.preferences.write(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 245),
       ),
     );
@@ -130,7 +182,8 @@ void main() {
   for (final scale in [1.3, 1.5, 2.0]) {
     testWidgets('Textgröße $scale läuft nicht über', (tester) async {
       await tester.runAsync(
-        () => harness.repository.preferences.write(
+        () => seedCardioPreferences(
+          harness.repository.preferences,
           const CardioPreferenceValues(
             maxHeartRate: 190,
             age: 40,
@@ -150,9 +203,7 @@ void main() {
       await settle(tester);
 
       for (final finder in [
-        find.byKey(const ValueKey('cardio-settings-max')),
-        find.byKey(const ValueKey('cardio-settings-age')),
-        find.byKey(const ValueKey('cardio-settings-rest')),
+        find.byKey(const ValueKey('cardio-settings-heart-data')),
         find.byKey(const ValueKey('cardio-settings-templates')),
         find.byKey(const ValueKey('cardio-settings-offer')),
         find.byKey(const ValueKey('cardio-settings-weekly')),
@@ -180,18 +231,6 @@ void main() {
     final values = await stored(tester);
     expect(values.alertsEnabled, isFalse);
     expect(values.warmupSeconds, 300);
-  });
-
-  testWidgets('lädt vorhandene Werte in die Felder', (tester) async {
-    await tester.runAsync(
-      () => harness.repository.preferences.write(
-        const CardioPreferenceValues(maxHeartRate: 185, restingHeartRate: 55),
-      ),
-    );
-    await openSettings(tester);
-
-    expect(find.text('185'), findsOneWidget);
-    expect(find.text('55'), findsOneWidget);
   });
 
   testWidgets('Wochenziel: 30 bis 600, Standard 150', (tester) async {

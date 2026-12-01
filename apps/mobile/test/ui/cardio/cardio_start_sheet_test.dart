@@ -2,11 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_format.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_zone_fields.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -109,7 +111,8 @@ void main() {
 
   testWidgets('Zonen-Chips füllen den Bereich', (tester) async {
     await tester.runAsync(
-      () => harness.repository.preferences.write(
+      () => seedCardioPreferences(
+        harness.repository.preferences,
         const CardioPreferenceValues(maxHeartRate: 190),
       ),
     );
@@ -133,8 +136,8 @@ void main() {
     expect(find.byKey(const ValueKey('cardio-zone-chip-1')), findsNothing);
     expect(
       find.text(
-        'Maximalpuls in den Cardio-Einstellungen angeben, um Zonen '
-        'vorzuschlagen',
+        'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche Daten“ '
+        'angeben, um Zonen vorzuschlagen',
       ),
       findsOneWidget,
     );
@@ -231,10 +234,60 @@ void main() {
     expect(find.text('Cardio starten'), findsNothing);
   });
 
-  testWidgets('Sheet bei Textgröße 2 läuft nicht über', (tester) async {
-    harness.platform.hasSensor = false;
-    await openSheet(tester, textScale: 2);
+  testWidgets('Gerät ist vorbelegt, wählbar und wird gemerkt', (tester) async {
+    await tester.runAsync(
+      () => harness.repository.preferences.write(
+        const CardioPreferenceValues(
+          lastActivityType: CardioActivityType.rowing,
+        ),
+      ),
+    );
+    await openSheet(tester);
 
-    expect(tester.takeException(), isNull);
+    final row = find.byKey(const ValueKey('cardio-start-activity'));
+    expect(
+      find.descendant(of: row, matching: find.text('Rudergerät')),
+      findsOneWidget,
+    );
+
+    await tester.tap(row);
+    await pumpUi(tester);
+    // Alle Sportarten stehen zur Wahl.
+    for (final type in CardioActivityType.values) {
+      expect(find.text(type.label), findsWidgets);
+    }
+    await tester.tap(find.text('Laufen').last);
+    await pumpUi(tester);
+    expect(
+      find.descendant(of: row, matching: find.text('Laufen')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('cardio-start')));
+    await pumpUi(tester);
+
+    expect(harness.controller.active?.activityType, CardioActivityType.running);
+    expect(harness.platform.started.single.title, 'Laufen');
+    final stored = await tester.runAsync(
+      () => harness.repository.preferences.read(),
+    );
+    expect(stored!.lastActivityType, CardioActivityType.running);
   });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('Sheet bei Textgröße $scale läuft nicht über', (tester) async {
+      harness.platform.hasSensor = false;
+      await tester.runAsync(
+        () => harness.repository.preferences.write(
+          const CardioPreferenceValues(
+            lastActivityType: CardioActivityType.skiErgometer,
+          ),
+        ),
+      );
+      await openSheet(tester, textScale: scale);
+
+      expect(find.text('Ski-Ergometer'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

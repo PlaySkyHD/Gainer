@@ -123,6 +123,47 @@ void main() {
     expect(stored.energyKcal, isNull);
   });
 
+  testWidgets('Laufen zeigt Label und bietet keine Ø-Leistung an', (
+    tester,
+  ) async {
+    final session = await tester.runAsync(
+      () => harness.seedSession(
+        start: DateTime(2026, 10, 18, 10).toUtc(),
+        activityType: CardioActivityType.running,
+      ),
+    );
+    await openDetail(tester, session!.sessionId);
+
+    expect(find.text('Laufen'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('cardio-detail-activity-icon')),
+      findsOneWidget,
+    );
+    expect(find.text('Ø-Leistung'), findsNothing);
+    expect(find.text('Distanz'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('cardio-field-power')), findsNothing);
+    expect(
+      find.text('Trage die Werte von deiner Uhr oder App ein.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('cardio-field-distance')),
+      '5,2',
+    );
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+
+    expect(find.text('5,2 km'), findsOneWidget);
+    final stored = await tester.runAsync(
+      () => harness.repository.readSession(session.sessionId),
+    );
+    expect(stored!.distanceKm, 5.2);
+    expect(stored.averagePowerWatts, isNull);
+  });
+
   testWidgets('ungültige Ergometerwerte zeigen einen Fehler', (tester) async {
     final session = await seedSmall(tester);
     await openDetail(tester, session.sessionId);
@@ -137,7 +178,7 @@ void main() {
     await settle(tester);
 
     expect(find.text('Erlaubt sind 0 bis 3.000 W.'), findsOneWidget);
-    expect(find.text('Ergometer-Werte'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cardio-ergometer-save')), findsOneWidget);
   });
 
   testWidgets('ein gleicher Ergometer-Fehler meldet sich bei jedem Versuch', (

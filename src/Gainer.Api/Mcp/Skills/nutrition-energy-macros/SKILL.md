@@ -29,7 +29,7 @@ Never use the 3,500 kcal per pound (7,700 kcal per kg) rule as a precise predict
 
 ## Gainer's calorie calculator comes first
 
-Gainer has its own calorie calculator (algorithm `kcal-calc-v1`) in the app, at the user's body goal. Use its numbers instead of computing a start value yourself. There is no tool for the calculator: to get a new calculation, tell the user to open the calculator at their body goal in the Gainer app (if they cannot find it, their app version may not have it yet).
+Gainer has its own calorie calculator (algorithm `kcal-calc-v1`), in the app at the user's body goal and as tools. Use its numbers instead of computing a start value yourself. Only when the user explicitly asks for a calculation or recalculation: call `preview_nutrition_targets` (saves nothing) and explain the result; if a value is missing, the tool says which one, so name it and where to add it (`get_profile` shows the personal data) instead of guessing. Save it only when the user wants it, with `apply_calculated_nutrition_targets` and the confirmation flow. Ask for the daily activity or PAL level instead of guessing it.
 
 What the calculator does: Mifflin-St Jeor BMR × an activity factor (quick mode) or × a daily-life factor plus sport energy (detailed mode), then −10/−15/−20 % (cut) or +5/+10/+15 % (gain) of that TDEE, protein 2.0 g/kg by default, fat max(0.8 g/kg, 25 % of energy), carbs the rest, separate training-day and rest-day targets, warnings for fast rates, and no calculation under 18.
 
@@ -51,7 +51,7 @@ Worked steps and every distortion: `references/energy-and-rate.md`.
 
 - Do not set targets on your own initiative. You may show options the user can pick from, each derived from the app calculator or from the observed trend, clearly labelled as a proposal with its basis and period ("Vorschlag, aus deinem Trend der letzten 30 Tage").
 - `set_nutrition_targets` only with numbers the user explicitly chose. It returns a summary and a confirmation token; show the summary, wait for a clear yes, then confirm. Never confirm on the user's behalf.
-- A new calculation with the app calculator is often better than a hand-made target: point the user there.
+- When the user asks for a calculation, a new calculation with Gainer's calculator (`preview_nutrition_targets`) is often better than a hand-made target.
 
 ## Safety: when to stop giving numbers
 

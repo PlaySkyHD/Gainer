@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
@@ -31,7 +32,9 @@ class WorkoutViewModel extends ChangeNotifier {
     required this.repository,
     required this.activeWorkout,
     required this.workoutId,
-  }) : _preferences = repository.preferences;
+  }) : _preferences = repository.preferences {
+    _preferences.weightUnit.addListener(_onWeightUnit);
+  }
 
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
@@ -66,7 +69,19 @@ class WorkoutViewModel extends ChangeNotifier {
 
   WeightUnit get weightUnit => _settings.weightUnit;
 
+  /// „Persönliche Daten“ mit der Gewichtseinheit; ohne Wert bietet das Menü
+  /// keinen Weg dorthin.
+  PersonalData? get personalData => repository.personalData;
+
   bool get showRir => _settings.showRir;
+
+  /// Die Einheit kommt aus „Persönliche Daten“ und folgt Änderungen dort.
+  void _onWeightUnit() {
+    final unit = _preferences.weightUnit.value;
+    if (_disposed || unit == _settings.weightUnit) return;
+    _settings = _settings.copyWith(weightUnit: unit);
+    _notify();
+  }
 
   /// Details auf dem Sperrbildschirm freigegeben (Training, Übung, Satzposition).
   bool get liveActivityDetails => _settings.liveActivityDetails;
@@ -215,9 +230,6 @@ class WorkoutViewModel extends ChangeNotifier {
     }
     _notify();
   }
-
-  Future<void> setWeightUnit(WeightUnit unit) =>
-      _updateSettings((v) => v.copyWith(weightUnit: unit));
 
   Future<void> setShowRir(bool showRir) =>
       _updateSettings((v) => v.copyWith(showRir: showRir));
@@ -706,6 +718,7 @@ class WorkoutViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _preferences.weightUnit.removeListener(_onWeightUnit);
     super.dispose();
   }
 }

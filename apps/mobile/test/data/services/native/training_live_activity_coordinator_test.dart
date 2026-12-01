@@ -10,6 +10,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 
+import '../../../support/legacy_preferences.dart';
 import '../../../ui/training/rest_timer_test_support.dart';
 import '../../../ui/training/training_test_support.dart';
 
@@ -503,7 +504,8 @@ void main() {
     );
 
     test('Gewichtseinheit lbs rechnet den Zielwert um', () async {
-      await harness.repository.preferences.write(
+      await seedTrainingPreferences(
+        harness.repository.preferences,
         const TrainingPreferenceValues(
           liveActivityDetails: true,
           weightUnit: WeightUnit.lbs,

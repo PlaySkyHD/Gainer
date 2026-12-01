@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart'
+    show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
@@ -74,6 +77,45 @@ void main() {
       expect(find.text('20 kg × 6'), findsOneWidget);
     },
   );
+
+  testWidgets('die Einheit aus „Persönliche Daten“ gilt auch hier (#424)', (
+    tester,
+  ) async {
+    await tester.runAsync(harness.dispose);
+    active.dispose();
+    harness = (await tester.runAsync(
+      () => TrainingHarness.create(personalData: true),
+    ))!;
+    active = ActiveWorkoutController(harness.repository);
+    // Lokal stand früher kg; das Profil sagt lbs.
+    await tester.runAsync(
+      () => harness.store.writeSyncMetadata('trainingPreferences', {
+        'weightUnit': 'kg',
+      }),
+    );
+    await tester.runAsync(
+      () => harness.personalData!.save(
+        const UserProfile(weightUnit: WeightUnit.lbs),
+        {UserProfileField.weightUnit},
+      ),
+    );
+    final workout = await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Push',
+        start: DateTime.utc(2026, 10, 17, 8),
+        end: DateTime.utc(2026, 10, 17, 9),
+        blocks: [
+          _bench(const [LoggedSet(setId: 's1', weightKg: 20, repetitions: 6)]),
+        ],
+      ),
+    );
+
+    await pumpSummary(tester, workout!.workoutId);
+
+    // 120 kg × 2,20462 = 264,6 lbs.
+    expect(find.text('120 kg'), findsNothing);
+    expect(find.textContaining('lbs'), findsWidgets);
+  });
 
   testWidgets('Volumen wird mit Tausenderpunkt und ohne Nachkomma gezeigt', (
     tester,

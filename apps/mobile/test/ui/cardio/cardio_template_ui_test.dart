@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 
+import '../../support/legacy_preferences.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -22,7 +23,9 @@ void main() {
   tearDown(() async => harness.dispose());
 
   Future<void> writePrefs(WidgetTester tester, CardioPreferenceValues v) async {
-    await tester.runAsync(() => harness.repository.preferences.write(v));
+    await tester.runAsync(
+      () => seedCardioPreferences(harness.repository.preferences, v),
+    );
   }
 
   Future<CardioPreferenceValues> stored(WidgetTester tester) async =>
@@ -106,7 +109,7 @@ void main() {
         expect(button(tester, 'cardio-start').onPressed, isNull);
         expect(find.text('Zonen fehlen'), findsOneWidget);
         expect(
-          find.textContaining('in den Cardio-Einstellungen an'),
+          find.textContaining('Trage unter „Persönliche Daten“'),
           findsOneWidget,
         );
         // Zurück zur freien Einheit: Starten geht wieder.
@@ -149,7 +152,8 @@ void main() {
       Duration after = Duration.zero,
     }) async {
       await tester.runAsync(() async {
-        await harness.repository.preferences.write(
+        await seedCardioPreferences(
+          harness.repository.preferences,
           const CardioPreferenceValues(maxHeartRate: 190),
         );
         await harness.controller.start(template: CardioTemplate.norwegian);
@@ -210,7 +214,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('cardio-phase-finished')), findsOne);
       expect(
-        find.text('Vorlage beendet – du kannst beenden oder weiterfahren.'),
+        find.text('Vorlage beendet – du kannst beenden oder weitermachen.'),
         findsOneWidget,
       );
       expect(find.text('Kein Zielbereich'), findsOneWidget);

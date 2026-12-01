@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Rad-Ergometer'), findsOneWidget);
     expect(find.text('30 min'), findsOneWidget);
     expect(find.text('Ø 132 bpm · 78 % in Zone'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.speedometer), findsOneWidget);
     // Neueste zuerst: Cardio (18.), Legs 2 (15.), Push (2.).
     final cardioY = tester.getTopLeft(find.text('Rad-Ergometer')).dy;
     final legsY = tester.getTopLeft(find.text('Legs 2')).dy;
@@ -90,6 +90,21 @@ void main() {
     expect(cardioY, lessThan(legsY));
     expect(legsY, lessThan(pushY));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Zeile zeigt Label und Symbol der Sportart', (tester) async {
+    await tester.runAsync(
+      () => cardio.seedSession(
+        start: DateTime(2026, 10, 18, 9).toUtc(),
+        length: const Duration(minutes: 20),
+        activityType: CardioActivityType.rowing,
+      ),
+    );
+    await pumpHome(tester);
+
+    expect(find.text('Rudergerät'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.arrow_left_right), findsOneWidget);
+    expect(find.text('Rad-Ergometer'), findsNothing);
   });
 
   testWidgets('Zeile lässt fehlende Teile weg', (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 
 import '../../support/contract_fixture.dart';
+import '../../support/energy_input_fixture.dart';
 
 /// Der Bedarfsrechner rechnet wie der Server (`EnergyCalculator.cs`).
 ///
@@ -31,7 +32,7 @@ void main() {
     final actual = jsonDecode(json) as Map<String, Object?>;
 
     expect(actual, equals(expected));
-    _expectSameFieldOrder(actual, expected, 'derivation');
+    expectSameFieldOrder(actual, expected, 'derivation');
     expect(
       actual.keys.join(','),
       'algorithmVersion,inputs,results,warnings,sources',
@@ -204,29 +205,10 @@ void _verify(Map<String, Object?> testCase) {
   final actual =
       jsonDecode(jsonEncode(derivation.toJson())) as Map<String, Object?>;
   expect(actual, equals(testCase['expected']));
-  _expectSameFieldOrder(actual, testCase['expected'], '${testCase['name']}');
+  expectSameFieldOrder(actual, testCase['expected'], '${testCase['name']}');
   final reason = EnergyCalculator.reasonText(derivation);
   expect(reason, testCase['reasonText']);
   expect(reason.length, lessThan(500));
-}
-
-/// `equals` ignoriert die Reihenfolge der Schlüssel, deshalb eigens geprüft.
-void _expectSameFieldOrder(Object? actual, Object? expected, String path) {
-  if (expected is Map<String, Object?>) {
-    final map = actual! as Map<String, Object?>;
-    expect(map.keys.toList(), expected.keys.toList(), reason: path);
-    for (final key in expected.keys) {
-      _expectSameFieldOrder(map[key], expected[key], '$path.$key');
-    }
-  } else if (expected is List<Object?>) {
-    for (var i = 0; i < expected.length; i++) {
-      _expectSameFieldOrder(
-        (actual! as List<Object?>)[i],
-        expected[i],
-        '$path[$i]',
-      );
-    }
-  }
 }
 
 Matcher _throwsCode(String code) => throwsA(
@@ -239,50 +221,8 @@ Matcher _throwsInvalid(List<String> fields) => throwsA(
       .having((e) => e.fields, 'fields', fields),
 );
 
-EnergyCalculatorInput _input(Map<String, Object?> testCase) {
-  final json = testCase['input']! as Map<String, Object?>;
-  T? named<T extends Enum>(List<T> values, String key) =>
-      json[key] == null ? null : values.byName(json[key]! as String);
-  DateTime? date(String key) =>
-      json[key] == null ? null : DateTime.parse(json[key]! as String);
-  double? number(String key) => (json[key] as num?)?.toDouble();
-
-  return EnergyCalculatorInput(
-    person: EnergyPersonInput(
-      sex: named(EnergySex.values, 'sex'),
-      birthDate: date('birthDate'),
-      onDate: date('onDate'),
-      heightCm: number('heightCm'),
-      weightKg: number('weightKg'),
-      bodyFatPercent: number('bodyFatPercent'),
-    ),
-    activity: EnergyActivityInput(
-      mode: named(EnergyMode.values, 'mode'),
-      palLevel: named(EnergyPalLevel.values, 'palLevel'),
-      dailyActivityLevel: named(
-        EnergyDailyActivityLevel.values,
-        'dailyActivityLevel',
-      ),
-      sessions: [
-        for (final item in fixtureList(json['sessions']))
-          _session(item! as Map<String, Object?>),
-      ],
-    ),
-    target: EnergyTargetInput(
-      goal: named(EnergyGoal.values, 'goal'),
-      rate: named(EnergyRate.values, 'rate'),
-      proteinGPerKg:
-          number('proteinGPerKg') ?? EnergyTargetInput.defaultProteinGPerKg,
-    ),
-  );
-}
-
-EnergySession _session(Map<String, Object?> json) => EnergySession(
-  kind: json['kind']! as String,
-  perWeek: (json['perWeek']! as num).toDouble(),
-  minutes: json['minutes']! as int,
-  intensity: EnergyIntensity.values.byName(json['intensity']! as String),
-);
+EnergyCalculatorInput _input(Map<String, Object?> testCase) =>
+    energyInputFromFixture(testCase['input']! as Map<String, Object?>);
 
 EnergyPersonInput _person({
   bool hasBirthDate = true,

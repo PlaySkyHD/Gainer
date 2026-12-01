@@ -59,6 +59,11 @@ public static class CardioSessionValidation
             $"The sensor name cannot exceed {MaximumSensorNameLength} characters.", errors);
         ValidateRange(session.DistanceKm, MaximumDistanceKm, nameof(CardioSessionValues.DistanceKm), errors);
         ValidateRange(session.AveragePowerWatts, MaximumPowerWatts, nameof(CardioSessionValues.AveragePowerWatts), errors);
+        if (session.AveragePowerWatts is not null && CardioActivityTypes.IsKnown(session.ActivityType) &&
+            !CardioActivityTypes.HasPower(session.ActivityType))
+        {
+            errors[nameof(CardioSessionValues.AveragePowerWatts)] = "This activity type has no power.";
+        }
         ValidateRange(session.EnergyKcal, MaximumEnergyKcal, nameof(CardioSessionValues.EnergyKcal), errors);
         string? notes = WorkoutValidation.NormalizeText(session.Notes);
         ValidateMaximumLength(

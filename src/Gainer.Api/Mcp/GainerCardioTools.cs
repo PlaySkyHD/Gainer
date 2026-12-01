@@ -14,7 +14,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
 
     [McpServerTool(Name = "list_cardio_sessions", Title = "Cardio-Einheiten", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Cardio sessions that started on a range of local days, newest first: activity type, name of the " +
+    [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
+        "Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper) with its German label, name of the " +
         "guided template (null for free sessions), start, end, duration in minutes, average and maximum heart rate " +
         "in bpm (from the recorded series, null without signal), distance in km, average power in watts, energy in " +
         "kcal and note. Defaults to the last 30 days; at most 366 days. Use get_cardio_session for the series.")]
@@ -29,6 +30,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
             .Select(item => new CardioSessionListItemResult(
                 item.SessionId,
                 item.ActivityType,
+                CardioActivityTypes.Label(item.ActivityType),
                 item.TemplateName,
                 item.StartedAtUtc,
                 item.EndedAtUtc,
@@ -52,8 +54,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "of samples with signal) in the target zone, where with phases the zone of the phase at each sample counts and " +
         "otherwise the session's target zone (omitted without any zone or signal), HRV as RMSSD in ms from the RR " +
         "intervals (values outside 300-2000 ms and jumps above 20 % are artifacts; omitted below 30 valid differences) " +
-        "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones, the weekly cardio " +
-        "target and the maximum heart rate are stored only on the phone, so zone progress is not available.")]
+        "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones and the weekly cardio " +
+        "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
+        "come from get_profile.")]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,
         CancellationToken cancellationToken = default)
@@ -64,6 +67,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         return new CardioSessionResult(
             session.SessionId,
             session.ActivityType,
+            CardioActivityTypes.Label(session.ActivityType),
             session.TemplateName,
             session.StartedAtUtc,
             session.EndedAtUtc,
@@ -106,6 +110,7 @@ public sealed record CardioSessionListResult(
 public sealed record CardioSessionListItemResult(
     Guid SessionId,
     string ActivityType,
+    string ActivityLabel,
     string? TemplateName,
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,
@@ -120,6 +125,7 @@ public sealed record CardioSessionListItemResult(
 public sealed record CardioSessionResult(
     Guid SessionId,
     string ActivityType,
+    string ActivityLabel,
     string? TemplateName,
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,

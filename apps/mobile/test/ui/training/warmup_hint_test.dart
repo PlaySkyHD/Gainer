@@ -7,6 +7,7 @@ import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../../support/legacy_preferences.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
@@ -58,7 +59,10 @@ Future<_Opened> _open(
   addTearDown(active.dispose);
   if (preferences != null) {
     await tester.runAsync(
-      () => harness.repository.preferences.update(preferences),
+      () async => seedTrainingPreferences(
+        harness.repository.preferences,
+        preferences(await harness.repository.preferences.read()),
+      ),
     );
   }
   if (history != null) {

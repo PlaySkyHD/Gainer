@@ -1,0 +1,482 @@
+{
+  "rules": [
+    "Die Vorschläge sind eine reine Funktion; Server (ActivitySuggestions.cs) und App (activity_suggestions.dart) liefern für jede Eingabe dasselbe Ergebnis und dieselben Texte.",
+    "Fenster: die 28 lokalen Kalendertage bis einschließlich gestern, also onDate−28 bis onDate−1. Es zählt das localDate der Eingabe.",
+    "Eine Einheit zählt nur beendet und mit Ende nach Start. Die Dauer ist Ende − Start in UTC, ungerundet.",
+    "Schritte: nur Tage mit Schrittwert zählen, 0 ist ein Wert. Mehrere Zeilen eines Tages sind ein Tag mit dem höchsten Wert. Unter 14 solchen Tagen sind dailyActivityLevel und avgSteps null und die Notiz notEnoughStepDays steht in notes.",
+    "Abzug je Tag: Minuten aller beendeten Walking-Einheiten × 110 und Running-Einheiten × 160 mit tatsächlicher Dauer (ohne 10- und 180-Minuten-Grenze), nicht unter 0.",
+    "avgSteps ist der Mittelwert der bereinigten Tageswerte, halbe Werte weg von null. Die Stufe folgt aus dem gerundeten Wert: unter 5.000 sedentary, bis 7.499 light, bis 9.999 active, ab 10.000 veryActive.",
+    "Einheiten je Art: nur ab 10 Minuten Dauer; längere als 180 Minuten zählen mit 180. perWeek = Anzahl / 4, minutes = Mittelwert der begrenzten Dauern, halbe Werte weg von null, intensity moderate.",
+    "perWeek ist höchstens 21 (Grenze des Rechners); darüber steht perWeekCapped:<Art> in notes. Eine Art, die der Rechner nicht kennt, entfällt mit unknownKind:<Art>, wenn mindestens eine Einheit zählt.",
+    "Reihenfolge von sessions: strength zuerst, danach die Arten ordinal sortiert. notes: notEnoughStepDays zuerst, danach je Art in derselben Reihenfolge.",
+    "stepDays und activities dürfen in den Fällen abgekürzt sein: from + count erzeugt aufeinanderfolgende Tage, repeat gleiche Einheiten."
+  ],
+  "cases": [
+    {
+      "name": "schritte-24-tage-aktiv",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 12, "steps": 8000 },
+        { "from": "2026-11-13", "count": 12, "steps": 8428 }
+      ],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "active", "avgSteps": 8214, "stepDays": 24, "sessions": [], "notes": [] },
+      "stepText": "Ø 8.214 Schritte an 24 Tagen → Aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "schritte-13-tage-kein-vorschlag",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 13, "steps": 9000 },
+        { "from": "2026-11-14", "count": 3, "steps": null }
+      ],
+      "activities": [],
+      "expected": { "dailyActivityLevel": null, "avgSteps": null, "stepDays": 13, "sessions": [], "notes": ["notEnoughStepDays"] },
+      "stepText": null,
+      "sessionTexts": []
+    },
+    {
+      "name": "genau-14-tage-und-null-schritte-zaehlen",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 13, "steps": 5000 },
+        { "from": "2026-11-14", "count": 1, "steps": 0 }
+      ],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "sedentary", "avgSteps": 4643, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 4.643 Schritte an 14 Tagen → Überwiegend sitzend",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-folgt-dem-gerundeten-mittelwert",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 7, "steps": 4999 },
+        { "from": "2026-11-08", "count": 7, "steps": 5000 }
+      ],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "light", "avgSteps": 5000, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 5.000 Schritte an 14 Tagen → Leicht aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-unter-5000-sitzend",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 4999 }],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "sedentary", "avgSteps": 4999, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 4.999 Schritte an 14 Tagen → Überwiegend sitzend",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-7499-leicht",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 7499 }],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "light", "avgSteps": 7499, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 7.499 Schritte an 14 Tagen → Leicht aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-7500-aktiv",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 7500 }],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "active", "avgSteps": 7500, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 7.500 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-9999-aktiv",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 9999 }],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "active", "avgSteps": 9999, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 9.999 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "stufe-10000-sehr-aktiv",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 28, "steps": 10000 }],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "veryActive", "avgSteps": 10000, "stepDays": 28, "sessions": [], "notes": [] },
+      "stepText": "Ø 10.000 Schritte an 28 Tagen → Sehr aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "mehrere-zeilen-eines-tages-zaehlen-einmal",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 1, "steps": 100 },
+        { "from": "2026-11-01", "count": 14, "steps": 8000 },
+        { "from": "2026-11-02", "count": 1, "steps": null }
+      ],
+      "activities": [],
+      "expected": { "dailyActivityLevel": "active", "avgSteps": 8000, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 8.000 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "fensterraender",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-10-31", "count": 1, "steps": 20000 },
+        { "from": "2026-11-01", "count": 13, "steps": 6000 },
+        { "from": "2026-11-28", "count": 1, "steps": 6000 },
+        { "from": "2026-11-29", "count": 1, "steps": 20000 }
+      ],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-10-31", "startedAtUtc": "2026-10-31T12:00:00Z", "endedAtUtc": "2026-10-31T14:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-01", "startedAtUtc": "2026-11-01T12:00:00Z", "endedAtUtc": "2026-11-01T13:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-28", "startedAtUtc": "2026-11-28T12:00:00Z", "endedAtUtc": "2026-11-28T13:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-29", "startedAtUtc": "2026-11-29T12:00:00Z", "endedAtUtc": "2026-11-29T14:00:00Z" },
+        { "kind": "Walking", "localDate": "2026-11-29", "startedAtUtc": "2026-11-29T15:00:00Z", "endedAtUtc": "2026-11-29T16:00:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "light",
+        "avgSteps": 6000,
+        "stepDays": 14,
+        "sessions": [{ "kind": "strength", "perWeek": 0.5, "minutes": 60, "intensity": "moderate" }],
+        "notes": []
+      },
+      "stepText": "Ø 6.000 Schritte an 14 Tagen → Leicht aktiv",
+      "sessionTexts": ["2 Krafttrainings in 4 Wochen, Ø 60 min"]
+    },
+    {
+      "name": "krafttraining-8-mal-74-minuten",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T18:14:00Z", "repeat": 8 }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 2.0, "minutes": 74, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["8 Krafttrainings in 4 Wochen, Ø 74 min"]
+    },
+    {
+      "name": "5-minuten-ignoriert-240-zaehlen-als-180",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T17:05:00Z" },
+        { "kind": "strength", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T17:00:00Z", "endedAtUtc": "2026-11-12T21:00:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 0.25, "minutes": 180, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["1 Krafttraining in 4 Wochen, Ø 180 min"]
+    },
+    {
+      "name": "genau-10-und-180-minuten",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T17:10:00Z" },
+        { "kind": "strength", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T17:00:00Z", "endedAtUtc": "2026-11-12T20:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T17:00:00Z", "endedAtUtc": "2026-11-14T17:09:59Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 0.5, "minutes": 95, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["2 Krafttrainings in 4 Wochen, Ø 95 min"]
+    },
+    {
+      "name": "erst-begrenzen-dann-mitteln",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T08:00:00Z", "endedAtUtc": "2026-11-10T14:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T17:00:00Z", "endedAtUtc": "2026-11-12T18:00:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 0.5, "minutes": 120, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["2 Krafttrainings in 4 Wochen, Ø 120 min"]
+    },
+    {
+      "name": "mittlere-dauer-halbe-weg-von-null",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T18:00:00Z" },
+        { "kind": "strength", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T17:00:00Z", "endedAtUtc": "2026-11-12T18:01:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 0.5, "minutes": 61, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["2 Krafttrainings in 4 Wochen, Ø 61 min"]
+    },
+    {
+      "name": "gehen-wird-von-den-schritten-des-tages-abgezogen",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 13, "steps": 2700 },
+        { "from": "2026-11-14", "count": 1, "steps": 6000 }
+      ],
+      "activities": [
+        { "kind": "Walking", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T12:00:00Z", "endedAtUtc": "2026-11-14T12:30:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "sedentary",
+        "avgSteps": 2700,
+        "stepDays": 14,
+        "sessions": [{ "kind": "Walking", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" }],
+        "notes": []
+      },
+      "stepText": "Ø 2.700 Schritte an 14 Tagen → Überwiegend sitzend",
+      "sessionTexts": ["1 Geheinheit in 4 Wochen, Ø 30 min"]
+    },
+    {
+      "name": "mehrere-einheiten-eines-tages-auch-unter-10-minuten-werden-abgezogen",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 10000 }],
+      "activities": [
+        { "kind": "Running", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T07:00:00Z", "endedAtUtc": "2026-11-14T07:20:00Z" },
+        { "kind": "Walking", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T18:00:00Z", "endedAtUtc": "2026-11-14T18:05:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "active",
+        "avgSteps": 9732,
+        "stepDays": 14,
+        "sessions": [{ "kind": "Running", "perWeek": 0.25, "minutes": 20, "intensity": "moderate" }],
+        "notes": []
+      },
+      "stepText": "Ø 9.732 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": ["1 Laufeinheit in 4 Wochen, Ø 20 min"]
+    },
+    {
+      "name": "abzug-nimmt-hoechstens-die-schritte-des-tages",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 13, "steps": 7000 },
+        { "from": "2026-11-14", "count": 1, "steps": 1000 }
+      ],
+      "activities": [
+        { "kind": "Running", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T07:00:00Z", "endedAtUtc": "2026-11-14T07:30:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "light",
+        "avgSteps": 6500,
+        "stepDays": 14,
+        "sessions": [{ "kind": "Running", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" }],
+        "notes": []
+      },
+      "stepText": "Ø 6.500 Schritte an 14 Tagen → Leicht aktiv",
+      "sessionTexts": ["1 Laufeinheit in 4 Wochen, Ø 30 min"]
+    },
+    {
+      "name": "abzug-mit-tatsaechlicher-dauer-ueber-180-minuten",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 13, "steps": 3600 },
+        { "from": "2026-11-14", "count": 1, "steps": 30000 }
+      ],
+      "activities": [
+        { "kind": "Walking", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T08:00:00Z", "endedAtUtc": "2026-11-14T12:00:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "sedentary",
+        "avgSteps": 3600,
+        "stepDays": 14,
+        "sessions": [{ "kind": "Walking", "perWeek": 0.25, "minutes": 180, "intensity": "moderate" }],
+        "notes": []
+      },
+      "stepText": "Ø 3.600 Schritte an 14 Tagen → Überwiegend sitzend",
+      "sessionTexts": ["1 Geheinheit in 4 Wochen, Ø 180 min"]
+    },
+    {
+      "name": "kein-abzug-ohne-schrittwert-oder-fuer-andere-arten",
+      "onDate": "2026-11-29",
+      "stepDays": [
+        { "from": "2026-11-01", "count": 14, "steps": 8000 },
+        { "from": "2026-11-20", "count": 1, "steps": null }
+      ],
+      "activities": [
+        { "kind": "IndoorCycling", "localDate": "2026-11-14", "startedAtUtc": "2026-11-14T12:00:00Z", "endedAtUtc": "2026-11-14T13:00:00Z" },
+        { "kind": "Walking", "localDate": "2026-11-20", "startedAtUtc": "2026-11-20T12:00:00Z", "endedAtUtc": "2026-11-20T13:00:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": "active",
+        "avgSteps": 8000,
+        "stepDays": 14,
+        "sessions": [
+          { "kind": "IndoorCycling", "perWeek": 0.25, "minutes": 60, "intensity": "moderate" },
+          { "kind": "Walking", "perWeek": 0.25, "minutes": 60, "intensity": "moderate" }
+        ],
+        "notes": []
+      },
+      "stepText": "Ø 8.000 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": [
+        "1 Rad-Ergometer-Einheit in 4 Wochen, Ø 60 min",
+        "1 Geheinheit in 4 Wochen, Ø 60 min"
+      ]
+    },
+    {
+      "name": "unbeendete-und-negative-einheiten-zaehlen-nicht",
+      "onDate": "2026-11-29",
+      "stepDays": [{ "from": "2026-11-01", "count": 14, "steps": 8000 }],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": null },
+        { "kind": "strength", "localDate": "2026-11-11", "startedAtUtc": "2026-11-11T17:00:00Z", "endedAtUtc": "2026-11-11T16:00:00Z" },
+        { "kind": "Walking", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T17:00:00Z", "endedAtUtc": "2026-11-12T16:00:00Z" },
+        { "kind": "Running", "localDate": "2026-11-13", "startedAtUtc": "2026-11-13T17:00:00Z", "endedAtUtc": null }
+      ],
+      "expected": { "dailyActivityLevel": "active", "avgSteps": 8000, "stepDays": 14, "sessions": [], "notes": [] },
+      "stepText": "Ø 8.000 Schritte an 14 Tagen → Aktiv",
+      "sessionTexts": []
+    },
+    {
+      "name": "alle-arten-in-fester-reihenfolge",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "Walking", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T06:00:00Z", "endedAtUtc": "2026-11-10T06:40:00Z", "repeat": 2 },
+        { "kind": "StairStepper", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T07:00:00Z", "endedAtUtc": "2026-11-10T07:15:00Z", "repeat": 2 },
+        { "kind": "SkiErgometer", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T08:00:00Z", "endedAtUtc": "2026-11-10T08:20:00Z", "repeat": 2 },
+        { "kind": "Running", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T09:00:00Z", "endedAtUtc": "2026-11-10T09:45:00Z", "repeat": 5 },
+        { "kind": "Rowing", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T10:00:00Z", "endedAtUtc": "2026-11-10T10:25:00Z", "repeat": 3 },
+        { "kind": "IndoorCycling", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T11:00:00Z", "endedAtUtc": "2026-11-10T12:00:00Z", "repeat": 6 },
+        { "kind": "Elliptical", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T13:00:00Z", "endedAtUtc": "2026-11-10T13:30:00Z", "repeat": 2 },
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T18:15:00Z", "repeat": 7 }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [
+          { "kind": "strength", "perWeek": 1.75, "minutes": 75, "intensity": "moderate" },
+          { "kind": "Elliptical", "perWeek": 0.5, "minutes": 30, "intensity": "moderate" },
+          { "kind": "IndoorCycling", "perWeek": 1.5, "minutes": 60, "intensity": "moderate" },
+          { "kind": "Rowing", "perWeek": 0.75, "minutes": 25, "intensity": "moderate" },
+          { "kind": "Running", "perWeek": 1.25, "minutes": 45, "intensity": "moderate" },
+          { "kind": "SkiErgometer", "perWeek": 0.5, "minutes": 20, "intensity": "moderate" },
+          { "kind": "StairStepper", "perWeek": 0.5, "minutes": 15, "intensity": "moderate" },
+          { "kind": "Walking", "perWeek": 0.5, "minutes": 40, "intensity": "moderate" }
+        ],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": [
+        "7 Krafttrainings in 4 Wochen, Ø 75 min",
+        "2 Crosstrainer-Einheiten in 4 Wochen, Ø 30 min",
+        "6 Rad-Ergometer-Einheiten in 4 Wochen, Ø 60 min",
+        "3 Rudereinheiten in 4 Wochen, Ø 25 min",
+        "5 Laufeinheiten in 4 Wochen, Ø 45 min",
+        "2 Skiergometer-Einheiten in 4 Wochen, Ø 20 min",
+        "2 Stepper-Einheiten in 4 Wochen, Ø 15 min",
+        "2 Geheinheiten in 4 Wochen, Ø 40 min"
+      ]
+    },
+    {
+      "name": "einzelne-einheit-je-art",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "Elliptical", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T13:00:00Z", "endedAtUtc": "2026-11-10T13:30:00Z" },
+        { "kind": "Rowing", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T10:00:00Z", "endedAtUtc": "2026-11-10T10:30:00Z" },
+        { "kind": "SkiErgometer", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T08:00:00Z", "endedAtUtc": "2026-11-10T08:30:00Z" },
+        { "kind": "StairStepper", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T07:00:00Z", "endedAtUtc": "2026-11-10T07:30:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [
+          { "kind": "Elliptical", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" },
+          { "kind": "Rowing", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" },
+          { "kind": "SkiErgometer", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" },
+          { "kind": "StairStepper", "perWeek": 0.25, "minutes": 30, "intensity": "moderate" }
+        ],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": [
+        "1 Crosstrainer-Einheit in 4 Wochen, Ø 30 min",
+        "1 Rudereinheit in 4 Wochen, Ø 30 min",
+        "1 Skiergometer-Einheit in 4 Wochen, Ø 30 min",
+        "1 Stepper-Einheit in 4 Wochen, Ø 30 min"
+      ]
+    },
+    {
+      "name": "unbekannte-art-entfaellt-mit-notiz",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "Swimming", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T12:00:00Z", "endedAtUtc": "2026-11-10T12:30:00Z", "repeat": 2 },
+        { "kind": "Boxing", "localDate": "2026-11-11", "startedAtUtc": "2026-11-11T12:00:00Z", "endedAtUtc": "2026-11-11T12:05:00Z" },
+        { "kind": "IndoorCycling", "localDate": "2026-11-12", "startedAtUtc": "2026-11-12T12:00:00Z", "endedAtUtc": "2026-11-12T12:45:00Z" }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "IndoorCycling", "perWeek": 0.25, "minutes": 45, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays", "unknownKind:Swimming"]
+      },
+      "stepText": null,
+      "sessionTexts": ["1 Rad-Ergometer-Einheit in 4 Wochen, Ø 45 min"]
+    },
+    {
+      "name": "84-einheiten-sind-genau-die-obergrenze",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T18:00:00Z", "repeat": 84 }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 21, "minutes": 60, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["84 Krafttrainings in 4 Wochen, Ø 60 min"]
+    },
+    {
+      "name": "haeufigkeit-wird-auf-die-rechnergrenze-begrenzt",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "strength", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T17:00:00Z", "endedAtUtc": "2026-11-10T18:00:00Z", "repeat": 90 }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [{ "kind": "strength", "perWeek": 21, "minutes": 60, "intensity": "moderate" }],
+        "notes": ["notEnoughStepDays", "perWeekCapped:strength"]
+      },
+      "stepText": null,
+      "sessionTexts": ["Mehr als 84 Krafttrainings in 4 Wochen, Ø 60 min"]
+    }
+  ]
+}

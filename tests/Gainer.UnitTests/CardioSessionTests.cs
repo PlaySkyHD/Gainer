@@ -50,6 +50,45 @@ public sealed class CardioSessionTests
     }
 
     [TestMethod]
+    public void EveryActivityTypeIsKnownWithLabel()
+    {
+        string[] expected =
+            ["IndoorCycling", "Running", "Walking", "Rowing", "Elliptical", "SkiErgometer", "StairStepper"];
+        Assert.AreSequenceEqual(expected, CardioActivityTypes.Known.ToArray());
+        foreach (string type in expected)
+        {
+            CardioSessionValidation.Normalize(Valid() with { ActivityType = type });
+            Assert.AreNotEqual(type, CardioActivityTypes.Label(type));
+        }
+        Assert.AreEqual("Rudergerät", CardioActivityTypes.Label(CardioActivityTypes.Rowing));
+        Assert.IsTrue(CardioActivityTypes.IsIndoor(CardioActivityTypes.Elliptical));
+        Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.Walking));
+    }
+
+    [TestMethod]
+    [DataRow(CardioActivityTypes.IndoorCycling, true)]
+    [DataRow(CardioActivityTypes.Rowing, true)]
+    [DataRow(CardioActivityTypes.SkiErgometer, true)]
+    [DataRow(CardioActivityTypes.Running, false)]
+    [DataRow(CardioActivityTypes.Walking, false)]
+    [DataRow(CardioActivityTypes.Elliptical, false)]
+    [DataRow(CardioActivityTypes.StairStepper, false)]
+    public void PowerIsAcceptedOnlyForActivitiesWithPower(string activityType, bool hasPower)
+    {
+        CardioSessionValues values = Valid() with { ActivityType = activityType, AveragePowerWatts = 180m };
+        if (hasPower)
+        {
+            Assert.AreEqual(180m, CardioSessionValidation.Normalize(values).AveragePowerWatts);
+        }
+        else
+        {
+            AssertInvalid(values, nameof(CardioSessionValues.AveragePowerWatts));
+        }
+        // Distance and energy stay optional for every type.
+        CardioSessionValidation.Normalize(Valid() with { ActivityType = activityType, DistanceKm = 5.2m, EnergyKcal = 300m });
+    }
+
+    [TestMethod]
     public void TargetZoneBoundariesAreEnforced()
     {
         CardioSessionValidation.Normalize(Valid() with { TargetZone = new CardioTargetZone(40, 230) });

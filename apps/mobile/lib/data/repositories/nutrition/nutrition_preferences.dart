@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
 import '../sync/local_sync_store.dart';
 
 const _preferencesKey = 'nutritionPreferences';
+const _recalculationSnoozeKey = 'nutritionRecalculationSnooze';
 
 /// Einstellungen der Ernährung. Gerätezustand des Kontos, keine
 /// Sync-Mutation (D7).
@@ -67,6 +69,16 @@ class NutritionPreferences {
   final ValueNotifier<NutritionPreferenceValues> values = ValueNotifier(
     const NutritionPreferenceValues(),
   );
+
+  /// Der zuletzt ausgeblendete Hinweis zur Neuberechnung; gilt nur auf
+  /// diesem Gerät und nur, solange Konto und Zielphase passen.
+  Future<RecalculationSnooze?> readRecalculationSnooze() async =>
+      RecalculationSnooze.fromJson(
+        await store.readSyncMetadata(_recalculationSnoozeKey),
+      );
+
+  Future<void> saveRecalculationSnooze(RecalculationSnooze snooze) =>
+      store.writeSyncMetadata(_recalculationSnoozeKey, snooze.toJson());
 
   Future<NutritionPreferenceValues> read() async {
     final decoded = NutritionPreferenceValues.fromJson(
