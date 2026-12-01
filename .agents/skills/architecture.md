@@ -14,7 +14,7 @@ Vor dem Aufruf den Eintrag in layers.json prüfen. Nicht deklarierte Aufrufe sin
 - Ideen und Refinement: create-idea (L2) erfasst frühe Ideen über create-issue (L1); refinement (L3) führt Ideen oder Issues über refine-issue (L2) bis zum umsetzungsreifen Auftrag. Offene Fragen sind bei einer Idee erlaubt, beim Status ready nicht.
 - L4: ein Issue vollständig liefern.
 - L5: mehrere Issue-Lieferungen koordinieren.
-- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi verlangen vollständiges Refinement, agentic außerdem keine offenen Fragen und keine interaktive Umsetzungsschleife.
+- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi starten mit vollständig veröffentlichtem Refinement ohne offene materielle Fragen. Erst nach bereitem Start auftretende Fragen klärt hybrid interaktiv; agentic blockiert ohne interaktive Umsetzungsschleife.
 
 Die bestehenden Design- und OpenSpec-Skills behalten ihre fachliche Rolle. Querverweise zur Einordnung oder zum nächsten Nutzerauftrag sind keine Laufzeit-Abhängigkeiten. Die tatsächlich genutzten Aufrufe sind im Manifest erfasst. Batch-Orchestrierung liegt ausschließlich in deliver-issues und dem spezialisierten Retro-Einstieg.
 
