@@ -61,6 +61,51 @@ public sealed class WorkoutDomainTests
     }
 
     [TestMethod]
+    public void WorkoutValidationKeepsMissingMobilityEntriesAsNullAndAcceptsBounds()
+    {
+        Assert.IsNull(WorkoutValidation.Normalize(Workout(endedAt: null)).MobilityEntries);
+
+        WorkoutValues normalized = WorkoutValidation.Normalize(Workout(
+            endedAt: null,
+            mobility: [Mobility(5), Mobility(1_800, perSide: true)]));
+
+        Assert.IsNotNull(normalized.MobilityEntries);
+        Assert.AreSequenceEqual(new[] { 5, 1_800 }, normalized.MobilityEntries.Select(item => item.DurationSeconds).ToArray());
+        Assert.IsEmpty(WorkoutValidation.Normalize(Workout(endedAt: null, mobility: [])).MobilityEntries!);
+    }
+
+    [TestMethod]
+    public void WorkoutValidationReportsMobilityFieldKeys()
+    {
+        WorkoutMobilityEntryValues duplicate = Mobility(30);
+        WorkoutValues workout = Workout(
+            endedAt: null,
+            mobility: [Mobility(4), Mobility(1_801) with { MobilityExerciseId = Guid.Empty }, duplicate, duplicate]);
+
+        WorkoutValidationException exception = Assert.ThrowsExactly<WorkoutValidationException>(
+            () => WorkoutValidation.Normalize(workout));
+
+        Assert.IsTrue(exception.Errors.ContainsKey("MobilityEntries[0].DurationSeconds"));
+        Assert.IsTrue(exception.Errors.ContainsKey("MobilityEntries[1].DurationSeconds"));
+        Assert.IsTrue(exception.Errors.ContainsKey("MobilityEntries[1].MobilityExerciseId"));
+        Assert.IsTrue(exception.Errors.ContainsKey("MobilityEntries.MobilityEntryId"));
+        Assert.IsFalse(exception.Errors.ContainsKey("MobilityEntries"));
+    }
+
+    [TestMethod]
+    public void WorkoutValidationRejectsTooManyMobilityEntries()
+    {
+        WorkoutValues workout = Workout(
+            endedAt: null,
+            mobility: Enumerable.Range(0, WorkoutValidation.MaximumMobilityEntries + 1).Select(_ => Mobility(30)).ToArray());
+
+        WorkoutValidationException exception = Assert.ThrowsExactly<WorkoutValidationException>(
+            () => WorkoutValidation.Normalize(workout));
+
+        Assert.IsTrue(exception.Errors.ContainsKey("MobilityEntries"));
+    }
+
+    [TestMethod]
     public void PlanEntryNeedsAtLeastOneSetAndPlanNeedsAName()
     {
         var plan = new TrainingPlanValues(
@@ -109,7 +154,8 @@ public sealed class WorkoutDomainTests
         DateTime? endedAt,
         string title = "Push",
         string? notes = null,
-        IReadOnlyList<WorkoutExerciseValues>? exercises = null) => new(
+        IReadOnlyList<WorkoutExerciseValues>? exercises = null,
+        IReadOnlyList<WorkoutMobilityEntryValues>? mobility = null) => new(
         Guid.NewGuid(),
         title,
         notes,
@@ -118,7 +164,11 @@ public sealed class WorkoutDomainTests
         "exercise",
         null,
         null,
-        exercises ?? []);
+        exercises ?? [],
+        mobility);
+
+    private static WorkoutMobilityEntryValues Mobility(int seconds, bool perSide = false) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), seconds, perSide);
 
     private static WorkoutExerciseValues Exercise(IReadOnlyList<WorkoutSetValues> sets) => new(
         Guid.NewGuid(),

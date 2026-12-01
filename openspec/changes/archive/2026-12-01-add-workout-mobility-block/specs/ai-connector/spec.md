@@ -2,7 +2,7 @@
 
 ### Requirement: Lesende Tools
 
-Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings mit ihrem Block „Dehnen & Mobilität“, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, Vorschau, Durchschnitt und Gesamtumsatz, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
+Der MCP-Server SHALL lesende Tools für alles anbieten, was die App zeigt: Überblick, Trainings, Statistik, Trainingsrhythmus, Pläne, Übungen, Dehn- und Mobilitätsübungen, Cardio, Ziele, persönliche Daten, Check-ins, Ernährung mit Zielen, Vorschau, Durchschnitt und Gesamtumsatz, Wasser, Vorlagen, Gerichte, Nutzergedächtnis und Strava. Sie MUST nur Daten des Nutzers der verbundenen App liefern und MUST NOT Daten schreiben. Datumsbereiche MUST begrenzt sein; ein zu großer ergibt einen Tool-Fehler.
 
 #### Scenario: Fremdes Training
 - **GIVEN** Nutzer B besitzt ein Training

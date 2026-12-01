@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/profile/personal_data.dart';
+import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -14,10 +16,14 @@ import '../../../domain/models/training/workout_rules.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import 'active_workout_controller.dart';
 import 'rest_timer_controller.dart';
+import 'training_format.dart';
 
 enum WorkoutFinishOutcome { finished, failed }
 
 const _maxTitleLength = 160;
+
+/// Schritt des Dauer-Steppers eines Mobilitätseintrags.
+const mobilityDurationStepSeconds = 15;
 
 /// Zustand eines Trainings im Trainingsscreen. Jede Änderung wird sofort
 /// lokal angezeigt und über [TrainingLogRepository.saveWorkout] gespeichert.
@@ -45,6 +51,7 @@ class WorkoutViewModel extends ChangeNotifier {
   List<Workout> _diary = const [];
   Map<String, String?> _exerciseNotes = const {};
   Set<String> _baseExerciseIds = const {};
+  Map<String, MobilityExercise> _mobilityCatalog = const {};
   TrainingPreferenceValues _settings = const TrainingPreferenceValues();
   bool isLoading = false;
   String? errorMessage;
@@ -175,6 +182,102 @@ class WorkoutViewModel extends ChangeNotifier {
 
   String newId() => repository.newId();
 
+  // Dehnen & Mobilität
+
+  /// Katalog für die Auswahl; ohne ihn gibt es nichts hinzuzufügen.
+  MobilityCatalogProvider? get mobilityCatalog => repository.mobilityCatalog;
+
+  /// Ob „Übung hinzufügen“ im Block möglich ist: Katalog vorhanden und noch
+  /// Platz bis zur Obergrenze.
+  bool get canAddMobilityEntry =>
+      mobilityCatalog != null &&
+      (_workout?.mobilityEntries.length ?? 0) <
+          MobilityEntry.maxEntriesPerWorkout;
+
+  /// Name aus dem (zwischengespeicherten) Katalog, sonst ein neutraler Name.
+  String mobilityNameFor(MobilityEntry entry) =>
+      _mobilityCatalog[entry.mobilityExerciseId]?.name ?? mobilityFallbackName;
+
+  /// Hängt einen Eintrag mit Standarddauer und „je Seite“ aus dem Katalog an.
+  Future<void> addMobilityExercise(MobilityExercise exercise) {
+    final current = _workout;
+    if (current == null ||
+        current.mobilityEntries.length >= MobilityEntry.maxEntriesPerWorkout) {
+      return Future.value();
+    }
+    _mobilityCatalog = {..._mobilityCatalog, exercise.id: exercise};
+    final entry = MobilityEntry(
+      mobilityEntryId: newId(),
+      mobilityExerciseId: exercise.id,
+      durationSeconds: clampMobilityDuration(exercise.defaultDurationSeconds),
+      perSide: exercise.perSide,
+    );
+    return edit(
+      (w) => w.copyWith(mobilityEntries: [...w.mobilityEntries, entry]),
+    );
+  }
+
+  /// Ändert die Dauer um [deltaSeconds], begrenzt auf 5 bis 1.800 s.
+  Future<void> stepMobilityDuration(String entryId, int deltaSeconds) {
+    final entry = _mobilityEntryById(entryId);
+    if (entry == null) return Future.value();
+    final next = clampMobilityDuration(entry.durationSeconds + deltaSeconds);
+    if (next == entry.durationSeconds) return Future.value();
+    return edit(
+      (w) => w.copyWith(
+        mobilityEntries: [
+          for (final candidate in w.mobilityEntries)
+            if (candidate.mobilityEntryId == entryId)
+              candidate.copyWith(durationSeconds: next)
+            else
+              candidate,
+        ],
+      ),
+    );
+  }
+
+  /// Entfernt den Eintrag. Liefert true, wenn das Entfernen gespeichert ist.
+  Future<bool> removeMobilityEntry(String entryId) {
+    if (_mobilityEntryById(entryId) == null) return Future.value(false);
+    return edit(
+      (w) => w.copyWith(
+        mobilityEntries: [
+          for (final entry in w.mobilityEntries)
+            if (entry.mobilityEntryId != entryId) entry,
+        ],
+      ),
+    );
+  }
+
+  MobilityEntry? _mobilityEntryById(String entryId) {
+    for (final entry in _workout?.mobilityEntries ?? const <MobilityEntry>[]) {
+      if (entry.mobilityEntryId == entryId) return entry;
+    }
+    return null;
+  }
+
+  /// Namen kommen aus dem lokalen Katalog-Cache; nur wenn dort Einträge des
+  /// Trainings fehlen, wird der Katalog geladen.
+  Future<void> _loadMobilityNames() async {
+    final provider = mobilityCatalog;
+    final entries = _workout?.mobilityEntries ?? const <MobilityEntry>[];
+    if (provider == null || entries.isEmpty) return;
+    var catalog = await provider.readCachedCatalog();
+    bool missing(List<MobilityExercise>? items) {
+      final known = {
+        for (final item in items ?? const <MobilityExercise>[]) item.id,
+      };
+      return entries.any((entry) => !known.contains(entry.mobilityExerciseId));
+    }
+
+    if (missing(catalog)) catalog = await provider.loadCatalog();
+    if (_disposed || catalog == null) return;
+    _mobilityCatalog = {
+      ..._mobilityCatalog,
+      for (final item in catalog) item.id: item,
+    };
+  }
+
   Future<void> load() async {
     if (_disposed) return;
     isLoading = true;
@@ -227,6 +330,11 @@ class WorkoutViewModel extends ChangeNotifier {
       if (!_disposed) _settings = settings;
     } catch (_) {
       // Zusatzdaten fehlen nur in der Anzeige; das Training bleibt bedienbar.
+    }
+    try {
+      await _loadMobilityNames();
+    } catch (_) {
+      // Ohne Katalog zeigen die Einträge einen neutralen Namen.
     }
     _notify();
   }

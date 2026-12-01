@@ -23,7 +23,7 @@ Keine.
 - `training-session`: neue Anforderungen zu Erfassung, Timer, Sync und Anzeige des Blocks.
 - `training-statistics`: „Datengrundlage der Kennzahlen“ schließt Mobilitätseinträge ausdrücklich aus.
 - `offline-sync`: „Protokoll 7 führt Trainingstypen zusammen“ behandelt die Mobilitätseinträge eines Trainings als einen Wert.
-- `ai-connector`: „Lesende Tools“ nennt den Block und liefert ihn über `get_workout`.
+- `ai-connector`: „Lesende Tools“ erhält ein Szenario für den Block in `get_workout`.
 
 ## Impact
 

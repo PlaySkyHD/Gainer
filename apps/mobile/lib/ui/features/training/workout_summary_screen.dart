@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -61,9 +62,13 @@ class _SummaryData {
     required this.counts,
     required this.unit,
     required this.bodyweightMissing,
+    this.mobilityNames = const {},
   });
 
   final Workout workout;
+
+  /// Namen der Mobilitätsübungen je Katalog-ID; fehlt der Katalog, ist sie leer.
+  final Map<String, String> mobilityNames;
   final TrainingSummary summary;
   final WorkoutCounts counts;
   final WeightUnit unit;
@@ -110,6 +115,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
       );
       final data = _SummaryData(
         workout: workout,
+        mobilityNames: await _mobilityNames(workout),
         summary: summarizeTraining(
           workout,
           history: diary,
@@ -124,6 +130,25 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
       setState(() => _data = data);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Namen aus dem Katalog-Cache, ohne Cache aus dem Netz. Fehler lassen die
+  /// Zusammenfassung stehen; die Einträge zeigen dann einen neutralen Namen.
+  Future<Map<String, String>> _mobilityNames(Workout workout) async {
+    final provider = widget.repository.mobilityCatalog;
+    if (provider == null || workout.mobilityEntries.isEmpty) return const {};
+    try {
+      List<MobilityExercise>? catalog = await provider.readCachedCatalog();
+      final known = {for (final item in catalog ?? const []) item.id};
+      if (workout.mobilityEntries.any(
+        (entry) => !known.contains(entry.mobilityExerciseId),
+      )) {
+        catalog = await provider.loadCatalog();
+      }
+      return {for (final item in catalog ?? const []) item.id: item.name};
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -324,6 +349,13 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             ),
           ),
         ],
+        if (workout.mobilityEntries.isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.m),
+          _MobilitySummaryCard(
+            entries: workout.mobilityEntries,
+            names: data.mobilityNames,
+          ),
+        ],
         if (summary.newRecords.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
           GainerCard(
@@ -406,6 +438,50 @@ String _recordText(NewRecord record, WeightUnit unit) {
       'Volumen ${formatStatisticsVolume(record.value, unit)}',
     RecordKind.maxRepetitions => 'Wdh. ${formatCount(record.value.round())}',
   };
+}
+
+/// Block „Dehnen & Mobilität“ mit Name und Dauer je Eintrag und Gesamtdauer.
+class _MobilitySummaryCard extends StatelessWidget {
+  const _MobilitySummaryCard({required this.entries, required this.names});
+
+  final List<MobilityEntry> entries;
+  final Map<String, String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final caption = GainerTypography.caption.copyWith(
+      color: colors.secondaryText,
+    );
+    final row = GainerTypography.label.copyWith(color: colors.primaryText);
+    return GainerCard(
+      key: const ValueKey('summary-mobility'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TableRow(
+            left: mobilityBlockTitle,
+            right: formatMobilityExerciseCount(entries.length),
+            style: caption,
+          ),
+          for (final entry in entries) ...[
+            const SizedBox(height: GainerSpacing.xs),
+            _TableRow(
+              left: names[entry.mobilityExerciseId] ?? mobilityFallbackName,
+              right: formatMobilityEntryDuration(entry),
+              style: row,
+            ),
+          ],
+          const SizedBox(height: GainerSpacing.xs),
+          _TableRow(
+            left: 'Gesamt',
+            right: formatMobilityTotal(entries),
+            style: row.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Metric extends StatelessWidget {
