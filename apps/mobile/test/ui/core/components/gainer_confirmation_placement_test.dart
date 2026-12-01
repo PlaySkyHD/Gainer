@@ -137,4 +137,47 @@ void main() {
     expect(pill.top, greaterThan(844 / 2));
     await _finish(tester);
   });
+
+  testWidgets('eine Seite mit Sheet-Kopf behält die Bestätigung oben', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      componentHarness(
+        child: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(
+                builder: (page) => CupertinoPageScaffold(
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 300),
+                        const GainerSheetHeader(title: 'Seite'),
+                        CupertinoButton(
+                          onPressed: () =>
+                              showGainerConfirmation(page, 'Gespeichert'),
+                          child: const Text('Melden'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Öffnen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Melden'));
+    final pill = await _pill(tester, 'Gespeichert');
+    expect(pill.top, lessThan(80));
+    await _finish(tester);
+  });
 }

@@ -206,15 +206,20 @@ class _GainerSheetHeaderState extends State<GainerSheetHeader> {
 
   double? _bottomIfOnTop() {
     if (!mounted) return null;
+    // Nur in einem Sheet (Popup-Route, auch über verschachtelte
+    // Navigatoren hinweg); auf einer Seite bleibt die Bestätigung oben.
+    var inSheet = false;
     BuildContext? current = context;
     while (current != null) {
       final route = ModalRoute.of(current);
       if (route == null) break;
       if (!route.isCurrent) return null;
+      if (route is PopupRoute) inSheet = true;
       final navigator = route.navigator;
       if (navigator == null || !navigator.mounted) break;
       current = navigator.context;
     }
+    if (!inSheet) return null;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset(0, box.size.height)).dy;
