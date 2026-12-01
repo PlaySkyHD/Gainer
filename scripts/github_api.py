@@ -17,7 +17,7 @@ def diagnostic(message):
 def request(method, endpoint, payload=None):
     if method not in {"GET", "POST", "PATCH", "PUT", "DELETE"}:
         raise ValueError("Unsupported GitHub API method")
-    if not re.fullmatch(r"[A-Za-z][A-Za-z\d_./?=&%+:-]*", endpoint, re.ASCII) or "://" in endpoint:
+    if not re.fullmatch(r"[A-Za-z][A-Za-z\d_./?=&%+:~-]*", endpoint, re.ASCII) or "://" in endpoint:
         raise ValueError("Use a relative GitHub API endpoint, not a URL or option")
     args = ["gh", "api", "--method", method, endpoint]
     if payload is not None:

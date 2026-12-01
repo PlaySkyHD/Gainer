@@ -119,6 +119,13 @@ class LinkageTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_encoded_search_query_with_unreserved_tilde_reaches_github(self):
+        endpoint = "search/issues?q=repo%3Aacme%2Fdemo+~%2F.claude+Pfad"
+        with patch.object(github_api.subprocess, "run", return_value=
+                          subprocess.CompletedProcess([], 0, stdout='{"items": []}')) as run:
+            self.assertEqual({"items": []}, github_api.request("GET", endpoint))
+        self.assertIn(endpoint, run.call_args.args[0])
+
     def test_payload_is_stdin_data_and_cli_failure_propagates(self):
         payload = {"query": "literal $(echo nope) `nope`"}
         with patch.object(github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"data": {}}')) as run:
