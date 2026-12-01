@@ -233,6 +233,32 @@ public sealed class DailyActivitySyncTests
     }
 
     [TestMethod]
+    public async Task TheSameIdAsAWaterDayIsAnIndependentResource()
+    {
+        (string connectionString, Guid user, _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid sharedId = Guid.NewGuid();
+        ProcessSyncMutationCommand water = Command("setWaterIntake", "WaterIntakeDay", sharedId, 0,
+            new { waterIntakeDayId = sharedId, localDate = Day, baseVersion = 0, amountMl = 750 });
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(For(water, client, 1), TestContext.CancellationToken);
+        }
+
+        DailyActivityDaySnapshot activity = await Apply(connectionString, user, client, 2, Set(sharedId, 0, 6_000, 250));
+        DailyActivityDaySnapshot updated = await Apply(connectionString, user, client, 3, Set(sharedId, 1, 6_500, 260));
+
+        Assert.AreEqual(1, activity.Version);
+        Assert.AreEqual(2, updated.Version);
+        await using AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        Assert.AreEqual(750, (await reader.WaterIntakeDays.SingleAsync(TestContext.CancellationToken)).AmountMl);
+        AccountDataExport export = await new AccountDataExportQuery(reader).ExportAsync(TestContext.CancellationToken);
+        Assert.AreEqual(1, export.Resources.Single(item => item.ResourceType == "WaterIntakeDay" && item.ResourceId == sharedId).Version);
+        Assert.AreEqual(2, export.Resources.Single(item => item.ResourceType == "DailyActivityDay" && item.ResourceId == sharedId).Version);
+    }
+
+    [TestMethod]
     public async Task HandlerRequiresAnAuthenticatedUser()
     {
         (string connectionString, _, _) = await CreateDatabaseAsync();
