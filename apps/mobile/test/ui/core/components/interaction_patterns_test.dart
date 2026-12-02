@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 
+import '../kennung_finder.dart';
 import 'component_harness.dart';
 
 Future<void> _pumpOpener(
@@ -253,14 +255,33 @@ void main() {
     });
   });
 
-  testWidgets('GainerSectionHeader zeigt Titel und Zusatz', (tester) async {
+  testWidgets('GainerSectionHeader zeigt Titel als Kennung und Zusatz', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       componentHarness(
         child: const GainerSectionHeader(title: 'Mahlzeiten', trailing: '3'),
       ),
     );
-    expect(find.text('Mahlzeiten'), findsOneWidget);
+    expect(find.text('MAHLZEITEN'), findsOneWidget);
+    expect(findKennung('Mahlzeiten'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('ein zu langer Kopf fällt ohne Assert auf Geist zurück', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      componentHarness(
+        child: const GainerSectionHeader(title: 'Training & Gesundheit'),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(GainerKennung), findsNothing);
+    final text = tester.widget<Text>(find.text('Training & Gesundheit'));
+    expect(text.style?.fontSize, GainerTypography.footnote.fontSize);
+    expect(text.style?.fontWeight, FontWeight.w500);
+    expect(text.style?.color, GainerColors.light.secondaryText);
   });
 
   testWidgets('GainerGroupedSection zeigt die Fußnote unter der Karte', (

@@ -4,9 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_choice_chip.dart';
 import 'gainer_haptics.dart';
 import 'gainer_pill_button.dart';
 import 'gainer_segmented_control.dart';
+
+// Bisher lag der Chip hier; Dateien, die nur diese Datei importieren,
+// finden ihn weiter.
+export 'gainer_choice_chip.dart' show GainerChoiceChip;
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
@@ -457,19 +462,21 @@ class _PresetGrid extends StatelessWidget {
       builder: (context, constraints) {
         if (!constraints.maxWidth.isFinite) return grid;
         final scaler = MediaQuery.textScalerOf(context);
-        // Spaltenbreite abzüglich Chip-Rand (3 pt je Seite) und etwas Luft.
+        // Spaltenbreite abzüglich Chip-Rand (3 pt je Seite), Innenabstand
+        // und Häkchen: Gewählt trägt jeder Chip eines, die Schrift bleibt
+        // trotzdem in allen gleich groß.
         final cell =
             (constraints.maxWidth - (columns - 1) * GainerSpacing.xs) /
                 columns -
             6 -
-            2 * GainerSpacing.xs;
+            2 * gainerChoiceChipPadding -
+            gainerChoiceChipLeadingExtent(context);
         var widest = 0.0;
         for (final preset in presets) {
           final painter = TextPainter(
             text: TextSpan(
               text: GainerDurationPicker.format(preset),
-              style: GainerTypography.body.copyWith(
-                fontWeight: FontWeight.w600,
+              style: GainerTypography.buttonCompact.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -627,65 +634,6 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
               color: enabled ? colors.accent : colors.disabledText,
             ),
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// Auswahl-Chip: getönt im Ruhezustand, gefüllt mit Akzent bei Auswahl.
-class GainerChoiceChip extends StatelessWidget {
-  const GainerChoiceChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.expand = true,
-    super.key,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  /// Im Raster füllt der Chip seine Zelle; in einer Reihe passt er sich an.
-  final bool expand;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onTap != null;
-    return Padding(
-      padding: expand ? const EdgeInsets.all(3) : EdgeInsets.zero,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        enabled: enabled,
-        label: label,
-        excludeSemantics: true,
-        child: CupertinoButton(
-          padding: EdgeInsets.symmetric(
-            horizontal: expand ? 0 : GainerSpacing.m,
-          ),
-          minimumSize: const Size(44, 44),
-          color: selected ? colors.accent : colors.elevatedSurface,
-          disabledColor: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.field),
-          onPressed: onTap,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: GainerTypography.body.copyWith(
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: !enabled
-                    ? colors.disabledText
-                    : selected
-                    ? colors.onAccent
-                    : colors.primaryText,
-              ),
-            ),
-          ),
         ),
       ),
     );

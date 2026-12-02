@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_calendar.dart';
+import 'gainer_choice_chip.dart';
 import 'gainer_haptics.dart';
 import 'gainer_list_row.dart';
 import 'gainer_pill_button.dart';
@@ -219,18 +220,18 @@ class GainerDateShortcuts extends StatelessWidget {
           // Alle drei in derselben Größe: Passt die längste Beschriftung
           // nicht mit etwas Luft in ihre Spalte, verkleinern sich alle gleich.
           final scaler = MediaQuery.textScalerOf(context);
+          // Spalte abzüglich Chip-Rand, Innenabstand und Häkchen.
           final column =
               (constraints.maxWidth - 2 * GainerSpacing.xs) / 3 -
               6 -
-              2 * GainerSpacing.xs;
+              2 * gainerChoiceChipPadding -
+              gainerChoiceChipLeadingExtent(context);
           var widest = 0.0;
           for (final shortcut in shortcuts) {
             final painter = TextPainter(
               text: TextSpan(
                 text: shortcut.label,
-                style: GainerTypography.body.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: GainerTypography.buttonCompact,
               ),
               textDirection: Directionality.of(context),
               textScaler: scaler,
