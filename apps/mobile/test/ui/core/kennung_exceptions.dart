@@ -19,7 +19,8 @@ library;
 /// Ein Abschnittskopf, der auf Geist zurückfällt.
 typedef KennungException = ({String file, int line, String text});
 
-/// Stand P0c (Graphit Signal): 16 feste und 3 dynamische Köpfe.
+/// Stand P0c (Graphit Signal): 16 feste und 3 dynamische Köpfe; dazu ein
+/// dynamischer Kopf aus main (#420), den Paket C Essen kürzt.
 const List<KennungException> kennungExceptions = [
   (
     file: 'lib/ui/core/shell/mobile_shell.dart',
@@ -61,6 +62,12 @@ const List<KennungException> kennungExceptions = [
     file: 'lib/ui/features/nutrition/energy_derivation_sheet.dart',
     line: 56,
     text: r'Begrenzung ±${formatGermanNumber(limit.maxChangeKcal)} kcal',
+  ),
+  // Dynamisch (#420): „Nach Verlauf +160 kcal“ hat drei Wörter.
+  (
+    file: 'lib/ui/features/nutrition/energy_derivation_sheet.dart',
+    line: 83,
+    text: r'Nach Verlauf ${EnergyDerivationRecord.signedKcal(record.observedAdjustmentKcal)} kcal',
   ),
   (
     file: 'lib/ui/features/nutrition/energy_result_section.dart',

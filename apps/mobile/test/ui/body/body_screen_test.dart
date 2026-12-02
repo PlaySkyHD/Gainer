@@ -1197,12 +1197,16 @@ void main() {
         ),
       );
       addTearDown(model.dispose);
+      // Textgröße auf den Daten der Ansicht: Ein leeres MediaQueryData hätte
+      // die Größe null, und Dialoge im sicheren Bereich lägen außerhalb.
       await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: CupertinoApp(
-            home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+        CupertinoApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
           ),
+          home: BodyScreen(viewModel: model, clock: () => _fixedNow),
         ),
       );
       await tester.pumpAndSettle();
