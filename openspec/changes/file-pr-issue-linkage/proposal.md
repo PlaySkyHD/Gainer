@@ -4,7 +4,7 @@ Der Pflicht-Check `Issue linkage` (`.github/workflows/issue-linkage.yml`) verlan
 
 ## What Changes
 
-- file-pr verlangt vor dem Anlegen ein zugeordnetes Issue (bei Bedarf über create-issue), schreibt `Issue: #<n>` in den Body und verknüpft nach dem Anlegen über `issue_linkage.py link`. Ein vor der Verknüpfung fehlgeschlagener Check-Lauf wird neu gestartet.
+- file-pr verlangt vor dem Anlegen ein zugeordnetes Issue (bei Bedarf über create-issue), schreibt `Issue: #<n>` in den Body und verknüpft nach dem Anlegen über `issue_linkage.py link`. Der Check-Lauf des Heads wird abgewartet und ohne `success` neu gestartet; der Link schließt das Issue, Teiländerungen verknüpfen deshalb ein passendes Sub-Issue.
 - file-pr deklariert create-issue in `direct_skills` und `.agents/skills/create-pull-request/scripts/issue_linkage.py` in `direct_scripts`; `layers.json` wird neu erzeugt.
 - full-send legt PRs nur über file-pr an und bleibt unverändert.
 
