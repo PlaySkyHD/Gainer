@@ -37,9 +37,14 @@ def snapshot(**changes):
     return pr_wait.Snapshot(**values)
 
 
-def comment(login, created, path=None, user_type="User"):
-    return {"user": {"login": login, "type": user_type}, "created_at": created, "body": "Please <!-- x --> rename",
-            "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
+def comment(login, created, path=None, user_type="User", updated=None, body="Please <!-- x --> rename"):
+    return {"user": {"login": login, "type": user_type}, "created_at": created, "updated_at": updated or created,
+            "body": body, "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
+
+
+GITAR = "gitar-bot[bot]"
+SPINNER = ('<kbd><img src="https://raw.githubusercontent.com/gitarcode/.github/main/assets/gitar-spin.svg"'
+           ' height="14"> Reviewing your code</kbd>')
 
 
 def failing_sonar():
@@ -131,6 +136,38 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("changes requested by lead: No u1", blockers[0])
         self.assertIn("comment from reviewer on lib/a.dart:12: Please rename", blockers[1])
         self.assertIn("github-advanced-security[bot]", blockers[2])
+
+    def test_a_comment_edited_after_since_counts_again(self):
+        edited = comment(GITAR, "2026-12-01T09:00:00Z", updated="2026-12-01T11:00:00Z", user_type="Bot",
+                         body="Code Review: 1 finding")
+        unchanged = comment("reviewer", "2026-12-01T09:00:00Z", updated="2026-12-01T09:30:00Z")
+        verdict, report = pr_wait.evaluate(snapshot(comments=[edited, unchanged]))
+        self.assertEqual(pr_wait.ACTION, verdict)
+        self.assertEqual(1, len(report.blockers), report.blockers)
+        self.assertIn(f"comment from {GITAR}: Code Review: 1 finding", report.blockers[0])
+
+    def test_a_review_bot_placeholder_is_pending_until_its_result_is_written(self):
+        placeholder = comment(GITAR, "2026-12-01T11:00:00Z", user_type="Bot", body=SPINNER + " old result")
+        verdict, report = pr_wait.evaluate(snapshot(comments=[placeholder]))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual([], report.blockers)
+        self.assertIn(f"comment from {GITAR} is still being written", report.pending[0])
+        result = comment(GITAR, "2026-12-01T11:00:00Z", updated="2026-12-01T11:01:00Z", user_type="Bot",
+                         body="Code Review Approved. No issues found.")
+        verdict, report = pr_wait.evaluate(snapshot(comments=[result]))
+        self.assertEqual(pr_wait.ACTION, verdict)
+        self.assertIn("No issues found", report.blockers[0])
+
+    def test_the_report_names_the_since_value_that_hides_the_handled_comments(self):
+        comments = [comment("reviewer", "2026-12-01T10:30:00Z"),
+                    comment(GITAR, "2026-12-01T10:05:00Z", updated="2026-12-01T11:02:03Z", user_type="Bot"),
+                    comment("agent", "2026-12-01T12:00:00Z")]
+        verdict, report = pr_wait.evaluate(snapshot(comments=comments))
+        hint = [line for line in report.info if "--since" in line]
+        self.assertEqual(["once these comments are handled, recheck with --since 2026-12-01T11:02:03Z"], hint)
+        verdict, report = pr_wait.evaluate(snapshot(comments=comments, since="2026-12-01T11:02:03Z"))
+        self.assertEqual(pr_wait.READY, verdict, report.blockers)
+        self.assertFalse(any("--since" in line for line in report.info))
 
     def test_render_and_snippet(self):
         verdict, report = pr_wait.evaluate(snapshot(pr=pull(mergeable_state="dirty")))
