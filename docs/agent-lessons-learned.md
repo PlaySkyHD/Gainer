@@ -37,6 +37,7 @@ Erkenntnisse aus der Umsetzung von Trainingssystem, App-Design, Health-Check-in,
 - **`AppLifecycleListener` im Code** braucht in reinen `test()`-Tests `TestWidgetsFlutterBinding.ensureInitialized()`.
 - **Wenn ein Screen entfällt,** auch die Liste erwarteter Screenshots in `scripts/Verify-Mobile.ps1` anpassen. Die Aufnahme (`-Phase UiCapture`) ist in der CI seit Ende November 2026 ausgesetzt (Simulator-Hänger bei `flutter drive` und `simctl terminate`); wer sie wieder einschaltet, braucht die Liste aktuell.
 - **Zahlen in Specs nachrechnen.** Ein Beispiel „80 % von 80 kg → 62,5 kg“ widersprach der eigenen Rundungsregel (richtig: 65 kg).
+- **Tests nicht auf die Größe des Basiskatalogs bauen.** Seit Katalogversion `2026.12.1` hat der Basiskatalog über 1.000 Übungen, sortiert nach Name; mit PR #402 schlugen deshalb drei Integrationstests ohne Verhaltensänderung fehl. Eigene Testübungen bekommen einen eindeutigen Namen und werden per Suche gefunden (z. B. `Search("Movement", …)` in `ExerciseCatalogSyncPersistenceTests`), statt sie auf der ersten Seite (`limit` 100) oder unter den ersten 20 Treffern bzw. Alternativen zu erwarten. Tests einer alten Migration zählen mit dem festen Stand von damals (`baseExercisesAtTheTime` in `ExerciseCatalogSnapshotTests`), nicht mit `ExerciseCatalogSnapshot.Document.Entries.Count`.
 
 ## 4. CI, PRs und Deploy
 
