@@ -1510,67 +1510,68 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   /// Zu Bett, Aufgestanden und Dauer unter der Kachel „Schlaf“, aufgeklappt
-  /// in 220 ms. Die Dauer folgt aus den Uhrzeiten; ohne Uhrzeiten steht dort
-  /// der gespeicherte Wert.
+  /// in 220 ms.
   Widget _sleepRows(StateSetter rebuild, String? errorText) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final open = _sleepRowsOpen(errorText);
-    final duration = _sleepDuration;
     return AnimatedSize(
       duration: reduceMotion
           ? Duration.zero
           : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: !open
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
-              child: GainerGroupedSection(
-                key: const ValueKey('body-checkin-sleep-times'),
-                footer:
-                    errorText ??
-                    (_sleepTimesInvalid
-                        ? 'Diese Uhrzeit gibt es in der Nacht der '
-                              'Zeitumstellung nicht.'
-                        : null),
-                children: [
-                  _timeRow(
-                    'Zu Bett',
-                    const ValueKey('body-checkin-bedtime'),
-                    _bedMinutes,
-                    _defaultBedMinutes,
-                    (minutes) => rebuild(() {
-                      _bedMinutes = minutes;
-                      _sleepFromHealth = false;
-                    }),
-                  ),
-                  _timeRow(
-                    'Aufgestanden',
-                    const ValueKey('body-checkin-wake'),
-                    _wakeMinutes,
-                    _defaultWakeMinutes,
-                    (minutes) => rebuild(() {
-                      _wakeMinutes = minutes;
-                      _sleepFromHealth = false;
-                    }),
-                  ),
-                  GainerListRow(
-                    key: const ValueKey('body-checkin-sleep-duration'),
-                    title: 'Dauer',
-                    // Ein Check-in speichert nur die Dauer: Ohne neu
-                    // eingetragene Zu-Bett- und Aufstehzeit beschreibt die
-                    // Zeile den Wert, statt wie eine Systemmeldung zu klingen.
-                    subtitle: _sleepStoredOnly ? 'ohne Uhrzeiten' : null,
-                    value: duration == null
-                        ? '–'
-                        : formatSleepDuration(duration),
-                  ),
-                ],
-              ),
-            ),
+      child: _sleepRowsOpen(errorText)
+          ? _sleepTimes(rebuild, errorText)
+          : const SizedBox(width: double.infinity),
     );
   }
+
+  /// Die aufgeklappten Zeilen. Die Dauer folgt aus den Uhrzeiten; ohne
+  /// Uhrzeiten steht dort der gespeicherte Wert.
+  Widget _sleepTimes(StateSetter rebuild, String? errorText) {
+    final duration = _sleepDuration;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
+      child: GainerGroupedSection(
+        key: const ValueKey('body-checkin-sleep-times'),
+        footer: errorText ?? _sleepTimesFooter(),
+        children: [
+          _timeRow(
+            'Zu Bett',
+            const ValueKey('body-checkin-bedtime'),
+            _bedMinutes,
+            _defaultBedMinutes,
+            (minutes) => rebuild(() {
+              _bedMinutes = minutes;
+              _sleepFromHealth = false;
+            }),
+          ),
+          _timeRow(
+            'Aufgestanden',
+            const ValueKey('body-checkin-wake'),
+            _wakeMinutes,
+            _defaultWakeMinutes,
+            (minutes) => rebuild(() {
+              _wakeMinutes = minutes;
+              _sleepFromHealth = false;
+            }),
+          ),
+          GainerListRow(
+            key: const ValueKey('body-checkin-sleep-duration'),
+            title: 'Dauer',
+            // Ein Check-in speichert nur die Dauer: Ohne neu eingetragene
+            // Zu-Bett- und Aufstehzeit beschreibt die Zeile den Wert, statt
+            // wie eine Systemmeldung zu klingen.
+            subtitle: _sleepStoredOnly ? 'ohne Uhrzeiten' : null,
+            value: duration == null ? '–' : formatSleepDuration(duration),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _sleepTimesFooter() => _sleepTimesInvalid
+      ? 'Diese Uhrzeit gibt es in der Nacht der Zeitumstellung nicht.'
+      : null;
 
   /// Leere Uhrzeit: „Eintragen“; die Auswahl öffnet beim Vorschlag
   /// [fallback] und übernimmt erst die angetippte Zeit.
