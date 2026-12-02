@@ -158,9 +158,18 @@ class AgentUsageTests(unittest.TestCase):
         path = self.write("c.jsonl", CODEX_HEAD + [
             {"type": "response_item", "payload": {"type": "function_call_output", "output": "x" * 20_001}},
             {"type": "response_item", "payload": {"type": "custom_tool_call_output", "output": "short"}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call_output",
+                                                  "output": [{"type": "input_text", "text": "y" * 20_001}]}},
             codex_record("r1", usage, usage),
         ])
-        self.assertEqual(1, agent_usage.analyse(str(path))["big_results"])
+        self.assertEqual(2, agent_usage.analyse(str(path))["big_results"])
+
+    def test_missing_input_among_several_is_listed_as_missing_coverage(self):
+        claude = self.write("claude.jsonl", [claude_line("m1", 10)])
+        code, out = self.run_main(claude, self.dir / "typo-rollout.jsonl")
+        self.assertEqual(0, code)
+        self.assertIn("2 Transkripte, 1 mit Nutzungsdaten", out)
+        self.assertIn("typo-rollout: Datei nicht gefunden", out)
 
 
 if __name__ == "__main__":

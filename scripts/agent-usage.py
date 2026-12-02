@@ -44,6 +44,8 @@ BIG_RESULT_CHARS = 20_000
 JSONL_SUFFIX = ".jsonl"
 CLAUDE_TYPES = {"user", "assistant", "system", "summary"}
 CODEX_TYPES = {"session_meta", "turn_context", "response_item", "event_msg", "token_usage_record", "compacted"}
+MISSING_REASONS = {"unknown": "unbekanntes Format", "missing": "Datei nicht gefunden"}
+TEXT_PARTS = {"text", "input_text", "output_text"}
 CODEX_TOOL_OUTPUTS = {"function_call_output", "custom_tool_call_output"}
 
 
@@ -70,7 +72,7 @@ def text_length(content):
         return len(content)
     if isinstance(content, list):
         return sum(len(part.get("text") or "") for part in content
-                   if isinstance(part, dict) and part.get("type") == "text")
+                   if isinstance(part, dict) and part.get("type") in TEXT_PARTS)
     return 0
 
 
@@ -241,9 +243,12 @@ def main(argv=None):
     results = []
     for argument in arguments:
         root, paths = transcript_paths(argument)
+        if not paths:
+            # Ein falscher Pfad darf bei mehreren Eingaben nicht wie volle Abdeckung aussehen.
+            results.append((os.path.basename(root), {"provider": "missing", "covered": False}))
         for path in paths:
             results.append((transcript_name(root, path, len(arguments) == 1), analyse(path)))
-    if not results:
+    if all(result["provider"] == "missing" for _, result in results):
         sys.exit("Keine Transkripte gefunden.")
 
     covered = [(name, result) for name, result in results if result["covered"]]
@@ -293,7 +298,7 @@ def print_missing(missing, total_count):
         return
     print(f"\nUnvollständige Abdeckung: {len(missing)} von {total_count} Transkripten ohne Nutzungsdaten")
     for name, result in missing:
-        reason = "unbekanntes Format" if result["provider"] == "unknown" else f"{result['provider']} ohne Nutzungsdaten"
+        reason = MISSING_REASONS.get(result["provider"], f"{result['provider']} ohne Nutzungsdaten")
         print(f"  {name[:40]}: {reason}")
 
 
