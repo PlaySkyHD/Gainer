@@ -288,8 +288,6 @@ void main() {
       final priorDate = today.subtract(const Duration(days: 1));
       String dateOnly(DateTime date) =>
           '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      String prettyDate(DateTime date) =>
-          formatGermanRelativeDate(date, today: _fixedNow);
       await repository.saveCheckIn(
         DailyCheckInInput(
           localDate: dateOnly(priorDate),
@@ -312,66 +310,60 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
       await tester.pumpAndSettle();
 
-      final dateRow = find.byKey(const ValueKey('body-checkin-date'));
-      final dateRowValue = find.descendant(
-        of: dateRow,
-        matching: find.text(prettyDate(priorDate)),
-      );
-      final calendar = find.byType(GainerCalendar);
-      await tester.tap(_rowHeader('body-checkin-date'));
-      await tester.pumpAndSettle();
-      tester.widget<GainerCalendar>(calendar).onChanged(priorDate);
-      await tester.pumpAndSettle();
-      expect(dateRowValue, findsOneWidget);
-      // Ein gewählter Tag klappt den Kalender wieder zu.
-      expect(calendar, findsNothing);
-      expect(find.byType(CupertinoTextField), findsOneWidget);
+      // Tage als Chips: „Heute“ · „Gestern“ · „Anderer Tag“.
+      final otherDay = find.byKey(const ValueKey('body-checkin-date'));
+      bool selected(String key) =>
+          tester.widget<GainerChoiceChip>(find.byKey(ValueKey(key))).selected ??
+          false;
+      String weight() =>
+          tester
+              .widget<CupertinoTextField>(
+                find.byKey(const ValueKey('body-checkin-weight')),
+              )
+              .controller
+              ?.text ??
+          '';
+      expect(selected('body-checkin-date-today'), isTrue);
       expect(
-        tester
-            .widget<CupertinoTextField>(
-              find.byKey(const ValueKey('body-checkin-weight')),
-            )
-            .controller
-            ?.text,
-        '77,2',
+        find.descendant(of: otherDay, matching: find.text('Anderer Tag')),
+        findsOneWidget,
       );
 
-      await tester.tap(_rowHeader('body-checkin-date'));
+      await tester.tap(
+        find.byKey(const ValueKey('body-checkin-date-yesterday')),
+      );
       await tester.pumpAndSettle();
+      expect(selected('body-checkin-date-yesterday'), isTrue);
+      expect(selected('body-checkin-date-today'), isFalse);
+      expect(find.byType(CupertinoTextField), findsOneWidget);
+      expect(weight(), '77,2');
+
+      // „Anderer Tag“ klappt den Kalender auf; ein Tag übernimmt und klappt zu.
+      final calendar = find.byType(GainerCalendar);
+      await tester.tap(otherDay);
+      await tester.pumpAndSettle();
+      expect(calendar, findsOneWidget);
       final emptyDate = priorDate.subtract(const Duration(days: 1));
       tester.widget<GainerCalendar>(calendar).onChanged(emptyDate);
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: dateRow,
-          matching: find.text(prettyDate(emptyDate)),
-        ),
-        findsOneWidget,
+      expect(calendar, findsNothing);
+      final otherLabel = find.descendant(
+        of: otherDay,
+        matching: find.text(formatGermanWeekdayDate(emptyDate, today: today)),
       );
-      expect(
-        tester
-            .widget<CupertinoTextField>(
-              find.byKey(const ValueKey('body-checkin-weight')),
-            )
-            .controller
-            ?.text,
-        isEmpty,
-      );
+      expect(otherLabel, findsOneWidget);
+      expect(selected('body-checkin-date'), isTrue);
+      expect(selected('body-checkin-date-yesterday'), isFalse);
+      expect(weight(), isEmpty);
 
       // Auf- und wieder zuklappen, ohne einen Tag zu wählen, behält ihn.
-      await tester.tap(_rowHeader('body-checkin-date'));
+      await tester.tap(otherDay);
       await tester.pumpAndSettle();
       expect(calendar, findsOneWidget);
-      await tester.tap(_rowHeader('body-checkin-date'));
+      await tester.tap(otherDay);
       await tester.pumpAndSettle();
       expect(calendar, findsNothing);
-      expect(
-        find.descendant(
-          of: dateRow,
-          matching: find.text(prettyDate(emptyDate)),
-        ),
-        findsOneWidget,
-      );
+      expect(otherLabel, findsOneWidget);
     },
   );
 
@@ -707,8 +699,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Gewichtskarte oben und Verlaufszeile zeigen dasselbe Gewicht.
-    expect(find.text('77,2 kg'), findsNWidgets(2));
+    // Gewichtskarte oben (Anzeige, gelesen als „77,2 Kilogramm“) und
+    // Verlaufszeile zeigen dasselbe Gewicht.
+    expect(find.bySemanticsLabel('77,2 Kilogramm'), findsOneWidget);
+    expect(find.text('77,2 kg'), findsOneWidget);
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
     expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
@@ -950,10 +944,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+    // Ein Tag vor gestern steht im Chip „Anderer Tag“.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text(formatGermanRelativeDate(DateTime(2026, 10, 18))),
+        matching: find.text(formatGermanWeekdayDate(DateTime(2026, 10, 18))),
       ),
       findsOneWidget,
     );
@@ -976,7 +971,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text(formatGermanRelativeDate(DateTime(2026, 10, 17))),
+        matching: find.text(formatGermanWeekdayDate(DateTime(2026, 10, 17))),
       ),
       findsOneWidget,
     );
@@ -1012,8 +1007,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 80 kg = 176,4 lbs in Heute-Zeile und Verlauf, ohne „kg“.
-    expect(find.text('176,4 lbs'), findsNWidgets(2));
+    // 80 kg = 176,4 lbs in Gewichtskarte und Verlauf, ohne „kg“.
+    expect(find.bySemanticsLabel('176,4 Pfund'), findsOneWidget);
+    expect(find.text('176,4 lbs'), findsOneWidget);
     expect(find.textContaining(' kg'), findsNothing);
 
     // Der Check-in-Editor startet in der Kontoeinheit.
@@ -1284,13 +1280,49 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Ablesung statt Listenwert: „2.570 kcal“ als Anzeige (Geist Mono)
+        // mit kleiner Einheit, darunter die Herkunft.
+        final readout = tester.widget<GainerReadout>(
+          find.descendant(
+            of: observedRow,
+            matching: find.byType(GainerReadout),
+          ),
+        );
+        expect(readout.value, '2.570');
+        expect(readout.unit, 'kcal');
+        expect(readout.size, GainerReadoutSize.m);
         expect(
-          find.descendant(of: observedRow, matching: find.text('2.570 kcal')),
+          find.descendant(
+            of: observedRow,
+            matching: find.text('aus Gewichtsverlauf und Essen'),
+          ),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('„Verbrauch (beobachtet)“ liest VoiceOver als ein Element', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithCalculator(
+        tester,
+        goal: true,
+        observed: () async =>
+            ObservedExpenditure(current: window(), previousWeek: window()),
+      );
+
+      expect(
+        tester.getSemantics(observedRow),
+        matchesSemantics(
+          label:
+              'Verbrauch (beobachtet), 2.570 Kilokalorien, '
+              'aus Gewichtsverlauf und Essen',
+        ),
+      );
+      handle.dispose();
+    });
 
     testWidgets('ohne beobachteten Wert oder offline keine Zeile', (
       tester,

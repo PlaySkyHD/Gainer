@@ -7,8 +7,9 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 
-/// Kopf des Check-in-Tabs ohne Dashboard: das zuletzt eingetragene Gewicht
-/// groß, sein Tag und das Zielgewicht. Zeigt nur gespeicherte Werte.
+/// Kopf des Check-in-Tabs ohne Dashboard: Panel mit Kennung „GEWICHT“, das
+/// zuletzt eingetragene Gewicht als Anzeige, sein Tag und das Zielgewicht.
+/// Zeigt nur gespeicherte Werte.
 class BodyWeightHero extends StatelessWidget {
   const BodyWeightHero({
     required this.latestWeightKg,
@@ -33,9 +34,6 @@ class BodyWeightHero extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final weight = latestWeightKg;
     final date = latestDate;
-    final secondary = GainerTypography.label.copyWith(
-      color: colors.secondaryText,
-    );
     final dateText = date == null
         ? null
         : switch (formatGermanRelativeDate(date, today: today)) {
@@ -43,20 +41,19 @@ class BodyWeightHero extends StatelessWidget {
               relative,
             final relative => 'Zuletzt $relative',
           };
+    final details = [
+      ?dateText,
+      if (targetWeightKg case final target?)
+        'Ziel ${formatBodyWeight(target, unit)}',
+    ].join(' · ');
     return SizedBox(
       width: double.infinity,
       child: GainerCard(
         key: const ValueKey('body-weight-hero'),
+        header: const GainerPanelHeader(kennung: 'Gewicht'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Gewicht',
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.xs),
             if (weight == null)
               Text(
                 'Noch kein Gewicht',
@@ -65,36 +62,32 @@ class BodyWeightHero extends StatelessWidget {
                 ),
               )
             else
-              Text.rich(
-                TextSpan(
-                  text: formatGermanNumber(unit.fromKg(weight)),
-                  style: GainerTypography.largeTitle.copyWith(
-                    color: colors.primaryText,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: ' ${unit.label}',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (dateText != null || targetWeightKg != null) ...[
+              _figure(weight),
+            if (details.isNotEmpty) ...[
               const SizedBox(height: GainerSpacing.xxs),
               Text(
-                [
-                  ?dateText,
-                  if (targetWeightKg case final target?)
-                    'Ziel ${formatBodyWeight(target, unit)}',
-                ].join(' · '),
-                style: secondary,
+                details,
+                style: GainerTypography.meta.copyWith(
+                  color: colors.secondaryText,
+                ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  /// „82,4 kg“ als Anzeige (Spec 4.2, `readoutXL`), gelesen als „82,4
+  /// Kilogramm“.
+  Widget _figure(double kilograms) {
+    final value = formatGermanNumber(unit.fromKg(kilograms));
+    final spoken = unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund';
+    return GainerReadout(
+      value: value,
+      unit: unit.label,
+      size: GainerReadoutSize.xl,
+      semanticsLabel: '$value $spoken',
     );
   }
 }

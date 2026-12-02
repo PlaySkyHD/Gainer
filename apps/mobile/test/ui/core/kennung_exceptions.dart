@@ -32,16 +32,8 @@ const List<KennungException> kennungExceptions = [
     line: 70,
     text: 'Gut zu wissen',
   ),
-  (
-    file: 'lib/ui/features/body/health/health_review_screen_cupertino.dart',
-    line: 74,
-    text: 'Automatisch übernehmen',
-  ),
-  (
-    file: 'lib/ui/features/body/health/health_review_screen_cupertino.dart',
-    line: 309,
-    text: 'Workouts nach Apple Health',
-  ),
+  // Begründet behalten (Paket B): `body_hrv_entry_test.dart` (E) sucht den
+  // Kopf als Text; testrelevante Texte geteilter Widgets bleiben bis Z.
   (
     file: 'lib/ui/features/body/resting_history_card.dart',
     line: 39,

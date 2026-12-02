@@ -2,12 +2,12 @@
 
 ### Requirement: Schlanker Check-in
 
-Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen. Datum und Gewicht stehen zusammen oben. Körperfett und fettfreie Masse SHALL unter „Weitere Messwerte“ stehen: eingeklappt, solange beide leer sind, sonst offen; eingeklappt zeigt die Zeile die vorhandenen Werte. Berechnete Werte MUST NOT gespeichert werden. Kalorien, Protein, Kohlenhydrate und Fett MUST NOT mehr eingegeben werden; vorhandene Werte alter Check-ins bleiben beim Speichern erhalten.
+Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und Schritte zeigen. Oben stehen die Datums-Chips „Heute“, „Gestern“ und „Anderer Tag“, darunter das Gewicht mit einer Waagen-Skala ohne Differenzzahl, dann die Kacheln Schlaf und Schritte. Körperfett und fettfreie Masse SHALL unter „Weitere Messwerte“ stehen, eingeklappt, solange beide leer sind. Berechnete Werte MUST NOT gespeichert werden. Kalorien und Makros MUST NOT eingegeben werden; alte Werte bleiben erhalten.
 
 #### Scenario: Neuer Check-in
 - **GIVEN** der Nutzer öffnet einen neuen Check-in
 - **WHEN** das Sheet erscheint
-- **THEN** gibt es Felder für Gewicht und Schlaf, eine Anzeige für Schritte, eingeklappte „Weitere Messwerte“, keinen Pflichthinweis und keine Felder für Kalorien oder Makros
+- **THEN** ist der Chip „Heute“ gewählt, darunter stehen das Gewichtsfeld mit Waagen-Skala, die Kacheln Schlaf und Schritte und eingeklappte „Weitere Messwerte“, ohne Pflichthinweis und ohne Felder für Kalorien oder Makros
 
 #### Scenario: Abgeleitete fettfreie Masse
 - **GIVEN** ein Check-in mit 80 kg und 15 % Körperfett ohne fettfreie Masse
@@ -26,14 +26,26 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 - **AND** gespeicherte Werte haben beim Bearbeiten Vorrang, und eine verspätete Health-Antwort überschreibt keine Eingabe und kein bewusstes Leeren
 - **AND** ungültige Health-Proben oder eine fettfreie Masse ab dem Gewicht werden nicht vorbelegt
 
+#### Scenario: Anderer Tag
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer „Anderer Tag“ und im aufgeklappten Kalender den 30. November tippt
+- **THEN** klappt der Kalender zu, der Chip zeigt „Mo., 30. Nov.“ und das Formular zeigt den Check-in dieses Tages
+
+#### Scenario: Waagen-Skala ohne Differenzzahl
+- **GIVEN** der letzte Check-in hatte 82,5 kg
+- **WHEN** der Nutzer 82,4 eingibt
+- **THEN** steht der Zeiger der Skala auf 82,4 und ein hohles Dreieck auf 82,5, ohne Differenzzahl und ohne eigene VoiceOver-Ansage
+- **AND** bei einem Tippfehler wie 824 steht der Zeiger am Rand mit einem Pfeil
+
 ### Requirement: Schlaf als Zu-Bett- und Aufstehzeit
 
-Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in Minuten gespeichert werden; beide Zeiten und die Dauer stehen in einer Gruppe. Leere Zeiten zeigen „Eintragen“ und schlagen 23:00 bzw. 7:00 vor. Die Dauer SHALL ihre Herkunft zeigen: aus den Zeiten berechnet, „ohne Uhrzeiten“ oder aus Apple Health. Eine vorhandene Schlafanalyse der vorangehenden Nacht MUST die Zeiten vorausfüllen. Ohne fremde Schlafdaten MUST manuell erfasster Schlaf nach Apple Health geschrieben werden.
+Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in Minuten gespeichert werden. Die Kachel „Schlaf“ zeigt die Dauer mit Herkunft (aus Apple Health, „ohne Uhrzeiten“ oder die Zeiten), ohne Schlaf „Eintragen“; ein Tipp klappt Zu Bett, Aufgestanden und Dauer auf. Leere Zeiten schlagen 23:00 bzw. 7:00 vor. Eine Schlafanalyse der vorangehenden Nacht MUST die Zeiten vorausfüllen. Ohne fremde Schlafdaten MUST manuell erfasster Schlaf nach Apple Health geschrieben werden.
 
 #### Scenario: Schlaf aus Health
 - **GIVEN** Apple Health enthält Schlaf von 23:10 bis 6:45
 - **WHEN** der Nutzer den Check-in öffnet
-- **THEN** stehen 23:10 und 6:45 in den Zeilen und die Dauer lautet „7 h 35 min“
+- **THEN** zeigt die Kachel „Schlaf“ „7 h 35 min“ mit „aus Apple Health“
+- **AND** nach einem Tipp auf die Kachel stehen 23:10 und 6:45 in den Zeilen und die Dauer lautet „7 h 35 min“
 
 #### Scenario: Schlaf über Mitternacht
 - **GIVEN** der Nutzer wählt Zu Bett 23:30 und Aufgestanden 7:00
@@ -43,11 +55,11 @@ Schlaf SHALL über „Zu Bett“ und „Aufgestanden“ erfasst und als Dauer in
 #### Scenario: Gespeicherte Dauer ohne Zeiten
 - **GIVEN** ein gespeicherter Check-in hat 438 Minuten Schlaf, aber keine eingetragenen Zeiten
 - **WHEN** der Nutzer ihn bearbeitet
-- **THEN** zeigen beide Zeiten „Eintragen“ und die Dauer „7 h 18 min“ mit „ohne Uhrzeiten“; beim Sichern bleibt die Dauer erhalten
+- **THEN** zeigt die Kachel „7 h 18 min“ mit „ohne Uhrzeiten“, aufgeklappt zeigen beide Zeiten „Eintragen“, und beim Sichern bleibt die Dauer erhalten
 
 ### Requirement: Zieldatum und Verlauf direkt bedienbar
 
-Ein gesetztes Zieldatum SHALL im Ziel-Editor über eine sichtbare rote Zeile „Zieldatum entfernen“ entfernbar sein, nicht nur über langes Drücken. Ohne Zieldatum zeigt die Zeile „Optional“; ein Tipp klappt den Kalender mit der Schnellwahl „In 8 Wochen“, „In 12 Wochen“ und „In 16 Wochen“ im Editor auf, ohne zweites Sheet. Das Startdatum MUST vor einem gesetzten Zieldatum liegen. Zeilen im Verlauf SHALL den Check-in ihres Tages öffnen. Erfolgreiches Sichern von Check-in oder Ziel SHALL mit Haptik und Ansage bestätigt werden; Fehler im Editor MUST angesagt werden.
+Ein gesetztes Zieldatum SHALL im Ziel-Editor über eine sichtbare rote Zeile „Zieldatum entfernen“ entfernbar sein. Ohne Zieldatum zeigt die Zeile „Optional“; ein Tipp klappt den Kalender mit der Schnellwahl „In 8 Wochen“, „In 12 Wochen“ und „In 16 Wochen“ im Editor auf, ohne zweites Sheet. Das Startdatum MUST vor einem gesetzten Zieldatum liegen. Zeilen im Verlauf SHALL den Check-in ihres Tages öffnen. Sichern SHALL mit Haptik und Ansage bestätigt, Fehler im Editor MUST angesagt werden.
 
 #### Scenario: Zieldatum entfernen
 - **GIVEN** der Ziel-Editor hat ein Zieldatum
@@ -67,7 +79,7 @@ Ein gesetztes Zieldatum SHALL im Ziel-Editor über eine sichtbare rote Zeile „
 #### Scenario: Check-in sichern
 - **GIVEN** der Check-in-Editor mit gültigem Gewicht
 - **WHEN** der Nutzer „Sichern“ tippt und das Speichern gelingt
-- **THEN** schließt das Sheet, eine Pille „Check-in gesichert“ erscheint und das Gerät gibt eine leichte Haptik
+- **THEN** schließt das Sheet, die Bestätigung „Check-in gesichert“ erscheint und das Gerät gibt eine leichte Haptik
 
 ### Requirement: Gewicht in der Kontoeinheit
 
@@ -87,12 +99,12 @@ Gewichte im Körper-Tab, in der Gewichtskarte, im Kalender und in der Health-Pr�
 
 ### Requirement: Gewichtsfeld sofort tippbereit
 
-Ein neuer Check-in ohne Gewicht aus Apple Health SHALL das Gewichtsfeld fokussieren und die Zahlentastatur öffnen, sobald Health geantwortet hat; beim Bearbeiten, nach einem Datumswechsel, nach einer Berührung des Sheets und unter VoiceOver nicht. Das leere Gewichtsfeld zeigt den jüngsten Check-in der letzten 30 Tage als Platzhalter („zuletzt 82,5“). Der Hinweis auf ein fehlendes Gewicht MUST erst nach einem Speicherversuch erscheinen und verschwinden, sobald sich die Eingabe ändert.
+Ein neuer Check-in ohne Gewicht aus Apple Health SHALL nach der Antwort von Health das Gewichtsfeld fokussieren und die Zahlentastatur öffnen; beim Bearbeiten, nach einem Datumswechsel, einer Berührung des Sheets und unter VoiceOver nicht. Das Gewicht ist eine 64-pt-Anzeige, leer mit dem jüngsten Check-in der letzten 30 Tage als Platzhalter („82,5“); die Kopfzeile nennt ihn mit Tag. „Gewicht ist erforderlich.“ MUST erst nach einem Speicherversuch erscheinen und bei einer Eingabe verschwinden.
 
 #### Scenario: Gewicht sofort tippbereit
-- **GIVEN** Apple Health liefert für heute kein Gewicht, der letzte Check-in vor zwei Tagen hatte 82,5 kg
+- **GIVEN** Apple Health liefert für heute kein Gewicht, der Check-in von gestern hatte 82,5 kg
 - **WHEN** der Nutzer morgens einen neuen Check-in öffnet
-- **THEN** hat das Gewichtsfeld den Fokus, die Zahlentastatur ist offen und das Feld zeigt „zuletzt 82,5“
+- **THEN** hat das Gewichtsfeld den Fokus, die Zahlentastatur ist offen, das Feld zeigt den Platzhalter „82,5“ und die Kopfzeile „zuletzt 82,5 kg · gestern“
 
 #### Scenario: Speichern ohne Gewicht
 - **GIVEN** ein neuer Check-in ohne Gewicht
@@ -110,7 +122,7 @@ Die fettfreie Masse SHALL eine einzeilige Erklärung tragen („Fettfreie Masse:
 
 ### Requirement: Rückfrage bei Ausreißern
 
-Weicht ein eingegebenes Gewicht um mehr als 10 % vom Platzhalter-Vorwert ab, MUST „Sichern“ nicht speichern, sondern am Feld in Warnfarbe „Deutlich anders als zuletzt (82,5 kg)“ zeigen und ansagen. Führt eine Kommaverschiebung (÷ 10 oder × 10) auf höchstens 10 % an den Vorwert, SHALL „82,4 kg meinen?“ den Wert nur ins Feld übernehmen. „824 kg ist richtig“ bestätigt ausdrücklich und sichert. Ein weiteres „Sichern“ MUST den Hinweis mit Warn-Haptik erneut ansagen statt zu speichern.
+Weicht ein Gewicht um mehr als 10 % vom Platzhalter-Vorwert ab, MUST „Sichern“ nicht speichern, sondern unter der Waagen-Skala „Deutlich anders als zuletzt (82,5 kg)“ in Warnfarbe mit Warnsymbol zeigen und ansagen. Führt eine Kommaverschiebung (÷ 10 oder × 10) auf höchstens 10 % an den Vorwert, SHALL „82,4 kg meinen?“ den Wert nur ins Feld übernehmen; „824 kg ist richtig“ bestätigt und sichert. Beide sind tonale Tasten. Ein weiteres „Sichern“ MUST den Hinweis mit Warn-Haptik erneut ansagen.
 
 #### Scenario: Ausreißer bestätigen
 - **GIVEN** der letzte Check-in hatte 82,5 kg
@@ -215,14 +227,14 @@ Ohne aktives Ziel SHALL der Editor das Gewicht eines Check-ins, der jünger als 
 
 ### Requirement: Check-in eintragen als Hauptaktion
 
-Gibt es heute noch keinen Check-in, SHALL der Check-in-Tab oben in „Heute“ die gefüllte Kapsel „Check-in eintragen“ zeigen. Sie öffnet das Formular von heute mit Fokus im Gewicht; ein heute gemessener Ruhewert steht darunter als „wartet auf Check-in“. Mit einem Check-in von heute MUST die Kapsel entfallen. Das „+“ in der Kopfzeile bleibt in beiden Fällen.
+Gibt es heute noch keinen Check-in, SHALL der Check-in-Tab oben in „Heute“ die Signaltaste „Check-in eintragen“ zeigen. Sie öffnet das Formular von heute mit Fokus im Gewicht; ein heute gemessener Ruhewert steht darunter als „wartet auf Check-in“. Mit einem Check-in von heute MUST die Signaltaste entfallen. Das „+“ in der Kopfzeile bleibt in beiden Fällen.
 
 #### Scenario: Morgens ohne Check-in
 - **GIVEN** der letzte Check-in ist von gestern
 - **WHEN** der Nutzer morgens den Check-in-Tab öffnet
-- **THEN** steht unter „Heute“ die gefüllte Kapsel „Check-in eintragen“, und „+“ steht in der Kopfzeile
+- **THEN** steht unter „Heute“ die Signaltaste „Check-in eintragen“, und „+“ steht in der Kopfzeile
 
 #### Scenario: Nach dem heutigen Check-in
 - **GIVEN** unter „Heute“ steht „Check-in eintragen“
 - **WHEN** der Nutzer den heutigen Check-in sichert
-- **THEN** entfällt die Kapsel, und „Heute“ zeigt Schritte, Schlaf und „Check-in bearbeiten“
+- **THEN** entfällt die Signaltaste, und „Heute“ zeigt Schritte, Schlaf und „Check-in bearbeiten“

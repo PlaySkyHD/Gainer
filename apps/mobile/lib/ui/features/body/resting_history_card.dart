@@ -62,7 +62,8 @@ class RestingHistoryCard extends StatelessWidget {
   ) {
     final colors = GainerDesign.colorsOf(context);
     final brightness = MediaQuery.platformBrightnessOf(context);
-    final hrvColor = colors.accent;
+    // Linien in Textfarbe, die zweite Reihe (Ruhepuls) in Stahlblau.
+    final hrvColor = colors.primaryText;
     final rateColor = GainerStatusColors.info(
       brightness,
       highContrast: MediaQuery.highContrastOf(context),
@@ -169,9 +170,12 @@ class _Legend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: const SizedBox(width: 10, height: 10),
+        // Wie der letzte Punkt der Linie: ein 6 × 6-Quadrat (Spec 3.4).
+        ExcludeSemantics(
+          child: ColoredBox(
+            color: color,
+            child: const SizedBox.square(dimension: 6),
+          ),
         ),
         const SizedBox(width: GainerSpacing.xxs),
         Flexible(

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 
 import '../ui/core/kennung_finder.dart';
@@ -60,6 +61,30 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.scrollTo(findKennung('Verlauf'));
     await d.scrollBy(200);
   }),
+  ScreenshotScenario(
+    'checkin-goal-observed',
+    'Tab Check-in, Körperziel mit „Verbrauch (beobachtet)“ als Ablesung '
+        '(Wert ohne Server für das Bild gesetzt)',
+    (d) async {
+      await d.tab('Check-in');
+      final model = d.tester
+          .widget<BodyScreen>(find.byType(BodyScreen))
+          .viewModel;
+      // Der Wert kommt sonst nur online vom Server.
+      model.observedExpenditureKcal = 2566;
+      // Benachrichtigt den Tab; liest dabei nur den Rechner-Hinweis neu.
+      await d.tester.runAsync(model.refreshRecalculationHint);
+      await d.settle();
+      // Das ganze Körperziel ins Bild: vom Wert ein Stück zurück nach oben.
+      await d.scrollToKey('body-observed-expenditure');
+      await d.scrollBy(-160);
+      expect(
+        find.byKey(const ValueKey('body-observed-expenditure')),
+        findsOneWidget,
+        reason: 'Die Ablesung fehlt.',
+      );
+    },
+  ),
   ScreenshotScenario('checkin-sheet', 'Sheet Check-in erfassen', (d) async {
     await d.tab('Check-in');
     await d.tapKey('body-open-checkin');
@@ -128,11 +153,41 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.tapKey('body-open-checkin');
     await d.tapKey('body-checkin-date');
   }),
+  ScreenshotScenario(
+    'checkin-sleep-times',
+    'Sheet Check-in: Kachel Schlaf aufgeklappt mit Zu Bett, Aufgestanden und '
+        'Dauer',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.scrollToKey('body-checkin-sleep');
+      await d.tapKey('body-checkin-sleep');
+      await d.scrollToKey('body-checkin-sleep-duration');
+    },
+  ),
+  ScreenshotScenario(
+    'checkin-date-other',
+    'Sheet Check-in für einen früheren Tag: Chip „Anderer Tag“ zeigt das '
+        'Datum',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.tapKey('body-checkin-date');
+      final day = DateTime.now().subtract(const Duration(days: 3));
+      d.tester
+          .widget<GainerCalendar>(find.byType(GainerCalendar))
+          .onChanged(DateTime(day.year, day.month, day.day));
+      await d.settle();
+    },
+  ),
   ScreenshotScenario('checkin-time-picker', 'Uhrzeit-Auswahl Schlafenszeit', (
     d,
   ) async {
     await d.tab('Check-in');
     await d.tapKey('body-open-checkin');
+    // Die Uhrzeiten liegen unter der Kachel „Schlaf“.
+    await d.scrollToKey('body-checkin-sleep');
+    await d.tapKey('body-checkin-sleep');
     await d.scrollToKey('body-checkin-bedtime');
     // Das erste Antippen übernimmt 23:00, das zweite klappt die Zeit auf.
     await d.tapKey('body-checkin-bedtime');

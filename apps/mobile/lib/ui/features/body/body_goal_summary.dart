@@ -2,9 +2,10 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import '../training/contrast_tones.dart';
+import 'check_in_weight_panel.dart';
 
 /// Zeitraum zwischen zwei Tagen als reine Datumsdifferenz: „12 Wochen“,
 /// „12 Wochen, 3 Tage“ oder „5 Tage“. `null`, wenn [target] nicht nach
@@ -88,14 +89,20 @@ class BodyGoalSummary extends StatelessWidget {
     final target = targetWeight;
     String number(double? value) =>
         value == null ? '–' : formatGermanNumber(value, maxDecimals: 1);
-    final figure = GainerTypography.largeTitle.copyWith(
+    // Gewichte als Anzeige in Geist Mono (Spec 4.2, `readoutXL`), Wörter
+    // und Pfeil in Geist, die Einheit klein auf der Grundlinie.
+    final figure = GainerTypography.readoutXL.copyWith(
       color: colors.primaryText,
-      fontFeatures: const [FontFeature.tabularFigures()],
     );
     final quiet = GainerTypography.title.copyWith(
       color: colors.secondaryText,
       fontWeight: FontWeight.w400,
     );
+    final unitStyle = GainerTypography.unit(GainerTypography.readoutXL)
+        .copyWith(color: colors.secondaryText);
+    final kerning = readoutKerning(context, figure);
+    TextSpan weight(double? value) =>
+        kernedReadoutSpan(number(value), kerning, style: figure);
     final hint = goalDirectionHint(kind, start, target);
     final change = !maintain && hint == null && start != null && target != null
         ? formatWeightChange(start, target, unit)
@@ -107,20 +114,20 @@ class BodyGoalSummary extends StatelessWidget {
     final spans = maintain
         ? [
             TextSpan(text: 'Halten bei ', style: quiet),
-            TextSpan(text: number(target)),
-            TextSpan(text: ' $unit', style: quiet),
+            weight(target),
+            TextSpan(text: ' $unit', style: unitStyle),
           ]
         : [
-            TextSpan(text: number(start)),
+            weight(start),
             TextSpan(
-              text: '  →  ',
-              style: figure.copyWith(
+              text: ' → ',
+              style: GainerTypography.largeTitle.copyWith(
                 color: colors.secondaryText,
                 fontWeight: FontWeight.w400,
               ),
             ),
-            TextSpan(text: number(target)),
-            TextSpan(text: ' $unit', style: quiet),
+            weight(target),
+            TextSpan(text: ' $unit', style: unitStyle),
           ];
     return Semantics(
       container: true,
@@ -210,9 +217,10 @@ class _DirectionHint extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: Padding(
               padding: const EdgeInsets.only(right: GainerSpacing.xxs),
-              child: Icon(
-                CupertinoIcons.exclamationmark_triangle_fill,
-                size: MediaQuery.textScalerOf(context).scale(15),
+              // Warnsymbol (Dreieck) aus den Glyphen, wie jede Warnung.
+              child: GainerGlyphIcon(
+                GainerGlyph.warning,
+                size: GainerDesign.glyph(context, 16),
                 color: color,
               ),
             ),
@@ -233,11 +241,12 @@ class _Capsule extends StatelessWidget {
   final String text;
   final Color color;
 
+  /// Kapsel mit 1-px-Kante und Radius 8 statt getönter Pille (Spec 3.4).
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: roleTint(GainerDesign.colorsOf(context), color),
-      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: GainerDesign.colorsOf(context).edge),
+      borderRadius: BorderRadius.circular(GainerRadii.chip),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(
@@ -253,4 +262,83 @@ class _Capsule extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// „Verbrauch (beobachtet)“ am Körperziel: eine Ablesung, keine Aktion.
+///
+/// Der Titel steht wie in den Nachbarzeilen hinter dem Symbol, darunter der
+/// auf 10 kcal gerundete Wert als Anzeige (Geist Mono 22 pt, Spec 4.2) und
+/// die Herkunft. Als Listenwert stünde er in Geist (Spec 4.3); als eigene
+/// Ablesung liest er sich wie die Kacheln im Check-in. VoiceOver liest den
+/// Block als ein Element.
+class ObservedExpenditureReading extends StatelessWidget {
+  const ObservedExpenditureReading({required this.kilocalories, super.key});
+
+  /// Beobachteter Gesamtumsatz, ungerundet.
+  final int kilocalories;
+
+  static const _title = 'Verbrauch (beobachtet)';
+  static const _source = 'aus Gewichtsverlauf und Essen';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final value = formatGermanNumber(
+      ObservedExpenditures.round10(kilocalories),
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '$_title, $value Kilokalorien, $_source',
+      child: Padding(
+        // Wie `GainerListRow`, damit Symbol und Titel mit den Nachbarzeilen
+        // fluchten.
+        padding: const EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          11,
+          GainerSpacing.m,
+          GainerSpacing.s,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              CupertinoIcons.gauge,
+              size: GainerDesign.glyph(context, 22),
+              color: colors.accent,
+            ),
+            const SizedBox(width: GainerSpacing.s),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _title,
+                    style: GainerTypography.body.copyWith(
+                      color: colors.primaryText,
+                    ),
+                  ),
+                  const SizedBox(height: GainerSpacing.xxs),
+                  GainerReadout(
+                    value: value,
+                    unit: 'kcal',
+                    size: GainerReadoutSize.m,
+                    semanticsLabel: '',
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _source,
+                    style: GainerTypography.footnote.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
