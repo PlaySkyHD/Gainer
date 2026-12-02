@@ -63,10 +63,12 @@ class SetIssueStatusTests(unittest.TestCase):
         self.assertEqual(api.call_count, 1)
 
     def test_matching_status_still_checks_owner_and_open_closed_state(self):
+        foreign = snapshot("In progress", assignees=("other",))
         with self.assertRaisesRegex(helper.Blocked, "blocked-owned"):
-            run(snapshot("In progress", assignees=("other",)))
+            run(foreign)
+        reopened = snapshot("Done", state="OPEN")
         with self.assertRaisesRegex(ValueError, "state differs"):
-            run(snapshot("Done", state="OPEN"), name="Done")
+            run(reopened, name="Done")
 
     def test_dry_run_reports_without_writing(self):
         result, api = run(snapshot("Todo"), dry_run=True)
@@ -108,8 +110,9 @@ class SetIssueStatusTests(unittest.TestCase):
     def test_done_must_close_and_mismatch_fails_verification(self):
         result, _ = run(snapshot("In review"), {}, snapshot("Done", state="CLOSED"), name="Done")
         self.assertEqual(result["after"], {"state": "CLOSED", "status": "Done"})
+        replies = (snapshot("In review"), {}, snapshot("Done", state="OPEN"))
         with self.assertRaisesRegex(ValueError, "Verification failed"):
-            run(snapshot("In review"), {}, snapshot("Done", state="OPEN"), name="Done")
+            run(*replies, name="Done")
 
     def test_invalid_target_and_missing_issue_are_rejected(self):
         with patch.object(helper, "graphql") as api, self.assertRaisesRegex(ValueError, "owner/name"):
