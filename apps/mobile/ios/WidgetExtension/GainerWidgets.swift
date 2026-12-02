@@ -46,9 +46,10 @@ private struct GainerWidgetView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      // Signal ist nie Symbolfarbe; das Symbol steht in Textfarbe.
       Image(systemName: symbol)
         .font(.title2.weight(.semibold))
-        .foregroundStyle(Color("GainerAccent"))
+        .foregroundStyle(Color("GainerPrimaryText"))
         .accessibilityHidden(true)
       Text("Gainer")
         .font(.caption.weight(.medium))
@@ -141,8 +142,11 @@ private struct GainerWorkoutLiveActivity: Widget {
         DynamicIslandExpandedRegion(.bottom) {
           if GainerRestPhase(context.state).isPause {
             HStack(spacing: 10) {
-              GainerTimeReadout(state: context.state, font: .title3.weight(.bold))
-                .multilineTextAlignment(.leading)
+              GainerTimeReadout(
+                state: context.state,
+                font: .system(.title3, design: .monospaced, weight: .semibold)
+              )
+              .multilineTextAlignment(.leading)
               GainerRestProgress(state: context.state)
                 .frame(maxWidth: .infinity)
             }
@@ -177,8 +181,7 @@ private struct GainerCardioLiveActivity: Widget {
               .foregroundStyle(GainerCardioStyle.color(for: context.state.zoneState))
               .accessibilityHidden(true)
             Text(GainerCardioStyle.bpmText(context.state))
-              .font(.title2.weight(.bold))
-              .monospacedDigit()
+              .font(.system(.title2, design: .monospaced, weight: .semibold))
               .lineLimit(1)
             Text("bpm")
               .font(.caption)
@@ -195,11 +198,8 @@ private struct GainerCardioLiveActivity: Widget {
             GainerCardioPhaseRow(state: context.state)
               .font(.subheadline)
             HStack(spacing: 8) {
-              if let label = GainerCardioStyle.label(for: context.state.zoneState) {
-                Text(label)
-                  .font(.subheadline.weight(.semibold))
-                  .foregroundStyle(GainerCardioStyle.color(for: context.state.zoneState))
-              }
+              GainerCardioZoneLabel(zoneState: context.state.zoneState)
+                .font(.subheadline.weight(.semibold))
               Spacer(minLength: 0)
               if let target = GainerCardioStyle.targetText(context.state) {
                 Text(target)
@@ -228,8 +228,8 @@ private struct GainerCardioLiveActivity: Widget {
   }
 }
 
-/// Sperrbildschirm der Cardio-Einheit: Herz und großer Puls, Status in Zonenfarbe,
-/// Zielbereich und die vergangene Zeit.
+/// Sperrbildschirm der Cardio-Einheit: Herz und großer Puls, Status mit Symbol und
+/// Zonenfarbe, Zielbereich und die vergangene Zeit.
 private struct GainerCardioActivityView: View {
   let attributes: GainerCardioActivityAttributes
   let state: GainerCardioActivityAttributes.ContentState
@@ -240,17 +240,17 @@ private struct GainerCardioActivityView: View {
         GainerAppIconImage(size: 20)
         Text(attributes.title)
           .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color("GainerPrimaryText"))
+          .foregroundStyle(Color("GainerWindowText"))
           .lineLimit(1)
         Spacer(minLength: 8)
         GainerCardioElapsed(startedAt: attributes.startedAt)
           .font(.subheadline)
-          .foregroundStyle(Color("GainerSecondaryText"))
+          .foregroundStyle(Color("GainerWindowSecondary"))
           .frame(width: 72, alignment: .trailing)
       }
       GainerCardioPhaseRow(state: state)
         .font(.subheadline)
-        .foregroundStyle(Color("GainerPrimaryText"))
+        .foregroundStyle(Color("GainerWindowText"))
       HStack(alignment: .center, spacing: 12) {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Image(systemName: "heart.fill")
@@ -258,27 +258,22 @@ private struct GainerCardioActivityView: View {
             .foregroundStyle(GainerCardioStyle.color(for: state.zoneState))
             .accessibilityHidden(true)
           Text(GainerCardioStyle.bpmText(state))
-            .font(.system(size: 44, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(Color("GainerPrimaryText"))
+            .font(.system(size: 44, weight: .semibold, design: .monospaced))
+            .foregroundStyle(Color("GainerWindowText"))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
           Text("bpm")
             .font(.caption.weight(.medium))
-            .foregroundStyle(Color("GainerSecondaryText"))
+            .foregroundStyle(Color("GainerWindowSecondary"))
         }
         Spacer(minLength: 0)
         VStack(alignment: .trailing, spacing: 2) {
-          if let label = GainerCardioStyle.label(for: state.zoneState) {
-            Text(label)
-              .font(.headline)
-              .foregroundStyle(GainerCardioStyle.color(for: state.zoneState))
-              .lineLimit(1)
-          }
+          GainerCardioZoneLabel(zoneState: state.zoneState)
+            .font(.headline)
           if let target = GainerCardioStyle.targetText(state) {
             Text(target)
               .font(.caption)
-              .foregroundStyle(Color("GainerSecondaryText"))
+              .foregroundStyle(Color("GainerWindowSecondary"))
               .lineLimit(1)
           }
         }
@@ -286,10 +281,10 @@ private struct GainerCardioActivityView: View {
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color("GainerSurface"))
-    .activityBackgroundTint(Color("GainerSurface"))
+    .background(Color("GainerWindow"))
+    .activityBackgroundTint(Color("GainerWindow"))
     .activitySystemActionForegroundColor(.white)
-    // Die Karte bleibt dunkel, unabhängig vom Systemmodus.
+    // Anzeigefenster: Die Karte bleibt in Hell und Dunkel dunkel.
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .combine)
   }
@@ -309,7 +304,7 @@ private struct GainerCardioPhaseRow: View {
         if let endsAt = state.phaseEndsAt {
           // Das System zählt herunter; die Obergrenze verhindert eine ungültige Spanne.
           Text(timerInterval: Date.now...max(Date.now, endsAt), countsDown: true)
-            .monospacedDigit()
+            .monospaced()
             .multilineTextAlignment(.trailing)
             .frame(width: 64, alignment: .trailing)
             .accessibilityLabel("Verbleibende Phasenzeit")
@@ -325,13 +320,34 @@ private struct GainerCardioElapsed: View {
 
   var body: some View {
     Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
-      .monospacedDigit()
+      .monospaced()
       .multilineTextAlignment(.trailing)
       .accessibilityLabel("Vergangene Cardio-Zeit")
   }
 }
 
-/// Texte und Farben je Zonenstatus (`inZone`, `above`, `below`, `noSignal`, `none`).
+/// Zonenstatus als Symbol und Wort in Zonenfarbe, damit er nicht an der Farbe allein
+/// hängt; leer ohne Status. VoiceOver liest nur das Wort.
+private struct GainerCardioZoneLabel: View {
+  let zoneState: String
+
+  var body: some View {
+    if let label = GainerCardioStyle.label(for: zoneState) {
+      HStack(spacing: 4) {
+        if let symbol = GainerCardioStyle.symbol(for: zoneState) {
+          Image(systemName: symbol)
+            .accessibilityHidden(true)
+        }
+        Text(label)
+          .lineLimit(1)
+      }
+      .foregroundStyle(GainerCardioStyle.color(for: zoneState))
+    }
+  }
+}
+
+/// Texte, Symbole und Farben je Zonenstatus (`inZone`, `above`, `below`, `noSignal`, `none`).
+/// Der Normalzustand ist neutral; nur Abweichungen haben Farbe.
 private enum GainerCardioStyle {
   static func label(for zoneState: String) -> String? {
     switch zoneState {
@@ -343,13 +359,22 @@ private enum GainerCardioStyle {
     }
   }
 
+  static func symbol(for zoneState: String) -> String? {
+    switch zoneState {
+    case "inZone": "checkmark"
+    case "above": "arrow.up"
+    case "below": "arrow.down"
+    default: nil
+    }
+  }
+
+  /// `noSignal` und ohne Status in Sekundärtext.
   static func color(for zoneState: String) -> Color {
     switch zoneState {
-    case "inZone": .green
-    case "above": .red
-    case "below": .blue
-    case "noSignal": .gray
-    default: Color("GainerAccent")
+    case "inZone": Color("GainerWindowText")
+    case "above": Color("GainerDestructive")
+    case "below": Color("GainerInfo")
+    default: Color("GainerWindowSecondary")
     }
   }
 
@@ -379,14 +404,14 @@ private struct GainerActivityView: View {
         GainerAppIconImage(size: 20)
         Text(GainerActivityText.title(for: state))
           .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color("GainerPrimaryText"))
+          .foregroundStyle(Color("GainerWindowText"))
           .lineLimit(1)
         Spacer(minLength: 8)
         // Ohne Pause steht die Trainingszeit bereits groß in der Karte.
         if GainerRestPhase(state).isPause {
           GainerActivityClock(state: state)
             .font(.subheadline)
-            .foregroundStyle(Color("GainerSecondaryText"))
+            .foregroundStyle(Color("GainerWindowSecondary"))
             .multilineTextAlignment(.trailing)
             .frame(width: 72, alignment: .trailing)
         }
@@ -399,17 +424,17 @@ private struct GainerActivityView: View {
         GainerFooter(state: state, detail: detail)
       } else {
         // Ohne Details nur der Status und die Zeit, ohne Übung und Satz.
-        GainerTimeReadout(state: state, font: .system(size: 44, weight: .bold))
+        GainerTimeReadout(state: state, font: .system(size: 44, weight: .semibold, design: .monospaced))
           .multilineTextAlignment(.center)
           .frame(maxWidth: .infinity)
       }
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color("GainerSurface"))
-    .activityBackgroundTint(Color("GainerSurface"))
+    .background(Color("GainerWindow"))
+    .activityBackgroundTint(Color("GainerWindow"))
     .activitySystemActionForegroundColor(.white)
-    // Die Karte bleibt dunkel, unabhängig vom Systemmodus.
+    // Anzeigefenster wie die Pausenleiste: Die Karte bleibt in Hell und Dunkel dunkel.
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
   }
@@ -424,9 +449,9 @@ private struct GainerTimeColumn: View {
       Text(GainerRestPhase(state).label)
         .font(.caption2.weight(.semibold))
         .tracking(0.8)
-        .foregroundStyle(Color("GainerSecondaryText"))
+        .foregroundStyle(Color("GainerWindowSecondary"))
         .lineLimit(1)
-      GainerTimeReadout(state: state, font: .system(size: 40, weight: .bold))
+      GainerTimeReadout(state: state, font: .system(size: 40, weight: .semibold, design: .monospaced))
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .lineLimit(1)
@@ -444,12 +469,12 @@ private struct GainerExerciseColumn: View {
     VStack(alignment: .leading, spacing: 4) {
       Text(detail.exerciseName)
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Color("GainerPrimaryText"))
+        .foregroundStyle(Color("GainerWindowText"))
         .lineLimit(2)
       HStack(spacing: 6) {
         Text("Satz \(detail.setIndex) von \(detail.setCount)")
           .font(.caption)
-          .foregroundStyle(Color("GainerSecondaryText"))
+          .foregroundStyle(Color("GainerWindowSecondary"))
           .lineLimit(1)
         if detail.setCount <= GainerSetDots.maxCount {
           GainerSetDots(current: detail.setIndex, count: detail.setCount)
@@ -458,7 +483,7 @@ private struct GainerExerciseColumn: View {
       if let targetText = detail.targetText {
         Text(targetText)
           .font(.caption)
-          .foregroundStyle(Color("GainerSecondaryText"))
+          .foregroundStyle(Color("GainerWindowSecondary"))
           .lineLimit(1)
       }
     }
@@ -482,7 +507,7 @@ private struct GainerFooter: View {
       if let exerciseIndex = detail.exerciseIndex, let exerciseCount = detail.exerciseCount {
         Text("Übung \(exerciseIndex)/\(exerciseCount)")
           .font(.caption)
-          .foregroundStyle(Color("GainerSecondaryText"))
+          .foregroundStyle(Color("GainerWindowSecondary"))
           .monospacedDigit()
           .lineLimit(1)
       }
@@ -490,7 +515,8 @@ private struct GainerFooter: View {
   }
 }
 
-/// Satzpunkte: erledigte gefüllt, aktueller als Ring, offene gedämpft.
+/// Satzquadrate: erledigte gefüllt in Signal, der aktuelle mit Rahmen in Fenstertext,
+/// offene gefüllt in der Steuerfarbe des Fensters. Haken sind in Graphit Quadrate.
 private struct GainerSetDots: View {
   static let maxCount = 8
 
@@ -511,11 +537,11 @@ private struct GainerSetDots: View {
   private func dot(at index: Int) -> some View {
     let position = min(max(current, 1), count) - 1
     if index < position {
-      Circle().fill(Color("GainerAccent"))
+      RoundedRectangle(cornerRadius: 2).fill(Color("GainerAccent"))
     } else if index == position {
-      Circle().strokeBorder(Color("GainerAccent"), lineWidth: 1.5)
+      RoundedRectangle(cornerRadius: 2).strokeBorder(Color("GainerWindowText"), lineWidth: 1.5)
     } else {
-      Circle().fill(Color("GainerSecondaryText").opacity(0.35))
+      RoundedRectangle(cornerRadius: 2).fill(Color("GainerWindowControl"))
     }
   }
 }
@@ -601,6 +627,7 @@ private enum GainerRestPhase {
 }
 
 /// Die große Zeit: Trainingszeit ohne Pause, sonst Countdown, angehaltene Restzeit oder 0:00.
+/// Immer in Fenstertext; Signal ist nie Text.
 private struct GainerTimeReadout: View {
   let state: GainerWorkoutActivityAttributes.ContentState
   let font: Font
@@ -610,28 +637,29 @@ private struct GainerTimeReadout: View {
     case .training:
       GainerActivityClock(state: state)
         .font(font)
-        .foregroundStyle(Color("GainerPrimaryText"))
+        .foregroundStyle(Color("GainerWindowText"))
     case .running(let targetAt):
       GainerCountdown(targetAt: targetAt)
         .font(font)
-        .foregroundStyle(Color("GainerAccent"))
+        .foregroundStyle(Color("GainerWindowText"))
     case .paused(let remaining):
       Text(String(format: "%d:%02d", remaining / 60, remaining % 60))
         .font(font)
         .monospacedDigit()
-        .foregroundStyle(Color("GainerAccent"))
+        .foregroundStyle(Color("GainerWindowText"))
         .accessibilityLabel("Pausenzeit angehalten")
     case .expired:
       Text("0:00")
         .font(font)
         .monospacedDigit()
-        .foregroundStyle(Color("GainerAccent"))
+        .foregroundStyle(Color("GainerWindowText"))
         .accessibilityLabel("Pause abgelaufen")
     }
   }
 }
 
 /// Linke Seite der kompakten und minimalen Dynamic Island: Pausenring oder Icon.
+/// Ausnahme von „Skala statt Ring“: Im kompakten Bereich hat ein gerades Band keinen Platz.
 private struct GainerIslandLeading: View {
   let state: GainerWorkoutActivityAttributes.ContentState
 
@@ -659,7 +687,7 @@ private struct GainerCompactTimer: View {
     if state.expired {
       Text("0:00")
         .monospacedDigit()
-        .foregroundStyle(Color("GainerAccent"))
+        .foregroundStyle(Color("GainerWindowText"))
     } else if let targetAt = state.timerTargetAt {
       GainerCountdown(targetAt: targetAt)
     } else {
