@@ -68,6 +68,16 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     }
   }
 
+  /// Ein nötiges Update geht vor, dann der Schreibgerät-Hinweis, zuletzt
+  /// die abgelehnten Änderungen.
+  Widget _card(SyncStatus status, VoidCallback? openConflicts) {
+    if (status.upgradeRequired) return const _UpgradeCard();
+    if (!status.isWriter) {
+      return _BannerCard(busy: _busy, onTakeOver: _takeOver);
+    }
+    return _ConflictCard(count: status.conflictCount, onOpen: openConflicts!);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<SyncStatus>(
@@ -91,14 +101,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
                   GainerSpacing.m,
                   GainerSpacing.xs,
                 ),
-                child: status.upgradeRequired
-                    ? const _UpgradeCard()
-                    : !status.isWriter
-                    ? _BannerCard(busy: _busy, onTakeOver: _takeOver)
-                    : _ConflictCard(
-                        count: status.conflictCount,
-                        onOpen: openConflicts!,
-                      ),
+                child: _card(status, openConflicts),
               )
             else
               const SizedBox.shrink(),
@@ -132,7 +135,7 @@ class _UpgradeCard extends StatelessWidget {
         padding: const EdgeInsets.all(GainerSpacing.s),
         child: Row(
           children: [
-            Icon(CupertinoIcons.arrow_down_circle, color: colors.warning),
+            const _WarningGlyph(),
             const SizedBox(width: GainerSpacing.s),
             Expanded(
               child: Column(
@@ -232,10 +235,7 @@ class _WarningActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final icon = Icon(
-      CupertinoIcons.exclamationmark_triangle,
-      color: colors.warning,
-    );
+    const icon = _WarningGlyph();
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -286,4 +286,17 @@ class _WarningActionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Warnung als Dreieck in Warnfarbe (Spec 3.4), so groß wie ein SF Symbol
+/// neben dem Titel; die Form unterscheidet sie auch ohne Farbe von Fehlern.
+class _WarningGlyph extends StatelessWidget {
+  const _WarningGlyph();
+
+  @override
+  Widget build(BuildContext context) => GainerGlyphIcon(
+    GainerGlyph.warning,
+    size: GainerDesign.glyph(context, 24),
+    color: GainerDesign.colorsOf(context).warning,
+  );
 }

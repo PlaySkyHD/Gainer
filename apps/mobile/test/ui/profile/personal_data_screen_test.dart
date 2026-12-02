@@ -10,6 +10,7 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../support/personal_data_support.dart';
@@ -127,6 +128,23 @@ void main() {
       await open(tester);
 
       expect(find.text('Fehlt'), findsNWidgets(3));
+      // Graphit: „Fehlt“ in Textfarbe 600, die Zeile trägt den Chevron
+      // (Spec 11, Hinweis „Persönliche Daten“).
+      for (final element in find.text('Fehlt').evaluate()) {
+        final style = (element.widget as Text).style!;
+        expect(style.color, GainerDesign.colorsOf(element).primaryText);
+        expect(style.fontWeight, FontWeight.w600);
+      }
+      for (final key in ['birth-date', 'height']) {
+        expect(
+          find.descendant(
+            of: row(key),
+            matching: find.byIcon(CupertinoIcons.chevron_forward),
+          ),
+          findsOneWidget,
+          reason: key,
+        );
+      }
       expect(find.text('Optional'), findsNWidgets(2));
       expect(
         find.text(

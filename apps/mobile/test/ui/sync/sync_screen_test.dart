@@ -15,6 +15,7 @@ import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
 import '../../support/platform_feedback.dart';
 import '../core/kennung_finder.dart';
+import '../core/signal_budget.dart';
 
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
@@ -1166,6 +1167,93 @@ void main() {
     expect(find.byKey(const ValueKey('sync-select-start')), findsOneWidget);
     expect(find.text('Training · B'), findsOneWidget);
     expect(find.text('Training · A'), findsNothing);
+  });
+
+  group('Graphit', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    Finder glyph(GainerGlyph kind) => find.byWidgetPredicate(
+      (widget) => widget is GainerGlyphIcon && widget.glyph == kind,
+    );
+
+    testWidgets('Kopf „Hierher wechseln“ ist eine Kennung', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(_app(_SyncActions()));
+      await tester.pumpAndSettle();
+
+      expect(findKennung('Hierher wechseln'), findsOneWidget);
+      expect(find.text('Auf dieses Gerät wechseln'), findsNothing);
+      expect(findKennung('Gerätewechsel'), findsOneWidget);
+    });
+
+    testWidgets('Fehler oben tragen das Achteck in Rot, ohne doppelte '
+        'Ansage', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(_app(_SyncActions()));
+      await tester.pumpAndSettle();
+      await _openManualEntry(tester);
+      await tester.enterText(
+        find.byType(CupertinoTextField).at(0),
+        'kein Paket',
+      );
+      tester.testTextInput.hide();
+      await tester.pump();
+      await tester.ensureVisible(find.text('Wechselcode einfügen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wechselcode einfügen'));
+      await tester.pumpAndSettle();
+
+      const message =
+          'Wechselcode ungültig, abgelaufen oder für ein anderes Konto '
+          'bestimmt.';
+      expect(find.text(message), findsOneWidget);
+      expect(glyph(GainerGlyph.error), findsOneWidget);
+      final colors = GainerDesign.colorsOf(tester.element(find.text(message)));
+      expect(
+        tester.widget<GainerGlyphIcon>(glyph(GainerGlyph.error)).color,
+        colors.destructive,
+      );
+      expect(
+        tester.widget<Text>(find.text(message)).style?.color,
+        colors.destructive,
+      );
+      expect(tester.takeAnnouncements(), hasLength(1));
+    });
+
+    testWidgets('unbekannter Übergabeschritt warnt mit dem Dreieck', (
+      tester,
+    ) async {
+      tall(tester);
+      final sync = _SyncActions()
+        ..pending = const PendingHandoverRecord(
+          apiOrigin: 'https://gainer.markfort.xyz',
+          accountId: 'a1234567-1234-4234-8234-123456789abc',
+          requestId: 'd1234567-1234-4234-8234-123456789abc',
+          sourceClientId: 'b1234567-1234-4234-8234-123456789abc',
+          phase: 'unbekannt',
+          expiresAtUtc: null,
+        );
+      await tester.pumpWidget(_app(sync));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('nicht sicher zuordnen'), findsOneWidget);
+      expect(glyph(GainerGlyph.warning), findsOneWidget);
+    });
+
+    testWidgets('ohne vollständigen Wechselcode keine Signaltaste', (
+      tester,
+    ) async {
+      tall(tester);
+      await tester.pumpWidget(_app(_SyncActions()));
+      await tester.pumpAndSettle();
+
+      expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
+    });
   });
 }
 

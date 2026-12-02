@@ -18,6 +18,21 @@ final moreScenarios = <ScreenshotScenario>[
     await d.scrollToText('Sync & Gerät');
     await d.tapText('Sync & Gerät');
   }),
+  ScreenshotScenario('more-licenses', 'Lizenzen mit Schriften', (d) async {
+    await d.tab('Mehr');
+    await d.scrollToText('Lizenzen');
+    await d.tapText('Lizenzen');
+  }),
+  ScreenshotScenario(
+    'more-font-license',
+    'Lizenztext von Geist und Geist Mono (OFL)',
+    (d) async {
+      await d.tab('Mehr');
+      await d.scrollToText('Lizenzen');
+      await d.tapText('Lizenzen');
+      await d.tapKey('licenses-geist');
+    },
+  ),
   ScreenshotScenario('cardio-settings', 'Cardio-Einstellungen', (d) async {
     await d.tab('Mehr');
     await d.scrollToText('Cardio');

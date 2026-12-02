@@ -22,16 +22,6 @@ typedef KennungException = ({String file, int line, String text});
 /// Stand P0c (Graphit Signal): 16 feste und 3 dynamische Köpfe; dazu ein
 /// dynamischer Kopf aus main (#420), den Paket C Essen kürzt.
 const List<KennungException> kennungExceptions = [
-  (
-    file: 'lib/ui/core/shell/mobile_shell.dart',
-    line: 422,
-    text: 'Training & Gesundheit',
-  ),
-  (
-    file: 'lib/ui/features/access/connector_guide_screen.dart',
-    line: 70,
-    text: 'Gut zu wissen',
-  ),
   // Begründet behalten (Paket B): `body_hrv_entry_test.dart` (E) sucht den
   // Kopf als Text; testrelevante Texte geteilter Widgets bleiben bis Z.
   (
@@ -39,22 +29,12 @@ const List<KennungException> kennungExceptions = [
     line: 39,
     text: 'Ruhepuls und HRV',
   ),
-  (
-    file: 'lib/ui/features/licenses/licenses_screen.dart',
-    line: 28,
-    text: 'Produkte (Open Food Facts)',
-  ),
   // Dynamisch: Anbieter als Eigenname, etwa „Open Food Facts“; bleibt
   // begründet (Paket C).
   (
     file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
     line: 2156,
     text: r'Vorschlag prüfen · ${estimate.provider}',
-  ),
-  (
-    file: 'lib/ui/features/sync/sync_screen.dart',
-    line: 437,
-    text: 'Auf dieses Gerät wechseln',
   ),
   // Paket D: „je“ trägt die Bedeutung (Sätze pro Muskel, nicht Muskelsätze);
   // gekürzt läse es sich wie eine andere Kennzahl.

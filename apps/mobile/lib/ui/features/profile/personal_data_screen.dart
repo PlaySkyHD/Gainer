@@ -229,7 +229,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
   }
 }
 
-/// „Fehlt“ in Akzentfarbe für eine leere Pflichtangabe.
+/// „Fehlt“ für eine leere Pflichtangabe: Textfarbe 600 statt Akzentfarbe
+/// (Graphit); tippbare Zeilen tragen dazu ihren Chevron.
 class _MissingLabel extends StatelessWidget {
   const _MissingLabel();
 
@@ -238,7 +239,8 @@ class _MissingLabel extends StatelessWidget {
     return Text(
       'Fehlt',
       style: GainerTypography.value.copyWith(
-        color: GainerDesign.colorsOf(context).accent,
+        color: GainerDesign.colorsOf(context).primaryText,
+        fontWeight: FontWeight.w600,
       ),
     );
   }

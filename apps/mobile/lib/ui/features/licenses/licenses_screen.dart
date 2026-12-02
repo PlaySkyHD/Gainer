@@ -3,16 +3,18 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/nutrition/bls_food_catalog.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'font_license_screen.dart';
 
-/// Quellen und Lizenzen der mitgelieferten und abgefragten Lebensmitteldaten.
+/// Quellen und Lizenzen der mitgelieferten und abgefragten Lebensmitteldaten
+/// sowie der gebündelten Schriften Geist und Geist Mono.
 class LicensesScreen extends StatelessWidget {
   const LicensesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const GainerScaffold(
+  Widget build(BuildContext context) => GainerScaffold(
     title: 'Lizenzen',
     children: [
-      GainerGroupedSection(
+      const GainerGroupedSection(
         header: 'Lebensmittel (BLS)',
         footer: BlsFoodCatalog.attribution,
         children: [
@@ -23,9 +25,11 @@ class LicensesScreen extends StatelessWidget {
           ),
         ],
       ),
-      SizedBox(height: GainerSpacing.l),
-      GainerGroupedSection(
-        header: 'Produkte (Open Food Facts)',
+      const SizedBox(height: GainerSpacing.l),
+      // Die Quelle nennt die Zeile darunter; der Kopf bleibt als Kennung
+      // kurz (Spec 4.3).
+      const GainerGroupedSection(
+        header: 'Produkte',
         footer:
             'Produktdaten von Open Food Facts (openfoodfacts.org), '
             'Open Database License (ODbL); einzelne Inhalte unter der '
@@ -35,6 +39,26 @@ class LicensesScreen extends StatelessWidget {
             key: ValueKey('licenses-open-food-facts'),
             title: 'Open Food Facts',
             subtitle: 'ODbL 1.0',
+          ),
+        ],
+      ),
+      const SizedBox(height: GainerSpacing.l),
+      GainerGroupedSection(
+        header: 'Schriften',
+        footer:
+            'Schriften der App von The Geist Project Authors '
+            '(github.com/vercel/geist-font), unverändert mitgeliefert.',
+        children: [
+          GainerListRow(
+            key: const ValueKey('licenses-geist'),
+            title: 'Geist und Geist Mono',
+            subtitle: 'SIL Open Font License 1.1',
+            showChevron: true,
+            onTap: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(
+                builder: (_) => const FontLicenseScreen(),
+              ),
+            ),
           ),
         ],
       ),

@@ -3,21 +3,28 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/strava/strava_screen.dart';
 
 import '../cardio/cardio_test_support.dart';
+import '../core/kennung_finder.dart';
+import '../core/real_fonts.dart';
 import '../training/training_test_support.dart';
 import 'strava_test_support.dart';
 
 void main() {
+  setUpAll(loadGainerFonts);
+
   Future<void> open(
     WidgetTester tester,
     FakeStravaService service, {
     bool online = true,
     double textScale = 1,
+    double width = 390,
   }) async {
     phoneSize(tester);
+    tester.view.physicalSize = Size(width, 844);
     await tester.pumpWidget(
       trainingTestApp(
         textScale: textScale,
@@ -40,10 +47,10 @@ void main() {
 
     expect(service.connects, 1);
     expect(find.text('Verbunden als Nic M'), findsOneWidget);
-    final cardio = tester.widget<CupertinoSwitch>(
+    final cardio = tester.widget<GainerSwitch>(
       find.byKey(const ValueKey('strava-export-cardio')),
     );
-    final strength = tester.widget<CupertinoSwitch>(
+    final strength = tester.widget<GainerSwitch>(
       find.byKey(const ValueKey('strava-export-strength')),
     );
     expect(cardio.value, isTrue);
@@ -63,7 +70,7 @@ void main() {
     expect(service.settings, [(true, true)]);
     expect(
       tester
-          .widget<CupertinoSwitch>(
+          .widget<GainerSwitch>(
             find.byKey(const ValueKey('strava-export-strength')),
           )
           .value,
@@ -81,8 +88,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('strava-export-cardio')));
     await tester.pump();
 
-    CupertinoSwitch switchOf(String key) =>
-        tester.widget<CupertinoSwitch>(find.byKey(ValueKey(key)));
+    GainerSwitch switchOf(String key) =>
+        tester.widget<GainerSwitch>(find.byKey(ValueKey(key)));
     expect(switchOf('strava-export-cardio').onChanged, isNull);
     expect(switchOf('strava-export-strength').onChanged, isNull);
 
@@ -103,7 +110,7 @@ void main() {
 
     expect(
       tester
-          .widget<CupertinoSwitch>(
+          .widget<GainerSwitch>(
             find.byKey(const ValueKey('strava-export-cardio')),
           )
           .value,
@@ -211,6 +218,59 @@ void main() {
     await open(tester, FakeStravaService(stravaStatus()), textScale: 2);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Einstieg ohne Verbindung: Kennung statt Kreisfläche, '
+      '„Mit Strava verbinden“ als Signaltaste', (tester) async {
+    await open(tester, FakeStravaService(stravaStatus(connected: false)));
+
+    final intro = find.byKey(const ValueKey('strava-intro'));
+    expect(
+      find.descendant(of: intro, matching: findKennung('Nicht verbunden')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: intro,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        ),
+      ),
+      findsNothing,
+    );
+    final connect = tester.widget<GainerPillButton>(
+      find.byKey(const ValueKey('strava-connect')),
+    );
+    expect(connect.variant, GainerPillVariant.filled);
+  });
+
+  // Listenzeilen stapeln ab 1,5; 1,4 liegt knapp darunter.
+  for (final scale in [1.4, 2.0]) {
+    for (final connected in [false, true]) {
+      testWidgets('${connected ? 'verbunden' : 'Einstieg'} auf 320 pt bei '
+          'Textgröße $scale läuft nicht über', (tester) async {
+        await open(
+          tester,
+          FakeStravaService(stravaStatus(connected: connected)),
+          textScale: scale,
+          width: 320,
+        );
+        expect(tester.takeException(), isNull);
+        final last = find.byKey(
+          ValueKey(connected ? 'strava-disconnect' : 'strava-connect'),
+        );
+        await tester.scrollUntilVisible(
+          last,
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(last, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   test('liest die Rückleitung des Servers', () {
     expect(

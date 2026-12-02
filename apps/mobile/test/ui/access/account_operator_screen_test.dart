@@ -62,12 +62,14 @@ void main() {
     expect(find.text('operator@example.test'), findsOneWidget);
     expect(find.text('member@example.test'), findsOneWidget);
     expect(find.text('Aktiv'), findsNWidgets(2));
+    // Graphit: Schalter sind `GainerSwitch` (Umkehrung, kein Signal).
     final switches = tester
-        .widgetList<CupertinoSwitch>(find.byType(CupertinoSwitch))
+        .widgetList<GainerSwitch>(find.byType(GainerSwitch))
         .toList();
     expect(switches, hasLength(2));
     expect(switches.first.onChanged, isNull);
     expect(switches.last.onChanged, isNotNull);
+    expect(find.byType(CupertinoSwitch), findsNWidgets(2));
 
     // Deaktivieren sperrt jemanden aus: erst nach roter Rückfrage.
     await tester.tap(find.byType(CupertinoSwitch).last);

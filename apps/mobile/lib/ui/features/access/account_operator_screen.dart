@@ -193,7 +193,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       GainerListRow(
         title: account.email,
         subtitle: account.isActive ? 'Aktiv' : 'Deaktiviert',
-        trailing: CupertinoSwitch(
+        trailing: GainerSwitch(
           value: account.isActive,
           onChanged: _isOwnAccount(account) || _busy
               ? null

@@ -434,7 +434,8 @@ class _SyncScreenState extends State<SyncScreen> {
 
   List<Widget> _receiveHandoverSections(BuildContext context) => [
     GainerGroupedSection(
-      header: 'Auf dieses Gerät wechseln',
+      // Als Kennung kurz genug (Spec 4.3); die Fußnote erklärt den Weg.
+      header: 'Hierher wechseln',
       footer: 'Kopiere den Wechselcode auf dem alten Gerät. Gainer prüft, ob er zu deinem Konto gehört.',
       children: [
         GainerListRow(
@@ -993,31 +994,38 @@ class _SyncScreenState extends State<SyncScreen> {
 
 enum _ConflictAction { force, server, discard, retry }
 
+/// Hinweis unter den Abschnitten; eine Warnung trägt das Dreieck in
+/// Warnfarbe (Spec 3.4).
 class _Footnote extends StatelessWidget {
   const _Footnote(this.text, {this.warning = false});
   final String text;
   final bool warning;
 
+  static const _padding = EdgeInsets.fromLTRB(
+    GainerSpacing.m,
+    GainerSpacing.xs,
+    GainerSpacing.m,
+    GainerSpacing.xs,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
+    if (warning) return GainerWarningText(text, padding: _padding);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        GainerSpacing.xs,
-        GainerSpacing.m,
-        GainerSpacing.xs,
-      ),
+      padding: _padding,
       child: Text(
         text,
         style: GainerTypography.label.copyWith(
-          color: warning ? colors.warning : colors.secondaryText,
+          color: GainerDesign.colorsOf(context).secondaryText,
         ),
       ),
     );
   }
 }
 
+/// Status- oder Fehlermeldung oben. Fehler stehen in Rot mit dem Achteck
+/// (Spec 3.4). Haptik und Ansage gibt der Screen selbst
+/// (`_reportNewMessage`), deshalb hier nicht `GainerErrorText`.
 class _Message extends StatelessWidget {
   const _Message({required this.message, required this.isError});
   final String message;
@@ -1026,14 +1034,33 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.body.copyWith(
+      color: isError ? colors.destructive : colors.primaryText,
+    );
+    final text = Text(message, textAlign: TextAlign.center, style: style);
     return Padding(
       padding: const EdgeInsets.only(top: GainerSpacing.s),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: GainerTypography.body.copyWith(
-          color: isError ? colors.destructive : colors.primaryText,
-        ),
+      child: isError ? _withErrorGlyph(context, text, style) : text,
+    );
+  }
+
+  Widget _withErrorGlyph(BuildContext context, Widget text, TextStyle style) {
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: GainerGlyphIcon(
+              GainerGlyph.error,
+              size: GainerDesign.glyph(context, 18),
+              color: style.color,
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          Flexible(child: text),
+        ],
       ),
     );
   }

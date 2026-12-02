@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
@@ -87,7 +88,7 @@ void main() {
     expect(find.byKey(const ValueKey('personal-data-later')), findsNothing);
   });
 
-  testWidgets('Mehr: roter Punkt bei fehlenden Angaben; Karte und Punkt '
+  testWidgets('Mehr: Warnsymbol bei fehlenden Angaben; Karte und Symbol '
       'verschwinden, sobald alles eingetragen ist', (tester) async {
     final fixture = await start(tester);
     await tester.tap(find.byKey(const ValueKey('personal-data-later')));
@@ -96,10 +97,13 @@ void main() {
 
     expect(findKennung('Über dich'), findsOneWidget);
     expect(find.text('Angaben fehlen'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('more-personal-data-dot')),
-      findsOneWidget,
-    );
+    // Graphit: Warnung als Dreieck in Warnfarbe statt rotem Kreis (Spec
+    // 3.4); die Bedeutung trägt „Angaben fehlen“.
+    final mark = find.byKey(const ValueKey('more-personal-data-dot'));
+    expect(mark, findsOneWidget);
+    final glyph = tester.widget<GainerGlyphIcon>(mark);
+    expect(glyph.glyph, GainerGlyph.warning);
+    expect(glyph.color, GainerDesign.colorsOf(tester.element(mark)).warning);
 
     // Die Konto-Karte öffnet die Seite.
     await tester.tap(find.byKey(const ValueKey('more-account-card')));
