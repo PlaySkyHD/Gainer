@@ -8,11 +8,13 @@ Das Backup-Image installiert restic aus dem Alpine-Paket; gemessen ist restic 0.
 | --- | --- | --- |
 | Bucket vorhanden, Pfad leer | `restic cat config` / `restic snapshots` | Exit 10 nach unter 1 s, „repository does not exist“ |
 | Repository vorhanden | `restic cat config` | Exit 0 nach etwa 1 s |
-| Bucket fehlt | `restic cat config` | wiederholt „Stat(<config/>) returned error, retrying after …: The specified bucket does not exist“ mit wachsendem Backoff; siehe Messung zur Gesamtdauer in tasks.md |
+| Bucket fehlt | altes `backup.sh` (`restic snapshots`) im Drill | wiederholt „Stat(<config/>) returned error, retrying after …: The specified bucket does not exist“ mit wachsendem Backoff; der Lauf hing 874 s |
+| Falscher Zugriffsschlüssel | `restic cat config` | wiederholt „The access key ID you provided does not exist in our records“, Exit 1 nach 898 s |
+| Host nicht auflösbar | `restic cat config` | wiederholt „dial tcp: lookup … no such host“, Exit 1 nach 901 s |
 | Bucket fehlt, mit `timeout 20` | `restic cat config` | restic fängt SIGTERM ab, gibt „context canceled“ aus, Exit 1 nach 21 s |
 | Bucket fehlt | `restic init` | Exit 0: restic legt den Bucket an |
 
-restic hat keine Option, die Gesamtdauer der Backend-Wiederholungen zu begrenzen; `--stuck-request-timeout` betrifft nur hängende Einzelanfragen und `-o s3.retries` nur den S3-Client darunter. Im Image ist `timeout` das BusyBox-Applet.
+Exit 10 kommt also nur bei fehlendem Repository; Ziel- und Zugriffsfehler enden nach etwa 15 Minuten mit Exit 1. restic hat keine Option, die Gesamtdauer der Backend-Wiederholungen zu begrenzen; `--stuck-request-timeout` betrifft nur hängende Einzelanfragen und `-o s3.retries` nur den S3-Client darunter. Im Image ist `timeout` das BusyBox-Applet.
 
 ## Goals / Non-Goals
 
