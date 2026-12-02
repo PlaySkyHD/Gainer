@@ -137,33 +137,24 @@ class TrainingTodayCard extends StatelessWidget {
       _openActions(context, actionable);
     }
 
-    final card = _panel
-        ? _PanelToday(
-            menu: menu,
-            child: open.isEmpty
-                ? _CompactToday(
-                    done: done.isNotEmpty,
-                    title: done.isNotEmpty ? '$name · erledigt' : eyebrow,
-                    subtitle: done.isNotEmpty ? null : _restSubtitle(),
-                    lines: lines,
-                  )
-                : _PlanStart(
-                    name: name,
-                    exercises: _exerciseLine(open.first.planId),
-                    lines: lines,
-                    onStart: () => onStart(open.first.planId),
-                  ),
-          )
-        : GainerCard(
-            child: _content(
-              colors,
-              title: _Title(eyebrow: eyebrow, name: name),
-              lines: lines,
-              open: open,
-              showDoneIcon: open.isEmpty && done.isNotEmpty,
-              menu: menu,
-            ),
-          );
+    final Widget card;
+    if (_panel) {
+      card = _PanelToday(
+        menu: menu,
+        child: _panelBody(open, done.isNotEmpty, name: name, lines: lines),
+      );
+    } else {
+      card = GainerCard(
+        child: _content(
+          colors,
+          title: _Title(eyebrow: eyebrow, name: name),
+          lines: lines,
+          open: open,
+          showDoneIcon: open.isEmpty && done.isNotEmpty,
+          menu: menu,
+        ),
+      );
+    }
     if (actionable.isEmpty) {
       return KeyedSubtree(
         key: const ValueKey('training-today-card'),
@@ -187,6 +178,33 @@ class TrainingTodayCard extends StatelessWidget {
         onLongPress: openActions,
         child: card,
       ),
+    );
+  }
+
+  /// Inhalt des Panels: offenes Training mit „Training starten“, sonst die
+  /// kompakte Zeile „Push · erledigt“ bzw. „Ruhetag“.
+  Widget _panelBody(
+    List<ScheduledTraining> open,
+    bool done, {
+    required String name,
+    required List<String> lines,
+  }) {
+    if (open.isNotEmpty) {
+      return _PlanStart(
+        name: name,
+        exercises: _exerciseLine(open.first.planId),
+        lines: lines,
+        onStart: () => onStart(open.first.planId),
+      );
+    }
+    if (done) {
+      return _CompactToday(done: true, title: '$name · erledigt', lines: lines);
+    }
+    return _CompactToday(
+      done: false,
+      title: 'Ruhetag',
+      subtitle: _restSubtitle(),
+      lines: lines,
     );
   }
 
