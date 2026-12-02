@@ -102,6 +102,12 @@ class AgentUsageTests(unittest.TestCase):
         self.assertEqual("gpt-test", result["model"])
         self.assertEqual(1500, result["max_context"])
 
+    def test_codex_large_uncached_input_counts_as_rebuild(self):
+        miss = codex_usage(150_000, 10_000, 10)
+        hit = codex_usage(150_000, 140_000, 10)
+        path = self.write("c.jsonl", CODEX_HEAD + [codex_record("r1", miss, miss), codex_record("r2", hit, hit)])
+        self.assertEqual(1, agent_usage.analyse(str(path))["rebuilds"])
+
     def test_codex_token_count_fallback_ignores_cumulative_totals_and_repeats(self):
         first = codex_usage(1000, 0, 100)
         second = codex_usage(2000, 1000, 100)

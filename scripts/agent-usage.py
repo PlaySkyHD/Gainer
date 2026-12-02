@@ -194,7 +194,11 @@ def analyse(path):
     rebuilds = 0
     for usage, timestamp, model in messages.values():
         contexts.append(context_size(usage))
-        if (usage.get("cache_creation_input_tokens") or 0) > REBUILD_TOKENS:
+        rebuild_tokens = usage.get("cache_creation_input_tokens") or 0
+        if provider == "codex":
+            # Codex meldet Cache-Writes meist nicht; ein Cache-Miss zeigt sich als großer ungecachter Input.
+            rebuild_tokens = max(rebuild_tokens, usage.get("input_tokens") or 0)
+        if rebuild_tokens > REBUILD_TOKENS:
             rebuilds += 1
         current = weight(usage)
         total_weight += current
