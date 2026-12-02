@@ -1,0 +1,36 @@
+name: Backup drill
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - scripts/Test-BackupRestoreDrill.sh
+      - .github/workflows/backup-drill.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - scripts/Test-BackupRestoreDrill.sh
+      - .github/workflows/backup-drill.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-restore-drill:
+    name: backup-restore-drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Back up and restore through a local restic repository
+        run: ./scripts/Test-BackupRestoreDrill.sh

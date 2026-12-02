@@ -121,13 +121,19 @@ Run the operations profile from a root-owned systemd timer:
 docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm backup
 ```
 
-Quarterly, restore into a separately named empty database, never over production:
+Snapshots use the fixed restic host `gainer-vps`, so retention (`BACKUP_KEEP_*`) groups them and removes expired ones.
+
+Quarterly, restore into a separate database, never over production:
 
 ```sh
-docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm --entrypoint /usr/local/bin/restore.sh -e PGDATABASE=gainer_restore backup
+docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm --entrypoint /usr/local/bin/restore.sh backup
 ```
 
-Record identity/body/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
+The target is `RESTORE_DATABASE`, default `gainer_restore`; choose another with `-e RESTORE_DATABASE=<name>`. `PGDATABASE` names only the source. The script creates a missing target and exits with 64 before touching anything if the target is empty, not `^[a-z_][a-z0-9_]{0,62}$`, the source database, `postgres` or `template0`/`template1`.
+
+Record identity/tracking/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
+
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access: it backs up a migrated database with synthetic rows twice into a local restic repository, restores it into a separate database, compares row counts and checks the restore guards. The `backup-drill.yml` workflow runs it for changes under `deploy/`.
 
 ## Local Azure Blob drill
 

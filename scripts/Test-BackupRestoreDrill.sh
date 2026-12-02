@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# Restore drill for deploy/scripts/backup.sh and restore.sh without cloud access.
+#
+# Builds the backup and migrator images, migrates a throwaway source database, writes synthetic
+# rows, backs it up three times into a local restic repository and restores it into a separate
+# database. It also checks retention and that restore.sh refuses the source database and invalid
+# names.
+# Everything runs in Docker on its own network and is removed on exit.
+#
+# Usage: scripts/Test-BackupRestoreDrill.sh (needs Docker with Compose and python3).
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+compose_file="${repo_root}/deploy/compose.yaml"
+postgres_image="$(awk '/image: postgres:/ { print $2; exit }' "${compose_file}")"
+backup_image=gainer-backup:local
+migrator_image=gainer-migrator:local
+source_database=gainer_drill_source
+restore_database=gainer_restore_drill
+backup_uid=1654
+
+prefix="gainer-backup-drill-$$"
+network="${prefix}"
+postgres_container="${prefix}-postgres"
+repository_volume="${prefix}-repository"
+scratch="$(mktemp -d)"
+
+cleanup() {
+    docker rm --force "${postgres_container}" >/dev/null 2>&1 || true
+    docker network rm "${network}" >/dev/null 2>&1 || true
+    docker volume rm "${repository_volume}" >/dev/null 2>&1 || true
+    rm -rf "${scratch}"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "DRILL FAILED: $*" >&2
+    exit 1
+}
+
+random_secret() {
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
+}
+
+echo "==> Building backup and migrator images"
+# Compose needs these values only to render the file; the drill uses none of them.
+GAINER_SECRETS_DIR="${scratch}/unused" \
+AZURE_STORAGE_ACCOUNT_NAME=drill \
+RESTIC_REPOSITORY=rclone:unused:/unused \
+OPENFOODFACTS_CONTACT_EMAIL=drill@example.invalid \
+    docker compose -f "${compose_file}" --profile operations build backup migrator
+
+# Test secrets are generated per run and never printed. The containers run as other users,
+# so the files must be world-readable; the scratch directory itself stays private.
+mkdir -p "${scratch}/secrets" "${scratch}/data-protection"
+random_secret >"${scratch}/secrets/postgres_password"
+random_secret >"${scratch}/secrets/restic_password"
+echo "synthetic drill key" >"${scratch}/data-protection/drill-key.xml"
+chmod 0755 "${scratch}/secrets" "${scratch}/data-protection"
+chmod 0644 "${scratch}/secrets/"* "${scratch}/data-protection/drill-key.xml"
+postgres_secret=(--volume "${scratch}/secrets/postgres_password:/run/secrets/postgres_password:ro")
+
+docker network create "${network}" >/dev/null
+docker volume create "${repository_volume}" >/dev/null
+# The backup user must own the local restic repository, like a writable bucket.
+docker run --rm --user 0 --entrypoint chown --volume "${repository_volume}:/repo" \
+    "${backup_image}" "${backup_uid}:${backup_uid}" /repo
+
+echo "==> Starting PostgreSQL (${postgres_image})"
+docker run --detach --name "${postgres_container}" --network "${network}" --network-alias postgres \
+    --env POSTGRES_USER=gainer \
+    --env POSTGRES_DB="${source_database}" \
+    --env POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
+    "${postgres_secret[@]}" \
+    --security-opt no-new-privileges:true \
+    "${postgres_image}" >/dev/null
+# During initialisation the server listens on the socket only; TCP readiness means it is done.
+for _attempt in $(seq 1 60); do
+    if docker exec "${postgres_container}" pg_isready --quiet --host=127.0.0.1 --username=gainer \
+        --dbname="${source_database}"; then
+        break
+    fi
+    sleep 1
+done
+docker exec "${postgres_container}" pg_isready --quiet --host=127.0.0.1 --username=gainer \
+    --dbname="${source_database}" || fail "PostgreSQL did not become ready."
+
+sql() {
+    local database="$1"
+    shift
+    docker exec --interactive "${postgres_container}" \
+        psql --username=gainer --dbname="${database}" --set=ON_ERROR_STOP=1 --quiet --tuples-only --no-align "$@"
+}
+
+echo "==> Migrating ${source_database}"
+docker run --rm --network "${network}" \
+    --env Database__Host=postgres \
+    --env Database__Port=5432 \
+    --env Database__Name="${source_database}" \
+    --env Database__Username=gainer \
+    --env Database__PasswordFile=/run/secrets/postgres_password \
+    "${postgres_secret[@]}" \
+    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+    "${migrator_image}"
+
+echo "==> Writing synthetic rows"
+sql "${source_database}" <<'SQL'
+INSERT INTO identity.users
+    ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed",
+     "SecurityStamp", "ConcurrencyStamp", "PhoneNumberConfirmed", "TwoFactorEnabled",
+     "LockoutEnabled", "AccessFailedCount", "IsActive")
+VALUES
+    ('00000000-0000-4000-8000-000000000001', 'drill-one@example.invalid', 'DRILL-ONE@EXAMPLE.INVALID',
+     'drill-one@example.invalid', 'DRILL-ONE@EXAMPLE.INVALID', true,
+     'drill-stamp-1', 'drill-concurrency-1', false, false, true, 0, true),
+    ('00000000-0000-4000-8000-000000000002', 'drill-two@example.invalid', 'DRILL-TWO@EXAMPLE.INVALID',
+     'drill-two@example.invalid', 'DRILL-TWO@EXAMPLE.INVALID', true,
+     'drill-stamp-2', 'drill-concurrency-2', false, false, true, 0, true);
+
+INSERT INTO tracking.body_goals
+    ("Id", "UserId", "Kind", "StartWeightKg", "TargetWeightKg", "StartDate", "TargetDate",
+     "Version", "CreatedAtUtc")
+VALUES
+    ('00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000001', 'Bulk',
+     70.00, 75.00, DATE '2026-01-01', DATE '2026-06-30', 1, now());
+SQL
+
+# One line per check table, as restore.sh prints them.
+row_counts() {
+    sql "$1" --command="
+        SELECT (SELECT COUNT(*) FROM identity.users) || ' '
+            || (SELECT COUNT(*) FROM tracking.body_goals) || ' '
+            || (SELECT COUNT(*) FROM training.workouts) || ' '
+            || (SELECT COUNT(*) FROM sync.processed_mutations)"
+}
+source_counts="$(row_counts "${source_database}")"
+echo "Source counts (users goals workouts mutations): ${source_counts}"
+[[ "${source_counts}" == "2 1 0 0" ]] || fail "unexpected source counts: ${source_counts}"
+
+# Same hardening as the backup service in deploy/compose.yaml.
+backup_container() {
+    docker run --rm --network "${network}" \
+        --read-only \
+        --tmpfs "/tmp:uid=${backup_uid},gid=${backup_uid}" \
+        --tmpfs "/work:uid=${backup_uid},gid=${backup_uid}" \
+        --tmpfs "/restore:uid=${backup_uid},gid=${backup_uid}" \
+        --security-opt no-new-privileges:true \
+        --env PGHOST=postgres \
+        --env PGPORT=5432 \
+        --env PGDATABASE="${source_database}" \
+        --env PGUSER=gainer \
+        --env POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
+        --env RESTIC_REPOSITORY=rclone:localrepo:/repo \
+        --env RCLONE_CONFIG_LOCALREPO_TYPE=local \
+        --env RESTIC_PASSWORD_FILE=/run/secrets/restic_password \
+        "${postgres_secret[@]}" \
+        --volume "${scratch}/secrets/restic_password:/run/secrets/restic_password:ro" \
+        --volume "${scratch}/data-protection:/source/data-protection:ro" \
+        --volume "${repository_volume}:/repo" \
+        "$@"
+}
+
+restore_exit_code() {
+    local code=0
+    backup_container --env RESTORE_DATABASE="$1" --entrypoint /usr/local/bin/restore.sh "${backup_image}" >&2 || code=$?
+    echo "${code}"
+}
+
+echo "==> Backup, three times on the same day"
+backup_container "${backup_image}"
+backup_container "${backup_image}"
+backup_container "${backup_image}"
+# Within one host/paths group, keep-daily keeps the newest snapshot of the day, and restic also
+# keeps the oldest one while a policy bucket is still unfilled. Expiry therefore shows as the
+# middle snapshot being removed. Random container hostnames would put every snapshot in its own
+# group, and all three would remain.
+snapshots="$(backup_container --entrypoint restic "${backup_image}" snapshots --json)"
+read -r snapshot_total snapshot_vps < <(python3 -c '
+import json, sys
+snapshots = json.load(sys.stdin)
+print(len(snapshots), sum(1 for s in snapshots if s.get("hostname") == "gainer-vps"))
+' <<<"${snapshots}")
+echo "Snapshots: ${snapshot_total} total, ${snapshot_vps} with host gainer-vps"
+[[ "${snapshot_total}" == 2 && "${snapshot_vps}" == 2 ]] \
+    || fail "retention must group gainer-vps snapshots and remove the expired one."
+
+echo "==> Restore into ${restore_database}"
+code="$(restore_exit_code "${restore_database}")"
+[[ "${code}" == 0 ]] || fail "restore.sh exited with ${code}."
+restored_counts="$(row_counts "${restore_database}")"
+echo "Restored counts (users goals workouts mutations): ${restored_counts}"
+[[ "${restored_counts}" == "${source_counts}" ]] || fail "restored counts differ from the source."
+
+echo "==> Restore guards"
+for rejected in "${source_database}" "" 'x;drop' postgres template1 Gainer; do
+    code="$(restore_exit_code "${rejected}")"
+    [[ "${code}" == 64 ]] || fail "RESTORE_DATABASE='${rejected}' exited with ${code}, expected 64."
+    echo "RESTORE_DATABASE='${rejected}' rejected with 64"
+done
+after_counts="$(row_counts "${source_database}")"
+[[ "${after_counts}" == "${source_counts}" ]] || fail "the source database changed: ${after_counts}."
+
+echo "Backup/restore drill passed."

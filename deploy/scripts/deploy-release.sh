@@ -45,7 +45,7 @@ set_environment_value GAINER_BACKUP_IMAGE "${registry_namespace}/gainer-backup:$
 
 docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" config --quiet
 if [[ "${deployment_mode}" == "pull" ]]; then
-    docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" pull api migrator edge
+    docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" pull api migrator edge backup
 elif [[ "${deployment_mode}" != "local" ]]; then
     echo "Deployment mode must be 'pull' or 'local'." >&2
     false
