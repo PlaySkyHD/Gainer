@@ -366,4 +366,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, ['move']);
   });
+
+  testWidgets('Zelle der Zeitwahl drückt wie eine Taste', (tester) async {
+    final changes = <int>[];
+    await tester.pumpWidget(
+      componentHarness(
+        child: SingleChildScrollView(
+          child: GainerTimeOfDayPicker(
+            minuteOfDay: 23 * 60,
+            minuteStep: 5,
+            onChanged: changes.add,
+          ),
+        ),
+      ),
+    );
+    if (find.text('35').evaluate().isEmpty) {
+      await tester.tap(find.text('Minute'));
+      await tester.pumpAndSettle();
+    }
+    final label = find.text('35');
+    final cell = find.ancestor(
+      of: label,
+      matching: find.byType(CupertinoButton),
+    );
+    final rest = tester.getRect(label).top;
+    final gesture = await tester.startGesture(tester.getCenter(label));
+    await tester.pump();
+    await tester.pump(GainerPressFeedback.pressIn);
+    expect(tester.getRect(label).top, closeTo(rest + 1, 0.01));
+    expect(
+      _layerColors(tester, cell.first),
+      contains(GainerPressFeedback.pressedOverlay(colors.pressShade, 1)),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(changes, [23 * 60 + 35]);
+  });
+
+  testWidgets('Jahreszelle im Kalender drückt wie eine Taste, frei und '
+      'gewählt', (tester) async {
+    await tester.pumpWidget(
+      componentHarness(
+        child: SingleChildScrollView(
+          child: GainerCalendar(
+            value: DateTime(2026, 12, 2),
+            today: DateTime(2026, 12, 2),
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('gainer-calendar-title')));
+    await tester.pumpAndSettle();
+
+    Future<void> press(String year, Color expected) async {
+      final cell = find.byKey(ValueKey('gainer-calendar-year-$year'));
+      final label = find.descendant(of: cell, matching: find.text(year));
+      final rest = tester.getRect(label).top;
+      final gesture = await tester.startGesture(tester.getCenter(label));
+      await tester.pump();
+      await tester.pump(GainerPressFeedback.pressIn);
+      expect(tester.getRect(label).top, closeTo(rest + 1, 0.01));
+      final button = tester.widget<CupertinoButton>(
+        find.descendant(of: cell, matching: find.byType(CupertinoButton)),
+      );
+      expect(button.color, expected);
+      // Wegziehen bricht ab: keine Wahl, der Druck endet.
+      await gesture.moveBy(const Offset(0, 300));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(label).top, rest);
+      expect(
+        tester
+            .widget<CupertinoButton>(
+              find.descendant(of: cell, matching: find.byType(CupertinoButton)),
+            )
+            .color,
+        year == '2026' ? colors.accent : isNull,
+      );
+    }
+
+    // Frei: der Druckschatten wird zur Fläche; gewählt: die Umkehrung geht
+    // zum Druckschatten.
+    await press(
+      '2025',
+      GainerPressFeedback.pressedOverlay(colors.pressShade, 1),
+    );
+    await press(
+      '2026',
+      GainerPressFeedback.pressedFill(colors.accent, colors.pressShade, 1),
+    );
+  });
 }
