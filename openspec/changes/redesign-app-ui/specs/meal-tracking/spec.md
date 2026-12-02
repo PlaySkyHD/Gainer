@@ -195,7 +195,7 @@ War die App mindestens 30 Minuten im Hintergrund, SHALL das Ernährungstagebuch 
 
 ### Requirement: Zuletzt verwendet mit einem Tipp
 
-In Mahlzeiten des Tages SHALL jede Zeile von „Zuletzt verwendet“ rechts eine Werkzeugtaste „+“ (44 × 44 pt, Radius 12) zeigen. Er MUST die genannte gewohnte Menge (Gramm oder Stück, mit Quelle) ohne Mengenschritt in die gewählte Mahlzeit eintragen und mit Haptik und „<Name> · <Menge> <zur Mahlzeit> hinzugefügt.“ bestätigen. Während eines Speicherns ist „+“ gesperrt. Bestandteile eines Gerichts erhalten kein „+“.
+In Mahlzeiten des Tages SHALL jede Zeile von „Zuletzt verwendet“ rechts eine Werkzeugtaste „+“ (44 × 44 pt, Radius 12) zeigen. Sie MUST die genannte gewohnte Menge (Gramm oder Stück, mit Quelle) ohne Mengenschritt in die gewählte Mahlzeit eintragen und mit Haptik und „<Name> · <Menge> <zur Mahlzeit> hinzugefügt.“ bestätigen. Während eines Speicherns ist „+“ gesperrt. Bestandteile eines Gerichts erhalten kein „+“.
 
 #### Scenario: Skyr zu den Snacks
 - **GIVEN** „Skyr natur“ steht mit 250 g · 158 kcal unter „Zuletzt verwendet“ im Hinzufügen-Sheet für die Snacks
