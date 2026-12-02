@@ -423,7 +423,7 @@ Werden mehrere Issues gemeinsam refined, SHALL Refinement vor der ersten Bereits
 #### Scenario: Geplante Leistung als weiche Bedingung
 - **GIVEN** ein Issue rechnet mit dem Fehlen einer im Paket geplanten Leistung, etwa über einen Fallback „falls vorhanden“ oder einen übersprungenen Test
 - **WHEN** die Paketprüfung Abhängigkeiten und Prüfungen bewertet
-- **THEN** wird die Leistung als native harte Voraussetzung gespeichert und der Test als Pflicht festgelegt, oder die Unabhängigkeit wird ausdrücklich begründet.
+- **THEN** wird die Leistung als native harte Voraussetzung gespeichert und der Test als Pflicht festgelegt.
 
 #### Scenario: Einzelnes Issue
 - **GIVEN** ein Refinement-Auftrag umfasst nur ein Issue ohne gemeinsam refinete Nachbarn
