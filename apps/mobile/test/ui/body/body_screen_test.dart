@@ -1280,13 +1280,49 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Ablesung statt Listenwert: „2.570 kcal“ als Anzeige (Geist Mono)
+        // mit kleiner Einheit, darunter die Herkunft.
+        final readout = tester.widget<GainerReadout>(
+          find.descendant(
+            of: observedRow,
+            matching: find.byType(GainerReadout),
+          ),
+        );
+        expect(readout.value, '2.570');
+        expect(readout.unit, 'kcal');
+        expect(readout.size, GainerReadoutSize.m);
         expect(
-          find.descendant(of: observedRow, matching: find.text('2.570 kcal')),
+          find.descendant(
+            of: observedRow,
+            matching: find.text('aus Gewichtsverlauf und Essen'),
+          ),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('„Verbrauch (beobachtet)“ liest VoiceOver als ein Element', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithCalculator(
+        tester,
+        goal: true,
+        observed: () async =>
+            ObservedExpenditure(current: window(), previousWeek: window()),
+      );
+
+      expect(
+        tester.getSemantics(observedRow),
+        matchesSemantics(
+          label:
+              'Verbrauch (beobachtet), 2.570 Kilokalorien, '
+              'aus Gewichtsverlauf und Essen',
+        ),
+      );
+      handle.dispose();
+    });
 
     testWidgets('ohne beobachteten Wert oder offline keine Zeile', (
       tester,

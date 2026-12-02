@@ -431,17 +431,23 @@ class CheckInScalePainter extends CustomPainter {
         Offset(crisp, CheckInScale.tickTop + length),
         paint..color = color,
       );
-      if (tenth % 10 == 0) _label(canvas, tenth ~/ 10, x);
+      if (tenth % 10 == 0) _label(canvas, tenth ~/ 10, x, size.width);
     }
   }
 
-  void _label(Canvas canvas, int value, double x) {
+  /// Zahl mittig unter dem Hauptstrich bei [x]. Eine Zahl, die über den
+  /// Rand ragen würde, entfällt: halb abgeschnitten liest sie sich wie ein
+  /// Darstellungsfehler, der Strich darüber läuft ohnehin aus.
+  void _label(Canvas canvas, int value, double x, double width) {
     final painter = TextPainter(
       text: TextSpan(text: formatGermanNumber(value), style: labelStyle),
       textDirection: TextDirection.ltr,
       textScaler: labelScaler,
     )..layout();
-    painter.paint(canvas, Offset(x - painter.width / 2, labelTop));
+    final left = x - painter.width / 2;
+    if (left >= 0 && left + painter.width <= width) {
+      painter.paint(canvas, Offset(left, labelTop));
+    }
     painter.dispose();
   }
 

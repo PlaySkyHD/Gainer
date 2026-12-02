@@ -1,3 +1,5 @@
+import 'dart:ui' show Paragraph;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -212,4 +214,54 @@ void main() {
       expect(_needleCenter(tester), now);
     });
   });
+
+  group('Zahlen unter den Hauptstrichen', () {
+    /// Malt die Striche um [center] auf [width] und gibt die Zahlen als
+    /// (links, Breite) zurück.
+    List<({double left, double width})> labels(double center, double width) {
+      final canvas = _ParagraphRecorder();
+      CheckInScalePainter(
+        center: center,
+        major: const Color(0xFF000000),
+        minor: const Color(0xFF000000),
+        labelStyle: const TextStyle(fontSize: 11),
+        labelScaler: TextScaler.noScaling,
+        labelTop: 30,
+      ).paint(canvas, Size(width, 50));
+      return canvas.paragraphs;
+    }
+
+    test('keine halb abgeschnittene Zahl am Rand', () {
+      // Mitte zwischen 82,9 und 82,5 auf 300 pt: Der Strich „81“ steht 3 pt
+      // links außerhalb, seine Zahl passte nur halb ins Bild.
+      final drawn = labels(82.7, 300);
+      expect(drawn, isNotEmpty);
+      for (final label in drawn) {
+        expect(label.left, greaterThanOrEqualTo(0), reason: '$label');
+        expect(label.left + label.width, lessThanOrEqualTo(300));
+      }
+      // 82, 83 und 84 bleiben; „81“ links fällt weg.
+      expect(drawn, hasLength(3));
+    });
+
+    test('mit Platz stehen alle Zahlen im Ausschnitt', () {
+      // Mitte 82,5 auf 329 pt: 81 bis 84 passen ganz.
+      expect(labels(82.5, _width), hasLength(4));
+    });
+  });
+}
+
+/// Zeichnet nichts und merkt sich nur, wo Text landet.
+class _ParagraphRecorder implements Canvas {
+  final paragraphs = <({double left, double width})>[];
+
+  @override
+  void drawParagraph(Paragraph paragraph, Offset offset) =>
+      paragraphs.add((left: offset.dx, width: paragraph.longestLine));
+
+  @override
+  void drawLine(Offset p1, Offset p2, Paint paint) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

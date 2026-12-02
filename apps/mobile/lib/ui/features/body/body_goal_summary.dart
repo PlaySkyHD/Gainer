@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'check_in_weight_panel.dart';
@@ -261,4 +262,83 @@ class _Capsule extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// „Verbrauch (beobachtet)“ am Körperziel: eine Ablesung, keine Aktion.
+///
+/// Der Titel steht wie in den Nachbarzeilen hinter dem Symbol, darunter der
+/// auf 10 kcal gerundete Wert als Anzeige (Geist Mono 22 pt, Spec 4.2) und
+/// die Herkunft. Als Listenwert stünde er in Geist (Spec 4.3); als eigene
+/// Ablesung liest er sich wie die Kacheln im Check-in. VoiceOver liest den
+/// Block als ein Element.
+class ObservedExpenditureReading extends StatelessWidget {
+  const ObservedExpenditureReading({required this.kilocalories, super.key});
+
+  /// Beobachteter Gesamtumsatz, ungerundet.
+  final int kilocalories;
+
+  static const _title = 'Verbrauch (beobachtet)';
+  static const _source = 'aus Gewichtsverlauf und Essen';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final value = formatGermanNumber(
+      ObservedExpenditures.round10(kilocalories),
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '$_title, $value Kilokalorien, $_source',
+      child: Padding(
+        // Wie `GainerListRow`, damit Symbol und Titel mit den Nachbarzeilen
+        // fluchten.
+        padding: const EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          11,
+          GainerSpacing.m,
+          GainerSpacing.s,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              CupertinoIcons.gauge,
+              size: GainerDesign.glyph(context, 22),
+              color: colors.accent,
+            ),
+            const SizedBox(width: GainerSpacing.s),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _title,
+                    style: GainerTypography.body.copyWith(
+                      color: colors.primaryText,
+                    ),
+                  ),
+                  const SizedBox(height: GainerSpacing.xxs),
+                  GainerReadout(
+                    value: value,
+                    unit: 'kcal',
+                    size: GainerReadoutSize.m,
+                    semanticsLabel: '',
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _source,
+                    style: GainerTypography.footnote.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

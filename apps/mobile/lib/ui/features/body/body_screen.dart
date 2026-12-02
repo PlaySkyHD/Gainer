@@ -8,7 +8,6 @@ import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
-import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -440,16 +439,11 @@ class _BodyScreenState extends State<BodyScreen> {
         showChevron: true,
         onTap: () => _openGoal(model),
       ),
-      // Ein Wert, keine Aktion: Symbol wie die Nachbarzeilen, damit die Titel
-      // fluchten, und der Wert in Textfarbe mit fester Ziffernbreite.
+      // Eine Ablesung, keine Aktion: der Wert als Anzeige unter dem Titel.
       if (model.observedExpenditureKcal case final kilocalories?)
-        GainerListRow(
+        ObservedExpenditureReading(
           key: const ValueKey('body-observed-expenditure'),
-          title: 'Verbrauch (beobachtet)',
-          subtitle: 'aus Gewichtsverlauf und Essen',
-          leadingIcon: CupertinoIcons.gauge,
-          value: ObservedExpenditures.roundedKcalText(kilocalories),
-          valueColor: GainerDesign.colorsOf(context).primaryText,
+          kilocalories: kilocalories,
         ),
       if (model.energyCalculator case final feature?)
         _calculatorRow(model, feature),

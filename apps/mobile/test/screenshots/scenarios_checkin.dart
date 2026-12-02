@@ -61,6 +61,30 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.scrollTo(findKennung('Verlauf'));
     await d.scrollBy(200);
   }),
+  ScreenshotScenario(
+    'checkin-goal-observed',
+    'Tab Check-in, Körperziel mit „Verbrauch (beobachtet)“ als Ablesung '
+        '(Wert ohne Server für das Bild gesetzt)',
+    (d) async {
+      await d.tab('Check-in');
+      final model = d.tester
+          .widget<BodyScreen>(find.byType(BodyScreen))
+          .viewModel;
+      // Der Wert kommt sonst nur online vom Server.
+      model.observedExpenditureKcal = 2566;
+      // Benachrichtigt den Tab; liest dabei nur den Rechner-Hinweis neu.
+      await d.tester.runAsync(model.refreshRecalculationHint);
+      await d.settle();
+      // Das ganze Körperziel ins Bild: vom Wert ein Stück zurück nach oben.
+      await d.scrollToKey('body-observed-expenditure');
+      await d.scrollBy(-160);
+      expect(
+        find.byKey(const ValueKey('body-observed-expenditure')),
+        findsOneWidget,
+        reason: 'Die Ablesung fehlt.',
+      );
+    },
+  ),
   ScreenshotScenario('checkin-sheet', 'Sheet Check-in erfassen', (d) async {
     await d.tab('Check-in');
     await d.tapKey('body-open-checkin');
