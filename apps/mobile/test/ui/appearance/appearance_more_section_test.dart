@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/appearance/appearance_controller.dart';
 import 'package:gainer_mobile/domain/models/appearance/appearance_settings.dart';
@@ -70,6 +71,83 @@ void main() {
     await controller.setColorWorld('iris');
     await tester.pump();
     expect(tester.widget<GainerListRow>(row()).value, 'Iris · Hell');
+  });
+
+  group('Wert neben oder unter dem Titel', () {
+    /// Zeile wie in Mehr: Seitenrand 16 pt, Breite [width], Textgröße
+    /// [scale], echte Schriften.
+    Future<void> pumpInMore(
+      WidgetTester tester, {
+      required double width,
+      required double scale,
+    }) async {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controller = AppearanceController.inMemory(
+        const AppearanceSettings(colorWorldId: 'mint'),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.light,
+          builder: (context, child) => GainerDesign(child: child!),
+          home: CupertinoPageScaffold(
+            child: AppearanceScope(
+              controller: controller,
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+                  child: AppearanceMoreSection(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// Der Titel steht in einer Zeile, nicht mitten im Wort umgebrochen.
+    void expectTitleInOneLine(WidgetTester tester) {
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('Darstellung'),
+      );
+      expect(
+        title.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(title.size.width + 0.5),
+      );
+    }
+
+    testWidgets('rechts, wenn beides in eine Zeile passt (393 pt, 1,0)', (
+      tester,
+    ) async {
+      await pumpInMore(tester, width: 393, scale: 1);
+
+      final listRow = tester.widget<GainerListRow>(row());
+      expect(listRow.value, 'Mint · Automatisch');
+      expect(listRow.subtitle, isNull);
+      expectTitleInOneLine(tester);
+    });
+
+    for (final (width, scale) in [(320.0, 1.0), (393.0, 1.2), (393.0, 1.4)]) {
+      testWidgets('als Untertitel, wenn der Wert den Titel umbräche '
+          '($width pt, $scale)', (tester) async {
+        await pumpInMore(tester, width: width, scale: scale);
+
+        final listRow = tester.widget<GainerListRow>(row());
+        expect(listRow.value, isNull);
+        expect(listRow.subtitle, 'Mint · Automatisch');
+        expect(
+          tester.getTopLeft(find.text('Mint · Automatisch')).dy,
+          greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
+        );
+        expectTitleInOneLine(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('eine unbekannte Welt zeigt Signal', (tester) async {
