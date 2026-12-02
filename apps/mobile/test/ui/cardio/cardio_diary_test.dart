@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -77,7 +78,7 @@ void main() {
     await seedMixed(tester);
     await pumpHome(tester);
 
-    expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(findKennung('Oktober 2026'), findsOneWidget);
     expect(find.text('3 Trainings'), findsOneWidget);
     expect(find.text('Rad-Ergometer'), findsOneWidget);
     expect(find.text('30 min'), findsOneWidget);
@@ -199,7 +200,7 @@ void main() {
     await pumpUi(tester);
 
     expect(find.byType(CardioDetailScreen), findsOneWidget);
-    expect(find.text('Kennzahlen'), findsOneWidget);
+    expect(findKennung('Kennzahlen'), findsOneWidget);
   });
 
   testWidgets('Wischen löscht erst nach Bestätigung', (tester) async {
@@ -253,7 +254,10 @@ void main() {
   testWidgets('Herz-Button öffnet das Start-Sheet', (tester) async {
     await pumpHome(tester);
 
-    await tester.tap(find.bySemanticsLabel('Cardio starten'));
+    // Cardio startet über das „+“-Menü des Tagebuchs.
+    await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
+    await pumpUi(tester);
+    await tester.tap(find.text('Cardio starten'));
     await pumpUi(tester);
 
     expect(find.text('Cardio starten'), findsWidgets);
@@ -284,7 +288,11 @@ void main() {
       expect(find.byType(CardioLiveScreen), findsNothing);
 
       // Nur eine laufende Einheit: der Herz-Button öffnet die laufende.
-      await tester.tap(find.bySemanticsLabel('Cardio starten'));
+      await tester.tap(find.bySemanticsLabel('Training hinzufügen'));
+      await pumpUi(tester);
+      // Pull-down-Eintrag; ein Untertitel („Läuft gerade“) steht mit im
+      // Semantik-Label, daher über den Text.
+      await tester.tap(find.text('Cardio starten'));
       await pumpUi(tester);
       expect(find.byType(CardioLiveScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('cardio-start')), findsNothing);

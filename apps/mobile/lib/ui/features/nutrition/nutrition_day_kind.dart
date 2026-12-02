@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../training/contrast_tones.dart';
 
 String dayKindLabel(NutritionDayKind kind) => switch (kind) {
   NutritionDayKind.training => 'Trainingstag',
@@ -39,7 +40,7 @@ class NutritionDayKindChip extends StatelessWidget {
         vertical: GainerSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: colors.accent.withValues(alpha: 0.12),
+        color: roleTint(colors, colors.accent),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(

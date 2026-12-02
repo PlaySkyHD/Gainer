@@ -1,7 +1,9 @@
 // Vorlage für lesbare Golden-Vorschauen. Golden-Tests rendern Text mit der
-// Blockschrift „Ahem“; diese Konfiguration lädt stattdessen eine echte Schrift
-// und die Cupertino-Icons. Wird von tool/preview_goldens.sh nach
-// test/zz_preview/flutter_test_config.dart kopiert und nie committet.
+// Blockschrift „Ahem“; diese Konfiguration lädt stattdessen die App-Schriften
+// Geist und Geist Mono (GAINER_PREVIEW_APP_FONTS), eine Ersatzschrift für die
+// Systemschrift in Dialogen (GAINER_PREVIEW_FONT) und die Cupertino-Icons.
+// Wird von tool/preview_goldens.sh nach test/zz_preview/flutter_test_config.dart
+// kopiert und nie committet.
 import 'dart:async';
 import 'dart:io';
 
@@ -14,10 +16,37 @@ Future<void> _load(String family, String path) async {
   await loader.load();
 }
 
+/// Lädt je Familie alle Dateien aus [directory] (relativ zu apps/mobile):
+/// `GeistMono-*.ttf` als `GeistMono`, `Geist-*.ttf` als `Geist`.
+Future<void> _loadAppFonts(String directory) async {
+  final files =
+      Directory(directory)
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.ttf'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+  for (final (family, prefix) in [
+    ('GeistMono', 'GeistMono-'),
+    ('Geist', 'Geist-'),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      if (!file.uri.pathSegments.last.startsWith(prefix)) continue;
+      loader.addFont(
+        Future.value(ByteData.sublistView(file.readAsBytesSync())),
+      );
+    }
+    await loader.load();
+  }
+}
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final sans = Platform.environment['GAINER_PREVIEW_FONT']!;
   final icons = Platform.environment['GAINER_PREVIEW_ICONS']!;
+  await _loadAppFonts(Platform.environment['GAINER_PREVIEW_APP_FONTS']!);
+  // Nur noch Ersatz für die Systemschrift (iOS-Dialoge, Cupertino-Standard).
   for (final family in [
     'CupertinoSystemText',
     'CupertinoSystemDisplay',

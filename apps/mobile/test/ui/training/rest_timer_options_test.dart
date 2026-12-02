@@ -212,25 +212,25 @@ void main() {
           final plus = tester.getCenter(
             find.bySemanticsLabel('Shortcut hinzufügen'),
           );
-          final first = tester.getCenter(find.text('01:00'));
+          final first = tester.getCenter(find.text('1:00'));
           expect(plus.dx, lessThan(first.dx));
-          expect(find.text('02:00'), findsOneWidget);
-          expect(find.text('03:00'), findsNWidgets(2));
+          expect(find.text('2:00'), findsOneWidget);
+          expect(find.text('3:00'), findsNWidgets(2));
 
-          await tester.tap(find.text('02:00'));
+          await tester.tap(find.text('2:00'));
           await tester.pump();
 
           expect(controller.phase, RestTimerPhase.running);
           expect(controller.remainingSeconds, 120);
           expect(find.bySemanticsLabel('Shortcut hinzufügen'), findsNothing);
-          expect(find.text('01:00'), findsNothing);
+          expect(find.text('1:00'), findsNothing);
 
           // Pausiert erscheinen die Shortcuts wieder; ein Tipp startet neu.
           await controller.stop();
           await tester.pump();
           expect(find.bySemanticsLabel('Shortcut hinzufügen'), findsOneWidget);
 
-          await tester.tap(find.text('01:00'));
+          await tester.tap(find.text('1:00'));
           await tester.pump();
           expect(controller.phase, RestTimerPhase.running);
           expect(controller.remainingSeconds, 60);
@@ -342,8 +342,7 @@ void main() {
 
         await tester.tap(find.byIcon(CupertinoIcons.plus).last);
         await tester.pumpAndSettle();
-        expect(find.text('Abbrechen'), findsOneWidget);
-        expect(find.text('Timer hinzufügen'), findsOneWidget);
+        expect(find.text('Neuer Timer'), findsOneWidget);
         await tester.tap(find.text('Hinzufügen'));
         await tester.pumpAndSettle();
 
@@ -352,7 +351,7 @@ void main() {
         await tester.tap(find.byKey(restTimerOptionDoneKey));
         await tester.pumpAndSettle();
         expect(find.text('Timer bearbeiten'), findsNothing);
-        expect(find.text('02:00'), findsOneWidget);
+        expect(find.text('2:00'), findsOneWidget);
       });
     });
 
@@ -366,21 +365,21 @@ void main() {
 
           await tester.tap(find.bySemanticsLabel('Shortcut hinzufügen'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Abbrechen'));
+          // „Zurück“ führt ohne Auswahl zum Timer zurück; die Dauerwahl
+          // steht im selben Sheet.
+          expect(find.text('Neuer Timer'), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel('Zurück'));
           await tester.pumpAndSettle();
           expect(controller.shortcuts.seconds, [60, 120, 180]);
 
           await tester.tap(find.bySemanticsLabel('Shortcut hinzufügen'));
           await tester.pumpAndSettle();
-          await tester.drag(
-            find.byType(CupertinoPicker).first,
-            const Offset(0, -64),
-          );
+          await tester.tap(find.text('5:00'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Hinzufügen'));
           await tester.pumpAndSettle();
 
-          expect(controller.shortcuts.seconds, [60, 120, 180, 240]);
+          expect(controller.shortcuts.seconds, [60, 120, 180, 300]);
         });
       },
     );

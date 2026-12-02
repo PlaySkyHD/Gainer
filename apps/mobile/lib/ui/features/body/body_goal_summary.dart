@@ -1,0 +1,256 @@
+import 'package:flutter/cupertino.dart';
+
+import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/german_number_format.dart';
+import '../../core/components/components.dart';
+import '../../core/theme.dart';
+import '../training/contrast_tones.dart';
+
+/// Zeitraum zwischen zwei Tagen als reine Datumsdifferenz: „12 Wochen“,
+/// „12 Wochen, 3 Tage“ oder „5 Tage“. `null`, wenn [target] nicht nach
+/// [start] liegt.
+String? formatGoalPeriod(DateTime start, DateTime target) {
+  final days = DateTime.utc(
+    target.year,
+    target.month,
+    target.day,
+  ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+  if (days <= 0) return null;
+  final weeks = days ~/ 7;
+  final rest = days % 7;
+  final weekText = weeks == 1 ? '1 Woche' : '$weeks Wochen';
+  final dayText = rest == 1 ? '1 Tag' : '$rest Tage';
+  if (weeks == 0) return dayText;
+  if (rest == 0) return weekText;
+  return '$weekText, $dayText';
+}
+
+/// Unterschied zwischen zwei eingegebenen Gewichten, z. B. „−6 kg“,
+/// „+2,5 kg“ oder „±0 kg“.
+String formatWeightChange(double from, double to, String unit) {
+  final delta = to - from;
+  final amount = formatGermanNumber(delta.abs(), maxDecimals: 1);
+  if (amount == '0') return '±0 $unit';
+  return '${delta < 0 ? '−' : '+'}$amount $unit';
+}
+
+/// Hinweis, wenn Start- und Zielgewicht nicht zur Zielart passen: Aufbau
+/// braucht ein Ziel über dem Start, Abnehmen eines darunter. `null` für
+/// „Halten“, ein fehlendes Gewicht oder eine passende Richtung.
+String? goalDirectionHint(BodyGoalKind kind, double? start, double? target) {
+  if (start == null || target == null || kind == BodyGoalKind.maintain) {
+    return null;
+  }
+  // Auf die gezeigte Nachkommastelle gerundet, damit „84 → 84 kg“ als gleich
+  // gilt, auch wenn die Eingaben sich in der zweiten Stelle unterscheiden.
+  final delta = ((target - start) * 10).round();
+  if (delta == 0) return 'Ziel gleich Start: dafür „Halten“ wählen';
+  return switch (kind) {
+    BodyGoalKind.bulk when delta < 0 =>
+      'Aufbau braucht ein Ziel über dem Start',
+    BodyGoalKind.cut when delta > 0 =>
+      'Abnehmen braucht ein Ziel unter dem Start',
+    _ => null,
+  };
+}
+
+/// Kopf des Körperziel-Sheets. Aufbau und Abnehmen: „84 → 78 kg“ groß,
+/// darunter die Veränderung oder, wenn die Richtung nicht zur Art passt,
+/// ein ruhiger Hinweis. Halten: nur „Halten bei 82,4 kg“, ohne Pfeil und
+/// Differenz. Mit Zieldatum zusätzlich der Zeitraum. Zeigt nur die Eingaben,
+/// keine Prognose.
+class BodyGoalSummary extends StatelessWidget {
+  const BodyGoalSummary({
+    required this.kind,
+    required this.startWeight,
+    required this.targetWeight,
+    required this.unit,
+    this.period,
+    super.key,
+  });
+
+  final BodyGoalKind kind;
+
+  /// Eingegebene Gewichte in [unit]; `null`, solange ein Feld leer ist. Bei
+  /// „Halten“ zählt nur [targetWeight], das gehaltene Gewicht.
+  final double? startWeight;
+  final double? targetWeight;
+  final String unit;
+
+  /// Zeitraum bis zum Zieldatum, z. B. „12 Wochen“.
+  final String? period;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final maintain = kind == BodyGoalKind.maintain;
+    final start = startWeight;
+    final target = targetWeight;
+    String number(double? value) =>
+        value == null ? '–' : formatGermanNumber(value, maxDecimals: 1);
+    final figure = GainerTypography.largeTitle.copyWith(
+      color: colors.primaryText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final quiet = GainerTypography.title.copyWith(
+      color: colors.secondaryText,
+      fontWeight: FontWeight.w400,
+    );
+    final hint = goalDirectionHint(kind, start, target);
+    final change = !maintain && hint == null && start != null && target != null
+        ? formatWeightChange(start, target, unit)
+        : null;
+    final complete = maintain
+        ? target != null
+        : start != null && target != null;
+    final details = [?change, ?hint, ?period];
+    final spans = maintain
+        ? [
+            TextSpan(text: 'Halten bei ', style: quiet),
+            TextSpan(text: number(target)),
+            TextSpan(text: ' $unit', style: quiet),
+          ]
+        : [
+            TextSpan(text: number(start)),
+            TextSpan(
+              text: '  →  ',
+              style: figure.copyWith(
+                color: colors.secondaryText,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+            TextSpan(text: number(target)),
+            TextSpan(text: ' $unit', style: quiet),
+          ];
+    return Semantics(
+      container: true,
+      label: [
+        if (maintain)
+          'Halten bei ${number(target)} $unit'
+        else
+          'Von ${number(start)} auf ${number(target)} $unit',
+        ...details,
+      ].join(', '),
+      child: ExcludeSemantics(
+        child: GainerCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: GainerSpacing.l,
+          ),
+          child: Column(
+            children: [
+              // Eine Zeile, auch bei großer Schrift: lieber etwas kleiner als
+              // „84 →“ und „78 kg“ auf zwei Zeilen.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(children: spans),
+                  key: const ValueKey('body-goal-summary'),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: figure,
+                ),
+              ),
+              if (hint != null) ...[
+                const SizedBox(height: GainerSpacing.xs),
+                _DirectionHint(text: hint),
+              ],
+              if (change != null || period != null) ...[
+                const SizedBox(height: GainerSpacing.xs),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: GainerSpacing.xs,
+                  runSpacing: GainerSpacing.xxs,
+                  children: [
+                    if (change != null)
+                      _Capsule(text: change, color: colors.accent),
+                    if (period != null)
+                      _Capsule(text: period!, color: colors.secondaryText),
+                  ],
+                ),
+              ] else if (!complete) ...[
+                const SizedBox(height: GainerSpacing.xs),
+                Text(
+                  maintain
+                      ? 'Gewicht eintragen'
+                      : 'Start- und Zielgewicht eintragen',
+                  textAlign: TextAlign.center,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ruhiger Hinweis in Warnfarbe, wenn die Richtung nicht zur Art passt.
+class _DirectionHint extends StatelessWidget {
+  const _DirectionHint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = GainerDesign.colorsOf(context).warning;
+    final style = GainerTypography.label.copyWith(
+      color: color,
+      fontWeight: FontWeight.w600,
+    );
+    // Das Symbol steht im Text: Bricht er bei großer Schrift um, bleibt es
+    // am Anfang der ersten Zeile, und beides bleibt gemeinsam zentriert.
+    return Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: GainerSpacing.xxs),
+              child: Icon(
+                CupertinoIcons.exclamationmark_triangle_fill,
+                size: MediaQuery.textScalerOf(context).scale(15),
+                color: color,
+              ),
+            ),
+          ),
+          TextSpan(text: text),
+        ],
+      ),
+      key: const ValueKey('body-goal-direction-hint'),
+      textAlign: TextAlign.center,
+      style: style,
+    );
+  }
+}
+
+class _Capsule extends StatelessWidget {
+  const _Capsule({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: roleTint(GainerDesign.colorsOf(context), color),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.s,
+        vertical: GainerSpacing.xxs,
+      ),
+      child: Text(
+        text,
+        style: GainerTypography.label.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}

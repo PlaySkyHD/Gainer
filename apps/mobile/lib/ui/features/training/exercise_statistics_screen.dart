@@ -6,13 +6,14 @@ import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../progress/bodyweight_missing_hint.dart';
 import 'exercise_links_widgets.dart';
 import 'exercise_statistics_view_model.dart';
 import 'training_analysis_screen.dart'
     show analysisStatusLabel, recommendationLabel;
-import 'training_format.dart' show formatShortDate, formatStatisticsVolume;
+import 'training_format.dart' show formatStatisticsVolume;
 import 'training_statistics_view_model.dart' show formatStatisticsWeight;
 import 'warmup_sets_row.dart';
 
@@ -207,7 +208,7 @@ class _HistoryBody extends StatelessWidget {
               children: [
                 _SessionHeader(
                   title: model.titleOf(session.workoutId),
-                  date: _formatDate(session.startedAtUtc),
+                  date: formatGermanWeekdayDate(session.startedAtUtc),
                 ),
                 const SizedBox(height: GainerSpacing.xs),
                 for (var i = 0; i < session.sets.length; i++)
@@ -768,7 +769,7 @@ String _chartDescription(
     ChartMetric.maxWeight => _maxWeightLabel,
     ChartMetric.volume => 'Volumen',
   };
-  return '$name im Verlauf. ${points.map((point) => '${_formatDate(point.startedAtUtc)}: ${_formatValue(metric, point.value, unit)}').join(', ')}';
+  return '$name im Verlauf. ${points.map((point) => '${formatGermanLongDate(point.startedAtUtc)}: ${_formatValue(metric, point.value, unit)}').join(', ')}';
 }
 
 double _minOf(List<ChartPoint> points) =>
@@ -790,11 +791,7 @@ String _recordValue(RecordKind kind, double value, WeightUnit unit) =>
       _ => formatStatisticsWeight(value, unit),
     };
 
-String _formatDate(DateTime utc) {
-  final local = utc.toLocal();
-  return '${local.day.toString().padLeft(2, '0')}.'
-      '${local.month.toString().padLeft(2, '0')}.${local.year}';
-}
+String _formatDate(DateTime utc) => formatGermanDate(utc);
 
 /// Kontext der Übung: Muskeln, Wochenanteile, Pläne, Analyse und Alternativen,
 /// wie `get_exercise_context` und `get_exercise_alternatives`.
@@ -850,7 +847,7 @@ class _ContextBody extends StatelessWidget {
               ),
               for (final session in exerciseContext.recentSessions)
                 GainerListRow(
-                  title: formatShortDate(session.day.toDateTime()),
+                  title: formatGermanWeekdayDate(session.day.toDateTime()),
                   subtitle:
                       '${session.workingSets} Sätze · Volumen '
                       '${formatStatisticsVolume(session.volumeKg, model.weightUnit)}',

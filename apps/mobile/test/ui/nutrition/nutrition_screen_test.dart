@@ -221,10 +221,10 @@ void main() {
     await tester.tap(find.text('Mittag'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.text('Manuell erfassen', skipOffstage: false),
+      find.byKey(const ValueKey('nutrition-mode-manual'), skipOffstage: false),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manuell erfassen'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
     await tester.pumpAndSettle();
     final name = find.byKey(const ValueKey('nutrition-entry-name'));
     final amount = find.byKey(const ValueKey('nutrition-entry-amount'));
@@ -239,11 +239,11 @@ void main() {
     await tester.pumpAndSettle();
     // Bis ganz nach unten scrollen; das Formular ist mit Salz länger.
     await tester.scrollUntilVisible(
-      find.text('Manuell speichern').hitTestable(),
+      find.byKey(const ValueKey('nutrition-entry-save')).hitTestable(),
       240,
       scrollable: _sheetScrollable(),
     );
-    await tester.tap(find.text('Manuell speichern'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-entry-save')));
     await tester.pumpAndSettle();
 
     expect(viewModel.snapshot!.day.entries.single.productName, 'Haferflocken');
@@ -302,7 +302,7 @@ void main() {
       }
 
       await openManual();
-      await tester.tap(find.text('Manuell erfassen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('nutrition-entry-name')),
@@ -321,20 +321,26 @@ void main() {
       }
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
-      await reach(find.text('Manuell speichern'));
-      await tester.tap(find.text('Manuell speichern'));
+      await reach(find.byKey(const ValueKey('nutrition-entry-save')));
+      await tester.tap(find.byKey(const ValueKey('nutrition-entry-save')));
       await tester.pumpAndSettle();
       expect(harness.viewModel.snapshot!.day.entries, hasLength(1));
 
       if (multiple) {
         // Das Sheet bleibt offen, ohne Schließen sind die Felder schon leer.
+        // „Fertig“ steht auf der Liste; hier hat das Formular seine eigene
+        // Hauptaktion.
+        expect(
+          find.byKey(const ValueKey('nutrition-entry-save')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('nutrition-entry-done')),
-          findsOneWidget,
+          findsNothing,
         );
       } else {
         await openManual();
-        await tester.tap(find.text('Manuell erfassen'));
+        await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
         await tester.pumpAndSettle();
       }
       await expectBlankForm();
@@ -366,15 +372,19 @@ void main() {
     expect(find.byKey(const ValueKey('nutrition-add-food')), findsOneWidget);
     expect(find.text('Gerichte und Vorlagen verwalten'), findsNothing);
     expect(find.text('Noch nichts eingetragen'), findsNothing);
-    expect(find.text('Hinzufügen'), findsNWidgets(4));
+    // „+ Hinzufügen“ je Mahlzeit; das „+“ steht im Text.
+    expect(find.textContaining('Hinzufügen'), findsNWidgets(4));
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(find.byKey(const ValueKey('meal-add-breakfast')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('meal-add-breakfast')));
     await tester.pumpAndSettle();
     expect(viewModel.selectedMeal, NutritionMeal.breakfast);
-    expect(find.byType(CupertinoTextField), findsNothing);
-    await tester.tap(find.text('Manuell erfassen'));
+    // Die Startseite hat keine Formularfelder; das Suchfeld öffnet nur die
+    // Suche.
+    expect(find.byKey(const ValueKey('nutrition-entry-name')), findsNothing);
+    expect(find.byKey(const ValueKey('nutrition-entry-search')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nutrition-entry-name')), findsOneWidget);
     expect(find.byKey(const ValueKey('nutrition-entry-kcal')), findsOneWidget);
@@ -415,7 +425,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lebensmittel suchen'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
     await tester.pumpAndSettle();
     final search = find.byKey(const ValueKey('nutrition-entry-search'));
     await tester.scrollUntilVisible(
@@ -447,20 +457,31 @@ void main() {
     expect(viewModel.snapshot!.day.localDate, '2026-10-12');
   });
 
-  testWidgets('the add sheet groups the ways to add food', (tester) async {
+  testWidgets('the add sheet puts search first, then quick actions', (
+    tester,
+  ) async {
     await _pumpDiary(tester, []);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
 
-    for (final header in ['Finden', 'Mit KI', 'Selbst eintragen']) {
-      expect(find.text(header), findsOneWidget);
+    Offset at(String mode) =>
+        tester.getTopLeft(find.byKey(ValueKey('nutrition-mode-$mode')));
+    expect(at('search').dy, lessThan(at('barcode').dy));
+    // Barcode, Schätzen, Etikett und Manuell als gleich breite Kacheln in
+    // einer Reihe.
+    final tiles = ['barcode', 'estimate', 'label', 'manual'];
+    for (var i = 1; i < tiles.length; i++) {
+      expect(at(tiles[i]).dy, at(tiles[0]).dy);
+      expect(at(tiles[i]).dx, greaterThan(at(tiles[i - 1]).dx));
+      expect(
+        tester.getSize(find.byKey(ValueKey('nutrition-mode-${tiles[i]}'))),
+        tester.getSize(find.byKey(const ValueKey('nutrition-mode-barcode'))),
+      );
     }
-    double top(String mode) =>
-        tester.getTopLeft(find.byKey(ValueKey('nutrition-mode-$mode'))).dy;
-    expect(top('search'), lessThan(top('recent')));
-    expect(top('barcode'), lessThan(top('estimate')));
-    expect(top('label'), lessThan(top('manual')));
-    expect(top('manual'), lessThan(top('salt')));
+    expect(at('manual').dy, lessThan(at('meals').dy));
+    expect(at('meals').dy, lessThan(at('salt').dy));
+    // Ohne zuletzt verwendete Lebensmittel gibt es keinen leeren Abschnitt.
+    expect(find.text('Zuletzt verwendet'), findsNothing);
   });
 
   group('BLS search', () {
@@ -489,7 +510,7 @@ void main() {
     Future<void> openSearch(WidgetTester tester, String query) async {
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lebensmittel suchen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
       await tester.pumpAndSettle();
       final search = find.byKey(const ValueKey('nutrition-entry-search'));
       await tester.enterText(search, query);
@@ -510,28 +531,44 @@ void main() {
           find.byType(GainerSegmentedControl<NutritionMeal>),
           findsNothing,
         );
-        expect(find.text('BLS 4.0 · 348 kcal / 100 g'), findsOneWidget);
+        // Verständlich statt Fachjargon; die Quelle steht im Mengenschritt.
+        expect(find.text('348 kcal je 100 g'), findsOneWidget);
+        expect(find.textContaining('BLS'), findsNothing);
         expect(find.text('Banane roh'), findsNothing);
         expect(
           find.byKey(const ValueKey('nutrition-search-online')),
           findsNothing,
         );
 
-        await tester.tap(find.text('Produkte'));
+        await tester.tap(find.text('Marken'));
         await tester.pumpAndSettle();
-        expect(find.text('Produktsuche braucht Internet.'), findsOneWidget);
+        expect(find.text('Markensuche braucht Internet.'), findsOneWidget);
         expect(find.text('Hafer Flocken'), findsNothing);
         await tester.tap(find.text('Alle'));
         await tester.pumpAndSettle();
 
+        // Erst das Lebensmittel, dann die Menge.
+        await tester.tap(find.text('Hafer Flocken'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Quelle: Bundeslebensmittelschlüssel (BLS 4.0)'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('nutrition-amount-unit')),
+          findsNothing,
+          reason: 'Ohne Stückgewicht nur Gramm.',
+        );
         await tester.enterText(
           find.byKey(const ValueKey('nutrition-entry-amount')),
           '50',
         );
-        await tester.tap(find.text('Hafer Flocken'));
+        await tester.pump();
+        expect(find.text('174 kcal'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
         await tester.pumpAndSettle();
         expect(
-          sheetSearch(),
+          find.byKey(const ValueKey('nutrition-amount-add')),
           findsNothing,
           reason: 'Das Sheet ist geschlossen.',
         );
@@ -553,7 +590,7 @@ void main() {
           find.byType(GainerSegmentedControl<NutritionMeal>),
           findsOneWidget,
         );
-        await tester.tap(find.text('Lebensmittel suchen'));
+        await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
         await tester.pumpAndSettle();
         expect(
           tester
@@ -567,8 +604,13 @@ void main() {
               .text,
           isEmpty,
         );
-        // Keine alten Treffer; „Hafer Flocken“ steht nur noch im Tagebuch.
-        expect(find.text('BLS 4.0 · 348 kcal / 100 g'), findsNothing);
+        // Keine alten Treffer; „Hafer Flocken“ steht nur noch unter
+        // „Zuletzt verwendet“.
+        expect(
+          find.byKey(const ValueKey('nutrition-search-source')),
+          findsNothing,
+        );
+        expect(find.text('Zuletzt verwendet'), findsOneWidget);
         expect(harness.viewModel.localResults, isEmpty);
       },
     );
@@ -588,7 +630,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Lebensmittel suchen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
       await tester.pumpAndSettle();
       for (final (query, name) in [
         ('Haferflocken', 'Hafer Flocken'),
@@ -598,6 +640,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pumpAndSettle();
         await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
         await tester.pumpAndSettle();
         // Offen und bereit für das nächste: Suche leer, Hinweis sichtbar.
         expect(sheetSearch(), findsOneWidget);
@@ -640,16 +684,13 @@ void main() {
       expect(online.searchCalls, 1);
       expect(searchOnline, findsNothing);
       expect(find.text('Banane roh'), findsOneWidget);
-      expect(
-        find.text('Open Food Facts · Testmarke · 90 kcal / 100 g'),
-        findsOneWidget,
-      );
+      expect(find.text('Testmarke · 90 kcal je 100 g'), findsOneWidget);
 
-      await tester.tap(find.text('BLS'));
+      await tester.tap(find.text('Lebensmittel'));
       await tester.pumpAndSettle();
       expect(find.text('Bio Bananen'), findsNothing);
       expect(find.text('Banane roh'), findsOneWidget);
-      await tester.tap(find.text('Produkte'));
+      await tester.tap(find.text('Marken'));
       await tester.pumpAndSettle();
       expect(
         online.searchCalls,
@@ -668,8 +709,8 @@ void main() {
       expect(find.text('Hafer Flocken'), findsOneWidget);
       expect(searchOnline, findsOneWidget);
 
-      // Der Filter „Produkte“ startet die Suche für die neue Eingabe.
-      await tester.tap(find.text('Produkte'));
+      // Der Filter „Marken“ startet die Suche für die neue Eingabe.
+      await tester.tap(find.text('Marken'));
       await tester.pumpAndSettle();
       expect(online.searchCalls, 2);
     });
@@ -929,9 +970,7 @@ void main() {
     );
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(GainerPillButton, 'Mahlzeit schätzen'),
-    );
+    await tester.tap(find.byKey(const ValueKey('nutrition-estimate-run')));
     await tester.pumpAndSettle();
 
     expect(
@@ -980,9 +1019,7 @@ void main() {
     );
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(GainerPillButton, 'Mahlzeit schätzen'),
-    );
+    await tester.tap(find.byKey(const ValueKey('nutrition-estimate-run')));
     await tester.pumpAndSettle();
 
     expect(find.text('6 g · 0 kcal · sicher'), findsOneWidget);
@@ -1003,7 +1040,7 @@ void main() {
     final harness = await _pumpDiary(tester, []);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manuell erfassen'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('nutrition-entry-name')),
@@ -1013,35 +1050,43 @@ void main() {
       find.byKey(const ValueKey('nutrition-entry-kcal')),
       '155',
     );
+    // Stück erst auf Wunsch; Einschalten beginnt mit 1 Stück.
+    expect(find.byKey(const ValueKey('nutrition-piece-grams')), findsNothing);
+    final toggle = find.byKey(const ValueKey('nutrition-piece-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     final pieceGrams = find.byKey(const ValueKey('nutrition-piece-grams'));
     await tester.ensureVisible(pieceGrams);
     await tester.enterText(pieceGrams, '50');
+    // Mit dem Gewicht erscheint die Anzahl, beginnend bei 1.
+    await tester.pump();
     final plus = find.descendant(
       of: find.byKey(const ValueKey('nutrition-piece-count')),
       matching: find.byKey(const ValueKey('piece-plus')),
     );
     await tester.ensureVisible(plus);
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       await tester.tap(plus);
       await tester.pump();
     }
+    // Die Menge ist das Ergebnis, kein Feld mehr.
+    expect(find.byKey(const ValueKey('nutrition-entry-amount')), findsNothing);
     expect(
-      tester
-          .widget<CupertinoTextField>(
-            find.byKey(const ValueKey('nutrition-entry-amount')),
-          )
-          .controller!
-          .text,
-      '200',
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-piece-result')),
+        matching: find.text('= 200 g'),
+      ),
+      findsOneWidget,
     );
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Manuell speichern').hitTestable(),
+      find.byKey(const ValueKey('nutrition-entry-save')).hitTestable(),
       240,
       scrollable: _sheetScrollable(),
     );
-    await tester.tap(find.text('Manuell speichern'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-entry-save')));
     await tester.pumpAndSettle();
 
     final entry = harness.viewModel.snapshot!.day.entries.single;
@@ -1049,7 +1094,9 @@ void main() {
     expect(entry.pieceGrams, 50);
     expect(entry.pieceCount, 4);
     expect(entry.totals.kilocalories, 310);
-    expect(find.text('4 Stk · 310 kcal'), findsOneWidget);
+    // Name, darunter die Menge, rechts die Kalorien.
+    expect(find.text('4 Stück · 200 g'), findsOneWidget);
+    expect(find.text('310 kcal'), findsWidgets);
   });
 
   testWidgets('recent food with a piece weight is added by count', (
@@ -1074,18 +1121,22 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Zuletzt verwendet'));
+    // Zuletzt verwendet steht auf der Startseite mit der gewohnten Menge;
+    // war sie in Stück, beginnt der Mengenschritt in Stück.
+    expect(find.text('Zuletzt verwendet'), findsOneWidget);
+    expect(find.text('1 Stück · 78 kcal'), findsOneWidget);
+    // Der Eintrag steht auch im Tagebuch unter dem Sheet.
+    await tester.tap(find.text('Ei, Größe M').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 Stk = 50 g'), findsOneWidget);
+    expect(find.text('Quelle: Open Food Facts'), findsOneWidget);
     final plus = find.descendant(
       of: find.byKey(const ValueKey('nutrition-entry-pieces')),
       matching: find.byKey(const ValueKey('piece-plus')),
     );
     await tester.tap(plus);
     await tester.pump();
-    await tester.tap(plus);
-    await tester.pump();
-    await tester.tap(find.textContaining('1 Stk = 50 g'));
+    expect(find.text('155 kcal'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
     await tester.pumpAndSettle();
 
     final added = harness.viewModel.snapshot!.day.entries.last;
@@ -1184,7 +1235,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nutrition-date-pill')));
     await tester.pumpAndSettle();
     expect(find.text('Tag auswählen'), findsOneWidget);
-    await tester.tap(find.text('Fertig'));
+    // Schließen ohne Wahl behält den Tag.
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
     await tester.pumpAndSettle();
     expect(harness.viewModel.localDate, '2026-10-10');
   });
@@ -1237,7 +1289,12 @@ void main() {
       await resume(tester);
 
       expect(harness.viewModel.localDate, '2026-10-13');
-      expect(find.text('Joghurt'), findsNothing);
+      expect(
+        find.byKey(ValueKey('nutrition-entry-${harness.entryIds.single}')),
+        findsNothing,
+      );
+      // Gestern taucht nur noch als Vorschlag „Wie gestern“ auf.
+      expect(find.text('Wie gestern'), findsOneWidget);
       expect(find.text('Heute'), findsOneWidget);
     });
 
@@ -1252,6 +1309,52 @@ void main() {
 
       expect(harness.viewModel.localDate, '2026-10-10');
     });
+
+    Future<void> background(WidgetTester tester, void Function() away) async {
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      away();
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('returns to today after a long pause from a chosen day', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 10, 12, 22);
+      final harness = await _pumpDiary(tester, [], clock: () => now);
+      await harness.viewModel.selectDate('2026-10-11');
+      await tester.pumpAndSettle();
+
+      await background(tester, () => now = DateTime.utc(2026, 10, 13, 7));
+
+      expect(harness.viewModel.localDate, '2026-10-13');
+    });
+
+    testWidgets('a short pause keeps a chosen day', (tester) async {
+      var now = DateTime.utc(2026, 10, 12, 10);
+      final harness = await _pumpDiary(tester, [], clock: () => now);
+      await harness.viewModel.selectDate('2026-10-11');
+      await tester.pumpAndSettle();
+
+      await background(
+        tester,
+        () => now = now.add(const Duration(minutes: 10)),
+      );
+
+      expect(harness.viewModel.localDate, '2026-10-11');
+    });
   });
 
   testWidgets('day card without targets shows actuals and a targets action', (
@@ -1262,8 +1365,17 @@ void main() {
     expect(find.text('Tagesziele festlegen'), findsOneWidget);
     expect(find.textContaining('trotzdem angezeigt'), findsNothing);
     expect(find.text('Protein'), findsOneWidget);
-    // Protein, Kohlenhydrate, Fett, Ballaststoffe und Salz ohne Angabe.
-    expect(find.text('– g'), findsNWidgets(5));
+    // Protein, Kohlenhydrate und Fett ohne Angabe, Ballaststoffe und Salz in
+    // der Nebenzeile; ein leerer Balken sähe wie 0 aus.
+    expect(find.text('nicht erfasst'), findsNWidgets(3));
+    expect(
+      find.text('Ballaststoffe nicht erfasst · Salz nicht erfasst'),
+      findsOneWidget,
+    );
+    // Ohne Ziel gibt es keinen Ring.
+    expect(find.byKey(const ValueKey('nutrition-kcal-ring')), findsNothing);
+    // Ohne Ziel nur die gegessene Menge (Spec 6.1).
+    expect(find.text('gegessen'), findsOneWidget);
   });
 
   testWidgets('day card with targets shows progress and remaining kcal', (
@@ -1283,8 +1395,11 @@ void main() {
       ),
     );
 
-    expect(find.text('60 von 2.000 kcal'), findsOneWidget);
-    expect(find.text('1.940 kcal übrig'), findsOneWidget);
+    // Ring: übrig in der Mitte, gegessen und Ziel daneben.
+    expect(find.text('1.940'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
+    expect(find.text('60'), findsOneWidget);
+    expect(find.text('2.000'), findsOneWidget);
     expect(find.text('Tagesziele festlegen'), findsNothing);
     expect(harness.viewModel.snapshot!.targetSchedule, isNotNull);
   });
@@ -1304,16 +1419,16 @@ void main() {
       );
     }
     expect(find.text('Abbrechen'), findsNothing);
-    expect(find.text('Zuletzt verwendet'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nutrition-mode-search')), findsOneWidget);
     expect(find.text('Gespeicherte Gerichte'), findsOneWidget);
-    expect(find.text('Manuell erfassen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nutrition-mode-manual')), findsOneWidget);
 
     await tester.tap(find.text('Abend'));
     await tester.pumpAndSettle();
     expect(harness.viewModel.selectedMeal, NutritionMeal.dinner);
     await tester.tap(find.byKey(const ValueKey('nutrition-entry-close')));
     await tester.pumpAndSettle();
-    expect(find.text('Zuletzt verwendet'), findsNothing);
+    expect(find.byKey(const ValueKey('nutrition-mode-search')), findsNothing);
   });
 
   testWidgets('closing the recipe editor keeps controllers alive until the '
@@ -1375,8 +1490,11 @@ void main() {
       expect(find.text('Bestandteil hinzufügen'), findsWidgets);
       expect(find.text('Mittag'), findsNothing);
       expect(find.text('Gespeicherte Gerichte'), findsNothing);
-      expect(find.text('Mahlzeit schätzen'), findsNothing);
-      await tester.tap(find.text('Manuell erfassen'));
+      expect(
+        find.byKey(const ValueKey('nutrition-mode-estimate')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('nutrition-entry-name')),
@@ -1396,7 +1514,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Reis'), findsOneWidget);
-      expect(find.text('200 g · 260 kcal'), findsOneWidget);
+      expect(find.text('200 g'), findsOneWidget);
+      expect(find.text('260 kcal'), findsWidgets);
       expect(harness.viewModel.snapshot!.day.entries, isEmpty);
       expect(
         await harness.store.readOutbox(aggregateType: 'nutrition-day'),
@@ -1436,7 +1555,7 @@ void main() {
     // Ungültige Werte lassen den Dialog offen und den Entwurf unverändert.
     await tester.tap(find.byKey(const ValueKey('meal-component-add')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manuell erfassen'));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('nutrition-entry-name')),
@@ -1488,7 +1607,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sichern').last);
     await tester.pumpAndSettle();
-    expect(find.text('100 g · 130 kcal'), findsOneWidget);
+    expect(find.text('100 g'), findsOneWidget);
+    expect(find.text('130 kcal'), findsWidgets);
 
     // Langes Drücken: Verschieben.
     await tester.longPress(find.text('Reis'));
@@ -1897,6 +2017,7 @@ void _usePhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetViewInsets);
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
@@ -1907,7 +2028,9 @@ void _usePhoneViewport(WidgetTester tester) {
 Future<void> _rebuildWhileClosing(WidgetTester tester) async {
   for (var step = 0; step < 5; step++) {
     await tester.pump(const Duration(milliseconds: 40));
-    tester.view.physicalSize = Size(390, 844.0 - step * 10);
+    // Die Tastatur fährt ein: Der Inset ändert sich bei jedem Schritt und
+    // baut die schließende Route neu auf.
+    tester.view.viewInsets = FakeViewPadding(bottom: 300.0 - step * 60);
     if (step == 1) {
       // Ein spätes Tastatur-Ereignis (z. B. Autokorrektur) schreibt noch in
       // das ausblendende Feld.
@@ -2008,7 +2131,7 @@ Future<void> _addManualComponent(
 }) async {
   await tester.tap(find.byKey(const ValueKey('meal-component-add')));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Manuell erfassen'));
+  await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
   await tester.pumpAndSettle();
   await tester.enterText(
     find.byKey(const ValueKey('nutrition-entry-name')),

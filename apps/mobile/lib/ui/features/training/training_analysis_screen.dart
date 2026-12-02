@@ -6,7 +6,9 @@ import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 import 'exercise_links_widgets.dart';
 import 'training_analysis_view_model.dart';
 import 'training_format.dart';
@@ -101,7 +103,7 @@ class _TrainingAnalysisScreenState extends State<TrainingAnalysisScreen> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) => GainerScaffold(
-        title: 'Trainingsanalyse',
+        title: 'Analyse',
         onRefresh: _viewModel.load,
         children: _children(context),
       ),
@@ -166,16 +168,30 @@ class _OverallSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fatigued = overall.exercisesWithFatigue;
+    // Bei großer Schrift steht der Wert vor der Erklärung unter dem Titel,
+    // sonst bricht der Titel mitten im Wort um.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    GainerListRow row({
+      required Key key,
+      required String title,
+      required String subtitle,
+      required String value,
+    }) => GainerListRow(
+      key: key,
+      title: title,
+      subtitle: stacked ? '$value · $subtitle' : subtitle,
+      value: stacked ? null : value,
+    );
     return GainerGroupedSection(
       header: 'Gesamt',
       children: [
-        GainerListRow(
+        row(
           key: const ValueKey('analysis-weekly-volume'),
           title: 'Volumen je Woche',
           subtitle: 'Volle Wochen, Anfang gegen Ende des Zeitraums',
           value: formatAnalysisPercent(overall.weeklyVolumeChangePercent),
         ),
-        GainerListRow(
+        row(
           key: const ValueKey('analysis-fatigue'),
           title: _fatigueLabel,
           subtitle: _fatiguedExercises(fatigued),
@@ -232,7 +248,7 @@ class AnalysisStatusBadge extends StatelessWidget {
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: roleTint(colors, color),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -342,8 +358,8 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
               title: 'Einheiten',
               value: sessions.isEmpty
                   ? '0'
-                  : '${sessions.length} · ${formatShortDate(sessions.first.day.toDateTime())}'
-                        ' – ${formatShortDate(sessions.last.day.toDateTime())}',
+                  : '${sessions.length} · ${formatGermanDate(sessions.first.day.toDateTime())}'
+                        ' – ${formatGermanDate(sessions.last.day.toDateTime())}',
             ),
             GainerListRow(
               title: 'Bestes 1RM',
@@ -398,7 +414,7 @@ class TrainingAnalysisExerciseScreen extends StatelessWidget {
             children: [
               for (final session in sessions.reversed)
                 GainerListRow(
-                  title: formatShortDate(session.day.toDateTime()),
+                  title: formatGermanWeekdayDate(session.day.toDateTime()),
                   subtitle:
                       '${session.workingSets} Sätze · Top '
                       '${_weight(session.topWeightKg)} × '

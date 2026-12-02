@@ -1,3 +1,5 @@
+import '../../core/german_date_time.dart';
+
 /// Höchste Schlafdauer eines Check-ins, wie `SleepMinutes.Maximum` im Backend.
 const maxSleepMinutes = 24 * 60;
 
@@ -47,17 +49,14 @@ SleepWindow? sleepWindowOn(
   ),
 );
 
-/// „7 h 35 min“, „8 h“ oder „45 min“.
-String formatSleepDuration(int minutes) {
-  final hours = minutes ~/ 60;
-  final rest = minutes % 60;
-  if (hours == 0) return '$rest min';
-  return rest == 0 ? '$hours h' : '$hours h $rest min';
-}
+/// Zeitspanne in Worten nach [formatGermanSpan]: „7 h 35 min“, „8 h“ oder
+/// „45 min“.
+String formatSleepDuration(int minutes) =>
+    formatGermanSpan(Duration(minutes: minutes));
 
-/// Uhrzeit „06:45“ aus Minuten seit Mitternacht.
+/// Uhrzeit „06:45“ aus Minuten seit Mitternacht, nach [formatGermanTime].
 String formatMinuteOfDay(int minuteOfDay) =>
-    '${(minuteOfDay ~/ 60).toString().padLeft(2, '0')}:${(minuteOfDay % 60).toString().padLeft(2, '0')}';
+    formatGermanTime(DateTime(2000, 1, 1, minuteOfDay ~/ 60, minuteOfDay % 60));
 
 /// Ganzzahl mit deutschem Tausenderpunkt: 8432 → „8.432“.
 String formatStepCount(int steps) {

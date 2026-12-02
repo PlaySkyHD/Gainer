@@ -473,6 +473,218 @@ void main() {
     });
   }
 
+  group('recent foods with usual amount and previous meals', () {
+    NutritionEntry food(
+      String name, {
+      required NutritionMeal meal,
+      int position = 0,
+      double grams = 100,
+      double? pieces,
+      double? pieceGrams,
+      NutritionSource? source = const NutritionSource(basisGrams: 100),
+    }) => NutritionEntry(
+      entryId: testId(nextId++),
+      meal: meal,
+      position: position,
+      productName: name,
+      brand: null,
+      amountGrams: grams,
+      per100Grams: const NutritionTotals(kilocalories: 63, proteinGrams: 11),
+      source: source,
+      pieceGrams: pieceGrams,
+      pieceCount: pieces,
+    );
+
+    test('include manual foods, keep the last amount per meal and order by '
+        'the day of the entry', () async {
+      await repository.saveEntry(
+        '2026-10-11',
+        food('Skyr natur', meal: NutritionMeal.snacks, grams: 250),
+      );
+      await repository.saveEntry(
+        '2026-10-11',
+        food(
+          'Haferflocken mit Joghurt',
+          meal: NutritionMeal.breakfast,
+          source: null,
+          grams: 300,
+        ),
+      );
+      await repository.saveEntry(
+        '2026-10-10',
+        food('Skyr natur', meal: NutritionMeal.breakfast, grams: 150),
+      );
+      await repository.saveEntry(
+        '2026-10-10',
+        food(
+          'Hühnerei',
+          meal: NutritionMeal.breakfast,
+          grams: 120,
+          pieces: 2,
+          pieceGrams: 60,
+        ),
+      );
+      // Ein später bearbeiteter alter Tag rückt nicht nach vorn.
+      await repository.saveEntry(
+        '2026-08-01',
+        food('Alter Apfel', meal: NutritionMeal.snacks, grams: 150),
+      );
+
+      final foods = await repository.recentFoodUses();
+      expect(foods.map((f) => f.name), [
+        'Skyr natur',
+        'Haferflocken mit Joghurt',
+        'Hühnerei',
+        'Alter Apfel',
+      ]);
+      final skyr = foods.first;
+      expect(skyr.portionFor(NutritionMeal.snacks).grams, 250);
+      expect(skyr.portionFor(NutritionMeal.breakfast).grams, 150);
+      // Ohne Eintrag in der Mahlzeit gilt die jüngste Menge.
+      expect(skyr.portionFor(NutritionMeal.dinner).grams, 250);
+      final oats = foods[1];
+      expect(oats.source, isNull);
+      expect(oats.last.grams, 300);
+      final egg = foods[2];
+      expect(egg.last.pieces, 2);
+      expect(egg.pieceGrams, 60);
+      // Älter als 30 Tage bleibt in der Liste.
+      expect(foods.last.name, 'Alter Apfel');
+
+      final snapshot = await repository.read('2026-10-12');
+      expect(
+        snapshot.recentFoods.map((f) => f.name),
+        contains('Haferflocken mit Joghurt'),
+      );
+    });
+
+    test('previous meals cover only today and the six days before', () async {
+      await repository.saveEntry(
+        '2026-10-11',
+        food('Skyr natur', meal: NutritionMeal.snacks),
+      );
+      await repository.saveEntry(
+        '2026-10-09',
+        food('Hafer', meal: NutritionMeal.breakfast, source: null),
+      );
+      await repository.saveEntry(
+        '2026-10-09',
+        food('Banane', meal: NutritionMeal.breakfast, position: 1),
+      );
+      await repository.saveEntry(
+        '2026-10-05',
+        food('Lachs', meal: NutritionMeal.dinner),
+      );
+
+      final today = await repository.read('2026-10-12');
+      final breakfast = today.previousMeals[NutritionMeal.breakfast]!;
+      expect(breakfast.localDate, '2026-10-09');
+      expect(breakfast.entries.map((e) => e.productName), ['Hafer', 'Banane']);
+      expect(
+        today.previousMeals[NutritionMeal.snacks]!.localDate,
+        '2026-10-11',
+      );
+      // Sieben Tage zurück zählt nicht mehr.
+      expect(today.previousMeals.containsKey(NutritionMeal.dinner), isFalse);
+
+      final yesterday = await repository.read('2026-10-11');
+      expect(yesterday.previousMeals, isEmpty);
+    });
+
+    test('copying a meal keeps amounts, pieces and source with new ids and '
+        'appends after existing entries', () async {
+      final manual = food(
+        'Haferflocken mit Joghurt',
+        meal: NutritionMeal.breakfast,
+        source: null,
+        grams: 300,
+      );
+      final egg = food(
+        'Hühnerei',
+        meal: NutritionMeal.breakfast,
+        position: 1,
+        grams: 120,
+        pieces: 2,
+        pieceGrams: 60,
+      );
+      await repository.saveEntry('2026-10-11', manual);
+      await repository.saveEntry('2026-10-11', egg);
+      await repository.saveEntry(
+        '2026-10-11',
+        food('Lachs', meal: NutritionMeal.dinner),
+      );
+      await repository.saveEntry(
+        '2026-10-12',
+        food('Kaffee', meal: NutritionMeal.breakfast, position: 4),
+      );
+
+      final copied = await repository.copyMealFromDay(
+        fromDate: '2026-10-11',
+        toDate: '2026-10-12',
+        meal: NutritionMeal.breakfast,
+      );
+
+      expect(copied, 2);
+      final entries =
+          (await repository.read('2026-10-12')).day.entries
+              .where((e) => e.meal == NutritionMeal.breakfast)
+              .toList()
+            ..sort((a, b) => a.position.compareTo(b.position));
+      expect(entries.map((e) => e.productName), [
+        'Kaffee',
+        'Haferflocken mit Joghurt',
+        'Hühnerei',
+      ]);
+      expect(
+        entries.map((e) => e.position).toList(),
+        orderedEquals([
+          entries[0].position,
+          entries[0].position + 1,
+          entries[0].position + 2,
+        ]),
+      );
+      final oats = entries[1];
+      expect(oats.source, isNull);
+      expect(oats.amountGrams, 300);
+      expect(oats.entryId, isNot(manual.entryId));
+      final copiedEgg = entries[2];
+      expect(copiedEgg.pieceCount, 2);
+      expect(copiedEgg.pieceGrams, 60);
+      expect(copiedEgg.source?.basisGrams, 100);
+      expect(copiedEgg.entryId, isNot(egg.entryId));
+      // Die Quelle bleibt unverändert.
+      expect((await repository.read('2026-10-11')).day.entries, hasLength(3));
+    });
+
+    test('copying a meal respects the 200-entry limit', () async {
+      final entries = [
+        for (var i = 0; i < 199; i++)
+          food('Wasser $i', meal: NutritionMeal.snacks, position: i),
+      ];
+      await repository.saveEntry(
+        '2026-10-11',
+        food('Hafer', meal: NutritionMeal.breakfast),
+      );
+      await repository.saveEntry(
+        '2026-10-11',
+        food('Banane', meal: NutritionMeal.breakfast, position: 1),
+      );
+      for (final entry in entries) {
+        await repository.saveEntry('2026-10-12', entry);
+      }
+
+      await expectLater(
+        repository.copyMealFromDay(
+          fromDate: '2026-10-11',
+          toDate: '2026-10-12',
+          meal: NutritionMeal.breakfast,
+        ),
+        throwsA(isA<NutritionValidationException>()),
+      );
+      expect((await repository.read('2026-10-12')).day.entries, hasLength(199));
+    });
+  });
+
   group('label scan confirmation', () {
     NutritionLabelFieldDraft field(double? per100) => NutritionLabelFieldDraft(
       originalValue: per100,

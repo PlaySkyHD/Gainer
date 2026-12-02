@@ -9,6 +9,7 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/passkeys_screen.dart';
 
@@ -35,7 +36,12 @@ void main() {
 
     await _pumpScreen(tester, controller);
     expect(find.text('iPad'), findsOneWidget);
-    expect(find.text('Erstellt am 01.10.2026'), findsOneWidget);
+    expect(
+      find.text(
+        'Erstellt am ${formatGermanDate(DateTime.utc(2026, 10, 1, 12))}',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.bySemanticsLabel('Passkey hinzufügen'));
     await tester.pumpAndSettle();

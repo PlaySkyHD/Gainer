@@ -134,7 +134,9 @@ void main() {
     expect(find.byType(ExerciseStatisticsScreen), findsOneWidget);
   });
 
-  testWidgets('Rekord-Icon in der Fußzeile öffnet die Rekorde', (tester) async {
+  testWidgets('Persönliche Rekorde im Übungsmenü öffnen die Rekorde', (
+    tester,
+  ) async {
     final id = await startActiveWorkout(
       tester,
       harness,
@@ -143,7 +145,8 @@ void main() {
     );
     await pumpWorkoutFromHost(tester, harness, active, id);
 
-    await tester.tap(labelled('Rekorde'));
+    await openBlockMenu(tester, 'Bankdrücken');
+    await tester.tap(find.text('Persönliche Rekorde'));
     await settle(tester);
 
     final screen = tester.widget<ExerciseStatisticsScreen>(
@@ -201,11 +204,13 @@ void main() {
       ],
     );
     await pumpWorkoutFromHost(tester, harness, active, id);
+    // Erledigt und zugeklappt: Das Übungsmenü steht auf der offenen Karte.
+    await expandCompletedBlocks(tester);
 
     await openBlockMenu(tester, 'Langhantel-Bankdrücken');
     await tester.tap(find.text('Ersetzen'));
     await settle(tester);
-    expect(find.text('Übung ersetzen'), findsOneWidget);
+    expect(find.text('Langhantel-Bankdrücken ersetzen'), findsOneWidget);
     await searchPicker(tester, 'Kurzhantel');
     await tester.tap(pickerRow('Kurzhantel-Bankdrücken'));
     await settle(tester);

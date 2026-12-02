@@ -3,27 +3,33 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
 import 'active_workout_controller.dart';
+import 'completed_block_card.dart';
 import 'exercise_picker_sheet.dart';
 import 'mobility_block_card.dart';
 import 'reorder_blocks_sheet.dart';
 import 'repeat_workout_sheet.dart';
 import 'rest_timer_bar.dart';
 import 'rest_timer_controller.dart';
+import 'rest_timer_format.dart';
 import 'rest_timer_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'set_row.dart';
-import 'training_format.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
+import 'workout_elapsed_text.dart';
+import 'workout_menu_sheet.dart';
 import 'workout_metadata_card.dart';
 import 'workout_summary_screen.dart';
+import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
 /// Öffnet ein Training als Vollbild-Modal über der Shell.
@@ -63,17 +69,6 @@ class WorkoutScreen extends StatefulWidget {
   State<WorkoutScreen> createState() => _WorkoutScreenState();
 }
 
-enum _WorkoutMenuAction {
-  repeat,
-  savePlan,
-  reorder,
-  weightUnit,
-  toggleRir,
-  toggleLiveActivityDetails,
-  warmupHint,
-  delete,
-}
-
 /// Antwort im Fehlwerte-Dialog beim Beenden.
 enum _FinishChoice { previousValues, anyway, continueTraining }
 
@@ -86,6 +81,36 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   final ValueNotifier<bool> _editingNumber = ValueNotifier(false);
   final SetFieldFocus _fieldFocus = SetFieldFocus();
 
+  /// Liste des Trainings. Ihre Position merkt sich [ActiveWorkoutController],
+  /// denn Minimieren verwirft diesen Screen.
+  final ScrollController _scroll = ScrollController();
+
+  /// Je Übungsgruppe (Einzelübung oder Superset) ein Schlüssel, um beim
+  /// Öffnen zur ersten unvollständigen Übung zu springen.
+  final Map<int, GlobalKey> _groupKeys = {};
+
+  /// Hat der Nutzer selbst gescrollt, rührt das Öffnen die Position nicht an.
+  bool _userScrolled = false;
+
+  /// Je Übung ein Schlüssel, um sie beim Zuklappen darüber an ihrer Stelle
+  /// zu halten.
+  final Map<String, GlobalKey> _blockKeys = {};
+
+  /// Erledigte Übungen, die trotzdem offen stehen: die, in der zuletzt
+  /// gearbeitet wurde, und aufgetippte. Alle anderen erledigten Übungen eines
+  /// laufenden Trainings sind zu einer Zeile zusammengeklappt. Eine Übung
+  /// klappt so nie im Moment ihres letzten Hakens zu, sondern erst, wenn in
+  /// einer anderen gearbeitet wird oder das Training wieder geöffnet wird.
+  final Set<String> _keptOpen = {};
+
+  /// Seit der letzten Pause ist ein Satz erfasst: „Pause starten“ ist dann
+  /// die Aktion des Moments, gefüllt und auch über der Zahlenleiste.
+  final ValueNotifier<bool> _restSuggested = ValueNotifier(false);
+
+  /// Pausentimer, auf dessen Phasenwechsel der Screen hört.
+  RestTimerController? _observedTimer;
+  RestTimerPhase? _observedPhase;
+
   @override
   void initState() {
     super.initState();
@@ -95,14 +120,125 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       workoutId: widget.workoutId,
     );
     _viewModel.onSetRecorded = _onSetRecorded;
+    _viewModel.onBlockEdited = _onBlockEdited;
+    // Minimieren verwirft den Screen; der Vorschlag gilt danach weiter.
+    _restSuggested.value = widget.activeWorkout.restSuggestedFor(
+      widget.workoutId,
+    );
+    _restSuggested.addListener(
+      () => widget.activeWorkout.rememberRestSuggested(
+        widget.workoutId,
+        _restSuggested.value,
+      ),
+    );
     WidgetsBinding.instance.addObserver(this);
-    _viewModel.load();
+    _scroll.addListener(_rememberOffset);
+    _viewModel.load().then((_) => _restorePosition());
+  }
+
+  /// Merkt die Position laufend: Beim Verwerfen des Screens hängt die Liste
+  /// schon nicht mehr am Controller.
+  void _rememberOffset() {
+    if (!_hasSingleList || !(_viewModel.workout?.isActive ?? false)) return;
+    widget.activeWorkout.rememberScrollOffset(widget.workoutId, _scroll.offset);
+  }
+
+  /// Nur die Liste hängt am Controller. Ein offenes Satzmenü scrollt über
+  /// denselben primären Controller; dann bliebe offen, welche Position gilt.
+  bool get _hasSingleList => _scroll.positions.length == 1;
+
+  bool _restoreCancelled() =>
+      !mounted || _userScrolled || _numericFocusCount > 0 || !_hasSingleList;
+
+  /// Beim Öffnen eines laufenden Trainings steht die Liste wieder dort, wo
+  /// sie beim Minimieren war. Ohne gemerkte Position (Kaltstart, Öffnen über
+  /// die Live Activity) springt sie zur ersten unvollständigen Übung, sofern
+  /// schon ein Satz erfasst ist. Ebenso, wenn beim Öffnen eine erledigte
+  /// Übung zuklappt, die beim Verlassen noch offen stand: Die gemerkte
+  /// Position gehört dann zu einer anderen Anordnung. Ein frischer Start, ein
+  /// beendetes Training und jede eigene Bewegung oder Eingabe bleiben
+  /// unberührt.
+  Future<void> _restorePosition() async {
+    final workout = _viewModel.workout;
+    if (!mounted || workout == null || !workout.isActive) return;
+    // Erst nach dem Frame mit allen Zusatzdaten (Vorwerte, Hinweise) messen.
+    await WidgetsBinding.instance.endOfFrame;
+    final saved = widget.activeWorkout.scrollOffsetFor(workout.workoutId);
+    final openAtLeave = widget.activeWorkout.openCompleteBlocksFor(
+      workout.workoutId,
+    );
+    final layoutChanged = workout.exercises.any(
+      (block) =>
+          openAtLeave.contains(block.workoutExerciseId) &&
+          isBlockComplete(block),
+    );
+    if (saved != null && !layoutChanged) {
+      await _jumpTo(saved);
+    } else {
+      await _revealFirstOpenGroup(workout);
+    }
+  }
+
+  /// Die Liste baut Kinder erst nahe dem Bild; ihre Länge wächst daher beim
+  /// Springen. Gesprungen wird, bis die Position erreicht ist oder die Liste
+  /// nicht länger wird.
+  Future<void> _jumpTo(double offset) async {
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (_restoreCancelled()) return;
+      final position = _scroll.position;
+      final target = offset.clamp(0.0, position.maxScrollExtent);
+      _scroll.jumpTo(target);
+      if (target >= offset) return;
+      final extent = position.maxScrollExtent;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_hasSingleList || _scroll.position.maxScrollExtent <= extent) {
+        return;
+      }
+    }
+  }
+
+  /// Springt zur Gruppe der ersten unvollständigen Übung, wie die Live
+  /// Activity sie nennt. Liegt sie außerhalb des Bildes, ist sie noch nicht
+  /// gebaut: Erst seitenweise vorspringen, bis sie existiert, dann sie mit
+  /// etwas Abstand oben ins Bild holen.
+  Future<void> _revealFirstOpenGroup(Workout workout) async {
+    final blocks = workout.exercises;
+    final anyRecorded = blocks.any(
+      (block) => block.sets.any(
+        (set) => isSetRecorded(set, block.exerciseTypeSnapshot),
+      ),
+    );
+    final open = blocks.indexWhere((block) => !isBlockComplete(block));
+    if (!anyRecorded || open < 0) return;
+    final groups = supersetGroups(blocks);
+    final group = groups.indexWhere(
+      (group) => group.blockIndexes.contains(open),
+    );
+    if (group < 0) return;
+    for (var attempt = 0; attempt < 30; attempt++) {
+      if (_restoreCancelled()) return;
+      final target = _groupKeys[group]?.currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(target, alignment: 0.1);
+        return;
+      }
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(
+        (position.pixels + position.viewportDimension).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   /// Ein Satz ist vollständig: spürbar und für VoiceOver angesagt. Sichtbar
   /// wird er über den gefüllten Satzkreis.
   void _onSetRecorded(String blockId, String setId) {
     if (!mounted) return;
+    _restSuggested.value = true;
     final blocks = _viewModel.workout?.exercises ?? const <WorkoutBlock>[];
     for (final block in blocks) {
       if (block.workoutExerciseId != blockId) continue;
@@ -149,16 +285,114 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
   }
 
+  /// Hört auf den Pausentimer des Trainings; er entsteht erst nach dem
+  /// Laden und kann wechseln.
+  void _observeTimer(RestTimerController? timer) {
+    if (identical(timer, _observedTimer)) return;
+    _observedTimer?.removeListener(_onTimerChanged);
+    _observedTimer = timer;
+    _observedPhase = timer?.phase;
+    timer?.addListener(_onTimerChanged);
+  }
+
+  /// Beginnt eine neue Pause, ist der Vorschlag eingelöst. Fortsetzen nach
+  /// dem Anhalten und das Ticken zählen nicht.
+  void _onTimerChanged() {
+    final phase = _observedTimer?.phase;
+    final previous = _observedPhase;
+    _observedPhase = phase;
+    if (phase == RestTimerPhase.running &&
+        previous != RestTimerPhase.running &&
+        previous != RestTimerPhase.paused) {
+      _restSuggested.value = false;
+    }
+  }
+
+  /// Eine Änderung in einer Übung: Erledigte Übungen, die noch offen
+  /// standen, klappen zu. Die bearbeitete Übung bleibt dabei an ihrer Stelle
+  /// im Bild, auch wenn darüber etwas kürzer wird.
+  void _onBlockEdited(String blockId) {
+    final workout = _viewModel.workout;
+    if (!mounted || workout == null || !workout.isActive) return;
+    final collapsing = workout.exercises.any(
+      (block) =>
+          block.workoutExerciseId != blockId &&
+          _keptOpen.contains(block.workoutExerciseId) &&
+          isBlockComplete(block),
+    );
+    if (!collapsing) {
+      _keptOpen
+        ..clear()
+        ..add(blockId);
+      return;
+    }
+    final before = _topOfBlock(blockId);
+    setState(() {
+      _keptOpen
+        ..clear()
+        ..add(blockId);
+    });
+    if (before == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final after = _topOfBlock(blockId);
+      if (!mounted || after == null || !_hasSingleList) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        (position.pixels + after - before).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  /// Oberkante der Übung auf dem Bildschirm; null, solange sie nicht gebaut ist.
+  double? _topOfBlock(String blockId) {
+    final box = _blockKeys[blockId]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return null;
+    return box.localToGlobal(Offset.zero).dy;
+  }
+
+  /// Zugeklappt sind erledigte Übungen eines laufenden Trainings, außer der
+  /// zuletzt bearbeiteten und aufgetippten. Beendete Trainings zeigen alles.
+  bool _isCollapsed(Workout workout, WorkoutBlock block) =>
+      workout.isActive &&
+      isBlockComplete(block) &&
+      !_keptOpen.contains(block.workoutExerciseId);
+
   @override
   void dispose() {
+    // Beim Wiederöffnen klappen diese Übungen zu; die gemerkte Position gilt
+    // dann nicht mehr.
+    final workout = _viewModel.workout;
+    if (workout != null && workout.isActive) {
+      widget.activeWorkout.rememberOpenCompleteBlocks(widget.workoutId, {
+        for (final block in workout.exercises)
+          if (isBlockComplete(block) &&
+              _keptOpen.contains(block.workoutExerciseId))
+            block.workoutExerciseId,
+      });
+    }
     WidgetsBinding.instance.removeObserver(this);
+    _observedTimer?.removeListener(_onTimerChanged);
+    _scroll.dispose();
     _viewModel.dispose();
+    _restSuggested.dispose();
     _editingNumber.dispose();
     _fieldFocus.dispose();
     super.dispose();
   }
 
   void _close() => Navigator.of(context).pop();
+
+  /// Ab dieser Schriftgröße zieht der Titel aus dem Kopf in den Inhalt.
+  bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
+  /// Der Titel steht über dem Inhalt statt im Kopf: im laufenden Training,
+  /// weil der Kopf dort Timer, Menü und „Beenden“ trägt, und bei großer
+  /// Schrift.
+  bool _titleInContent(Workout? workout) =>
+      _largeText || (workout?.isActive ?? false);
 
   /// Fragt bei fehlenden Pflichtwerten nach, beendet dann und zeigt die
   /// Zusammenfassung. „Training fortsetzen“ öffnet das Training wieder.
@@ -178,27 +412,32 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Future<void> _finishOnce() async {
     var applyPreviousValues = false;
-    final missing = _viewModel.missingValueCount;
-    if (missing > 0) {
+    final missing = _viewModel.missingValues;
+    if (missing.count > 0) {
+      // Wie ein iOS-Alert: Vorwerte übernehmen ist der Standard, ohne Werte
+      // zu beenden verwirft Eingaben und ist destruktiv, Weitertrainieren
+      // bricht ab.
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
-        title: 'Gewicht oder Wiederholungen fehlen',
-        message:
-            '$missing ${missing == 1 ? 'Satz hat' : 'Sätze haben'} noch keine vollständigen Werte. '
-            'Vorwerte aus einem früheren Training füllen nur leere Felder; eigene Werte bleiben. '
-            'Ohne Vorwert bleibt ein Feld leer.',
+        title: missing.count == 1
+            ? '1 Satz ohne Werte'
+            : '${missing.count} Sätze ohne Werte',
+        message: _missingValuesMessage(missing),
         actions: const [
           GainerDialogAction(
-            label: 'Ja, Vorwerte verwenden',
+            label: 'Vorwerte übernehmen',
             value: _FinishChoice.previousValues,
+            isDefault: true,
           ),
           GainerDialogAction(
-            label: 'Trotzdem beenden',
+            label: 'Ohne Werte beenden',
             value: _FinishChoice.anyway,
+            destructive: true,
           ),
           GainerDialogAction(
             label: 'Weitertrainieren',
             value: _FinishChoice.continueTraining,
+            isCancel: true,
           ),
         ],
       );
@@ -280,8 +519,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     });
   }
 
+  /// Zugeklappte Übungen haben keine Felder; „Weiter“ springt über sie.
   Iterable<(String, SetField)> _fieldOrder(Workout workout) sync* {
     for (final block in workout.exercises) {
+      if (_isCollapsed(workout, block)) continue;
       for (final set in block.sets) {
         if (block.exerciseTypeSnapshot != ExerciseKind.bodyweightOnly) {
           yield (set.setId, SetField.weight);
@@ -302,99 +543,51 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   Future<void> _showMenu(Workout workout) async {
-    final choice = await showGainerActionSheet<_WorkoutMenuAction>(
-      context: context,
-      title: workout.title,
-      quickActions: const [
-        GainerSheetAction(
-          label: 'Löschen',
-          icon: CupertinoIcons.trash,
-          value: _WorkoutMenuAction.delete,
-          destructive: true,
-        ),
-      ],
-      groups: [
-        [
-          if (!workout.isActive)
-            const GainerSheetAction(
-              label: 'Training wiederholen',
-              icon: CupertinoIcons.arrow_2_circlepath,
-              value: _WorkoutMenuAction.repeat,
-            ),
-          const GainerSheetAction(
-            label: 'Als Trainingsplan speichern',
-            icon: CupertinoIcons.square_list,
-            value: _WorkoutMenuAction.savePlan,
-          ),
-        ],
-        [
-          if (workout.exercises.length > 1)
-            const GainerSheetAction(
-              label: 'Übungen neu anordnen',
-              icon: CupertinoIcons.arrow_up_arrow_down,
-              value: _WorkoutMenuAction.reorder,
-            ),
-          if (_viewModel.personalData != null)
-            GainerSheetAction(
-              label: 'Gewichtseinheit: ${_viewModel.weightUnit.label}',
-              icon: CupertinoIcons.person_crop_circle,
-              value: _WorkoutMenuAction.weightUnit,
-              hint: 'Unter „Persönliche Daten“ ändern',
-            ),
-          GainerSheetAction(
-            label: _viewModel.showRir ? 'RIR ausblenden' : 'RIR anzeigen',
-            icon: CupertinoIcons.gauge,
-            value: _WorkoutMenuAction.toggleRir,
-          ),
-          const GainerSheetAction(
-            label: 'Aufwärmhinweis',
-            icon: CupertinoIcons.flame,
-            value: _WorkoutMenuAction.warmupHint,
-          ),
-          GainerSheetAction(
-            label: _viewModel.liveActivityDetails
-                ? 'Details auf Sperrbildschirm aus'
-                : 'Details auf Sperrbildschirm an',
-            icon: CupertinoIcons.lock,
-            value: _WorkoutMenuAction.toggleLiveActivityDetails,
-            hint: 'Zeigt Training, Übung und Satzposition, nie Gewichte.',
-          ),
-        ],
-      ],
+    final choice = await showWorkoutMenuSheet(
+      context,
+      viewModel: _viewModel,
+      workout: workout,
     );
     if (!mounted) return;
     switch (choice) {
-      case _WorkoutMenuAction.repeat:
+      case WorkoutMenuAction.repeat:
         await showRepeatWorkoutSheet(
           context,
           repository: widget.repository,
           activeWorkout: widget.activeWorkout,
           source: workout,
         );
-      case _WorkoutMenuAction.savePlan:
+      case WorkoutMenuAction.savePlan:
         await saveWorkoutAsPlanFlow(
           context,
           repository: widget.repository,
           workout: workout,
         );
-      case _WorkoutMenuAction.reorder:
+      case WorkoutMenuAction.reorder:
         await _reorderBlocks(workout);
-      case _WorkoutMenuAction.weightUnit:
+      case WorkoutMenuAction.rename:
+        await _editTitle(workout);
+      case WorkoutMenuAction.weightUnit:
         if (_viewModel.personalData case final personalData?) {
           await openPersonalData(context, personalData, rootNavigator: true);
         }
-      case _WorkoutMenuAction.toggleRir:
-        await _viewModel.setShowRir(!_viewModel.showRir);
-      case _WorkoutMenuAction.toggleLiveActivityDetails:
-        await _viewModel.setLiveActivityDetails(
-          !_viewModel.liveActivityDetails,
-        );
-      case _WorkoutMenuAction.warmupHint:
+      case WorkoutMenuAction.warmupHint:
         await showWarmupSettingsSheet(context, _viewModel);
-      case _WorkoutMenuAction.delete:
+      case WorkoutMenuAction.delete:
         await _confirmDelete();
       case null:
     }
+  }
+
+  Future<void> _editTitle(Workout workout) async {
+    final text = await showWorkoutTextSheet(
+      context: context,
+      title: 'Titel',
+      initialText: workout.title,
+      placeholder: 'Trainingstitel',
+      validate: _viewModel.validateTitle,
+    );
+    if (text != null) await _viewModel.setTitle(text);
   }
 
   Future<void> _confirmDelete() async {
@@ -418,21 +611,26 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       listenable: _viewModel,
       builder: (context, _) {
         final workout = _viewModel.workout;
-        return CupertinoPageScaffold(
-          backgroundColor: colors.background,
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                _header(workout),
-                Expanded(child: _contentList(workout)),
-                if (_viewModel.errorMessage case final message?)
-                  _notice(message, workout),
-                ListenableBuilder(
-                  listenable: widget.activeWorkout,
-                  builder: (context, _) => _bottomBar(_viewModel.workout),
-                ),
-              ],
+        // Die eigene Liste bleibt die primäre: Ein Tipp auf die Statusleiste
+        // scrollt sie nach oben.
+        return PrimaryScrollController(
+          controller: _scroll,
+          child: CupertinoPageScaffold(
+            backgroundColor: colors.background,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _header(workout),
+                  Expanded(child: _contentList(workout)),
+                  if (_viewModel.errorMessage case final message?)
+                    _notice(message, workout),
+                  ListenableBuilder(
+                    listenable: widget.activeWorkout,
+                    builder: (context, _) => _bottomBar(_viewModel.workout),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -460,65 +658,160 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return null;
   }
 
+  /// Kopf wie eine Navigationsleiste: links Minimieren (aktiv) bzw. Fertig
+  /// (beendet), mittig Titel mit Laufzeit bzw. Datum, rechts Timer und Menü
+  /// sowie „Beenden“ als kompakte Abschlusspille.
   Widget _header(Workout? workout) {
+    final active = workout?.isActive ?? false;
+    final timer = workout == null ? null : _restTimerFor(workout);
     return _Header(
-      leading: _leading(workout),
-      title: workout == null
-          ? ''
-          : formatShortDate(workout.startedAtUtc.toLocal()),
-      trailing: GainerToolbarGroup(
-        actions: [
-          GainerToolbarAction(
-            icon: CupertinoIcons.timer,
-            semanticLabel: 'Timer',
-            onPressed: workout == null || !workout.isActive
-                ? null
-                : () => _openTimer(workout),
+      leading: active
+          ? GainerToolbarButton(
+              icon: CupertinoIcons.chevron_down,
+              semanticLabel: 'Minimieren',
+              onPressed: _close,
+            )
+          // Ein beendetes Training schließt wie jedes Sheet über das runde X;
+          // ein gefüllter Haken läse sich wie eine Bestätigung.
+          : GainerToolbarButton(
+              icon: CupertinoIcons.xmark,
+              semanticLabel: 'Schließen',
+              onPressed: _close,
+            ),
+      // Im laufenden Training und bei großer Schrift steht der Titel über dem
+      // Inhalt; im Kopf bliebe neben Timer, Menü und „Beenden“ nur ein
+      // gekürzter Rest. Der Kopf zeigt dann die Laufzeit.
+      title: _titleInContent(workout) ? null : workout?.title ?? '',
+      subtitle: switch (workout) {
+        null => null,
+        final workout when workout.isActive => WorkoutElapsedText(
+          startedAtUtc: workout.startedAtUtc,
+          now: widget.repository.nowUtc,
+        ),
+        // Datumsregel: mit Wochentag („Do., 15. Okt.“).
+        final workout => Text(
+          formatGermanWeekdayDate(
+            workout.startedAtUtc,
+            today: widget.repository.nowUtc(),
           ),
-          GainerToolbarAction(
-            icon: CupertinoIcons.ellipsis,
-            semanticLabel: 'Weitere Aktionen',
-            onPressed: workout == null ? null : () => _showMenu(workout),
+        ),
+      },
+      onTitleTap: workout == null ? null : () => _editTitle(workout),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GainerToolbarGroup(
+            actions: [
+              if (active)
+                GainerToolbarAction(
+                  icon: CupertinoIcons.timer,
+                  semanticLabel: 'Timer',
+                  onPressed: timer == null ? null : () => _openTimer(workout!),
+                ),
+              GainerToolbarAction(
+                icon: CupertinoIcons.ellipsis,
+                semanticLabel: 'Weitere Aktionen',
+                onPressed: workout == null ? null : () => _showMenu(workout),
+              ),
+            ],
           ),
+          if (active) ...[
+            const SizedBox(width: GainerSpacing.xs),
+            // Ruhige Kapsel: Der Ausgang ist nicht die Aktion des Moments.
+            // Die gefüllte Akzentfläche gehört „Pause starten“.
+            GainerPillButton(
+              label: 'Beenden',
+              compact: true,
+              variant: GainerPillVariant.tonal,
+              onPressed: _finish,
+            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _contentList(Workout? workout) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        GainerSpacing.xs,
-        GainerSpacing.m,
-        GainerSpacing.l,
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (notification) {
+        // Nur ein Ziehen mit dem Finger zählt; eigene Sprünge haben keins.
+        if (notification.dragDetails != null) _userScrolled = true;
+        return false;
+      },
+      child: ListView(
+        controller: _scroll,
+        // Ohne Pausenleiste endet die Liste über dem Home-Indikator.
+        padding: EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          GainerSpacing.xs,
+          GainerSpacing.m,
+          GainerSpacing.l + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          if (workout == null && _viewModel.isLoading)
+            const Center(child: CupertinoActivityIndicator()),
+          if (workout != null) ..._content(workout),
+        ],
       ),
-      children: [
-        if (workout == null && _viewModel.isLoading)
-          const Center(child: CupertinoActivityIndicator()),
-        if (workout != null) ..._content(workout),
-      ],
     );
   }
 
   /// Timer-Leiste und Zahlenleiste liegen in derselben Tap-Region wie die
   /// Felder: Ein Tipp auf die Leiste nimmt dem Feld den Fokus nicht.
+  ///
+  /// Die Pausenleiste erscheint nur, solange eine Pause läuft, angehalten oder
+  /// abgelaufen ist. Ohne Pause steht unten „Pause starten“: ruhig, bis ein
+  /// Satz erfasst ist, danach gefüllt als Hauptaktion des Screens und auch
+  /// über der Zahlenleiste, damit die Pause nach dem Satz mit einem Tipp
+  /// beginnt.
   Widget _bottomBar(Workout? workout) {
     final timer = workout == null ? null : _restTimerFor(workout);
-    return ValueListenableBuilder<bool>(
-      valueListenable: _editingNumber,
-      builder: (context, editing, _) {
-        if (timer == null && !editing) return const SizedBox.shrink();
+    _observeTimer(timer);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_editingNumber, _restSuggested, ?timer]),
+      builder: (context, _) {
+        final editing = _editingNumber.value;
+        final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
+        final suggested = _restSuggested.value;
+        // Startet die Pause nicht von selbst, startet sie mit einem Tipp.
+        final quickStart =
+            timer != null &&
+            !showTimer &&
+            !timer.autoStartEnabled &&
+            (!editing || suggested);
+        if (!showTimer && !editing && !quickStart) {
+          return const SizedBox.shrink();
+        }
         return SafeArea(
           top: false,
           child: TextFieldTapRegion(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (timer != null)
-                  RestTimerBar(
-                    controller: timer,
-                    trainingStartedAtUtc: workout?.startedAtUtc,
+                if (showTimer)
+                  // Die Trainingszeit steht schon im Kopf; die Leiste zeigt
+                  // nur die Pause.
+                  RestTimerBar(controller: timer),
+                if (quickStart)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      GainerSpacing.m,
+                      GainerSpacing.xs,
+                      GainerSpacing.m,
+                      GainerSpacing.xs,
+                    ),
+                    child: GainerPillButton(
+                      key: const ValueKey('rest-timer-quick-start'),
+                      icon: CupertinoIcons.timer,
+                      variant: suggested
+                          ? GainerPillVariant.filled
+                          : GainerPillVariant.tonal,
+                      expand: true,
+                      label:
+                          'Pause starten · '
+                          '${formatRestTimerCountdown(timer.remainingSeconds)}',
+                      onPressed: timer.start,
+                    ),
                   ),
                 if (editing)
                   GainerNumericAccessoryBar(
@@ -540,26 +833,6 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     if (timer != null) await showRestTimerSheet(context, timer);
   }
 
-  /// Minimieren und Beenden (aktiv) bzw. Schließen (historisch). Die Pille
-  /// wächst nur mit ihrem Inhalt.
-  Widget _leading(Workout? workout) {
-    if (workout != null && workout.isActive) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GainerToolbarButton(
-            icon: CupertinoIcons.chevron_down,
-            semanticLabel: 'Minimieren',
-            onPressed: _close,
-          ),
-          const SizedBox(width: GainerSpacing.xs),
-          GainerPillButton(label: 'Beenden', onPressed: _finish),
-        ],
-      );
-    }
-    return _AccentCloseButton(onPressed: _close);
-  }
-
   List<Widget> _content(Workout workout) {
     return [
       if (workout.isActive)
@@ -574,8 +847,33 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 )
               : const SizedBox.shrink(),
         ),
-      WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
-      const SizedBox(height: GainerSpacing.m),
+      if (_titleInContent(workout))
+        Padding(
+          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          child: GainerPressable(
+            onTap: () => _editTitle(workout),
+            semanticLabel: 'Titel bearbeiten: ${workout.title}',
+            effect: GainerPressEffect.dim,
+            // Wie ein großer Titel; bei großer Schrift begrenzt, damit die
+            // Sätze früh ins Bild kommen.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Text(
+                workout.title,
+                style: GainerTypography.largeTitle.copyWith(
+                  fontSize: 28,
+                  color: GainerDesign.colorsOf(context).primaryText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      // Bei großer Schrift haben die Sätze Vorrang: Startzeit und Notizen
+      // rücken ans Ende.
+      if (!_largeText) ...[
+        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
+        const SizedBox(height: GainerSpacing.m),
+      ],
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
@@ -621,6 +919,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         const SizedBox(height: GainerSpacing.m),
         MobilityBlockCard(viewModel: _viewModel, workout: workout),
       ],
+      if (_largeText) ...[
+        const SizedBox(height: GainerSpacing.m),
+        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
+      ],
     ];
   }
 
@@ -629,12 +931,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   List<Widget> _blocks(Workout workout) {
     final accent = GainerDesign.colorsOf(context).accent;
     return [
-      for (final group in supersetGroups(workout.exercises))
+      for (final (index, group) in supersetGroups(workout.exercises).indexed)
         Padding(
+          key: _groupKeys.putIfAbsent(index, GlobalKey.new),
           padding: const EdgeInsets.only(bottom: GainerSpacing.s),
           child: group.isSuperset
               ? _supersetBlock(workout, group, accent)
-              : _blockCard(workout.exercises[group.blockIndexes.single]),
+              : _blockCard(
+                  workout,
+                  workout.exercises[group.blockIndexes.single],
+                ),
         ),
     ];
   }
@@ -660,6 +966,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       : GainerSpacing.s,
                 ),
                 child: _blockCard(
+                  workout,
                   workout.exercises[group.blockIndexes[position]],
                   supersetLabel: group.labelAt(position),
                 ),
@@ -670,82 +977,138 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
   }
 
-  Widget _blockCard(WorkoutBlock block, {String? supersetLabel}) {
-    return WorkoutBlockCard(
-      viewModel: _viewModel,
-      block: block,
-      fieldFocus: _fieldFocus,
-      supersetLabel: supersetLabel,
-      onEditingChanged: _onEditingChanged,
+  Widget _blockCard(
+    Workout workout,
+    WorkoutBlock block, {
+    String? supersetLabel,
+  }) {
+    final id = block.workoutExerciseId;
+    return KeyedSubtree(
+      key: _blockKeys.putIfAbsent(id, GlobalKey.new),
+      child: _isCollapsed(workout, block)
+          ? CompletedBlockCard(
+              block: block,
+              unit: _viewModel.weightUnit,
+              supersetLabel: supersetLabel,
+              onExpand: () => setState(() => _keptOpen.add(id)),
+            )
+          : WorkoutBlockCard(
+              viewModel: _viewModel,
+              block: block,
+              fieldFocus: _fieldFocus,
+              supersetLabel: supersetLabel,
+              onEditingChanged: _onEditingChanged,
+            ),
     );
   }
 }
 
-/// Kopfzeile: Datum liegt zwischen den Seitenaktionen und wird bei Platzmangel gekürzt.
+/// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
+const _missingExerciseLines = 4;
+
+/// Nachricht des Fehlwerte-Dialogs: nur je Übung die offenen Sätze. Die Zahl
+/// steht im Titel. Wer eine ganze Übung übersprungen hat, sieht so, dass
+/// Vorwerte sie erfinden würden.
+String _missingValuesMessage(MissingValueSummary missing) {
+  final blocks = missing.blocks;
+  final shown = blocks.take(_missingExerciseLines);
+  final hidden = blocks.length - shown.length;
+  // Geschützte Leerzeichen halten „alle 3 Sätze“ und „Satz 2, 3“ zusammen:
+  // Bei großer Schrift bricht die Zeile nach dem Doppelpunkt um, nicht
+  // mitten in der Angabe.
+  const nbsp = '\u00A0';
+  return [
+    for (final block in shown)
+      if (block.allMissing && block.setCount >= 2)
+        '${block.exerciseName}: alle$nbsp${block.setCount}${nbsp}Sätze'
+      else
+        '${block.exerciseName}: '
+            'Satz$nbsp${block.setLabels.join(',$nbsp')}',
+    if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
+  ].join('\n');
+}
+
+/// Kopfzeile: Titel und Untertitel liegen zwischen den Seitenaktionen und
+/// werden bei Platzmangel gekürzt. Ein Tipp auf den Titel ändert ihn.
 class _Header extends StatelessWidget {
   const _Header({
     required this.leading,
     required this.title,
+    required this.subtitle,
+    required this.onTitleTap,
     required this.trailing,
   });
 
   final Widget leading;
-  final String title;
+
+  /// null: Der Kopf zeigt nur den Untertitel, in Titelgröße.
+  final String? title;
+  final Widget? subtitle;
+  final VoidCallback? onTitleTap;
   final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final sub = subtitle;
+    final text = title;
+    final titleBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (text != null)
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: GainerTypography.title.copyWith(color: colors.primaryText),
+          ),
+        if (sub != null)
+          DefaultTextStyle(
+            style:
+                (text == null ? GainerTypography.title : GainerTypography.label)
+                    .copyWith(
+                      color: text == null
+                          ? colors.primaryText
+                          : colors.secondaryText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            child: sub,
+          ),
+      ],
+    );
+    final tap = text == null ? null : onTitleTap;
     // Wie eine Navigationsleiste: Bei sehr großer Schrift passen „Beenden“
     // und die Werkzeuge sonst nicht mehr in eine Zeile.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: Padding(
+        // Knöpfe stehen auf demselben 16-pt-Rand wie die Karten darunter.
         padding: const EdgeInsets.symmetric(
-          horizontal: GainerSpacing.s,
+          horizontal: GainerSpacing.m,
           vertical: GainerSpacing.xs,
         ),
         child: Row(
           children: [
             leading,
+            const SizedBox(width: GainerSpacing.xs),
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: GainerTypography.title.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
+              child: tap == null
+                  ? titleBlock
+                  : GainerPressable(
+                      onTap: tap,
+                      semanticLabel: 'Titel bearbeiten: $title',
+                      effect: GainerPressEffect.dim,
+                      child: titleBlock,
+                    ),
             ),
+            const SizedBox(width: GainerSpacing.xs),
             trailing,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _AccentCloseButton extends StatelessWidget {
-  const _AccentCloseButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: 'Schließen',
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        color: colors.accent,
-        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
-        onPressed: onPressed,
-        child: Icon(CupertinoIcons.checkmark, size: 22, color: colors.onAccent),
       ),
     );
   }

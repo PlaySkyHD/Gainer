@@ -332,7 +332,7 @@ class _StepButton extends StatelessWidget {
       child: Icon(
         icon,
         size: 28,
-        color: onPressed == null ? colors.placeholderText : colors.accent,
+        color: onPressed == null ? colors.disabledText : colors.accent,
         semanticLabel: semanticLabel,
       ),
     );
