@@ -325,5 +325,8 @@ void main() {
     final unit = tester.getRect(find.text('kcal'));
     expect(unit.right, lessThanOrEqualTo(16 + 288));
     expect(number.left, greaterThanOrEqualTo(16));
+    // Passt ohne Verkleinern: gekappt auf 1,3, nicht vom FittedBox
+    // geschrumpft (Zeilenhöhe 1 × 44 pt × 1,3).
+    expect(number.height, moreOrLessEquals(44 * 1.3, epsilon: 0.5));
   });
 }

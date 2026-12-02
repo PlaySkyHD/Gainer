@@ -222,6 +222,13 @@ class _GainerPressableState extends State<GainerPressable>
       );
     }
     final effect = _effect;
+    // `scale` stand für Panels und Kacheln: Ohne eigene Rundung folgt die
+    // Hervorhebung dem Panel-Radius, sonst färbten sich die Ecken der Seite.
+    final highlightRadius =
+        widget.effect == GainerPressEffect.scale &&
+            widget.borderRadius == BorderRadius.zero
+        ? BorderRadius.circular(GainerRadii.panel)
+        : widget.borderRadius;
     final feedback = AnimatedBuilder(
       animation: _press,
       child: widget.child,
@@ -231,7 +238,7 @@ class _GainerPressableState extends State<GainerPressable>
           GainerPressEffect.highlight ||
           GainerPressEffect.scale => GainerHighlight(
             pressed: t,
-            borderRadius: widget.borderRadius,
+            borderRadius: highlightRadius,
             child: child!,
           ),
           GainerPressEffect.dim => Opacity(

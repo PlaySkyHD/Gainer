@@ -262,6 +262,41 @@ void main() {
       await pressTile(reduced: true);
     });
 
+    testWidgets('Panel mit `scale` ohne Rundung: Hervorhebung mit Radius 12', (
+      tester,
+    ) async {
+      // Wie die bisherigen Aufrufer: abgerundete Karte, kein borderRadius.
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPressable(
+              effect: GainerPressEffect.scale,
+              onTap: () {},
+              child: const GainerCard(child: Text('Panel')),
+            ),
+          ),
+        ),
+      );
+      expect(
+        _highlight(tester).borderRadius,
+        BorderRadius.circular(GainerRadii.panel),
+      );
+      // Eine eigene Rundung bleibt.
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPressable(
+              effect: GainerPressEffect.scale,
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {},
+              child: const Text('Chip'),
+            ),
+          ),
+        ),
+      );
+      expect(_highlight(tester).borderRadius, BorderRadius.circular(18));
+    });
+
     for (final reduced in [false, true]) {
       testWidgets('Pressable als Taste: Fläche 8 % dunkler'
           '${reduced ? ', ohne Versatz' : ' und 1 pt tiefer'}', (tester) async {

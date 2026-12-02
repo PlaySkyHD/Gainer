@@ -577,8 +577,6 @@ Finder _labelText() => find.descendant(
 );
 
 void main() {
-  _graphitKeys();
-
   testWidgets('einzeilig: Symbol im Text vor dem ersten Wort, mittig', (
     tester,
   ) async {
@@ -664,4 +662,8 @@ void main() {
     final button = tester.getRect(find.byType(GainerPillButton));
     expect(text.right, lessThanOrEqualTo(button.right));
   });
+
+  // Zuletzt: Die Überlaufgruppe lädt die echten Schriften, die danach für
+  // alle Tests dieser Datei gelten.
+  _graphitKeys();
 }
