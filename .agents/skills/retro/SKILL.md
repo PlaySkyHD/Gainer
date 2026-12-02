@@ -17,7 +17,7 @@ Read [the architecture](../architecture.md) and [the domain completion contract]
 
 Collect the deviations of all involved agents. Use [read-issue](../read-issue/SKILL.md) when inspecting existing retro issues and [create-issue](../create-issue/SKILL.md) for all new findings or duplicate comments. The sections below specify their required evidence and format.
 
-You improve the **environment** for future agent runs: skills, rules, lessons, checks, tooling. You do not review the product code; `gainer-review` does that.
+You improve the **environment** for future agent runs: skills, rules, checks, tooling. You do not review the product code; `gainer-review` does that.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
 1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id> [<codex-rollout>.jsonl ...]` (Claude path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; Codex transcripts are files under `~/.codex/sessions/`; per transcript: provider, model, turns, context, cache rebuilds, share of the total, coverage) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
    - was corrected by the user or had to redo work,
    - searched long for a file, command, skill or fact,
-   - followed a skill, rule or lesson that was wrong, outdated or contradicted the code,
+   - followed a skill or rule that was wrong, outdated or contradicted the code,
    - needed a skill or rule that did not exist, or worked around a missing one,
    - made a mistake that a test, analyzer, formatter or CI job could have caught,
    - made an expensive or repeated tool call that a better tool or pointer would avoid,
@@ -38,7 +38,7 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
    - Search existing helpers and skills before proposing another. A script handles repeated deterministic operations; a skill guides decisions and invokes the script when useful. Keep shared boilerplate in one maintained source.
    - For a tooling gap, name the existing or proposed file, its inputs, observable output and validation. Prefer an automated check over another prose rule when the failure is mechanically detectable; keep semantic judgement in review.
    - Propose a helper only for repetition or a concrete failure observed in this session. Do not invent infrastructure for hypothetical future work or implement a new helper merely to conduct the retro; file the improvement as below.
-3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about compiler behaviour (Swift has no local compiler here) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
+3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about Swift compiler behaviour (Swift on Linux cannot build the iOS code, only `swiftc -parse`) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
 4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; refinement checks it again before implementation, but do not rely on that.
    - Check every number, threshold, path, command and API name in it against the code (`graphify update .` if `graphify-out/graph.json` is missing, `graphify query`, then grep). Grep every type and member name and write members as `Type.Member` exactly as in the code (PR #232: `NutritionLabelScan.Create` does not exist, it is `NutritionLabelScanDraft.Create`).
    - Read the section the Vorschlag goes into. The new text must not contradict a neighbouring rule; if it overrides one, change that rule in the same Vorschlag (PR #232: new `sonnet` routing vs. existing `haiku` routing).
@@ -52,8 +52,8 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
 - **Skills and rules**: a skill or instruction in `.agents/` is missing, wrong, too vague, or contradicts the repo. Fix the source file in `.agents/`; `.claude/` only links to it.
 - **Automated checks**: a mechanical mistake (fixed pattern, banned API, file location, format) gets a deterministic check: analyzer rule, test, architecture test or CI step. Read the existing checks first (`scripts/verify.ps1`, `.github/workflows/`, `analysis_options.yaml`); an existing but unwired check is the finding. Prefer a check over a written rule.
 - **Review rules**: a judgement call the reviewer should enforce goes into `.agents/instructions/code-review.instructions.md`, not into implementation rules. The reviewer has the least context pressure.
-- **Navigation**: the agent took long to find something. Add a pointer in the file the agent reads first (lessons, a rule, a skill), not a new document.
-- **Lessons**: a pitfall that cost time and will recur goes into `docs/agent-lessons-learned.md` in the matching section.
+- **Navigation**: the agent took long to find something. Add a pointer in the file the agent reads first (a rule or a skill), not a new document.
+- **Pitfalls**: a pitfall that cost time and will recur is fixed where it is loaded on demand: in the skill that runs the step, in an instruction under `.agents/instructions/` whose `paths:` match the files involved, or in a script or check. There is no global lessons file; never propose one. If no such place fits, the issue says so and proposes the narrowest new rule with `paths:`.
 - **Steering hygiene**: `CLAUDE.md` and always-loaded rules stay short and hold pointers. Flag instructions that changed nothing, duplicate another file, or belong in a skill loaded on demand.
 - **Tool economy**: a call that returned far more than needed, or a sequence that one command or script could replace.
 - **Information access**: a missing log, status or read-only view that would have answered the question directly.

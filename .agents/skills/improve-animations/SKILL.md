@@ -13,7 +13,7 @@ Lies [die Architektur](../architecture.md), den [Modusvertrag](../batch-delivery
 
 Nutze [audit-animations](../audit-animations/SKILL.md) für die Untersuchung und Planerstellung. Übernimm dessen vollständige Befunde, bestätige Priorisierung anhand Produktnutzen, Häufigkeit und Aufwand und fasse überlappende Befunde zusammen. Keine Produktdateien ändern, nichts implementieren und keine Commits/PRs erzeugen.
 
-Standardmäßig seriell prüfen. Parallel nur auf ausdrücklichen Nutzerauftrag: abgegrenzte Bereiche an jeweils einen L1-Auditor delegieren, mit eigenem Scope, Rohbelegen und klarer Lesegrenze. Runtime-Katalog, verfügbare Modelle und aktive Parallelitätsgrenzen verwenden; kein fest vorgeschriebenes Modell oder providergebundener Agent-Toolaufruf. Jeder Auditor erhält die Repository-Lessons und Navigationsregeln. Ergebnisse selbst gegen den Code prüfen; keine unbestätigten Befunde übernehmen.
+Standardmäßig seriell prüfen. Parallel nur auf ausdrücklichen Nutzerauftrag: abgegrenzte Bereiche an jeweils einen L1-Auditor delegieren, mit eigenem Scope, Rohbelegen und klarer Lesegrenze. Runtime-Katalog, verfügbare Modelle und aktive Parallelitätsgrenzen verwenden; kein fest vorgeschriebenes Modell oder providergebundener Agent-Toolaufruf. Jeder Auditor erhält die passenden Instructions und die Navigationsregeln aus CLAUDE.md. Ergebnisse selbst gegen den Code prüfen; keine unbestätigten Befunde übernehmen.
 
 In hybrid eine Auswahl nur erfragen, wenn sie nicht bereits im Auftrag festliegt. In agentic nur den vorab bestimmten Scope planen; fehlt eine wesentliche Produkt-/Scope-Entscheidung, blocked-needs-refinement zurückgeben. Keine ungefragte Auswahl der obersten fünf Befunde als Implementationserlaubnis deuten.
 

@@ -6,6 +6,7 @@ on:
     paths:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
+      - scripts/check_ios_sources.py
       - .github/workflows/mobile.yml
       - .github/actions/setup-flutter-linux/**
   pull_request:
@@ -13,6 +14,7 @@ on:
     paths:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
+      - scripts/check_ios_sources.py
       - .github/workflows/mobile.yml
       - .github/actions/setup-flutter-linux/**
   workflow_dispatch:
@@ -73,6 +75,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Swift files registered in the Xcode project
+        run: python3 scripts/check_ios_sources.py
 
       - name: Set up pinned Flutter
         uses: ./.github/actions/setup-flutter-linux

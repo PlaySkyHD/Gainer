@@ -189,4 +189,4 @@ gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testfl
 - Gemergt wird erst, wenn alle Checks grün sind.
 - Arbeitsweise, Definition of Done und Commit-Konventionen stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich nach [`SECURITY.md`](SECURITY.md) melden. Unseren Anspruch an Barrierefreiheit beschreibt [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
-- Erkenntnisse aus bisherigen Umsetzungen stehen in [`docs/agent-lessons-learned.md`](docs/agent-lessons-learned.md).
+- Regeln für Agents stehen pfadbezogen in [`.agents/instructions`](.agents/instructions) und in den Skills unter [`.agents/skills`](.agents/skills).
