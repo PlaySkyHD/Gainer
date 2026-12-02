@@ -2,17 +2,22 @@
 
 ### Requirement: Flächen, Karten und Rundungen
 
-Inhalte SHALL in gruppierten Karten auf dem Hintergrund liegen: Karten und gruppierte Abschnitte mit etwa 16 pt Rundung, auch mit nur einer Zeile; Sheets mit etwa 32 pt; Pillenform nur für Buttons, Chips und Toolbar-Aktionen; Kreisform für Icon-Buttons. Zeilen innerhalb einer Karte werden durch feine Trenner getrennt, nicht durch eigene Rahmen. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
+Inhalte SHALL in Panels auf dem Hintergrund liegen: Panels und gruppierte Abschnitte mit etwa 12 pt Rundung und einer feinen Kante, auch mit nur einer Zeile, ohne Schatten; die Fläche eines Panels hebt sich kaum von der Seite ab, die Kante grenzt es ab. Sheets haben oben etwa 24 pt Rundung. Bedienelemente sind Tasten mit 8 bis 14 pt Rundung statt Pillen, Werkzeugtasten 44 × 44 pt mit 12 pt Rundung statt Kreisen; Haken sind Quadrate. Ein Abschnittskopf steht als Kennung in Versalien, ein zu langer Kopf in normaler Schreibung. Zeilen einer Liste innerhalb eines Panels werden durch feine Trenner getrennt, nicht durch eigene Rahmen. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
 
 #### Scenario: Gruppierte Einstellungen
 - **GIVEN** eine Liste zusammengehöriger Einstellungen
 - **WHEN** sie angezeigt wird
-- **THEN** stehen die Zeilen in einer gemeinsamen gerundeten Karte mit feinen Trennern und optionaler grauer Gruppenüberschrift darüber
+- **THEN** stehen die Zeilen in einem gemeinsamen Panel mit feiner Kante und feinen Trennern, darüber optional ein Abschnittskopf als Kennung
 
 #### Scenario: Sheet im Dunkelmodus
 - **GIVEN** der Dunkelmodus ist aktiv
 - **WHEN** ein Formular-Sheet wie der Check-in geöffnet wird
 - **THEN** ist die Sheet-Fläche dunkelgrau und ihre Zeilen sind heller als die Fläche, nicht dunkler
+
+#### Scenario: Werkzeugtaste statt Kreis
+- **GIVEN** der Kopf eines Sheets oder einer Seite mit „…“ oder „+“
+- **WHEN** er angezeigt wird
+- **THEN** ist die Aktion ein Quadrat von 44 × 44 pt mit 12 pt Rundung und kein Kreis
 
 ### Requirement: Sheets und Kontextmenüs
 
@@ -35,7 +40,7 @@ Kleine Menüs an einem Toolbar-Knopf („…“, „+“) SHALL als iOS-Pull-dow
 
 ### Requirement: Sheets mit Griff
 
-Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: runder Schließen-Knopf links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als kompakte Kapsel rechts, beide auf demselben 16-pt-Rand wie der Inhalt. Eine deaktivierte Abschlussaktion bleibt als blasse Akzentfläche erkennbar. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
+Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: Werkzeugtaste X links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als Kopftaste rechts, beide auf demselben 16-pt-Rand wie der Inhalt. Eine deaktivierte Abschlussaktion bleibt als Feldfläche mit lesbarer Platzhalterschrift erkennbar. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
 
 #### Scenario: Sheet wegwischen
 - **GIVEN** ein offenes Sheet außerhalb des Trainings
@@ -45,11 +50,11 @@ Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per
 #### Scenario: Langes Sheet
 - **GIVEN** ein Sheet mit mehr Inhalt als Bildschirmhöhe, etwa der Kalorienrechner
 - **WHEN** es geöffnet wird
-- **THEN** liegen Griff und Schließen-Knopf unterhalb von Uhrzeit und Akkuanzeige und der Inhalt scrollt im Sheet
+- **THEN** liegen Griff und Werkzeugtaste X unterhalb von Uhrzeit und Akkuanzeige und der Inhalt scrollt im Sheet
 
 ### Requirement: Datumsauswahl
 
-Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite und Einheit („−5 min“) gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“, das den Vorschlag mit einem Tipp setzt und die Auswahl zuklappt. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
+Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. Der Check-in wählt das Datum stattdessen über die Chips „Heute · Gestern · Anderer Tag“; „Anderer Tag“ klappt den Monatskalender unter den Chips auf. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite und Einheit („−5 min“) gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“, das den Vorschlag mit einem Tipp setzt und die Auswahl zuklappt. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
 
 #### Scenario: Zeitraum für Apple Health
 - **GIVEN** die Apple-Health-Prüfung
@@ -58,8 +63,13 @@ Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werd
 
 #### Scenario: Datum im Check-in
 - **GIVEN** das Check-in-Sheet ist offen
-- **WHEN** der Nutzer „Datum“ antippt und „Gestern“ wählt
-- **THEN** zeigt die Zeile gestern, der Kalender klappt zu und es öffnet sich kein weiteres Sheet
+- **WHEN** der Nutzer den Chip „Gestern“ antippt
+- **THEN** ist „Gestern“ gewählt, der Check-in gilt für gestern und es öffnet sich weder ein Kalender noch ein weiteres Sheet
+
+#### Scenario: Anderer Tag im Check-in
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer den Chip „Anderer Tag“ antippt
+- **THEN** klappt unter den Chips ein Monatskalender auf und der angetippte Tag gilt für den Check-in, ohne zweites Sheet
 
 #### Scenario: Vorschlag übernehmen
 - **GIVEN** „Zu Bett“ ist leer und zeigt „Vorschlag 23:00“
@@ -73,7 +83,7 @@ Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werd
 
 ### Requirement: Kopieren mit Bestätigung
 
-Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ in der Zeile oder als kurze Pille, mit leichter Haptik und VoiceOver-Ansage. Scheitert das Kopieren, MUST „Kopieren fehlgeschlagen“ erscheinen. Eine Kopierzeile SHALL nach zwei Sekunden in ihren Ruhezustand zurückkehren, ohne dass sich das Layout verschiebt.
+Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ in der Zeile oder als kurze Bestätigung, mit leichter Haptik und VoiceOver-Ansage. Scheitert das Kopieren, MUST „Kopieren fehlgeschlagen“ erscheinen. Eine Kopierzeile SHALL nach zwei Sekunden in ihren Ruhezustand zurückkehren, ohne dass sich das Layout verschiebt.
 
 #### Scenario: Einladungslink kopieren
 - **GIVEN** der Betreiber hat einen Einladungslink erstellt
@@ -92,26 +102,26 @@ Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ i
 
 ### Requirement: Toolbar-Aktionen
 
-Seitenaktionen SHALL als runde oder pillenförmige Buttons auf einer eigenen Fläche oben links und rechts erscheinen (z. B. „Bearbeiten“, „+“, „…“). Die Abschlussaktion eines Formulars oder Sheets wie „Sichern“ MUST als gefüllte Akzent-Pille dargestellt werden. „Beenden“ im Kopf eines Krafttrainings MUST eine ruhige, tonale Kapsel sein, weil die gefüllte Fläche der Aktion des Moments gehört.
+Seitenaktionen SHALL als Werkzeugtasten (44 × 44 pt, 12 pt Rundung, Feldfläche mit Symbol in Textfarbe) oder als Kopftasten oben links und rechts erscheinen (z. B. „Bearbeiten“, „+“, „…“). Die Abschlussaktion eines Formulars oder Sheets wie „Sichern“ MUST als Signal-Kopftaste dargestellt werden. „Beenden“ im Kopf eines Krafttrainings MUST eine ruhige, tonale Taste sein, weil die Signalfläche der Aktion des Moments gehört.
 
 #### Scenario: Primäraktion im Training
 - **GIVEN** ein aktives Training ist geöffnet
 - **WHEN** die obere Leiste angezeigt wird
-- **THEN** ist „Beenden“ eine tonale Kapsel ohne Akzentfüllung, und Minimieren, Timer und Menü sind runde Buttons
+- **THEN** ist „Beenden“ eine tonale Taste ohne Signalfläche, und Minimieren, Timer und Menü sind Werkzeugtasten
 
 #### Scenario: Sichern im Sheet
 - **GIVEN** das Check-in-Sheet mit gültigem Gewicht
 - **WHEN** der Nutzer den Kopf ansieht
-- **THEN** ist „Sichern“ rechts eine gefüllte Akzent-Pille
+- **THEN** ist „Sichern“ rechts eine Signal-Kopftaste
 
 ### Requirement: Einheitlicher Screen-Aufbau
 
-Jeder Tab-Screen SHALL wie der Trainings-Tab aufgebaut sein: großer Titel ohne Untertitel, Seitenaktionen in der Toolbar, Inhalte in gruppierten Karten mit Überschrift und optionaler Fußnote. Gefüllte Akzent-Pillen im Inhalt MUST auf die Abschlussaktion eines Formulars oder Sheets und auf die eine Aktion des Moments beschränkt sein, etwa „Pause starten“ nach einem erfassten Satz oder „Check-in eintragen“, solange heute kein Check-in existiert.
+Jeder Tab-Screen SHALL wie der Trainings-Tab aufgebaut sein: großer Titel ohne Untertitel, Seitenaktionen in der Toolbar, Inhalte in Panels mit Kennung als Kopf und optionaler Fußnote. Signaltasten im Inhalt MUST auf die Abschlussaktion eines Formulars oder Sheets und auf die eine Aktion des Moments beschränkt sein, höchstens eine je Screen, etwa „Pause starten“ nach einem erfassten Satz oder „Check-in eintragen“, solange heute kein Check-in existiert.
 
 #### Scenario: Check-in eintragen
 - **GIVEN** der Check-in-Tab ist geöffnet und für heute gibt es schon einen Check-in
 - **WHEN** der Nutzer einen weiteren Check-in anlegen will
-- **THEN** findet er dafür einen „+“-Button oben rechts und keinen großen Akzent-Button im Inhalt
+- **THEN** findet er dafür eine Werkzeugtaste „+“ oben rechts und keine Signaltaste im Inhalt
 
 #### Scenario: Kein Untertitel
 - **GIVEN** einer der Tabs Übersicht, Check-in, Essen oder Mehr
@@ -121,7 +131,7 @@ Jeder Tab-Screen SHALL wie der Trainings-Tab aufgebaut sein: großer Titel ohne 
 #### Scenario: Aktion des Moments ohne heutigen Check-in
 - **GIVEN** für heute gibt es noch keinen Check-in
 - **WHEN** der Nutzer den Check-in-Tab öffnet
-- **THEN** steht in „Heute“ die gefüllte Kapsel „Check-in eintragen“, und „+“ bleibt oben rechts
+- **THEN** steht in „Heute“ die Signaltaste „Check-in eintragen“, und „+“ bleibt oben rechts
 
 ### Requirement: Bestätigungsdialoge
 
@@ -137,6 +147,95 @@ Entscheidungen mit mehreren Ausgängen SHALL als zentrierter, gerundeter Dialog 
 - **WHEN** der Fehlwerte-Dialog erscheint
 - **THEN** stehen unter dem Titel nur die offenen Sätze je Übung, ohne erklärenden Absatz
 
+### Requirement: Farbrollen
+
+Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Panel, Feld, Kante, Trenner, Spur, Steuerkontur, Primärtext, Sekundärtext, Platzhaltertext, Akzent (gleich der Textfarbe, für Text- und Symbolaktionen und die Umkehrung), Signal (die eine Farbe der gewählten Farbwelt, nur als Fläche) mit Signal-Inhalt, Warnung (Orange) und Destruktiv (Rot). Die Neutralen sind warmes Graphit: Im Dunkelmodus ist die Seite fast schwarz, im Hellmodus Papier. Panels liegen kaum heller als die Seite und werden durch eine feine Kante abgegrenzt; Bedienfelder heben sich deutlicher ab als Panels.
+
+#### Scenario: Dunkelmodus-Grundfarben
+- **GIVEN** der Dunkelmodus ist aktiv
+- **WHEN** ein beliebiger Hauptbereich angezeigt wird
+- **THEN** ist die Seite fast schwarz und warm, Panels tragen eine feine Kante, höchstens eine Taste ist mit der Signalfarbe gefüllt und destruktive Aktionen sind rot
+
+#### Scenario: Keine fest codierten Farben
+- **GIVEN** ein beliebiger Screen der App
+- **WHEN** zwischen Hell- und Dunkelmodus gewechselt wird
+- **THEN** wechseln alle Flächen-, Text- und Akzentfarben gemeinsam und es bleiben keine Elemente in der Farbe des anderen Modus stehen
+
+### Requirement: Typografie
+
+Die App MUST die Schriften Geist und Geist Mono mit Dynamic Type verwenden: große Seitentitel am Listenanfang, die beim Scrollen in eine kompakte Titelleiste übergehen, hervorgehobene Panel- und Übungstitel, normale Eingabewerte sowie kleine Feldlabels in Geist. Leitzahlen mit Einheit, Zeit- und Countdown-Anzeigen, eingetragene Satzwerte und Kennungen SHALL in Geist Mono mit fester Zeichenbreite stehen; Leitzahlen ab 22 pt wachsen höchstens bis zum Faktor 1,3, Beschriftungen daneben voll. Tastatur, Systemdialoge und Share-Sheet bleiben in der iOS-Systemschrift.
+
+#### Scenario: Großer Titel beim Scrollen
+- **GIVEN** das Tagebuch ist am Listenanfang mit großem Titel geöffnet
+- **WHEN** der Nutzer nach unten scrollt
+- **THEN** wechselt der Titel in eine kompakte Titelleiste und die Aktionen bleiben erreichbar
+
+#### Scenario: Große Schrift
+- **GIVEN** der Nutzer hat in iOS eine der größten Textgrößen aktiviert
+- **WHEN** eine Satzzeile angezeigt wird
+- **THEN** sind Gewicht, Wiederholungen und Satzlabel vollständig lesbar und nicht abgeschnitten
+
+#### Scenario: Leitzahl bei großer Schrift
+- **GIVEN** Textgröße 200 %
+- **WHEN** die Übersicht „1.136 kcal übrig“ zeigt
+- **THEN** ist die Zahl höchstens 1,3-mal so groß wie bei Standardgröße und das Wort „übrig“ daneben wächst voll mit
+
+### Requirement: Schwebende Tableiste
+
+Die Hauptnavigation SHALL eine schwebende, gerundete Leiste am unteren Rand mit dauerhaft beschrifteten Icons sein. Der aktive Tab MUST als Umkehrung markiert sein: Fläche in Textfarbe, Symbol und Beschriftung in der Gegenfarbe. Die Leiste enthält in dieser Reihenfolge die Bereiche Übersicht, Check-in, Essen, Training und Mehr.
+
+#### Scenario: Tab wechseln
+- **GIVEN** der Tab „Übersicht“ ist aktiv
+- **WHEN** der Nutzer „Training“ antippt
+- **THEN** wird der Trainingsbereich angezeigt und „Training“ ist als Umkehrung hervorgehoben
+
+#### Scenario: Aktives Training minimiert
+- **GIVEN** ein minimiertes aktives Training
+- **WHEN** ein beliebiger Tab angezeigt wird
+- **THEN** liegt die kompakte Trainingsleiste direkt über der Tableiste, ohne Inhalte oder Tabs zu verdecken
+
+### Requirement: Alle Bereiche im gemeinsamen Design
+
+Alle Screens (Übersicht, Check-in, Essen, Mehr, Sync, Apple Health, Anmeldung, Kontoverwaltung) MUST die gemeinsamen Farbrollen, Panels, Tasten, Toolbar-Aktionen, Sheets und Dialoge verwenden.
+
+#### Scenario: Ernährungstag im Dunkelmodus
+- **GIVEN** der Ernährungstag eines Nutzers mit Einträgen
+- **WHEN** er im Dunkelmodus angezeigt wird
+- **THEN** stehen Mahlzeiten als Panels mit feiner Kante auf dem Graphit-Hintergrund und Aktionen sind Tasten oder tragen ein Aktionssymbol
+
+### Requirement: Druck-Feedback
+
+Jedes tippbare Element MUST beim Aufsetzen des Fingers sichtbar reagieren, nicht erst beim Loslassen: Zeilen und Panels heben sich hervor, Tasten werden dunkler und rücken 1 pt nach unten, nichts skaliert. Gleitet der Finger weg oder beginnt ein Scrollen, MUST die Rückmeldung ohne Aktion verschwinden. Bei reduzierter Bewegung SHALL nur die Farbe wechseln.
+
+#### Scenario: Zeile beim Drücken
+- **GIVEN** eine tippbare Zeile in den Einstellungen
+- **WHEN** der Nutzer den Finger auflegt und noch nicht loslässt
+- **THEN** ist die Zeile hervorgehoben und die Hervorhebung blendet nach dem Loslassen aus
+
+#### Scenario: Wegziehen bricht ab
+- **GIVEN** der Nutzer drückt auf eine Zeile
+- **WHEN** er den Finger wegzieht und loslässt
+- **THEN** verschwindet die Hervorhebung und die Aktion wird nicht ausgelöst
+
+#### Scenario: Kachel bei reduzierter Bewegung
+- **GIVEN** in iOS ist „Bewegung reduzieren“ aktiv
+- **WHEN** der Nutzer eine Kachel im Kontext-Sheet drückt
+- **THEN** wechselt nur ihre Farbe, ohne Versatz und ohne kleiner zu werden
+
+### Requirement: Bestätigung, Fehler und Haptik
+
+Das Ergebnis einer Aktion SHALL kurz bestätigt werden (dunkle Bestätigung im Anzeigefenster oben, Haptik, VoiceOver-Ansage), Fehler MUST sichtbar und angesagt werden. Haptik SHALL nur für bedeutsame Momente erfolgen: Auswahl, Bestätigen, Löschen, Erfolg, Warnung und Fehler.
+
+#### Scenario: Bestätigung einer Aktion
+- **GIVEN** eine Aktion ist erfolgreich abgeschlossen
+- **WHEN** der Screen sie bestätigt
+- **THEN** erscheint oben kurz eine dunkle Bestätigung mit Haken-Quadrat und Text, in Hell und Dunkel gleich, das Gerät gibt eine leichte Haptik, VoiceOver sagt den Text an und die Bestätigung verschwindet nach etwa 1,6 Sekunden von selbst
+
+#### Scenario: Fehler wird angesagt
+- **GIVEN** VoiceOver ist aktiv
+- **WHEN** eine Fehlermeldung erscheint
+- **THEN** sagt VoiceOver sie sofort an und das Gerät gibt die Fehler-Haptik
+
 ## ADDED Requirements
 
 ### Requirement: Dialoge mit Rollen
@@ -150,7 +249,7 @@ Ein Bestätigungsdialog SHALL wie ein iOS-Alert höchstens eine Standardaktion (
 
 ### Requirement: Symbole wachsen mit der Schrift
 
-Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Knöpfen und Minus/Plus) SHALL wie SF Symbols mit der Textgröße wachsen, höchstens um den Faktor 1,75; Leisten und Tableiste bleiben fest. Gefüllte Hauptknöpfe tragen im Dunkelmodus ein tiefes Türkis mit weißer Schrift; deaktiviert bleiben sie als blasse Akzentfläche mit lesbarer, gedämpfter Schrift erkennbar.
+Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Tasten und Minus/Plus) SHALL wie SF Symbols mit der Textgröße wachsen, höchstens um den Faktor 1,75; Leisten und Tableiste bleiben fest. Eine deaktivierte Hauptaktion steht als Feldfläche ohne Signal mit lesbarer, gedämpfter Schrift.
 
 #### Scenario: Große Schrift in „Mehr“
 - **GIVEN** Textgröße 200 %
@@ -160,25 +259,30 @@ Symbole im Inhalt (Zeilensymbole, Pfeile, Haken, Symbole in Knöpfen und Minus/P
 #### Scenario: Deaktivierter Hauptknopf im Dunkelmodus
 - **GIVEN** Dunkelmodus und „Gerätewechsel bestätigen“ ist noch nicht möglich
 - **WHEN** der Nutzer „Sync & Gerät“ öffnet
-- **THEN** ist die Beschriftung lesbar und der Knopf erkennbar deaktiviert
+- **THEN** ist die Beschriftung lesbar und die Taste als Feldfläche ohne Signal erkennbar deaktiviert
 
 ### Requirement: Farbkontrast nach WCAG
 
-Alle Textrollen SHALL auf Seite, Karte und Feld bzw. Knopf in Hell und Dunkel mindestens 4,5:1 erreichen (WCAG 2.2 AA, wie die Human Interface Guidelines); Akzent, Warnung, Rot, Statusfarben und Platzhalter mit Hinweisen wie „zuletzt 82,5“ gelten als Text. Balken und Symbole erreichen gegenüber ihrer Spur mindestens 3:1. Warnung und Rot MUST sich auch im Farbton unterscheiden. Nur Deaktiviertes darf blasser sein.
+Alle Textrollen SHALL auf Seite, Panel und Feld bzw. Taste in Hell und Dunkel mindestens 4,5:1 erreichen (WCAG 2.2 AA); Warnung, Rot, Statusfarben und Platzhalter mit Hinweisen gelten als Text, die Signalfarbe ist nie Text. Zeiger, Steuerkonturen und Symbole erreichen gegenüber Fläche bzw. Spur mindestens 3:1, mit „Kontrast erhöhen“ auch Kanten. Warnung und Rot MUST sich im Farbton und im Symbol (Dreieck bzw. Achteck) unterscheiden. Nur Deaktiviertes darf blasser sein.
 
-#### Scenario: Akzenttext im Hellmodus
+#### Scenario: Verweis im Hellmodus
 - **GIVEN** Hellmodus
-- **WHEN** „Alle anzeigen“ in Akzentfarbe auf dem Seitenhintergrund steht
-- **THEN** beträgt der Kontrast mindestens 4,5:1
+- **WHEN** „Alle anzeigen ›“ in Textfarbe mit Chevron auf dem Seitenhintergrund steht
+- **THEN** beträgt der Kontrast des Texts mindestens 4,5:1 und der des Chevrons mindestens 3:1
+
+#### Scenario: Fehler und Warnung bei Farbfehlsichtigkeit
+- **GIVEN** der iOS-Farbfilter für Protanopie ist an
+- **WHEN** eine Warnung „vor 3 Tagen“ und ein Ladefehler zugleich sichtbar sind
+- **THEN** trägt die Warnung ein Dreieck und der Fehler ein Achteck, jeweils mit Text
 
 ### Requirement: Kontrast erhöhen
 
-Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien und Segment-Auswahl 3:1 und Schrift auf gefüllten Knöpfen 7:1.
+Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien, Kanten von Panels, Konturen von Feldern und Signaltasten sowie die Segment-Auswahl 3:1 und Schrift auf gefüllten Tasten 7:1.
 
 #### Scenario: Kontrast erhöhen
 - **GIVEN** „Kontrast erhöhen“ ist in den iOS-Einstellungen an
 - **WHEN** der Nutzer die App öffnet
-- **THEN** sind Sekundärtext, Trennlinien und Platzhalter deutlich kräftiger als ohne die Einstellung
+- **THEN** sind Sekundärtext, Trennlinien und Platzhalter deutlich kräftiger als ohne die Einstellung, und Panels, Felder und Signaltasten tragen eine deutliche Kontur
 
 ### Requirement: Einheitliches Zeitformat
 
@@ -217,3 +321,87 @@ Die Vorgaben einer Dauerwahl, etwa für einen neuen Pausen-Shortcut oder die Dau
 - **GIVEN** der Editor einer Vorlagenphase ist offen
 - **WHEN** der Nutzer die Vorgaben der Dauer ansieht
 - **THEN** stehen 1:00, 2:00 und 3:00 sowie 4:00, 5:00 und 10:00 in zwei Reihen zu je drei gleich breiten Feldern
+
+### Requirement: Signal nur als Fläche
+
+Die Signalfarbe SHALL nur als Fläche erscheinen: für die Hauptaktion, laufenden Fortschritt und das, was gerade läuft. Sie MUST nie Text- oder Symbolfarbe sein und nie allein Information tragen. Je Screen gibt es höchstens eine Signaltaste und vier sichtbare Signalgruppen; die erledigten Satz-Haken einer Übung zählen als eine. Hell und mit „Kontrast erhöhen“ trägt jede Signalfläche eine Kontur in Textfarbe.
+
+#### Scenario: Signaltaste im Hellmodus
+- **GIVEN** Hellmodus und ein geplantes Training für heute
+- **WHEN** die Übersicht die Taste „Starten“ zeigt
+- **THEN** ist die Taste mit der Signalfarbe gefüllt, trägt eine Kontur in Textfarbe und ihre Beschriftung steht in dunkler Tinte
+
+#### Scenario: Erledigte Sätze als eine Gruppe
+- **GIVEN** eine Übung mit fünf Sätzen, von denen vier erledigt sind
+- **WHEN** das Training angezeigt wird
+- **THEN** sind die vier Haken Quadrate in der Signalfarbe, sie zählen als eine Signalgruppe und der Screen zeigt höchstens vier Signalgruppen
+
+### Requirement: Aktionen ohne Farbe erkennbar
+
+Jede Aktion SHALL ohne Farbe an ihrer Form erkennbar sein. Kein tippbares Element besteht nur aus Text; jede Aktion hat eine dieser Formen: Taste mit Fläche (Signal, tonal oder destruktiv), Zeilenaktion mit vorangestelltem Aktionssymbol in einem gerahmten Quadrat, Verweis mit nachgestelltem Chevron oder Werkzeugtaste. Beschriftungen von Aktionen stehen halbfett und MUST nie unterstrichen sein. Text ohne Fläche ist nur im gestapelten Dialog unter einer gefüllten Taste erlaubt.
+
+#### Scenario: Satz hinzufügen
+- **GIVEN** eine Übungskarte im Training
+- **WHEN** der Nutzer die Aktion „Satz hinzufügen“ sucht
+- **THEN** steht vor der Beschriftung ein gerahmtes Plus-Symbol und die ganze Zeile ist mindestens 44 pt hoch tippbar
+
+#### Scenario: Farbfehlsichtigkeit
+- **GIVEN** der iOS-Farbfilter für Deuteranopie ist an
+- **WHEN** der Nutzer die Übersicht ansieht
+- **THEN** erkennt er jede Aktion an Taste, Aktionssymbol, Chevron oder Werkzeugtaste
+
+### Requirement: Auswahl als Umkehrung
+
+Ausgewählte Zustände SHALL als Umkehrung erscheinen: Fläche in Textfarbe, Inhalt in der Gegenfarbe. Das gilt für den gewählten Tab, den gewählten Chip, den gewählten Kalendertag, die gewählte Schnellwahl und den eingeschalteten Schalter. Gewählte Chips MUST zusätzlich einen Haken tragen, damit sie sich von Tasten unterscheiden; gewählte Kalendertage sind Quadrate mit kleiner Rundung. Die Signalfarbe markiert keine Auswahl.
+
+#### Scenario: Gewählter Datums-Chip
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer „Gestern“ wählt
+- **THEN** ist „Gestern“ eine Fläche in Textfarbe mit Haken und VoiceOver sagt „ausgewählt“
+
+#### Scenario: Eingeschalteter Schalter
+- **GIVEN** ein eingeschalteter Schalter in den Einstellungen
+- **WHEN** er angezeigt wird
+- **THEN** ist seine Spur in Textfarbe und nicht in der Signalfarbe
+
+### Requirement: Anzeigen und Kennungen
+
+Zahlen mit Einheit ab 17 pt, Timer, eingetragene Satzwerte mit ihren Platzhaltern und Skalenbeschriftungen SHALL als Anzeigen in Geist Mono stehen; Wörter daneben, Sätze, Tasten, Chips und Werte in Listen stehen in Geist. Kennungen sind Beschriftungen in Geist Mono und Versalien mit höchstens zwei Wörtern und 20 Zeichen, „ß“ wird zu „SS“; ein zu langer Abschnittskopf erscheint in normaler Schreibung. VoiceOver MUST Kennungen in normaler Schreibung und eine Anzeige als Zahl mit Einheit ansagen.
+
+#### Scenario: Gewicht als Anzeige
+- **GIVEN** ein Check-in mit 82,4 kg
+- **WHEN** die Gewichtskarte angezeigt wird
+- **THEN** steht „82,4“ in Geist Mono ohne breite Lücke vor dem Komma, „kg“ klein daneben, und VoiceOver sagt „82,4 Kilogramm“
+
+#### Scenario: Kennung mit ß
+- **GIVEN** ein Abschnitt „Maße“
+- **WHEN** sein Kopf als Kennung erscheint
+- **THEN** steht dort „MASSE“ und VoiceOver liest „Maße“
+
+### Requirement: Skala statt Ring
+
+Fortschritt SHALL als gerade Skala mit Zeiger dargestellt werden, nicht als Ring: Spur, Füllung bis zum aktuellen Wert und ein Zeiger in Textfarbe, der die Spur überragt; die Leitskala trägt Teilstriche bei 0, 25, 50, 75 und 100 %. Die Zahl daneben trägt die Information. Über dem Ziel MUST die Skala voll in Warnfarbe mit einer Kerbe am Ende erscheinen, dazu ein Warnsymbol und Text wie „312 kcal über Ziel“. Makroskalen sind einfarbig.
+
+#### Scenario: Kalorien unter dem Ziel
+- **GIVEN** 1.264 von 2.400 kcal sind gegessen
+- **WHEN** die Übersicht die Ernährung zeigt
+- **THEN** steht „1.136 kcal übrig“ als Anzeige, darunter eine Skala mit dem Zeiger etwa in der Mitte, und VoiceOver sagt „1.264 von 2.400 Kilokalorien“
+
+#### Scenario: Über dem Ziel
+- **GIVEN** 2.712 von 2.400 kcal sind gegessen
+- **WHEN** die Übersicht die Ernährung zeigt
+- **THEN** ist die Skala voll in Warnfarbe mit Kerbe am Ende und daneben stehen Warnsymbol und „312 kcal über Ziel“
+
+### Requirement: Anzeigefenster für Laufendes
+
+Was gerade läuft, SHALL in einem Anzeigefenster erscheinen: Pausenleiste, große Timeransicht, minimiertes Training und Bestätigung. Das Anzeigefenster MUST in Hell und Dunkel dunkel sein, schwebt mit Kante und Schatten über dem Inhalt und zeigt Statusfarben in ihren Werten für den Dunkelmodus. Mit „Kontrast erhöhen“ nutzt es kontrastreichere Rollen.
+
+#### Scenario: Pause im Hellmodus
+- **GIVEN** Hellmodus und eine laufende Pause
+- **WHEN** die Pausenleiste erscheint
+- **THEN** ist sie ein dunkles Fenster mit heller Schrift und Signalbalken über dem hellen Inhalt
+
+#### Scenario: Bestätigung im Hellmodus
+- **GIVEN** Hellmodus
+- **WHEN** ein Check-in gesichert wird
+- **THEN** erscheint die Bestätigung „Check-in gesichert“ oben als dunkles Fenster
