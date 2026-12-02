@@ -12,3 +12,5 @@ artifacts/
 .gymapp/
 graphify-out/
 tools/openspec/node_modules/
+__pycache__/
+*.pyc
