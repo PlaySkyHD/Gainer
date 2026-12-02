@@ -12,6 +12,7 @@ import 'package:gainer_mobile/ui/features/training/training_home_view_model.dart
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 
+import '../core/kennung_finder.dart';
 import 'rest_timer_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -335,20 +336,20 @@ void main() {
       await advanceRestTimer(tester, fixture.clock, 61);
       await settle(tester);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
-      expect(find.text(restTimerExpiredText), findsOneWidget);
+      expect(findKennung(restTimerExpiredText), findsOneWidget);
 
       await tester.tap(_field(0));
       await settle(tester);
       await tester.enterText(_field(0), '80');
       await settle(tester);
-      expect(find.text(restTimerExpiredText), findsOneWidget);
+      expect(findKennung(restTimerExpiredText), findsOneWidget);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
 
       await tester.tap(_field(1));
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
-      expect(find.text(restTimerExpiredText), findsNothing);
+      expect(findKennung(restTimerExpiredText), findsNothing);
       expect(active.restTimer!.phase, RestTimerPhase.ready);
     },
   );
@@ -391,7 +392,7 @@ void main() {
     expect(
       find.descendant(
         of: _compactBar(),
-        matching: find.text(restTimerExpiredText),
+        matching: findKennung(restTimerExpiredText),
       ),
       findsOneWidget,
     );

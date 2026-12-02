@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_toggle_button.dart';
@@ -17,27 +18,37 @@ double _contrast(Color a, Color b) {
   return (lighter + .05) / (darker + .05);
 }
 
-/// Der Pausentimer liegt als Sheet eine Ebene über der Seite.
-const _sheetPalettes = {
-  'light': GainerColors.lightElevated,
-  'lightHighContrast': GainerColors.lightElevatedHighContrast,
-  'darkElevated': GainerColors.darkElevated,
-  'darkElevatedHighContrast': GainerColors.darkElevatedHighContrast,
+/// Pausentimer und Pausenleiste liegen im Anzeigefenster (Spec 9.3): in
+/// Hell und Dunkel die Fensterpalette, mit „Kontrast erhöhen“ ihre
+/// HC-Fassung.
+const _windowPalettes = {
+  'window': GainerColors.window,
+  'windowHighContrast': GainerColors.windowHighContrast,
 };
 
 void main() {
-  group('Fortschrittsring im Pausen-Sheet', () {
-    for (final MapEntry(key: name, value: colors) in _sheetPalettes.entries) {
-      test('Akzentbogen hebt sich von der Spur ab ($name)', () {
-        final track = restTimerRingTrackColor(colors);
-        // WCAG 1.4.11: der Bogen ist die Grafik, die den Fortschritt zeigt.
+  group('Segmentskala im Anzeigefenster', () {
+    for (final MapEntry(key: name, value: colors) in _windowPalettes.entries) {
+      test('Zeiger und Füllung heben sich ab ($name)', () {
+        // WCAG 1.4.11: Der Zeiger trägt den Grafikkontrast, auch gegen die
+        // Spur und die Fensterfläche.
         expect(
-          _contrast(colors.accent, track),
+          _contrast(colors.needle, colors.track),
           greaterThanOrEqualTo(3),
-          reason: 'Bogen gegen Spur',
+          reason: 'Zeiger gegen Spur',
         );
-        // Die Spur selbst bleibt auf dem Sheet sichtbar.
-        expect(track, isNot(colors.background));
+        expect(
+          _contrast(colors.needle, colors.background),
+          greaterThanOrEqualTo(3),
+          reason: 'Zeiger gegen Fenster',
+        );
+        expect(
+          _contrast(colors.signal, colors.background),
+          greaterThanOrEqualTo(3),
+          reason: 'Füllung gegen Fenster',
+        );
+        // Die Spur selbst bleibt im Fenster sichtbar.
+        expect(colors.track, isNot(colors.background));
       });
     }
   });
@@ -52,36 +63,66 @@ void main() {
         trainingTestApp(
           brightness: brightness,
           home: Center(
-            child: RestTimerToggleButton(phase: phase, onPressed: () {}),
+            child: Builder(
+              builder: (context) => GainerDesign.window(
+                context: context,
+                child: RestTimerToggleButton(phase: phase, onPressed: () {}),
+              ),
+            ),
           ),
         ),
       );
     }
 
-    for (final brightness in Brightness.values) {
-      testWidgets(
-        'läuft: orange Fläche mit dunklem Symbol (${brightness.name})',
-        (tester) async {
-          await pumpToggle(
-            tester,
-            RestTimerPhase.running,
-            brightness: brightness,
-          );
-          final colors = GainerColors.forBrightness(brightness);
-          final button = tester.widget<CupertinoButton>(
-            find.byType(CupertinoButton),
-          );
-          final icon = tester.widget<Icon>(
-            find.byIcon(CupertinoIcons.pause_fill),
-          );
-          expect(button.color, colors.warningFill);
-          expect(icon.color, colors.onWarningFill);
-          expect(
-            _contrast(icon.color!, button.color!),
-            greaterThanOrEqualTo(3),
-          );
-        },
+    BoxDecoration face(WidgetTester tester) {
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(RestTimerToggleButton),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Container && widget.decoration != null,
+          ),
+        ),
       );
+      return container.decoration! as BoxDecoration;
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('läuft: neutrale Fenstertaste mit ⏸ (${brightness.name})', (
+        tester,
+      ) async {
+        await pumpToggle(
+          tester,
+          RestTimerPhase.running,
+          brightness: brightness,
+        );
+        const colors = GainerColors.window;
+        final icon = tester.widget<Icon>(
+          find.byIcon(CupertinoIcons.pause_fill),
+        );
+        expect(face(tester).color, colors.elevatedSurface);
+        expect(icon.color, colors.primaryText);
+        expect(
+          _contrast(icon.color!, colors.elevatedSurface),
+          greaterThanOrEqualTo(4.5),
+        );
+        // Kein Signal: Anhalten ist keine Hauptaktion.
+        expect(find.byType(GainerSignalSurface), findsNothing);
+      });
+
+      testWidgets('bereit: Signaltaste mit ▶ (${brightness.name})', (
+        tester,
+      ) async {
+        await pumpToggle(tester, RestTimerPhase.ready, brightness: brightness);
+        const colors = GainerColors.window;
+        final icon = tester.widget<Icon>(find.byIcon(CupertinoIcons.play_fill));
+        expect(face(tester).color, colors.signal);
+        expect(icon.color, colors.onSignal);
+        expect(
+          _contrast(icon.color!, colors.signal),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(find.byType(GainerSignalSurface), findsOneWidget);
+      });
     }
   });
 

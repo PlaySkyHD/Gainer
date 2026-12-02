@@ -536,8 +536,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
               trailing: ReorderableDragStartListener(
                 index: index,
                 child: SizedBox(
-                  width: GainerRadii.iconButtonDiameter,
-                  height: GainerRadii.iconButtonDiameter,
+                  width: GainerSizes.toolKey,
+                  height: GainerSizes.toolKey,
                   child: Icon(
                     CupertinoIcons.line_horizontal_3,
                     color: colors.secondaryText,

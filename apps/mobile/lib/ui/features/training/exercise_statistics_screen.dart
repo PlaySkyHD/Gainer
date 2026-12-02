@@ -835,7 +835,7 @@ class _ContextBody extends StatelessWidget {
       children: [
         GainerGroupedSection(
           key: const ValueKey('context-analysis'),
-          header: 'Entwicklung (3 Monate)',
+          header: 'Verlauf · 3 Monate',
           children: [
             if (analysis == null)
               const GainerListRow(title: 'Keine Einheit im Zeitraum')

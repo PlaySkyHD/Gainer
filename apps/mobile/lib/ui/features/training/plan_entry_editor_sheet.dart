@@ -81,7 +81,15 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels, tonale Tasten und Werkzeugtasten darauf als Flächen lesen.
+      GainerDesign.elevated(
+        context: context,
+        child: Builder(builder: _sheet),
+      );
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final setsError = _setsError;
     return GainerSheetDiscardGuard(
@@ -103,38 +111,32 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
             GainerSpacing.m,
           ),
           decoration: BoxDecoration(
-            color: colors.elevatedSurface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
+            color: colors.background,
+            borderRadius: BorderRadius.circular(GainerRadii.sheet),
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Sheet-Kopf: X links, Titel mittig (Spec 1).
                 Row(
                   children: [
-                    const SizedBox(width: GainerRadii.iconButtonDiameter),
+                    GainerToolbarButton(
+                      icon: CupertinoIcons.xmark,
+                      semanticLabel: 'Schließen',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
                     Expanded(
                       child: Text(
                         widget.exerciseName,
                         textAlign: TextAlign.center,
-                        style: GainerTypography.cardTitle.copyWith(
+                        style: GainerTypography.headline.copyWith(
                           color: colors.primaryText,
                         ),
                       ),
                     ),
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size.square(
-                        GainerRadii.iconButtonDiameter,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Icon(
-                        CupertinoIcons.xmark,
-                        color: colors.secondaryText,
-                        semanticLabel: 'Schließen',
-                      ),
-                    ),
+                    const SizedBox(width: GainerSizes.toolKey),
                   ],
                 ),
                 const SizedBox(height: GainerSpacing.s),
@@ -288,7 +290,7 @@ class _Stepper extends StatelessWidget {
             ),
           ),
           _StepButton(
-            icon: CupertinoIcons.minus_circle,
+            icon: CupertinoIcons.minus,
             semanticLabel: '$label verringern',
             onPressed: value > 0 ? () => onChanged(value - 1) : null,
           ),
@@ -301,7 +303,7 @@ class _Stepper extends StatelessWidget {
             ),
           ),
           _StepButton(
-            icon: CupertinoIcons.plus_circle,
+            icon: CupertinoIcons.plus,
             semanticLabel: '$label erhöhen',
             onPressed: value < max ? () => onChanged(value + 1) : null,
           ),
@@ -311,6 +313,7 @@ class _Stepper extends StatelessWidget {
   }
 }
 
+/// Minus oder Plus als Werkzeugtaste (Spec 3.4).
 class _StepButton extends StatelessWidget {
   const _StepButton({
     required this.icon,
@@ -324,16 +327,13 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-      onPressed: onPressed,
-      child: Icon(
-        icon,
-        size: 28,
-        color: onPressed == null ? colors.disabledText : colors.accent,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: GainerStepperButton(
+        icon: icon,
         semanticLabel: semanticLabel,
+        repeatOnHold: false,
+        onStep: onPressed,
       ),
     );
   }

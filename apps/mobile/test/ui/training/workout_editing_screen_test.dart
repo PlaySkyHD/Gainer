@@ -10,10 +10,10 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
-import 'package:gainer_mobile/ui/features/training/workout_metadata_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 import 'training_test_support.dart';
 
 WorkoutBlock _block(
@@ -288,12 +288,13 @@ void main() {
       expect(find.text('100'), findsNWidgets(2));
       expect(find.text('8'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
-      // Vorwerte sind lesbar (Sekundärtext), aber in normaler Schrift;
-      // eingetragene Werte stehen halbfett. Der Unterschied liegt nicht nur
-      // in der Farbe.
+      // Vorwerte stehen in Platzhalterfarbe (gilt als Text, ≥ 4,5:1) und in
+      // Geist Mono Regular; eingetragene Werte halbfett (Spec 9.3). Der
+      // Unterschied liegt nicht nur in der Farbe.
       final placeholder = tester.widget<Text>(find.text('100').first);
-      expect(placeholder.style?.color, colors.secondaryText);
+      expect(placeholder.style?.color, colors.placeholderText);
       expect(placeholder.style?.fontWeight, FontWeight.w400);
+      expect(placeholder.style?.fontFamily, GainerFonts.mono);
       final set = (await stored(tester, id))!.exercises.single.sets.first;
       expect(set.weightKg, isNull);
       expect(set.repetitions, isNull);
@@ -528,7 +529,7 @@ void main() {
     final set = (await stored(tester, id))!.exercises.single.sets.single;
     expect(set.weightKg, closeTo(102.06, 0.01));
     expect(_text(tester, 0), '225');
-    expect(find.text('Lbs'), findsOneWidget);
+    expect(findKennung('Lbs'), findsOneWidget);
   });
 
   testWidgets('weiter springt von Kg über Wdh. zum Kg des nächsten Satzes', (
@@ -640,7 +641,7 @@ void main() {
     );
     await pumpWorkout(tester, id);
 
-    await tester.tap(find.text('Startzeit'));
+    await tester.tap(find.byKey(const ValueKey('workout-meta-start')));
     await settle(tester);
     final picker = tester.widget<GainerDateRow>(
       find.byKey(const ValueKey('workout-time-clock')),
@@ -652,15 +653,8 @@ void main() {
 
     final workout = await stored(tester, id);
     expect(workout!.startedAtUtc, DateTime(2026, 10, 15, 17, 41).toUtc());
-    expect(
-      find.text(
-        formatWorkoutStart(
-          DateTime(2026, 10, 15, 17, 41),
-          now: harness.now.toLocal(),
-        ),
-      ),
-      findsOneWidget,
-    );
+    // Der Meta-Chip zeigt die neue Startzeit.
+    expect(find.text('Start 17:41'), findsOneWidget);
   });
 
   testWidgets('Startzeit ohne Bewegen des Wählers behält die Sekunden', (
@@ -675,7 +669,7 @@ void main() {
     );
     await pumpWorkout(tester, id);
 
-    await tester.tap(find.text('Startzeit'));
+    await tester.tap(find.byKey(const ValueKey('workout-meta-start')));
     await settle(tester);
     await tester.tap(find.text('Fertig'));
     await settle(tester);
@@ -692,7 +686,7 @@ void main() {
       final id = await seedActive(tester, start: start, end: end);
       await pumpWorkout(tester, id);
 
-      await tester.tap(find.text('Endzeit'));
+      await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
       await settle(tester);
       expect(
         find.text('Die Endzeit muss nach der Startzeit liegen.'),
@@ -715,7 +709,7 @@ void main() {
     final id = await seedActive(tester, start: start, end: end);
     await pumpWorkout(tester, id);
 
-    await tester.tap(find.text('Endzeit'));
+    await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
     await settle(tester);
     final picker = tester.widget<GainerDateRow>(
       find.byKey(const ValueKey('workout-time-clock')),
@@ -747,7 +741,7 @@ void main() {
     );
     await pumpWorkout(tester, id);
 
-    await tester.tap(find.text('Endzeit'));
+    await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
     await settle(tester);
     final picker = tester.widget<GainerDateRow>(
       find.byKey(const ValueKey('workout-time-clock')),

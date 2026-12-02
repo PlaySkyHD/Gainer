@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
@@ -149,7 +150,7 @@ void main() {
       await settle(tester);
 
       expect(find.byType(ExerciseLibraryScreen), findsOneWidget);
-      final toggle = tester.widget<CupertinoSwitch>(
+      final toggle = tester.widget<GainerSwitch>(
         find.byKey(const ValueKey('exercise-library-without-muscles')),
       );
       expect(toggle.value, isTrue);

@@ -608,12 +608,18 @@ class GainerStepperButton extends StatefulWidget {
     this.text,
     this.unit,
     this.repeatOnHold = true,
+    this.size,
     super.key,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onStep;
+
+  /// Kantenlänge der Taste; Standard ist die Werkzeugtaste (44 pt, Radius
+  /// 12). Ab 52 pt ist sie eine Fenstertaste mit Radius 14, in der auch
+  /// „−15 s“ auf eine Zeile passt (Spec 5.2, 9.3).
+  final double? size;
 
   /// false: Langes Halten zählt wie ein Tipp genau einen Schritt, etwa für
   /// grobe Schritte wie ±15 s am Pausentimer, wo alle 110 ms ein Schritt zu
@@ -653,9 +659,11 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     // Das Symbol wächst mit der Schrift, die Taste bleibt mindestens 44 pt.
     final glyph = GainerDesign.glyph(context, 22);
-    final side = glyph * 2 > GainerSizes.toolKey
-        ? glyph * 2
-        : GainerSizes.toolKey;
+    final minSide = widget.size ?? GainerSizes.toolKey;
+    final side = glyph * 2 > minSide ? glyph * 2 : minSide;
+    final radius = minSide >= GainerSizes.windowKey
+        ? GainerRadii.windowKey
+        : GainerRadii.toolKey;
     final tint = enabled ? colors.accent : colors.disabledText;
     final pressed = _pressed && enabled;
     // Gedrückt dunkelt das Feld zum Druckschatten ab und rückt 1 pt nach
@@ -674,12 +682,12 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
         color: pressed
             ? Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08)
             : colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+        borderRadius: BorderRadius.circular(radius),
       ),
       // Mit „Kontrast erhöhen“ trägt das Feld seine Kontur.
       foregroundDecoration: BoxDecoration(
         border: Border.all(color: colors.fieldBorder),
-        borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+        borderRadius: BorderRadius.circular(radius),
       ),
       alignment: Alignment.center,
       child: switch (widget.text) {

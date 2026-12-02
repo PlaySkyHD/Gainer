@@ -171,6 +171,17 @@ void main() {
     await search(tester, 'curl');
     await tester.tap(pickerRow('Bizeps Curl'));
     await settle(tester);
+    // Das gewählte Quadrat liest VoiceOver als „ausgewählt“ (Spec 12.1).
+    expect(
+      find.descendant(
+        of: pickerRow('Bizeps Curl'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.label == 'ausgewählt',
+        ),
+      ),
+      findsOneWidget,
+    );
     await search(tester, 'trizeps');
     await tester.tap(pickerRow('Trizeps Drücken'));
     await settle(tester);
@@ -187,32 +198,36 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('leerer Auswahlkreis hebt sich ab (3:1, ${brightness.name})', (
-      tester,
-    ) async {
-      await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
-      await pumpPicker(tester, brightness: brightness);
-      await tester.tap(find.text('Superset'));
-      await settle(tester);
-      await search(tester, 'Kniebeuge');
+    testWidgets(
+      'leeres Auswahlquadrat hebt sich ab (3:1, ${brightness.name})',
+      (tester) async {
+        await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
+        await pumpPicker(tester, brightness: brightness);
+        await tester.tap(find.text('Superset'));
+        await settle(tester);
+        await search(tester, 'Kniebeuge');
 
-      final ring = find.descendant(
-        of: pickerRow('Kniebeuge'),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Container &&
-              widget.decoration is BoxDecoration &&
-              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
-        ),
-      );
-      final border =
-          (tester.widget<Container>(ring).decoration! as BoxDecoration).border!
-              as Border;
-      expect(
-        contrastRatio(border.top.color, backdropAround(tester, ring)),
-        greaterThanOrEqualTo(3),
-      );
-    });
+        // Haken-Quadrat ohne Auswahl: nur der Rahmen (Spec 5.3).
+        final ring = find.descendant(
+          of: pickerRow('Kniebeuge'),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).border != null &&
+                (widget.decoration! as BoxDecoration).borderRadius != null,
+          ),
+        );
+        final border =
+            (tester.widget<Container>(ring).decoration! as BoxDecoration)
+                    .border!
+                as Border;
+        expect(
+          contrastRatio(border.top.color, backdropAround(tester, ring)),
+          greaterThanOrEqualTo(3),
+        );
+      },
+    );
   }
 
   testWidgets('„Normal | Superset“ steht unter dem Suchfeld, nicht unten', (

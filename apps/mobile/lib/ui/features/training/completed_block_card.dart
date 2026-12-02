@@ -4,11 +4,14 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'training_window_keys.dart';
 
-/// Erledigte Übung im laufenden Training, zu einer Zeile zusammengeklappt:
-/// Haken, Name, „3/3 Sätze“ und die erfassten Werte kurz. Antippen klappt
-/// sie wieder auf. So steht die nächste offene Übung weiter oben, und der
-/// Blick zwischen zwei Sätzen findet sie ohne Suchen.
+/// Erledigte Übung im laufenden Training, zu einer Panel-Zeile
+/// zusammengeklappt (Spec 9.3, Punkt 4): Konturquadrat mit Häkchen in
+/// Textfarbe (kein Signal), Name in `headline`, darunter Werte und
+/// Satzzahl in `meta` („95 kg × 8, 7, 8 · 3/3 Sätze“), rechts ⌄. Antippen
+/// klappt sie wieder auf. So steht die nächste offene Übung weiter oben, und
+/// der Blick zwischen zwei Sätzen findet sie ohne Suchen.
 class CompletedBlockCard extends StatelessWidget {
   const CompletedBlockCard({
     required this.block,
@@ -31,12 +34,7 @@ class CompletedBlockCard extends StatelessWidget {
     final count = block.sets.length;
     final sets = count == 1 ? '1/1 Satz' : '$count/$count Sätze';
     final values = completedBlockValues(block, unit);
-    // Bei großer Schrift rückt die Satzzahl unter den Namen; daneben würde
-    // der Name mitten im Wort umbrechen.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
-    final detail = stacked
-        ? [sets, if (values.isNotEmpty) values].join(' · ')
-        : values;
+    final detail = [if (values.isNotEmpty) values, sets].join(' · ');
     return GainerCard(
       padding: EdgeInsets.zero,
       clip: true,
@@ -57,11 +55,7 @@ class CompletedBlockCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                CupertinoIcons.checkmark_circle_fill,
-                size: 22,
-                color: colors.accent,
-              ),
+              const TrainingDoneSquare(),
               const SizedBox(width: GainerSpacing.s),
               if (supersetLabel case final letter?) ...[
                 Text(
@@ -79,36 +73,25 @@ class CompletedBlockCard extends StatelessWidget {
                   children: [
                     Text(
                       block.exerciseNameSnapshot,
-                      style: GainerTypography.body.copyWith(
+                      style: GainerTypography.headline.copyWith(
                         color: colors.primaryText,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (detail.isNotEmpty)
-                      Text(
-                        detail,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                    Text(
+                      detail,
+                      style: GainerTypography.meta.copyWith(
+                        color: colors.secondaryText,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: GainerSpacing.xs),
-              if (!stacked) ...[
-                Text(
-                  sets,
-                  style: GainerTypography.label.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-                const SizedBox(width: GainerSpacing.xxs),
-              ],
               Icon(
                 CupertinoIcons.chevron_down,
-                size: 14,
-                color: colors.secondaryText,
+                size: GainerDesign.glyph(context, 15),
+                color: colors.control,
               ),
             ],
           ),

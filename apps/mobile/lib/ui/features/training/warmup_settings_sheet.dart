@@ -58,7 +58,7 @@ class _WarmupSettingsBody extends StatelessWidget {
           children: [
             GainerListRow(
               title: 'Aufwärmhinweis',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('warmup-enabled'),
                 value: settings.enabled,
                 onChanged: (value) => viewModel.setWarmupSettings(
@@ -82,7 +82,7 @@ class _WarmupSettingsBody extends StatelessWidget {
             children: [
               GainerListRow(
                 title: 'Wiederholungen anzeigen',
-                trailing: CupertinoSwitch(
+                trailing: GainerSwitch(
                   key: const ValueKey('warmup-show-repetitions'),
                   value: settings.showRepetitions,
                   onChanged: (value) => viewModel.setWarmupSettings(

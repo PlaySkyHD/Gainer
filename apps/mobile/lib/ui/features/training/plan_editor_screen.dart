@@ -486,10 +486,11 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       const SizedBox(height: GainerSpacing.xs),
       ..._buildEntries(),
       const SizedBox(height: GainerSpacing.s),
-      GainerPillButton(
-        label: '+ Übung hinzufügen',
-        variant: GainerPillVariant.tonal,
-        expand: true,
+      // Zeilenaktion mit Aktionssymbol wie im Training (Spec 3.4).
+      GainerTextAction(
+        key: const ValueKey('plan-add-exercise'),
+        label: 'Übung hinzufügen',
+        glyph: CupertinoIcons.add,
         onPressed: _addExercise,
       ),
       const SizedBox(height: GainerSpacing.l),
@@ -759,20 +760,12 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                     _SupersetBadge(letter: letter),
                     const SizedBox(width: GainerSpacing.xs),
                   ],
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
+                  // „…“ als Werkzeugtaste: 36 pt Feld, 44 pt Trefferfläche.
+                  GainerToolbarButton(
+                    icon: CupertinoIcons.ellipsis,
+                    semanticLabel: 'Übungsmenü',
+                    compact: true,
                     onPressed: () => _showEntryMenu(index),
-                    child: Semantics(
-                      label: 'Übungsmenü',
-                      child: Icon(
-                        CupertinoIcons.ellipsis,
-                        size: 20,
-                        color: colors.secondaryText,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -835,7 +828,10 @@ class _SupersetBadge extends StatelessWidget {
       width: 24,
       height: 24,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: colors.accent, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: colors.accent,
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
       child: Text(
         letter,
         style: GainerTypography.label.copyWith(color: colors.onAccent),

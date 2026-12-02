@@ -105,9 +105,8 @@ class _WorkoutMenuSheet extends StatelessWidget {
                   GainerListRow(
                     key: const ValueKey('workout-menu-rir'),
                     title: 'RIR anzeigen',
-                    trailing: CupertinoSwitch(
+                    trailing: GainerSwitch(
                       value: viewModel.showRir,
-                      activeTrackColor: colors.accent,
                       onChanged: viewModel.setShowRir,
                     ),
                   ),
@@ -121,9 +120,8 @@ class _WorkoutMenuSheet extends StatelessWidget {
                   GainerListRow(
                     key: const ValueKey('workout-menu-lock-screen'),
                     title: 'Details in Live-Aktivität',
-                    trailing: CupertinoSwitch(
+                    trailing: GainerSwitch(
                       value: viewModel.liveActivityDetails,
-                      activeTrackColor: colors.accent,
                       onChanged: viewModel.setLiveActivityDetails,
                     ),
                   ),

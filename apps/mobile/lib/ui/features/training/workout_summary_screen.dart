@@ -257,7 +257,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.accent,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(GainerRadii.panel + 8),
             ),
             child: Icon(
               CupertinoIcons.checkmark_seal_fill,
@@ -414,17 +414,14 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
           const SizedBox(height: GainerSpacing.xs),
         ],
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(44),
-          onPressed: _resuming ? null : _resume,
-          child: Text(
-            'Noch nicht fertig? Training fortsetzen',
-            textAlign: TextAlign.center,
-            style: GainerTypography.label.copyWith(
-              color: _resuming ? colors.disabledText : colors.accent,
-              fontWeight: FontWeight.w600,
-            ),
+        // Verweis (Spec 3.4): Beschriftung 600 mit Chevron, keine
+        // Textaktion ohne Form.
+        Center(
+          child: GainerTextAction(
+            key: const ValueKey('summary-resume'),
+            label: 'Noch nicht fertig? Training fortsetzen',
+            chevron: true,
+            onPressed: _resuming ? null : _resume,
           ),
         ),
       ],
@@ -450,7 +447,8 @@ String _recordText(NewRecord record, WeightUnit unit) {
   };
 }
 
-/// Block „Dehnen & Mobilität“ mit Name und Dauer je Eintrag und Gesamtdauer.
+/// Block „Dehnen & Mobilität“ als Panel mit Kennung (Spec 4.3): Name und
+/// Dauer je Eintrag, darunter die Gesamtdauer als Anzeige.
 class _MobilitySummaryCard extends StatelessWidget {
   const _MobilitySummaryCard({required this.entries, required this.names});
 
@@ -460,33 +458,55 @@ class _MobilitySummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final caption = GainerTypography.caption.copyWith(
-      color: colors.secondaryText,
-    );
-    final row = GainerTypography.label.copyWith(color: colors.primaryText);
+    final row = GainerTypography.body.copyWith(color: colors.primaryText);
+    final total = mobilityTotalMinutes(entries);
     return GainerCard(
       key: const ValueKey('summary-mobility'),
+      header: GainerPanelHeader(
+        kennung: mobilityBlockTitle,
+        trailing: Text(
+          formatMobilityExerciseCount(entries.length),
+          style: GainerTypography.footnote.copyWith(
+            color: colors.secondaryText,
+          ),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _TableRow(
-            left: mobilityBlockTitle,
-            right: formatMobilityExerciseCount(entries.length),
-            style: caption,
-          ),
           for (final entry in entries) ...[
-            const SizedBox(height: GainerSpacing.xs),
             _TableRow(
               left: names[entry.mobilityExerciseId] ?? mobilityFallbackName,
               right: formatMobilityEntryDuration(entry),
               style: row,
+              rightStyle: row.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
+            const SizedBox(height: GainerSpacing.xs),
           ],
-          const SizedBox(height: GainerSpacing.xs),
-          _TableRow(
-            left: 'Gesamt',
-            right: formatMobilityTotal(entries),
-            style: row.copyWith(fontWeight: FontWeight.w600),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  'Gesamt',
+                  style: GainerTypography.footnote.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ),
+              GainerReadout(
+                key: const ValueKey('summary-mobility-total'),
+                value: formatCount(total),
+                unit: 'min',
+                size: GainerReadoutSize.m,
+                semanticsLabel: '$total ${total == 1 ? 'Minute' : 'Minuten'}',
+                align: TextAlign.end,
+              ),
+            ],
           ),
         ],
       ),
@@ -536,11 +556,15 @@ class _TableRow extends StatelessWidget {
     required this.left,
     required this.right,
     required this.style,
+    this.rightStyle,
   });
 
   final String left;
   final String right;
   final TextStyle style;
+
+  /// Stil des Werts rechts; ohne Angabe [style].
+  final TextStyle? rightStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +581,11 @@ class _TableRow extends StatelessWidget {
         ),
         Expanded(
           flex: 2,
-          child: Text(right, textAlign: TextAlign.end, style: style),
+          child: Text(
+            right,
+            textAlign: TextAlign.end,
+            style: rightStyle ?? style,
+          ),
         ),
       ],
     );

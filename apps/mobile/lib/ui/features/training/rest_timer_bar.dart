@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 
@@ -10,6 +11,7 @@ import 'rest_timer_format.dart';
 import 'rest_timer_sheet.dart';
 import 'rest_timer_toggle_button.dart';
 import 'training_format.dart';
+import 'training_window_keys.dart';
 
 /// Anzeige und Ansage, sobald die Pause abgelaufen ist.
 const restTimerExpiredText = 'Pause vorbei';
@@ -17,14 +19,30 @@ const restTimerExpiredText = 'Pause vorbei';
 /// Seite der Trainingszeit in der Leiste, solange kein Pausentimer aktiv ist.
 enum RestTimerTrainingTimeSide { left, right }
 
-/// Kompakte Pausenleiste am unteren Rand des Trainings. Antippen oder
-/// Hochziehen öffnet [showRestTimerSheet]. Die Leiste ist nur Widget: Platzierung
-/// über der Zahlentastatur übernimmt der Workout-Screen.
+/// Zellen der Segmentskala: eine je 30 s Pause (Spec 5.3), mindestens eine.
+int restTimerSegments(int baseSeconds) =>
+    math.max(1, (baseSeconds / 30).ceil());
+
+/// Pausenleiste im Anzeigefenster (Spec 9.3, Punkt 7), schwebend am unteren
+/// Rand des Trainings:
+/// - oben die Segmentskala (eine Zelle je 30 s) mit Signalfüllung und Zeiger
+/// - links Anhalten/Fortsetzen als neutrale Fenstertaste
+/// - Mitte Kennung „PAUSE · VON 3:00“ (angehalten „ANGEHALTEN“, abgelaufen
+///   „PAUSE VORBEI“) über der Restzeit als Anzeige ohne Animation
+/// - rechts „+15 s“ und ✕ „Pause beenden“
+/// - unten nach einer Haarlinie [nextSet] mit der Kennung „ALS NÄCHSTES“
+///
+/// Läuft die Pause ab, kehrt sich die Leiste einmal um (Signal vollflächig,
+/// 180 + 180 ms) und VoiceOver sagt „Pause vorbei“ an. Antippen oder
+/// Hochziehen öffnet [showRestTimerSheet]. Die Leiste ist nur Widget:
+/// Platzierung über der Zahlentastatur übernimmt der Workout-Screen.
 class RestTimerBar extends StatefulWidget {
   const RestTimerBar({
     required this.controller,
     this.trainingStartedAtUtc,
     this.trainingTimeSide = RestTimerTrainingTimeSide.left,
+    this.nextSet,
+    this.nextSetValues,
     super.key,
   });
 
@@ -36,13 +54,32 @@ class RestTimerBar extends StatefulWidget {
   /// Ob die Trainingszeit links oder rechts neben dem Countdown steht.
   final RestTimerTrainingTimeSide trainingTimeSide;
 
+  /// Nächster offener Satz, etwa „Bankdrücken · Satz 3“; ohne Wert entfällt
+  /// die Zeile „ALS NÄCHSTES“.
+  final String? nextSet;
+
+  /// Werte des nächsten Satzes, etwa „75 kg × 8“; ab Textgröße 1,3
+  /// entfallen sie.
+  final String? nextSetValues;
+
+  /// Ab dieser Textgröße entfallen die Werte in „ALS NÄCHSTES“.
+  static const valuesTextScaleLimit = 1.3;
+
+  /// Dauer je Richtung der einmaligen Umkehrung beim Ablauf.
+  static const expiryFlash = Duration(milliseconds: 180);
+
   @override
   State<RestTimerBar> createState() => _RestTimerBarState();
 }
 
-class _RestTimerBarState extends State<RestTimerBar> {
+class _RestTimerBarState extends State<RestTimerBar>
+    with SingleTickerProviderStateMixin {
   Timer? _clockTicker;
   late RestTimerPhase _phase;
+  late final AnimationController _flash = AnimationController(
+    vsync: this,
+    duration: RestTimerBar.expiryFlash,
+  );
 
   @override
   void initState() {
@@ -69,16 +106,29 @@ class _RestTimerBarState extends State<RestTimerBar> {
   void dispose() {
     widget.controller.removeListener(_onTimerChanged);
     _clockTicker?.cancel();
+    _flash.dispose();
     super.dispose();
   }
 
-  /// Läuft die Pause ab, sagt VoiceOver es an; die Haptik kommt vom Controller.
+  /// Läuft die Pause ab, kehrt sich die Leiste einmal um und VoiceOver sagt
+  /// es an; die Haptik kommt vom Controller.
   void _onTimerChanged() {
     final phase = widget.controller.phase;
     if (phase == _phase) return;
     _phase = phase;
     if (phase == RestTimerPhase.expired && mounted) {
       gainerAnnounce(context, restTimerExpiredText);
+      unawaited(_flashOnce());
+    }
+  }
+
+  Future<void> _flashOnce() async {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    try {
+      await _flash.forward(from: 0).orCancel;
+      await _flash.reverse().orCancel;
+    } on TickerCanceled {
+      // Die Leiste ist verschwunden, bevor die Umkehrung fertig war.
     }
   }
 
@@ -98,7 +148,6 @@ class _RestTimerBarState extends State<RestTimerBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final controller = widget.controller;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -108,104 +157,75 @@ class _RestTimerBarState extends State<RestTimerBar> {
       onVerticalDragEnd: (details) {
         if ((details.primaryVelocity ?? 0) < -200) _open();
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(GainerRadii.card),
-          ),
+      child: GainerDisplayWindow(
+        margin: const EdgeInsets.fromLTRB(
+          GainerDisplayWindow.edgeMargin,
+          GainerSpacing.xxs,
+          GainerDisplayWindow.edgeMargin,
+          GainerSpacing.xs,
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
-            GainerSpacing.xs,
-            GainerSpacing.m,
-            GainerSpacing.s,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 36,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: colors.separator,
-                  borderRadius: BorderRadius.circular(3),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.s,
+                GainerSpacing.s,
+                GainerSpacing.s,
+                GainerSpacing.s,
+              ),
+              // Wie eine Navigationsleiste wächst die Leiste nur bis 1,3;
+              // die Restzeit ist eine Anzeige und ohnehin bei 1,3 gekappt.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: RestTimerBar.valuesTextScaleLimit,
+                child: AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) => _content(context),
                 ),
               ),
-              const SizedBox(height: GainerSpacing.xs),
-              AnimatedBuilder(
-                animation: controller,
-                builder: (context, _) => _buildRow(context),
-              ),
-            ],
-          ),
+            ),
+            Positioned.fill(child: _ExpiryFlash(animation: _flash)),
+          ],
         ),
       ),
     );
   }
 
+  Widget _content(BuildContext context) {
+    final controller = widget.controller;
+    final next = widget.nextSet;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Die Skala wiederholt nur die Restzeit; VoiceOver liest den
+        // Countdown in der Mitte.
+        ExcludeSemantics(
+          child: GainerScale(
+            progress: controller.progress,
+            emphasis: GainerScaleEmphasis.segmented,
+            segments: restTimerSegments(controller.state.baseDurationSeconds),
+            semanticsLabel: 'Restpause',
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.s),
+        _buildRow(context),
+        if (next != null) _NextSetLine(set: next, values: widget.nextSetValues),
+      ],
+    );
+  }
+
   Widget _buildRow(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final controller = widget.controller;
     final phase = controller.phase;
     final running = phase == RestTimerPhase.running;
-    final startedAt = widget.trainingStartedAtUtc;
-    final trainingTime = startedAt != null && phase == RestTimerPhase.ready
-        ? Text(
-            formatElapsed(controller.now.toUtc().difference(startedAt.toUtc())),
-            style: GainerTypography.timer.copyWith(color: colors.secondaryText),
-          )
-        : null;
+    final trainingTime = _trainingTime(context, phase);
     // stop() hält nur an; beendet wird über das X.
     final toggle = RestTimerToggleButton(
       phase: phase,
       onPressed: () => running ? controller.stop() : controller.start(),
     );
-    final expired = phase == RestTimerPhase.expired;
-    final countdownText = formatRestTimerCountdown(controller.remainingSeconds);
-    // Abgelaufen steht der Zustand als Text da, nicht nur als Farbe.
-    final countdown = GainerPressable(
-      key: const ValueKey('rest-timer-bar-open'),
-      onTap: _open,
-      effect: GainerPressEffect.dim,
-      semanticLabel: expired
-          ? '$restTimerExpiredText, Timer öffnen'
-          : phase == RestTimerPhase.paused
-          ? 'Pausentimer angehalten bei $countdownText, Timer öffnen'
-          : 'Pausentimer $countdownText, Timer öffnen',
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Benennt die Zahl, damit sie nicht mit der Trainingszeit
-              // verwechselt wird; angehalten steht der Zustand als Wort da.
-              if (!expired)
-                ExcludeSemantics(
-                  child: Text(
-                    phase == RestTimerPhase.paused ? 'Angehalten' : 'Pause',
-                    style: GainerTypography.caption.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ),
-              Text(
-                expired ? restTimerExpiredText : countdownText,
-                textAlign: TextAlign.center,
-                style: GainerTypography.timer.copyWith(
-                  fontSize: expired ? 20 : 24,
-                  color: expired ? colors.accent : colors.primaryText,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
     // Das X beendet die Pause samt Benachrichtigung; die Ansage sagt das.
-    final close = GainerToolbarButton(
+    final close = TrainingWindowKey(
       icon: CupertinoIcons.xmark,
       semanticLabel: 'Pause beenden',
       onPressed: () => controller.close(),
@@ -214,30 +234,27 @@ class _RestTimerBarState extends State<RestTimerBar> {
     // wirkt es nicht mehr, und „Pause vorbei“ braucht den Platz.
     final canAdjust =
         phase == RestTimerPhase.running || phase == RestTimerPhase.paused;
-    final leading =
-        trainingTime != null &&
-            widget.trainingTimeSide == RestTimerTrainingTimeSide.left
-        ? trainingTime
-        : null;
-    final trailing =
-        trainingTime != null &&
-            widget.trainingTimeSide == RestTimerTrainingTimeSide.right
-        ? trainingTime
-        : null;
+    final left = widget.trainingTimeSide == RestTimerTrainingTimeSide.left;
     return Row(
       children: [
-        if (leading != null) ...[
-          leading,
+        if (trainingTime != null && left) ...[
+          trainingTime,
           const SizedBox(width: GainerSpacing.xs),
         ],
         toggle,
-        Expanded(child: countdown),
-        if (trailing != null) ...[
+        const SizedBox(width: GainerSpacing.s),
+        Expanded(child: _countdown(context, phase)),
+        if (trainingTime != null && !left) ...[
           const SizedBox(width: GainerSpacing.xs),
-          trailing,
+          trainingTime,
         ],
+        const SizedBox(width: GainerSpacing.xs),
         if (canAdjust) ...[
-          _ExtendButton(
+          TrainingWindowKey(
+            key: const ValueKey('rest-timer-bar-extend'),
+            label: '+15 s',
+            width: _extendWidth,
+            semanticLabel: '15 Sekunden mehr',
             onPressed: () {
               unawaited(GainerHaptics.selection());
               unawaited(controller.adjust(restTimerAdjustStepSeconds));
@@ -245,44 +262,150 @@ class _RestTimerBarState extends State<RestTimerBar> {
           ),
           // Abstand, damit sich die Tap-Flächen von „+15 s“ und X nicht
           // berühren.
-          const SizedBox(width: GainerSpacing.s),
-        ] else
           const SizedBox(width: GainerSpacing.xs),
+        ],
         close,
       ],
     );
   }
+
+  Widget? _trainingTime(BuildContext context, RestTimerPhase phase) {
+    final startedAt = widget.trainingStartedAtUtc;
+    if (startedAt == null || phase != RestTimerPhase.ready) return null;
+    final colors = GainerDesign.colorsOf(context);
+    return Text(
+      formatElapsed(
+        widget.controller.now.toUtc().difference(startedAt.toUtc()),
+      ),
+      style: GainerTypography.timer.copyWith(color: colors.secondaryText),
+    );
+  }
+
+  /// Benannte Restzeit: Kennung über der Anzeige. Abgelaufen steht der
+  /// Zustand als Kennung da, nicht nur als Farbe.
+  Widget _countdown(BuildContext context, RestTimerPhase phase) {
+    final controller = widget.controller;
+    final countdownText = formatRestTimerCountdown(controller.remainingSeconds);
+    final total = formatRestTimerCountdown(
+      controller.state.baseDurationSeconds,
+    );
+    final kennung = switch (phase) {
+      RestTimerPhase.expired => 'Pause vorbei',
+      RestTimerPhase.paused => 'Angehalten',
+      RestTimerPhase.running => 'Pause · von $total',
+      RestTimerPhase.ready => 'Pause',
+    };
+    final semanticLabel = switch (phase) {
+      RestTimerPhase.expired => '$restTimerExpiredText, Timer öffnen',
+      RestTimerPhase.paused =>
+        'Pausentimer angehalten bei $countdownText, Timer öffnen',
+      RestTimerPhase.running ||
+      RestTimerPhase.ready => 'Pausentimer $countdownText, Timer öffnen',
+    };
+    return GainerPressable(
+      key: const ValueKey('rest-timer-bar-open'),
+      onTap: _open,
+      effect: GainerPressEffect.dim,
+      semanticLabel: semanticLabel,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GainerKennung(kennung),
+              GainerReadout(
+                value: countdownText,
+                size: GainerReadoutSize.xl,
+                semanticsLabel: countdownText,
+                animate: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// „+15 s“ in der Leiste: verlängert die laufende oder angehaltene Pause.
-class _ExtendButton extends StatelessWidget {
-  const _ExtendButton({required this.onPressed});
+/// Breite von „+15 s“: fest, damit die Restzeit auch auf 320 pt Platz hat.
+const _extendWidth = 64.0;
 
-  final VoidCallback onPressed;
+/// Einmalige Umkehrung beim Ablauf: Signal deckt die Leiste und blendet
+/// zurück.
+class _ExpiryFlash extends StatelessWidget {
+  const _ExpiryFlash({required this.animation});
+
+  final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: '15 Sekunden mehr',
-      excludeSemantics: true,
-      child: CupertinoButton(
-        key: const ValueKey('rest-timer-bar-extend'),
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(44),
-        onPressed: onPressed,
-        child: SizedBox(
-          width: 52,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '+15 s',
-              maxLines: 1,
-              style: GainerTypography.body.copyWith(
-                color: colors.accent,
-                fontWeight: FontWeight.w600,
-              ),
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, _) => animation.value <= 0
+              ? const SizedBox.shrink()
+              : Opacity(
+                  opacity: animation.value,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.signal,
+                      borderRadius: BorderRadius.circular(GainerRadii.window),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// „ALS NÄCHSTES · Bankdrücken · Satz 3 · 75 kg × 8“ unter einer Haarlinie.
+/// Ab Textgröße 1,3 entfallen die Werte, damit der Name lesbar bleibt.
+class _NextSetLine extends StatelessWidget {
+  const _NextSetLine({required this.set, required this.values});
+
+  final String set;
+  final String? values;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final large =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        RestTimerBar.valuesTextScaleLimit;
+    final shown = values;
+    final text = [set, if (!large && shown != null) shown].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.s),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.separator)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: GainerSpacing.s),
+          child: Semantics(
+            label: 'Als Nächstes: ${text.replaceAll(' · ', ', ')}',
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: GainerSpacing.xs,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const GainerKennung('Als Nächstes'),
+                Text(
+                  text,
+                  style: GainerTypography.meta.copyWith(
+                    color: colors.primaryText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

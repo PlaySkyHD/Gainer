@@ -234,17 +234,13 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       _ => null,
     };
     if (key == null) return null;
-    return CupertinoButton(
-      key: key,
-      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-      minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-      onPressed: () => setState(() => _editing = !_editing),
-      child: Text(
-        _editing ? 'Fertig' : 'Bearbeiten',
-        style: GainerTypography.body.copyWith(
-          color: GainerDesign.colorsOf(context).accent,
-          fontWeight: _editing ? FontWeight.w600 : FontWeight.w400,
-        ),
+    // Tonale Kopftaste (Spec 3.4): 36 hoch, Trefferfläche 44.
+    return GainerHeaderActionScope(
+      child: GainerPillButton(
+        key: key,
+        label: _editing ? 'Fertig' : 'Bearbeiten',
+        variant: GainerPillVariant.tonal,
+        onPressed: () => setState(() => _editing = !_editing),
       ),
     );
   }

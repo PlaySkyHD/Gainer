@@ -107,11 +107,18 @@ jobs:
           ref: ${{ github.head_ref }}
           persist-credentials: false
 
-      # Without --enforce-lockfile, so pub rewrites a pubspec.lock that does not match pubspec.yaml.
-      - name: Set up pinned Flutter and resolve packages
+      - name: Set up pinned Flutter
         uses: ./.github/actions/setup-flutter-linux
         with:
-          enforce-lockfile: 'false'
+          resolve-packages: 'false'
+
+      # Deliberately without --enforce-lockfile, so pub rewrites a pubspec.lock that does not match
+      # Dependabot's pubspec.yaml. This job holds no secrets, push-pub commits the result, and every
+      # other job resolves from that lock file again. Sonar ignores S8550 for this file only (e8 in
+      # sonar-backend.yml).
+      - name: Resolve packages and rewrite the lock file
+        working-directory: apps/mobile
+        run: flutter pub get
 
       # Always regenerated: Pigeon can also change through pubspec.lock alone, and unchanged
       # bindings leave no diff.

@@ -4,10 +4,10 @@ description: >
   app's Dart packages from the lockfile.
 
 inputs:
-  enforce-lockfile:
+  resolve-packages:
     description: >
-      'true' resolves strictly from pubspec.lock. 'false' lets pub rewrite the lock file; only the
-      Dependabot workflow uses that to repair a stale lock file.
+      'true' resolves strictly from pubspec.lock. 'false' skips resolution; only the Dependabot
+      workflow uses that and rewrites a stale lock file in its own step.
     required: false
     default: 'true'
 
@@ -43,17 +43,13 @@ runs:
           ~/.pub-cache/hosted-hashes/pub.dev
         key: ${{ runner.os }}-dart-pub-${{ hashFiles('apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
 
+    # Always locked here: Sonar rule S8550 flags unlocked resolution, and every job except the
+    # Dependabot lock file repair must build from the committed pubspec.lock.
     - name: Resolve dependencies
+      if: inputs.resolve-packages != 'false'
       shell: bash
       working-directory: apps/mobile
-      env:
-        ENFORCE_LOCKFILE: ${{ inputs.enforce-lockfile }}
-      run: |
-        if [[ "$ENFORCE_LOCKFILE" == 'false' ]]; then
-          flutter pub get
-        else
-          flutter pub get --enforce-lockfile
-        fi
+      run: flutter pub get --enforce-lockfile
 
     # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
     # failed main runs with "618 jwt:expired". Its build hook checks a present file against the

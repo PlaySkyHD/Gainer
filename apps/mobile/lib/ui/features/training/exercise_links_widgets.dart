@@ -161,7 +161,7 @@ class ExerciseContextSections extends StatelessWidget {
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
           key: const ValueKey('context-shares'),
-          header: 'Anteil am Wochenvolumen',
+          header: 'Wochenvolumen',
           footer:
               'Arbeitssätze je Woche in 3 Monaten, Hilfsmuskeln zählen halb.',
           children: [

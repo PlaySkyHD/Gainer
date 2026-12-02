@@ -2,7 +2,7 @@
 
 ### Requirement: Vorwerte als Platzhalter
 
-Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwertquelle als Platzhalter zeigen: lesbar in normaler Schrift und Sekundärfarbe, eingetragene Werte halbfett in Primärfarbe, sodass der Unterschied nicht nur an der Farbe hängt. Platzhalter MUST NOT gespeichert werden, solange der Nutzer sie nicht einträgt oder beim Beenden übernimmt.
+Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwertquelle als Platzhalter zeigen: in Geist Mono Regular und Platzhalterfarbe, eingetragene Werte in Geist Mono halbfett und Primärfarbe, sodass der Unterschied nicht nur an der Farbe hängt. Platzhalter MUST NOT gespeichert werden, solange der Nutzer sie nicht einträgt oder beim Beenden übernimmt.
 
 #### Scenario: Platzhalter anzeigen
 - **GIVEN** das letzte Training mit Bankdrücken enthielt 100 kg × 8 und 100 kg × 7
@@ -11,36 +11,36 @@ Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwert
 
 #### Scenario: Platzhalter per Tipp übernehmen
 - **GIVEN** ein Satz zeigt den Platzhalter 100 × 8
-- **WHEN** der Nutzer auf den Statuskreis rechts in der Zeile tippt
+- **WHEN** der Nutzer auf das Statusfeld rechts in der Zeile tippt
 - **THEN** werden 100 kg und 8 Wiederholungen als eigene Werte gespeichert
 
 #### Scenario: Keine Vorwerte vorhanden
 - **GIVEN** es gibt kein früheres Training mit dieser Übung
 - **WHEN** ein Satz angezeigt wird
-- **THEN** bleiben die Felder leer und der Statuskreis ist nicht tippbar
+- **THEN** bleiben die Felder leer und das Statusfeld ist nicht tippbar
 
 ### Requirement: Kopf des Trainingsscreens
 
-Ein aktives Training SHALL oben links einen Minimieren-Button, mittig die Laufzeit und rechts Timer, Menü und die kompakte, tonale Kapsel „Beenden“ zeigen, alle auf dem 16-pt-Rand. Die gefüllte Akzentfläche MUST der Aktion des Moments gehören („Pause starten“ bzw. Pausenleiste), nicht dem Ausgang. Der Trainingstitel steht groß am Anfang des Inhalts; ein Tipp darauf ändert ihn. Ein historisches Training zeigt links einen runden Schließen-Knopf (X), mittig Titel und Datum und rechts das Menü.
+Ein aktives Training SHALL oben links die Werkzeugtaste Minimieren (⌄), daneben die Laufzeit und rechts Timer, Menü und die tonale Kopftaste „Beenden“ zeigen, alle auf dem 16-pt-Rand. Die Signalfläche MUST der Aktion des Moments gehören („Pause starten“ bzw. Pausenleiste), nicht dem Ausgang. Der Trainingstitel steht groß am Anfang des Inhalts; ein Tipp darauf ändert ihn. Ein historisches Training zeigt links die Werkzeugtaste Schließen (X), mittig Titel und Datum und rechts das Menü.
 
 #### Scenario: Historisches Training öffnen
 - **GIVEN** ein abgeschlossenes Training vom 15. Oktober
 - **WHEN** der Nutzer es im Tagebuch öffnet
-- **THEN** zeigt der Kopf einen runden Schließen-Knopf, den Titel mit „Do. 15.10.“ und das Menü, aber keine „Beenden“-Kapsel
+- **THEN** zeigt der Kopf die Werkzeugtaste Schließen, den Titel mit „Do. 15.10.“ und das Menü, aber keine Taste „Beenden“
 
 #### Scenario: Kopf eines gerade gestarteten Trainings
 - **GIVEN** ein aktives Training wurde gerade gestartet
 - **WHEN** der Trainingsscreen erscheint
-- **THEN** zeigt der Kopf mittig „0:00“ und „Beenden“ als tonale Kapsel ohne Akzentfüllung
+- **THEN** zeigt der Kopf „0:00“ und „Beenden“ als tonale Taste ohne Signalfläche
 
 ### Requirement: Metadatenkarte
 
-Oberhalb der Übungen SHALL eine Karte mit den Zeilen „Startzeit“, bei beendeten Trainings „Endzeit“, und „Notizen“ mit Pfeil stehen; der Titel steht im Kopf. Antippen einer Zeit öffnet ein Sheet mit den Zeilen „Datum“ und „Uhrzeit“, deren Kalender bzw. Uhrzeit unter der Zeile aufklappt; „Fertig“ übernimmt.
+Unter dem Trainingstitel SHALL statt einer Karte eine Reihe Meta-Chips stehen: „Start 18:53“ mit Uhr, bei beendeten Trainings „Ende 19:40“, und „Notiz“ mit Sprechblase; sie öffnen die vorhandenen Editoren. Antippen einer Zeit öffnet ein Sheet mit den Zeilen „Datum“ und „Uhrzeit“, deren Kalender bzw. Uhrzeit unter der Zeile aufklappt; „Fertig“ übernimmt.
 
 #### Scenario: Startzeit ändern
-- **GIVEN** die Metadatenkarte eines Trainings
-- **WHEN** der Nutzer „Startzeit“ antippt, unter „Uhrzeit“ eine neue Zeit wählt und „Fertig“ tippt
-- **THEN** zeigt die Zeile den neuen Wert und die Trainingsdauer im Tagebuch passt sich an
+- **GIVEN** die Meta-Chips eines Trainings mit „Start 18:53“
+- **WHEN** der Nutzer „Start 18:53“ antippt, unter „Uhrzeit“ eine neue Zeit wählt und „Fertig“ tippt
+- **THEN** zeigt der Chip den neuen Wert und die Trainingsdauer im Tagebuch passt sich an
 
 ### Requirement: Übungskarte
 
@@ -53,12 +53,12 @@ Jeder Übungsblock SHALL eine Karte sein mit Übungsname (fett), darunter der Ü
 
 ### Requirement: Satzzeile
 
-Über den Sätzen einer Übung SHALL einmal eine Spaltenüberschrift „Satz“, „Kg“, „Wdh.“ (und „RIR“, falls eingeschaltet) stehen. Eine Satzzeile SHALL links das Satzlabel im Kreis (Nummer, W oder D), dann die Eingabefelder als graue Felder und rechts einen Statuskreis zeigen. Ein Tipp auf das Satzlabel öffnet das Satzmenü (Satzart, Notiz, Duplizieren, Verschieben, Entfernen). Eine Satznotiz steht nur, wenn es eine gibt, als Zeile darunter. Spalten richten sich nach dem Übungstyp. Platzhalter-Vorwerte sind klar von eingetragenen Werten unterschieden.
+Über den Sätzen einer Übung SHALL einmal die Spaltenköpfe „Satz“, „Kg“, „Wdh.“ (und „RIR“, falls eingeschaltet) als Kennungen stehen. Eine Satzzeile SHALL links die Satznummer im Quadrat (26 pt, Radius 6; Nummer, W oder D), dann die Eingabefelder und rechts das Statusfeld (Quadrat 40 pt) zeigen. Ein Tipp auf die Satznummer öffnet das Satzmenü (Satzart, Notiz, Duplizieren, Verschieben, Entfernen). Eine Satznotiz steht nur, wenn es eine gibt, darunter. Spalten richten sich nach dem Übungstyp.
 
 #### Scenario: Zeile mit Vorwert und Eintrag
 - **GIVEN** Satz 1 ist mit 20 kg × 6 eingetragen, Satz 2 zeigt den Vorwert 15 × 7
 - **WHEN** die Übungskarte angezeigt wird
-- **THEN** erscheinen 20 und 6 halbfett in Primärtext, 15 und 7 normal in Sekundärtext, und die Labels Kg und Wdh. stehen nur einmal über den Sätzen
+- **THEN** erscheinen 20 und 6 halbfett in Primärtext, 15 und 7 normal in Platzhalterfarbe, und die Kennungen Kg und Wdh. stehen nur einmal über den Sätzen
 
 #### Scenario: Reines Körpergewicht
 - **GIVEN** eine Übung vom Typ reines Körpergewicht
@@ -86,39 +86,39 @@ Die Übungsauswahl SHALL als Sheet mit dem Standard-Kopf (Schließen links, Tite
 
 ### Requirement: Satzlabel übernimmt Vorwerte
 
-Der Statuskreis rechts in der Satzzeile SHALL eine Trefferfläche von mindestens 44 × 44 pt haben und nur dann tippbar sein, wenn ein Vorwert mindestens ein leeres Feld des Satzes füllen würde; sonst ist er für VoiceOver nur Anzeige. Die Übernahme SHALL mit leichter Haptik und Ansage bestätigt werden.
+Das Statusfeld rechts in der Satzzeile SHALL eine Trefferfläche von 52 × 52 pt haben und nur dann tippbar sein, wenn ein Vorwert mindestens ein leeres Feld des Satzes füllen würde; sonst ist er für VoiceOver nur Anzeige. Die Übernahme SHALL mit leichter Haptik und Ansage bestätigt werden.
 
 #### Scenario: Kein Vorwert vorhanden
 - **GIVEN** Satz 1 hat keinen Vorwert
-- **WHEN** VoiceOver den Statuskreis erreicht
+- **WHEN** VoiceOver das Statusfeld erreicht
 - **THEN** liest es „Satz 1“ ohne Button-Eigenschaft, und ein Tipp ändert nichts
 
 ### Requirement: Vollständiger Satz wird bestätigt
 
-Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben, „Übung: Satz N erfasst“ ansagen, die Zeile getönt hinterlegen und den Statuskreis als gefüllten Haken in Akzentfarbe zeigen. Tippt der Nutzer den Statuskreis, während ein Feld desselben Satzes offen ist, MUST die App zuerst dessen Text speichern und die Tastatur schließen. Ein erfasster Satz, der genau die Vorwerte ohne RIR und Notiz enthält, SHALL sich per Tipp auf den Haken wieder öffnen; innerhalb von 500 ms nach dem Erfassen nicht, damit ein Doppeltipp ihn nicht sofort zurücknimmt.
+Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben, „Übung: Satz N erfasst“ ansagen, die Werte ohne Feldfläche zeigen und das Statusfeld als gefülltes Signalquadrat mit Tintenhaken zeigen. Ein erfasster Satz, der genau die Vorwerte ohne RIR und Notiz enthält, SHALL sich per Tipp auf den Haken wieder öffnen; innerhalb von 500 ms nach dem Erfassen nicht, damit ein Doppeltipp ihn nicht sofort zurücknimmt.
 
 #### Scenario: Satz wird vollständig
 - **GIVEN** Satz 1 von Bankdrücken hat 80 kg und keine Wiederholungen
 - **WHEN** der Nutzer 8 Wiederholungen einträgt
-- **THEN** gibt die App leichte Haptik, sagt „Bankdrücken: Satz 1 erfasst“ an, tönt die Zeile und zeigt den Haken von Satz 1
+- **THEN** gibt die App leichte Haptik, sagt „Bankdrücken: Satz 1 erfasst“ an und zeigt den Haken von Satz 1 als gefülltes Signalquadrat
 
 #### Scenario: Versehentlich übernommenen Satz wieder öffnen
-- **GIVEN** Satz 2 wurde per Statuskreis mit den Vorwerten 80 kg × 8 erfasst
+- **GIVEN** Satz 2 wurde per Statusfeld mit den Vorwerten 80 kg × 8 erfasst
 - **WHEN** der Nutzer eine Sekunde später den Haken erneut tippt
 - **THEN** ist Satz 2 wieder offen und zeigt 80 kg × 8 als Vorwert
 
 ### Requirement: Trefferflächen der Übungskarte
 
-Satzlabel, Statuskreis, Satzfelder und „Satz hinzufügen“ der Übungskarte SHALL mindestens 44 pt groß sein. Bei Textgröße 1,3 und 2 MUST die Satzzeile ohne Überlauf bleiben; Felder und Satzkreis wachsen mit der Schrift.
+Satznummer, Satzfelder und „Satz hinzufügen“ der Übungskarte SHALL mindestens 44 pt Trefferfläche haben, das Statusfeld 52 pt. Bei Textgröße 1,3 und 2 MUST die Satzzeile ohne Überlauf bleiben; Felder und Statusfeld wachsen bis Faktor 1,5 mit der Schrift.
 
 #### Scenario: Große Schrift
 - **GIVEN** Textgröße 2
 - **WHEN** ein Training mit Satzzeilen angezeigt wird
-- **THEN** läuft keine Satzzeile über, und das Satzlabel ist mindestens 44 pt groß
+- **THEN** läuft keine Satzzeile über, und die Satznummer hat mindestens 44 pt Trefferfläche
 
 ### Requirement: Plan- und Wiederholen-Ansichten
 
-Der Planeditor SHALL einen großen Titel, darunter einen ruhigen Knopf „Training beginnen“, eine Karte mit Name und Notizen, die Wahl „Gewichte übernehmen aus“ mit den Haken-Zeilen „Letztem Training der Übung“ und „Letztem Training mit diesem Plan“ sowie je eine Karte pro Eintrag mit Satzanzahl und „+ Übung hinzufügen“ zeigen. „Training wiederholen“ ist ein Sheet mit „Training beginnen“ und den Vorwertquellen „Aktuellste“, „Wiederholtes Training“ sowie, nur bei einem Training aus einem Plan, „Trainingsplan“, mit Haken an der gewählten.
+Der Planeditor SHALL einen großen Titel, die tonale Taste „Training beginnen“, ein Panel mit Name und Notizen, die Wahl „Gewichte übernehmen aus“ („Letztem Training der Übung“ oder „Letztem Training mit diesem Plan“), je Eintrag ein Panel mit Satzanzahl und „Übung hinzufügen“ zeigen. „Training wiederholen“ ist ein Sheet mit „Training beginnen“ und den Vorwertquellen „Aktuellste“, „Wiederholtes Training“ und, nur bei Trainings aus einem Plan, „Trainingsplan“; die gewählte trägt einen Haken.
 
 #### Scenario: Vorwertquelle beim Wiederholen
 - **GIVEN** das Sheet „Training wiederholen“ für ein Training vom 9. Oktober
@@ -213,7 +213,7 @@ Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dor
 
 ### Requirement: Zahleneingabe mit Navigationsleiste
 
-Beim Fokus auf ein Zahlenfeld SHALL über der Ziffernblock-Tastatur eine Leiste mit „zurück“, „weiter“ und „fertig“ sowie einem Button zum Ausblenden der Tastatur erscheinen. „Weiter“ springt von Kg zu Wdh. und von Wdh. zum Kg-Feld des nächsten Satzes. Darüber bleibt die kompakte Timerleiste sichtbar. Ein Tipp in ein Zahlenfeld ohne Fokus sowie „weiter“ und „zurück“ MUST den Wert im Zielfeld markieren, damit eine neue Zahl ihn ersetzt; ein von iOS wiederhergestellter Fokus markiert nichts. Kehrt die App nach dem Sperren oder einem App-Wechsel zurück, MUST das zuvor fokussierte Feld den Fokus behalten, wenn beim Verlassen die Tastatur offen war; sonst MUST kein Feld den Fokus haben.
+Beim Fokus auf ein Zahlenfeld SHALL über dem Ziffernblock eine Leiste mit „zurück“, „weiter“, „fertig“ und einem Button zum Ausblenden der Tastatur erscheinen, darüber die Timerleiste. „Weiter“ springt von Kg zu Wdh. und von Wdh. zum Kg-Feld des nächsten Satzes. Ein Tipp in ein Feld ohne Fokus sowie „weiter“ und „zurück“ MUST den Zielwert markieren, damit eine neue Zahl ihn ersetzt. Nach Sperren oder App-Wechsel MUST das Feld den Fokus nur behalten, wenn beim Verlassen die Tastatur offen war.
 
 #### Scenario: Durch Sätze navigieren
 - **GIVEN** das Wdh.-Feld von Satz 1 ist fokussiert und 6 ist eingetragen
@@ -237,6 +237,24 @@ Beim Fokus auf ein Zahlenfeld SHALL über der Ziffernblock-Tastatur eine Leiste 
 
 ## ADDED Requirements
 
+### Requirement: Haken speichert offenes Feld
+
+Tippt der Nutzer das Statusfeld, während ein Feld desselben Satzes offen ist, MUST die App zuerst dessen Text speichern und die Tastatur schließen, bevor sie Vorwerte übernimmt.
+
+#### Scenario: Statusfeld bei offenem Feld
+- **GIVEN** Satz 1 zeigt den Vorwert 100 × 8 und sein leeres Kg-Feld ist fokussiert
+- **WHEN** der Nutzer das Statusfeld tippt
+- **THEN** ist Satz 1 mit 100 kg × 8 erfasst, kein Feld hat den Fokus und die Tastatur ist geschlossen
+
+### Requirement: Wiederhergestellter Fokus markiert nichts
+
+Stellt iOS den Fokus eines Zahlenfelds nach Sperren oder App-Wechsel wieder her, MUST der Wert unmarkiert bleiben; ohne offene Tastatur beim Verlassen MUST nach der Rückkehr kein Feld den Fokus haben.
+
+#### Scenario: Wert bleibt nach der Rückkehr stehen
+- **GIVEN** das Kg-Feld von Satz 1 zeigt 80 und ist bei offener Tastatur fokussiert
+- **WHEN** der Nutzer das iPhone sperrt und zurückkehrt
+- **THEN** hat das Kg-Feld wieder den Fokus, und 80 ist nicht markiert
+
 ### Requirement: Trainingsmenü mit Zustand
 
 Das Menü „…“ eines Trainings SHALL ein Sheet „Optionen“ sein: unter „Aktionen“ zuerst („Als Trainingsplan speichern“, „Übungen neu anordnen“, „Titel ändern“), dann unter „Anzeige“ Einstellungen mit sichtbarem Zustand – Schalter „RIR anzeigen“ und „Details in Live-Aktivität“, „Aufwärmhinweis“ und „Gewichtseinheit“ mit ihrem Wert – und am Ende „Training löschen“ als rote Zeile mit Bestätigung. Schalter wirken sofort, das Sheet bleibt offen.
@@ -257,12 +275,12 @@ Oben rechts im Trainings-Tab SHALL auf allen Segmenten „+“ (VoiceOver „Tra
 
 ### Requirement: Leiste des Trainings-Tabs
 
-Der Trainings-Tab SHALL in allen Segmenten dieselbe Leiste zeigen: rechts „+“, links den Textknopf „Bearbeiten“ bzw. „Fertig“ nur dort und nur dann, wo der Inhalt bearbeitbar ist (Tagebuch mit Einträgen, Pläne mit Plänen), immer an derselben Stelle. Die Planliste MUST kein eigenes „Bearbeiten“ neben ihrer Überschrift zeigen.
+Der Trainings-Tab SHALL in allen Segmenten dieselbe Leiste zeigen: rechts „+“, links die tonale Kopftaste „Bearbeiten“ bzw. „Fertig“ nur dort und nur dann, wo der Inhalt bearbeitbar ist (Tagebuch mit Einträgen, Pläne mit Plänen), immer an derselben Stelle. Die Planliste MUST kein eigenes „Bearbeiten“ neben ihrer Überschrift zeigen.
 
 #### Scenario: Gleiche Leiste in allen Segmenten
 - **GIVEN** ein Tagebucheintrag und ein Plan
 - **WHEN** der Nutzer zwischen Tagebuch, Pläne und Statistik wechselt
-- **THEN** steht „+“ immer am selben Ort, „Bearbeiten“ links in Tagebuch und Pläne an derselben Stelle und in Statistik nicht
+- **THEN** steht „+“ immer am selben Ort, die Kopftaste „Bearbeiten“ links in Tagebuch und Pläne an derselben Stelle und in Statistik nicht
 
 #### Scenario: Leeres Tagebuch
 - **GIVEN** das Tagebuch hat keine Einträge

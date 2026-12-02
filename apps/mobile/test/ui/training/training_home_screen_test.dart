@@ -142,7 +142,13 @@ void main() {
       await seedPlan(harness, name: 'Ganzkörper A');
     });
     await pumpHome(tester);
-    Finder add() => find.byIcon(CupertinoIcons.add);
+    // „+“ der Leiste; „Neuer Plan“ trägt ein eigenes Plus-Aktionssymbol.
+    Finder add() => find.descendant(
+      of: find.byWidgetPredicate(
+        (widget) => widget is GainerToolbarButton || widget is GainerMenuButton,
+      ),
+      matching: find.byIcon(CupertinoIcons.add),
+    );
 
     // Tagebuch: Bearbeiten links, Plus rechts.
     expect(find.text('Bearbeiten'), findsOneWidget);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/workout_input.dart';
@@ -59,11 +61,12 @@ class SetFieldFocus {
 }
 
 /// Spaltenmaße des Satzrasters. Kopfzeile und Satzzeilen teilen sie, damit
-/// „Kg“ und „Wdh.“ genau über ihren Feldern stehen.
+/// „KG“ und „WDH.“ genau über ihren Feldern stehen.
 abstract final class SetGrid {
-  /// Breite der Satznummer und der Statusspalte (Tap-Ziel 44 pt).
-  static const double sideWidth = 44;
-  static const double gap = GainerSpacing.xs;
+  /// Breite der Satznummer und der Statusspalte: so breit wie die
+  /// Trefferfläche des Hakens (52 pt, Spec 9.3).
+  static const double sideWidth = GainerSizes.setSide;
+  static const double gap = GainerSpacing.setGap;
   static const int valueFlex = 3;
   static const int rirFlex = 2;
 
@@ -72,8 +75,8 @@ abstract final class SetGrid {
   static const double maxTextScale = 1.5;
 }
 
-/// Spaltenüberschrift einmal je Übung: „Satz“, Gewicht, „Wdh.“, optional
-/// „RIR“. Die Statusspalte rechts bleibt ohne Text.
+/// Spaltenüberschrift einmal je Übung als Kennungen: „SATZ“, Gewicht,
+/// „WDH.“, optional „RIR“. Die Statusspalte rechts bleibt ohne Text.
 class SetGridHeader extends StatelessWidget {
   const SetGridHeader({
     required this.kind,
@@ -88,17 +91,11 @@ class SetGridHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final style = GainerTypography.caption.copyWith(
-      color: colors.secondaryText,
-      fontWeight: FontWeight.w600,
-    );
-    Widget cell(String text) => Text(
-      text,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: style,
+    Widget cell(String text) => Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: GainerKennung(text, textAlign: TextAlign.center),
+      ),
     );
     // Die Felder sagen ihre Beschriftung selbst an; die Kopfzeile ist nur Optik.
     return ExcludeSemantics(
@@ -132,11 +129,17 @@ class SetGridHeader extends StatelessWidget {
   }
 }
 
-/// Eine Satzzeile im Raster `[Satz] [Gewicht] [Wdh.] [(RIR)] [Status]`.
-/// Gültige Eingaben werden sofort an die Callbacks gemeldet; ungültige
-/// markiert das Feld und ändern nichts. Die Satznummer öffnet das Satzmenü,
-/// der Status rechts übernimmt den Vorwert. Eine Satznotiz steht nur dann
-/// unter der Zeile, wenn es eine gibt.
+/// Eine Satzzeile im Raster `[Satz] [Gewicht] [Wdh.] [(RIR)] [Status]`
+/// (Spec 9.3). Gültige Eingaben werden sofort an die Callbacks gemeldet;
+/// ungültige markiert das Feld und ändern nichts. Die Satznummer öffnet das
+/// Satzmenü, der Status rechts übernimmt den Vorwert. Eine Satznotiz steht
+/// nur dann unter der Zeile, wenn es eine gibt.
+///
+/// - Erfasst: Werte ohne Feldfläche, der Haken ist ein Signalquadrat.
+/// - [current] (erster offener Satz des Trainings): Zeilenkontur in
+///   Textfarbe, Satznummer auf Signal, Haken als Rahmen in Textfarbe.
+/// - Sonst offen: Felder mit Vorwerten als Platzhalter, Haken als Rahmen in
+///   Steuerfarbe.
 class SetRow extends StatelessWidget {
   const SetRow({
     required this.loggedSet,
@@ -156,6 +159,8 @@ class SetRow extends StatelessWidget {
     this.onReopen,
     this.previous,
     this.recorded = false,
+    this.current = false,
+    this.checkGroup,
     this.onEditingChanged,
     super.key,
   });
@@ -194,6 +199,14 @@ class SetRow extends StatelessWidget {
   /// Satz hat alle Pflichtwerte; der Status zeigt dann einen gefüllten Haken.
   final bool recorded;
 
+  /// Erster offener Satz des laufenden Trainings: Satznummer auf Signal und
+  /// Zeilenkontur in Textfarbe.
+  final bool current;
+
+  /// Signalgruppe der erledigten Haken einer Übung (`sets-<blockId>`): Sie
+  /// zählen zusammen als eine Fortschrittsanzeige (Spec 1, 6.1).
+  final Object? checkGroup;
+
   /// Meldet, ob gerade ein Zahlenfeld dieser Zeile den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
 
@@ -210,7 +223,12 @@ class SetRow extends StatelessWidget {
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SetNumber(label: label, colors: colors, menuSections: menuSections),
+        _SetNumber(
+          label: label,
+          colors: colors,
+          current: current && !recorded,
+          menuSections: menuSections,
+        ),
         const SizedBox(width: SetGrid.gap),
         if (kind != ExerciseKind.bodyweightOnly) ...[
           Expanded(
@@ -222,6 +240,7 @@ class SetRow extends StatelessWidget {
                   : formatWeight(set.weightKg!, unit),
               placeholder: weightPlaceholder,
               recorded: recorded,
+              maxChars: 5,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               focusNode: weightFocus,
               parse: (text, {required committing}) =>
@@ -268,31 +287,37 @@ class SetRow extends StatelessWidget {
         const SizedBox(width: SetGrid.gap),
         _SetStatus(
           label: label,
-          colors: colors,
           recorded: recorded,
+          current: current,
+          group: checkGroup,
           onTap: onLabelTap,
           onReopen: onReopen,
         ),
       ],
     );
 
+    final radius = BorderRadius.circular(GainerRadii.field + 2);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: SetGrid.maxTextScale,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Der aktuelle Satz trägt eine Kontur in Textfarbe; sie liegt über
+          // der Zeile, damit nichts verrutscht. Erfasste Sätze haben keine
+          // Tönung mehr, ihr Signalquadrat zeigt den Zustand.
           AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            decoration: BoxDecoration(
-              // Ein erfasster Satz liegt auf einer getönten Fläche; offene
-              // Sätze zeigen ihre Felder als graue Eingabeboxen.
-              color: recorded
-                  ? colors.accent.withValues(alpha: 0.12)
-                  : CupertinoColors.transparent,
-              borderRadius: BorderRadius.circular(_fieldRadius + 2),
+                : const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: current && !recorded
+                    ? colors.primaryText
+                    : colors.primaryText.withValues(alpha: 0),
+                width: 1.5,
+              ),
             ),
             child: row,
           ),
@@ -357,22 +382,24 @@ _Parsed<double> _parseRir(String text) {
   }
 }
 
-/// Mindesthöhe des Tap-Ziels je Zahlenfeld.
-const _fieldHeight = 44.0;
-const _fieldRadius = 10.0;
+/// Höhe einer Satzzeile; Satznummer und Haken haben hier ihre Trefferfläche.
+const _rowHeight = GainerSizes.setRow;
 
-/// Satznummer („1“, „W“, „D“) im Kreis. Ein Tipp öffnet das Satzmenü als
-/// Pull-down direkt an der Nummer, mit Satzart, Notiz, Duplizieren,
-/// Verschieben und Entfernen.
+/// Satznummer („1“, „W“, „D“) als Quadrat 26 × 26 (Radius 6) mit 44 pt
+/// Trefferfläche. Der aktuelle Satz trägt sie auf Signal mit Tintenziffer.
+/// Ein Tipp öffnet das Satzmenü als Pull-down direkt an der Nummer, mit
+/// Satzart, Notiz, Duplizieren, Verschieben und Entfernen.
 class _SetNumber extends StatelessWidget {
   const _SetNumber({
     required this.label,
     required this.colors,
+    required this.current,
     required this.menuSections,
   });
 
   final String label;
   final GainerColors colors;
+  final bool current;
   final List<List<GainerMenuItem>> menuSections;
 
   @override
@@ -388,38 +415,54 @@ class _SetNumber extends StatelessWidget {
           for (final item in sections[i]) _menuEntry(item),
         ],
       ],
-      builder: (context, controller, _) => GainerPressable(
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
-        semanticLabel: 'Satzmenü',
-        semanticHint: 'Satz $label',
-        effect: GainerPressEffect.dim,
-        child: SizedBox(
-          width: SetGrid.sideWidth,
-          height: _fieldHeight,
-          child: Center(
-            child: Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.elevatedSurface,
-                shape: BoxShape.circle,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: GainerTypography.label.copyWith(
-                    color: colors.primaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+      builder: (context, controller, _) => SizedBox(
+        width: SetGrid.sideWidth,
+        height: _rowHeight,
+        child: Center(
+          child: GainerPressable(
+            onTap: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+            semanticLabel: 'Satzmenü',
+            semanticHint: 'Satz $label',
+            effect: GainerPressEffect.dim,
+            child: SizedBox.square(
+              dimension: GainerSizes.setLabelHit,
+              child: Center(child: _face()),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _face() {
+    final contour = current && colors.signalEdge != colors.signal
+        ? Border.all(color: colors.signalEdge)
+        : null;
+    final face = Container(
+      width: GainerSizes.setLabel,
+      height: GainerSizes.setLabel,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: current ? colors.signal : colors.elevatedSurface,
+        border: contour,
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label,
+          style: GainerTypography.label.copyWith(
+            color: current ? colors.onSignal : colors.secondaryText,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+    return current
+        ? GainerSignalSurface(kind: GainerSignalKind.running, child: face)
+        : face;
   }
 
   Widget _menuEntry(GainerMenuItem item) => CupertinoMenuItem(
@@ -434,46 +477,85 @@ class _SetNumber extends StatelessWidget {
   );
 }
 
-/// Status eines Satzes rechts in der Zeile: gefüllter Haken, wenn alle
-/// Pflichtwerte stehen, sonst ein leerer Kreis. Gibt es einen Vorwert, der
-/// leere Felder füllen würde, übernimmt ein Tipp ihn. Ein erfasster Satz mit
-/// genau den Vorwerten öffnet sich per Tipp wieder; sonst ist der Status nur
-/// Anzeige.
-class _SetStatus extends StatelessWidget {
+/// Status eines Satzes rechts in der Zeile, ein Quadrat 40 × 40 mit 52 pt
+/// Trefferfläche (Spec 9.3):
+/// - erfasst: Signal mit Tintenhaken; beim Erfassen füllt es sich in 140 ms
+///   von unten, danach erscheint der Haken (80 ms)
+/// - aktueller Satz: 2-pt-Rahmen in Textfarbe, sonst in Steuerfarbe
+///
+/// Gibt es einen Vorwert, der leere Felder füllen würde, übernimmt ein Tipp
+/// ihn. Ein erfasster Satz mit genau den Vorwerten öffnet sich per Tipp
+/// wieder; sonst ist der Status nur Anzeige.
+class _SetStatus extends StatefulWidget {
   const _SetStatus({
     required this.label,
-    required this.colors,
     required this.recorded,
+    required this.current,
+    required this.group,
     required this.onTap,
     required this.onReopen,
   });
 
   final String label;
-  final GainerColors colors;
   final bool recorded;
+  final bool current;
+  final Object? group;
   final VoidCallback? onTap;
   final VoidCallback? onReopen;
 
+  /// Füllen von unten.
+  static const fill = Duration(milliseconds: 140);
+
+  /// Erscheinen des Hakens nach dem Füllen.
+  static const check = Duration(milliseconds: 80);
+
+  @override
+  State<_SetStatus> createState() => _SetStatusState();
+}
+
+class _SetStatusState extends State<_SetStatus>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progress = AnimationController(
+    vsync: this,
+    duration: _SetStatus.fill + _SetStatus.check,
+    value: widget.recorded ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(_SetStatus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.recorded == oldWidget.recorded) return;
+    if (!widget.recorded) {
+      _progress.value = 0;
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _progress.value = 1;
+    } else {
+      _progress.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tap = onTap;
-    final reopen = onReopen;
+    final tap = widget.onTap;
+    final reopen = widget.onReopen;
+    final label = widget.label;
     final icon = SizedBox(
       width: SetGrid.sideWidth,
-      height: _fieldHeight,
+      height: _rowHeight,
       child: Center(
-        child: Icon(
-          recorded
-              ? CupertinoIcons.checkmark_circle_fill
-              : CupertinoIcons.circle,
-          size: 28,
-          color: recorded || tap != null
-              ? colors.accent
-              : colors.placeholderText,
+        child: AnimatedBuilder(
+          animation: _progress,
+          builder: (context, _) => _square(GainerDesign.colorsOf(context)),
         ),
       ),
     );
-    final state = recorded ? ', erfasst' : '';
+    final state = widget.recorded ? ', erfasst' : '';
     if (tap == null && reopen != null) {
       return GainerPressable(
         onTap: reopen,
@@ -494,6 +576,72 @@ class _SetStatus extends StatelessWidget {
       semanticLabel: 'Satz $label$state, Vorwert übernehmen',
       effect: GainerPressEffect.dim,
       child: icon,
+    );
+  }
+
+  Widget _square(GainerColors colors) {
+    const total = 220.0;
+    final elapsed = _progress.value * total;
+    final fill = (elapsed / 140).clamp(0.0, 1.0);
+    final check = ((elapsed - 140) / 80).clamp(0.0, 1.0);
+    final radius = BorderRadius.circular(GainerRadii.check);
+    final frame = Container(
+      width: GainerSizes.setCheck,
+      height: GainerSizes.setCheck,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: widget.current ? colors.primaryText : colors.control,
+          width: 2,
+        ),
+      ),
+    );
+    if (!widget.recorded) return frame;
+    final contour = colors.signalEdge == colors.signal
+        ? null
+        : Border.all(color: colors.signalEdge);
+    final square = SizedBox.square(
+      dimension: GainerSizes.setCheck,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (fill < 1) frame,
+          // Füllt sich von unten, in der Form des Quadrats geschnitten.
+          ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: GainerSizes.setCheck * fill,
+                  child: ColoredBox(color: colors.signal),
+                ),
+              ],
+            ),
+          ),
+          if (fill >= 1)
+            DecoratedBox(
+              decoration: BoxDecoration(borderRadius: radius, border: contour),
+            ),
+          Center(
+            child: Opacity(
+              opacity: check,
+              child: GainerGlyphIcon(
+                GainerGlyph.squareCheck,
+                size: 26,
+                color: colors.onSignal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return GainerSignalSurface(
+      kind: GainerSignalKind.running,
+      group: widget.group,
+      child: square,
     );
   }
 }
@@ -565,6 +713,7 @@ class _NumberInput<T> extends StatefulWidget {
     required this.onFocusChanged,
     this.placeholder,
     this.recorded = false,
+    this.maxChars = 3,
   });
 
   /// Spaltenname; VoiceOver sagt ihn als Beschriftung des Feldes an.
@@ -574,8 +723,11 @@ class _NumberInput<T> extends StatefulWidget {
   final String text;
   final String? placeholder;
 
-  /// Satz ist erfasst: Die Box tritt zurück, die Zeile ist getönt.
+  /// Satz ist erfasst: Die Feldfläche tritt zurück.
   final bool recorded;
+
+  /// Zeichen, die ohne Scrollen ins Feld passen sollen, etwa 5 für „102,5“.
+  final int maxChars;
   final TextInputType keyboard;
   final FocusNode focusNode;
   final _Parser<T> parse;
@@ -691,68 +843,149 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          label: widget.label,
-          value: showsPlaceholder ? 'Vorwert $placeholder' : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _fieldHeight),
-            child: Listener(
-              onPointerDown: (_) => _focusedAtPointerDown = _focus.hasFocus,
-              child: CupertinoTextField(
-                controller: _controller,
-                focusNode: _focus,
-                onTap: _handleTap,
-                keyboardType: widget.keyboard,
-                placeholder: placeholder,
-                textAlign: TextAlign.center,
-                // Vorwert: normale Schrift in Sekundärfarbe; eigener Wert:
-                // halbfett in Primärfarbe. Der Unterschied liegt nicht nur in
-                // der Farbe.
-                placeholderStyle: GainerTypography.value.copyWith(
-                  color: colors.secondaryText,
-                ),
-                style: GainerTypography.value.copyWith(
-                  color: colors.primaryText,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                textAlignVertical: TextAlignVertical.center,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                decoration: _box(colors, error: error != null),
-                onChanged: _handleChanged,
+        // Die Zeile ist 52 hoch, das Feld 42: Ein Tipp in den Rand darüber
+        // oder darunter trifft das Feld trotzdem.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _focusFromMargin,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: (_rowHeight - GainerSizes.setField) / 2,
+            ),
+            child: Semantics(
+              label: widget.label,
+              value: showsPlaceholder ? 'Vorwert $placeholder' : null,
+              child: LayoutBuilder(
+                builder: (context, constraints) =>
+                    _field(context, colors, constraints.maxWidth, error),
               ),
             ),
           ),
         ),
-        if (error != null)
+        if (error != null) _ErrorLine(error),
+      ],
+    );
+  }
+
+  void _focusFromMargin() {
+    if (_focus.hasFocus) return;
+    _focus.requestFocus();
+    _selectAllAfterFrame();
+  }
+
+  /// Zahl in Geist Mono (`readoutM`, Spec 4.2): eingetragen halbfett, ein
+  /// Vorwert als Platzhalter in Regular und Platzhalterfarbe. Die Schrift
+  /// wächst bis 1,3-fach und schrumpft in schmalen Spalten, damit fünf
+  /// Zeichen („102,5“) ins Feld passen.
+  Widget _field(
+    BuildContext context,
+    GainerColors colors,
+    double width,
+    String? error,
+  ) {
+    final base = GainerTypography.readoutM.fontSize ?? 22;
+    final scaled = math.min(
+      MediaQuery.textScalerOf(context).scale(base),
+      base * GainerReadout.maxTextScale,
+    );
+    final fits = (width - 2 * _fieldInset) / (widget.maxChars * 0.62);
+    final fontSize = math.max(12.0, math.min(scaled, fits));
+    return MediaQuery.withNoTextScaling(
+      child: Listener(
+        onPointerDown: (_) => _focusedAtPointerDown = _focus.hasFocus,
+        // Feld 42 hoch (Spec 9.3), auch wenn die Schrift kleiner wird.
+        child: SizedBox(
+          height: GainerSizes.setField,
+          child: CupertinoTextField(
+            controller: _controller,
+            focusNode: _focus,
+            onTap: _handleTap,
+            keyboardType: widget.keyboard,
+            placeholder: widget.placeholder,
+            textAlign: TextAlign.center,
+            // Vorwert: Regular in Platzhalterfarbe; eigener Wert: halbfett in
+            // Textfarbe. Der Unterschied liegt nicht nur in der Farbe.
+            placeholderStyle: GainerTypography.readoutMPlaceholder.copyWith(
+              fontSize: fontSize,
+              color: colors.placeholderText,
+            ),
+            style: GainerTypography.readoutM.copyWith(
+              fontSize: fontSize,
+              color: colors.primaryText,
+            ),
+            cursorColor: colors.primaryText,
+            textAlignVertical: TextAlignVertical.center,
+            padding: const EdgeInsets.symmetric(horizontal: _fieldInset),
+            decoration: _box(colors, error: error != null),
+            onChanged: _handleChanged,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Offene Felder sind Feldflächen (Radius 8, 42 hoch); in einem erfassten
+  /// Satz stehen die Werte ohne Fläche. Fokus zeigt ein 2-pt-Rand in
+  /// Textfarbe, ein Fehler ein roter; mit „Kontrast erhöhen“ trägt das Feld
+  /// seine Kontur.
+  BoxDecoration _box(GainerColors colors, {required bool error}) {
+    final outlined = error || _focused;
+    final Color border;
+    if (error) {
+      border = colors.destructive;
+    } else if (_focused) {
+      border = colors.primaryText;
+    } else {
+      border = widget.recorded
+          ? CupertinoColors.transparent
+          : colors.fieldBorder;
+    }
+    return BoxDecoration(
+      color: widget.recorded && !outlined
+          ? CupertinoColors.transparent
+          : colors.elevatedSurface,
+      borderRadius: BorderRadius.circular(GainerRadii.field),
+      border: Border.all(color: border, width: outlined ? 2 : 1),
+    );
+  }
+}
+
+/// Innenabstand links und rechts im Zahlenfeld.
+const _fieldInset = 4.0;
+
+/// Fehler unter einem Zahlenfeld: Achteck und Text in Rot (Spec 3.4).
+class _ErrorLine extends StatelessWidget {
+  const _ErrorLine(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Padding(
-            padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+            padding: const EdgeInsets.only(top: 1, right: 2),
+            child: GainerGlyphIcon(
+              GainerGlyph.error,
+              size: GainerDesign.glyph(context, 12),
+              color: colors.destructive,
+            ),
+          ),
+          Flexible(
             child: Text(
-              error,
+              message,
               textAlign: TextAlign.center,
               style: GainerTypography.caption.copyWith(
                 color: colors.destructive,
               ),
             ),
           ),
-      ],
-    );
-  }
-
-  /// Offene Felder sind graue Boxen; in einem erfassten Satz tritt die Box
-  /// zurück. Fokus zeigt ein Akzentrahmen, ein Fehler ein roter.
-  BoxDecoration _box(GainerColors colors, {required bool error}) {
-    final outlined = error || _focused;
-    return BoxDecoration(
-      color: widget.recorded && !outlined
-          ? CupertinoColors.transparent
-          : colors.elevatedSurface,
-      borderRadius: BorderRadius.circular(_fieldRadius),
-      border: Border.all(
-        color: outlined
-            ? (error ? colors.destructive : colors.accent)
-            : CupertinoColors.transparent,
-        width: 1.5,
+        ],
       ),
     );
   }
