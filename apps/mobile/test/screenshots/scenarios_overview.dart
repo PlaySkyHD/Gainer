@@ -9,7 +9,7 @@ final overviewScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'overview-other-day',
-    'Übersicht für gestern: Datum nur in der Pille',
+    'Übersicht für gestern: Datum im Tagesnavigator und als Kennung',
     (d) async {
       await d.tab('Übersicht');
       await d.tapSemantics('Vorheriger Tag');
