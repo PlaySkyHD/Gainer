@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../integration_test/ui_design_fixture.dart';
 import 'screenshot_harness.dart';
 
 /// Öffnet den Pausentimer über den „Timer“-Knopf des laufenden Trainings.
@@ -157,6 +158,34 @@ final trainingScenarios = <ScreenshotScenario>[
     await d.tapText('Cardio starten');
     await d.tapKey('cardio-start');
   }),
+  ScreenshotScenario(
+    'cardio-live-high',
+    'Laufende Cardio-Einheit: Puls über dem Zielbereich',
+    (d) async {
+      // Zielbereich 120–140 bpm.
+      fixtureHeartRateBpm = 152;
+      await d.tab('Training');
+      await d.tapSemantics('Training hinzufügen');
+      await d.tapText('Cardio starten');
+      await d.tapKey('cardio-start');
+    },
+  ),
+  ScreenshotScenario(
+    'training-mobility',
+    'Training: Block „Dehnen & Mobilität“ mit zwei Einträgen',
+    (d) async {
+      await _startPlanWorkout(d);
+      for (final id in [
+        'fixture-mobility-hamstring',
+        'fixture-mobility-thoracic',
+      ]) {
+        await d.scrollToKey('mobility-add');
+        await d.tapKey('mobility-add');
+        await d.tapKey('mobility-row-$id');
+      }
+      await d.scrollToKey('mobility-add');
+    },
+  ),
   ScreenshotScenario('training-rest-timer', 'Pausentimer im Training', (
     d,
   ) async {

@@ -75,6 +75,8 @@ class MobilityBlockCard extends StatelessWidget {
           GainerListRow(
             key: const ValueKey('mobility-add'),
             title: 'Übung hinzufügen',
+            // Plus im Aktionsrahmen wie „Übung hinzufügen“ darüber.
+            leadingIcon: CupertinoIcons.add,
             isAction: true,
             enabled: viewModel.canAddMobilityEntry,
             onTap: () => _add(context),
