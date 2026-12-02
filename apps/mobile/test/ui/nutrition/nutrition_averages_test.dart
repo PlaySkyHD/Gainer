@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
+import '../core/real_fonts.dart';
 import '../training/contrast_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000004';
@@ -330,43 +331,52 @@ void main() {
   });
 
   // Die Makrozeilen stapeln ab `>= 1.5`: 1,3 und 1,4 liegen darunter, 1,5
-  // genau an der Schwelle.
-  for (final scale in [1.3, 1.4, 1.5]) {
-    testWidgets('text scale $scale at 320 pt does not overflow', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 1480);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final repository = await seededRepository();
-      final overview = await repository.readAverages(today);
-      await tester.pumpWidget(
-        app(
-          CupertinoPageScaffold(
-            child: NutritionAveragesSheet(overview: overview),
+  // genau an der Schwelle. Die Leitzahl und die Kennungen stehen in Geist
+  // Mono: ab hier misst die Datei mit echten Schriften (Spec 4.5). Sie hat
+  // keine Goldens, die Testschrift bräuchten.
+  group('mit echten Schriften', () {
+    setUpAll(loadGainerFonts);
+    for (final scale in [1.3, 1.4, 1.5, 2.0]) {
+      testWidgets('text scale $scale at 320 pt does not overflow', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 1480);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = await seededRepository();
+        final overview = await repository.readAverages(today);
+        await tester.pumpWidget(
+          app(
+            CupertinoPageScaffold(
+              child: NutritionAveragesSheet(overview: overview),
+            ),
+            textScale: scale,
           ),
-          textScale: scale,
-        ),
-      );
-      for (final label in ['Ballaststoffe', 'Salz']) {
-        final finder = find.text(label);
-        await tester.scrollUntilVisible(
-          finder,
-          100,
-          scrollable: find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is Scrollable &&
-                    widget.axisDirection == AxisDirection.down,
-              )
-              .first,
         );
-        expect(finder, findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
+        for (final finder in [
+          find.byKey(const ValueKey('nutrition-averages-kcal')),
+          find.text('Ballaststoffe'),
+          find.text('Salz'),
+          find.byKey(const ValueKey('nutrition-averages-chart')),
+        ]) {
+          await tester.scrollUntilVisible(
+            finder,
+            100,
+            scrollable: find
+                .byWidgetPredicate(
+                  (widget) =>
+                      widget is Scrollable &&
+                      widget.axisDirection == AxisDirection.down,
+                )
+                .first,
+          );
+          expect(finder, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('text scale 2 does not overflow', (tester) async {
     tester.view.physicalSize = const Size(390, 1480);
