@@ -14,6 +14,6 @@
 
 - [ ] Betroffene Builds und Tests sind grün
 - [ ] Tests ergänzt oder angepasst
-- [ ] OpenSpec-Change archiviert und `openspec validate --specs --strict` besteht (falls zutreffend)
+- [ ] OpenSpec-Change archiviert und `openspec validate --specs --strict` besteht
 - [ ] Keine Secrets oder persönlichen Fitnessdaten im Diff
 - [ ] UI geprüft, auch mit VoiceOver und großer Schrift (falls zutreffend)
