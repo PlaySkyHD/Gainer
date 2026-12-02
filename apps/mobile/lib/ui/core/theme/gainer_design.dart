@@ -83,12 +83,16 @@ class GainerDesign extends StatelessWidget {
       data: media.copyWith(platformBrightness: Brightness.dark),
       child: CupertinoTheme(
         data: gainerCupertinoTheme(colors, Brightness.dark),
-        child: _GainerDesignScope(
-          world: world,
-          set: scope?.set ?? _fallback(context),
-          layer: GainerLayer.window,
-          colors: colors,
-          child: child,
+        // Text ohne eigene Farbe erbt sonst die Tinte der hellen Seite.
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: colors.primaryText),
+          child: _GainerDesignScope(
+            world: world,
+            set: scope?.set ?? _fallback(context),
+            layer: GainerLayer.window,
+            colors: colors,
+            child: child,
+          ),
         ),
       ),
     );

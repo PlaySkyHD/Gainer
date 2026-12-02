@@ -2,12 +2,17 @@
 
 ### Requirement: Flächen, Karten und Rundungen
 
-Inhalte SHALL in Panels auf dem Hintergrund liegen: Panels und gruppierte Abschnitte mit etwa 12 pt Rundung und einer feinen Kante, auch mit nur einer Zeile, ohne Schatten; die Fläche eines Panels hebt sich kaum von der Seite ab, die Kante grenzt es ab. Sheets haben oben etwa 24 pt Rundung. Bedienelemente sind Tasten mit 8 bis 14 pt Rundung statt Pillen, Werkzeugtasten 44 × 44 pt mit 12 pt Rundung statt Kreisen; Haken sind Quadrate. Ein Abschnittskopf steht als Kennung in Versalien, ein zu langer Kopf in normaler Schreibung. Zeilen einer Liste innerhalb eines Panels werden durch feine Trenner getrennt, nicht durch eigene Rahmen. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
+Inhalte SHALL in Panels auf dem Hintergrund liegen: etwa 12 pt Rundung mit feiner Kante statt Schatten, auch mit nur einer Zeile; Sheets haben oben etwa 24 pt. Bedienelemente sind Tasten mit 8 bis 14 pt Rundung statt Pillen, Werkzeugtasten 44 × 44 pt statt Kreisen, Haken Quadrate. Zeilen einer Liste trennt ein feiner Trenner. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
 
 #### Scenario: Gruppierte Einstellungen
 - **GIVEN** eine Liste zusammengehöriger Einstellungen
 - **WHEN** sie angezeigt wird
 - **THEN** stehen die Zeilen in einem gemeinsamen Panel mit feiner Kante und feinen Trennern, darüber optional ein Abschnittskopf als Kennung
+
+#### Scenario: Langer Abschnittskopf
+- **GIVEN** ein Abschnittskopf mit mehr als zwei Wörtern oder 20 Zeichen, etwa „Gespeicherte Gerichte“
+- **WHEN** er angezeigt wird
+- **THEN** steht er in normaler Schreibung in Geist statt als Kennung in Versalien
 
 #### Scenario: Sheet im Dunkelmodus
 - **GIVEN** der Dunkelmodus ist aktiv
@@ -40,7 +45,7 @@ Kleine Menüs an einem Toolbar-Knopf („…“, „+“) SHALL als iOS-Pull-dow
 
 ### Requirement: Sheets mit Griff
 
-Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: Werkzeugtaste X links, Titel mittig und einzeilig, eine Abschlussaktion wie „Sichern“ als Kopftaste rechts, beide auf demselben 16-pt-Rand wie der Inhalt. Eine deaktivierte Abschlussaktion bleibt als Feldfläche mit lesbarer Platzhalterschrift erkennbar. Sheets MUST unterhalb der Statusleiste enden, auch mit viel Inhalt.
+Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per X oder per Tippen auf den Hintergrund schließen. Ein kurzes Ziehen MUST zurückfedern. Der Kopf eines Sheets SHALL wie eine Navigationsleiste aufgebaut sein: Werkzeugtaste X links, Titel mittig und einzeilig, die Abschlussaktion wie „Sichern“ als Kopftaste rechts, alles auf dem 16-pt-Rand des Inhalts. Deaktiviert ist sie eine Feldfläche mit lesbarer Schrift. Sheets MUST unterhalb der Statusleiste enden.
 
 #### Scenario: Sheet wegwischen
 - **GIVEN** ein offenes Sheet außerhalb des Trainings
@@ -149,7 +154,7 @@ Entscheidungen mit mehreren Ausgängen SHALL als zentrierter, gerundeter Dialog 
 
 ### Requirement: Farbrollen
 
-Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Panel, Feld, Kante, Trenner, Spur, Steuerkontur, Primärtext, Sekundärtext, Platzhaltertext, Akzent (gleich der Textfarbe, für Text- und Symbolaktionen und die Umkehrung), Signal (die eine Farbe der gewählten Farbwelt, nur als Fläche) mit Signal-Inhalt, Warnung (Orange) und Destruktiv (Rot). Die Neutralen sind warmes Graphit: Im Dunkelmodus ist die Seite fast schwarz, im Hellmodus Papier. Panels liegen kaum heller als die Seite und werden durch eine feine Kante abgegrenzt; Bedienfelder heben sich deutlicher ab als Panels.
+Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Panel, Feld, Kante, Trenner, Spur, Steuerkontur, Primär-, Sekundär- und Platzhaltertext, Akzent (Textfarbe für Aktionen und Umkehrung), Signal (die Farbe der Farbwelt, nur als Fläche) mit Signal-Inhalt, Warnung und Destruktiv. Die Neutralen sind warmes Graphit: Dunkel ist die Seite fast schwarz, hell Papier. Panels liegen kaum heller als die Seite und werden durch eine feine Kante abgegrenzt.
 
 #### Scenario: Dunkelmodus-Grundfarben
 - **GIVEN** der Dunkelmodus ist aktiv
@@ -163,7 +168,7 @@ Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Pan
 
 ### Requirement: Typografie
 
-Die App MUST die Schriften Geist und Geist Mono mit Dynamic Type verwenden: große Seitentitel am Listenanfang, die beim Scrollen in eine kompakte Titelleiste übergehen, hervorgehobene Panel- und Übungstitel, normale Eingabewerte sowie kleine Feldlabels in Geist. Leitzahlen mit Einheit, Zeit- und Countdown-Anzeigen, eingetragene Satzwerte und Kennungen SHALL in Geist Mono mit fester Zeichenbreite stehen; Leitzahlen ab 22 pt wachsen höchstens bis zum Faktor 1,3, Beschriftungen daneben voll. Tastatur, Systemdialoge und Share-Sheet bleiben in der iOS-Systemschrift.
+Die App MUST Geist und Geist Mono mit Dynamic Type verwenden: große Seitentitel, die beim Scrollen in eine kompakte Titelleiste übergehen, hervorgehobene Panel- und Übungstitel, Eingabewerte und Feldlabels in Geist. Leitzahlen mit Einheit, Timer, Satzwerte und Kennungen SHALL in Geist Mono mit fester Zeichenbreite stehen; Leitzahlen ab 22 pt wachsen höchstens bis zum Faktor 1,3. Tastatur, Systemdialoge und Share-Sheet bleiben in der iOS-Systemschrift.
 
 #### Scenario: Großer Titel beim Scrollen
 - **GIVEN** das Tagebuch ist am Listenanfang mit großem Titel geöffnet

@@ -218,6 +218,35 @@ void main() {
       });
     }
 
+    testWidgets('Text ohne eigene Farbe ist im Fenster hell', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      late Color? outside;
+      late Color? inside;
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.forBrightness(Brightness.light),
+          builder: (context, child) => GainerDesign(child: child!),
+          home: Builder(
+            builder: (context) {
+              outside = DefaultTextStyle.of(context).style.color;
+              return GainerDesign.window(
+                context: context,
+                child: Builder(
+                  builder: (context) {
+                    inside = DefaultTextStyle.of(context).style.color;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      expect(outside, GainerColors.light.primaryText);
+      expect(inside, GainerColors.window.primaryText);
+    });
+
     testWidgets('Kontrast erhöhen: Cupertino-Text nimmt die HC-Rollen', (
       tester,
     ) async {
