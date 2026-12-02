@@ -22,25 +22,42 @@ class GainerSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final extra = trailing;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(child: gainerSectionTitle(context, title)),
-          if (extra != null) ...[
-            const SizedBox(width: GainerSpacing.xs),
-            Text(
+    Widget row({double? trailingMaxWidth}) => Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(child: gainerSectionTitle(context, title)),
+        if (extra != null) ...[
+          const SizedBox(width: GainerSpacing.xs),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: trailingMaxWidth ?? double.infinity,
+            ),
+            child: Text(
               extra,
               textAlign: TextAlign.end,
               style: GainerTypography.value.copyWith(
                 color: colors.secondaryText,
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+      // Der Wert nimmt höchstens die halbe Breite und bricht bei großer
+      // Schrift um („2 Trainings“ bei 2,0 auf 320 pt); der Titel bekommt den
+      // Rest. Ohne Wert genügt die Zeile.
+      child: extra == null
+          ? row()
+          : LayoutBuilder(
+              builder: (context, constraints) => row(
+                trailingMaxWidth: constraints.hasBoundedWidth
+                    ? constraints.maxWidth / 2
+                    : null,
+              ),
+            ),
     );
   }
 }

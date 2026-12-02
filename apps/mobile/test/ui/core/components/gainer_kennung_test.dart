@@ -134,4 +134,39 @@ void main() {
       expect(findKennung('Gewicht'), findsOneWidget);
     });
   });
+
+  // Mit der breiten Testschrift: Sie misst strenger als Geist.
+  group('Abschnittskopf mit Wert', () {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('läuft bei Textgröße $scale auf 320 pt nicht über', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 568);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          componentHarness(
+            textScale: scale,
+            child: const Column(
+              children: [
+                GainerSectionHeader(
+                  title: 'Oktober 2026',
+                  trailing: '2 Trainings',
+                ),
+                GainerSectionHeader(
+                  title: 'Gespeicherte Gerichte',
+                  trailing: '1.234 kcal',
+                ),
+              ],
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        // Ein kurzer Wert lässt dem Titel den Rest der Zeile.
+        final title = tester.getRect(findKennung('Oktober 2026'));
+        final value = tester.getRect(find.text('2 Trainings'));
+        expect(value.left, greaterThanOrEqualTo(title.right));
+      });
+    }
+  });
 }
