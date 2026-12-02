@@ -3,9 +3,13 @@ name: refine-issue
 description: Prüfe ein Issue auf umsetzbare Akzeptanzkriterien, belegte Ursache, Scope und Abhängigkeiten. Nutze vor Delivery oder für Backlog-Refinement.
 metadata:
   layer: "2"
+  direct_skills: ["apple-design", "audit-animations", "create-issue", "link-issue-relations", "read-issue", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Refine Issue
+
+Prüfe [Design und Readiness-Nachweis](../refinement-readiness.md). Im schreibenden Refinement Lösung und Umsetzungs-/Prüfplan ausarbeiten beziehungsweise fehlende materielle Entscheidungen klären. Im Delivery-Readiness-Modus ausschließlich den veröffentlichten Nachweis validieren: fehlt das Design oder die eigenständig verständliche Übergabe, in beiden Modi `blocked-needs-refinement` mit den Lücken zurückgeben. Keine Hybrid-Klärungsschleife, Exploration oder Designphase innerhalb dieses Preflights beginnen. Todo oder Labels ersetzen die Evidenz nicht.
 
 Dieser L2-Baustein prüft den Arbeitsauftrag; OpenSpec Explore gehört ausschließlich zum vorgelagerten refinement. Übergebenen beziehungsweise im Issue gespeicherten Explore-Kontext verwenden. Im Delivery-Preflight nur Bereitschaft validieren: fehlt wesentlicher Kontext, zurück ins Refinement verweisen, keinen Explorer starten.
 
@@ -13,7 +17,7 @@ Abhängigkeiten und Parent/Sub-Issues über [link-issue-relations](../link-issue
 
 Statusvorschlag gemäß [Issue-Lifecycle](../issue-lifecycle.md) zurückgeben. Bei eigenständig beauftragtem schreibendem Refinement Todo erst nach gespeicherter vollständiger Klärung über [set-issue-status](../set-issue-status/SKILL.md) setzen; unter refinement übernimmt der L3-Aufrufer diesen Write nach Veröffentlichung. Im reinen Delivery-Preflight keinen Status schreiben. Fachlich refined und aktuell lieferbar getrennt ausweisen: eine noch offene Voraussetzung ergibt blocked-by-dependency, auch bei vollständigen eigenen Kriterien.
 
-Übernimm den Modus aus dem Aufrufer (Standard hybrid), siehe [Modusvertrag](../batch-delivery.md). In hybrid können fehlende oder neue fachliche Entscheidungen interaktiv geklärt werden. In agentic nur validieren: fehlt eine Entscheidung, liefere `blocked-needs-refinement` mit konkreten offenen Fragen statt sie zu erfinden oder eine interaktive Schleife zu beginnen. Beide Modi erfordern vollständiges Refinement vor Implementierung.
+Übernimm den Modus aus dem Aufrufer (Standard hybrid), siehe [Modusvertrag](../batch-delivery.md). Im schreibenden Refinement können in hybrid fehlende oder neue fachliche Entscheidungen interaktiv geklärt werden; im Delivery-Readiness-Modus gilt in beiden Modi ausschließlich die Validierung oben. In agentic nur validieren: fehlt eine Entscheidung, liefere `blocked-needs-refinement` mit konkreten offenen Fragen statt sie zu erfinden oder eine interaktive Schleife zu beginnen. Beide Modi erfordern vollständiges Refinement vor Implementierung.
 
 Lies [die Architektur](../architecture.md). Nutze [read-issue](../read-issue/SKILL.md), falls ein bestehendes Issue, aber kein aktueller vollständiger Issue-Snapshot vorliegt. Ein strukturierter Ideenentwurf aus dem Aufrufer ist ebenfalls eine gültige Eingabe; keine Issue-Nummer erfinden und kein Issue allein für diese Prüfung erzeugen.
 
@@ -25,5 +29,5 @@ Für ausdrücklich betroffene Animationen, Übergänge, Gestenphysik oder reduzi
 
 Bei UI-Aufgaben mit Entscheidungen zu visueller Hierarchie, Navigation, Formularen, Sheets, Gesten, Rückmeldung, Typografie oder Barrierefreiheit zusätzlich [apple-design](../apple-design/SKILL.md) im Refinement-Modus nutzen. Die Gestaltungsgrundsätze auf die vorhandenen Flutter-/Cupertino-Komponenten und Gainer-Konventionen anwenden; Web-/CSS-Beispiele nicht als Implementierungsvorgaben übernehmen. Relevante Erkenntnisse in beobachtbare Akzeptanzkriterien und passende Widget-/visuelle Prüfungen übersetzen, etwa Tastaturverhalten, große Schrift oder Lade-/Fehlerzustände. Nur den betroffenen Scope betrachten; keine neuen Designfunktionen oder Animationen erfinden. Backend-Arbeit und reine Textkorrekturen ohne Darstellungs-/Interaktionsentscheidung lösen diesen Aufruf nicht aus.
 
-Ergebnis `ready`, `needs-input` (hybrid), `blocked-needs-refinement` (agentic), `blocked-by-dependency` oder `already-done`. Bei `already-done` den Beleg liefern, keinen leeren PR erzeugen. Das Original-Issue nur ändern, wenn beauftragt. Eigenständige neue Issues nur bei entsprechendem Auftrag über [create-issue](../create-issue/SKILL.md). Refinement selbst implementiert nichts.
+Ergebnis `ready`, `needs-input` (nur schreibendes Refinement in hybrid), `blocked-needs-refinement` (agentic sowie jeder Delivery-Readiness-Preflight), `blocked-by-dependency` oder `already-done`. Bei `already-done` den Beleg liefern, keinen leeren PR erzeugen. Das Original-Issue nur ändern, wenn beauftragt. Eigenständige neue Issues nur bei entsprechendem Auftrag über [create-issue](../create-issue/SKILL.md). Refinement selbst implementiert nichts.
 

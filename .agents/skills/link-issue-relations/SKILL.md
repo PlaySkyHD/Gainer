@@ -3,6 +3,8 @@ name: link-issue-relations
 description: Lies und pflege native GitHub-Issue-Abhängigkeiten und Parent/Sub-Issue-Beziehungen. Für belegte Voraussetzungen und fachliche Zerlegung im Refinement.
 metadata:
   layer: "1"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # Link Issue Relations

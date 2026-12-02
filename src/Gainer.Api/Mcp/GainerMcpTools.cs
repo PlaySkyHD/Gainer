@@ -16,6 +16,7 @@ public sealed class GainerMcpTools(
     IWorkoutHistoryQueries workoutHistory,
     IExerciseCatalogQueries catalog,
     IExerciseResolver exercises,
+    IMobilityCatalogQueries mobility,
     TimeProvider timeProvider)
 {
     private const int MaximumWorkouts = 50;
@@ -131,7 +132,10 @@ public sealed class GainerMcpTools(
         UseStructuredContent = true)]
     [Description("One workout with its exercises and sets (set type, weight in kg, repetitions, reps in reserve), the " +
         "superset ID shared by exercises trained together and the WorkoutExerciseId that update_workout keeps. " +
-        "EndedAtUtc is null while the phone records the workout.")]
+        "EndedAtUtc is null while the phone records the workout. mobilityEntries is the block \"Dehnen & Mobilität\" " +
+        "at the end of the workout in order: catalog entry (as in search_mobility_exercises) with name, duration in " +
+        "seconds and perSide (then the duration applies to each side); mobilitySeconds is its total with per-side " +
+        "entries counted twice. These entries are no sets and never count in sets, volume or records.")]
     public async Task<WorkoutResult> GetWorkout(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -142,11 +146,22 @@ public sealed class GainerMcpTools(
             throw new McpException("The workout was not found.");
         }
 
-        return Workout(workout);
+        return Workout(workout, await MobilityNamesAsync(mobility, workout, cancellationToken));
+    }
+
+    /// <summary>German catalog names of the workout's mobility entries; no query without entries.</summary>
+    internal static async Task<IReadOnlyDictionary<Guid, string>> MobilityNamesAsync(
+        IMobilityCatalogQueries mobility,
+        WorkoutSnapshot workout,
+        CancellationToken cancellationToken)
+    {
+        if (workout.MobilityEntries.Count == 0) return new Dictionary<Guid, string>();
+        IReadOnlyList<MobilityCatalogItem> items = await mobility.ListAsync(new MobilityCatalogFilter(), cancellationToken);
+        return items.ToDictionary(item => item.Id, item => item.Name);
     }
 
     /// <summary>A workout as get_workout returns it.</summary>
-    internal static WorkoutResult Workout(WorkoutSnapshot workout) =>
+    internal static WorkoutResult Workout(WorkoutSnapshot workout, IReadOnlyDictionary<Guid, string> mobilityNames) =>
         new(
             workout.WorkoutId,
             workout.Title,
@@ -164,7 +179,16 @@ public sealed class GainerMcpTools(
                         .ToList(),
                     exercise.WorkoutExerciseId,
                     exercise.SupersetId))
-                .ToList());
+                .ToList(),
+            workout.MobilityEntries
+                .Select(entry => new WorkoutMobilityEntryResult(
+                    entry.MobilityEntryId,
+                    entry.MobilityExerciseId,
+                    mobilityNames.GetValueOrDefault(entry.MobilityExerciseId, string.Empty),
+                    entry.DurationSeconds,
+                    entry.PerSide))
+                .ToList(),
+            workout.MobilityEntries.Sum(entry => entry.PerSide ? entry.DurationSeconds * 2 : entry.DurationSeconds));
 
     /// <summary>Exercises of the catalog and the user's own ones.</summary>
     [McpServerTool(Name = "search_exercises", Title = "Übungen suchen", ReadOnly = true, Idempotent = true,
@@ -335,7 +359,17 @@ public sealed record WorkoutResult(
     string? Notes,
     DateTime StartedAtUtc,
     DateTime? EndedAtUtc,
-    IReadOnlyList<WorkoutExerciseResult> Exercises);
+    IReadOnlyList<WorkoutExerciseResult> Exercises,
+    IReadOnlyList<WorkoutMobilityEntryResult> MobilityEntries,
+    int MobilitySeconds);
+
+/// <summary>One entry of the block "Dehnen &amp; Mobilität"; with PerSide the duration applies to each side.</summary>
+public sealed record WorkoutMobilityEntryResult(
+    Guid MobilityEntryId,
+    Guid MobilityExerciseId,
+    string Name,
+    int DurationSeconds,
+    bool PerSide);
 
 public sealed record WorkoutExerciseResult(
     Guid ExerciseId,

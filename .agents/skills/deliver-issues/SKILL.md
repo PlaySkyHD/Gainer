@@ -3,15 +3,19 @@ name: deliver-issues
 description: Liefere eine begrenzte Menge GitHub-Issues durch wiederholtes deliver-issue. Auch für agent-retro-Backlogs; neue Retro-Issues bleiben außerhalb der laufenden Auswahl.
 metadata:
   layer: "5"
+  direct_skills: ["complete-parent-issue", "deliver-issue", "read-issue", "refine-issue", "retro"]
+  direct_scripts: []
 ---
 
 # Deliver Issues
 
 Lies [den gemeinsamen Batch-Vertrag](../batch-delivery.md). Unterstütze `--mode hybrid|agentic`, Standard hybrid. Vor jeder Implementierung vollständiges Refinement in beiden Modi verlangen; neue Fragen gemäß Modus behandeln.
 
-Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md). Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
+Prüfe die ausgewählten Issues vorab über [read-issue](../read-issue/SKILL.md) und [refine-issue](../refine-issue/SKILL.md) ausschließlich im Readiness-Modus. Fehlendes initiales Refinement ergibt in beiden Modi `blocked-needs-refinement`, ohne Klärungsschleife. Nur freigegebene Issues an den L4-Lauf weitergeben; den Modus unverändert vererben.
 
-Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Eine noch offene Hybrid-Rückfrage beendet den fachlichen Schritt nicht. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
+Bei belegtem `already-done` vor Überspringen über [complete-parent-issue](../complete-parent-issue/SKILL.md) den nativen Parent prüfen. Dieselbe begrenzte Vorfahren-Queue wie pr-delivery verwenden, Ergebnisse und Abschluss-IDs deduplizieren. Kein noch offenes Kind allein wegen eines Statuslabels als erledigt behandeln.
+
+Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
 
 Lies [die Architektur](../architecture.md). Eingabe: explizite Issue-Liste oder Filter mit endlicher Obergrenze. Fehlt bei einem Filter die Grenze, einmalig den aktuellen Trefferbestand als feste Menge einfrieren und vor Beginn zeigen.
 
@@ -21,7 +25,9 @@ Parallelisierung nur auf ausdrücklichen Nutzerauftrag, mit disjunkten Dateibere
 
 Jeder delegierte Auftrag enthält Issue/Repository, aktuellen refinementsfähigen Stand, Modus, abgegrenzten Dateibereich, Lessons-/Navigationsregeln, Basis-/Branchvorgabe, passende Checks und erwartete Übergabe. Für agent-retro die vorgeschlagene Änderung zuvor gegen die tatsächliche Ursache prüfen. Reports enthalten Branch/Head, Diff-Scope, Prüfbelege, Review-Abdeckung und Umwege; „fertig“ ohne diese Belege reicht nicht.
 
-Gemeinsame Bausteine und abhängige Issues zuerst liefern, danach abhängige Branches auf dem neuen origin/main beginnen. Nach jedem Merge verbleibende PRs auf Konflikte prüfen; Konflikte im eigenen Issue-Branch lösen und Qualitätsbelege erneuern. Bei T3-Watch auf Ereignisse warten, keine eigene Polling-Schleife daneben starten. Übergaben enthalten Issue, Worktree/Branch, OpenSpec-Change, PR/Head, Review/Sonar/Checks, Merge und noch offene fachliche Retros. Auf main nichts implementieren oder direkt pushen.
+Ein delegierter Lauf ohne eigenen T3-Thread, etwa ein Subagent über das Agent-Tool: `link_pull_request` scheitert dort („no longer owns an active thread run“), `watch_pull_request` ist für Subagents nicht vorgesehen. Der Brief legt deshalb fest: Der delegierte Lauf meldet die PR-URL sofort nach dem Anlegen an den Orchestrator, sofern es dafür einen Kanal gibt, sonst spätestens in seiner Übergabe. Er versucht weder `link_pull_request`, `watch_pull_request`, `unwatch_pull_request` noch `list_thread_pull_requests`. Er wartet mit `python3 scripts/pr_wait.py <pr> --timeout 110` in unterstützter Hintergrundausführung, wie in watch-pull-request beschrieben. Ein dennoch fehlgeschlagener T3-Aufruf ist ein Umweg, kein Blocker. Der Orchestrator ruft `link_pull_request` für jede gemeldete PR-URL auf; scheitert der Aufruf, wiederholt er ihn einmal nach der nächsten Turn-Grenze und berichtet einen erneuten Fehler. Solange der delegierte Lauf selbst wartet, registriert der Orchestrator keinen zusätzlichen Watch für diesen PR.
+
+Gemeinsame Bausteine und abhängige Issues zuerst liefern, danach abhängige Branches auf dem neuen origin/main beginnen. Jeder PR zielt auf main; keine PRs mit Feature-Branch als Basis und kein `gh stack`, solange `gh stack --help` auf dem Host fehlschlägt. Unabhängige Issues sind Geschwister über main, kein linearer Stapel. Nach jedem Merge verbleibende PRs auf Konflikte prüfen; Konflikte im eigenen Issue-Branch lösen und Qualitätsbelege erneuern. Bei T3-Watch auf Ereignisse warten, keine eigene Polling-Schleife daneben starten. Übergaben enthalten Issue, Worktree/Branch, OpenSpec-Change, PR/Head, Review/Sonar/Checks, Merge und noch offene fachliche Retros. Auf main nichts implementieren oder direkt pushen.
 
 Neue Retro-Issues während dieses Batches nicht hinzufügen; das verhindert eine unbegrenzte Selbstverbesserungsschleife. Bereits gemergte Issues beim Wiederanlauf überspringen, ausstehende Retro separat abschließen. Abschluss je Issue: PR/Merge, Qualitätsbelege, Retro oder konkreter Blocker. Eine zusätzliche Batch-Retro nur auf Wunsch, ohne doppelte Findings.
 

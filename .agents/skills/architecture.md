@@ -1,6 +1,31 @@
 # Skill-Architektur
 
-Quelle für Skills ist `.agents/skills`; `.claude/skills` enthält nur relative Symlinks. Ordner bleiben flach, damit beide Agents sie entdecken. Die Schicht ist `metadata.layer`; der Aufrufgraph steht in [layers.json](layers.json).
+Quelle für Skills ist `.agents/skills`; `.claude/skills` enthält nur relative Symlinks. Ordner bleiben flach, damit beide Agents sie entdecken. Schicht und direkte Aufrufe stehen im Frontmatter jedes Skills; [layers.json](layers.json) ist die daraus generierte Sicht.
+
+## Direkte Aufrufmetadaten
+
+```yaml
+metadata:
+  layer: "4"
+  direct_skills: ["read-issue", "refine-issue"]
+  direct_scripts: []
+```
+
+`direct_skills` nennt ausschließlich mögliche direkte Skill-Aufrufe, einschließlich bedingter Wege und Fallbacks. `direct_scripts` nennt ausschließlich direkt angeordnete Repository-Skripte als Repository-relative Einstiegspfade ohne Argumente, etwa `scripts/pr_wait.py`. Ruft A den Skill B auf und B ein Skript, gehört das Skript nur zu B. Von einem Skript importierte Hilfsmodule, reine Dokumentverweise, externe CLI-Tools und unverbindliche Empfehlungen sind keine direkten Kanten. Beide Listen sind immer vorhanden, auch leer. Die Einträge sind JSON-kompatible YAML-Flow-Listen (doppelt zitierte Strings, keine Kommentare innerhalb der Liste); die Standardbibliothek liest dieses begrenzte Format ohne zusätzliche Dependency. Mehrzeilige Flow-Listen sind ebenfalls möglich.
+
+Metadaten sind die Quelle. Nach Änderungen `python3 scripts/check_skill_layers.py --write-registry` ausführen; das aktualisiert layers.json und die [interaktive HTML-Ansicht](../../docs/skill-graph.html) gemeinsam. Normale Validierung und Exporte schreiben keine Dateien und prüfen beide generierten Dateien auf Drift, auch nach Änderungen der HTML-Vorlage `scripts/skill_graph.html`. Die CLI arbeitet ausschließlich im Repository ihrer eigenen Skriptdatei, unabhängig vom aktuellen Arbeitsverzeichnis; kein frei übergebenes Zielverzeichnis. Unbekannte oder schichtwidrige Skill-Ziele, doppelte Einträge, fehlende/ausbrechende Skriptpfade und Drift sind Fehler. Deklarationen beschreiben mögliche Aufrufe, keine bereits erfolgten Laufzeitaufrufe und keine automatische Vollständigkeitsgarantie für Fließtext.
+
+Deterministische Exporte aus denselben validierten Metadaten:
+
+```bash
+python3 scripts/check_skill_layers.py --format json > /tmp/skill-graph.json
+python3 scripts/check_skill_layers.py --format mermaid > /tmp/skill-graph.mmd
+python3 scripts/check_skill_layers.py --format html > /tmp/skill-graph.html
+```
+
+JSON enthält typisierte Skill-/Skriptknoten mit stabilen IDs (`skill:<name>` und `script:<pfad>`) und direkte Kanten; Mermaid gruppiert Skills nach Schichten und Skripte separat. Die Ausgabe ist sortiert und ohne Zeitstempel. Transitive Kanten werden nicht ergänzt. Die normale CI-Prüfung validiert dieselbe Quelle und den generierten Manifeststand.
+
+Die selbstständige HTML kann lokal ohne Server, Netzwerk oder zusätzliche Bibliothek geöffnet werden. Sie zeigt L5 bis L1 von oben nach unten, gerichtete direkte Skill-Kanten und Suche/Hover/Klick/Tastatur-Fokus. Skripte stehen im Tooltip und einer separaten Box ohne Layer. Die Skill-CI validiert den Snapshot und exportiert bei jedem main-PR/main-Push das Download-Artefakt `skill-graph`. Die Ansicht ist versionierter Build-Output, nicht von Hand bearbeiten; Aktualisierung erfolgt durch denselben Generator wie das Manifest, ohne Bot-Commits auf main.
 
 ## Abhängigkeitsregel
 
@@ -14,7 +39,7 @@ Vor dem Aufruf den Eintrag in layers.json prüfen. Nicht deklarierte Aufrufe sin
 - Ideen und Refinement: create-idea (L2) erfasst frühe Ideen über create-issue (L1); refinement (L3) führt Ideen oder Issues über refine-issue (L2) bis zum umsetzungsreifen Auftrag. Offene Fragen sind bei einer Idee erlaubt, beim Status ready nicht.
 - L4: ein Issue vollständig liefern.
 - L5: mehrere Issue-Lieferungen koordinieren.
-- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi verlangen vollständiges Refinement, agentic außerdem keine offenen Fragen und keine interaktive Umsetzungsschleife.
+- L5-Einstiege: deliver-issues für eine allgemeine Auswahl und deliver-retro-issues für agent-retro. Beide verwenden [hybrid/agentic](batch-delivery.md); beide Modi starten mit vollständig veröffentlichtem Refinement ohne offene materielle Fragen. Erst nach bereitem Start auftretende Fragen klärt hybrid interaktiv; agentic blockiert ohne interaktive Umsetzungsschleife.
 
 Die bestehenden Design- und OpenSpec-Skills behalten ihre fachliche Rolle. Querverweise zur Einordnung oder zum nächsten Nutzerauftrag sind keine Laufzeit-Abhängigkeiten. Die tatsächlich genutzten Aufrufe sind im Manifest erfasst. Batch-Orchestrierung liegt ausschließlich in deliver-issues und dem spezialisierten Retro-Einstieg.
 
@@ -24,7 +49,11 @@ PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) ste
 
 ## Übergaben und Wiederaufnahme
 
+Vor Issue-Delivery gilt der gemeinsame [Design-/Readiness-Vertrag](refinement-readiness.md): Refinement veröffentlicht eine ohne alten Chat umsetzbare Lösung, Delivery validiert sie in beiden Modi und blockiert fehlende materielle Planung. Ein Todo-Status allein ersetzt diese Prüfung nicht.
+
 Alle Skills beachten [den gemeinsamen Issue-Lifecycle](issue-lifecycle.md). Fachliche Fortschritte pflegen native Preview-Statuses über set-issue-status (L1); L1 liefert nötige Übergänge an den höheren Aufrufer. deliver-issue verwendet zusätzlich claim-issue (L1) zur Besitzprüfung/Selbstzuweisung. Native Abhängigkeiten und Parent/Sub-Issues pflegt link-issue-relations (L1). Lesende Hilfsschritte erhalten den Status; kein Fortschritt auf Kosten fremder laufender Arbeit.
+
+complete-parent-issue (L2) prüft nach erledigten Kindern den gesamten Parent-Scope über die bestehenden L1-Adapter und schließt nur bei vollständiger Erfüllung. PR-Delivery und die bereits-erledigt-Wege der Delivery-Einstiege binden ihn ein. Geschlossene Kinder allein lösen keine automatische Schließung aus; Vorfahren werden begrenzt und einzeln geprüft, ohne zusätzliche GitHub Action oder neue Implementierung.
 
 code-review (L1) führt das unabhängige Claude-Review für Implementierungs- und PR-Workflows aus; gainer-review (L1) liefert ergänzende Projektregeln. Das Laden der Regeln allein ist keine unabhängige Review-Ausführung. Der aktuelle Reviewer/Head und die Abdeckung müssen nachgewiesen werden.
 
@@ -44,4 +73,4 @@ Skill-Aufruf allein erteilt keine pauschalen Rechte für andere Projekte, Live-D
 
 ## Pflege und Prüfung
 
-Neue/angepasste Skills samt Aufrufen in layers.json registrieren, Schicht im Frontmatter pflegen und Claude-Symlink anlegen. Prüfen mit `python3 scripts/check_skill_layers.py`; Verhaltensprüfungen der Helfer mit `python3 -m unittest discover -s tests/skills -p 'test_*.py'`. Die CI führt beides aus. Die statische Prüfung erkennt deklarierte Kanten und lokale SKILL.md-Links, kann jedoch frei formulierte oder dynamisch erfundene Aufrufe nicht technisch zur Laufzeit verhindern.
+Neue/angepasste Skills mit layer, direct_skills und direct_scripts im Frontmatter pflegen, Claude-Symlink anlegen und layers.json über `python3 scripts/check_skill_layers.py --write-registry` regenerieren. Prüfen mit `python3 scripts/check_skill_layers.py`; Verhaltensprüfungen der Helfer mit `python3 -m unittest discover -s tests/skills -p 'test_*.py'`. Die CI führt beides aus. Die statische Prüfung erkennt deklarierte Kanten und lokale SKILL.md-Links, kann jedoch frei formulierte oder dynamisch erfundene Aufrufe nicht technisch zur Laufzeit verhindern.

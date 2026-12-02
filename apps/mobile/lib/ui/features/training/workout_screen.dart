@@ -14,6 +14,7 @@ import '../profile/personal_data_screen.dart';
 import 'active_workout_controller.dart';
 import 'completed_block_card.dart';
 import 'exercise_picker_sheet.dart';
+import 'mobility_block_card.dart';
 import 'reorder_blocks_sheet.dart';
 import 'repeat_workout_sheet.dart';
 import 'rest_timer_bar.dart';
@@ -900,6 +901,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 color: GainerDesign.colorsOf(context).accent,
               ),
               const SizedBox(width: GainerSpacing.xxs),
+              // Bei großer Schrift bricht die Beschriftung um statt überzulaufen.
               Flexible(
                 child: Text(
                   'Übung hinzufügen',
@@ -913,6 +915,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         ),
       ),
+      if (showsMobilityBlock(_viewModel, workout)) ...[
+        const SizedBox(height: GainerSpacing.m),
+        MobilityBlockCard(viewModel: _viewModel, workout: workout),
+      ],
       if (_largeText) ...[
         const SizedBox(height: GainerSpacing.m),
         WorkoutMetadataCard(viewModel: _viewModel, workout: workout),

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/nutrition/energy_calculator.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'energy_calculator_labels.dart';
@@ -9,15 +10,22 @@ import 'energy_calculator_labels.dart';
 /// Warnungen und eingeklappt die Vergleichsformeln. Zeigt nur, was in
 /// [derivation] steht, und rechnet nichts neu; so zeigt die Herleitung einer
 /// alten Zielphase dieselben Zahlen wie beim Berechnen.
+///
+/// Mit beobachtetem Gesamtumsatz zeigt die Karte die Formel und den
+/// beobachteten Wert getrennt vom gemischten Gesamtumsatz. [observedWindow]
+/// ist die aktuelle Schätzung des Servers: Ohne beobachteten Wert nennt die
+/// Zeile „Beobachtet“ den Grund; null blendet sie aus (offline, Fehler).
 class EnergyResultSection extends StatelessWidget {
   const EnergyResultSection({
     required this.derivation,
     this.header = 'Ergebnis',
+    this.observedWindow,
     super.key,
   });
 
   final EnergyDerivation derivation;
   final String header;
+  final ObservedExpenditureWindow? observedWindow;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +35,7 @@ class EnergyResultSection extends StatelessWidget {
       children: [
         GainerGroupedSection(
           header: header,
-          children: _EnergyRows(derivation).rows(),
+          children: _EnergyRows(derivation, observedWindow).rows(),
         ),
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
@@ -83,12 +91,13 @@ class EnergyResultSection extends StatelessWidget {
 
 /// Zeilen für Verbrauch und Tagesziele; der Schnell-Modus hat ein Ziel.
 class _EnergyRows {
-  const _EnergyRows(this.derivation);
+  const _EnergyRows(this.derivation, this.observedWindow);
 
   final EnergyDerivation derivation;
+  final ObservedExpenditureWindow? observedWindow;
 
   List<Widget> rows() {
-    final expenditure = derivation.results.expenditure;
+    final expenditure = derivation.formulaResults.expenditure;
     final total = derivation.results.total;
     return [
       GainerListRow(
@@ -96,11 +105,7 @@ class _EnergyRows {
         value: EnergyLabels.kcal(expenditure.bmrKcal),
       ),
       ..._activityRows(),
-      GainerListRow(
-        key: const ValueKey('energy-result-tdee'),
-        title: 'Gesamtumsatz',
-        value: EnergyLabels.kcal(total.tdeeKcal),
-      ),
+      ..._expenditureRows(),
       GainerListRow(
         title: 'Anpassung',
         value: EnergyLabels.adjustment(total.ratePercent, total.adjustmentKcal),
@@ -109,8 +114,59 @@ class _EnergyRows {
     ];
   }
 
+  /// Ohne Mischung der Gesamtumsatz, ohne beobachteten Wert dazu der Grund;
+  /// mit Mischung „Beobachtet“, der gemischte Gesamtumsatz und „Formel“.
+  List<Widget> _expenditureRows() {
+    final total = derivation.results.total;
+    final blend = derivation.observed;
+    if (blend == null) {
+      final window = observedWindow;
+      return [
+        _tdeeRow(total.tdeeKcal),
+        if (window != null && window.observedTdeeKcal == null)
+          GainerListRow(
+            key: const ValueKey('energy-result-observed'),
+            title: 'Beobachtet',
+            subtitle: ObservedExpenditures.missingText(window),
+            value: '–',
+          ),
+      ];
+    }
+    final input = blend.input;
+    return [
+      GainerListRow(
+        key: const ValueKey('energy-result-observed'),
+        title: 'Beobachtet',
+        subtitle:
+            '${ObservedExpenditures.windowDays} Tage, '
+            '${input.completeDays} vollständig, ${input.weighIns} '
+            '${input.weighIns == 1 ? 'Wiegung' : 'Wiegungen'}',
+        value: EnergyLabels.kcal(input.observedTdeeKcal.round()),
+      ),
+      _tdeeRow(
+        total.tdeeKcal,
+        subtitle:
+            'Anteil Verlauf '
+            '${EnergyLabels.percent((input.observedWeight * 100).round())}',
+      ),
+      GainerListRow(
+        key: const ValueKey('energy-result-formula'),
+        title: 'Formel',
+        value: EnergyLabels.kcal(total.formulaTdeeKcal),
+      ),
+    ];
+  }
+
+  Widget _tdeeRow(int kilocalories, {String? subtitle}) => GainerListRow(
+    key: const ValueKey('energy-result-tdee'),
+    title: 'Gesamtumsatz',
+    subtitle: subtitle,
+    value: EnergyLabels.kcal(kilocalories),
+  );
+
+  /// Die Teile der Formel; gemischt wird erst im Gesamtumsatz.
   List<Widget> _activityRows() {
-    final expenditure = derivation.results.expenditure;
+    final expenditure = derivation.formulaResults.expenditure;
     final rest = expenditure.restTdeeKcal;
     if (rest == null) {
       return [

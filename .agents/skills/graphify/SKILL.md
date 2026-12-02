@@ -3,6 +3,8 @@ name: graphify
 description: "Build, update or query the project knowledge graph with Graphify. Use for graph-based codebase navigation, file relationships and explicitly requested graph extraction or exports."
 metadata:
   layer: "2"
+  direct_skills: []
+  direct_scripts: []
 ---
 
 # /graphify

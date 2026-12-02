@@ -318,6 +318,7 @@ class _DiaryRow extends StatelessWidget {
               formatGermanLongDate(local),
               duration,
               for (final block in workout.exercises) _blockLine(block),
+              ?formatMobilitySummary(workout.mobilityEntries),
             ].join(', '),
       child: Padding(
         padding: const EdgeInsets.all(GainerSpacing.m),
@@ -343,6 +344,17 @@ class _DiaryRow extends StatelessWidget {
                     const SizedBox(height: GainerSpacing.xxs),
                     Text(
                       _blockLine(block),
+                      style: GainerTypography.label.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ],
+                  if (formatMobilitySummary(workout.mobilityEntries)
+                      case final mobility?) ...[
+                    const SizedBox(height: GainerSpacing.xxs),
+                    Text(
+                      mobility,
+                      key: ValueKey('diary-mobility-${workout.workoutId}'),
                       style: GainerTypography.label.copyWith(
                         color: colors.secondaryText,
                       ),

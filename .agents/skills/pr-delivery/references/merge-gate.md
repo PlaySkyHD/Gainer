@@ -2,6 +2,8 @@
 
 Alle Belege gelten für dieselbe aktuelle PR-Head-SHA. Unmittelbar vor Merge Remote-Head erneut lesen und den Merge an diese SHA binden.
 
+- Echte manuelle Development-Verknüpfung zum passenden Issue vorhanden und Issue linkage am aktuellen Head erfolgreich. Nach Link-Änderungen den Check neu anstoßen und die Zuordnung vor Merge erneut lesen; ein älterer grüner Check allein beweist den aktuellen Link-Stand nicht. Nur die im Check belegte Dependabot-Ausnahme ist zulässig.
+
 - Akzeptanzkriterien vollständig umgesetzt; OpenSpec im selben PR archiviert und Hauptspecs strikt validiert.
 - Vollständiger Diff einschließlich generierter Dateien und finalem Spec-Sync geprüft. Keine abgeschnittene Review-Abdeckung.
 - Unabhängiges Claude-Review über code-review am aktuellen Head abgeschlossen; Provider/Modell, Task-ID, Head-SHA und vollständige Abdeckung dokumentiert. gainer-review allein erfüllt diese Bedingung nicht. Bei Motion-Änderungen zusätzlich review-animations am aktuellen Head abgeschlossen und dessen Befunde erledigt.
@@ -14,6 +16,6 @@ Sonar-Quellen für dieses Repo (API vollständig paginieren):
 `https://sonarcloud.io/api/qualitygates/project_status?projectKey=<key>&pullRequest=<n>`,
 `/api/issues/search?componentKeys=<key>&pullRequest=<n>&resolved=false`,
 `/api/hotspots/search?projectKey=<key>&pullRequest=<n>`.
-Keys: `playskyhd_gainer_backend` und `playskyhd_gainer_app`; vor Nutzung in den aktuellen Workflows verifizieren. Veraltete PR-Analysen dürfen kein neues Head freigeben: Remote-PR-Head, Sonar-Check am selben Commit und analysierte Revision der neuesten Sonar-PR-Analyse vergleichen. Projekt/PR, Revision, Check-URL und Analysezeit/-ID dokumentieren. read-sonar-issues beschreibt die konkreten API-/UI-Schritte; dessen Skript allein verifiziert keine SHA. Fehlende Zuordnung ist unbekannt. Secrets niemals ausgeben.
+Keys: `playskyhd_gainer_backend` und `playskyhd_gainer_app`; vor Nutzung in den aktuellen Workflows verifizieren. Veraltete PR-Analysen dürfen kein neues Head freigeben: Remote-PR-Head mit `headSha.result` von read-sonar-issues abgleichen; nur `verified` ist grün. Projekt/PR, `headSha.analysed` und `analysisDate` dokumentieren. Den Remote-Head prüft der Aufrufer vorher und am Ende; den Sonar-Check am Head meldet `scripts/pr_wait.py`. Fehlende Zuordnung ist unbekannt. Secrets niemals ausgeben.
 
 Infrastrukturfehler nur nach Diagnose erneut ausführen (etwa belegter Simulator-Boot-Timeout). Wiederholte echte Fehler reparieren; nie durch wiederholte Re-Runs einen zufällig grünen Lauf suchen.

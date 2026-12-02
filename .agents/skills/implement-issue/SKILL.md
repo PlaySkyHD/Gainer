@@ -3,9 +3,13 @@ name: implement-issue
 description: "Setze ein vorbereitetes Issue im isolierten Worktree um: zuerst OpenSpec-Proposal und Tasks, dann Implementierung, Prüfungen und Code-Review."
 metadata:
   layer: "2"
+  direct_skills: ["animate", "code-review", "gainer-review", "openspec-apply-change", "openspec-propose", "openspec-verify-change", "review-animations", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Implement Issue
+
+Auch bei direktem Aufruf vor Umsetzung den veröffentlichten [Design-/Readiness-Nachweis](../refinement-readiness.md) validieren. Ein bloßes `ready` oder Todo genügt nicht. Fehlende materielle Planung ergibt in beiden Modi `blocked-needs-refinement`; keine Implementierung und kein Proposal zum Nachholen dieser Planung. Das nachfolgende OpenSpec-Proposal übernimmt das bereits geklärte Design und konkretisiert dessen Tasks.
 
 Bei Issue-Kontext vor tatsächlicher Umsetzung über [set-issue-status](../set-issue-status/SKILL.md) In progress setzen/verifizieren; fremde Zuständigkeit blockiert. Vorhandenen Delivery-Besitzbeleg übernehmen, eigenständig keine automatische Selbstzuweisung. [Issue-Lifecycle](../issue-lifecycle.md) beachten. Gespeicherten Refinement-/Explore-Kontext verwenden, keinen Explorer aus diesem Implementierungsweg starten.
 

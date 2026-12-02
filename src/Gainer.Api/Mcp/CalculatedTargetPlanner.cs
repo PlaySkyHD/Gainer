@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Data.Common;
 using Gainer.Core.BodyTracking;
+using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using ModelContextProtocol;
@@ -61,7 +63,10 @@ public sealed record CalculationArguments(
         "protein per kg lean mass; the targets still follow Mifflin-St Jeor.";
 }
 
-/// <summary>A calculated target of today with everything it was derived from; nothing is saved yet.</summary>
+/// <summary>
+/// A calculated target of today with everything it was derived from; nothing is saved yet. <paramref name="Observed"/>
+/// is null when the observed expenditure could not be read.
+/// </summary>
 public sealed record CalculatedTargetPlan(
     DateOnly Today,
     BodyGoalSnapshot Goal,
@@ -69,7 +74,17 @@ public sealed record CalculatedTargetPlan(
     ActivitySuggestion Suggestion,
     DateOnly? WeightCheckInDate,
     EnergyDerivation Derivation,
-    DateOnly? BodyFatCheckInDate = null);
+    DateOnly? BodyFatCheckInDate = null,
+    ObservedExpenditurePlan? Observed = null);
+
+/// <summary>
+/// The observed expenditure up to yesterday (<paramref name="Window"/>), what the calculator blended with it
+/// (<paramref name="BlendInput"/>, null without an observed value) and whether the blend went into the targets.
+/// </summary>
+public sealed record ObservedExpenditurePlan(
+    EnergyExpenditureFigures Window,
+    EnergyObservedInput? BlendInput,
+    bool Applied);
 
 /// <summary>One compared pace: its plan, or the reason why there is none.</summary>
 public sealed record CalculatedScenarioPlan(EnergyRate? Rate, int? RatePercent, CalculatedTargetPlan? Plan, string? Error);
@@ -84,8 +99,12 @@ public sealed class CalculatedTargetPlanner(
     IBodyTrackingQueries bodyTracking,
     IActivitySuggestionQueries activities,
     ISmartNutritionQueries nutrition,
-    TimeProvider timeProvider)
+    IInsightQueries insights,
+    TimeProvider timeProvider,
+    ILogger<CalculatedTargetPlanner> logger)
 {
+    private const string ObservedField = "observed";
+
     private const int AdultAge = 18;
 
     /// <summary>An older body fat value is too stale to be a default.</summary>
@@ -134,7 +153,8 @@ public sealed class CalculatedTargetPlanner(
         }
 
         EnergyCalculatorInput input = Input(context, rate ?? (ratePercent is null ? EnergyRate.Moderate : null), ratePercent);
-        (EnergyDerivation derivation, EnergyAdoption adoption) = Calculate(input, context.Goal, Origins(context));
+        EnergyObservedInput? blend = context.Window is { } figures ? EnergyExpenditure.BlendInput(figures) : null;
+        (EnergyDerivation derivation, EnergyAdoption adoption) = Calculate(input, blend, context.Goal, Origins(context));
         return new CalculatedTargetPlan(
             context.Today,
             context.Goal,
@@ -142,7 +162,10 @@ public sealed class CalculatedTargetPlanner(
             context.Suggestion,
             context.WeightCheckInDate,
             derivation,
-            context.BodyFat.Date);
+            context.BodyFat.Date,
+            context.Window is { } window
+                ? new ObservedExpenditurePlan(window, blend, adoption.Record.Observed is not null)
+                : null);
     }
 
     /// <summary>
@@ -177,8 +200,31 @@ public sealed class CalculatedTargetPlanner(
                 "again:\n- " + string.Join("\n- ", missing));
         }
 
+        EnergyExpenditureFigures? window = await ObservedWindowAsync(today, cancellationToken);
         return new PlanContext(
-            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, bodyFat, arguments);
+            today, profile, goal!, weight!.Value, checkIn?.LocalDate, suggestion, mode, daily, pal, bodyFat, arguments,
+            window);
+    }
+
+    /// <summary>
+    /// The observed expenditure up to yesterday, the same window as the app's endpoint by default. A failure leaves the
+    /// calculation with the pure formula instead of failing it.
+    /// </summary>
+    private async Task<EnergyExpenditureFigures?> ObservedWindowAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        try
+        {
+            EnergyExpenditureResult result = await insights.EnergyExpenditureAsync(
+                today.AddDays(-1), today, McpDates.TimeZone, cancellationToken);
+            return result.Current.ToFigures();
+        }
+        // A database error is not swallowed: during apply the read joins the write's transaction, which the error has
+        // aborted, so continuing with the formula would only fail later with a misleading message.
+        catch (Exception exception) when (exception is not (OperationCanceledException or DbException))
+        {
+            logger.ObservedExpenditureUnavailable(exception.GetType().Name);
+            return null;
+        }
     }
 
     /// <summary>The newest body fat of the check-ins of the last <see cref="BodyFatDays"/> days, or none.</summary>
@@ -319,12 +365,13 @@ public sealed class CalculatedTargetPlanner(
 
     private static (EnergyDerivation Derivation, EnergyAdoption Adoption) Calculate(
         EnergyCalculatorInput input,
+        EnergyObservedInput? observed,
         BodyGoalSnapshot goal,
         Func<EnergyDerivationInputs, EnergyInputOrigins> origins)
     {
         try
         {
-            EnergyDerivation derivation = EnergyCalculator.Calculate(input);
+            EnergyDerivation derivation = Derive(input, observed);
             return (derivation, EnergyDerivationRecords.Create(new EnergyDerivationRecordRequest(
                 derivation,
                 new EnergyBodyGoalSnapshot(
@@ -334,6 +381,19 @@ public sealed class CalculatedTargetPlanner(
         catch (EnergyCalculationException exception)
         {
             throw new McpException(Message(exception));
+        }
+    }
+
+    /// <summary>An observed value outside the limits of the calculator is not blended; the pure formula applies.</summary>
+    private static EnergyDerivation Derive(EnergyCalculatorInput input, EnergyObservedInput? observed)
+    {
+        try
+        {
+            return EnergyCalculator.Calculate(input, observed);
+        }
+        catch (EnergyCalculationException exception) when (observed is not null && exception.Fields is [ObservedField])
+        {
+            return EnergyCalculator.Calculate(input);
         }
     }
 
@@ -392,5 +452,16 @@ public sealed class CalculatedTargetPlanner(
         Choice<EnergyDailyActivityLevel> Daily,
         Choice<EnergyPalLevel> Pal,
         BodyFatChoice BodyFat,
-        CalculationArguments Arguments);
+        CalculationArguments Arguments,
+        EnergyExpenditureFigures? Window);
+}
+
+internal static partial class CalculatedTargetPlannerLog
+{
+    /// <summary>Only the type: the message of a database error can name values of the user.</summary>
+    [LoggerMessage(
+        EventId = 3101,
+        Level = LogLevel.Warning,
+        Message = "The observed expenditure could not be read for the calorie calculator ({ExceptionType}); the formula applies")]
+    public static partial void ObservedExpenditureUnavailable(this ILogger logger, string exceptionType);
 }

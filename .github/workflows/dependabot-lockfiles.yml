@@ -4,6 +4,10 @@ name: Dependabot lock files
 # directly. Projects that get it transitively (Migrator, tests) keep stale lock files and CI
 # fails. This workflow regenerates all lock files on Dependabot's NuGet PRs and pushes them.
 #
+# On Dependabot's pub PRs it resolves apps/mobile again and regenerates the Pigeon bindings,
+# because CI resolves with --enforce-lockfile and compares the committed bindings with freshly
+# generated ones (PR #357 needed both by hand after the Pigeon 30 update).
+#
 # It pushes with a token of the repo's GitHub App (Contents: read and write): client ID in the
 # variable DEPENDABOT_CLIENT_ID, private key in the *Dependabot* secret DEPENDABOT_PRIVATE_KEY
 # (workflows triggered by Dependabot cannot read Actions secrets). A push with GITHUB_TOKEN would
@@ -16,6 +20,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # The Pigeon schemas checked by scripts/Verify-Mobile.ps1 (FlutterChecks); keep both lists equal.
+  PIGEON_SCHEMAS: pigeons/mobile_platform_api.dart pigeons/health_activity_api.dart
 
 concurrency:
   group: dependabot-lockfiles-${{ github.head_ref }}
@@ -77,4 +85,119 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- '**/packages.lock.json'
           git commit -m 'build(deps): Lock-Dateien nach Dependabot-Update aktualisiert'
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
+
+  # Pub and Pigeon run package code from the update. That job therefore gets no secrets and hands
+  # only a patch to push-pub, which never runs package code but holds the app token.
+  update-pub:
+    name: Regenerate pub lock file and Pigeon bindings
+    if: >-
+      github.actor == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && startsWith(github.head_ref, 'dependabot/pub/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
+
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+
+      # Without --enforce-lockfile, so pub rewrites a pubspec.lock that does not match pubspec.yaml.
+      - name: Set up pinned Flutter and resolve packages
+        uses: ./.github/actions/setup-flutter-linux
+        with:
+          enforce-lockfile: 'false'
+
+      # Always regenerated: Pigeon can also change through pubspec.lock alone, and unchanged
+      # bindings leave no diff.
+      - name: Regenerate Pigeon bindings
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          for schema in $PIGEON_SCHEMAS; do
+            dart run pigeon --input "$schema"
+          done
+          dart format lib test pigeons
+
+      - name: Write patch
+        id: changes
+        run: |
+          set -euo pipefail
+          git add -A -- apps/mobile/pubspec.lock apps/mobile/lib/data/services/platform/generated \
+            ':(glob)apps/mobile/ios/Runner/*.g.swift'
+          git diff --cached --binary > "$RUNNER_TEMP/pub-update.patch"
+          if [ -s "$RUNNER_TEMP/pub-update.patch" ]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Lock file and Pigeon bindings are current.'
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload patch
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pub-update-patch
+          path: ${{ runner.temp }}/pub-update.patch
+          retention-days: 1
+
+  push-pub:
+    name: Push pub lock file and Pigeon bindings
+    needs: update-pub
+    if: needs.update-pub.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Require app credentials
+        env:
+          CLIENT_ID: ${{ vars.DEPENDABOT_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.DEPENDABOT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo '::error::Variable DEPENDABOT_CLIENT_ID or Dependabot secret DEPENDABOT_PRIVATE_KEY is missing; see the header of this workflow.'
+            exit 1
+          fi
+
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.DEPENDABOT_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Check out PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Download patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pub-update-patch
+          path: ${{ runner.temp }}/pub-update
+
+      # The patch comes from a job that ran package code, so it may only touch the expected files.
+      # Checked on the staged result without rename detection, so renames show source and target.
+      - name: Apply patch, commit and push
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/pub-update/pub-update.patch"
+          git diff --cached --name-only --no-renames -z > "$RUNNER_TEMP/pub-update-files"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              apps/mobile/pubspec.lock | apps/mobile/lib/data/services/platform/generated/*.dart | apps/mobile/ios/Runner/*.g.swift) ;;
+              *) echo "::error::Patch touches unexpected file: $path"; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/pub-update-files"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build(deps): Lock-Datei und Pigeon-Code nach Dependabot-Update aktualisiert'
           git push origin "HEAD:${GITHUB_HEAD_REF}"

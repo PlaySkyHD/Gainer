@@ -8,6 +8,7 @@ import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -422,6 +423,12 @@ class _BodyScreenState extends State<BodyScreen> {
         showChevron: true,
         onTap: () => _openGoal(model),
       ),
+      if (model.observedExpenditureKcal case final kilocalories?)
+        GainerListRow(
+          key: const ValueKey('body-observed-expenditure'),
+          title: 'Verbrauch (beobachtet)',
+          value: ObservedExpenditures.roundedKcalText(kilocalories),
+        ),
       if (model.energyCalculator case final feature?)
         _calculatorRow(model, feature),
     ];

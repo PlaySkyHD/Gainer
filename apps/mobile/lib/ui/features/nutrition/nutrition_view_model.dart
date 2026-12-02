@@ -423,6 +423,42 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// „Anpassen“ beim Grund „Rate verfehlt“: neue berechnete Zielphase ab
+  /// heute. Liefert die Änderung in kcal oder null, wenn nichts gespeichert
+  /// wurde; der Fehler steht dann wie bei anderen Aktionen in der Anzeige.
+  Future<int?> applyRateMissHint() async {
+    final hint = recalculationHint;
+    final calculator = energyCalculator;
+    final miss = hint?.rateMiss;
+    if (hint == null || calculator == null || miss == null) return null;
+    ++_hintGeneration;
+    recalculationHint = null;
+    _notify();
+    try {
+      await calculator.applyRateMiss(hint);
+      if (_disposed) return null;
+      await load();
+      return miss.deltaKcal;
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('Anpassen: ${error.runtimeType}');
+      if (_disposed) return null;
+      if (error is StateError) {
+        // Die Zielphase ist inzwischen eine andere: neu prüfen statt den
+        // alten Hinweis zurückzuholen.
+        unawaited(refreshRecalculationHint());
+      } else {
+        recalculationHint ??= hint;
+      }
+      reportInputError(
+        error is StateError
+            ? 'Das Ziel hat sich inzwischen geändert.'
+            : 'Das Ziel ließ sich nicht anpassen.',
+        operation: NutritionErrorOperation.planning,
+      );
+      return null;
+    }
+  }
+
   /// „Ausblenden“: 14 Tage für dieses Konto und diese Zielphase. Liefert
   /// false, wenn es nicht gespeichert werden konnte; dann bleibt der Hinweis.
   Future<bool> dismissRecalculationHint() async {

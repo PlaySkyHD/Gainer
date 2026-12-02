@@ -5,6 +5,9 @@ public static class WorkoutValidation
 {
     public const int MaximumExercises = 50;
     public const int MaximumSetsPerExercise = 50;
+    public const int MaximumMobilityEntries = 50;
+    public const int MinimumMobilityDurationSeconds = 5;
+    public const int MaximumMobilityDurationSeconds = 1_800;
 
     private const int MaximumTitleLength = 160;
     private const int MaximumNotesLength = 2_000;
@@ -56,6 +59,7 @@ public static class WorkoutValidation
         {
             normalized.Add(NormalizeExercise(workout.Exercises[index], $"Exercises[{index}]", setIds, errors));
         }
+        ValidateMobilityEntries(workout.MobilityEntries, errors);
         if (errors.Count > 0)
         {
             throw new WorkoutValidationException(errors);
@@ -69,7 +73,38 @@ public static class WorkoutValidation
             PreviousValueSources.ToStorageValue(PreviousValueSources.Parse(workout.PreviousValueSource)),
             workout.SourcePlanId,
             workout.SourceWorkoutId,
-            normalized);
+            normalized,
+            workout.MobilityEntries?.ToList());
+    }
+
+    /// <summary>Null keeps the stored entries and is not checked; a list must fit the bounds of the block.</summary>
+    private static void ValidateMobilityEntries(
+        IReadOnlyList<WorkoutMobilityEntryValues>? entries,
+        Dictionary<string, string> errors)
+    {
+        if (entries is null) return;
+        const string prefix = nameof(WorkoutValues.MobilityEntries);
+        if (entries.Count > MaximumMobilityEntries)
+        {
+            errors[prefix] = $"A workout cannot contain more than {MaximumMobilityEntries} mobility entries.";
+        }
+        if (entries.Any(item => item.MobilityEntryId == Guid.Empty) ||
+            entries.Select(item => item.MobilityEntryId).Distinct().Count() != entries.Count)
+        {
+            errors[$"{prefix}.MobilityEntryId"] = "Mobility entry identifiers must be non-empty and unique.";
+        }
+        for (int index = 0; index < entries.Count; index++)
+        {
+            WorkoutMobilityEntryValues entry = entries[index];
+            if (entry.MobilityExerciseId == Guid.Empty)
+            {
+                errors[$"{prefix}[{index}].MobilityExerciseId"] = "The mobility exercise identifier cannot be empty.";
+            }
+            if (entry.DurationSeconds is < MinimumMobilityDurationSeconds or > MaximumMobilityDurationSeconds)
+            {
+                errors[$"{prefix}[{index}].DurationSeconds"] = "Duration must be between 5 and 1800 seconds.";
+            }
+        }
     }
 
     private static WorkoutExerciseValues NormalizeExercise(

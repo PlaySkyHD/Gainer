@@ -3,6 +3,8 @@ name: improve-animations
 description: Koordiniere ein lesendes Animationsaudit und priorisierte Umsetzungspläne. Nutze für eine Motion-Bestandsaufnahme; Umsetzung ausgewählter Pläne erfolgt separat.
 metadata:
   layer: "2"
+  direct_skills: ["audit-animations"]
+  direct_scripts: []
 ---
 
 # Improve Animations

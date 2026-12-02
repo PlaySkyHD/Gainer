@@ -14,12 +14,18 @@ class RestTimerToggleButton extends StatelessWidget {
     required this.phase,
     required this.onPressed,
     this.diameter = GainerRadii.iconButtonDiameter,
+    this.semanticLabel,
     super.key,
   });
 
   final RestTimerPhase phase;
   final VoidCallback onPressed;
   final double diameter;
+
+  /// VoiceOver-Bezeichnung; ohne Angabe die des Pausentimers je Phase
+  /// („Anhalten“, „Fortsetzen“, „Pause starten“). Der Timer für Dehnen und
+  /// Mobilität nennt hier seine eigenen Aktionen.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -29,11 +35,13 @@ class RestTimerToggleButton extends StatelessWidget {
     final foreground = running ? colors.onWarningFill : colors.onAccent;
     return Semantics(
       button: true,
-      label: switch (phase) {
-        RestTimerPhase.running => 'Anhalten',
-        RestTimerPhase.paused => 'Fortsetzen',
-        RestTimerPhase.ready || RestTimerPhase.expired => 'Pause starten',
-      },
+      label:
+          semanticLabel ??
+          switch (phase) {
+            RestTimerPhase.running => 'Anhalten',
+            RestTimerPhase.paused => 'Fortsetzen',
+            RestTimerPhase.ready || RestTimerPhase.expired => 'Pause starten',
+          },
       excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,

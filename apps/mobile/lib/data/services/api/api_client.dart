@@ -193,6 +193,26 @@ class ApiClient {
     return ApiDashboardInsights.fromJson(_asObject(response.data));
   }
 
+  /// Beobachteter Gesamtumsatz der 28 Tage bis gestern ([through] optional)
+  /// und der Vorwoche.
+  Future<ApiEnergyExpenditure> getEnergyExpenditure({
+    DateTime? through,
+    String timeZone = 'Europe/Berlin',
+  }) async {
+    if (timeZone.trim().isEmpty || timeZone.length > 100) {
+      throw ArgumentError.value(timeZone, 'timeZone', 'Expected an IANA zone.');
+    }
+    final response = await _request(
+      'GET',
+      '/api/v1/insights/energy-expenditure',
+      queryParameters: {
+        'timeZone': timeZone,
+        if (through != null) 'through': _dateOnly(through),
+      },
+    );
+    return ApiEnergyExpenditure.fromJson(_asObject(response.data));
+  }
+
   Future<ApiExerciseProgress> getExerciseProgress({
     required String exerciseId,
     required String window,

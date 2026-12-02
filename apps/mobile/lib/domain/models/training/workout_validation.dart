@@ -43,7 +43,35 @@ void validateWorkout(Workout workout) {
     _checkBlock(workout.exercises[i], 'exercises[$i]', fields);
   }
 
+  _checkMobilityEntries(workout.mobilityEntries, fields);
+
   _throwIfAny(fields);
+}
+
+void _checkMobilityEntries(
+  List<MobilityEntry> entries,
+  Map<String, String> fields,
+) {
+  if (entries.length > MobilityEntry.maxEntriesPerWorkout) {
+    fields['mobilityEntries'] =
+        'Dehnen & Mobilität enthält höchstens '
+        '${MobilityEntry.maxEntriesPerWorkout} Übungen.';
+  }
+  final ids = <String>{};
+  for (var i = 0; i < entries.length; i++) {
+    final entry = entries[i];
+    final prefix = 'mobilityEntries[$i]';
+    if (!ids.add(entry.mobilityEntryId)) {
+      fields['$prefix.mobilityEntryId'] =
+          'Ein Eintrag darf nur einmal vorkommen.';
+    }
+    if (entry.durationSeconds < MobilityEntry.minDurationSeconds ||
+        entry.durationSeconds > MobilityEntry.maxDurationSeconds) {
+      fields['$prefix.durationSeconds'] =
+          'Die Dauer muss zwischen ${MobilityEntry.minDurationSeconds} und '
+          '${MobilityEntry.maxDurationSeconds} Sekunden liegen.';
+    }
+  }
 }
 
 void _checkBlock(

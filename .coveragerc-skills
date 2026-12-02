@@ -4,6 +4,8 @@ include =
     .agents/skills/*/scripts/*.py
     scripts/check_skill_layers.py
     scripts/pr_wait.py
+    scripts/regenerate_migration.py
+    scripts/github_api.py
     tests/skills/*.py
 
 [report]

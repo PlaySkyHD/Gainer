@@ -96,6 +96,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
 
+    public DbSet<WorkoutMobilityEntry> WorkoutMobilityEntries => Set<WorkoutMobilityEntry>();
+
     public DbSet<SyncClient> SyncClients => Set<SyncClient>();
 
     public DbSet<SyncHandover> SyncHandovers => Set<SyncHandover>();
@@ -733,6 +735,41 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 .HasPrincipalKey(item => new { item.UserId, item.Id })
                 .OnDelete(DeleteBehavior.Cascade);
             set.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        ConfigureWorkoutMobilityEntries(modelBuilder);
+    }
+
+    private static void ConfigureWorkoutMobilityEntries(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<WorkoutMobilityEntry>(entry =>
+        {
+            entry.ToTable("workout_mobility_entries", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_workout_mobility_entries_position", PositionNonNegativeCheck);
+                table.HasCheckConstraint(
+                    "CK_workout_mobility_entries_duration",
+                    "\"DurationSeconds\" >= 5 AND \"DurationSeconds\" <= 1800");
+            });
+            entry.HasKey(item => item.Id);
+            entry.Property(item => item.Id).ValueGeneratedNever();
+            entry.Property(item => item.UserId).ValueGeneratedNever();
+            entry.HasIndex(item => new { item.WorkoutId, item.Position }).IsUnique();
+            entry.HasIndex(item => new { item.UserId, item.WorkoutId });
+            entry.HasIndex(item => item.MobilityExerciseId);
+            entry.HasOne<Workout>()
+                .WithMany()
+                .HasForeignKey(item => new { item.UserId, item.WorkoutId })
+                .HasPrincipalKey(item => new { item.UserId, item.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entry.HasOne<MobilityExercise>()
+                .WithMany()
+                .HasForeignKey(item => item.MobilityExerciseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

@@ -29,6 +29,35 @@ String formatDurationMinutes(Duration duration) => formatGermanSpan(duration);
 /// „52:09“, ab einer Stunde „1:02:03“.
 String formatElapsed(Duration elapsed) => formatGermanClockDuration(elapsed);
 
+/// Titel des Blocks im Training, in Detail und Tagebuch.
+const mobilityBlockTitle = 'Dehnen & Mobilität';
+
+/// Name eines Mobilitätseintrags, solange der Katalog fehlt.
+const mobilityFallbackName = 'Dehn- oder Mobilitätsübung';
+
+/// Dauer eines Mobilitätseintrags, z. B. „45 s“ oder „1.800 s“.
+String formatMobilitySeconds(int seconds) => '${formatCount(seconds)} s';
+
+/// Dauer mit Zusatz, z. B. „30 s je Seite“.
+String formatMobilityEntryDuration(MobilityEntry entry) =>
+    '${formatMobilitySeconds(entry.durationSeconds)}'
+    '${entry.perSide ? ' je Seite' : ''}';
+
+/// „1 Übung“ oder „6 Übungen“.
+String formatMobilityExerciseCount(int count) =>
+    count == 1 ? '1 Übung' : '${formatCount(count)} Übungen';
+
+/// Gesamtdauer des Blocks in ganzen Minuten, z. B. „7 min“.
+String formatMobilityTotal(List<MobilityEntry> entries) =>
+    '${mobilityTotalMinutes(entries)} min';
+
+/// Zusammenfassung im Tagebuch: „Dehnen & Mobilität · 6 Übungen · 7 min“;
+/// null ohne Einträge.
+String? formatMobilitySummary(List<MobilityEntry> entries) => entries.isEmpty
+    ? null
+    : '$mobilityBlockTitle · ${formatMobilityExerciseCount(entries.length)} · '
+          '${formatMobilityTotal(entries)}';
+
 String formatTrainingCount(int count) =>
     count == 1 ? '1 Training' : '$count Trainings';
 

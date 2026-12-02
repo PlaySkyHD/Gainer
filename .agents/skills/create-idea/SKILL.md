@@ -3,9 +3,13 @@ name: create-idea
 description: Erstelle eine frühe Produkt- oder Verbesserungsidee als GitHub-Issue mit Nutzen, Annahmen, offenen Fragen und ausdrücklicher Empfehlung zum anschließenden Refinement.
 metadata:
   layer: "2"
+  direct_skills: ["create-issue", "search-issue", "set-issue-status"]
+  direct_scripts: []
 ---
 
 # Create Idea
+
+Vor dem Anlegen [search-issue](../search-issue/SKILL.md) mit mehreren Problem-/Ursachenvarianten und state=all verwenden. Vorhandene Idee oder bereits gelöste Ursache fachlich prüfen und Treffer/Entscheidung an create-issue übergeben. Bei gekürzter Suche eingrenzen und erneut suchen; Suchfehler sind kein Beleg fehlender Duplikate. Bestehende passende Issues erhalten statt eine zweite Idee zu erzeugen.
 
 Nach Neuanlage über [set-issue-status](../set-issue-status/SKILL.md) Backlog gemäß [Issue-Lifecycle](../issue-lifecycle.md) verifizieren/setzen. Bei wiederverwendeten Issues keinen bestehenden Fortschritt zurückstufen.
 

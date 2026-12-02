@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/observed_expenditure_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -15,6 +16,7 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart';
 import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
@@ -62,10 +64,17 @@ class _Harness {
   final PersonalData personalData;
   bool? adopted;
 
-  EnergyCalculatorFeature get feature => EnergyCalculatorFeature(
+  /// Beobachteter Gesamtumsatz vom Server; null wie ohne Online-Sitzung.
+  Future<ObservedExpenditure> Function()? observed;
+
+  late final EnergyCalculatorFeature feature = EnergyCalculatorFeature(
     nutrition: nutrition,
     body: body,
     personalData: personalData,
+    observed: switch (observed) {
+      final load? => ObservedExpenditureSource(load: load, clock: () => _now),
+      null => null,
+    },
   );
 
   Future<NutritionTargetVersion?> current(WidgetTester tester) =>
@@ -418,7 +427,129 @@ Map<String, Object?> _fixtureCase(String name) =>
     loadFixtureCases('energy-derivation-record.json')
         .singleWhere((item) => item['name'] == name);
 
+ObservedExpenditure _observedWith({
+  int? observedKcal = 2566,
+  int completeDays = 26,
+  List<String> reasons = const [],
+}) {
+  ObservedExpenditureWindow window(String through) => ObservedExpenditureWindow(
+    algorithmVersion: 'tdee-observed-v1',
+    windowFrom: '2026-11-02',
+    windowThrough: through,
+    completeDays: completeDays,
+    weighIns: 24,
+    trendKgPerWeek: 0.31,
+    observedTdeeKcal: observedKcal,
+    formulaTdeeKcal: 2587,
+    observedWeight: observedKcal == null ? null : 0.69,
+    reasons: reasons,
+  );
+  return ObservedExpenditure(
+    current: window('2026-11-29'),
+    previousWeek: window('2026-11-22'),
+  );
+}
+
 void main() {
+  group('Beobachteter Gesamtumsatz', () {
+    testWidgets('mischt und zeigt Beobachtet, Gesamtumsatz und Formel', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith();
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+
+      await _expectRow(tester, 'energy-result-observed', '2.566 kcal');
+      await _expectRow(
+        tester,
+        'energy-result-observed',
+        '28 Tage, 26 vollständig, 24 Wiegungen',
+      );
+      await _expectRow(tester, 'energy-result-tdee', '2.573 kcal');
+      await _expectRow(tester, 'energy-result-formula', '2.587 kcal');
+      await _expectRow(tester, 'energy-result-rest-day', '2.713 kcal');
+      await _expectRow(tester, 'energy-result-training-day', '3.121 kcal');
+
+      await _adopt(tester);
+
+      final saved = (await harness.current(tester))!;
+      expect(saved.kilocalories, 3121);
+      expect(saved.restDay?.kilocalories, 2713);
+      final derivation = saved.derivation!;
+      final results = derivation['results']! as Map<String, Object?>;
+      expect(results['tdeeSource'], 'blended');
+      expect(results['formulaTdeeKcal'], 2587);
+      expect(
+        (derivation['formulaResults']! as Map<String, Object?>)['tdeeKcal'],
+        2587,
+      );
+      expect(
+        (derivation['observed']! as Map<String, Object?>)['observedTdeeKcal'],
+        2566,
+      );
+      expect(saved.reason, endsWith('· Verlauf 2.566 kcal (Anteil 69 %)'));
+    });
+
+    testWidgets('zu wenige Tage: Grund statt Wert, gerechnet mit der Formel', (
+      tester,
+    ) async {
+      _size(tester);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith(
+          observedKcal: null,
+          completeDays: 11,
+          reasons: const ['notEnoughCompleteDays'],
+        );
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+
+      await _expectRow(
+        tester,
+        'energy-result-observed',
+        'Noch zu wenige vollständige Tage (11 von 14)',
+      );
+      await _expectRow(tester, 'energy-result-tdee', '2.587 kcal');
+      expect(find.byKey(const ValueKey('energy-result-formula')), findsNothing);
+    });
+
+    testWidgets('offline: keine Zeile und keine Fehlermeldung', (tester) async {
+      _size(tester);
+      final harness = await _setUp(tester)
+        ..observed = () async => throw StateError('offline');
+      await _open(tester, harness);
+      await _tap(tester, 'energy-daily-sedentary');
+
+      await _expectRow(tester, 'energy-result-tdee', '2.587 kcal');
+      expect(
+        find.byKey(const ValueKey('energy-result-observed')),
+        findsNothing,
+      );
+      expect(find.byType(GainerErrorText), findsNothing);
+    });
+
+    for (final scale in const [1.3, 2.0]) {
+      testWidgets('Textgröße $scale: Ergebnis ohne Überlauf', (tester) async {
+        _size(tester);
+        final harness = await _setUp(tester)
+          ..observed = () async => _observedWith();
+        await _open(tester, harness, textScale: scale);
+        await _tap(tester, 'energy-daily-sedentary');
+
+        for (final key in const [
+          'energy-result-observed',
+          'energy-result-tdee',
+          'energy-result-formula',
+        ]) {
+          await _show(tester, find.byKey(ValueKey(key)));
+          expect(find.byKey(ValueKey(key)), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('Fall 4 aus #414', () {
     testWidgets('ergibt 2.730/3.138 kcal und speichert die Zielphase', (
       tester,

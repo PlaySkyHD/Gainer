@@ -205,3 +205,204 @@ Implementierungs- und PR-Workflows SHALL vor dem Push beziehungsweise nach PR-Er
 - **GIVEN** Claude hat einen früheren PR-Head geprüft und der Autor hat Befunde bearbeitet
 - **WHEN** eine weitere Review-Runde startet
 - **THEN** erhält ein neuer Review-Task den Originalauftrag, bisherigen Befunde, Antworten und offenen Einwände sowie den aktuellen Head; die tatsächliche Abdeckung wird ausgewiesen.
+
+### Requirement: Manuelle Issue-Zuordnung eines PRs
+PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue über GitHubs API herstellen und verifizieren. Ein Issue-linkage-Check SHALL diese Zuordnung am aktuellen PR-Head nachweisen. Reine Erwähnungen oder Body-Keywords SHALL nicht als manuelle Zuordnung gelten. API-Fehler SHALL den Nachweis blockieren.
+
+#### Scenario: Fehlende manuelle Zuordnung
+- **GIVEN** ein PR erwähnt ein Issue lediglich im Body
+- **WHEN** Issue linkage die manuelle Zuordnung prüft
+- **THEN** schlägt der Check fehl und nennt den erforderlichen Verknüpfungsschritt.
+
+#### Scenario: Manuelle Verknüpfung
+- **GIVEN** der PR wird zum konkreten beauftragten Issue im selben Repository erstellt
+- **WHEN** der Helfer die Zuordnung herstellt
+- **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
+
+#### Scenario: Unvertrauenswürdiger PR-Code
+- **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
+- **WHEN** der Metadaten-Workflow läuft
+- **THEN** führt er ausschließlich Code aus dem vertrauenswürdigen Default-Branch aus.
+
+### Requirement: Designphase und belegte Refinement-Bereitschaft
+Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung, Entscheidungen, Verträgen und Umsetzungs-/Prüfplan veröffentlichen. Delivery und direkte Issue-Implementierung SHALL diese aktuelle Evidenz in beiden Modi vor Umsetzung prüfen. Status oder Label allein SHALL nicht genügen. Fehlende materielle Planung SHALL zurück ins Refinement führen, ohne Exploration innerhalb von Delivery.
+
+#### Scenario: Nur Todo ohne Design
+- **GIVEN** ein Issue steht auf Todo, aber enthält keine begründete Lösung oder umsetzbare Übergabe
+- **WHEN** Delivery im Modus hybrid oder agentic startet
+- **THEN** liefert es blocked-needs-refinement mit fehlenden Belegen, ohne Claim, Worktree oder Codeänderung.
+
+#### Scenario: UI-Design im Refinement
+- **GIVEN** ein Issue verändert einen Eingabeablauf mit Lade- und Fehlerzuständen
+- **WHEN** Refinement die Bereitschaft veröffentlicht
+- **THEN** sind Ablauf, betroffene Zustände, Barrierefreiheitskriterien, technische Einbindung und passende Prüfungen dokumentiert; die neue Delivery-Session benötigt den alten Chat nicht.
+
+#### Scenario: Neue Information nach Refinement
+- **GIVEN** ein veröffentlichtes Design war bereit, aber ein neuer Kommentar ändert den fachlichen Scope materiell
+- **WHEN** Delivery den aktuellen Issue-Stand validiert
+- **THEN** wird der frühere ready-Nachweis neu bewertet und bei ungeklärtem Design zurück ins Refinement verwiesen.
+
+#### Scenario: Kleine technische Korrektur
+- **GIVEN** eine kleine Korrektur hat ein kurzes, vollständiges Design mit Ursache, Lösung und passendem Prüfplan
+- **WHEN** der Readiness-Preflight läuft
+- **THEN** genügt dieser belegte Umfang ohne pauschale UI-Mockups oder Festlegung jeder lokalen Codeentscheidung.
+
+### Requirement: Wiederverwendbare Suche vor Issue-Veröffentlichung
+search-issue SHALL als read-only L1-Skill mehrere Suchvarianten, Status-/Label-Filter und Pagination für ein explizites Repository unterstützen. Er SHALL PRs ausschließen, Treffer deduplizieren und Suchgrenzen ausweisen. create-idea und retro SHALL ihn vor Veröffentlichungen zur Kandidatensuche verwenden; die fachliche Duplikatbewertung SHALL beim höheren Aufrufer bleiben.
+
+#### Scenario: Gleiche Ursache über mehrere Suchvarianten
+- **GIVEN** dieselbe bestehende Verbesserung wird über zwei Suchvarianten gefunden
+- **WHEN** search-issue die Ergebnisse liefert
+- **THEN** erscheint das Issue einmal mit den zugehörigen Suchvarianten und seinem offenen oder geschlossenen Zustand.
+
+#### Scenario: Unvollständige Suche
+- **GIVEN** das beauftragte Limit ist kleiner als die Trefferzahl
+- **WHEN** die Suche endet
+- **THEN** kennzeichnet das Ergebnis die Suche als unvollständig; API-Fehler gelten nicht als leere Trefferliste.
+
+### Requirement: Direkte Skill- und Skriptmetadaten
+Jeder Skill SHALL direkte Skill- und Repository-Skriptaufrufe getrennt im Frontmatter deklarieren, einschließlich explizit leerer Listen. Die Prüfung SHALL unbekannte Skills, ungültige Schichten, doppelte Ziele, fehlende oder aus dem Repository führende Skriptpfade und Abweichungen des generierten Manifests ablehnen.
+
+#### Scenario: Nur direkter Skriptaufruf
+- **GIVEN** A ruft B auf und B ruft ein Skript auf, das ein Hilfsmodul importiert
+- **WHEN** die Metadaten erfasst werden
+- **THEN** deklariert A nur B und B nur den Skripteinstieg; weder transitive Calls noch Imports werden zu direkten Kanten.
+
+#### Scenario: Metadatendrift
+- **GIVEN** die direkten Aufrufe eines Skills ändern sich ohne Regeneration von layers.json
+- **WHEN** die CI-Prüfung läuft
+- **THEN** meldet sie Drift und den Regenerationsbefehl, ohne Dateien zu verändern.
+
+### Requirement: Deterministischer Aufrufgraph
+Das gemeinsame Prüfwerkzeug SHALL validierte Metadaten als JSON und Mermaid mit getrennten Skill-/Skriptknotentypen exportieren. Gleiche Metadaten SHALL unabhängig von Dateisystem- oder Listenreihenfolge bytegleiche Ausgabe erzeugen. Exporte SHALL nur direkte deklarierte Kanten enthalten und bei ungültigen Quellen scheitern.
+
+#### Scenario: Wiederholter Export
+- **GIVEN** unveränderte direkte Aufrufmetadaten
+- **WHEN** der Export zweimal oder mit umgeordneten Listen ausgeführt wird
+- **THEN** sind Knoten, Kanten und Ausgabe identisch; ein transitiver Pfad erhält keine zusätzliche direkte Kante.
+
+### Requirement: Fachlich geprüfter Parent-Abschluss
+Delivery SHALL nach vollständig erledigten Kind-Issues den nativen Parent erneut prüfen, auch bei bereits erledigten Issues im Wiederanlauf. complete-parent-issue SHALL als L2 nur tiefere Adapter nutzen, sämtliche Kind-Ergebnisse und eigene Parent-Kriterien belegen und Done/closed/completed nur nach frischer vollständiger Prüfung bestätigen. Geschlossene Kinder allein SHALL keine automatische Schließung bewirken.
+
+#### Scenario: Erfüllte Übersicht
+- **GIVEN** ein Parent besteht ausschließlich aus vollständig erfüllten Sub-Issues mit gemergten PRs
+- **WHEN** ein autorisierter Delivery-Lauf den letzten Kind-Abschluss bestätigt
+- **THEN** prüft er den Parent-Scope und alle paginierten Beziehungen, setzt Done und verifiziert closed/completed.
+
+#### Scenario: Verbleibender Scope oder verworfenes Kind
+- **GIVEN** alle Kinder sind geschlossen, aber ein Kind ist ohne Erfüllungsbeleg not-planned oder der Parent hat eine offene Abnahme
+- **WHEN** der Parent-Abschluss geprüft wird
+- **THEN** bleibt der Parent offen; konkrete Restkriterien werden gemeldet und keine neue Implementierung gestartet.
+
+#### Scenario: Unvollständige Daten oder fremde Arbeit
+- **GIVEN** Beziehungen sind nicht vollständig gelesen oder der Parent gehört zu fremder laufender Arbeit
+- **WHEN** die Prüfung einen Abschluss erwägt
+- **THEN** blockiert sie den Write, ohne eine vollständige oder leere Hierarchie anzunehmen.
+
+#### Scenario: Wiederaufnahme und Vorfahren
+- **GIVEN** ein Kind ist bereits erledigt und weitere native Parents sind erreichbar
+- **WHEN** der höhere Delivery-Aufrufer die Abschlussprüfung wiederaufnimmt
+- **THEN** prüft er höchstens zehn deduplizierte Vorfahren einzeln, verändert bereits geschlossene Parents nicht und stoppt beim ersten unerfüllten Parent oder Blocker; kein L2-Selbstaufruf findet statt.
+
+#### Scenario: Verschachtelte Kinder und getrennter Abschluss
+- **GIVEN** ein Kind ist vollständig geliefert, aber bei der Parent-Prüfung bleibt ein verschachteltes Sub-Issue offen oder dessen API-Seite unvollständig
+- **WHEN** der Ablauf die vollständig paginierte Hierarchie mit höchstens 100 Issues einschließlich des Parents prüft
+- **THEN** bleibt der Parent offen beziehungsweise blockiert; der belegte Kind-Abschluss bleibt separat erhalten und die fachliche Parent-Prüfung wird über eine eigene deduplizierte Abschluss-ID zur Retro übergeben.
+
+#### Scenario: Read-only und begrenzte Vorfahren
+- **GIVEN** die Prüfung ist read-only oder die Vorfahren-Queue erreicht zehn Parents einschließlich des ersten
+- **WHEN** ein weiterer Abschluss erwogen wird
+- **THEN** erfolgen keine Writes außerhalb des Auftrags und keine weiteren Vorfahren-Aufrufe; candidate, unerfüllter Scope und Blocker stoppen die Kette.
+
+### Requirement: Deterministische interaktive Skill-Ansicht
+Der Skill-Generator SHALL aus denselben validierten direkten Metadaten eine selbstständige HTML erzeugen. Sie SHALL Layer L5 bis L1 von oben nach unten, Skills als Knoten und direkte gerichtete Skill-Kanten darstellen. Direkte Skripte SHALL ohne eigene Schicht im Tooltip und separat sichtbar sein. Manifest und HTML SHALL gemeinsam regeneriert und in der CLI/CI auf Drift geprüft werden; die CI SHALL die geprüfte Ansicht als Download bereitstellen.
+
+#### Scenario: Direkte Aufrufe erkunden
+- **GIVEN** ein Skill ruft tiefere Skills und Repository-Skripte direkt auf
+- **WHEN** der Nutzer den Skill per Hover, Tastatur-Fokus oder Klick untersucht
+- **THEN** werden direkte Aufrufer/Aufrufe hervorgehoben und Skript-Einstiegspfade ohne erfundene Skript-Schicht angezeigt; keine transitiven Kanten werden ergänzt.
+
+#### Scenario: Automatische gemeinsame Regeneration
+- **GIVEN** Skill-Metadaten oder die HTML-Vorlage wurden geändert
+- **WHEN** der vorhandene Regenerationsbefehl ausgeführt wird
+- **THEN** aktualisiert er layers.json und docs/skill-graph.html gemeinsam und wiederholte Läufe erzeugen bytegleiche HTML ohne Zeitstempel.
+
+#### Scenario: Veraltete Ansicht
+- **GIVEN** die versionierte HTML fehlt oder weicht von Metadaten beziehungsweise Vorlage ab
+- **WHEN** die CLI oder CI die Skill-Landschaft validiert oder exportiert
+- **THEN** meldet sie Drift mit Regenerationshinweis und stellt keinen irreführend aktuellen Export bereit.
+
+#### Scenario: Offline und sichere Daten
+- **GIVEN** eine erzeugte HTML wird ohne Server oder Netzwerk geöffnet
+- **WHEN** der Nutzer sucht oder Knoten auswählt
+- **THEN** funktionieren Ansicht und Details lokal; Metadaten bleiben Daten und können keine HTML- oder Script-Ausführung einschleusen.
+
+### Requirement: Verbrauchsauswertung über alle Provider eines Threads
+Die Retro SHALL Verbrauch für jeden im Thread verwendeten Provider aus dessen Transkript auswerten. `scripts/agent-usage.py` SHALL Claude- und Codex-Transkripte erkennen, mehrere Eingaben annehmen und jede Antwort genau einmal zählen. Fehlende Nutzungsdaten SHALL als fehlende Abdeckung erscheinen, nicht als gemessene Null. Der bisherige Claude-Aufruf SHALL unverändert funktionieren.
+
+#### Scenario: Gemischter Claude-/Codex-Thread
+- **GIVEN** ein Thread lief zuerst in Claude und danach in Codex
+- **WHEN** die Retro beide zugeordneten Transkripte an `agent-usage.py` übergibt
+- **THEN** weist die Ausgabe beide Provider mit ihrem Gewicht aus, ohne Codex-Antworten doppelt zu zählen.
+
+#### Scenario: Transkript ohne Nutzungsdaten
+- **GIVEN** ein Eingabetranskript hat ein unbekanntes Format oder keine Nutzungsdatensätze
+- **WHEN** die Auswertung läuft
+- **THEN** meldet sie dieses Transkript als nicht abgedeckt und gibt dafür keinen Wert 0 als Messung aus.
+
+### Requirement: Sonar-Analyse dem PR-Head zuordnen
+Der Sonar-Lesehelfer SHALL für eine übergebene Head-SHA die analysierte Revision der neuesten Sonar-PR-Analyse lesen und erwartete SHA, analysierte SHA, Analysezeit und ein eindeutiges Ergebnis ausgeben. Nur eine identische SHA SHALL als verifiziert gelten; ein grünes Gate SHALL keine Zuordnung belegen.
+
+#### Scenario: Analyse des aktuellen Heads
+- **GIVEN** die neueste Sonar-Analyse eines PRs hat die übergebene Head-SHA
+- **WHEN** der Lesehelfer ausgeführt wird
+- **THEN** meldet er `verified` mit beiden SHAs und der Analysezeit.
+
+#### Scenario: Veraltete oder fehlende Analyse
+- **GIVEN** die neueste Analyse hat eine andere SHA oder Sonar listet für den PR keine Analyse mit Commit
+- **WHEN** der Lesehelfer ausgeführt wird
+- **THEN** meldet er `stale` beziehungsweise `unknown` und keine verifizierte Zuordnung, auch bei grünem Gate.
+
+#### Scenario: Sonar-Liste nicht lesbar
+- **GIVEN** die Liste der Sonar-PR-Analysen ist nicht abrufbar
+- **WHEN** der Lesehelfer ausgeführt wird
+- **THEN** endet er mit einem Fehler statt mit einem Ergebnis.
+
+### Requirement: EF-Migration nach bewegtem main neu erzeugen
+Das Repository SHALL ein Skript `scripts/regenerate_migration.py` bereitstellen, das eine eigene EF-Migration gegen den Modell-Snapshot einer Basis (Standard `origin/main`) neu erzeugt und formatiert. Es SHALL die alte und die neue Migration ohne Zeitstempel vergleichen, bei gleichem Inhalt `MIGRATION IDENTICAL` ausgeben und sonst den Diff mit Exit 1 melden. Enthält die Basis bereits eine Migration dieses Namens, SHALL es vor jeder Änderung abbrechen.
+
+#### Scenario: Main hat sich mit einer Migration bewegt
+- **GIVEN** der Feature-Branch enthält `main` und eine eigene Migration mit älterem Zeitstempel
+- **WHEN** der Agent `python3 scripts/regenerate_migration.py --name <Name>` ausführt
+- **THEN** liegt die Migration mit neuem Zeitstempel und aktuellem Designer vor, und bei unverändertem `Up`/`Down` meldet das Skript `MIGRATION IDENTICAL`.
+
+#### Scenario: Migration ist schon in der Basis
+- **GIVEN** die Basis enthält bereits eine Migration mit diesem Namen
+- **WHEN** das Skript startet
+- **THEN** bricht es mit einer Meldung ab, ohne Dateien zu ändern.
+
+### Requirement: Von Sonar importierte CA-Regeln lokal melden
+Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1861 ausgeschaltet bleiben.
+
+#### Scenario: Verletzung in einem Testprojekt
+- **GIVEN** eine Testmethode übergibt `new JsonSerializerOptions(JsonSerializerDefaults.Web)` direkt an `JsonSerializer.SerializeToElement`
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** bricht der Build mit CA1869 ab, bevor Sonar die Verletzung meldet.
+
+#### Scenario: Generierte Migration
+- **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }`
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** meldet der Build für diese Datei kein CA1861.
+
+### Requirement: T3-Registrierung delegierter Delivery-Läufe
+Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, ohne Kanal spätestens in seiner Übergabe, an den Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und per `scripts/pr_wait.py` in unterstützter Hintergrundausführung warten, sonst den Status übergeben. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf ist ein Umweg, kein Blocker.
+
+#### Scenario: Subagent legt einen PR an
+- **GIVEN** deliver-issue läuft als delegierter Subagent eines Batches
+- **WHEN** der Lauf einen PR erstellt
+- **THEN** gibt er die PR-URL an den Orchestrator zurück, und der Orchestrator verknüpft den PR bei T3.
+
+#### Scenario: Verknüpfung scheitert im Orchestrator
+- **GIVEN** `link_pull_request` meldet im Orchestrator, dass kein aktiver Thread-Lauf besteht
+- **WHEN** die nächste Turn-Grenze erreicht ist
+- **THEN** wiederholt der Orchestrator den Aufruf einmal und berichtet einen erneuten Fehler ausdrücklich.

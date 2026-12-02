@@ -193,7 +193,7 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
           ),
         ),
         const SizedBox(height: GainerSpacing.xs),
-        _RingCountdown(
+        RestTimerRing(
           progress: controller.progress,
           seconds: controller.remainingSeconds,
         ),
@@ -331,19 +331,29 @@ class _ShortcutChip extends StatelessWidget {
 /// Trennlinienfarbe reichte mit „Kontrast erhöhen“ nur für 2,8:1.
 Color restTimerRingTrackColor(GainerColors colors) => colors.highlight;
 
-class _RingCountdown extends StatelessWidget {
-  const _RingCountdown({required this.progress, required this.seconds});
+/// Ring mit Countdown des Pausentimers; auch der Timer für Dehnen und
+/// Mobilität nutzt ihn.
+class RestTimerRing extends StatelessWidget {
+  const RestTimerRing({
+    required this.progress,
+    required this.seconds,
+    this.semanticPrefix = 'Pausenzeit',
+    super.key,
+  });
 
   static const double _diameter = 240;
 
   final double progress;
   final int seconds;
 
+  /// Bezeichnung vor der Zeit für VoiceOver, z. B. „Pausenzeit 01:30“.
+  final String semanticPrefix;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     return Semantics(
-      label: 'Pausenzeit ${formatRestTimerCountdown(seconds)}',
+      label: '$semanticPrefix ${formatRestTimerCountdown(seconds)}',
       child: SizedBox.square(
         dimension: _diameter,
         child: Stack(

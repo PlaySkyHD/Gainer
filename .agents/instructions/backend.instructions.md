@@ -1,9 +1,10 @@
 ---
 description: 'Konventionen für das ASP.NET-Core-Backend und seine Tests.'
-applyTo: '**/*.cs'
+applyTo: '**/*.cs,src/Gainer.Api/Mcp/Skills/**'
 paths:
   - "src/**/*.cs"
   - "tests/**/*.cs"
+  - "src/Gainer.Api/Mcp/Skills/**"
 ---
 
 # Backend
@@ -28,20 +29,27 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 
 ## MCP-Connector
 
-- Was die App zeigt, muss auch der lesende MCP-Server (`src/Gainer.Api/Mcp/`) liefern. Neue Daten, Ansichten, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern.
-- Grundsätze für Assistenten stehen in `GainerMcpGuidance.Instructions` (feste Regeln für jeden Client) und im Skill `Mcp/Skills/fitness-data-principles/SKILL.md` (welches Tool welche Frage beantwortet). Ein neues Tool, das eine typische Nutzerfrage beantwortet, kommt in die Tabelle des Skills; `ConnectorFlowTests` prüft, dass jedes dort genannte Tool existiert.
-- Tools liefern eigene Ergebnis-Records ohne Sync-Interna, sind als nur lesend markiert und begrenzen Datumsbereiche. Rechnet die App eine Kennzahl selbst, rechnet der Server sie gleich (gemeinsame Fixture unter `contracts/fixtures/`).
+- Was die App zeigt oder erfasst, muss auch der MCP-Server (`src/Gainer.Api/Mcp/`) lesen bzw. schreiben können. Neue Daten, Ansichten, Eingaben, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern.
+- Grundsätze für Assistenten stehen in `GainerMcpGuidance.Instructions` (feste Regeln für jeden Client) und im Skill `Mcp/Skills/fitness-data-principles/SKILL.md` (welches Tool welche Frage beantwortet). Ein neues Tool, das eine typische Nutzerfrage beantwortet, kommt in die Tabelle des Skills; `ConnectorFlowTests` prüft, dass jedes in einer Datei eines Skills genannte Tool existiert.
+- Skills liegen in `src/Gainer.Api/Mcp/Skills/<name>/`. `WithSkillsFromSubdirectories` liefert jede Datei des Ordners rekursiv an verbundene Assistenten aus, symbolische Links sind ein Fehler. Dort liegen nur `SKILL.md` und `references/*.md`; die `SKILL.md` nennt jede Referenz mit ihrem relativen Pfad. Testfälle des Skill-Creators gehören nach `tests/mcp-skill-evals/<name>/evals/`.
+- Frontmatter-Werte, die `: ` enthalten, stehen in doppelten Anführungszeichen. Sonst lehnt der YAML-Leser des SDK den Skill ab und die API startet nicht; im Build zeigt sich das nur als Fehler der OpenAPI-Erzeugung und als Abbruch aller `ConnectorFlowTests` (PR #443).
+- Ein neuer Skill kommt in `ConnectorFlowTests.ExpectedSkills`. Der Test liest jede Datei über `resources/read` und prüft Referenzpfade und Tool-Namen.
+- Lese-Tools liefern eigene Ergebnis-Records ohne Sync-Interna, tragen `ReadOnly = true` und begrenzen Datumsbereiche.
+- Schreib-Tools tragen `ReadOnly = false`. Synchronisierte Daten schreiben sie nur über `IConnectorWriter.WriteAsync` (Sperre des Sync-Stands, Abweisen eines Gerätewechsels, ein Batch ohne Ursprungsmutation); nicht synchronisierte wie das Gedächtnis (`IUserMemory`) über ihren eigenen Dienst. `WriteAsync` ohne Protokoll weist nur aktive Schreiber unter Protokoll 6 ab; für Typen, die die App erst später zusammenführt, die Überladung mit `minimumProtocol` verwenden (Training 7, Profil und berechnete Ziele 8, neuer Typ: neue Konstante in `SyncResourceProtocol`).
+- Kann ein Pfad des Tools Bestehendes ändern oder löschen, trägt es `Destructive = true` und ruft auf diesem Pfad vor dem Schreiben `ConnectorConfirmations.Check`. Anhängende Tools laufen über `ConnectorWriteDeduplicator.RunOnceAsync` (Liste in der Spec `ai-connector`, „Keine Doppeleinträge durch Wiederholung“). Jedes Schreib-Tool kommt in die Tabelle „Log and change data“ des Skills `fitness-data-principles`; ihre Spalte „Confirmation“ nennt auch bewusste Ausnahmen ohne Bestätigung (Verschieben im Rhythmus, Umsortieren von Plänen).
+- Rechnet die App eine Kennzahl selbst, rechnet der Server sie gleich (gemeinsame Fixture unter `contracts/fixtures/`).
 
 ## Code
 
 - File-scoped Namespaces, `sealed` als Standard, Nullable aktiv, `CancellationToken` durchreichen.
 - NuGet-Versionen nur in `Directory.Packages.props`; `packages.lock.json` mit committen.
 - Keine Prompt- oder Response-Inhalte, Tokens oder Fitnessdaten in Logs.
-- Sonar-Gate (`playskyhd_gainer_backend`): neuer Code mit mindestens 80 % Coverage, höchstens 3 % Duplikation, Rating A für Zuverlässigkeit, Sicherheit und Wartbarkeit sowie alle Security-Hotspots geprüft. Regel S3776 (kognitive Komplexität je Methode höchstens 15) hat in PR #233 das Gate rot gemacht. Neue `decimal`-Konstanten als lokale `const` in der Methode anlegen, nicht als Feld: Ein `const decimal`-Feld zählt als nie ausgeführte Zeile (PR #233).
+- Sonar-Gate (`playskyhd_gainer_backend`): neuer Code mit mindestens 80 % Coverage, höchstens 3 % Duplikation, Rating A für Zuverlässigkeit, Sicherheit und Wartbarkeit sowie alle Security-Hotspots geprüft. Regel S3776 (kognitive Komplexität je Methode höchstens 15) hat in PR #233 das Gate rot gemacht. S3218: Member eines verschachtelten Typs (auch Record-Parameter) und Member der äußeren Klasse dürfen nicht gleich heißen, in beide Richtungen (PRs #454, #463). Neue `decimal`-Konstanten als lokale `const` in der Methode anlegen, nicht als Feld: Ein `const decimal`-Feld zählt als nie ausgeführte Zeile (PR #233).
+- Sonar importiert die Roslyn-Regeln CA1859, CA1861 und CA1869. `.editorconfig` setzt sie auf `warning`, der Build bricht dann lokal wie in Sonar ab (PRs #454, #468). Weitere CA-Regeln, die Sonar meldet, dort ergänzen; EF-Migrationen bleiben ausgenommen.
 
 ## Tests
 
-- Neues Verhalten bekommt einen Test, bevorzugt einen Integrationstest gegen Postgres (`PostgreSqlTestFixture`, Testcontainers). Aufruf: `sg docker -c 'dotnet test <testprojekt> --filter <klassen> --verbosity quiet --logger "console;verbosity=minimal"'`. `quiet` dämpft die Build-Ausgabe, der Logger zeigt fehlgeschlagene Tests mit Name und Meldung; ohne ihn meldet `quiet` nur „1 failed“ und ein zweiter Lauf ist nötig. Nur die betroffenen Testklassen laufen lassen (`--filter`), die CI prüft den Rest.
+- Neues Verhalten bekommt einen Test, bevorzugt einen Integrationstest gegen Postgres (`PostgreSqlTestFixture`, Testcontainers). Aufruf: `dotnet test <testprojekt> --filter <klassen> --verbosity quiet --logger "console;verbosity=minimal"`, direkt ohne `sg docker`; Docker-Zugang siehe Lessons, Abschnitt 4. `quiet` dämpft die Build-Ausgabe, der Logger zeigt fehlgeschlagene Tests mit Name und Meldung; ohne ihn meldet `quiet` nur „1 failed“ und ein zweiter Lauf ist nötig. Nur die betroffenen Testklassen laufen lassen (`--filter`), die CI prüft den Rest.
 - Datenbanktests holen sich mit `PostgreSqlTestFixture.CreateMigratedDatabaseAsync()` eine eigene Datenbank (Kopie der einmal migrierten Vorlage) und laufen parallel. Kein eigener Container je Klasse, kein `[DoNotParallelize]`, kein `MigrateAsync` im Test-Setup; nur Migrationstests nehmen `CreateEmptyDatabaseAsync()`. Gemeinsamer Zustand zwischen Tests (statische Felder, Umgebungsvariablen) ist ein Fehler im Test.
 - Datenzugriffe prüfen Nutzerisolation mit mindestens zwei Testnutzern.
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.

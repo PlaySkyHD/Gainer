@@ -3,9 +3,13 @@ name: retro
 description: Retrospective after a completed domain skill or final abort, reporting evidenced agent-environment improvements as GitHub issues. Also use when explicitly requested.
 metadata:
   layer: "3"
+  direct_skills: ["create-issue", "read-issue", "search-issue", "set-issue-status"]
+  direct_scripts: ["scripts/agent-usage.py"]
 ---
 
 # Retro
+
+Before filing, use [search-issue](../search-issue/SKILL.md) with state=all and several cause/component queries across all labels. Prioritize agent-retro candidates, and include issues without that label so an already fixed cause is not filed again. Compare the actual cause and read candidate details through read-issue when needed. Reuse an open matching issue; do not refile an already fixed cause. Narrow incomplete searches; an API failure does not prove absence. Pass candidate URLs and the duplicate decision to create-issue.
 
 New retro issues start in Backlog: verify/set through [set-issue-status](../set-issue-status/SKILL.md) after creation. Existing duplicates keep their status. The completed domain's issue retains its evidenced lifecycle state; finishing a retro does not close an unfulfilled issue. Follow [the issue lifecycle](../issue-lifecycle.md).
 
@@ -17,9 +21,9 @@ You improve the **environment** for future agent runs: skills, rules, lessons, c
 
 ## Steps
 
-Run the usage helper only when a matching Claude transcript exists. Other runtimes use their available usage evidence; if none is exposed, report the limitation without fabricating cost drivers or blocking the retro. Never inspect unrelated session transcripts.
+Run the usage helper for every provider the thread used (Claude, Codex) and pass all of the thread's own transcripts in one call. Other runtimes use their available usage evidence; if none is exposed, or the helper reports a transcript without usage data, report the limitation without fabricating cost drivers or blocking the retro. Never inspect unrelated session transcripts, and never attribute one to the thread only because its working directory or date is similar.
 
-1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id>` (path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; per agent: model, turns, context, cache rebuilds, share of the total) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
+1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id> [<codex-rollout>.jsonl ...]` (Claude path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; Codex transcripts are files under `~/.codex/sessions/`; per transcript: provider, model, turns, context, cache rebuilds, share of the total, coverage) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
    - was corrected by the user or had to redo work,
    - searched long for a file, command, skill or fact,
    - followed a skill, rule or lesson that was wrong, outdated or contradicted the code,
@@ -58,7 +62,7 @@ Run the usage helper only when a matching Claude transcript exists. Other runtim
 
 Use the declared create-issue skill for these writes; the commands below describe the underlying operations, not a second filing pass.
 
-- Search first: `gh issue list --label agent-retro --state open --search "<keywords>"`. If an open issue covers the same cause, add a comment with the new evidence instead of a new issue.
+- Search first through the declared search-issue skill. If an open issue covers the same cause, add new evidence through create-issue instead of creating a duplicate.
 - Create: `gh issue create --label agent-retro --title "<Bereich>: <Problem>" --body-file <file>`. Write title and body in German.
 - Body, short:
   - **Beobachtung**: what happened in this domain step, with its issue/PR URL or completion ID when no PR exists.
@@ -66,7 +70,7 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
   - **Kategorie**: one of the categories above.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
-- Do not fix findings inside the pull request you just opened. Each fix is its own pull request that closes the issue with `Fixes #<n>`.
+- Do not fix findings inside the pull request you just opened. Each fix is its own pull request with a plain `Issue: #<n>` reference and a verified manual closing Development link through create-pull-request; do not preempt it with a closing body keyword. This is a later workflow recommendation, not a call from retro.
 
 ## Writing for agents
 

@@ -1,0 +1,53 @@
+name: PR issue linkage
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request to recheck after a manual Development-link change
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: issue-linkage-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  linkage:
+    name: Verify issue linkage metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Load only the two trusted helpers; never checkout or run a PR head.
+      - name: Load trusted main helpers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          trusted_sha="$(gh api repos/PlaySkyHD/Gainer/git/ref/heads/main --jq .object.sha)"
+          if [[ ! "$trusted_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid trusted main revision" >&2
+            exit 1
+          fi
+          for helper in .agents/skills/create-pull-request/scripts/issue_linkage.py scripts/github_api.py; do
+            mkdir -p "$(dirname "$helper")"
+            gh api "repos/PlaySkyHD/Gainer/contents/$helper?ref=$trusted_sha" --jq .content |
+              base64 --decode > "$helper"
+          done
+      - name: Verify and publish Issue linkage on the actual PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: >-
+          python3 .agents/skills/create-pull-request/scripts/issue_linkage.py check
+          --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --publish
