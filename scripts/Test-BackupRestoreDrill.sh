@@ -4,7 +4,8 @@
 # Builds the backup and migrator images, migrates a throwaway source database, writes synthetic
 # rows, backs it up three times into a restic repository on a local S3 emulator (SeaweedFS) and
 # restores it into a separate database. It also checks retention, that restore.sh refuses the
-# source database and invalid names, and that backup.sh refuses every backend except s3:.
+# source database and invalid names, that backup.sh refuses every backend except s3: and invalid
+# BACKUP_EXTRA_TAG values, and that a pre-migration backup carries both tags.
 # Everything runs in Docker on its own network and is removed on exit.
 #
 # Usage: scripts/Test-BackupRestoreDrill.sh (needs Docker with Compose and python3).
@@ -114,16 +115,43 @@ sql() {
         psql --username=gainer --dbname="${database}" --set=ON_ERROR_STOP=1 --quiet --tuples-only --no-align "$@"
 }
 
+# Same hardening as the migrator service in deploy/compose.yaml.
+migrator_container() {
+    docker run --rm --network "${network}" \
+        --env Database__Host=postgres \
+        --env Database__Port=5432 \
+        --env Database__Name="${source_database}" \
+        --env Database__Username=gainer \
+        --env Database__PasswordFile=/run/secrets/postgres_password \
+        "${postgres_secret[@]}" \
+        --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+        "${migrator_image}" "$@"
+}
+
+# check_pending <expected exit code>: prints the pending IDs; standard error stays apart.
+check_pending() {
+    local expected="$1" code=0 ids
+    ids="$(migrator_container --check-pending 2>"${scratch}/check-pending.err")" || code=$?
+    [[ "${code}" == "${expected}" ]] \
+        || fail "migrator --check-pending exited with ${code}, expected ${expected}: $(cat "${scratch}/check-pending.err")"
+    printf '%s' "${ids}"
+}
+
+echo "==> Pending migration check on the empty ${source_database}"
+pending_ids="$(check_pending 3)"
+[[ -n "${pending_ids}" ]] || fail "the empty database reported no pending migration."
+grep -qvE '^[0-9]{14}_[A-Za-z0-9_]+$' <<<"${pending_ids}" \
+    && fail "migrator --check-pending printed more than migration IDs."
+[[ "$(sql "${source_database}" --command="SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')")" == 0 ]] \
+    || fail "migrator --check-pending changed the schema."
+echo "$(wc -l <<<"${pending_ids}") pending migration(s), schema unchanged"
+
 echo "==> Migrating ${source_database}"
-docker run --rm --network "${network}" \
-    --env Database__Host=postgres \
-    --env Database__Port=5432 \
-    --env Database__Name="${source_database}" \
-    --env Database__Username=gainer \
-    --env Database__PasswordFile=/run/secrets/postgres_password \
-    "${postgres_secret[@]}" \
-    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
-    "${migrator_image}"
+migrator_container
+
+echo "==> Pending migration check after migrating"
+pending_ids="$(check_pending 0)"
+[[ -z "${pending_ids}" ]] || fail "the migrated database still reported pending migrations."
 
 echo "==> Writing synthetic rows"
 sql "${source_database}" <<'SQL'
@@ -201,6 +229,25 @@ for repository in azure:gainer-backups:/vps rclone:remote:/vps; do
     echo "RESTIC_REPOSITORY='${repository}' rejected with 64"
 done
 
+echo "==> Invalid BACKUP_EXTRA_TAG values are refused before any dump"
+for tag in 'a b' 'Pre-Migration' 'x;y' "$(printf 'a%.0s' $(seq 1 33))"; do
+    code=0
+    message="$(backup_container --env BACKUP_EXTRA_TAG="${tag}" "${backup_image}" 2>&1 >/dev/null)" || code=$?
+    [[ "${code}" == 64 ]] || fail "BACKUP_EXTRA_TAG='${tag}' exited with ${code}, expected 64."
+    [[ "${message}" == *"BACKUP_EXTRA_TAG must match"* ]] || fail "unclear message for tag '${tag}': ${message}"
+    [[ "${message}" != *pg_dump* ]] || fail "BACKUP_EXTRA_TAG='${tag}' reached pg_dump."
+    echo "BACKUP_EXTRA_TAG='${tag}' rejected with 64"
+done
+
+echo "==> restic supports --retry-lock (0.16 or later)"
+restic_version="$(backup_container --entrypoint restic "${backup_image}" version)"
+echo "${restic_version}"
+python3 -c '
+import re, sys
+match = re.search(r"restic (\d+)\.(\d+)", sys.argv[1])
+sys.exit(0 if match and (int(match[1]), int(match[2])) >= (0, 16) else 1)
+' "${restic_version}" || fail "restic in the backup image is older than 0.16."
+
 echo "==> Backup, three times on the same day"
 backup_container "${backup_image}"
 backup_container "${backup_image}"
@@ -224,6 +271,20 @@ echo "Snapshots: ${snapshot_total} total, ${snapshot_vps} with host gainer-vps, 
 [[ "${snapshot_vps}" == "${snapshot_total}" ]] || fail "every snapshot must use the restic host gainer-vps."
 [[ "${snapshot_total}" == 2 || ("${snapshot_total}" == 3 && "${snapshot_days}" -gt 1) ]] \
     || fail "retention must remove the expired snapshot."
+
+echo "==> Pre-migration backup, as deploy-release.sh runs it"
+backup_container --env BACKUP_EXTRA_TAG=pre-migration "${backup_image}"
+# shellcheck disable=SC2016
+tagged="$(backup_container --entrypoint sh "${backup_image}" -c \
+    'AWS_ACCESS_KEY_ID="$(cat "$S3_ACCESS_KEY_ID_FILE")" AWS_SECRET_ACCESS_KEY="$(cat "$S3_SECRET_ACCESS_KEY_FILE")" exec restic snapshots --tag pre-migration --json')"
+python3 -c '
+import json, sys
+snapshots = json.load(sys.stdin)
+ok = len(snapshots) == 1 and sorted(snapshots[0].get("tags", [])) == ["gainer-vps", "pre-migration"] \
+    and snapshots[0].get("hostname") == "gainer-vps"
+print(f"Pre-migration snapshots: {len(snapshots)}")
+sys.exit(0 if ok else 1)
+' <<<"${tagged}" || fail "expected exactly one snapshot tagged gainer-vps and pre-migration on host gainer-vps."
 
 echo "==> Restore into ${restore_database}"
 code="$(restore_exit_code "${restore_database}")"
