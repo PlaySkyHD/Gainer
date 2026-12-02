@@ -15,7 +15,7 @@ Prüfe Remote-Branch/Head-SHA und den zugehörigen vollständigen Diff. Suche zu
 
 Nutze GitHub-Tools oder `gh pr create --repo <repo> --base main --head <branch> --title <titel> --body-file <datei>`. Bei unklarer Antwort vor Wiederholung nach existierendem PR suchen. Mehrzeiligen Body über Datei/strukturierte Argumente, niemals Shell-Interpolation. `gh pr edit` ist hier defekt; Aktualisierungen per REST PATCH auf `repos/<repo>/pulls/<n>`.
 
-Sofort `link_pull_request` mit voller URL aufrufen, falls T3 es anbietet; Fehler ausdrücklich berichten. Bei mehreren PRs eines Issues jeden verknüpfen. Liefere URL, Nummer, Head/Basis und ob neu oder wiederverwendet. Dieser Skill führt keinen Review, Watch oder Merge aus.
+Sofort `link_pull_request` mit voller URL aufrufen, falls T3 es anbietet; Fehler ausdrücklich berichten. In einem delegierten Lauf ohne eigenen Thread stattdessen die URL an den Aufrufer zurückgeben; dieser verknüpft (siehe deliver-issues). Bei mehreren PRs eines Issues jeden verknüpfen. Liefere URL, Nummer, Head/Basis und ob neu oder wiederverwendet. Dieser Skill führt keinen Review, Watch oder Merge aus.
 
 Nach T3-Registrierung auch bei wiederverwendeten PRs das konkrete beauftragte Issue manuell verknüpfen und verifizieren:
 
