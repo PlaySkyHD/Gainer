@@ -98,6 +98,21 @@ class GainerDesign extends StatelessWidget {
     );
   }
 
+  /// Gibt [child] die Seitenpalette der Farbwelt [world] in [brightness],
+  /// unabhängig von der gewählten Welt und Helligkeit der App: für
+  /// Vorschauen wie auf der Seite „Darstellung“ (Spec 8.3). „Kontrast
+  /// erhöhen“ gilt wie in der App.
+  ///
+  /// Setzt wie [window] auch `CupertinoTheme`,
+  /// `MediaQuery.platformBrightness` und die Textfarbe, damit Statusfarben,
+  /// Sheets und Text ohne eigene Farbe der Vorschau folgen.
+  static Widget preview({
+    required GainerColorWorld world,
+    required Brightness brightness,
+    required Widget child,
+  }) =>
+      _GainerDesignPreview(world: world, brightness: brightness, child: child);
+
   static _GainerDesignScope? _scopeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_GainerDesignScope>();
 
@@ -127,6 +142,42 @@ class GainerDesign extends StatelessWidget {
     return CupertinoTheme(
       data: gainerCupertinoTheme(set.page, brightness),
       child: scope,
+    );
+  }
+}
+
+/// Vorschau einer Farbwelt in fester Helligkeit, siehe
+/// [GainerDesign.preview].
+class _GainerDesignPreview extends StatelessWidget {
+  const _GainerDesignPreview({
+    required this.world,
+    required this.brightness,
+    required this.child,
+  });
+
+  final GainerColorWorld world;
+  final Brightness brightness;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.maybeOf(context) ?? const MediaQueryData();
+    final set = world.palettes(brightness, highContrast: media.highContrast);
+    return MediaQuery(
+      data: media.copyWith(platformBrightness: brightness),
+      child: CupertinoTheme(
+        data: gainerCupertinoTheme(set.page, brightness),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: set.page.primaryText),
+          child: _GainerDesignScope(
+            world: world,
+            set: set,
+            layer: GainerLayer.page,
+            colors: set.page,
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

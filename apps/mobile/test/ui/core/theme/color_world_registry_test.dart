@@ -41,6 +41,71 @@ void main() {
       expect(hex(signals.lightHighContrast), '#FFC81F');
     });
 
+    test('drei Welten in der Reihenfolge der Darstellungsseite', () {
+      expect(GainerColorWorlds.all, [
+        same(GainerColorWorlds.signal),
+        same(GainerColorWorlds.mint),
+        same(GainerColorWorlds.iris),
+      ]);
+      expect(GainerColorWorlds.all.map((w) => w.id), [
+        'signal',
+        'mint',
+        'iris',
+      ]);
+    });
+
+    test('Mint: Icon-Mint als Signal (Spec 3.3)', () {
+      final mint = GainerColorWorlds.mint;
+      expect(mint.id, 'mint');
+      expect(mint.name, 'Mint');
+      expect(mint.summary, 'Mint wie das App-Symbol');
+      expect(hex(mint.signals.dark), '#3DF2A0');
+      expect(hex(mint.signals.light), '#3DF2A0');
+      expect(hex(mint.signals.darkHighContrast), '#6FF7BA');
+      expect(hex(mint.signals.lightHighContrast), '#3DF2A0');
+    });
+
+    test('Iris: Violett, hell HC heller für die gedrückte Taste '
+        '(Spec 3.3, Rev. 2)', () {
+      final iris = GainerColorWorlds.iris;
+      expect(iris.id, 'iris');
+      expect(iris.name, 'Iris');
+      expect(iris.summary, 'Violett');
+      expect(hex(iris.signals.dark), '#B08CFC');
+      expect(hex(iris.signals.light), '#B08CFC');
+      expect(hex(iris.signals.darkHighContrast), '#C6AAFF');
+      expect(hex(iris.signals.lightHighContrast), '#B894FF');
+    });
+
+    test('byId findet Mint und Iris über ihre gespeicherte Id', () {
+      expect(GainerColorWorlds.byId('mint'), same(GainerColorWorlds.mint));
+      expect(GainerColorWorlds.byId('iris'), same(GainerColorWorlds.iris));
+      // Ids sind klein geschrieben und werden nie umbenannt.
+      expect(GainerColorWorlds.byId('Mint'), same(GainerColorWorlds.standard));
+    });
+
+    test('Fenster und Sheets übernehmen den Dunkelwert ihrer Stufe', () {
+      for (final world in GainerColorWorlds.all) {
+        final signals = world.signals;
+        expect(world.window().signal, signals.dark, reason: world.id);
+        expect(
+          world.window(highContrast: true).signal,
+          signals.darkHighContrast,
+          reason: world.id,
+        );
+        expect(
+          world.palettes(Brightness.dark).sheet.signal,
+          signals.dark,
+          reason: world.id,
+        );
+        expect(
+          world.palettes(Brightness.dark, highContrast: true).sheet.signal,
+          signals.darkHighContrast,
+          reason: world.id,
+        );
+      }
+    });
+
     test('die Standardwelt liefert die festen Paletten selbst', () {
       final world = GainerColorWorlds.signal;
       GainerPaletteSet set(Brightness b, {bool hc = false}) =>
@@ -180,6 +245,11 @@ void main() {
       ('Warnung–Rot dunkel', 0xFFFF7A3D, 0xFFFF576D, 0.05655),
       ('Warnung–Rot hell', 0xFFA33A08, 0xFF912634, 0.05223),
       ('Warnung–Rot dunkel HC', 0xFFFF9466, 0xFFFF758A, 0.05592),
+      // Die engsten Paare der Welten Mint und Iris (Spec 3.3).
+      ('Mint–Info dunkel HC', 0xFF6FF7BA, 0xFFC3D5E8, 0.07234),
+      ('Iris–Info dunkel HC', 0xFFC6AAFF, 0xFFC3D5E8, 0.08541),
+      ('Iris–Info dunkel', 0xFFB08CFC, 0xFFA6BED6, 0.09177),
+      ('Mint–Warnung dunkel', 0xFF3DF2A0, 0xFFFF7A3D, 0.13613),
     ]) {
       test(label, () {
         expect(
@@ -196,11 +266,30 @@ void main() {
       );
     });
 
+    test('Engste Sicht bei Mint–Info ist Deuteranopie, bei Iris–Info '
+        'Tritanopie', () {
+      expect(
+        deltaEMin(const Color(0xFF6FF7BA), const Color(0xFFC3D5E8)).vision,
+        ColorVision.deutan,
+      );
+      expect(
+        deltaEMin(const Color(0xFFC6AAFF), const Color(0xFFC3D5E8)).vision,
+        ColorVision.tritan,
+      );
+    });
+
     test('OKLCH der Signalwerte (Spec 3.3)', () {
-      final lch = oklch(const Color(0xFFFFC81F));
-      expect(lch.lightness, closeTo(0.86, 0.005));
-      expect(lch.chroma, closeTo(0.170, 0.0005));
-      expect(lch.hue, closeTo(88, 0.5));
+      for (final (value, lightness, chroma, hue) in [
+        (0xFFFFC81F, 0.86, 0.170, 88.0),
+        (0xFF3DF2A0, 0.85, 0.183, 158.0),
+        (0xFFB08CFC, 0.72, 0.161, 297.0),
+      ]) {
+        final lch = oklch(Color(value));
+        final name = hex(Color(value));
+        expect(lch.lightness, closeTo(lightness, 0.005), reason: name);
+        expect(lch.chroma, closeTo(chroma, 0.0005), reason: name);
+        expect(lch.hue, closeTo(hue, 0.5), reason: name);
+      }
     });
   });
 }
