@@ -432,7 +432,9 @@
     "set-issue-status": {
       "layer": 1,
       "calls": [],
-      "scripts": []
+      "scripts": [
+        ".agents/skills/set-issue-status/scripts/set_issue_status.py"
+      ]
     },
     "sol-loop": {
       "layer": 1,
