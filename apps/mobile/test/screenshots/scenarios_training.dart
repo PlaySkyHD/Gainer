@@ -114,7 +114,9 @@ final trainingScenarios = <ScreenshotScenario>[
       await d.tab('Training');
       await d.tapSemantics('Training hinzufügen');
       await d.tapText('Leeres Training starten');
-      await d.tapText('Übung hinzufügen');
+      // Das erste „Übung hinzufügen“ gehört zum Training, das zweite zum
+      // Block „Dehnen & Mobilität“ darunter.
+      await d.tap(find.text('Übung hinzufügen').first);
     },
   ),
   ScreenshotScenario(
@@ -206,9 +208,8 @@ final trainingScenarios = <ScreenshotScenario>[
     'Startzeit des Trainings ändern',
     (d) async {
       await _startPlanWorkout(d);
-      // Bei großer Schrift stehen Startzeit und Notizen am Ende der Liste.
-      await d.scrollToText('Startzeit');
-      await d.tapText('Startzeit');
+      // Start, Ende und Notiz stehen als Chips unter dem Titel.
+      await d.tapKey('workout-meta-start');
       await d.tapKey('workout-time-clock');
     },
   ),

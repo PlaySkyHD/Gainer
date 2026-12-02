@@ -1,3 +1,5 @@
+import 'package:flutter_test/flutter_test.dart';
+
 import 'screenshot_harness.dart';
 
 /// Zustände der Kontrast-Nacharbeit (Runde 3b), die sonst kein Szenario
@@ -12,7 +14,9 @@ final contrastScenarios = <ScreenshotScenario>[
       await d.tab('Training');
       await d.tapSemantics('Training hinzufügen');
       await d.tapText('Leeres Training starten');
-      await d.tapText('Übung hinzufügen');
+      // Das erste „Übung hinzufügen“ gehört zum Training, nicht zum Block
+      // „Dehnen & Mobilität“.
+      await d.tap(find.text('Übung hinzufügen').first);
       await d.tapText('Superset');
     },
   ),
