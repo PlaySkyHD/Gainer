@@ -9,7 +9,7 @@ metadata:
 
 # Read Sonar Issues
 
-Lies [die Architektur](../architecture.md). Eingabe: PR-Nummer, Head-SHA und betroffene Projekte aus den aktuellen Sonar-Workflows. Keys in Gainer: `playskyhd_gainer_backend`, `playskyhd_gainer_app`; Nichtbetroffenheit aus Workflow-Pfadfiltern belegen.
+Lies [die Architektur](../architecture.md). Eingabe: PR-Nummer, Head-SHA und betroffene Projekte aus den aktuellen Sonar-Workflows. Keys in Gainer: `playskyhd_gainer_backend`, `playskyhd_gainer_app`; Nichtbetroffenheit belegen: Kein geänderter Pfad wird vom Projekt indexiert (Workflow-Pfadfilter und `sonar.exclusions` des Projekts). Ändert der PR indexierte Dateien und fehlt die Analyse, ist Sonar `unknown`, nicht grün.
 
 Lies zuerst über `gh api repos/<owner>/<repo>/pulls/<n> --jq .head.sha` den tatsächlichen Remote-Head und vergleiche ihn mit dem erwarteten Head. Führe danach pro betroffenem Projekt `python3 .agents/skills/read-sonar-issues/scripts/read_sonar.py --project <key> --pr <n> --head <volle-sha>` aus. Das Skript liest Gate, alle offenen Issues und alle Security-Hotspots, paginiert und mit HTTP-Timeout. Bei geschützten Projekten kann `SONAR_TOKEN` aus der Umgebung genutzt werden, ohne ihn auszugeben. HTTP-/JSON-/Paging-Fehler sind Fehler, keine leeren Befunde.
 
