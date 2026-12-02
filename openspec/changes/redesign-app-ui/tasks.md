@@ -38,16 +38,16 @@
 - [x] 6.2 P0b/b1 Flächen, Navigation, Auswahl: Panel, Kennung, Listenzeile, Chip, Schalter, Segment, Tableiste, Sheet-Rahmen, Werkzeugtaste, Kalender, Zeitwahl
 - [x] 6.3 P0b/b2 Tasten, Anzeigen, Eingabe: Taste mit Druckeffekt, Anzeige, Skala, Anzeigefenster, Signalmarkierung, Zusammenfassung, Bestätigung, Glyphen
 - [x] 6.4 P0c Integration: Exporte, Druckeffekt der b1-Tasten, Signal-Zählhilfe, Kennungs-Lint mit Ausnahmeliste, Überlauf mit echten Schriften, Bereichstests, Goldens neu, Prüfpunkt-Screenshots
-- [ ] 6.5 Prüfpunkt 1: Bewertung der Screenshots durch den Besitzer
-- [ ] 6.6 A Übersicht
-- [ ] 6.7 B Check-in
-- [ ] 6.8 C Essen
-- [ ] 6.9 D Training
-- [ ] 6.10 E Cardio
-- [ ] 6.11 F Mehr und Konto
-- [ ] 6.12 G iOS nativ (Widgets, Live Activity, Startbild)
+- [x] 6.5 Prüfpunkt 1: Bewertung der Screenshots durch den Besitzer
+- [x] 6.6 A Übersicht
+- [x] 6.7 B Check-in
+- [x] 6.8 C Essen
+- [x] 6.9 D Training
+- [x] 6.10 E Cardio
+- [x] 6.11 F Mehr und Konto
+- [x] 6.12 G iOS nativ (Widgets, Live Activity, Startbild)
 - [ ] 6.13 Prüfpunkt 2: Council-Screenshots und Geräteprüfung
-- [ ] 6.14 Z Aufräumen: veraltete APIs entfernen, Ausnahmeliste der Kennungen kürzen, `ACCESSIBILITY.md`
-- [ ] 6.15 T1 Erscheinungsbild: Mehr › Darstellung mit Automatisch, Hell und Dunkel
+- [x] 6.14 Z Aufräumen: veraltete APIs entfernen, Ausnahmeliste der Kennungen kürzen, `ACCESSIBILITY.md`
+- [x] 6.15 T1 Erscheinungsbild: Mehr › Darstellung mit Automatisch, Hell und Dunkel
 - [ ] 6.16 T2 Farbwelten Mint und Iris
 - [ ] 6.17 Prüfpunkt 3: Farbwelten auf dem Gerät
