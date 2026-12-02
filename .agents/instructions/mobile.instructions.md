@@ -14,6 +14,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - `lib/domain/models` enthält reine Modelle und Regeln. `lib/data/repositories` und `lib/data/services` enthalten lokale Speicherung, Sync und native Dienste. `lib/ui/features/<bereich>` enthält Screens und ViewModels.
 - ViewModels erweitern `ChangeNotifier`; Screens hören mit `ListenableBuilder` zu.
 - Neue persönliche Angaben (Daten über den Nutzer, keine Ziele oder Geräte-Einstellungen) gehören in `UserProfile` und die Seite „Persönliche Daten“, nie in Bereichs-Einstellungen.
+- Abgeleitete Zuordnungen bei neuen Features prüfen: Vorwerte gelten je Position innerhalb des Satztyps, sonst verrutschen sie mit Aufwärmsätzen.
 - Fachliche Änderungen laufen über `LocalSyncStore.commitMutation`, damit lokaler Stand und Outbox-Eintrag atomar gespeichert werden. Nie direkt in Tabellen schreiben.
 
 ## Oberfläche

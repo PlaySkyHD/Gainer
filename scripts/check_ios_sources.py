@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 IOS = ROOT / "apps/mobile/ios"
 PROJECT = IOS / "Runner.xcodeproj/project.pbxproj"
 IGNORED = {"Pods", ".symlinks", "Flutter", "build", "DerivedData"}
+SOURCES_PHASE = "isa = PBXSourcesBuildPhase;"
+ENTRY_SUFFIX = ".swift in Sources */"
 
 
 def swift_files(ios_root):
@@ -25,11 +27,21 @@ def swift_files(ios_root):
     )
 
 
+def compiled_names(project_text):
+    """Names in the files lists of Sources phases; PBXBuildFile lines carry the same comment."""
+    names = set()
+    for phase in project_text.split(SOURCES_PHASE)[1:]:
+        files = phase.split("files = (", 1)[-1].split(");", 1)[0]
+        for line in files.splitlines():
+            entry = line.strip().rstrip(",")
+            if entry.endswith(ENTRY_SUFFIX) and "/* " in entry:
+                names.add(entry.split("/* ", 1)[1][: -len(" in Sources */")])
+    return names
+
+
 def missing_sources(ios_root, project_text):
-    return [
-        path for path in swift_files(ios_root)
-        if f"/* {path.name} in Sources */" not in project_text
-    ]
+    compiled = compiled_names(project_text)
+    return [path for path in swift_files(ios_root) if path.name not in compiled]
 
 
 def main():

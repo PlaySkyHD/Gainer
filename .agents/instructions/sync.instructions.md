@@ -20,4 +20,3 @@ paths:
 - Datenbankfehler nicht als Versionskonflikt melden. Ein Unique-Fehler als `stale_base_version` erscheint in der App als „neuere Version auf dem Server“, auch mit nur einem Gerät, und die Selbstheilung greift nicht. Unerklärliche Konflikte zuerst als Integrationstest gegen Postgres nachstellen.
 - Neue Sync-Ressource ⇒ Protokollversion erhöhen. Alte Apps brechen den Pull bei unbekanntem Typ ab und rücken den Cursor nicht vor. Den Typ in `SyncResourceProtocol` mit Mindestprotokoll eintragen und `SyncProtocol.CurrentVersion` sowie `nativeSyncProtocolVersion` erhöhen.
 - Schreibt der MCP-Server einen neuen Ressourcentyp, braucht `three_way_merge.dart` Regeln dafür (Protokoll siehe `backend.instructions.md`, „MCP-Connector“).
-- Abgeleitete Zuordnungen bei neuen Features prüfen. Beispiel: Vorwerte werden nach Position innerhalb des Satztyps zugeordnet, nicht nach absoluter Position, sonst verrutschen sie mit Aufwärmsätzen.

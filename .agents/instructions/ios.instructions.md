@@ -10,7 +10,7 @@ paths:
 
 ## Prüfen
 
-- Swift unter Linux (`/srv/data/sdk/swiftly`) baut den iOS-Code nicht, weil UIKit, HealthKit und ActivityKit fehlen. Die Syntax prüft `swiftc -parse <datei>.swift`; Typen und Build belegt erst die CI. Jede Swift-Änderung deshalb zeilenweise reviewen.
+- Swift unter Linux baut den iOS-Code nicht, weil UIKit, HealthKit und ActivityKit fehlen. Die Syntax prüft `swiftc -parse <datei>.swift`; Typen und Build belegt erst die CI. Jede Swift-Änderung deshalb zeilenweise reviewen.
 - Compilerverhalten nur mit Beleg als Regel festhalten: ein roter CI-Lauf oder gleichartiger Code, der auf `main` baut. Vorher nach Gegenbeispielen suchen.
 - Neue Swift-Dateien in `Runner.xcodeproj/project.pbxproj` eintragen (PBXBuildFile, PBXFileReference, Gruppe, Sources-Phase); das Projekt synchronisiert Ordner nicht. `python3 scripts/check_ios_sources.py` prüft das, auch in der CI.
 - Nach Änderungen an `pigeons/*.dart` neu generieren und die generierte Dart-Datei formatieren. Die CI vergleicht die Ausgaben mit dem Repo-Stand.
