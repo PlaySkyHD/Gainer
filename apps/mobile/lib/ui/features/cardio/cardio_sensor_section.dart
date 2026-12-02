@@ -62,7 +62,7 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
       header: 'Gurt',
       footer: name == null ? widget.footerWithoutSensor : null,
       children: [
-        if (problem != null) _problemBlock(colors, session, problem),
+        if (problem != null) _problemBlock(session, problem),
         if (name != null)
           GainerListRow(
             title: name,
@@ -78,7 +78,6 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
   }
 
   Widget _problemBlock(
-    GainerColors colors,
     CardioSessionController session,
     BluetoothProblem problem,
   ) => Padding(
