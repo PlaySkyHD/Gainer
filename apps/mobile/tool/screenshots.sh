@@ -15,6 +15,7 @@
 # ../../artifacts/mobile/screenshots (nicht versioniert).
 set -euo pipefail
 
+self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.."
 
 out="../../artifacts/mobile/screenshots"
@@ -33,7 +34,7 @@ while [[ $# -gt 0 ]]; do
     --text-scale) text_scale="$2"; shift 2 ;;
     --high-contrast) high_contrast=1; shift ;;
     --world) world="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$self"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 64 ;;
   esac
 done
