@@ -17,6 +17,22 @@ AWS_SECRET_ACCESS_KEY="$(cat "${S3_SECRET_ACCESS_KEY_FILE:?S3_SECRET_ACCESS_KEY_
 export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 PGPASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"
 export PGPASSWORD
+
+# Check the repository before dumping. restic exits with 10 only when the repository does not
+# exist; a missing bucket, wrong keys or an unreachable endpoint are retried for many minutes, so
+# the check is limited to 60 seconds and restic's own messages stay visible in the journal. Any
+# other result must not reach `restic init`, which would even create a missing bucket.
+code=0
+timeout 60 restic cat config >/dev/null || code=$?
+case "$code" in
+  0) : ;;
+  10) restic init ;;
+  *)
+    echo "restic cannot open the repository (exit $code). Check RESTIC_REPOSITORY (endpoint and bucket name, not the bucket ID) and the S3 keys." >&2
+    exit "$code"
+    ;;
+esac
+
 work=/work/gainer-backup
 rm -rf "$work"
 mkdir -p "$work"
@@ -30,9 +46,6 @@ pg_dump \
   --file="$work/database.dump"
 
 tar -C /source -czf "$work/persistent-keys.tar.gz" data-protection
-if ! restic snapshots >/dev/null 2>&1; then
-  restic init
-fi
 # A fixed host: every `compose run` gets a new container id as hostname, and forget groups by
 # host and paths, so without it each snapshot would form its own group and never expire.
 restic backup "$work" --host gainer-vps --tag gainer-vps

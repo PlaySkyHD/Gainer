@@ -144,6 +144,8 @@ systemctl list-timers gainer-backup.timer
 
 If a release changes the units, copy them again and run `systemctl daemon-reload`. Check a run with `systemctl status gainer-backup.service` and `journalctl -u gainer-backup.service`.
 
+Before the dump, `backup.sh` checks the repository with `restic cat config` for at most 60 seconds. Only a missing repository in a reachable bucket leads to `restic init`. A missing bucket, wrong keys or an unreachable endpoint fail the run with restic's message in the journal, for example `The specified bucket does not exist`. Check that `RESTIC_REPOSITORY` holds the endpoint and the bucket **name**, not the B2 bucket ID, and that the key files belong to a key for this bucket.
+
 ### Manual backup and restore
 
 Run a backup by hand, for example to initialise the repository after setup:
@@ -168,7 +170,7 @@ Record identity/tracking/training/sync counts and the latest migration printed b
 
 ## Local restore drill
 
-`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories. The `backup-drill.yml` workflow runs it for changes under `deploy/` and weekly, and also checks the systemd units with `systemd-analyze verify`.
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that a missing bucket fails within the time limit without creating it, that only the first run initialises the repository, that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories. The `backup-drill.yml` workflow runs it for changes under `deploy/` and weekly, and also checks the systemd units with `systemd-analyze verify`.
 
 The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publishes container images. The development AppHost models the same emulator as `backup-storage` with the S3 endpoint `s3`, the admin console `console` (user `gainer-dev`, password from the generated secret parameter `backup-storage-secret-key`), the bucket `gainer-backups` and the persistent volume `gainer-seaweedfs-data`. Never use emulator keys or its HTTP endpoint in production.
 

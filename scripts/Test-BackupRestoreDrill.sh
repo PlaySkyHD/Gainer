@@ -160,9 +160,11 @@ source_counts="$(row_counts "${source_database}")"
 echo "Source counts (users goals workouts mutations): ${source_counts}"
 [[ "${source_counts}" == "2 1 0 0" ]] || fail "unexpected source counts: ${source_counts}"
 
-# Same hardening as the backup service in deploy/compose.yaml.
+# Same hardening as the backup service in deploy/compose.yaml. A caller may set container_timeout
+# (seconds) so a hanging run cannot block the drill; 0 means no limit. Such a caller also passes
+# --init: the script runs as PID 1 and would ignore the SIGTERM that docker run forwards.
 backup_container() {
-    docker run --rm --network "${network}" \
+    timeout "${container_timeout:-0}" docker run --rm --network "${network}" \
         --read-only \
         --tmpfs "/tmp:uid=${backup_uid},gid=${backup_uid}" \
         --tmpfs "/work:uid=${backup_uid},gid=${backup_uid}" \
@@ -201,10 +203,37 @@ for repository in azure:gainer-backups:/vps rclone:remote:/vps; do
     echo "RESTIC_REPOSITORY='${repository}' rejected with 64"
 done
 
+echo "==> A missing bucket fails fast"
+# restic retries a missing bucket for many minutes; backup.sh must stop after its 60-second check,
+# show restic's message and not let `restic init` create the bucket. container_timeout only keeps
+# a regression from hanging the drill.
+missing_bucket=gainer-drill-missing
+started="$(date +%s)"
+code=0
+output="$(container_timeout=300 backup_container --init \
+    --env RESTIC_REPOSITORY="s3:http://s3:8333/${missing_bucket}/drill" "${backup_image}" 2>&1)" || code=$?
+elapsed=$(($(date +%s) - started))
+echo "Missing bucket: exit ${code} after ${elapsed}s"
+[[ "${code}" != 0 ]] || fail "backup.sh succeeded against the missing bucket ${missing_bucket}."
+((elapsed <= 120)) || fail "backup.sh needed ${elapsed}s for the missing bucket, expected at most 120s."
+[[ "${output}" == *"The specified bucket does not exist"* ]] || fail "restic's message is missing: ${output}"
+[[ "${output}" == *"RESTIC_REPOSITORY"* ]] || fail "the hint on RESTIC_REPOSITORY is missing: ${output}"
+for secret_file in restic_password s3_access_key_id s3_secret_access_key postgres_password; do
+    [[ "${output}" != *"$(cat "${scratch}/secrets/${secret_file}")"* ]] || fail "the output contains ${secret_file}."
+done
+if echo s3.bucket.list | docker exec --interactive "${s3_container}" weed shell -master=localhost:9333 2>/dev/null \
+    | grep -q "^ *${missing_bucket}[[:space:]]"; then
+    fail "backup.sh created the bucket ${missing_bucket}."
+fi
+
 echo "==> Backup, three times on the same day"
-backup_container "${backup_image}"
-backup_container "${backup_image}"
-backup_container "${backup_image}"
+# The first run initialises the empty repository; the later runs must not run restic init again.
+first_run="$(backup_container "${backup_image}" 2>&1)" || fail "the first backup failed: ${first_run}"
+[[ "${first_run}" == *"created restic repository"* ]] || fail "the first backup did not initialise the repository."
+for _run in 2 3; do
+    later_run="$(backup_container "${backup_image}" 2>&1)" || fail "a later backup failed: ${later_run}"
+    [[ "${later_run}" != *"created restic repository"* ]] || fail "a later backup ran restic init again."
+done
 # Within one host/paths group, keep-daily keeps the newest snapshot of the day, and restic also
 # keeps the oldest one while a policy bucket is still unfilled. Expiry therefore shows as the
 # middle snapshot being removed. Random container hostnames would put every snapshot in its own
