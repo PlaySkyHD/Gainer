@@ -185,12 +185,17 @@ Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gib
 
 ### Requirement: Fehlwerte-Dialog und Zusammenfassung
 
-Der Fehlwerte-Dialog SHALL wie in „Training beenden mit Fehlwerte-Dialog“ aufgebaut sein: ein Titel mit der Zahl der Sätze ohne Werte, die Liste je Übung, keine Erklärung und die Aktionen „Vorwerte übernehmen“, „Ohne Werte beenden“ und „Weitertrainieren“. Die Zusammenfassung zeigt eine Illustration, einen motivierenden Titel, „Dein n. Training · m. diese Woche“, eine Karte mit Volumen, Sätzen, Wiederholungen und bestem Satz je Übung sowie „Noch nicht fertig? Training fortsetzen“.
+Der Fehlwerte-Dialog SHALL wie in „Training beenden mit Fehlwerte-Dialog“ aufgebaut sein: Titel mit der Zahl der Sätze ohne Werte, Liste je Übung, keine Erklärung, Aktionen „Vorwerte übernehmen“, „Ohne Werte beenden“ und „Weitertrainieren“. Die Zusammenfassung zeigt Illustration, motivierenden Titel, „Dein n. Training · m. diese Woche“, Volumen, Sätze und Wiederholungen als Kennung mit Anzeige, den besten Satz je Übung und „Noch nicht fertig? Training fortsetzen“.
 
 #### Scenario: Zusammenfassung
 - **GIVEN** das 248. Training des Nutzers, das 4. in dieser Woche, wurde gerade beendet
 - **WHEN** die Zusammenfassung erscheint
 - **THEN** zeigt sie „Dein 248. Training · 4. diese Woche“ und über „Noch nicht fertig? Training fortsetzen“ kann das Training wieder geöffnet werden, wobei die Endzeit entfernt wird
+
+#### Scenario: Kennzahlen als Anzeigen
+- **GIVEN** ein beendetes Training mit zwei Sätzen à 40 kg × 10
+- **WHEN** die Zusammenfassung erscheint
+- **THEN** steht „800“ mit „kg“ als Anzeige unter der Kennung „VOLUMEN“, und VoiceOver liest „Volumen, 800 Kilogramm“ als ein Element
 
 #### Scenario: Ein Satz ohne Werte
 - **GIVEN** ein aktives Training, in dem nur bei einem Satz die Wiederholungen fehlen
