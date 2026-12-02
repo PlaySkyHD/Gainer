@@ -18,6 +18,24 @@ Der Backup-Job SHALL Datenbank-Dump und Data-Protection-Schlüssel als restic-Sn
 - **WHEN** `backup.sh` läuft
 - **THEN** initialisiert es ein fehlendes Repository und legt einen verschlüsselten Snapshot mit `database.dump` und `persistent-keys.tar.gz` an.
 
+### Requirement: Repository-Prüfung vor dem Backup
+Der Backup-Job SHALL das restic-Repository vor dem Datenbank-Dump ohne Lock und mit einer Zeitgrenze von 60 Sekunden prüfen und die Meldungen von restic ausgeben. Er SHALL `restic init` nur ausführen, wenn restic meldet, dass das Repository nicht existiert (Exit-Code 10). Bei jedem anderen Fehler oder bei Zeitüberschreitung SHALL der Job ohne `restic init` mit einem Exit-Code ungleich 0 abbrechen.
+
+#### Scenario: Nicht existierender Bucket
+- **GIVEN** `RESTIC_REPOSITORY` zeigt auf einen Bucket, den es nicht gibt, etwa weil die Bucket-ID statt des Namens eingetragen ist
+- **WHEN** `backup.sh` läuft
+- **THEN** endet es nach höchstens etwa einer Minute mit einem Exit-Code ungleich 0, die Ausgabe enthält die Meldung von restic, und der Bucket wird nicht angelegt.
+
+#### Scenario: Leeres, erreichbares Ziel
+- **GIVEN** der Bucket existiert, enthält aber noch kein Repository
+- **WHEN** `backup.sh` läuft
+- **THEN** legt es das Repository mit `restic init` an und sichert.
+
+#### Scenario: Bestehendes Repository
+- **GIVEN** das Repository existiert bereits
+- **WHEN** `backup.sh` läuft
+- **THEN** sichert es ohne `restic init`.
+
 ### Requirement: Tägliches Backup mit fester Retention-Gruppe
 Ein systemd-Timer SHALL das Backup täglich um 03:30 mit bis zu 15 Minuten zufälliger Verzögerung starten und einen verpassten Lauf nach dem Hochfahren nachholen. Der Service SHALL das Compose-File über `/srv/gainer/current` lesen und so immer das aktive Release sichern. Jeder Snapshot SHALL den festen restic-Host `gainer-vps` tragen; die Retention SHALL über diesen Host gruppieren und standardmäßig 7 tägliche, 5 wöchentliche und 12 monatliche Snapshots behalten.
 
@@ -61,6 +79,11 @@ Ein systemd-Timer SHALL das Backup täglich um 03:30 mit bis zu 15 Minuten zufä
 - **GIVEN** ein Pull Request oder Push auf main ändert `scripts/Test-BackupRestoreDrill.sh`, `scripts/Test-DeployReleasePreMigration.sh` oder `backup-drill.yml`
 - **WHEN** die CI läuft
 - **THEN** laufen Drill, Kontrollflusstest und `systemd-analyze verify`; der Workflow lässt sich zusätzlich manuell starten.
+
+#### Scenario: Nicht existierender Bucket im Drill
+- **GIVEN** der Drill startet den Backup-Container mit einem Bucket, den der Emulator nicht kennt
+- **WHEN** `backup.sh` läuft
+- **THEN** prüft der Drill Exit ungleich 0 innerhalb von 120 Sekunden, die Meldung von restic in der Ausgabe, keine Secrets in der Ausgabe und dass der Bucket nicht angelegt wurde.
 
 #### Scenario: Wöchentlicher Lauf
 - **GIVEN** keine Änderung an Deploy-Dateien
@@ -132,7 +155,7 @@ Mit `--check-pending` SHALL der Migrator nichts anwenden und nichts anlegen, nur
 - **THEN** endet es mit Fehler, ohne Backup und ohne `up` des neuen Release.
 
 ### Requirement: Zusatz-Tag und Warten auf Locks im Backup
-`backup.sh` SHALL ein optionales `BACKUP_EXTRA_TAG` akzeptieren, das `^[a-z0-9-]{1,32}$` erfüllt, und den Snapshot dann zusätzlich zu `gainer-vps` damit taggen. Host und `forget`-Filter SHALL gleich bleiben, sodass getaggte Snapshots der normalen Retention unterliegen. Einen ungültigen Wert SHALL es vor jedem Dump mit Exit 64 ablehnen. Repository-Prüfung, `restic backup` und `restic forget` SHALL bis zu 10 Minuten auf einen fremden Lock warten, statt zu scheitern.
+`backup.sh` SHALL ein optionales `BACKUP_EXTRA_TAG` akzeptieren, das `^[a-z0-9-]{1,32}$` erfüllt, und den Snapshot dann zusätzlich zu `gainer-vps` damit taggen. Host und `forget`-Filter SHALL gleich bleiben, sodass getaggte Snapshots der normalen Retention unterliegen. Einen ungültigen Wert SHALL es vor jedem Dump mit Exit 64 ablehnen. Die Repository-Prüfung SHALL ohne Lock lesen; `restic backup` und `restic forget` SHALL bis zu 10 Minuten auf einen fremden Lock warten.
 
 #### Scenario: Vor-Migrations-Snapshot
 - **GIVEN** `BACKUP_EXTRA_TAG=pre-migration`
@@ -147,4 +170,4 @@ Mit `--check-pending` SHALL der Migrator nichts anwenden und nichts anlegen, nur
 #### Scenario: Gleichzeitiger Lauf
 - **GIVEN** ein anderer Backup-Lauf hält gerade einen Lock auf dem Repository
 - **WHEN** `backup.sh` startet
-- **THEN** wartet es bis zu 10 Minuten auf den Lock, statt das Repository neu anlegen zu wollen oder zu scheitern.
+- **THEN** besteht die Repository-Prüfung ohne Lock, ohne das Repository neu anlegen zu wollen, und `restic backup` sowie `restic forget` warten bis zu 10 Minuten auf den Lock, statt zu scheitern.
