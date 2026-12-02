@@ -109,14 +109,13 @@ void main() {
           );
           expect(palette.colors.signal, palette.colors.accentFill);
           expect(palette.colors.onSignal, palette.colors.onAccentFill);
-          // Veraltete Makrofarben liefern die einfarbige Makrorolle.
-          for (final macro in [
-            palette.colors.protein,
-            palette.colors.carbohydrate,
-            palette.colors.fat,
-          ]) {
-            expect(macro, palette.colors.macro, reason: palette.name);
-          }
+          // Makros sind einfarbig (Spec 3.4): die Makrorolle ist der
+          // Sekundärtext.
+          expect(
+            palette.colors.macro,
+            palette.colors.secondaryText,
+            reason: palette.name,
+          );
         });
       }
     });
@@ -139,10 +138,14 @@ void main() {
         (status['info'] as Map<String, dynamic>)[slot],
         reason: 'info $slot',
       );
-      // Cardio ist keine eigene Farbe mehr (Spec 3.2).
+      // Cardio ist keine eigene Farbe mehr (Spec 3.2); Erfolg ist
+      // Textfarbe.
       expect(
-        GainerStatusColors.cardio(brightness),
-        GainerStatusColors.success(brightness),
+        GainerStatusColors.success(brightness, highContrast: highContrast),
+        GainerColors.forBrightness(
+          brightness,
+          highContrast: highContrast,
+        ).primaryText,
       );
     }
   });

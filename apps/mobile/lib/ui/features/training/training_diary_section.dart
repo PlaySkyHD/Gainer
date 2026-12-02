@@ -487,7 +487,8 @@ class _CardioRow extends StatelessWidget {
                         Icon(
                           cardioActivityIcon(session.activityType),
                           size: 16,
-                          color: colors.destructive,
+                          // Rot steht nur für Löschen und Fehler.
+                          color: colors.secondaryText,
                         ),
                         const SizedBox(width: GainerSpacing.xxs),
                         Flexible(

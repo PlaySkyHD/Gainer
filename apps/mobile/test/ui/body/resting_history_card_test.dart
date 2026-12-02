@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/resting_history_card.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_progress_charts.dart';
 
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 
 void main() {
@@ -48,4 +51,38 @@ void main() {
       });
     }
   }
+
+  testWidgets('Kopf als Kennung „Ruhewerte“, Ruhepuls gestrichelt neben '
+      'durchgezogener HRV', (tester) async {
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: SingleChildScrollView(
+          child: RestingHistoryCard(
+            today: DateTime(2026, 10, 20),
+            entries: const [
+              RestingEntry(
+                localDate: '2026-10-10',
+                restingHeartRateBpm: 61,
+                restingHrvMs: 44,
+              ),
+              RestingEntry(
+                localDate: '2026-10-20',
+                restingHeartRateBpm: 57,
+                restingHrvMs: 55,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(findKennung('Ruhewerte'), findsOneWidget);
+    expect(find.byType(GainerKennung), findsOneWidget);
+    final chart = tester.widget<CardioLineChart>(find.byType(CardioLineChart));
+    expect(chart.series.map((series) => series.dashed), [false, true]);
+    // Die Legende zeigt die Linienform wie das Diagramm.
+    expect(find.byKey(const ValueKey('resting-legend-dashed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('resting-legend-solid')), findsOneWidget);
+  });
 }

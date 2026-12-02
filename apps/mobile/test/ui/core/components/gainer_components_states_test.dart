@@ -116,8 +116,7 @@ void main() {
           title: 'Konto',
           subtitle: 'Aktiv',
           leadingIcon: CupertinoIcons.person_2,
-          leadingIconBackground: const Color(0xFF34C759),
-          trailing: CupertinoSwitch(
+          trailing: GainerSwitch(
             value: toggled,
             onChanged: (value) => toggled = value,
           ),
@@ -263,15 +262,12 @@ void main() {
       expect(chevron.color, colors.control);
     });
 
-    testWidgets('eine Kachelfarbe wird ignoriert', (tester) async {
+    testWidgets('Symbol ohne Kachel in Textfarbe', (tester) async {
       await tester.pumpWidget(
         componentHarness(
-          child: Builder(
-            builder: (context) => GainerListRow(
-              title: 'Strava',
-              leadingIcon: CupertinoIcons.flame,
-              leadingIconBackground: GainerDesign.colorsOf(context).warning,
-            ),
+          child: const GainerListRow(
+            title: 'Strava',
+            leadingIcon: CupertinoIcons.flame,
           ),
         ),
       );
@@ -296,6 +292,34 @@ void main() {
       final title = tester.widget<Text>(find.text('Ab heute starten'));
       expect(title.style?.fontWeight, FontWeight.w600);
       expect(title.style?.color, GainerColors.light.accent);
+    });
+
+    testWidgets('Aktionszeile mit Symbol: Symbol im Aktionsrahmen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Neues Gericht anlegen',
+            leadingIcon: CupertinoIcons.add,
+            isAction: true,
+            onTap: () {},
+          ),
+        ),
+      );
+      final glyph = tester.widget<GainerActionGlyph>(
+        find.byType(GainerActionGlyph),
+      );
+      expect(glyph.icon, CupertinoIcons.add);
+      // Das Symbol steht nur im Rahmen, nicht zusätzlich frei davor.
+      expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(GainerActionGlyph),
+          matching: find.byIcon(CupertinoIcons.add),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('aufklappbar: Chevron dreht sich, offener Wert in Textfarbe '

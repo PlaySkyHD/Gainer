@@ -262,12 +262,16 @@ void main() {
       GainerColors.forBrightness(Brightness.light, highContrast: true),
       same(GainerColors.lightHighContrast),
     );
+    final standard = GainerColorWorlds.standard;
     expect(
-      GainerColors.forBrightness(Brightness.dark, highContrast: true).elevated,
+      standard.palettes(Brightness.dark, highContrast: true).sheet,
       same(GainerColors.darkElevatedHighContrast),
     );
-    expect(GainerColors.dark.elevated, same(GainerColors.darkElevated));
-    expect(GainerColors.light.elevated, same(GainerColors.light));
+    expect(
+      standard.palettes(Brightness.dark).sheet,
+      same(GainerColors.darkElevated),
+    );
+    expect(standard.palettes(Brightness.light).sheet, same(GainerColors.light));
   });
 
   testWidgets('GainerDesign folgt „Kontrast erhöhen“', (tester) async {

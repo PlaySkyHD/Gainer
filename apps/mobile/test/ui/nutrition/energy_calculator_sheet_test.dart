@@ -22,6 +22,7 @@ import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_labels.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
@@ -31,6 +32,7 @@ import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../support/contract_fixture.dart';
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000416';
@@ -586,6 +588,12 @@ void main() {
         '3.138',
       );
       expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.730');
+      // „Übernehmen“ ist ein Titel über den Kennungen der Tage, keine
+      // zweite Kennung direkt über „TRAININGSTAG“.
+      expect(findKennung('Übernehmen'), findsNothing);
+      expect(findKennung('Trainingstag'), findsOneWidget);
+      final reviewTitle = tester.widget<Text>(find.text('Übernehmen'));
+      expect(reviewTitle.style?.fontSize, GainerTypography.headline.fontSize);
 
       await _adopt(tester);
 

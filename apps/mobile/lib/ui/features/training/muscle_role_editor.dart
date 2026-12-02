@@ -158,7 +158,8 @@ class _MuscleChip extends StatelessWidget {
       semanticLabel: roleLabel == null
           ? muscle.label
           : '${muscle.label}, $roleLabel',
-      effect: GainerPressEffect.scale,
+      effect: GainerPressEffect.highlight,
+      borderRadius: BorderRadius.circular(GainerRadii.chip),
       minSize: 0,
       onTap: () {
         GainerHaptics.selection();

@@ -53,7 +53,7 @@ class MobilityTimerController extends ChangeNotifier {
 
   int get remainingSeconds => _state.remainingSecondsAt(_clock());
 
-  /// Anteil der Restzeit der laufenden Phase, 0 bis 1, für den Ring.
+  /// Anteil der Restzeit der laufenden Phase, 0 bis 1, für die Segmentskala.
   double get progress =>
       (remainingSeconds / durationSeconds).clamp(0, 1).toDouble();
 

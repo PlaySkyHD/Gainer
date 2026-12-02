@@ -17,6 +17,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
+import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
@@ -32,6 +33,7 @@ import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -49,6 +51,15 @@ import 'ui_screenshot_seed.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000003';
 
+/// Puls des Brustgurts im Fixture ohne Szenario-Wunsch: im Zielbereich
+/// 120–140 bpm.
+const fixtureDefaultHeartRateBpm = 132;
+
+/// Puls, den der Brustgurt im Fixture meldet. Jedes neue Fixture beginnt mit
+/// [fixtureDefaultHeartRateBpm]; ein Szenario setzt ihn danach, etwa über
+/// den Zielbereich für „Zu hoch“.
+int fixtureHeartRateBpm = fixtureDefaultHeartRateBpm;
+
 /// Creates the same offline, populated account used by the native screenshot
 /// gate. Native feature ports are inert fakes; screenshots only exercise UI.
 /// Without [completePersonalData] the profile is empty and the one-time
@@ -59,6 +70,7 @@ Future<UiDesignFixture> createUiDesignFixture({
   bool completePersonalData = true,
   bool richData = false,
 }) async {
+  fixtureHeartRateBpm = fixtureDefaultHeartRateBpm;
   final database = LocalDatabase(NativeDatabase.memory());
   final store = LocalSyncStore(database: database, accountId: _accountId);
   final api = _FixtureApi(rich: richData);
@@ -125,6 +137,9 @@ Future<UiDesignFixture> createUiDesignFixture({
     store: store,
     catalog: _FixtureExerciseCatalog(rich: richData),
     personalData: personalData,
+    // Wie in der App mit Katalog: Im aktiven Training erscheint der Block
+    // „Dehnen & Mobilität“.
+    mobilityCatalog: richData ? const _FixtureMobilityCatalog() : null,
   );
   final plan = await trainingLog.createPlan(
     TrainingPlanModel(
@@ -515,16 +530,68 @@ class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
   );
 }
 
+/// Kleiner Katalog für Dehnen und Mobilität mit je einer Übung pro Art.
+class _FixtureMobilityCatalog implements MobilityCatalogProvider {
+  const _FixtureMobilityCatalog();
+
+  static const _version = '2026.12.1-mobility';
+
+  static const _exercises = [
+    MobilityExercise(
+      id: 'fixture-mobility-hamstring',
+      name: 'Beinbeuger-Dehnung',
+      instructions: 'Beuge dich mit geradem Rücken nach vorn.',
+      kind: MobilityKind.stretch,
+      regions: ['legs'],
+      equipment: 'none',
+      perSide: true,
+      defaultDurationSeconds: 30,
+      catalogVersion: _version,
+    ),
+    MobilityExercise(
+      id: 'fixture-mobility-thoracic',
+      name: 'Brustwirbelsäule rotieren',
+      instructions: 'Im Vierfüßlerstand den Oberkörper aufdrehen.',
+      kind: MobilityKind.mobility,
+      regions: ['back'],
+      equipment: 'none',
+      perSide: true,
+      defaultDurationSeconds: 45,
+      catalogVersion: _version,
+    ),
+    MobilityExercise(
+      id: 'fixture-mobility-quads-roll',
+      name: 'Oberschenkel rollen',
+      instructions: 'Die Vorderseite langsam über die Rolle führen.',
+      kind: MobilityKind.foamRoll,
+      regions: ['legs'],
+      equipment: 'foamRoller',
+      perSide: false,
+      defaultDurationSeconds: 60,
+      catalogVersion: _version,
+    ),
+  ];
+
+  @override
+  bool get lastLoadWasStale => false;
+
+  @override
+  Future<List<MobilityExercise>?> readCachedCatalog() async => _exercises;
+
+  @override
+  Future<List<MobilityExercise>> loadCatalog() async => _exercises;
+}
+
 class _FixtureHeartRate implements HeartRatePlatform {
   @override
   Future<HeartRateStatus> readStatus(int afterSequence) async =>
-      const HeartRateStatus(
+      HeartRateStatus(
         bluetoothState: HeartRateBluetoothState.poweredOn,
         connectionState: HeartRateConnectionState.connected,
         sensorId: 'fixture-strap',
         sensorName: 'Brustgurt',
         batteryPercent: 80,
-        latestBpm: 132,
+        latestBpm: fixtureHeartRateBpm,
       );
 
   @override

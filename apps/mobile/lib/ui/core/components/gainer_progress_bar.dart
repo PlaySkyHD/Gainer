@@ -10,25 +10,15 @@ class GainerProgressBar extends StatelessWidget {
     super.key,
     required this.consumed,
     required this.target,
-    this.height = 4,
     this.warnWhenExceeded = true,
-    this.color,
   });
 
   final double? consumed;
   final double target;
 
-  /// Veraltet (Graphit): entfällt in Paket Z. Die Spur ist immer 4 pt hoch;
-  /// der Wert wird ignoriert.
-  final double height;
-
   /// False für Mindestziele wie Ballaststoffe: Darüber bleibt die Skala voll
   /// statt in Warnfarbe.
   final bool warnWhenExceeded;
-
-  /// Veraltet (Graphit): entfällt in Paket Z. Die Füllung ist einfarbig
-  /// `macro`; der Wert wird ignoriert.
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {

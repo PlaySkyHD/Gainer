@@ -746,13 +746,7 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final label = cardioZoneLabel(state, hasSensor: hasSensor);
-    final number = GainerTypography.timer.copyWith(
-      fontSize: fontSize,
-      height: 1,
-      color: colors.primaryText,
-    );
     return GainerCard(
       header: const GainerPanelHeader(kennung: 'Puls'),
       child: Semantics(
@@ -761,30 +755,17 @@ class _Hero extends StatelessWidget {
         child: Column(
           children: [
             // Wie jede Anzeige ab 22 pt höchstens auf das 1,3-Fache; die
-            // Zahl schrumpft, bevor sie das Panel sprengt.
-            MediaQuery.withClampedTextScaling(
-              maxScaleFactor: GainerReadout.maxTextScale,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      bpm?.toString() ?? '–',
-                      key: const ValueKey('cardio-live-bpm'),
-                      style: number,
-                    ),
-                    const SizedBox(width: GainerSpacing.xs),
-                    Text(
-                      'bpm',
-                      style: GainerTypography.unit(number)
-                          .copyWith(color: colors.secondaryText),
-                    ),
-                  ],
-                ),
-              ),
+            // Zahl schrumpft, bevor sie das Panel sprengt. Der Puls wechselt
+            // jede Sekunde wie ein Timer, deshalb ohne Überblendung.
+            GainerReadout(
+              key: const ValueKey('cardio-live-bpm'),
+              value: bpm?.toString() ?? '–',
+              unit: 'bpm',
+              size: GainerReadoutSize.hero,
+              fontSize: fontSize,
+              semanticsLabel: bpm == null ? label : formatBpm(bpm!),
+              align: TextAlign.center,
+              animate: false,
             ),
             const SizedBox(height: GainerSpacing.s),
             CardioZoneStatus(

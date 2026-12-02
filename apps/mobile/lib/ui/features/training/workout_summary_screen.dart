@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -241,7 +242,6 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     final summary = data.summary;
     final workout = data.workout;
     final unit = data.unit;
-    final volume = formatStatisticsVolume(summary.volumeKg, unit);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.m,
@@ -300,21 +300,22 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                 ),
               ),
               const SizedBox(height: GainerSpacing.m),
-              Row(
-                children: [
+              _Metrics(
+                metrics: [
                   _Metric(
-                    icon: CupertinoIcons.chart_bar_alt_fill,
+                    readoutKey: const ValueKey('summary-volume'),
                     label: 'Volumen',
-                    value: volume,
+                    value: formatGermanNumber(
+                      unit.fromKg(summary.volumeKg),
+                      maxDecimals: 0,
+                    ),
+                    unit: unit.label,
+                    spokenUnit: unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund',
                   ),
+                  _Metric(label: 'Sätze', value: formatCount(summary.setCount)),
                   _Metric(
-                    icon: CupertinoIcons.square_stack_3d_up_fill,
-                    label: 'Sätze',
-                    value: formatCount(summary.setCount),
-                  ),
-                  _Metric(
-                    icon: CupertinoIcons.repeat,
                     label: 'Wdh.',
+                    spokenLabel: 'Wiederholungen',
                     value: formatCount(summary.totalRepetitions),
                   ),
                 ],
@@ -514,41 +515,104 @@ class _MobilitySummaryCard extends StatelessWidget {
   }
 }
 
-class _Metric extends StatelessWidget {
-  const _Metric({required this.icon, required this.label, required this.value});
+/// Kennzahlen der Zusammenfassung nebeneinander; ab Textgröße 1,3
+/// untereinander mit der Kennung links.
+class _Metrics extends StatelessWidget {
+  const _Metrics({required this.metrics});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final List<_Metric> metrics;
+
+  /// Ab dieser Textgröße stehen die Kennzahlen als Zeilen.
+  static const rowsFrom = 1.3;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Expanded(
-      child: Semantics(
-        label: '$label $value',
-        excludeSemantics: true,
-        child: Column(
-          children: [
-            Icon(icon, size: 22, color: colors.accent),
-            const SizedBox(height: GainerSpacing.xxs),
-            Text(
-              value,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
-            Text(
-              label,
-              style: GainerTypography.caption.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
+    final rows = MediaQuery.textScalerOf(context).scale(1) >= rowsFrom;
+    if (rows) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, metric) in metrics.indexed) ...[
+            if (index > 0) const SizedBox(height: GainerSpacing.xs),
+            metric.asRow(),
           ],
-        ),
-      ),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final metric in metrics) Expanded(child: metric)],
     );
   }
+}
+
+/// Eine Kennzahl als Kennung über einer Anzeige (Spec 4.2, `readoutM`).
+/// VoiceOver liest Kennung und Zahl als ein Element: „Volumen, 120
+/// Kilogramm“.
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.spokenLabel,
+    this.unit,
+    this.spokenUnit,
+    this.readoutKey,
+  });
+
+  /// Kennung in normaler Schreibung, etwa „Volumen“.
+  final String label;
+
+  /// Ausgeschriebene Kennung für VoiceOver, etwa „Wiederholungen“.
+  final String? spokenLabel;
+  final String value;
+  final String? unit;
+
+  /// Ausgeschriebene Einheit, etwa „Kilogramm“.
+  final String? spokenUnit;
+
+  /// Schlüssel der Anzeige, damit Tests sie finden.
+  final Key? readoutKey;
+
+  String get _spokenValue => [value, ?spokenUnit].join(' ');
+
+  Widget _readout() => GainerReadout(
+    key: readoutKey,
+    value: value,
+    unit: unit,
+    size: GainerReadoutSize.m,
+    semanticsLabel: _spokenValue,
+  );
+
+  Widget _semantics(Widget child) => Semantics(
+    container: true,
+    label: '${spokenLabel ?? label}, $_spokenValue',
+    excludeSemantics: true,
+    child: child,
+  );
+
+  /// Kennung links, Anzeige rechts; für große Schrift.
+  Widget asRow() => _semantics(
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: GainerKennung(label)),
+        const SizedBox(width: GainerSpacing.xs),
+        _readout(),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => _semantics(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GainerKennung(label),
+        const SizedBox(height: GainerSpacing.xxs),
+        _readout(),
+      ],
+    ),
+  );
 }
 
 class _TableRow extends StatelessWidget {

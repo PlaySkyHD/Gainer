@@ -579,18 +579,18 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   Widget _buildSourceSection() {
     final fromPlan = _source == PreviousValueSource.plan;
     return GainerGroupedSection(
-      header: 'Gewichte übernehmen aus',
+      header: 'Gewichte übernehmen',
       footer: 'Gilt für Gewicht und Wiederholungen beim Start.',
       children: [
         GainerListRow(
           key: const ValueKey('plan-source-exercise'),
-          title: 'Letztem Training der Übung',
+          title: 'Aus letztem Training der Übung',
           selected: !fromPlan,
           onTap: () => _changed(() => _source = PreviousValueSource.exercise),
         ),
         GainerListRow(
           key: const ValueKey('plan-source-plan'),
-          title: 'Letztem Training mit diesem Plan',
+          title: 'Aus letztem Training mit diesem Plan',
           selected: fromPlan,
           onTap: () => _changed(() => _source = PreviousValueSource.plan),
         ),

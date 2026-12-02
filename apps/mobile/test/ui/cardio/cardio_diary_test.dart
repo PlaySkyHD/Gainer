@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
@@ -106,6 +107,15 @@ void main() {
     expect(find.text('Rudergerät'), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.arrow_left_right), findsOneWidget);
     expect(find.text('Rad-Ergometer'), findsNothing);
+    // Rot steht nur für Löschen und Fehler (Spec 3.4): Das Symbol der
+    // Sportart ist ruhig.
+    final icon = tester.widget<Icon>(
+      find.byIcon(CupertinoIcons.arrow_left_right),
+    );
+    final colors = GainerDesign.colorsOf(
+      tester.element(find.byIcon(CupertinoIcons.arrow_left_right)),
+    );
+    expect(icon.color, colors.secondaryText);
   });
 
   testWidgets('Zeile lässt fehlende Teile weg', (tester) async {

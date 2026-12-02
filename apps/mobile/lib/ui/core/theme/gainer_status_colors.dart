@@ -27,9 +27,4 @@ abstract final class GainerStatusColors {
         (Brightness.light, false) => GraphitPalettes.infoLight,
         (Brightness.light, true) => GraphitPalettes.infoLightHighContrast,
       };
-
-  /// Cardio ist keine eigene Farbe mehr; die Kalendermarke unterscheidet
-  /// sich durch ihre Form (Raute). Liefert die Werte von [success].
-  @Deprecated('Kalendermarke Cardio in primaryText. Entfernung in Paket Z.')
-  static Color cardio(Brightness brightness) => success(brightness);
 }

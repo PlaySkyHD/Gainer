@@ -196,21 +196,25 @@ void main() {
     expect(_scales(tester, GainerScaleEmphasis.lead), isEmpty);
   });
 
-  testWidgets('GainerMacroValue braucht keine Farbe mehr', (tester) async {
-    // Kompiliert ohne `color`; eine übergebene Farbe wird ignoriert.
+  testWidgets('Makros sind einfarbig: Skala in macro, kein Farbpunkt', (
+    tester,
+  ) async {
     const macro = GainerMacroValue(
       name: 'Protein',
-      value: '82 g',
-      color: Color(0xFF0000FF),
+      value: '82 / 160 g',
+      target: 0.5,
     );
     await _pump(
       tester,
       const GainerNutritionSummary(eaten: '1.000', macros: [macro]),
     );
+    expect(_scales(tester, GainerScaleEmphasis.secondary), hasLength(1));
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is ColoredBox && widget.color == const Color(0xFF0000FF),
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).shape == BoxShape.circle,
       ),
       findsNothing,
     );
@@ -259,38 +263,8 @@ void main() {
     }
   });
 
-  testWidgets('veralteter Kalorienring zeichnet eine Leitskala', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const GainerCalorieRing(
-        progress: 0.4,
-        exceeded: false,
-        value: '1.200',
-        label: 'kcal übrig',
-        centreKey: ValueKey('centre'),
-      ),
-    );
-    expect(
-      tester.widget<GainerReadout>(find.byKey(const ValueKey('centre'))).value,
-      '1.200',
-    );
-    expect(_scales(tester, GainerScaleEmphasis.lead), hasLength(1));
-    expect(find.text('kcal übrig'), findsOneWidget);
-  });
-
-  testWidgets('Fortschrittsbalken ist eine Nebenskala, Farbe und Höhe '
-      'werden ignoriert', (tester) async {
-    await _pump(
-      tester,
-      const GainerProgressBar(
-        consumed: 1.2,
-        target: 2,
-        height: 10,
-        color: Color(0xFF00FF00),
-      ),
-    );
+  testWidgets('Fortschrittsbalken ist eine Nebenskala', (tester) async {
+    await _pump(tester, const GainerProgressBar(consumed: 1.2, target: 2));
     final scale = tester.widget<GainerScale>(find.byType(GainerScale));
     expect(scale.emphasis, GainerScaleEmphasis.secondary);
     expect(scale.progress, moreOrLessEquals(0.6));

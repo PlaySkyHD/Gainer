@@ -16,10 +16,6 @@ enum GainerPressEffect {
   /// eigene Fläche.
   dim,
 
-  /// Veraltet (Graphit): entfällt in Paket Z. Ersatz: [highlight]. Kacheln
-  /// geben nicht mehr nach; der Wert verhält sich wie [highlight].
-  scale,
-
   /// Taste: Fläche [GainerPressable.fill] in 80 ms 8 % zum Druckschatten
   /// (`pressShade`) und 1 pt nach unten, zurück in 120 ms. Bei reduzierter
   /// Bewegung nur die Farbe.
@@ -30,9 +26,6 @@ enum GainerPressEffect {
 abstract final class GainerPressFeedback {
   /// Deckkraft von [GainerPressEffect.dim].
   static const double pressedOpacity = 0.4;
-
-  /// Veraltet (Graphit): entfällt in Paket Z. Kacheln geben nicht mehr nach.
-  static const double pressedScale = 0.96;
 
   /// Kleinste Trefferfläche nach den Human Interface Guidelines.
   static const double minTouchTarget = 44;
@@ -153,12 +146,8 @@ class _GainerPressableState extends State<GainerPressable>
 
   bool get _enabled => widget.onTap != null || widget.onLongPress != null;
 
-  GainerPressEffect get _effect => widget.effect == GainerPressEffect.scale
-      ? GainerPressEffect.highlight
-      : widget.effect;
-
   void _down() {
-    if (_effect == GainerPressEffect.dim) {
+    if (widget.effect == GainerPressEffect.dim) {
       // Abblenden erscheint sofort wie bei `CupertinoButton`.
       _press.value = 1;
       return;
@@ -175,7 +164,7 @@ class _GainerPressableState extends State<GainerPressable>
     // sonst bliebe ein kurzer Tap ohne sichtbare Rückmeldung.
     _press.animateTo(
       0,
-      duration: _effect == GainerPressEffect.dim
+      duration: widget.effect == GainerPressEffect.dim
           ? GainerPressFeedback.release
           : GainerPressFeedback.pressOut,
       curve: Curves.easeOut,
@@ -206,7 +195,7 @@ class _GainerPressableState extends State<GainerPressable>
     if (!_enabled) {
       // Inaktiv: ein gedimmter Button für VoiceOver, falls benannt. Eine
       // Taste zeigt ihre Fläche trotzdem.
-      final face = _effect == GainerPressEffect.press
+      final face = widget.effect == GainerPressEffect.press
           ? GainerKeyFace(
               fill: widget.fill,
               border: widget.border,
@@ -228,24 +217,16 @@ class _GainerPressableState extends State<GainerPressable>
         child: face,
       );
     }
-    final effect = _effect;
-    // `scale` stand für Panels und Kacheln: Ohne eigene Rundung folgt die
-    // Hervorhebung dem Panel-Radius, sonst färbten sich die Ecken der Seite.
-    final highlightRadius =
-        widget.effect == GainerPressEffect.scale &&
-            widget.borderRadius == BorderRadius.zero
-        ? BorderRadius.circular(GainerRadii.panel)
-        : widget.borderRadius;
+    final effect = widget.effect;
     final feedback = AnimatedBuilder(
       animation: _press,
       child: widget.child,
       builder: (context, child) {
         final t = _press.value;
         return switch (effect) {
-          GainerPressEffect.highlight ||
-          GainerPressEffect.scale => GainerHighlight(
+          GainerPressEffect.highlight => GainerHighlight(
             pressed: t,
-            borderRadius: highlightRadius,
+            borderRadius: widget.borderRadius,
             child: child!,
           ),
           GainerPressEffect.dim => Opacity(

@@ -521,7 +521,8 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           GainerListRow(
             key: const ValueKey('cardio-strava-export'),
             title: failed ? 'Erneut an Strava senden' : 'An Strava senden',
-            leadingIcon: CupertinoIcons.arrow_up_right_circle,
+            // Im Aktionsrahmen ohne eigenen Kreis.
+            leadingIcon: CupertinoIcons.arrow_up_right,
             isAction: true,
             onTap: _sendToStrava,
           ),

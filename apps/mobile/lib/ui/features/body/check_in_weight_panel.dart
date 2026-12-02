@@ -6,75 +6,6 @@ import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'check_in_scale.dart';
 
-/// Trennzeichen, vor denen Ziffer und Zeichen in Mono zusammenrücken.
-const _separators = {',', '.', ':'};
-
-/// Ziffer vor `,`, `.` oder `:` und das Zeichen selbst bekommen [spacing]
-/// (Spec 4.3, Punkt 6), damit das Komma in Geist Mono nicht in einer
-/// eigenen Zelle steht („82 ,4“). Wie in `GainerReadout`.
-TextSpan kernedReadoutSpan(String text, double spacing, {TextStyle? style}) {
-  bool kerned(int index) {
-    final next = index + 1 < text.length ? text[index + 1] : '';
-    return _separators.contains(text[index]) || _separators.contains(next);
-  }
-
-  final spans = <TextSpan>[];
-  final buffer = StringBuffer();
-  bool? current;
-  void flush() {
-    if (buffer.isEmpty) return;
-    spans.add(
-      TextSpan(
-        text: buffer.toString(),
-        style: current! ? TextStyle(letterSpacing: spacing) : null,
-      ),
-    );
-    buffer.clear();
-  }
-
-  for (var i = 0; i < text.length; i++) {
-    final next = kerned(i);
-    if (current != null && current != next) flush();
-    current = next;
-    buffer.write(text[i]);
-  }
-  flush();
-  return TextSpan(style: style, children: spans);
-}
-
-/// Laufweite der Trennzeichen bei [style] in [context]: −0,16 × skalierte
-/// Schriftgröße. Flutter skaliert `letterSpacing` nicht mit.
-double readoutKerning(BuildContext context, TextStyle style) =>
-    MediaQuery.textScalerOf(context).scale(style.fontSize ?? 17) *
-    GainerReadout.separatorKerning;
-
-/// Eingabe einer Anzeige: setzt den Text mit dem Trennzeichen-Kerning der
-/// Anzeigen, damit „82,4“ im Feld genauso steht wie in einer Anzeige.
-class ReadoutTextEditingController extends TextEditingController {
-  ReadoutTextEditingController({super.text});
-
-  @override
-  TextSpan buildTextSpan({
-    required BuildContext context,
-    TextStyle? style,
-    required bool withComposing,
-  }) {
-    // Eine laufende Komposition (Diktat, IME) zeigt das System selbst an.
-    if (withComposing && value.isComposingRangeValid) {
-      return super.buildTextSpan(
-        context: context,
-        style: style,
-        withComposing: withComposing,
-      );
-    }
-    return kernedReadoutSpan(
-      text,
-      readoutKerning(context, style ?? GainerTypography.readoutHero),
-      style: style,
-    );
-  }
-}
-
 /// Gewichtsfeld des Check-ins als Anzeige (Spec 9.2): 84 pt hoch, Radius 10,
 /// Feldfläche mit 2-pt-Fokusrand. Die Eingabe steht in Geist Mono 64 pt
 /// (bis 1,3 gekappt), die Einheit folgt direkt auf die Zahl. Leer steht der
@@ -219,9 +150,9 @@ class _CheckInWeightFieldState extends State<CheckInWeightField> {
     final textWidth = text.isEmpty
         ? 0.0
         : _measure(
-            kernedReadoutSpan(
+            GainerReadout.kernedSpan(
               text,
-              readoutKerning(context, style),
+              GainerReadout.kerningFor(context, style),
               style: style,
             ),
             scaler,
@@ -288,7 +219,10 @@ class _CheckInWeightFieldState extends State<CheckInWeightField> {
                 ),
               )
             : Text.rich(
-                kernedReadoutSpan(value, readoutKerning(context, style)),
+                GainerReadout.kernedSpan(
+                  value,
+                  GainerReadout.kerningFor(context, style),
+                ),
                 key: const ValueKey('body-checkin-weight-placeholder'),
                 maxLines: 1,
                 softWrap: false,

@@ -5,7 +5,6 @@ import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import 'check_in_weight_panel.dart';
 
 /// Zeitraum zwischen zwei Tagen als reine Datumsdifferenz: „12 Wochen“,
 /// „12 Wochen, 3 Tage“ oder „5 Tage“. `null`, wenn [target] nicht nach
@@ -100,9 +99,9 @@ class BodyGoalSummary extends StatelessWidget {
     );
     final unitStyle = GainerTypography.unit(GainerTypography.readoutXL)
         .copyWith(color: colors.secondaryText);
-    final kerning = readoutKerning(context, figure);
+    final kerning = GainerReadout.kerningFor(context, figure);
     TextSpan weight(double? value) =>
-        kernedReadoutSpan(number(value), kerning, style: figure);
+        GainerReadout.kernedSpan(number(value), kerning, style: figure);
     final hint = goalDirectionHint(kind, start, target);
     final change = !maintain && hint == null && start != null && target != null
         ? formatWeightChange(start, target, unit)

@@ -153,12 +153,17 @@ Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Pan
 
 ### Requirement: Typografie
 
-Die App MUST Geist und Geist Mono mit Dynamic Type verwenden: große Seitentitel, die beim Scrollen in eine kompakte Titelleiste übergehen, hervorgehobene Panel- und Übungstitel, Eingabewerte und Feldlabels in Geist. Leitzahlen mit Einheit, Timer, Satzwerte und Kennungen SHALL in Geist Mono mit fester Zeichenbreite stehen; Leitzahlen ab 22 pt wachsen höchstens bis zum Faktor 1,3. Tastatur, Systemdialoge und Share-Sheet bleiben in der iOS-Systemschrift.
+Die App MUST Geist und Geist Mono mit Dynamic Type verwenden: große Seitentitel, die beim Scrollen in eine kompakte Titelleiste übergehen und bei großer Schrift an Wortgrenzen umbrechen statt zu schrumpfen, Panel- und Übungstitel, Eingabewerte und Feldlabels in Geist. Leitzahlen mit Einheit, Timer, Satzwerte und Kennungen SHALL in Geist Mono mit fester Zeichenbreite stehen; Leitzahlen ab 22 pt wachsen höchstens bis 1,3. Tastatur, Systemdialoge und Share-Sheet bleiben in der Systemschrift.
 
 #### Scenario: Großer Titel beim Scrollen
 - **GIVEN** das Tagebuch ist am Listenanfang mit großem Titel geöffnet
 - **WHEN** der Nutzer nach unten scrollt
 - **THEN** wechselt der Titel in eine kompakte Titelleiste und die Aktionen bleiben erreichbar
+
+#### Scenario: Langer Titel bei großer Schrift
+- **GIVEN** Textgröße 2 auf einem 320 pt breiten iPhone
+- **WHEN** der Nutzer „Persönliche Daten“ öffnet
+- **THEN** steht der große Titel zweizeilig, mindestens so groß wie bei normaler Textgröße, und kein Wort ist getrennt; beim Scrollen blendet er aus, statt angeschnitten unter den Kopftasten zu stehen
 
 #### Scenario: Große Schrift
 - **GIVEN** der Nutzer hat in iOS eine der größten Textgrößen aktiviert
@@ -342,12 +347,17 @@ Jede Aktion SHALL ohne Farbe an ihrer Form erkennbar sein. Kein tippbares Elemen
 
 ### Requirement: Auswahl als Umkehrung
 
-Ausgewählte Zustände SHALL als Umkehrung erscheinen: Fläche in Textfarbe, Inhalt in der Gegenfarbe. Das gilt für den gewählten Tab, den gewählten Chip, den gewählten Kalendertag, die gewählte Schnellwahl und den eingeschalteten Schalter. Gewählte Chips MUST zusätzlich einen Haken tragen, damit sie sich von Tasten unterscheiden; gewählte Kalendertage sind Quadrate mit kleiner Rundung. Die Signalfarbe markiert keine Auswahl.
+Ausgewählte Zustände SHALL als Umkehrung erscheinen: Fläche in Textfarbe, Inhalt in der Gegenfarbe. Das gilt für den gewählten Tab, den gewählten Chip, den gewählten Kalendertag, die gewählte Schnellwahl und den eingeschalteten Schalter. Gewählte Chips MUST zusätzlich einen Haken tragen, damit sie sich von Tasten unterscheiden; gewählte Kalendertage sind Quadrate mit kleiner Rundung. Segment-Steuerungen zeigen die Auswahl mit ihrem Daumen. Die Signalfarbe markiert keine Auswahl.
 
 #### Scenario: Gewählter Datums-Chip
 - **GIVEN** das Check-in-Sheet ist offen
 - **WHEN** der Nutzer „Gestern“ wählt
 - **THEN** ist „Gestern“ eine Fläche in Textfarbe mit Haken und VoiceOver sagt „ausgewählt“
+
+#### Scenario: Mahlzeit im Hinzufügen-Sheet
+- **GIVEN** das Hinzufügen-Sheet ist offen
+- **WHEN** der Nutzer in der Mahlzeit-Auswahl „Mittag“ wählt
+- **THEN** trägt „Mittag“ den Daumen des Segments mit fettem Label statt einer Fläche in Textfarbe, und VoiceOver sagt „ausgewählt“
 
 #### Scenario: Eingeschalteter Schalter
 - **GIVEN** ein eingeschalteter Schalter in den Einstellungen

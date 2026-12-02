@@ -193,7 +193,10 @@ void main() {
     );
     expect((total.value, total.unit), ('3', 'min'));
     // Volumen nur aus den Sätzen: 2 × 40 kg × 10.
-    expect(find.text('800 kg'), findsOneWidget);
+    final volume = tester.widget<GainerReadout>(
+      find.byKey(const ValueKey('summary-volume')),
+    );
+    expect((volume.value, volume.unit), ('800', 'kg'));
   });
 
   testWidgets('Zusammenfassung ohne Einträge zeigt keinen Block', (

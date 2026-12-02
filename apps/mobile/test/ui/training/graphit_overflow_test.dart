@@ -19,6 +19,7 @@ import 'package:gainer_mobile/ui/features/training/set_row.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
 import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
@@ -352,6 +353,49 @@ void main() {
         expect(finder, findsOneWidget);
         _expectNoOverflow(tester, '$finder');
       }
+    });
+  }
+
+  // Kennzahlen der Zusammenfassung: knapp unter der Stapelschwelle (1,3)
+  // nebeneinander, ab 1,3 untereinander; beides ohne Überlauf auf 320 pt.
+  for (final (scale, rows) in [(1.25, false), (1.3, true), (2.0, true)]) {
+    testWidgets('Kennzahlen der Zusammenfassung bei $scale', (tester) async {
+      final id = await tester.runAsync(() async {
+        final finished = await harness.seedWorkout(
+          title: 'Ganzkörper A',
+          start: DateTime.utc(2026, 10, 17, 8),
+          end: DateTime.utc(2026, 10, 17, 9, 12),
+          blocks: [_block('incline', 'Kurzhantel-Schrägbankdrücken', done: 3)],
+        );
+        return finished.workoutId;
+      });
+      _usePhone(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: scale,
+          home: WorkoutSummaryScreen(
+            repository: harness.repository,
+            workoutId: id!,
+          ),
+        ),
+      );
+      await settle(tester);
+      final volume = find.byKey(const ValueKey('summary-volume'));
+      await tester.scrollUntilVisible(
+        volume,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      _expectNoOverflow(tester, 'Kennzahlen');
+      final sets = find
+          .ancestor(of: findKennung('Sätze'), matching: find.byType(Semantics))
+          .first;
+      final volumeTop = tester.getRect(volume).top;
+      final setsTop = tester.getRect(sets).top;
+      // Nebeneinander auf gleicher Höhe, untereinander darunter.
+      expect(setsTop > volumeTop + 10, rows);
+      expect(tester.getRect(volume).right, lessThanOrEqualTo(320));
     });
   }
 

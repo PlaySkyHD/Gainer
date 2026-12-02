@@ -24,7 +24,6 @@ class GainerListRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leadingIcon,
-    this.leadingIconBackground,
     this.value,
     this.valueColor,
     this.trailing,
@@ -47,9 +46,6 @@ class GainerListRow extends StatelessWidget {
   final String? subtitle;
   final IconData? leadingIcon;
 
-  /// Veraltet (Graphit): entfällt in Paket Z. Ersatz: keiner, das Symbol
-  /// steht ohne Kachel in Textfarbe. Der Wert wird ignoriert.
-  final Color? leadingIconBackground;
   final String? value;
 
   /// Farbe des Werts; Standard ist Sekundärtext, aufgeklappt Textfarbe.
@@ -62,8 +58,9 @@ class GainerListRow extends StatelessWidget {
   /// „Jetzt synchronisieren“ ohne Verbindung. Den Grund erklärt `subtitle`.
   final bool enabled;
 
-  /// Aktionszeile: Titel 600 in Textfarbe; ohne [leadingIcon] steht ein
-  /// Aktionssymbol davor, damit die Aktion ohne Farbe erkennbar ist.
+  /// Aktionszeile: Titel 600 in Textfarbe, davor [leadingIcon] im
+  /// Aktionsrahmen (ohne Symbol ein Pfeil), damit die Aktion ohne Farbe
+  /// erkennbar ist.
   final bool isAction;
 
   /// Rote Aktion wie „Abmelden“ oder „Verbindung trennen“.
@@ -161,13 +158,15 @@ class GainerListRow extends StatelessWidget {
   List<Widget> _leading(GainerColors colors) {
     final icon = leadingIcon;
     final tint = _tinted(colors, colors.accent);
-    if (icon == null) {
-      if (!isAction) return const [];
+    if (isAction) {
+      // Aktionen tragen ihr Symbol im Aktionsrahmen (Spec 3.4), damit sie
+      // wie „Hinzufügen“ ohne Farbe als Aktion erkennbar sind.
       return [
-        GainerActionGlyph(CupertinoIcons.arrow_right, color: tint),
+        GainerActionGlyph(icon ?? CupertinoIcons.arrow_right, color: tint),
         const SizedBox(width: GainerSpacing.s),
       ];
     }
+    if (icon == null) return const [];
     return [
       Builder(
         builder: (context) =>

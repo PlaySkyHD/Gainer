@@ -98,7 +98,7 @@ class _MobilityTimerSheetState extends State<MobilityTimerSheet> {
                       ),
                     ),
                     const SizedBox(height: GainerSpacing.m),
-                    RestTimerRing(
+                    RestTimerCountdown(
                       progress: controller.progress,
                       seconds: controller.remainingSeconds,
                       totalSeconds: widget.entry.durationSeconds,

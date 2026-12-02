@@ -189,7 +189,7 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
           ),
         ),
         const SizedBox(height: GainerSpacing.s),
-        RestTimerRing(
+        RestTimerCountdown(
           progress: controller.progress,
           seconds: controller.remainingSeconds,
           totalSeconds: controller.state.baseDurationSeconds,
@@ -377,10 +377,9 @@ class _ShortcutKey extends StatelessWidget {
 /// Countdown der großen Timeransicht (Spec 9.3): Restzeit als Anzeige in
 /// `readoutHero` (64 pt, Geist Mono, ohne Animation), darunter die
 /// Segmentskala in voller Breite statt eines Rings (eine Zelle je 30 s).
-/// Auch der Timer für Dehnen und Mobilität nutzt sie. Der Name bleibt aus
-/// der Zeit vor Graphit.
-class RestTimerRing extends StatelessWidget {
-  const RestTimerRing({
+/// Auch der Timer für Dehnen und Mobilität nutzt sie.
+class RestTimerCountdown extends StatelessWidget {
+  const RestTimerCountdown({
     required this.progress,
     required this.seconds,
     this.totalSeconds,
