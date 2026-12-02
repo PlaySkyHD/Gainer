@@ -22,7 +22,6 @@ import '../nutrition/energy_calculator_view_model.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
 import '../progress/weight_age.dart';
-import '../training/contrast_tones.dart';
 import 'body_goal_summary.dart';
 import 'body_view_model.dart';
 import 'body_weight_hero.dart';
@@ -1770,20 +1769,15 @@ Widget _numberRow(
   focusNode: focusNode,
 );
 
+/// Ladefehler oben im Tab: Rot mit Fehlersymbol (Spec 3.4), ohne getönte
+/// Fläche. Ohne Haptik, weil er nicht aus einer eigenen Aktion entsteht.
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.message, super.key});
   final String message;
   @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: roleTint(colors, colors.destructive),
-        borderRadius: BorderRadius.circular(GainerRadii.field),
-      ),
-      child: Text(message, style: TextStyle(color: colors.destructive)),
-    );
-  }
+  Widget build(BuildContext context) => GainerErrorText(
+    message,
+    haptic: false,
+    padding: const EdgeInsets.only(bottom: 14),
+  );
 }

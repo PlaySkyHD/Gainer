@@ -8,7 +8,6 @@ import '../../../../domain/models/training/training_schedule.dart';
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
-import '../../training/contrast_tones.dart';
 import 'health_review_view_model.dart';
 
 class HealthReviewScreen extends StatefulWidget {
@@ -71,7 +70,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     final result = _importResult;
     return [
       GainerGroupedSection(
-        header: 'Automatisch übernehmen',
+        header: 'Aktivität übernehmen',
         footer:
             'Beim Öffnen: Schritte, aktive Energie und Workouts (einmal im '
             'Cardio-Tagebuch, auch mit Strava). Aktive Energie zählt nicht '
@@ -253,14 +252,14 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
             subtitle:
                 '${_localTime(sample.measuredAtUtc, _now())} · '
                 '${sample.sourceName}',
-            trailing: CupertinoSwitch(
+            trailing: GainerSwitch(
               value: vm.selectedProbeIds.contains(sample.uuid),
               onChanged: (value) => vm.selectSample(sample.uuid, value),
             ),
           ),
         GainerListRow(
           title: 'Ich bestätige, dass ausgewählte Check-ins zu meinem Gainer-Konto synchronisiert werden können.',
-          trailing: CupertinoSwitch(
+          trailing: GainerSwitch(
             value: vm.serverSyncNoticeAccepted,
             onChanged: vm.selectedProbeIds.isEmpty
                 ? null
@@ -306,7 +305,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   ) => [
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      header: 'Workouts nach Apple Health',
+      header: 'Workouts exportieren',
       footer:
           'Nur synchronisierte, abgeschlossene Workouts, ohne geschätzte '
           'Kalorien oder Pulswerte.',
@@ -401,20 +400,19 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   }
 }
 
+/// Rückmeldung unter einer Aktion: Fehler in Rot mit Fehlersymbol
+/// (`GainerErrorText`), ein Ergebnis neutral als Panel.
 Widget _notice(BuildContext context, String text, {bool isError = false}) {
+  const spacing = EdgeInsets.symmetric(vertical: 6);
+  if (isError) return GainerErrorText(text, padding: spacing);
   final colors = GainerDesign.colorsOf(context);
-  final tint = isError ? colors.destructive : colors.accent;
-  return Container(
-    margin: const EdgeInsets.symmetric(vertical: 6),
-    padding: const EdgeInsets.all(GainerSpacing.s),
-    decoration: BoxDecoration(
-      color: roleTint(colors, tint),
-      borderRadius: BorderRadius.circular(GainerRadii.field),
-    ),
-    child: Text(
-      text,
-      style: GainerTypography.body.copyWith(
-        color: isError ? colors.destructive : colors.primaryText,
+  return Padding(
+    padding: spacing,
+    child: GainerCard(
+      padding: const EdgeInsets.all(GainerSpacing.s),
+      child: Text(
+        text,
+        style: GainerTypography.body.copyWith(color: colors.primaryText),
       ),
     ),
   );

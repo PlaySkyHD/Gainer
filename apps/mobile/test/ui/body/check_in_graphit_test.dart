@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsFlag;
+import 'dart:ui' show Tristate;
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
@@ -319,8 +319,8 @@ void main() {
       );
       final other = tester.getSemantics(inSheet('Anderer Tag'));
       expect(other.label, 'Anderer Tag');
-      expect(other.hasFlag(SemanticsFlag.hasExpandedState), isTrue);
-      expect(other.hasFlag(SemanticsFlag.isExpanded), isFalse);
+      // Aufklappbar und zu.
+      expect(other.flagsCollection.isExpanded, Tristate.isFalse);
       // „GEWICHT“ in Versalien, gelesen als „Gewicht“.
       expect(find.bySemanticsLabel('Gewicht'), findsWidgets);
       expect(find.bySemanticsLabel('GEWICHT'), findsNothing);

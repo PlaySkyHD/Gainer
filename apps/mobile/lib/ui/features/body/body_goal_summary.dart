@@ -4,7 +4,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
-import '../training/contrast_tones.dart';
+import 'check_in_weight_panel.dart';
 
 /// Zeitraum zwischen zwei Tagen als reine Datumsdifferenz: „12 Wochen“,
 /// „12 Wochen, 3 Tage“ oder „5 Tage“. `null`, wenn [target] nicht nach
@@ -88,14 +88,20 @@ class BodyGoalSummary extends StatelessWidget {
     final target = targetWeight;
     String number(double? value) =>
         value == null ? '–' : formatGermanNumber(value, maxDecimals: 1);
-    final figure = GainerTypography.largeTitle.copyWith(
+    // Gewichte als Anzeige in Geist Mono (Spec 4.2, `readoutXL`), Wörter
+    // und Pfeil in Geist, die Einheit klein auf der Grundlinie.
+    final figure = GainerTypography.readoutXL.copyWith(
       color: colors.primaryText,
-      fontFeatures: const [FontFeature.tabularFigures()],
     );
     final quiet = GainerTypography.title.copyWith(
       color: colors.secondaryText,
       fontWeight: FontWeight.w400,
     );
+    final unitStyle = GainerTypography.unit(GainerTypography.readoutXL)
+        .copyWith(color: colors.secondaryText);
+    final kerning = readoutKerning(context, figure);
+    TextSpan weight(double? value) =>
+        kernedReadoutSpan(number(value), kerning, style: figure);
     final hint = goalDirectionHint(kind, start, target);
     final change = !maintain && hint == null && start != null && target != null
         ? formatWeightChange(start, target, unit)
@@ -107,20 +113,20 @@ class BodyGoalSummary extends StatelessWidget {
     final spans = maintain
         ? [
             TextSpan(text: 'Halten bei ', style: quiet),
-            TextSpan(text: number(target)),
-            TextSpan(text: ' $unit', style: quiet),
+            weight(target),
+            TextSpan(text: ' $unit', style: unitStyle),
           ]
         : [
-            TextSpan(text: number(start)),
+            weight(start),
             TextSpan(
-              text: '  →  ',
-              style: figure.copyWith(
+              text: ' → ',
+              style: GainerTypography.largeTitle.copyWith(
                 color: colors.secondaryText,
                 fontWeight: FontWeight.w400,
               ),
             ),
-            TextSpan(text: number(target)),
-            TextSpan(text: ' $unit', style: quiet),
+            weight(target),
+            TextSpan(text: ' $unit', style: unitStyle),
           ];
     return Semantics(
       container: true,
@@ -210,9 +216,10 @@ class _DirectionHint extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: Padding(
               padding: const EdgeInsets.only(right: GainerSpacing.xxs),
-              child: Icon(
-                CupertinoIcons.exclamationmark_triangle_fill,
-                size: MediaQuery.textScalerOf(context).scale(15),
+              // Warnsymbol (Dreieck) aus den Glyphen, wie jede Warnung.
+              child: GainerGlyphIcon(
+                GainerGlyph.warning,
+                size: GainerDesign.glyph(context, 16),
                 color: color,
               ),
             ),
@@ -233,11 +240,12 @@ class _Capsule extends StatelessWidget {
   final String text;
   final Color color;
 
+  /// Kapsel mit 1-px-Kante und Radius 8 statt getönter Pille (Spec 3.4).
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: roleTint(GainerDesign.colorsOf(context), color),
-      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: GainerDesign.colorsOf(context).edge),
+      borderRadius: BorderRadius.circular(GainerRadii.chip),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(
