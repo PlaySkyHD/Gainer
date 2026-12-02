@@ -72,7 +72,7 @@ public sealed class WaterIntakeMutationHandler(
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            // A concurrent insert under another id won the date; not a stale version (lessons, section 6).
+            // A concurrent insert under another id won the date; not a stale version (sync.instructions.md).
             throw new WaterIntakeDayExistsException();
         }
 

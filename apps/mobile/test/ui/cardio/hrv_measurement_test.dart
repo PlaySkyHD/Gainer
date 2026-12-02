@@ -322,7 +322,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hrv-start')));
       await pumpUi(tester);
 
-      expect(find.text('Einschwingen'), findsOneWidget);
+      expect(findKennung('Einschwingen'), findsOneWidget);
       expect(find.text('0:30'), findsOneWidget);
       harness.platform.samples.addAll(samples(seconds: 60));
       harness.platform.latestBpm = 58;
@@ -330,9 +330,11 @@ void main() {
       harness.now = t0.toUtc().add(const Duration(seconds: 60));
       await tester.runAsync(controller.poll);
       await tester.pump();
-      expect(find.text('Messung läuft'), findsOneWidget);
+      expect(findKennung('Messung läuft'), findsOneWidget);
       expect(find.text('1:30'), findsOneWidget);
-      expect(find.text('58 bpm'), findsOneWidget);
+      // Puls als Anzeige: Zahl und Einheit getrennt, gelesen als eins.
+      expect(find.text('58'), findsOneWidget);
+      expect(find.text('bpm'), findsOneWidget);
       expect(find.text('Gültige RR-Werte: 31'), findsOneWidget);
 
       // Abbrechen fragt nach; „Abbrechen“ im Dialog lässt die Messung laufen.
@@ -341,7 +343,7 @@ void main() {
       expect(find.text('Messung abbrechen?'), findsOneWidget);
       await tester.tap(inDialog('Abbrechen'));
       await pumpUi(tester);
-      expect(find.text('Messung läuft'), findsOneWidget);
+      expect(findKennung('Messung läuft'), findsOneWidget);
       expect(harness.platform.stopped, isEmpty);
 
       await tester.tap(find.byKey(const ValueKey('hrv-cancel')));

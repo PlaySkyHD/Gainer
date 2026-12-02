@@ -36,12 +36,31 @@ var postgres = builder
 
 var database = postgres.AddDatabase("gainer-db");
 
-var backupBlobs = builder
-    .AddAzureStorage("backup-storage")
-    .RunAsEmulator(emulator => emulator
-        .WithDataVolume("gainer-azurite-data")
-        .WithLifetime(ContainerLifetime.Persistent))
-    .AddBlobs("backup-blobs");
+// Local S3 emulator for restore drills (deploy/RUNBOOK.md). MinIO no longer publishes container
+// images, so this is SeaweedFS in its single-process mode, pinned to the multi-arch index digest.
+// Its only access key comes from the environment; the generated secret is also the console password.
+const string backupStorageAccessKey = "gainer-dev";
+var backupStorageSecretKey = builder.AddParameter(
+    "backup-storage-secret-key",
+    new GenerateParameterDefault { MinLength = 32, Special = false },
+    secret: true,
+    persist: true);
+var backupStorage = builder
+    .AddContainer("backup-storage", "chrislusf/seaweedfs", "4.56")
+    .WithImageSHA256("01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d")
+    .WithArgs(
+        "mini",
+        "-dir=/data",
+        "-bucket=gainer-backups",
+        "-webdav=false",
+        $"-admin.user={backupStorageAccessKey}",
+        ReferenceExpression.Create($"-admin.password={backupStorageSecretKey}"))
+    .WithEnvironment("AWS_ACCESS_KEY_ID", backupStorageAccessKey)
+    .WithEnvironment("AWS_SECRET_ACCESS_KEY", backupStorageSecretKey)
+    .WithHttpEndpoint(targetPort: 8333, name: "s3")
+    .WithHttpEndpoint(targetPort: 12535, name: "console")
+    .WithVolume("gainer-seaweedfs-data", "/data")
+    .WithLifetime(ContainerLifetime.Persistent);
 
 builder
     .AddDotnetProject("api", "../Gainer.Api/Gainer.Api.csproj")
@@ -52,6 +71,6 @@ builder
     .WaitFor(database)
     .WithExternalHttpEndpoints();
 
-_ = backupBlobs;
+_ = backupStorage;
 
 await builder.Build().RunAsync();

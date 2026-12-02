@@ -72,7 +72,7 @@ context: |
   Exercise Library, wiederverwendbare Workout Templates, Previous Performance,
   Set Logging, Workout History und Rest Timer.
 
-  Lies README.md, docs/agent-lessons-learned.md und passende Regeln aus .agents/instructions/ vor Änderungen.
+  Lies README.md und die Regeln aus .agents/instructions/, deren paths die betroffenen Dateien treffen, vor Änderungen.
   Halte den Scope auf den MVP begrenzt und erfinde keine bestehenden APIs oder Features.
 
 rules:
@@ -85,6 +85,10 @@ rules:
     - Formuliere Anforderungen eindeutig und testbar.
     - Berücksichtige Nutzerisolation, historische Workout-Daten und Fehlerfälle.
     - Beschreibe bei Offline-Funktionen Abbruch, Retry, Duplikate und abgelaufene Sitzungen.
+    - Schreibe Deltas in die passende fachliche Spec (z. B. training-session, meal-tracking), nicht in eine neue Mini-Capability je Feature.
+    - Ändert der Change eine bestehende Anforderung, nutze MODIFIED oder REMOVED statt eines Verweises auf einen anderen Change.
+    - Ein MODIFIED-Block behält jedes Szenario der aktuellen Spec unter gleichem Namen, sonst meldet validate --strict "omits scenario(s)". Fällt ein Szenario weg, die Anforderung per REMOVED (mit Reason und Migration) entfernen und unter neuem Namen per ADDED anlegen.
+    - Entfernt der Change die letzte Anforderung einer Capability, braucht openspec/changes/<name>/.openspec.yaml schema spec-driven und retire_capabilities true; sonst bricht openspec archive ab.
   design:
     - Trenne UI, lokale Persistenz, Sync, API, Fachdaten, Analytics, RAG und AI-Integration.
     - Bevorzuge einen modularen Monolithen; neue Prozesse oder Services müssen begründet werden.

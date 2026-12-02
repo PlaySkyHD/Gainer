@@ -522,6 +522,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
             key: const ValueKey('cardio-strava-export'),
             title: failed ? 'Erneut an Strava senden' : 'An Strava senden',
             leadingIcon: CupertinoIcons.arrow_up_right_circle,
+            isAction: true,
             onTap: _sendToStrava,
           ),
       ],
@@ -609,6 +610,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
             key: const ValueKey('cardio-export'),
             title: 'In Apple Health sichern',
             leadingIcon: CupertinoIcons.heart,
+            isAction: true,
             trailing: _exporting
                 ? CupertinoActivityIndicator(color: colors.secondaryText)
                 : null,

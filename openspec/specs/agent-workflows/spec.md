@@ -219,6 +219,11 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **WHEN** der Helfer die Zuordnung herstellt
 - **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
 
+#### Scenario: Nachprüfung nach der Verknüpfung
+- **GIVEN** der `pull_request_target`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
+- **WHEN** create-pull-request den Metadaten-Check nach der Link-Änderung neu auswertet
+- **THEN** wartet es diesen Lauf ab und startet ihn bei einem anderen Ergebnis als `success` neu; ein Dispatch, der den PR-Lauf über die gemeinsame Concurrency-Gruppe abbrechen würde, kommt nur ohne PR-Lauf für den Head zum Einsatz.
+
 #### Scenario: Unvertrauenswürdiger PR-Code
 - **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
 - **WHEN** der Metadaten-Workflow läuft
@@ -406,3 +411,112 @@ Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, oh
 - **GIVEN** `link_pull_request` meldet im Orchestrator, dass kein aktiver Thread-Lauf besteht
 - **WHEN** die nächste Turn-Grenze erreicht ist
 - **THEN** wiederholt der Orchestrator den Aufruf einmal und berichtet einen erneuten Fehler ausdrücklich.
+
+### Requirement: Paketprüfung gemeinsam refineter Issues
+Werden mehrere Issues gemeinsam refined, SHALL Refinement vor der ersten Bereitschaftsaussage die zurückgelesenen Fassungen aller Paket-Issues gemeinsam auf Widersprüche, gemeinsame Verträge, Randfälle, alte Clients, Offline/Retry, Limits, Agent-Tools, Abhängigkeiten und geteilte Dateien prüfen. Die Regel SHALL nur in `refinement-readiness.md` stehen. Befunde SHALL an der maßgeblichen Stelle eingearbeitet werden; harte Voraussetzungen SHALL von empfohlener Reihenfolge getrennt sein.
+
+#### Scenario: Widerspruch zwischen zwei Issues des Pakets
+- **GIVEN** ein Issue des Pakets nutzt eine Leistung, die ein anderes Issue des Pakets liefert, und beide legen sie unterschiedlich oder lückenhaft fest
+- **WHEN** Refinement die Bereitschaft des Pakets bewertet
+- **THEN** meldet es keines der betroffenen Issues als ready, arbeitet die Entscheidung im liefernden Issue ein, entfernt die abweichende Vorgabe im nutzenden Issue, veröffentlicht beide, liest sie zurück und wiederholt die Paketprüfung.
+
+#### Scenario: Geplante Leistung als weiche Bedingung
+- **GIVEN** ein Issue rechnet mit dem Fehlen einer im Paket geplanten Leistung, etwa über einen Fallback „falls vorhanden“ oder einen übersprungenen Test
+- **WHEN** die Paketprüfung Abhängigkeiten und Prüfungen bewertet
+- **THEN** wird die Leistung als native harte Voraussetzung gespeichert und der Test als Pflicht festgelegt.
+
+#### Scenario: Einzelnes Issue
+- **GIVEN** ein Refinement-Auftrag umfasst nur ein Issue ohne gemeinsam refinete Nachbarn
+- **WHEN** Refinement die Bereitschaft bewertet
+- **THEN** entfällt die Paketprüfung; die übrigen Readiness-Regeln gelten unverändert.
+
+### Requirement: Python-Bytecode bleibt außerhalb von Commits
+Das Repository SHALL `__pycache__/` und `*.pyc` in `.gitignore` ausschließen und keine Bytecode-Dateien versionieren, damit Workflow-Skripte und Skill-Tests keine Artefakte in Commits einbringen und Aufräumen keinen fachfremden Diff erzeugt.
+
+#### Scenario: Workflow-Skript erzeugt Bytecode
+- **GIVEN** ein Agent führt `python3 scripts/pr_wait.py <pr> --once` oder `python3 -m unittest discover -s tests/skills -p 'test_*.py'` aus
+- **WHEN** er danach `git status --porcelain` prüft oder `git add -A` ausführt
+- **THEN** erscheint kein `__pycache__`- oder `.pyc`-Eintrag.
+
+#### Scenario: Aufräumen lokaler Bytecode-Ordner
+- **GIVEN** ein Agent löscht lokale `__pycache__`-Ordner im Worktree
+- **WHEN** er danach `git status --porcelain` prüft
+- **THEN** zeigt Git keine gelöschte versionierte Datei.
+
+### Requirement: Backend-Sonar-Analyse für jede indexierte Datei
+Der Workflow `sonar-backend.yml` SHALL für push und pull_request denselben `paths`-Filter verwenden, der jede versionierte, vom Backend-Scanner analysierte Datei außerhalb von `sonar.exclusions` abdeckt, einschließlich `.github/**`, `scripts/**` und `deploy/**`. Ein Offline-Test SHALL diese Abdeckung prüfen. Der Sonar-Lesehelfer SHALL Nichtbetroffenheit nur annehmen, wenn kein geänderter Pfad indexiert wird; fehlt die Analyse trotz indexierter Änderung, SHALL das Ergebnis `unknown` sein.
+
+#### Scenario: PR ändert nur eine Composite Action
+- **GIVEN** ein PR ändert nur `.github/actions/setup-flutter-linux/action.yml`
+- **WHEN** GitHub die Workflows des PRs auswählt
+- **THEN** läuft „Backend analysis“ und Sonar analysiert den PR-Head.
+
+#### Scenario: Filter wird eingeengt
+- **GIVEN** ein Change entfernt `deploy/**` aus dem `paths`-Filter
+- **WHEN** der Agent `python3 -m unittest discover -s tests/skills` ausführt
+- **THEN** schlägt `test_sonar_backend_paths` mit den nicht abgedeckten Dateien fehl.
+
+### Requirement: PR-Watch wertet bearbeitete Kommentare
+Der PR-Watch-Helfer SHALL einen Kommentar nach dem Zeitpunkt seiner letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar, der noch seinen Lade-Spinner zeigt, SHALL als ausstehend gelten, nicht als Handlung. Meldet der Helfer Kommentare als Handlung, SHALL der Bericht den `--since`-Wert nennen, der genau diese Kommentare in ihrem aktuellen Stand ausblendet.
+
+#### Scenario: Befund per Edit nach dem Platzhalter
+- **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Kommentar als Handlung.
+
+#### Scenario: Platzhalter mit Spinner
+- **GIVEN** ein neuer Review-Bot-Kommentar zeigt noch seinen Lade-Spinner
+- **WHEN** der Helfer den PR prüft
+- **THEN** ist der PR ausstehend und der Kommentar keine Handlung.
+
+#### Scenario: Erledigte Kommentare nicht erneut melden
+- **GIVEN** der Bericht meldete Kommentare und nannte einen `--since`-Wert
+- **WHEN** der Helfer mit diesem Wert erneut prüft und kein Kommentar seither bearbeitet oder neu erstellt wurde
+- **THEN** meldet er diese Kommentare nicht erneut.
+
+### Requirement: Statuswechsel per Helfer
+Der Skill set-issue-status SHALL einen Helfer bereitstellen, der einen Zielstatus per eindeutigem Namen über alle Seiten auflöst, setzt und Status sowie open/closed durch erneutes Lesen bestätigt. GraphQL-Fehler SHALL auch bei HTTP 200 als Fehler gelten; bei passendem Status SHALL er nicht schreiben. Fremde Assignees, Wiederöffnen oder Rückstufung gestarteter Arbeit SHALL ohne Schreiben blockieren, die beiden letzten außer bei ausdrücklicher Freigabe.
+
+#### Scenario: Übergang wird bestätigt
+- **GIVEN** ein eigenes offenes Issue steht auf Todo
+- **WHEN** der Helfer In progress setzt
+- **THEN** ruft er die Mutation mit der aufgelösten Status-ID auf, liest neu und meldet vorher Todo und nachher In progress.
+
+#### Scenario: Status passt bereits
+- **GIVEN** das Issue steht bereits auf dem Zielstatus
+- **WHEN** der Helfer läuft
+- **THEN** schreibt er nicht und meldet den verifizierten Stand.
+
+#### Scenario: Fremde Arbeit
+- **GIVEN** das Issue ist einer anderen Person zugewiesen
+- **WHEN** der Helfer einen Status setzen soll
+- **THEN** endet er mit Exit-Code 2 ohne Mutation.
+
+### Requirement: Issue-Verknüpfung bei PRs außerhalb der Issue-Delivery
+file-pr SHALL vor dem Anlegen eines PRs gegen `main` ein zugeordnetes Issue sicherstellen und es nach dem Anlegen manuell über den Helfer `issue_linkage.py link` verknüpfen. Fehlt ein Issue, SHALL file-pr es zuerst über create-issue anlegen.
+
+#### Scenario: Eigenständiger PR ohne Issue
+- **GIVEN** ein PR-Auftrag außerhalb der Issue-Delivery ohne zugeordnetes Issue
+- **WHEN** file-pr den PR anlegt
+- **THEN** legt es zuvor ein Issue über create-issue an, verweist mit `Issue: #<n>` im Body darauf und verknüpft es danach manuell, sodass der Check `Issue linkage` ohne zusätzliche CI-Runde für ein nachträgliches Issue besteht.
+
+### Requirement: Umgebungsneutrale Regeln und Skills
+Regeln und Skills unter `.agents/` SHALL für alle Mitwirkenden gelten und keine Host-Pfade oder Schritte für eine bestimmte Maschine oder Agent-Umgebung enthalten. Die Retro SHALL ihre Vorschläge vor dem Anlegen darauf prüfen.
+
+#### Scenario: Retro-Vorschlag mit Host-Angabe
+- **GIVEN** ein Retro-Finding, dessen Vorschlag einen Host-Pfad oder einen Schritt nur für eine bestimmte Maschine oder Agent-Umgebung enthält
+- **WHEN** die Retro in Schritt 4 den vorgeschlagenen Text prüft
+- **THEN** formuliert sie den Vorschlag umgebungsneutral oder verwirft den rein umgebungsspezifischen Teil, bevor sie das Issue anlegt
+
+### Requirement: Nachstellung von Bug-Issues im Refinement
+Refinement SHALL für Bug-Issues eine Nachstellung mit dem `origin/main`-SHA festhalten, bevorzugt als roten Test oder Testskizze, sonst als Codebeleg mit Datei, Zeile und Auslöser, und alle Leser und Schreiber der betroffenen Daten aufzählen. Ein Bug ohne Nachstellungsbeleg SHALL nicht `ready` sein. Der Delivery-Preflight SHALL nicht selbst nachstellen, sondern `blocked-needs-refinement` liefern.
+
+#### Scenario: Bug aus einem Review-Befund ohne Nachstellung
+- **GIVEN** ein Bug-Issue aus einem Review-Befund nennt eine Ursache, aber keine Nachstellung und keinen SHA
+- **WHEN** der Delivery-Preflight die Bereitschaft prüft
+- **THEN** liefert er `blocked-needs-refinement` mit der fehlenden Nachstellung als Lücke, ohne selbst nachzustellen
+
+#### Scenario: Fehler lässt sich nicht nachstellen
+- **GIVEN** schreibendes Refinement versucht einen gemeldeten Bug auf aktuellem `origin/main` nachzustellen
+- **WHEN** der Fehler nicht auftritt
+- **THEN** hält es das Ergebnis mit SHA fest und schlägt `already-done` vor

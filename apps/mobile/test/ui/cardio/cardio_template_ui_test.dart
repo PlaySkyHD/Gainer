@@ -186,7 +186,15 @@ void main() {
       await openLive(tester);
 
       expect(textOf(tester, 'cardio-phase-title'), 'Phase 2/9 · Belastung');
-      expect(textOf(tester, 'cardio-phase-countdown'), '3:14');
+      // Restzeit als Anzeige in Geist Mono (Spec 4.3).
+      expect(
+        tester
+            .widget<GainerReadout>(
+              find.byKey(const ValueKey('cardio-phase-countdown')),
+            )
+            .value,
+        '3:14',
+      );
       expect(textOf(tester, 'cardio-phase-target'), 'Ziel 152–171 bpm');
       expect(textOf(tester, 'cardio-phase-next'), 'Nächste: Erholung 3:00');
       expect(find.text('152–171 bpm'), findsOneWidget);
@@ -348,12 +356,13 @@ void main() {
         (context) => showCardioTemplateEditor(context, template: template),
         height: 3000,
       );
+      // Zeilenaktion mit Aktionssymbol, am Limit gesperrt.
       expect(
         tester
-            .widget<GainerListRow>(
+            .widget<GainerTextAction>(
               find.byKey(const ValueKey('cardio-template-add-phase')),
             )
-            .onTap,
+            .onPressed,
         isNull,
       );
       expect(find.textContaining('Mehr als 30 Phasen'), findsOneWidget);
@@ -558,8 +567,10 @@ void main() {
       );
       expect(
         tester
-            .widget<Text>(find.byKey(const ValueKey('cardio-template-error')))
-            .data,
+            .widget<GainerErrorText>(
+              find.byKey(const ValueKey('cardio-template-error')),
+            )
+            .message,
         contains('Höchstens 50 eigene'),
       );
       final values = await stored(tester);
@@ -586,8 +597,9 @@ void main() {
     ) async {
       await openSettings(tester);
 
-      CupertinoSwitch toggle(String key) =>
-          tester.widget<CupertinoSwitch>(find.byKey(ValueKey(key)));
+      // Schalter der App (Spec 6.2): An als Umkehrung, nie Signal.
+      GainerSwitch toggle(String key) =>
+          tester.widget<GainerSwitch>(find.byKey(ValueKey(key)));
       expect(toggle('cardio-settings-offer').value, isTrue);
       expect(toggle('cardio-settings-voice').value, isFalse);
 

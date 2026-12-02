@@ -61,7 +61,7 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
             key: const ValueKey('cardio-running-card'),
             semanticLabel: text,
             semanticHint: 'Öffnet die laufende Einheit',
-            effect: GainerPressEffect.scale,
+            effect: GainerPressEffect.highlight,
             borderRadius: BorderRadius.circular(GainerRadii.card),
             onTap: widget.onOpen,
             child: GainerCard(
@@ -71,10 +71,12 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
               ),
               child: Row(
                 children: [
+                  // Textfarbe: Rot steht nur für Löschen und Fehler
+                  // (Spec 3.4), die laufende Einheit ist keins von beiden.
                   Icon(
                     CupertinoIcons.heart_fill,
-                    size: 20,
-                    color: colors.destructive,
+                    size: GainerDesign.glyph(context, 20),
+                    color: colors.primaryText,
                   ),
                   const SizedBox(width: GainerSpacing.s),
                   Expanded(
@@ -88,8 +90,8 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
                   ),
                   Icon(
                     CupertinoIcons.chevron_forward,
-                    size: 16,
-                    color: colors.secondaryText,
+                    size: GainerDesign.glyph(context, 16),
+                    color: colors.control,
                   ),
                 ],
               ),

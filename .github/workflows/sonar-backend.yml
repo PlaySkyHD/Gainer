@@ -1,5 +1,7 @@
 name: SonarQube Backend
 
+# The scanner indexes the whole repository except sonar.exclusions below. Keep both path
+# lists covering every analysed file outside them (tests/skills/test_sonar_backend_paths.py).
 on:
   push:
     branches: [main]
@@ -7,11 +9,8 @@ on:
       - src/**
       - tests/**
       - .agents/skills/**
-      - scripts/check_skill_layers.py
-      - scripts/skill_graph.html
+      - scripts/**
       - docs/skill-graph.html
-      - scripts/pr_wait.py
-      - scripts/github_api.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**
@@ -19,8 +18,10 @@ on:
       - Directory.Packages.props
       - global.json
       - Gainer.slnx
-      - .github/workflows/sonar-backend.yml
-      - .github/workflows/issue-linkage.yml
+      - .github/**
+      - .githooks/**
+      - .claude/hooks/**
+      - deploy/**
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
@@ -28,11 +29,8 @@ on:
       - src/**
       - tests/**
       - .agents/skills/**
-      - scripts/check_skill_layers.py
-      - scripts/skill_graph.html
+      - scripts/**
       - docs/skill-graph.html
-      - scripts/pr_wait.py
-      - scripts/github_api.py
       - .coveragerc-skills
       - tools/skills/requirements.txt
       - contracts/**
@@ -40,8 +38,10 @@ on:
       - Directory.Packages.props
       - global.json
       - Gainer.slnx
-      - .github/workflows/sonar-backend.yml
-      - .github/workflows/issue-linkage.yml
+      - .github/**
+      - .githooks/**
+      - .claude/hooks/**
+      - deploy/**
 
 permissions:
   contents: read

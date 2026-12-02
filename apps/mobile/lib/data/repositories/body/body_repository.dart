@@ -5,6 +5,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../nutrition/nutrition_repository.dart' show NutritionSaveException;
+import '../sync/day_row_selection.dart';
 import '../sync/local_sync_store.dart';
 
 typedef BodyIdFactory = String Function();
@@ -123,7 +124,11 @@ class BodyRepository {
 
   Future<BodyTrackingSnapshot> read() async {
     final goals = await store.readAggregates(_bodyGoalType);
-    final checkIns = await store.readAggregates(_dailyCheckInType);
+    // Je Datum eine Zeile, die bestätigte zuerst: Übernahm ein Pull einen
+    // lokalen Check-in nicht, erschiene der Tag sonst doppelt (#322).
+    final checkIns = onePerLocalDate(
+      await store.readAggregates(_dailyCheckInType),
+    );
     final parsedGoals = [
       for (final item in goals)
         (
@@ -225,7 +230,7 @@ class BodyRepository {
       ),
     );
     return _serializedCheckIn(() async {
-      final existing = _findCheckInForDay(
+      final existing = pickDayRow(
         await store.readAggregates(_dailyCheckInType),
         localDate,
       );
@@ -272,7 +277,7 @@ class BodyRepository {
       ),
     );
     return _serializedCheckIn(() async {
-      final existing = _findCheckInForDay(
+      final existing = pickDayRow(
         await store.readAggregates(_dailyCheckInType),
         localDate,
       );
@@ -316,7 +321,7 @@ class BodyRepository {
     _requireBodyComposition(bodyFatPercent, leanBodyMassKg);
     if (bodyFatPercent == null && leanBodyMassKg == null) return false;
     return _serializedCheckIn(() async {
-      final existing = _findCheckInForDay(
+      final existing = pickDayRow(
         await store.readAggregates(_dailyCheckInType),
         localDate,
       );
@@ -351,7 +356,7 @@ class BodyRepository {
     if (pending.isEmpty) return;
     final rows = await store.readAggregates(_dailyCheckInType);
     for (final date in [...pending.keys]) {
-      final existing = _findCheckInForDay(rows, date);
+      final existing = pickDayRow(rows, date);
       if (existing == null) continue;
       final value = pending[date]!;
       final prior = DailyCheckIn.fromJson(_map(existing.workingCopy));
@@ -503,7 +508,7 @@ class BodyRepository {
     final restingHeartRateBpm = input.restingHeartRateBpm;
     final restingHrvMs = input.restingHrvMs;
     final now = clock().toUtc();
-    final existing = _findCheckInForDay(
+    final existing = pickDayRow(
       await store.readAggregates(_dailyCheckInType),
       localDate,
     );
@@ -622,7 +627,7 @@ class BodyRepository {
         checkInId: id,
       );
     }
-    final existing = _findCheckInForDay(
+    final existing = pickDayRow(
       await store.readAggregates(_dailyCheckInType),
       localDate,
     );
@@ -796,18 +801,6 @@ Map<String, dynamic> _map(Object? value) {
     throw const FormatException('Expected a local body resource object.');
   }
   return value;
-}
-
-LocalAggregateEnvelope<Object?>? _findCheckInForDay(
-  List<LocalAggregateEnvelope<Object?>> rows,
-  String localDate,
-) {
-  for (final row in rows) {
-    if (_map(row.workingCopy)['localDate'] == localDate) {
-      return row;
-    }
-  }
-  return null;
 }
 
 Map<String, dynamic> _healthProbes(Object? rawLedger) {

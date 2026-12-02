@@ -7,10 +7,12 @@ import '../../../domain/models/cardio/cardio_template.dart';
 import '../../core/theme.dart';
 import '../training/training_format.dart';
 import 'cardio_format.dart';
+import 'cardio_progress_charts.dart';
 
 /// Pulskurve einer Einheit mit Zielbereich als Band, bei einer Vorlage als
 /// Stufen je Phase ([phases] ersetzt dann [zone]). Werte ohne Signal (0)
-/// unterbrechen die Linie.
+/// unterbrechen die Linie. Die Linie steht in Textfarbe mit 2 pt, der
+/// letzte Wert als 6 × 6-Quadrat (Spec 3.4).
 class CardioHeartRateChart extends StatelessWidget {
   const CardioHeartRateChart({
     required this.heartRateBpm,
@@ -50,7 +52,7 @@ class CardioHeartRateChart extends StatelessWidget {
                 zone: zone,
                 phases: phases,
                 sampleIntervalSeconds: sampleIntervalSeconds,
-                lineColor: colors.accent,
+                lineColor: colors.primaryText,
                 gridColor: colors.separator,
                 labelColor: colors.secondaryText,
                 labelStyle: labelStyle,
@@ -223,22 +225,28 @@ class CardioChartPainter extends CustomPainter {
         : plot.left + plot.width * index / (count - 1);
     final line = Paint()
       ..color = lineColor
-      ..strokeWidth = 2.5
+      ..strokeWidth = CardioLinePainter.strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     final dot = Paint()..color = lineColor;
+    void square(int index, double side) => canvas.drawRect(
+      Rect.fromCenter(
+        center: Offset(xOf(index), yOf(heartRateBpm[index])),
+        width: side,
+        height: side,
+      ),
+      dot,
+    );
     canvas.save();
     canvas.clipRect(plot.inflate(4));
     Path? path;
     var segmentLength = 0;
+    int? last;
     void flush(int lastIndex) {
       if (path != null && segmentLength == 1) {
-        canvas.drawCircle(
-          Offset(xOf(lastIndex), yOf(heartRateBpm[lastIndex])),
-          2.5,
-          dot,
-        );
+        // Ein einzelner Wert zwischen Lücken: kleines Quadrat statt Linie.
+        square(lastIndex, CardioLinePainter.lonePointSide);
       } else if (path != null) {
         canvas.drawPath(path!, line);
       }
@@ -259,8 +267,13 @@ class CardioChartPainter extends CustomPainter {
         path!.lineTo(point.dx, point.dy);
       }
       segmentLength++;
+      last = i;
     }
     flush(count - 1);
+    // Der letzte Wert als 6 × 6-Quadrat (Spec 3.4).
+    if (last case final index?) {
+      square(index, CardioLinePainter.lastPointSide);
+    }
     canvas.restore();
   }
 

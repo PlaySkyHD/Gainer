@@ -40,11 +40,6 @@ const List<KennungException> kennungExceptions = [
     text: 'Ruhepuls und HRV',
   ),
   (
-    file: 'lib/ui/features/cardio/cardio_hrv_measurement_screen.dart',
-    line: 307,
-    text: 'Ruhepuls für die Zonen',
-  ),
-  (
     file: 'lib/ui/features/licenses/licenses_screen.dart',
     line: 28,
     text: 'Produkte (Open Food Facts)',

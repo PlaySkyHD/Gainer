@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import '../../../domain/models/health/daily_activity.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
-import '../nutrition/day_row_selection.dart';
+import '../sync/day_row_selection.dart';
 import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import '../sync/local_sync_store.dart';
 

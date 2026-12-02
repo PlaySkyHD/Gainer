@@ -1,5 +1,5 @@
 ---
-description: 'Konventionen für die Flutter-iOS-App, ihren Swift-Code und ihre Tests.'
+description: 'Konventionen für die Flutter-iOS-App und ihre Tests.'
 applyTo: 'apps/mobile/**'
 paths:
   - "apps/mobile/**"
@@ -14,15 +14,18 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - `lib/domain/models` enthält reine Modelle und Regeln. `lib/data/repositories` und `lib/data/services` enthalten lokale Speicherung, Sync und native Dienste. `lib/ui/features/<bereich>` enthält Screens und ViewModels.
 - ViewModels erweitern `ChangeNotifier`; Screens hören mit `ListenableBuilder` zu.
 - Neue persönliche Angaben (Daten über den Nutzer, keine Ziele oder Geräte-Einstellungen) gehören in `UserProfile` und die Seite „Persönliche Daten“, nie in Bereichs-Einstellungen.
+- Abgeleitete Zuordnungen bei neuen Features prüfen: Vorwerte gelten je Position innerhalb des Satztyps, sonst verrutschen sie mit Aufwärmsätzen.
 - Fachliche Änderungen laufen über `LocalSyncStore.commitMutation`, damit lokaler Stand und Outbox-Eintrag atomar gespeichert werden. Nie direkt in Tabellen schreiben.
 
 ## Oberfläche
 
-- Bausteine aus `lib/ui/core/components` verwenden (`GainerGroupedSection`, `GainerListRow`, `showGainerSheet` …), bevor eigene entstehen. Maßstab ist der Trainings-Tab.
-- Texte auf Deutsch, Zahlen deutsch formatiert und immer beschriftet.
-- Bei Textgröße 2 und knapp unter der Stapel-Schwelle darf nichts überlaufen; ab der Schwelle Beschriftung über die Eingabe stapeln. Wie Überlauf-Tests scrollen und welche Textgrößen sie prüfen, steht in `docs/agent-lessons-learned.md` im Abschnitt „Tests und visuelle Kontrolle“.
-- Von außen geöffnete Vollbilder über `pushSingleInstance`.
-- Nichts anbieten, was im aktuellen Zustand nicht funktionieren kann.
+- Bausteine aus `lib/ui/core/components` verwenden (`GainerGroupedSection`, `GainerListRow`, `showGainerSheet` …), bevor eigene entstehen. Maßstab ist der Trainings-Tab: großer Titel ohne Untertitel, Aktionen in der Toolbar, gruppierte Karten, Wischen zum Löschen, Kontext-Sheet per langem Drücken, Sheets mit Griff und passender Höhe, wenig Text, jede Karte mit einer Aufgabe. Der Nutzer bewertet auf dem Gerät, nicht anhand von Goldens.
+- Texte auf Deutsch, Zahlen deutsch formatiert (Komma, Tausenderpunkt, keine überflüssigen Nachkommastellen) und immer beschriftet („1RM 101,3 kg“).
+- Bei Textgröße 2 und knapp unter der Stapel-Schwelle darf nichts überlaufen; ab der Schwelle Beschriftung über die Eingabe stapeln. Texte in einer `Row` stehen in `Flexible` ohne `maxLines: 1`.
+- Sheets mit Textfeldern brauchen den Tastaturabstand (`GainerKeyboardInset` bzw. `showGainerSheet`).
+- Von außen (Live Activity, Widget) oder nach einer Wartezeit geöffnete Vollbilder über `pushSingleInstance`, sonst überschreibt eine alte Instanz darunter neuere Werte.
+- Nichts anbieten, was im aktuellen Zustand nicht funktionieren kann: deaktivieren oder ausblenden und den Grund erklären.
+- Prüfen-dann-Anlegen serialisieren (z. B. „kein aktives Training → anlegen“) mit Warteschlange oder gemeinsamem laufenden Future; ein Doppeltipp startet asynchrone Abläufe sonst zweimal.
 - Jede Aktion gibt sichtbares Feedback: Tippbares reagiert beim Aufsetzen (`GainerListRow`, `GainerPressable`, `CupertinoButton`), Ergebnisse bestätigt `showGainerConfirmation`, Fehler zeigt `GainerErrorText`. Kopieren läuft nur über `copyWithFeedback` bzw. `GainerCopyRow`, Haptik nur über `GainerHaptics`.
 - Die Animations-Skills (`animate`, `review-animations`, `emil-design-eng` …) zeigen CSS und Framer Motion. In Flutter: `Curves.easeOut` statt `ease-out`, implizite Animationen (`AnimatedContainer`, `AnimatedOpacity`) statt CSS-Transitions, `SpringSimulation` für Federn, `MediaQuery.disableAnimationsOf(context)` statt `prefers-reduced-motion`.
 
@@ -35,6 +38,8 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - In einem frischen Worktree zuerst `flutter pub get`. Ohne läuft der Analyzer mit einer langen Warnliste voll.
 - `flutter analyze`, `flutter test --reporter failures-only <ordner>`, `dart format --set-exit-if-changed lib test pigeons`.
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.
+- Überlauf-Tests in Listen scrollen jede geprüfte Zeile mit `scrollUntilVisible` ins Bild, dann `findsOneWidget`; Lazy-Listen bauen Zeilen außerhalb des Bildes nicht. Bei mehreren Scrollables einen vertikalen `scrollable:`-Finder übergeben. Neben 2,0 einen Wert knapp unter der Stapel-Schwelle des Widgets testen (bei `> 1.5` etwa 1,3 und 1,5).
+- Code mit `AppLifecycleListener` braucht in reinen `test()`-Tests `TestWidgetsFlutterBinding.ensureInitialized()`.
 - Sonar (`playskyhd_gainer_app`) meldet Regeln, die `flutter analyze` nicht kennt, erst in der CI (PRs #454, #463):
   - S3776: kognitive Komplexität je Methode höchstens 15, auch in `build` und `ListenableBuilder`-Buildern. Zweige mit eigenem Inhalt (Fehler, leer, Inhalt) in eigene Methoden oder Widgets auslagern; eine Methode an der Grenze kippt schon durch ein zusätzliches `?:`.
   - S3358: keine verschachtelten Bedingungsausdrücke (`a ? b : c ? d : e`), stattdessen `switch` oder `if`.
@@ -43,6 +48,5 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
   - Betroffen sind die Ordner aller Nutzer eines geänderten Bausteins, nicht nur seiner eigenen Tests. Die Nutzer listet `grep -rl <Baustein> lib test`.
   - Änderungen in `lib/ui/core/` wirken auf alle Screens: `test/ui`, `test/mobile_shell_test.dart` und `test/data/services/mobile_auth_controller_test.dart` testen. Das dauert länger als 10 Minuten, also mit `run_in_background` starten.
 - Ausgaben nicht ungefiltert zurückgeben: Sie bleiben für alle folgenden Turns im Kontext.
-- Lesbare Golden-Vorschau: `tool/preview_goldens.sh test/ui/<bereich>`, danach `rm -rf test/zz_preview`.
-- Nach Änderungen an `pigeons/mobile_platform_api.dart` neu generieren und die generierte Datei formatieren.
-- Swift kompiliert nur in der CI: Änderungen zeilenweise prüfen, neue Dateien in `Runner.xcodeproj/project.pbxproj` eintragen.
+- Goldens zeigen Blockschrift. Lesbare Vorschau: `tool/preview_goldens.sh test/ui/<bereich>`, danach `rm -rf test/zz_preview`. Nach `--update-goldens` prüfen, dass nur echte Goldens im Diff sind.
+- Swift, Xcode-Projekt und Pigeon: `ios.instructions.md`.

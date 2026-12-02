@@ -19,9 +19,9 @@ Do not publish container port 443 and do not add a UFW rule for 8081. The existi
 1. Verify that the `A`/`AAAA` record for `gainer.markfort.xyz` resolves to the VPS.
 2. Use an unprivileged deployment user with key-based SSH. Disable SSH password authentication and root login after initial setup; restrict port 22 to trusted administration addresses where practical.
 3. Keep Docker Engine, the Compose plugin, Caddy, and OS security updates installed. UFW permits public TCP 80/443 and the restricted SSH rule only.
-4. Create a private Azure Blob container. Disable anonymous access and issue a container-scoped SAS with only the Restic permissions required for listing, reading, creating, writing, and pruning blobs. Record and rotate its expiry.
+4. Set up the S3 backup bucket as described in [Backup storage (Backblaze B2)](#backup-storage-backblaze-b2).
 5. Create `/etc/gainer/secrets` owned by root with mode `0700`. Keep the secret files root-owned with mode `0444`: the root-only parent directory prevents host users from traversing to them, while Docker's non-root application UID can read the individual bind-mounted secret. Never put their values in the repository, image, Compose output, logs, or shell history.
-6. Copy `deploy/.env.example` to `/etc/gainer/deployment.env`, make it root-readable, and set the Azure account/repository and immutable image tags. Keep `GAINER_SITE_ADDRESS=:80` and `GAINER_EDGE_PORT=8081`.
+6. Copy `deploy/.env.example` to `/etc/gainer/deployment.env`, make it root-readable, and set `RESTIC_REPOSITORY` and the immutable image tags. Keep `GAINER_SITE_ADDRESS=:80` and `GAINER_EDGE_PORT=8081`.
 7. Set `OPENFOODFACTS_CONTACT_EMAIL` to a monitored technical address. Keep the default HTTPS base URL unless a deliberate compatible mirror is used. The shipped limits (12 barcode and 8 search requests/minute), 8-second timeout and 1 MB response cap stay below the provider budgets; reduce them if the provider requests it.
 
 The account operator file has this shape and is consumed only by the explicit one-time provision command:
@@ -113,27 +113,64 @@ The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command s
 
 ## Backup and isolated restore
 
-`RESTIC_REPOSITORY` uses `azure:<container>:/<path>`. Restic encrypts data client-side with `restic_password`; Azure encryption at rest is an additional layer. The backup job publishes no port.
+The backup job stores restic snapshots in an S3-compatible bucket. Restic encrypts data client-side with `restic_password`; the provider's encryption at rest is an additional layer. The backup job publishes no port. `backup.sh` and `restore.sh` accept only `s3:` repositories and exit with 64 for anything else, including the former `azure:` and `rclone:` repositories.
 
-Run the operations profile from a root-owned systemd timer:
+The old Azure Blob repository no longer exists, and its snapshots are lost. The first run against the new bucket initialises a fresh repository.
+
+### Backup storage (Backblaze B2)
+
+Backblaze B2 hosts the bucket through its S3 API; the first 10 GB of storage and downloads up to three times the stored volume are free. Cloudflare R2 works without code changes; only `RESTIC_REPOSITORY` and the keys differ.
+
+1. Create a **private** bucket, for example `gainer-backups`.
+2. Create an application key restricted to this bucket with read and write access. Note the key ID and the application key; B2 shows the key only once.
+3. Read the bucket's S3 endpoint from the bucket details, for example `s3.eu-central-003.backblazeb2.com`.
+4. Store the key ID in `/etc/gainer/secrets/s3_access_key_id` and the application key in `/etc/gainer/secrets/s3_secret_access_key`, with the same owner and mode as the other secrets (see [Host preparation](#host-preparation)). Write them without a trailing newline and without shell history, for example `systemd-ask-password 'B2 key ID:' | tr -d '\n' > /etc/gainer/secrets/s3_access_key_id && chmod 0444 /etc/gainer/secrets/s3_access_key_id`.
+5. Set `RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/vps` in `/etc/gainer/deployment.env`, for example `s3:https://s3.eu-central-003.backblazeb2.com/gainer-backups/vps`. Remove the former Azure storage account variable and SAS secret file.
+
+Restic reads S3 keys only from the environment. The scripts read the two secret files and export `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` themselves; for a manual `restic` command inside the backup container, export them the same way.
+
+### Daily timer
+
+`deploy/systemd/gainer-backup.service` runs the backup once through Compose with `--project-name gainer`, so it uses the stack's networks and volumes. It reads the compose file through `/srv/gainer/current` and therefore always follows the active release. `gainer-backup.timer` starts it daily at 03:30 with up to 15 minutes random delay and catches up a run missed while the host was off.
+
+Every deploy uploads both units to `/srv/gainer/releases/<commit>/deploy/systemd/` but does not install them. Install them once as root, after a deploy:
 
 ```sh
-docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm backup
+install -m 0644 /srv/gainer/current/deploy/systemd/gainer-backup.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now gainer-backup.timer
+systemctl list-timers gainer-backup.timer
 ```
 
-Quarterly, restore into a separately named empty database, never over production:
+If a release changes the units, copy them again and run `systemctl daemon-reload`. Check a run with `systemctl status gainer-backup.service` and `journalctl -u gainer-backup.service`.
+
+### Manual backup and restore
+
+Run a backup by hand, for example to initialise the repository after setup:
 
 ```sh
-docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm --entrypoint /usr/local/bin/restore.sh -e PGDATABASE=gainer_restore backup
+systemctl start gainer-backup.service
+# or directly:
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f /srv/gainer/current/deploy/compose.yaml --profile operations run --rm backup
 ```
 
-Record identity/body/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
+Snapshots use the fixed restic host `gainer-vps`, so retention (`BACKUP_KEEP_*`) groups them and removes expired ones.
 
-## Local Azure Blob drill
+Quarterly, restore into a separate database, never over production:
 
-The development AppHost models `backup-storage` with Azurite and persists it in `gainer-azurite-data`. Production uses Restic's native `azure:` backend with the container-scoped SAS. The backup image also contains rclone solely because Restic's native Azure backend cannot consume Azurite's HTTP path-style endpoint.
+```sh
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f /srv/gainer/current/deploy/compose.yaml --profile operations run --rm --entrypoint /usr/local/bin/restore.sh backup
+```
 
-For the local drill use `RESTIC_REPOSITORY=rclone::azureblob:<container>/<path>`, `RCLONE_AZUREBLOB_USE_EMULATOR=true`, the standard Azurite account/key, and `RCLONE_AZUREBLOB_ENDPOINT=http://<azurite-host>:<port>/devstoreaccount1`. Run `backup.sh`, restore into a separate database with `restore.sh`, and finish with `restic check`. Never use emulator credentials or its HTTP endpoint in production.
+The target is `RESTORE_DATABASE`, default `gainer_restore`; choose another with `-e RESTORE_DATABASE=<name>`. `PGDATABASE` names only the source. The script creates a missing target and exits with 64 before touching anything if the target is empty, not `^[a-z_][a-z0-9_]{0,62}$`, the source database, `postgres` or `template0`/`template1`.
+
+Record identity/tracking/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
+
+## Local restore drill
+
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories. The `backup-drill.yml` workflow runs it for changes under `deploy/` and weekly, and also checks the systemd units with `systemd-analyze verify`.
+
+The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publishes container images. The development AppHost models the same emulator as `backup-storage` with the S3 endpoint `s3`, the admin console `console` (user `gainer-dev`, password from the generated secret parameter `backup-storage-secret-key`), the bucket `gainer-backups` and the persistent volume `gainer-seaweedfs-data`. Never use emulator keys or its HTTP endpoint in production.
 
 ## Monitoring, incidents, and rollback
 
@@ -145,3 +182,13 @@ For the local drill use `RESTIC_REPOSITORY=rclone::azureblob:<container>/<path>`
 - Before deployment, record current API, migrator, and edge image digests. On a failed health check, restore all three previous immutable references in `/etc/gainer/deployment.env` and run `docker compose up -d --wait` again.
 - Follow expand/contract migrations: deploy additive schema before new code and remove old columns only after every rollback candidate no longer uses them.
 - Never run `docker compose down -v` in production. Rollbacks change image references, not volumes.
+
+## Rewriting main history
+
+Only on an explicit operator decision.
+
+- Back up with `git clone --mirror` first and rewrite in a separate clone. Do not use `--prune-empty`; it drops intentionally empty commits such as "ci: trigger checks".
+- Compare the number of commits and merges and the subject lines before and after.
+- Merge or close open pull requests first. GitHub closes them on the force-push and does not reopen them.
+- Disable the ruleset only for the push, push with `git push --force-with-lease=main:<old-sha>` and re-enable the ruleset immediately.
+- `refs/pull/*` keep old commits visible on GitHub; only GitHub Support can remove them.

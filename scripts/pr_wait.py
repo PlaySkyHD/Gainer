@@ -12,8 +12,12 @@ behind, draft), change requests, and comments from people and review bots.
 merged, or needs action, and prints the report once at the end, so a
 background run wakes the agent once.
 
-Comments count when they are newer than --since. The default is the head
-commit's time with --once and the start time while waiting.
+Comments count when they were written or last edited after --since. The
+default is the head commit's time with --once and the start time while
+waiting. A review bot comment that still shows its progress spinner is
+pending, not action: the bot writes its result into it later. The report
+names the --since value that hides the comments it lists, so a recheck after
+handling them wakes only on new comments or new edits.
 
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
 readable, 3 still pending (with --once, or when --timeout ends the wait).
@@ -41,6 +45,8 @@ COMPLETED = "completed"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
 # Sonar's summary comment is covered by the Sonar API, Actions by the checks.
 QUIET_BOTS = ("sonarqubecloud", "github-actions")
+# Review bots that post a placeholder first and edit their result into it.
+WORKING_MARKERS = ("gitar-spin.svg",)
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
@@ -305,6 +311,28 @@ def comment_line(comment):
     return f"comment from {login_of(comment)}{where}: {snippet(comment['body'])} {url_of(comment)}"
 
 
+def written_at(comment):
+    """When the comment got its current text: its last edit, or its creation."""
+    return max(comment["created_at"], comment.get("updated_at") or "")
+
+
+def is_being_written(comment):
+    return any(marker in (comment.get("body") or "") for marker in WORKING_MARKERS)
+
+
+def comment_lines(snapshot, report, own):
+    fresh = [comment for comment in snapshot.comments
+             if login_of(comment) not in own and not login_of(comment).startswith(QUIET_BOTS)
+             and written_at(comment) > snapshot.since]
+    report.pending += [f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
+                       for comment in fresh if is_being_written(comment)]
+    done = [comment for comment in fresh if not is_being_written(comment)]
+    report.blockers += [comment_line(comment) for comment in done]
+    if done:
+        newest = max(map(written_at, done))
+        report.info.append(f"once these comments are handled, recheck with --since {newest}")
+
+
 def review_lines(snapshot, report):
     own = {snapshot.viewer, login_of(snapshot.pr)}
     verdicts = {}
@@ -313,9 +341,7 @@ def review_lines(snapshot, report):
             verdicts[login_of(review)] = review
     report.blockers += [f"changes requested by {login}: {snippet(review['body'])} {url_of(review)}"
                         for login, review in sorted(verdicts.items()) if state_of(review) == CHANGES_REQUESTED]
-    report.blockers += [comment_line(comment) for comment in snapshot.comments
-                        if login_of(comment) not in own and not login_of(comment).startswith(QUIET_BOTS)
-                        and comment["created_at"] > snapshot.since]
+    comment_lines(snapshot, report, own)
 
 
 def evaluate(snapshot):
@@ -387,7 +413,7 @@ def parse_args(argv):
     parser.add_argument("pr", help="PR number or URL")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"owner/name (default {DEFAULT_REPO})")
     parser.add_argument("--once", action="store_true", help="print one report and exit")
-    parser.add_argument("--since", help="count comments newer than this UTC time, e.g. 2026-12-01T12:00:00Z")
+    parser.add_argument("--since", help="count comments written or edited after this UTC time, e.g. 2026-12-01T12:00:00Z")
     parser.add_argument("--timeout", type=int, default=110, help="minutes to wait (default 110)")
     parser.add_argument("--interval", type=int, default=60, help="seconds between polls (default 60, min 10)")
     args = parser.parse_args(argv)

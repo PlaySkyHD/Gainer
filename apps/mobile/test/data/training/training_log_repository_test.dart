@@ -7,6 +7,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -521,4 +522,44 @@ void main() {
       expect(await store.readOutbox(), isEmpty);
     },
   );
+  test('readCheckIns liefert je Datum die bestätigte Zeile (#322)', () async {
+    Map<String, Object?> checkIn(double weightKg) => DailyCheckIn(
+      localDate: '2026-10-12',
+      weightKg: weightKg,
+      caloriesKcal: null,
+      proteinGrams: null,
+      carbohydrateGrams: null,
+      fatGrams: null,
+      steps: null,
+      sleepMinutes: null,
+      createdAtUtc: '2026-10-12T06:00:00.000Z',
+      updatedAtUtc: '2026-10-12T06:00:00.000Z',
+    ).toJson();
+    Future<void> insert(LocalAggregateEnvelope<Object?> envelope) => database
+        .into(database.localResources)
+        .insert(
+          LocalResourcesCompanion.insert(
+            aggregateType: 'daily-check-in',
+            aggregateId: envelope.aggregateId,
+            envelopeJson: envelope.encode(),
+            updatedAtEpochMs: 0,
+          ),
+        );
+    await store.ensureAccountBound();
+    // Bestätigte Zeile sortiert vor der abgelehnten lokalen Zeile, die beim
+    // Bau einer Tages-Map sonst als letzte gewinnen würde.
+    await insert(
+      serverEnvelope(
+        aggregateId: testId(900),
+        snapshot: checkIn(72),
+        version: 3,
+      ),
+    );
+    await insert(
+      localEnvelope(aggregateId: testId(950), workingCopy: checkIn(71)),
+    );
+
+    final checkIns = await repository.readCheckIns();
+    expect(checkIns.map((item) => item.weightKg), [72]);
+  });
 }

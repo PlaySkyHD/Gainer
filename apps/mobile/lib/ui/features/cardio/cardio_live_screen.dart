@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
@@ -236,14 +237,19 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             semanticLabel: 'Minimieren',
             onPressed: () => Navigator.of(context).pop(),
           ),
-          children: session.isRecovering
-              ? _recoveryContent(context)
-              : session.isRunning
-              ? _content(context)
-              : const [],
+          children: _children(context, session),
         );
       },
     );
+  }
+
+  List<Widget> _children(
+    BuildContext context,
+    CardioSessionController session,
+  ) {
+    if (session.isRecovering) return _recoveryContent(context);
+    if (session.isRunning) return _content(context);
+    return const [];
   }
 
   List<Widget> _recoveryContent(BuildContext context) {
@@ -253,45 +259,48 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     final evaluating = remaining == Duration.zero;
     final bpm = session.liveBpm;
     return [
-      GainerCard(
-        padding: const EdgeInsets.symmetric(
-          vertical: GainerSpacing.l,
-          horizontal: GainerSpacing.m,
-        ),
-        child: Semantics(
-          label: evaluating
-              ? 'Erholung wird ausgewertet'
-              : 'Erholung ${remaining.inSeconds} Sekunden',
-          excludeSemantics: true,
+      Semantics(
+        label: evaluating
+            ? 'Erholung wird ausgewertet'
+            : 'Erholung ${remaining.inSeconds} Sekunden',
+        excludeSemantics: true,
+        child: GainerCard(
+          header: const GainerPanelHeader(kennung: 'Erholung'),
           child: Column(
             children: [
-              Text(
-                'Erholung',
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
               const SizedBox(height: GainerSpacing.xs),
+              // Uhr in Geist Mono 600 mit gekerntem Doppelpunkt, ohne
+              // Überblenden: Sie wechselt jede Sekunde.
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  evaluating ? '–' : formatCountdown(remaining),
+                child: GainerReadout(
                   key: const ValueKey('cardio-recovery-countdown'),
-                  style: GainerTypography.timer.copyWith(
-                    fontSize: 72,
-                    fontWeight: FontWeight.w700,
-                    color: colors.primaryText,
-                  ),
+                  value: evaluating ? '–' : formatCountdown(remaining),
+                  size: GainerReadoutSize.hero,
+                  semanticsLabel: evaluating
+                      ? 'wird ausgewertet'
+                      : '${remaining.inSeconds} Sekunden',
+                  animate: false,
                 ),
               ),
               const SizedBox(height: GainerSpacing.s),
-              Text(
-                bpm == null ? 'Kein Signal' : formatBpm(bpm),
-                key: const ValueKey('cardio-recovery-bpm'),
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.primaryText,
+              if (bpm == null)
+                Text(
+                  'Kein Signal',
+                  key: const ValueKey('cardio-recovery-bpm'),
+                  style: GainerTypography.headline.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                )
+              else
+                GainerReadout(
+                  key: const ValueKey('cardio-recovery-bpm'),
+                  value: '$bpm',
+                  unit: 'bpm',
+                  size: GainerReadoutSize.s,
+                  semanticsLabel: formatBpm(bpm),
+                  animate: false,
                 ),
-              ),
               const SizedBox(height: GainerSpacing.xs),
               Text(
                 evaluating
@@ -299,7 +308,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
                     : 'Die Einheit ist gespeichert. Bleib ruhig stehen oder '
                           'sitzen, Gainer misst, wie schnell dein Puls fällt.',
                 textAlign: TextAlign.center,
-                style: GainerTypography.label.copyWith(
+                style: GainerTypography.footnote.copyWith(
                   color: colors.secondaryText,
                 ),
               ),
@@ -320,7 +329,6 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
 
   List<Widget> _content(BuildContext context) {
     final session = widget.feature.session;
-    final colors = GainerDesign.colorsOf(context);
     final zone = session.currentZone;
     final analysis = session.currentAnalysis;
     final average = analysis?.averageBpm;
@@ -361,9 +369,20 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       _LiveStats(
         stats: [
           // Laufende Uhr mit Beschriftung: ohne Einheit.
-          ('Dauer', formatClockDuration(session.elapsed)),
-          ('Ø-Puls', average == null ? '–' : formatAverageBpm(average)),
-          ('Max-Puls', max == null ? '–' : formatBpm(max)),
+          _LiveValue('Dauer', formatClockDuration(session.elapsed)),
+          if (average == null)
+            const _LiveValue('Ø-Puls', '–')
+          else
+            _LiveValue(
+              'Ø-Puls',
+              formatGermanNumber(average),
+              unit: 'bpm',
+              spoken: formatAverageBpm(average),
+            ),
+          if (max == null)
+            const _LiveValue('Max-Puls', '–')
+          else
+            _LiveValue('Max-Puls', '$max', unit: 'bpm', spoken: formatBpm(max)),
         ],
       ),
       const SizedBox(height: GainerSpacing.l),
@@ -377,15 +396,14 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
                 : _sensorSubtitle(session),
             leadingIcon: CupertinoIcons.heart_fill,
           ),
+          // Fehler mit Achteck (Spec 3.4); er entsteht ohne eigene Aktion,
+          // deshalb ohne Haptik, aber angesagt.
           if (problem != null)
-            Padding(
+            GainerErrorText(
+              bluetoothProblemText(problem),
+              key: const ValueKey('cardio-live-bluetooth-problem'),
+              haptic: false,
               padding: const EdgeInsets.all(GainerSpacing.m),
-              child: Text(
-                bluetoothProblemText(problem),
-                style: GainerTypography.label.copyWith(
-                  color: colors.destructive,
-                ),
-              ),
             ),
         ],
       ),
@@ -430,6 +448,7 @@ class _LiveActivitiesOffHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final open = onOpenSettings;
+    final title = GainerTypography.headline.copyWith(color: colors.primaryText);
     return GainerCard(
       key: const ValueKey('cardio-live-activities-off'),
       child: Column(
@@ -438,23 +457,26 @@ class _LiveActivitiesOffHint extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(CupertinoIcons.lock_circle, color: colors.warning),
-              const SizedBox(width: GainerSpacing.s),
-              Flexible(
-                child: Text(
-                  'Live-Aktivitäten sind aus',
-                  style: GainerTypography.body.copyWith(
-                    color: colors.primaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
+              // Warnung mit Dreieck (Spec 3.4): Form und Wort, nicht nur
+              // Orange.
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: GainerGlyphIcon(
+                  GainerGlyph.warning,
+                  size: GainerDesign.glyph(context, 20),
+                  color: colors.warning,
                 ),
               ),
+              const SizedBox(width: GainerSpacing.xs),
+              Flexible(child: Text('Live-Aktivitäten sind aus', style: title)),
             ],
           ),
           const SizedBox(height: GainerSpacing.xxs),
           Text(
             'Puls und Zielbereich fehlen auf dem Sperrbildschirm.',
-            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+            style: GainerTypography.footnote.copyWith(
+              color: colors.secondaryText,
+            ),
           ),
           if (open != null) ...[
             const SizedBox(height: GainerSpacing.s),
@@ -474,7 +496,8 @@ class _LiveActivitiesOffHint extends StatelessWidget {
 
 /// Phase einer laufenden Vorlage: Nummer und Name, Restzeit, Ziel und die
 /// nächste Phase. Nach der letzten Phase der Hinweis, dass die Einheit ohne
-/// Ziel weiterläuft.
+/// Ziel weiterläuft. Der Vorlagenname steht als Kennung im Kopf; ein zu
+/// langer Name fällt dort auf Geist zurück.
 class _PhaseCard extends StatelessWidget {
   const _PhaseCard({required this.session});
 
@@ -491,21 +514,24 @@ class _PhaseCard extends StatelessWidget {
     final titleText = Text(
       title,
       key: const ValueKey('cardio-phase-title'),
-      style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
+      style: GainerTypography.headline.copyWith(color: colors.primaryText),
     );
-    final countdown = Text(
-      formatCountdown(remaining),
+    // Restzeit als Anzeige ohne Überblenden: Sie wechselt jede Sekunde.
+    final countdown = GainerReadout(
       key: const ValueKey('cardio-phase-countdown'),
-      style: GainerTypography.timer.copyWith(
-        fontSize: 36,
-        fontWeight: FontWeight.w700,
-        color: colors.primaryText,
-      ),
+      value: formatCountdown(remaining),
+      size: GainerReadoutSize.xl,
+      semanticsLabel: 'noch ${remaining.inSeconds} Sekunden',
+      animate: false,
     );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [titleText, countdown],
+        children: [
+          titleText,
+          const SizedBox(height: GainerSpacing.xxs),
+          countdown,
+        ],
       );
     }
     return Row(
@@ -525,23 +551,27 @@ class _PhaseCard extends StatelessWidget {
     final remaining = session.phaseRemaining;
     final index = session.phaseIndex;
     final template = session.active?.templateName;
+    final header = template == null
+        ? null
+        : GainerPanelHeader(kennung: template);
     if (phase == null || index == null || remaining == null) {
       return GainerCard(
         key: const ValueKey('cardio-phase-card'),
+        header: header,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               'Vorlage beendet',
               key: const ValueKey('cardio-phase-finished'),
-              style: GainerTypography.cardTitle.copyWith(
+              style: GainerTypography.headline.copyWith(
                 color: colors.primaryText,
               ),
             ),
             const SizedBox(height: GainerSpacing.xxs),
             Text(
               'Vorlage beendet – du kannst beenden oder weitermachen.',
-              style: GainerTypography.label.copyWith(
+              style: GainerTypography.footnote.copyWith(
                 color: colors.secondaryText,
               ),
             ),
@@ -552,6 +582,7 @@ class _PhaseCard extends StatelessWidget {
     final title = 'Phase ${index + 1}/${session.phaseCount} · ${phase.name}';
     return GainerCard(
       key: const ValueKey('cardio-phase-card'),
+      header: header,
       child: Semantics(
         label:
             '$title, noch ${remaining.inSeconds} Sekunden, '
@@ -560,21 +591,12 @@ class _PhaseCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (template != null)
-              Text(
-                template,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GainerTypography.caption.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
             _titleAndCountdown(context, colors, title, remaining),
             const SizedBox(height: GainerSpacing.xxs),
             Text(
               'Ziel ${formatPhaseZone(phase)}',
               key: const ValueKey('cardio-phase-target'),
-              style: GainerTypography.label.copyWith(color: colors.accent),
+              style: GainerTypography.meta.copyWith(color: colors.primaryText),
             ),
             if (next != null) ...[
               const SizedBox(height: GainerSpacing.xxs),
@@ -582,7 +604,7 @@ class _PhaseCard extends StatelessWidget {
                 'Nächste: ${next.name} '
                 '${formatPhaseDuration(next.durationSeconds)}',
                 key: const ValueKey('cardio-phase-next'),
-                style: GainerTypography.label.copyWith(
+                style: GainerTypography.meta.copyWith(
                   color: colors.secondaryText,
                 ),
               ),
@@ -594,108 +616,110 @@ class _PhaseCard extends StatelessWidget {
   }
 }
 
-/// Laufende Werte nebeneinander wie auf einer Trainingsuhr; bei großer
-/// Schrift untereinander, Beschriftung links und Wert rechts.
-class _LiveStats extends StatelessWidget {
-  const _LiveStats({required this.stats});
-
-  final List<(String, String)> stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
-        MediaQuery.sizeOf(context).width < 360) {
-      return GainerCard(
-        key: const ValueKey('cardio-live-stats'),
-        child: Column(
-          children: [
-            for (var i = 0; i < stats.length; i++) ...[
-              if (i > 0) const SizedBox(height: GainerSpacing.xs),
-              Semantics(
-                label: '${stats[i].$1} ${stats[i].$2}',
-                excludeSemantics: true,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        stats[i].$1,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: GainerSpacing.s),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          stats[i].$2,
-                          maxLines: 1,
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-    return GainerCard(
-      key: const ValueKey('cardio-live-stats'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < stats.length; i++) ...[
-            if (i > 0) const SizedBox(width: GainerSpacing.s),
-            Expanded(
-              child: _LiveStat(label: stats[i].$1, value: stats[i].$2),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Ein laufender Wert: Beschriftung oben, Zahl darunter.
-class _LiveStat extends StatelessWidget {
-  const _LiveStat({required this.label, required this.value});
+/// Ein laufender Wert: Beschriftung als Kennung, Zahl als Anzeige mit
+/// Einheit. [spoken] ist der Wert für VoiceOver, etwa „128,5 bpm“.
+class _LiveValue {
+  const _LiveValue(this.label, this.value, {this.unit, String? spoken})
+    : spoken = spoken ?? value;
 
   final String label;
   final String value;
+  final String? unit;
+  final String spoken;
+
+  Widget readout({TextAlign align = TextAlign.start}) => GainerReadout(
+    value: value,
+    unit: unit,
+    size: GainerReadoutSize.m,
+    semanticsLabel: spoken,
+    align: align,
+    // Die Werte wechseln laufend; Überblenden zöge die Ziffern nach.
+    animate: false,
+  );
+}
+
+/// Laufende Werte nebeneinander wie auf einer Trainingsuhr; bei großer
+/// Schrift oder schmalem Gerät untereinander, Kennung links und Wert rechts.
+class _LiveStats extends StatelessWidget {
+  const _LiveStats({required this.stats});
+
+  final List<_LiveValue> stats;
+
+  /// Über dieser Textgröße stehen die Werte untereinander.
+  static const stackScale = 1.3;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) > stackScale ||
+        MediaQuery.sizeOf(context).width < 360;
+    return GainerCard(
+      key: const ValueKey('cardio-live-stats'),
+      child: stacked ? _column() : _row(),
+    );
+  }
+
+  Widget _column() => Column(
+    children: [
+      for (var i = 0; i < stats.length; i++) ...[
+        if (i > 0) const SizedBox(height: GainerSpacing.xs),
+        Semantics(
+          label: '${stats[i].label} ${stats[i].spoken}',
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              Expanded(child: GainerKennung(stats[i].label)),
+              const SizedBox(width: GainerSpacing.s),
+              // Rechtsbündig; ein zu breiter Wert schrumpft, statt die
+              // Kennung zu verdrängen.
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: stats[i].readout(align: TextAlign.end),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _row() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (var i = 0; i < stats.length; i++) ...[
+        if (i > 0) const SizedBox(width: GainerSpacing.s),
+        Expanded(child: _LiveStat(stat: stats[i])),
+      ],
+    ],
+  );
+}
+
+/// Ein laufender Wert: Kennung oben, Anzeige darunter.
+class _LiveStat extends StatelessWidget {
+  const _LiveStat({required this.stat});
+
+  final _LiveValue stat;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
-      label: '$label $value',
+      label: '${stat.label} ${stat.spoken}',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: GainerTypography.label.copyWith(color: colors.secondaryText),
-          ),
+          GainerKennung(stat.label),
           const SizedBox(height: GainerSpacing.xxs),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+            child: stat.readout(),
           ),
         ],
       ),
@@ -703,6 +727,8 @@ class _LiveStat extends StatelessWidget {
   }
 }
 
+/// Leitwert der Live-Ansicht: der Puls groß in Geist Mono, darunter der
+/// Zonenstatus mit Symbol und Wort (Spec 3.4, ohne Farbe erkennbar).
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.bpm,
@@ -714,53 +740,57 @@ class _Hero extends StatelessWidget {
   final HeartRateZoneState state;
   final bool hasSensor;
 
+  /// Größe der Pulszahl; größer als `readoutHero`, damit sie auf dem
+  /// Ergometer aus einem Meter lesbar bleibt.
+  static const fontSize = 96.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final color = cardioZoneColor(context, colors, state);
     final label = cardioZoneLabel(state, hasSensor: hasSensor);
+    final number = GainerTypography.timer.copyWith(
+      fontSize: fontSize,
+      height: 1,
+      color: colors.primaryText,
+    );
     return GainerCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: GainerSpacing.l,
-        horizontal: GainerSpacing.m,
-      ),
+      header: const GainerPanelHeader(kennung: 'Puls'),
       child: Semantics(
         label: bpm == null ? label : '${formatBpm(bpm!)}, $label',
         excludeSemantics: true,
         child: Column(
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    bpm?.toString() ?? '–',
-                    key: const ValueKey('cardio-live-bpm'),
-                    style: GainerTypography.timer.copyWith(
-                      fontSize: 96,
-                      fontWeight: FontWeight.w700,
-                      color: colors.primaryText,
+            // Wie jede Anzeige ab 22 pt höchstens auf das 1,3-Fache; die
+            // Zahl schrumpft, bevor sie das Panel sprengt.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: GainerReadout.maxTextScale,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      bpm?.toString() ?? '–',
+                      key: const ValueKey('cardio-live-bpm'),
+                      style: number,
                     ),
-                  ),
-                  const SizedBox(width: GainerSpacing.xs),
-                  Text(
-                    'bpm',
-                    style: GainerTypography.body.copyWith(
-                      color: colors.secondaryText,
+                    const SizedBox(width: GainerSpacing.xs),
+                    Text(
+                      'bpm',
+                      style: GainerTypography.unit(number)
+                          .copyWith(color: colors.secondaryText),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: GainerSpacing.xs),
-            Text(
-              label,
-              key: const ValueKey('cardio-live-state'),
-              textAlign: TextAlign.center,
-              style: GainerTypography.cardTitle.copyWith(color: color),
+            const SizedBox(height: GainerSpacing.s),
+            CardioZoneStatus(
+              state: state,
+              hasSensor: hasSensor,
+              textKey: const ValueKey('cardio-live-state'),
             ),
           ],
         ),

@@ -6,8 +6,9 @@ import '../../core/theme.dart';
 const cardioWarmupMinutes = [0, 1, 2, 3, 5];
 
 /// Wählt die Aufwärmzeit ohne Alarm in den Stufen 0, 1, 2, 3 und 5 min mit
-/// runden −/+-Knöpfen (52 pt) statt schmaler Segmente. Andere Werte rasten
-/// auf die nächste Stufe ein.
+/// Werkzeugtasten Minus und Plus (44 × 44, Radius 12) statt schmaler
+/// Segmente. Die Minuten stehen als Anzeige in Geist Mono, „Ohne“ als Wort.
+/// Andere Werte rasten auf die nächste Stufe ein.
 class CardioWarmupPicker extends StatelessWidget {
   const CardioWarmupPicker({
     required this.seconds,
@@ -29,6 +30,24 @@ class CardioWarmupPicker extends StatelessWidget {
     final index = cardioWarmupMinutes.indexOf(minutes);
     final label = minutes == 0 ? 'Ohne' : '$minutes min';
     void step(int delta) => onChanged(cardioWarmupMinutes[index + delta] * 60);
+    final Widget value = minutes == 0
+        ? Text(
+            label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: GainerTypography.body.copyWith(
+              color: colors.primaryText,
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        : GainerReadout(
+            key: const ValueKey('cardio-warmup-value'),
+            value: '$minutes',
+            unit: 'min',
+            size: GainerReadoutSize.s,
+            semanticsLabel: label,
+            align: TextAlign.center,
+          );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -39,26 +58,14 @@ class CardioWarmupPicker extends StatelessWidget {
           onStep: index > 0 ? () => step(-1) : null,
         ),
         // Bei großer Schrift auf schmalem Gerät wird der Wert kleiner,
-        // statt die Knöpfe hinauszuschieben.
+        // statt die Tasten hinauszuschieben.
         Flexible(
           child: Semantics(
             label: 'Aufwärmen $label',
             excludeSemantics: true,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 64),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.body.copyWith(
-                    color: colors.primaryText,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
+              child: FittedBox(fit: BoxFit.scaleDown, child: value),
             ),
           ),
         ),

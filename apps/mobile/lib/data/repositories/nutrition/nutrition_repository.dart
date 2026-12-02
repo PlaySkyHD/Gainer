@@ -14,10 +14,10 @@ import '../../models/local/local_mutation.dart';
 import '../../services/platform/platform_ports.dart';
 import '../cardio/cardio_repository.dart' show cardioSessionAggregateType;
 import '../sync/day_adoption.dart' show dailyCheckInAggregateType;
+import '../sync/day_row_selection.dart';
 import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
-import 'day_row_selection.dart';
 import 'nutrition_preferences.dart';
 import 'water_intake_repository.dart';
 

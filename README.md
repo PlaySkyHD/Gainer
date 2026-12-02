@@ -180,7 +180,7 @@ gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testfl
 
 - Einrichtung, Secrets, Deploy, Backup und Wiederherstellung stehen in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md).
 - Welche Daten an Drittanbieter gehen, steht in [`deploy/THIRD_PARTY_POLICY.md`](deploy/THIRD_PARTY_POLICY.md).
-- Das Backup-Ziel muss neu eingerichtet werden, weil die Azure-Ressource nicht mehr existiert: [#66](https://github.com/PlaySkyHD/Gainer/issues/66).
+- Backups gehen per restic in einen S3-Bucket (Backblaze B2), angestoßen von einem systemd-Timer aus `deploy/systemd/`.
 
 ## Mitwirken
 
@@ -189,4 +189,4 @@ gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testfl
 - Gemergt wird erst, wenn alle Checks grün sind.
 - Arbeitsweise, Definition of Done und Commit-Konventionen stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich nach [`SECURITY.md`](SECURITY.md) melden. Unseren Anspruch an Barrierefreiheit beschreibt [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
-- Erkenntnisse aus bisherigen Umsetzungen stehen in [`docs/agent-lessons-learned.md`](docs/agent-lessons-learned.md).
+- Regeln für Agents stehen pfadbezogen in [`.agents/instructions`](.agents/instructions) und in den Skills unter [`.agents/skills`](.agents/skills).
