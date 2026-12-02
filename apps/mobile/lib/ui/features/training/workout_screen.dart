@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../core/components/components.dart';
@@ -658,9 +659,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return null;
   }
 
-  /// Kopf wie eine Navigationsleiste: links Minimieren (aktiv) bzw. Fertig
-  /// (beendet), mittig Titel mit Laufzeit bzw. Datum, rechts Timer und Menü
-  /// sowie „Beenden“ als kompakte Abschlusspille.
+  /// Kopf (Spec 9.3, Punkt 1): links ⌄ Minimieren als Werkzeugtaste, daneben
+  /// die Trainingszeit in `timer` (Mono); rechts die Gruppe Timer und „…“
+  /// und die tonale Kopftaste „Beenden“. Ein beendetes Training zeigt X,
+  /// Titel und Datum.
   Widget _header(Workout? workout) {
     final active = workout?.isActive ?? false;
     final timer = workout == null ? null : _restTimerFor(workout);
@@ -697,6 +699,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         ),
       },
       onTitleTap: workout == null ? null : () => _editTitle(workout),
+      timeAtStart: active,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -717,13 +720,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
           if (active) ...[
             const SizedBox(width: GainerSpacing.xs),
-            // Ruhige Kapsel: Der Ausgang ist nicht die Aktion des Moments.
-            // Die gefüllte Akzentfläche gehört „Pause starten“.
-            GainerPillButton(
-              label: 'Beenden',
-              compact: true,
-              variant: GainerPillVariant.tonal,
-              onPressed: _finish,
+            // Tonale Kopftaste: Der Ausgang ist nicht die Aktion des
+            // Moments. Die Signalfläche gehört „Pause starten“.
+            GainerHeaderActionScope(
+              child: GainerPillButton(
+                label: 'Beenden',
+                variant: GainerPillVariant.tonal,
+                onPressed: _finish,
+              ),
             ),
           ],
         ],
@@ -788,31 +792,23 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showTimer)
-                  // Die Trainingszeit steht schon im Kopf; die Leiste zeigt
-                  // nur die Pause.
-                  RestTimerBar(controller: timer),
-                if (quickStart)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      GainerSpacing.m,
-                      GainerSpacing.xs,
-                      GainerSpacing.m,
-                      GainerSpacing.xs,
-                    ),
-                    child: GainerPillButton(
-                      key: const ValueKey('rest-timer-quick-start'),
-                      icon: CupertinoIcons.timer,
-                      variant: suggested
-                          ? GainerPillVariant.filled
-                          : GainerPillVariant.tonal,
-                      expand: true,
-                      label:
-                          'Pause starten · '
-                          '${formatRestTimerCountdown(timer.remainingSeconds)}',
-                      onPressed: timer.start,
+                // „Pause starten“ wird im selben Platz zur Pausenleiste:
+                // Größe und Inhalt blenden in 220 ms über (Spec 7).
+                AnimatedSize(
+                  duration: _pauseMorph(context),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: AnimatedSwitcher(
+                    duration: _pauseMorph(context),
+                    child: _pauseSlot(
+                      workout!,
+                      timer,
+                      showTimer: showTimer,
+                      quickStart: quickStart,
+                      suggested: suggested,
                     ),
                   ),
+                ),
                 if (editing)
                   GainerNumericAccessoryBar(
                     onPrevious: () => _moveFocus(forward: false),
@@ -825,6 +821,88 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         );
       },
+    );
+  }
+
+  static Duration _pauseMorph(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 220);
+
+  /// Pausenleiste, „Pause starten“ oder nichts. Die Leiste nennt den
+  /// nächsten offenen Satz; die Trainingszeit steht schon im Kopf.
+  Widget _pauseSlot(
+    Workout workout,
+    RestTimerController? timer, {
+    required bool showTimer,
+    required bool quickStart,
+    required bool suggested,
+  }) {
+    if (timer != null && showTimer) {
+      final next = _nextSetLabel(workout);
+      return RestTimerBar(
+        key: const ValueKey('rest-timer-bar'),
+        controller: timer,
+        nextSet: next?.name,
+        nextSetValues: next?.values,
+      );
+    }
+    if (timer == null || !quickStart) {
+      return const SizedBox(key: ValueKey('rest-timer-none'), width: 0);
+    }
+    return Padding(
+      key: const ValueKey('rest-timer-quick-start-slot'),
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.xs,
+        GainerSpacing.m,
+        GainerSpacing.xs,
+      ),
+      child: GainerPillButton(
+        key: const ValueKey('rest-timer-quick-start'),
+        icon: CupertinoIcons.timer,
+        // Tonal, bis seit der letzten Pause ein Satz erfasst ist; danach
+        // die Signaltaste des Screens (Farbe blendet in 160 ms über).
+        variant: suggested ? GainerPillVariant.filled : GainerPillVariant.tonal,
+        expand: true,
+        label:
+            'Pause starten · '
+            '${formatRestTimerCountdown(timer.remainingSeconds)}',
+        onPressed: () {
+          unawaited(GainerHaptics.confirm());
+          unawaited(timer.start());
+        },
+      ),
+    );
+  }
+
+  /// „Bankdrücken · Satz 3“ und „75 kg × 8“ für „ALS NÄCHSTES“: eingetragene
+  /// Werte oder sonst die Vorwerte; ohne beides nur der Name.
+  ({String name, String? values})? _nextSetLabel(Workout workout) {
+    final next = nextOpenSet(workout);
+    if (next == null) return null;
+    final block = next.block;
+    final index = next.position - 1;
+    final set = block.sets[index];
+    final previous =
+        _viewModel.previousValues[block.workoutExerciseId] ?? const [];
+    final before = index < previous.length ? previous[index] : null;
+    final unit = _viewModel.weightUnit;
+    final weight = set.weightKg ?? before?.weightKg;
+    final repetitions = set.repetitions ?? before?.repetitions;
+    final bodyweight =
+        block.exerciseTypeSnapshot == ExerciseKind.bodyweightOnly;
+    final String? values;
+    if (repetitions == null) {
+      values = null;
+    } else if (bodyweight || weight == null) {
+      values = '$repetitions Wdh.';
+    } else {
+      values = '${formatWeight(weight, unit)} ${unit.label} × $repetitions';
+    }
+    return (
+      name: '${block.exerciseNameSnapshot} · Satz ${next.position}',
+      values: values,
     );
   }
 
@@ -854,26 +932,22 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             onTap: () => _editTitle(workout),
             semanticLabel: 'Titel bearbeiten: ${workout.title}',
             effect: GainerPressEffect.dim,
-            // Wie ein großer Titel; bei großer Schrift begrenzt, damit die
-            // Sätze früh ins Bild kommen.
+            // `titleLarge`; bei großer Schrift begrenzt, damit die Sätze früh
+            // ins Bild kommen.
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.5,
               child: Text(
                 workout.title,
-                style: GainerTypography.largeTitle.copyWith(
-                  fontSize: 28,
+                style: GainerTypography.titleLarge.copyWith(
                   color: GainerDesign.colorsOf(context).primaryText,
                 ),
               ),
             ),
           ),
         ),
-      // Bei großer Schrift haben die Sätze Vorrang: Startzeit und Notizen
-      // rücken ans Ende.
-      if (!_largeText) ...[
-        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
-        const SizedBox(height: GainerSpacing.m),
-      ],
+      // Meta-Chips statt Metadatenkarte: Start, Ende und Notiz.
+      WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
+      const SizedBox(height: GainerSpacing.m),
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
@@ -886,42 +960,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         ),
       ..._blocks(workout),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(44),
-          onPressed: _addExercise,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                CupertinoIcons.add,
-                size: 18,
-                color: GainerDesign.colorsOf(context).accent,
-              ),
-              const SizedBox(width: GainerSpacing.xxs),
-              // Bei großer Schrift bricht die Beschriftung um statt überzulaufen.
-              Flexible(
-                child: Text(
-                  'Übung hinzufügen',
-                  style: GainerTypography.label.copyWith(
-                    color: GainerDesign.colorsOf(context).accent,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      // Zeilenaktion mit Aktionssymbol; bei großer Schrift bricht die
+      // Beschriftung um statt überzulaufen.
+      GainerTextAction(
+        label: 'Übung hinzufügen',
+        glyph: CupertinoIcons.add,
+        onPressed: _addExercise,
       ),
       if (showsMobilityBlock(_viewModel, workout)) ...[
         const SizedBox(height: GainerSpacing.m),
         MobilityBlockCard(viewModel: _viewModel, workout: workout),
-      ],
-      if (_largeText) ...[
-        const SizedBox(height: GainerSpacing.m),
-        WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
       ],
     ];
   }
@@ -930,22 +978,32 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Gruppe mit Akzentlinie; die Karten tragen ihre Buchstaben A, B, …
   List<Widget> _blocks(Workout workout) {
     final accent = GainerDesign.colorsOf(context).accent;
+    // Der aktuelle Satz ist der erste offene des laufenden Trainings, wie in
+    // der Pausenleiste und der minimierten Leiste.
+    final next = workout.isActive ? nextOpenSet(workout) : null;
+    final currentSetId = next?.block.sets[next.position - 1].setId;
     return [
       for (final (index, group) in supersetGroups(workout.exercises).indexed)
         Padding(
           key: _groupKeys.putIfAbsent(index, GlobalKey.new),
           padding: const EdgeInsets.only(bottom: GainerSpacing.s),
           child: group.isSuperset
-              ? _supersetBlock(workout, group, accent)
+              ? _supersetBlock(workout, group, accent, currentSetId)
               : _blockCard(
                   workout,
                   workout.exercises[group.blockIndexes.single],
+                  currentSetId: currentSetId,
                 ),
         ),
     ];
   }
 
-  Widget _supersetBlock(Workout workout, SupersetGroup group, Color accent) {
+  Widget _supersetBlock(
+    Workout workout,
+    SupersetGroup group,
+    Color accent,
+    String? currentSetId,
+  ) {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: accent, width: 3)),
@@ -969,6 +1027,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   workout,
                   workout.exercises[group.blockIndexes[position]],
                   supersetLabel: group.labelAt(position),
+                  currentSetId: currentSetId,
                 ),
               ),
           ],
@@ -981,6 +1040,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     Workout workout,
     WorkoutBlock block, {
     String? supersetLabel,
+    String? currentSetId,
   }) {
     final id = block.workoutExerciseId;
     return KeyedSubtree(
@@ -997,6 +1057,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               block: block,
               fieldFocus: _fieldFocus,
               supersetLabel: supersetLabel,
+              currentSetId: currentSetId,
               onEditingChanged: _onEditingChanged,
             ),
     );
@@ -1037,9 +1098,13 @@ class _Header extends StatelessWidget {
     required this.subtitle,
     required this.onTitleTap,
     required this.trailing,
+    this.timeAtStart = false,
   });
 
   final Widget leading;
+
+  /// Laufendes Training: Die Zeit steht links neben dem Minimieren-Knopf.
+  final bool timeAtStart;
 
   /// null: Der Kopf zeigt nur den Untertitel, in Titelgröße.
   final String? title;
@@ -1081,6 +1146,31 @@ class _Header extends StatelessWidget {
       ],
     );
     final tap = text == null ? null : onTitleTap;
+    if (timeAtStart && text == null && sub != null) {
+      return _row(
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: DefaultTextStyle(
+            style: GainerTypography.timer.copyWith(color: colors.primaryText),
+            maxLines: 1,
+            child: FittedBox(fit: BoxFit.scaleDown, child: sub),
+          ),
+        ),
+      );
+    }
+    return _row(
+      tap == null
+          ? titleBlock
+          : GainerPressable(
+              onTap: tap,
+              semanticLabel: 'Titel bearbeiten: $title',
+              effect: GainerPressEffect.dim,
+              child: titleBlock,
+            ),
+    );
+  }
+
+  Widget _row(Widget middle) {
     // Wie eine Navigationsleiste: Bei sehr großer Schrift passen „Beenden“
     // und die Werkzeuge sonst nicht mehr in eine Zeile.
     return MediaQuery.withClampedTextScaling(
@@ -1094,17 +1184,8 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             leading,
-            const SizedBox(width: GainerSpacing.xs),
-            Expanded(
-              child: tap == null
-                  ? titleBlock
-                  : GainerPressable(
-                      onTap: tap,
-                      semanticLabel: 'Titel bearbeiten: $title',
-                      effect: GainerPressEffect.dim,
-                      child: titleBlock,
-                    ),
-            ),
+            const SizedBox(width: GainerSpacing.s),
+            Expanded(child: middle),
             const SizedBox(width: GainerSpacing.xs),
             trailing,
           ],

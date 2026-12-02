@@ -28,10 +28,12 @@ String formatWorkoutEnd(
       : formatGermanDateTime(endLocal, today: now);
 }
 
-/// Karte oberhalb der Übungen: Start- und Endzeit (nach dem Beenden) sowie
-/// Notizen. Titel und Laufzeit stehen im Kopf des Screens. Die Zeiten werden nur über den Zeitwähler
-/// geändert; ungültige Werte lehnt das Sheet ab und lassen den bisherigen
-/// Stand stehen.
+/// Meta-Chips oberhalb der Übungen (Spec 9.3, Punkt 3): „Start 18:53“ mit
+/// Uhr, nach dem Beenden „Ende 19:40“, und „Notiz“ mit Sprechblase. Sie sind
+/// Tasten mit Symbol, nicht wählbar, und öffnen die vorhandenen Editoren.
+/// Eine vorhandene Notiz steht gekürzt darunter. Titel und Laufzeit stehen
+/// im Kopf des Screens. Die Zeiten werden nur über den Zeitwähler geändert;
+/// ungültige Werte lehnt das Sheet ab und lassen den bisherigen Stand stehen.
 class WorkoutMetadataCard extends StatelessWidget {
   const WorkoutMetadataCard({
     required this.viewModel,
@@ -44,45 +46,57 @@ class WorkoutMetadataCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final endedAt = workout.endedAtUtc;
-    final startLocal = workout.startedAtUtc.toLocal();
-    final now = viewModel.repository.nowUtc().toLocal();
     final notes = _preview(workout.notes);
-    // Bei großer Schrift steht die Zeit unter der Beschriftung, sonst brechen
-    // beide mitten im Wort um.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    GainerListRow timeRow(String title, String value, VoidCallback onTap) =>
-        GainerListRow(
-          title: title,
-          value: stacked ? null : value,
-          subtitle: stacked ? value : null,
-          onTap: onTap,
-        );
-    return GainerGroupedSection(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        timeRow(
-          'Startzeit',
-          formatWorkoutStart(startLocal, now: now),
-          () => _editStart(context),
-        ),
-        // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
-        // Endzeit gibt es erst nach dem Beenden.
-        if (endedAt != null)
-          timeRow(
-            'Endzeit',
-            formatWorkoutEnd(
-              endedAt.toLocal(),
-              startLocal: startLocal,
-              now: now,
+        Wrap(
+          spacing: GainerSpacing.xs,
+          runSpacing: GainerSpacing.xs,
+          children: [
+            GainerChoiceChip(
+              key: const ValueKey('workout-meta-start'),
+              label:
+                  'Start ${formatGermanTime(workout.startedAtUtc.toLocal())}',
+              selected: null,
+              expand: false,
+              leadingIcon: CupertinoIcons.clock,
+              onTap: () => _editStart(context),
             ),
-            () => _editEnd(context),
-          ),
-        GainerListRow(
-          title: 'Notizen',
-          subtitle: notes,
-          showChevron: true,
-          onTap: () => _editNotes(context),
+            // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
+            // Endzeit gibt es erst nach dem Beenden.
+            if (endedAt != null)
+              GainerChoiceChip(
+                key: const ValueKey('workout-meta-end'),
+                label: 'Ende ${formatGermanTime(endedAt.toLocal())}',
+                selected: null,
+                expand: false,
+                leadingIcon: CupertinoIcons.clock,
+                onTap: () => _editEnd(context),
+              ),
+            GainerChoiceChip(
+              key: const ValueKey('workout-meta-notes'),
+              label: 'Notiz',
+              selected: null,
+              expand: false,
+              leadingIcon: CupertinoIcons.text_bubble,
+              onTap: () => _editNotes(context),
+            ),
+          ],
         ),
+        if (notes != null)
+          Padding(
+            padding: const EdgeInsets.only(top: GainerSpacing.xs),
+            child: Text(
+              notes,
+              key: const ValueKey('workout-meta-notes-preview'),
+              style: GainerTypography.meta.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
       ],
     );
   }

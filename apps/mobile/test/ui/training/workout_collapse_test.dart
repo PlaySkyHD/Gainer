@@ -137,14 +137,7 @@ void main() {
       expect(
         find.descendant(
           of: _collapsed('Kniebeuge'),
-          matching: find.text('3/3 Sätze'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _collapsed('Kniebeuge'),
-          matching: find.text('95 kg × 8, 8, 8'),
+          matching: find.text('95 kg × 8, 8, 8 · 3/3 Sätze'),
         ),
         findsOneWidget,
       );
@@ -192,19 +185,19 @@ void main() {
       of: _collapsed('Dips'),
       matching: find.text('Dips'),
     );
-    // Eine Zeile: Die Satzzahl rückt bei großer Schrift unter den Namen.
+    // Eine Zeile: Werte und Satzzahl stehen unter dem Namen.
     final style = tester.widget<Text>(name).style!;
     expect(tester.getSize(name).height, lessThan(style.fontSize! * 2 * 1.5));
     expect(
       find.descendant(
         of: _collapsed('Dips'),
-        matching: find.text('3/3 Sätze · 95 kg × 8, 8, 8'),
+        matching: find.text('95 kg × 8, 8, 8 · 3/3 Sätze'),
       ),
       findsOneWidget,
     );
   });
 
-  testWidgets('knapp unter der Stapel-Schwelle steht die Satzzahl daneben', (
+  testWidgets('bei 1,25 stehen Werte und Satzzahl unter dem Namen', (
     tester,
   ) async {
     final id = await startActiveWorkout(
@@ -236,7 +229,7 @@ void main() {
     expect(
       find.descendant(
         of: _collapsed('Kurzhantel-Bankdrücken'),
-        matching: find.text('3/3 Sätze'),
+        matching: find.text('95 kg × 8, 8, 8 · 3/3 Sätze'),
       ),
       findsOneWidget,
     );

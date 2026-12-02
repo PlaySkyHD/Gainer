@@ -9,8 +9,9 @@ import 'rest_timer_sheet.dart';
 import 'rest_timer_toggle_button.dart';
 import 'training_format.dart';
 
-/// Öffnet den Timer eines Mobilitätseintrags. Er startet sofort; Schließen
-/// beendet ihn. Der Pausentimer und die Live Activity bleiben unberührt.
+/// Öffnet den Timer eines Mobilitätseintrags im Anzeigefenster, wie das
+/// Pausentimer-Sheet (Spec 9.3). Er startet sofort; Schließen beendet ihn.
+/// Der Pausentimer und die Live Activity bleiben unberührt.
 Future<void> showMobilityTimerSheet(
   BuildContext context, {
   required String name,
@@ -18,6 +19,7 @@ Future<void> showMobilityTimerSheet(
 }) {
   return showGainerSheet<void>(
     context: context,
+    surface: GainerSheetSurface.window,
     builder: (_) => MobilityTimerSheet(name: name, entry: entry),
   );
 }
@@ -62,7 +64,6 @@ class _MobilityTimerSheetState extends State<MobilityTimerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
@@ -85,39 +86,39 @@ class _MobilityTimerSheetState extends State<MobilityTimerSheet> {
                   GainerSpacing.l,
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Phasenzeile als Kennung („SEITE 1 VON 2“); ein zu
+                    // langer Text steht in Geist.
                     Semantics(
                       liveRegion: true,
-                      child: Text(
-                        status,
+                      child: Center(
                         key: const ValueKey('mobility-timer-phase'),
-                        textAlign: TextAlign.center,
-                        style: GainerTypography.body.copyWith(
-                          color: colors.secondaryText,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        child: _PhaseLine(status),
                       ),
                     ),
                     const SizedBox(height: GainerSpacing.m),
                     RestTimerRing(
                       progress: controller.progress,
                       seconds: controller.remainingSeconds,
+                      totalSeconds: widget.entry.durationSeconds,
                       semanticPrefix: 'Restzeit',
                     ),
                     const SizedBox(height: GainerSpacing.l),
-                    RestTimerToggleButton(
-                      key: const ValueKey('mobility-timer-toggle'),
-                      phase: controller.phase,
-                      diameter: 80,
-                      semanticLabel: switch (controller.phase) {
-                        RestTimerPhase.running => 'Timer anhalten',
-                        RestTimerPhase.expired => 'Timer neu starten',
-                        RestTimerPhase.ready ||
-                        RestTimerPhase.paused => 'Timer fortsetzen',
-                      },
-                      onPressed: controller.isRunning
-                          ? controller.pause
-                          : controller.start,
+                    Center(
+                      child: RestTimerToggleButton(
+                        key: const ValueKey('mobility-timer-toggle'),
+                        phase: controller.phase,
+                        semanticLabel: switch (controller.phase) {
+                          RestTimerPhase.running => 'Timer anhalten',
+                          RestTimerPhase.expired => 'Timer neu starten',
+                          RestTimerPhase.ready ||
+                          RestTimerPhase.paused => 'Timer fortsetzen',
+                        },
+                        onPressed: controller.isRunning
+                            ? controller.pause
+                            : controller.start,
+                      ),
                     ),
                   ],
                 ),
@@ -126,6 +127,24 @@ class _MobilityTimerSheetState extends State<MobilityTimerSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Phase des Mobilitätstimers als Kennung, sonst in Geist `footnote`.
+class _PhaseLine extends StatelessWidget {
+  const _PhaseLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (kennungFits(text)) return GainerKennung(text);
+    final colors = GainerDesign.colorsOf(context);
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
     );
   }
 }

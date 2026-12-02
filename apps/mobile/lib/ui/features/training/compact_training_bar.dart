@@ -15,7 +15,9 @@ import 'rest_timer_format.dart';
 import 'training_format.dart';
 import 'workout_screen.dart';
 
-/// Kompakte Leiste über der Tableiste, solange ein Training minimiert läuft.
+/// Kompakte Leiste über der Tableiste im Anzeigefenster (Spec 9.3), solange
+/// ein Training minimiert läuft. Sie trägt kein Signal: Die Signalflächen
+/// gehören dem Screen darunter.
 /// Unter dem Titel steht der nächste offene Satz („Kniebeuge · Satz 2 von
 /// 3“), damit ein Blick zeigt, wo es weitergeht. Die Trainingszeit kommt aus
 /// `startedAtUtc`, nicht aus einem eigenen Zähler. Läuft eine Pause, steht
@@ -187,80 +189,104 @@ class _BarBodyState extends State<_BarBody> {
         if (showsRest && expired) restTimerExpiredText,
         'öffnen',
       ].join(', '),
-      effect: GainerPressEffect.scale,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.m,
-            vertical: GainerSpacing.s,
-          ),
-          child: Row(
-            children: [
-              Icon(CupertinoIcons.timer, size: 20, color: colors.accent),
-              const SizedBox(width: GainerSpacing.s),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.workout.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                    if (nextText != null)
-                      Text(
-                        nextText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (showsRest && rest != null) ...[
-                if (expired)
-                  Text(
-                    restTimerExpiredText,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  )
-                else
-                  Text(
-                    formatRestTimerCountdown(rest.remainingSeconds),
-                    style: GainerTypography.timer.copyWith(
-                      color: colors.warning,
-                    ),
-                  ),
-                const SizedBox(width: GainerSpacing.s),
-              ],
-              Text(
-                time,
-                style: GainerTypography.timer.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              Icon(
-                CupertinoIcons.chevron_up,
-                size: 16,
-                color: colors.secondaryText,
-              ),
-            ],
+      effect: GainerPressEffect.highlight,
+      child: GainerDisplayWindow(
+        margin: EdgeInsets.zero,
+        child: Builder(
+          builder: (context) => _content(
+            GainerDesign.colorsOf(context),
+            time,
+            nextText,
+            showsRest,
+            expired,
+            rest,
           ),
         ),
       ),
+    );
+  }
+
+  /// Inhalt in den Farben des Anzeigefensters.
+  Widget _content(
+    GainerColors colors,
+    String time,
+    String? nextText,
+    bool showsRest,
+    bool expired,
+    RestTimerController? rest,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.m,
+        vertical: GainerSpacing.s,
+      ),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.timer, size: 20, color: colors.primaryText),
+          const SizedBox(width: GainerSpacing.s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.workout.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GainerTypography.headline.copyWith(
+                    color: colors.primaryText,
+                  ),
+                ),
+                if (nextText != null)
+                  Text(
+                    nextText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GainerTypography.footnote.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (showsRest && rest != null) ...[
+            _RestState(rest: rest, expired: expired),
+            const SizedBox(width: GainerSpacing.s),
+          ],
+          Text(
+            time,
+            style: GainerTypography.timer.copyWith(color: colors.primaryText),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          Icon(CupertinoIcons.chevron_up, size: 16, color: colors.control),
+        ],
+      ),
+    );
+  }
+}
+
+/// Restpause neben der Trainingszeit: Kennung „PAUSE“ über der Restzeit,
+/// abgelaufen die Kennung „PAUSE VORBEI“.
+class _RestState extends StatelessWidget {
+  const _RestState({required this.rest, required this.expired});
+
+  final RestTimerController rest;
+  final bool expired;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    if (expired) return const GainerKennung(restTimerExpiredText);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        const GainerKennung('Pause'),
+        Text(
+          formatRestTimerCountdown(rest.remainingSeconds),
+          style: GainerTypography.timer.copyWith(color: colors.primaryText),
+        ),
+      ],
     );
   }
 }
