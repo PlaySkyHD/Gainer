@@ -1,46 +1,62 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/theme.dart';
+import 'training_window_keys.dart';
 
-/// Runder Start/Stopp-Button des Pausentimers. Laufend zeigt er orange mit
-/// Stopp-Symbol, sonst in Akzentfarbe mit Start-Symbol.
+/// Fenstertaste zum Anhalten und Fortsetzen der Pause (Spec 9.3):
+/// - läuft sie: neutrale Taste mit ⏸ („Anhalten“)
+/// - angehalten: neutrale Taste mit ▶ („Fortsetzen“)
+/// - bereit oder abgelaufen: Signaltaste mit ▶ („Pause starten“), die eine
+///   Hauptaktion; mit [label] steht daneben der Text, etwa „Start“
+///
+/// Beendet wird die Pause nie hier, sondern über ✕ bzw. „Pause beenden“; ein
+/// ■ läse sich daneben wie ein zweites Beenden. Anhalten ist neutral, nicht
+/// orange: Es ist ein Zustandswechsel, keine Warnung.
 class RestTimerToggleButton extends StatelessWidget {
   const RestTimerToggleButton({
-    required this.running,
+    required this.phase,
     required this.onPressed,
-    this.diameter = GainerRadii.iconButtonDiameter,
-    this.startLabel = 'Pause starten',
-    this.stopLabel = 'Pause stoppen',
+    this.size = GainerSizes.windowKey,
+    this.semanticLabel,
+    this.label,
     super.key,
   });
 
-  final bool running;
+  final RestTimerPhase phase;
   final VoidCallback onPressed;
-  final double diameter;
 
-  /// VoiceOver-Bezeichnung im angehaltenen bzw. laufenden Zustand.
-  final String startLabel;
-  final String stopLabel;
+  /// Kantenlänge der Taste; Standard 52.
+  final double size;
+
+  /// VoiceOver-Bezeichnung; ohne Angabe die des Pausentimers je Phase
+  /// („Anhalten“, „Fortsetzen“, „Pause starten“). Der Timer für Dehnen und
+  /// Mobilität nennt hier seine eigenen Aktionen.
+  final String? semanticLabel;
+
+  /// Sichtbarer Text neben ▶ im Bereitzustand, etwa „Start“.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final background = running ? colors.warning : colors.accent;
-    return Semantics(
-      button: true,
-      label: running ? stopLabel : startLabel,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: Size.square(diameter),
-        color: background,
-        borderRadius: GainerRadii.pill,
-        onPressed: onPressed,
-        child: Icon(
-          running ? CupertinoIcons.stop_fill : CupertinoIcons.play_fill,
-          size: diameter * 0.42,
-          color: colors.onAccent,
-        ),
-      ),
+    final running = phase == RestTimerPhase.running;
+    final ready =
+        phase == RestTimerPhase.ready || phase == RestTimerPhase.expired;
+    return TrainingWindowKey(
+      icon: running ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+      label: ready ? label : null,
+      size: size,
+      kind: ready
+          ? TrainingWindowKeyKind.signal
+          : TrainingWindowKeyKind.neutral,
+      semanticLabel:
+          semanticLabel ??
+          switch (phase) {
+            RestTimerPhase.running => 'Anhalten',
+            RestTimerPhase.paused => 'Fortsetzen',
+            RestTimerPhase.ready || RestTimerPhase.expired => 'Pause starten',
+          },
+      onPressed: onPressed,
     );
   }
 }

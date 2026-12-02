@@ -158,6 +158,20 @@ void main() {
     expect(day.nutrition!.targetFatGrams, 80);
   });
 
+  test('nutrition knows which macros every entry of the day has', () async {
+    await harness.food(oct(14), kcal: 300, protein: 20, carbs: 30, fat: 10);
+    await harness.food(oct(14), kcal: 200, carbs: 40, fat: 5);
+
+    await model.load();
+
+    final nutrition = model.day(oct(14))!.nutrition!;
+    // Der zweite Eintrag hat kein Protein: 20 g sind nur eine Teilsumme.
+    expect(nutrition.proteinGrams, 20);
+    expect(nutrition.proteinComplete, isFalse);
+    expect(nutrition.carbohydrateComplete, isTrue);
+    expect(nutrition.fatComplete, isTrue);
+  });
+
   test('today has its nutrition target without logged food', () async {
     await harness.target(from: '2026-10-01', kcal: 2724, carbs: 332);
 

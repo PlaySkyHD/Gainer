@@ -2,18 +2,38 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
-import 'training_format.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
-/// Datum mit Uhrzeit wie „Do. 15. Okt., 17:41“.
-String formatWorkoutDateTime(DateTime local) =>
-    '${formatWeekdayShort(local)}. ${formatShortDate(local)}, ${formatClockTime(local)}';
+/// Startzeit nach der Datumsregel: „Heute, 17:41“, „Gestern, 17:41“, sonst
+/// „Do., 15. Okt., 17:41“.
+String formatWorkoutStart(DateTime local, {required DateTime now}) =>
+    formatGermanDateTime(local, today: now);
 
-/// Karte oberhalb der Übungen: Titel, Start- und Endzeit sowie Notizen.
-/// Die Zeiten werden nur über den Zeitwähler geändert; ungültige Werte
-/// lehnt das Sheet ab und lassen den bisherigen Stand stehen.
+/// Endzeit knapp: am Tag des Starts nur die Uhrzeit, sonst wie die Startzeit
+/// mit Tag („Heute, 00:40“, „Fr., 16. Okt., 00:40“).
+String formatWorkoutEnd(
+  DateTime endLocal, {
+  required DateTime startLocal,
+  required DateTime now,
+}) {
+  final sameDay =
+      endLocal.year == startLocal.year &&
+      endLocal.month == startLocal.month &&
+      endLocal.day == startLocal.day;
+  return sameDay
+      ? formatGermanTime(endLocal)
+      : formatGermanDateTime(endLocal, today: now);
+}
+
+/// Meta-Chips oberhalb der Übungen (Spec 9.3, Punkt 3): „Start 18:53“ mit
+/// Uhr, nach dem Beenden „Ende 19:40“, und „Notiz“ mit Sprechblase. Sie sind
+/// Tasten mit Symbol, nicht wählbar, und öffnen die vorhandenen Editoren.
+/// Eine vorhandene Notiz steht gekürzt darunter. Titel und Laufzeit stehen
+/// im Kopf des Screens. Die Zeiten werden nur über den Zeitwähler geändert;
+/// ungültige Werte lehnt das Sheet ab und lassen den bisherigen Stand stehen.
 class WorkoutMetadataCard extends StatelessWidget {
   const WorkoutMetadataCard({
     required this.viewModel,
@@ -28,78 +48,57 @@ class WorkoutMetadataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final endedAt = workout.endedAtUtc;
-    return GainerCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GainerPressable(
-            onTap: () => _editTitle(context),
-            semanticLabel: 'Titel bearbeiten: ${workout.title}',
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(GainerRadii.card),
+    final notes = _preview(workout.notes);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: GainerSpacing.xs,
+          runSpacing: GainerSpacing.xs,
+          children: [
+            GainerChoiceChip(
+              key: const ValueKey('workout-meta-start'),
+              label:
+                  'Start ${formatGermanTime(workout.startedAtUtc.toLocal())}',
+              selected: null,
+              expand: false,
+              leadingIcon: CupertinoIcons.clock,
+              onTap: () => _editStart(context),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.m,
-                GainerSpacing.m,
-                GainerSpacing.s,
+            // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
+            // Endzeit gibt es erst nach dem Beenden.
+            if (endedAt != null)
+              GainerChoiceChip(
+                key: const ValueKey('workout-meta-end'),
+                label: 'Ende ${formatGermanTime(endedAt.toLocal())}',
+                selected: null,
+                expand: false,
+                leadingIcon: CupertinoIcons.clock,
+                onTap: () => _editEnd(context),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      workout.title,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    CupertinoIcons.pencil,
-                    size: 18,
-                    color: colors.secondaryText,
-                  ),
-                ],
+            GainerChoiceChip(
+              key: const ValueKey('workout-meta-notes'),
+              label: 'Notiz',
+              selected: null,
+              expand: false,
+              leadingIcon: CupertinoIcons.text_bubble,
+              onTap: () => _editNotes(context),
+            ),
+          ],
+        ),
+        if (notes != null)
+          Padding(
+            padding: const EdgeInsets.only(top: GainerSpacing.xs),
+            child: Text(
+              notes,
+              key: const ValueKey('workout-meta-notes-preview'),
+              style: GainerTypography.meta.copyWith(
+                color: colors.secondaryText,
               ),
             ),
           ),
-          _Separator(color: colors.separator),
-          GainerListRow(
-            title: 'Startzeit',
-            value: formatWorkoutDateTime(workout.startedAtUtc.toLocal()),
-            onTap: () => _editStart(context),
-          ),
-          _Separator(color: colors.separator),
-          GainerListRow(
-            title: 'Endzeit',
-            value: endedAt == null
-                ? 'läuft'
-                : formatWorkoutDateTime(endedAt.toLocal()),
-            onTap: endedAt == null ? null : () => _editEnd(context),
-          ),
-          _Separator(color: colors.separator),
-          GainerListRow(
-            title: 'Notizen',
-            subtitle: _preview(workout.notes),
-            showChevron: true,
-            onTap: () => _editNotes(context),
-          ),
-        ],
-      ),
+      ],
     );
-  }
-
-  Future<void> _editTitle(BuildContext context) async {
-    final text = await showWorkoutTextSheet(
-      context: context,
-      title: 'Titel',
-      initialText: workout.title,
-      placeholder: 'Trainingstitel',
-      validate: viewModel.validateTitle,
-    );
-    if (text != null) await viewModel.setTitle(text);
   }
 
   Future<void> _editStart(BuildContext context) async {
@@ -142,21 +141,6 @@ String? _preview(String? notes) {
   if (text.isEmpty) return null;
   final firstLine = text.split('\n').first;
   return firstLine.length > 60 ? '${firstLine.substring(0, 60)}…' : firstLine;
-}
-
-class _Separator extends StatelessWidget {
-  const _Separator({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 0.5,
-      margin: const EdgeInsets.only(left: GainerSpacing.m),
-      color: color,
-    );
-  }
 }
 
 /// Zeitwähler im Sheet. Liefert die gewählte Zeit in UTC (minutengenau) oder `null` bei
@@ -240,76 +224,77 @@ class _WorkoutTimeSheetState extends State<_WorkoutTimeSheet> {
   }
 
   Widget _sheet(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(GainerRadii.card),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(GainerSpacing.m),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: GainerSheetGrabber()),
-              const SizedBox(height: GainerSpacing.xs),
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.title.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 72),
-                ],
+    return GainerSheetFrame(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerSheetHeader(
+              title: widget.title,
+              leading: GainerToolbarButton(
+                icon: CupertinoIcons.xmark,
+                semanticLabel: 'Abbrechen',
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
-              SizedBox(
-                height: 216,
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.dateAndTime,
-                  initialDateTime: _initial,
-                  use24hFormat: true,
-                  minuteInterval: 1,
-                  onDateTimeChanged: _changed,
-                ),
-              ),
-              if (_error case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-                  child: Text(
-                    error,
-                    textAlign: TextAlign.center,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
-                  ),
-                ),
-              GainerPillButton(
+              trailing: GainerPillButton(
                 label: 'Fertig',
-                expand: true,
                 onPressed: _error == null ? _save : null,
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.xs,
+                GainerSpacing.m,
+                GainerSpacing.l,
+              ),
+              // Die Ziffernfelder des Zeitwählers passen bis etwa 1,5-fache
+              // Schrift in die Breite; darüber würden sie abgeschnitten.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: GainerGroupedSection(
+                  children: [
+                    GainerDateRow(
+                      key: const ValueKey('workout-time-date'),
+                      title: 'Datum',
+                      value: _value,
+                      format: (value) => formatGermanRelativeDate(value),
+                      onChanged: (picked) => _changed(
+                        DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          _value.hour,
+                          _value.minute,
+                        ),
+                      ),
+                    ),
+                    GainerDateRow(
+                      key: const ValueKey('workout-time-clock'),
+                      title: 'Uhrzeit',
+                      value: _value,
+                      mode: GainerDateMode.time,
+                      minuteStep: 1,
+                      format: formatGermanTime,
+                      onChanged: _changed,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_error case final error?)
+              GainerErrorText(
+                error,
+                haptic: false,
+                padding: const EdgeInsets.fromLTRB(
+                  GainerSpacing.l,
+                  0,
+                  GainerSpacing.l,
+                  GainerSpacing.m,
+                ),
+              ),
+          ],
         ),
       ),
     );

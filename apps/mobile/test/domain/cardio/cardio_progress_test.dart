@@ -43,7 +43,7 @@ void main() {
   final now = DateTime(2026, 10, 21, 12);
 
   group('CardioProgress Wochen', () {
-    test('Spec: 95 / 150 min, 3 Einheiten, 1:42 h', () {
+    test('Spec: 95 / 150 min, 3 Einheiten, 1 h 42 min', () {
       final progress = CardioProgress.compute([
         session(
           DateTime(2026, 10, 19, 8),
@@ -67,7 +67,7 @@ void main() {
       expect(progress.currentWeek.totalDuration, const Duration(minutes: 102));
       expect(
         progress.currentWeekSummary(),
-        'Diese Woche 95 / 150 min · 3 Einheiten · 1:42 h',
+        'Diese Woche 95 / 150 min · 3 Einheiten · 1 h 42 min',
       );
       expect(progress.hasSessions, isTrue);
       expect(progress.hasZone2, isFalse);
@@ -101,7 +101,7 @@ void main() {
       expect(progress.currentWeek.sessionCount, 0);
       expect(
         progress.currentWeekSummary(),
-        'Diese Woche 0 / 200 min · 0 Einheiten · 0:00 h',
+        'Diese Woche 0 / 200 min · 0 Einheiten · 0 min',
       );
       expect(progress.efficiency, isEmpty);
       expect(progress.samePower, isNull);

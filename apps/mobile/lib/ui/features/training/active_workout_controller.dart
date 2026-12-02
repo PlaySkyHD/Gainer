@@ -35,6 +35,16 @@ class ActiveWorkoutController extends ChangeNotifier {
   Workout? _active;
   RestTimerController? _restTimer;
 
+  /// Letzte Scrollposition des Trainingsscreens je Training, nur im Speicher.
+  /// Minimieren verwirft den Screen; beim Wiederöffnen steht die Liste dann
+  /// wieder dort, wo sie war.
+  final Map<String, double> _scrollOffsets = {};
+
+  /// Erledigte Übungen, die beim Verlassen des Trainingsscreens noch offen
+  /// standen, je Training. Beim Wiederöffnen klappen sie zu; die gemerkte
+  /// Position gilt dann nicht mehr.
+  final Map<String, Set<String>> _openCompleteBlocks = {};
+
   /// Abmelden oder Kontowechsel kann den Controller während eines `await`
   /// entsorgen; [notifyListeners] ignoriert danach jede Meldung.
   bool _disposed = false;
@@ -50,6 +60,47 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Fehler des letzten Ladevorgangs; null, wenn er geklappt hat.
   Object? lastLoadError;
 
+  /// Gemerkte Scrollposition des Trainingsscreens; null ohne Wert.
+  double? scrollOffsetFor(String workoutId) => _scrollOffsets[workoutId];
+
+  /// Merkt die Scrollposition, solange das Training aktiv ist. Ein beendetes
+  /// oder gelöschtes Training merkt sich nichts.
+  void rememberScrollOffset(String workoutId, double offset) {
+    if (_active?.workoutId != workoutId) return;
+    _scrollOffsets[workoutId] = offset;
+  }
+
+  /// Trainings, in denen seit der letzten Pause ein Satz erfasst ist; dort ist
+  /// „Pause starten“ die Hauptaktion. Nur im Speicher, damit Minimieren den
+  /// Zustand nicht verliert.
+  final Set<String> _restSuggested = {};
+
+  /// Ob seit der letzten Pause ein Satz erfasst ist.
+  bool restSuggestedFor(String workoutId) => _restSuggested.contains(workoutId);
+
+  /// Merkt, ob „Pause starten“ gerade die Hauptaktion ist, solange das
+  /// Training aktiv ist.
+  void rememberRestSuggested(String workoutId, bool suggested) {
+    if (_active?.workoutId != workoutId) return;
+    if (suggested) {
+      _restSuggested.add(workoutId);
+    } else {
+      _restSuggested.remove(workoutId);
+    }
+  }
+
+  /// Erledigte Übungen, die beim letzten Verlassen offen standen; leer ohne
+  /// Wert.
+  Set<String> openCompleteBlocksFor(String workoutId) =>
+      _openCompleteBlocks[workoutId] ?? const {};
+
+  /// Merkt sich beim Verlassen, welche erledigten Übungen noch offen standen,
+  /// solange das Training aktiv ist.
+  void rememberOpenCompleteBlocks(String workoutId, Set<String> blockIds) {
+    if (_active?.workoutId != workoutId) return;
+    _openCompleteBlocks[workoutId] = Set.unmodifiable(blockIds);
+  }
+
   /// Liest den Stand aus dem lokalen Speicher. Wird nach jeder Änderung
   /// eines Trainings und nach Synchronisation aufgerufen.
   /// Schlägt das Lesen fehl, bleibt der letzte bekannte Stand erhalten. Der
@@ -60,6 +111,10 @@ class ActiveWorkoutController extends ChangeNotifier {
       lastLoadError = null;
       if (_disposed || _sameAs(workout)) return;
       _active = workout;
+      // Endet, verschwindet oder wechselt das Training, verfällt die Position.
+      _scrollOffsets.removeWhere((id, _) => id != workout?.workoutId);
+      _openCompleteBlocks.removeWhere((id, _) => id != workout?.workoutId);
+      _restSuggested.removeWhere((id) => id != workout?.workoutId);
       _syncRestTimer();
       notifyListeners();
     } catch (error, stackTrace) {

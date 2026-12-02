@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.da
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_analysis_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_context_test_support.dart';
 import 'training_test_support.dart';
 
@@ -67,7 +68,7 @@ void main() {
 
     await pumpContext(tester, scenario!.pulldown.id);
 
-    expect(find.text('Entwicklung (3 Monate)'), findsOneWidget);
+    expect(findKennung('Verlauf · 3 Monate'), findsOneWidget);
     expect(find.text('Stagniert'), findsOneWidget);
     expect(find.text('Reiz wechseln'), findsOneWidget);
     await scrollIntoView(tester, find.text('Latissimus: weniger Sätze'));
@@ -78,7 +79,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Bizeps (Hilfsmuskel): weniger Sätze'), findsOneWidget);
-    await scrollIntoView(tester, find.text('Anteil am Wochenvolumen'));
+    await scrollIntoView(tester, findKennung('Wochenvolumen'));
     expect(find.text('100 %'), findsNWidgets(2));
     expect(find.text('1,4 von 1,4 Sätzen je Woche'), findsOneWidget);
     await scrollIntoView(tester, find.text('Zug'));
@@ -113,7 +114,7 @@ void main() {
     );
     expect(find.text('Klimmzug'), findsWidgets);
     expect(find.text('Keine Einheit im Zeitraum'), findsOneWidget);
-    expect(find.text('Mögliche Ursachen'), findsNothing);
+    expect(findKennung('Mögliche Ursachen'), findsNothing);
     await scrollIntoView(tester, find.text('In keinem aktiven Plan'));
     await scrollIntoView(
       tester,
@@ -200,13 +201,13 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Alternativen'), findsOneWidget);
+    expect(findKennung('Alternativen'), findsOneWidget);
     expect(
       find.byKey(ValueKey('alternative-${scenario.pullup.id}')),
       findsOneWidget,
     );
     await scrollIntoView(tester, find.text('Latissimus: weniger Sätze'));
-    expect(find.text('Mögliche Ursachen'), findsOneWidget);
+    expect(findKennung('Mögliche Ursachen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

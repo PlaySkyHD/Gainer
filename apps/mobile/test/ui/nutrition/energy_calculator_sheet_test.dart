@@ -583,9 +583,9 @@ void main() {
       );
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2730');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.730');
 
       await _adopt(tester);
 
@@ -636,7 +636,7 @@ void main() {
       await _show(tester, find.byKey(const ValueKey('energy-adopt')));
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
     });
 
@@ -730,7 +730,7 @@ void main() {
 
       expect(await _textOf(tester, 'energy-body-fat'), '18,5');
       final footer = find.textContaining(
-        'Gewicht und Körperfett aus dem Check-in vom 29.11.',
+        'Gewicht und Körperfett aus dem Check-in vom 29. Nov.',
       );
       await _show(tester, footer);
       expect(footer, findsOne);
@@ -1090,7 +1090,7 @@ void main() {
       expect(find.byKey(const ValueKey('energy-review-error')), findsNothing);
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        isNot(anyOf('3300', '3138')),
+        isNot(anyOf('3300', '3.300', '3138', '3.138')),
       );
       harness.nutrition.failSaving = false;
       await _adopt(tester);
@@ -1121,7 +1121,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
     });
 
@@ -1180,9 +1180,9 @@ void main() {
       // Berechnet 3.138 und 2.730 kcal, bisher 2.788: Korrektur −150.
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2580');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.580');
       expect(await _textOf(tester, 'energy-review-rest-fatG'), '72');
       await _expectRow(
         tester,
@@ -1210,7 +1210,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
       expect(find.byKey(const ValueKey('energy-limit')), findsNothing);
     });
@@ -1227,9 +1227,9 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3138',
+        '3.138',
       );
-      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2730');
+      expect(await _textOf(tester, 'energy-review-rest-kilocalories'), '2.730');
       expect(await _textOf(tester, 'energy-review-rest-fatG'), '76');
       expect(find.byKey(const ValueKey('energy-limit-full')), findsNothing);
       await _adopt(tester);
@@ -1270,7 +1270,7 @@ void main() {
 
       expect(
         await _textOf(tester, 'energy-review-training-kilocalories'),
-        '2988',
+        '2.988',
       );
     });
 
@@ -1348,7 +1348,9 @@ void main() {
         '3300',
       );
       expect(await _textOf(tester, 'energy-weight'), '177,41');
-      final footer = find.textContaining('Gewicht aus dem Check-in vom 29.11.');
+      final footer = find.textContaining(
+        'Gewicht aus dem Check-in vom 29. Nov.',
+      );
       await _show(tester, footer);
       expect(footer, findsOne);
       await _expectRow(tester, 'energy-result-rest-day', '2.730 kcal');
@@ -1609,6 +1611,36 @@ void main() {
         find.byType(GainerSheetFrame),
         matchesGoldenFile(
           'goldens/energy_calculator_sheet_${brightness.name}.png',
+        ),
+      );
+    }, tags: ['golden']);
+  }
+
+  // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('Ergebnis mit Verlauf ${brightness.name}', (tester) async {
+      _size(tester, height: 2600);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith();
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyCalculatorSheet(feature: harness.feature),
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile(
+          'goldens/energy_calculator_observed_${brightness.name}.png',
         ),
       );
     }, tags: ['golden']);

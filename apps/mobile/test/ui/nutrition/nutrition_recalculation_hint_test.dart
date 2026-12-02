@@ -21,6 +21,7 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
 import '../../support/contract_fixture.dart';
 import '../../support/personal_data_support.dart';
+import '../core/real_fonts.dart';
 import '../training/training_test_support.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000418';
@@ -49,10 +50,11 @@ Future<_Harness> _pump(
   String localDate = '2026-12-29',
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  double width = 390,
   double height = 844,
   Future<ObservedExpenditure> Function()? observed,
 }) async {
-  tester.view.physicalSize = Size(390, height);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -438,4 +440,47 @@ void main() {
       );
     }, tags: ['golden']);
   }
+
+  // Muss die letzte Gruppe bleiben: Die echten Schriften gelten ab hier für
+  // den Rest der Datei, die Goldens darüber brauchen die Testschrift.
+  group('mit echten Schriften auf 320 pt', () {
+    setUpAll(loadGainerFonts);
+
+    // Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter, 1,5 an
+    // der Schwelle. Die Anzeige „+160 kcal“ ist ab 1,3 gekappt.
+    for (final scale in const [1.3, 1.5, 2.0]) {
+      testWidgets('Textgröße $scale: Hinweise laufen nicht über', (
+        tester,
+      ) async {
+        await _pump(tester, textScale: scale, width: 320, height: 568);
+        for (final row in [_hint, _dismiss]) {
+          await tester.scrollUntilVisible(row, 120, scrollable: _page());
+          expect(row, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Textgröße $scale: „Rate verfehlt“ läuft nicht über', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          textScale: scale,
+          width: 320,
+          height: 568,
+          observed: _missed,
+        );
+        for (final row in [
+          _rateMiss,
+          find.byKey(const ValueKey('nutrition-rate-miss-delta')),
+          _apply,
+          _dismiss,
+        ]) {
+          await tester.scrollUntilVisible(row, 120, scrollable: _page());
+          expect(row, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

@@ -20,16 +20,24 @@ void main() {
       formatCardioDuration(const Duration(minutes: 18, seconds: 20)),
       '18:20 min',
     );
+    // Im Fließtext dieselbe Uhr-Dauer wie überall, die Einheit nur dahinter.
     expect(
       formatCardioDuration(const Duration(hours: 1, minutes: 5)),
-      '1:05 h',
+      '1:05:00 h',
     );
     expect(formatCardioDuration(const Duration(seconds: 80)), '1:20 min');
     expect(formatCardioDuration(const Duration(seconds: 5)), '0:05 min');
     expect(
       formatCardioDuration(const Duration(hours: 1, minutes: 2, seconds: 40)),
-      '1:02 h',
+      '1:02:40 h',
     );
+  });
+
+  test('Countdown und Phasendauer folgen der Uhr-Regel', () {
+    expect(formatCountdown(const Duration(seconds: 42)), '0:42');
+    expect(formatCountdown(const Duration(minutes: 2, seconds: 30)), '2:30');
+    expect(formatPhaseDuration(300), '5:00');
+    expect(formatPhaseDuration(3900), '1:05:00');
   });
 
   test('Tagebuchdauer rundet auf die nächste Minute', () {

@@ -52,7 +52,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(TrainingAnalysisScreen), findsOneWidget);
-    expect(find.text('Trainingsanalyse'), findsWidgets);
+    expect(find.text('Analyse'), findsWidgets);
   });
 
   testWidgets('Liste zeigt Status, Empfehlung und Ermüdung', (tester) async {
@@ -65,7 +65,8 @@ void main() {
     expect(
       find.descendant(
         of: exerciseRow(analysisBenchId),
-        matching: find.text('Steigt'),
+        // Vor „Steigt“ steht das ↑-Symbol im selben Text.
+        matching: find.textContaining('Steigt'),
       ),
       findsOneWidget,
     );

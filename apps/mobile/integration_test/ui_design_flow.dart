@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
+import '../test/ui/core/kennung_finder.dart';
 import 'ui_design_fixture.dart';
 
 /// Baut die App für ein Theme. Integrationstests nutzen `fixture.app`, die
@@ -35,7 +36,7 @@ Future<void> runProgrammaticTabChecks(
 
   fixture.controller.shell.selectTab(MobileArea.body.index);
   await tester.pumpAndSettle();
-  expect(find.text('Verlauf'), findsOneWidget);
+  expect(find.byKey(const ValueKey('body-open-checkin')), findsOneWidget);
   fixture.controller.shell.selectTab(MobileArea.nutrition.index);
   await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('nutrition-entry-name')), findsOneWidget);
@@ -60,7 +61,8 @@ Future<void> runUiDesignCaptureFlow(
   // Übersicht: oben heute mit Plan-Karte und Gewicht, unten der Monatskalender.
   expect(find.byKey(const ValueKey('calendar-date-pill')), findsOneWidget);
   expect(find.byKey(const ValueKey('training-today-card')), findsOneWidget);
-  expect(find.text('Gewicht'), findsWidgets);
+  // Panelköpfe sind Kennungen („GEWICHT“).
+  expect(findKennung('Gewicht'), findsWidgets);
   await _scrollActiveTabUntilVisible(
     tester,
     find.byKey(const ValueKey('calendar-month-grid')),
@@ -70,7 +72,7 @@ Future<void> runUiDesignCaptureFlow(
   await tester.pumpAndSettle();
 
   await _tapTab(tester, 'Check-in');
-  expect(find.text('Verlauf'), findsOneWidget);
+  expect(find.byKey(const ValueKey('body-open-checkin')), findsOneWidget);
   await capture('tab-checkin');
   await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
   await tester.pumpAndSettle();
@@ -86,12 +88,11 @@ Future<void> runUiDesignCaptureFlow(
   await tester.pumpAndSettle();
   expect(find.byKey(const ValueKey('body-save-goal')), findsOneWidget);
   await capture('sheet-goal');
+  // Das Startdatum klappt einen Kalender direkt im Sheet auf.
   await tester.tap(find.byKey(const ValueKey('body-start-date')));
   await tester.pumpAndSettle();
-  expect(find.text('Fertig'), findsOneWidget);
+  expect(find.byKey(const ValueKey('gainer-calendar-title')), findsOneWidget);
   await capture('date-picker');
-  await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
-  await tester.pumpAndSettle();
   await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
   await tester.pumpAndSettle();
 
