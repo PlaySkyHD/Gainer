@@ -16,6 +16,8 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
+import '../core/kennung_finder.dart';
+
 const accountId = '00000000-0000-4000-8000-000000000004';
 
 void main() {
@@ -481,7 +483,7 @@ void main() {
     expect(at('manual').dy, lessThan(at('meals').dy));
     expect(at('meals').dy, lessThan(at('salt').dy));
     // Ohne zuletzt verwendete Lebensmittel gibt es keinen leeren Abschnitt.
-    expect(find.text('Zuletzt verwendet'), findsNothing);
+    expect(findKennung('Zuletzt verwendet'), findsNothing);
   });
 
   group('BLS search', () {
@@ -564,7 +566,13 @@ void main() {
           '50',
         );
         await tester.pump();
-        expect(find.text('174 kcal'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('nutrition-amount-kcal')),
+            matching: find.text('174'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
         await tester.pumpAndSettle();
         expect(
@@ -610,7 +618,7 @@ void main() {
           find.byKey(const ValueKey('nutrition-search-source')),
           findsNothing,
         );
-        expect(find.text('Zuletzt verwendet'), findsOneWidget);
+        expect(findKennung('Zuletzt verwendet'), findsOneWidget);
         expect(harness.viewModel.localResults, isEmpty);
       },
     );
@@ -1123,7 +1131,7 @@ void main() {
     await tester.pumpAndSettle();
     // Zuletzt verwendet steht auf der Startseite mit der gewohnten Menge;
     // war sie in Stück, beginnt der Mengenschritt in Stück.
-    expect(find.text('Zuletzt verwendet'), findsOneWidget);
+    expect(findKennung('Zuletzt verwendet'), findsOneWidget);
     expect(find.text('1 Stück · 78 kcal'), findsOneWidget);
     // Der Eintrag steht auch im Tagebuch unter dem Sheet.
     await tester.tap(find.text('Ei, Größe M').last);
@@ -1135,7 +1143,13 @@ void main() {
     );
     await tester.tap(plus);
     await tester.pump();
-    expect(find.text('155 kcal'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-amount-kcal')),
+        matching: find.text('155'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
     await tester.pumpAndSettle();
 

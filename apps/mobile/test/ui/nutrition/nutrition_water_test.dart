@@ -224,10 +224,11 @@ void main() {
 
     expect(saved, isFalse);
     expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('nutrition-water-error')))
-          .data,
-      'Mehr als 10.000 ml am Tag sind nicht möglich.',
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-water-error')),
+        matching: find.text('Mehr als 10.000 ml am Tag sind nicht möglich.'),
+      ),
+      findsOneWidget,
     );
     expect(_valueText(tester), '9.900 / 2.500 ml');
     expect(harness.viewModel.errorOperation, NutritionErrorOperation.water);

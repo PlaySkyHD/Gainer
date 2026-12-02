@@ -5,10 +5,13 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_water_card.dart';
+
+import '../core/real_fonts.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000005';
 const _date = '2026-10-12';
@@ -24,9 +27,11 @@ const _entryScales = [1.1, 1.2, 1.3, 2.0];
 /// `> 1.15`, Tagebuchzeilen ab `> 1.5`.
 const _sheetScales = [1.1, 1.15, 1.2, 1.3, 1.5, 2.0];
 
-/// Die Tageskarte stapelt, sobald drei Makrospalten nicht mehr passen (bei
-/// 320 pt schon bei 1,0); geprüft wird um die frühere Schwelle herum.
-const _dayCardScales = [1.2, 1.25, 1.3, 2.0];
+/// Das Panel Tagesziel stellt die Makros ab 1,15 als Zeilen
+/// (`GainerNutritionSummary.macroRowsFrom`) oder schon früher, wenn drei
+/// Spalten nicht passen; Anzeigen kappen bei 1,3. Die Vorschlagskarte „Wie
+/// gestern“ stapelt ab 1,5.
+const _dayCardScales = [1.1, 1.15, 1.3, 1.4, 1.5, 2.0];
 
 const _egg = NutritionFood(
   name: 'Ei, Größe M',
@@ -37,6 +42,10 @@ const _egg = NutritionFood(
 );
 
 void main() {
+  // Anzeigen, Kennungen und Skalenbeschriftungen stehen in Geist Mono; die
+  // Testschrift wäre breiter (Spec 4.5).
+  setUpAll(loadGainerFonts);
+
   for (final scale in _waterScales) {
     testWidgets('water card at 320 pt and text scale $scale', (tester) async {
       _narrowView(tester);
@@ -179,13 +188,25 @@ void main() {
 
   for (final scale in _dayCardScales) {
     testWidgets('day card at 320 pt and text scale $scale', (tester) async {
-      final viewModel = await _pumpScreen(tester, scale);
+      final viewModel = await _pumpScreen(tester, scale, seed: _seedDay);
       addTearDown(viewModel.dispose);
       await viewModel.addFood(_egg, amountGrams: 50, pieceCount: 1);
       await tester.pumpAndSettle();
+      // „+“ steht im Kopf über der Liste.
+      expect(
+        find.byKey(const ValueKey('nutrition-add-food')).hitTestable(),
+        findsOneWidget,
+      );
       for (final key in [
+        'nutrition-day-kind-chip',
+        'nutrition-kcal-centre',
         'nutrition-day-summary',
+        'nutrition-averages-entry',
         'nutrition-entry-${viewModel.snapshot!.day.entries.single.entryId}',
+        'meal-add-breakfast',
+        // Vorschlag „Wie gestern“ in der leeren Mahlzeit.
+        'meal-copy-dinner',
+        'nutrition-copy-meal',
       ]) {
         final finder = find.byKey(ValueKey(key));
         await tester.scrollUntilVisible(
@@ -249,6 +270,43 @@ Widget _app(double scale, Widget home) => CupertinoApp(
   home: CupertinoPageScaffold(child: SafeArea(child: home)),
 );
 
+/// Ziele mit Ruhetag (Tagesart-Chip) und ein Abendessen von gestern für
+/// „Wie gestern“.
+Future<void> _seedDay(NutritionRepository repository) async {
+  const target = NutritionDayTarget(
+    inputMode: NutritionTargetInputMode.grams,
+    kilocalories: 2400,
+    proteinGrams: 165,
+    carbohydrateGrams: 260,
+    fatGrams: 75,
+  );
+  await repository.saveTargets(
+    training: target,
+    restDay: const NutritionDayTarget(
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: 2150,
+      proteinGrams: 165,
+      carbohydrateGrams: 200,
+      fatGrams: 75,
+    ),
+    saltGrams: null,
+    fiberGrams: null,
+  );
+  await repository.saveEntry(
+    '2026-10-11',
+    NutritionEntry(
+      entryId: '00000000-0000-4000-8000-000000000901',
+      meal: NutritionMeal.dinner,
+      position: 0,
+      productName: 'Lachsfilet mit Kartoffeln und Brokkoli',
+      brand: null,
+      amountGrams: 180,
+      per100Grams: const NutritionTotals(kilocalories: 202, proteinGrams: 20),
+      source: null,
+    ),
+  );
+}
+
 Finder _verticalScrollable() => find.byWidgetPredicate(
   (widget) =>
       widget is Scrollable && widget.axisDirection == AxisDirection.down,
@@ -256,15 +314,25 @@ Finder _verticalScrollable() => find.byWidgetPredicate(
 
 Future<NutritionViewModel> _pumpScreen(
   WidgetTester tester,
-  double scale,
-) async {
+  double scale, {
+  Future<void> Function(NutritionRepository repository)? seed,
+}) async {
   _narrowView(tester);
   final database = LocalDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   final repository = NutritionRepository(
     store: LocalSyncStore(database: database, accountId: _accountId),
     clock: () => DateTime.utc(2026, 10, 12, 10),
+    // Ohne Rhythmus und Trainings ist jeder Tag ein Ruhetag; mit Ruhetag-Ziel
+    // zeigt der Tag den Tagesart-Chip.
+    scheduleProjection: () async => TrainingScheduleProjection(
+      schedule: null,
+      plans: const [],
+      workouts: const [],
+      today: LocalDay(2026, 10, 12),
+    ),
   );
+  await seed?.call(repository);
   final viewModel = NutritionViewModel(
     repository: repository,
     localDate: _date,

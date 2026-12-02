@@ -607,12 +607,12 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final text = tester.widget<Text>(find.text('Kohlenhydrate'));
-      // Gestapelt stehen Namen und Werte ungekürzt und unverkleinert; nur die
-      // Zahl im Ring passt sich an.
+      // Als Zeilen stehen Namen und Werte ungekürzt und unverkleinert; nur
+      // die Leitzahl passt sich an.
       expect(text.maxLines, isNull);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('nutrition-day-macros')),
+        find.ancestor(
+          of: find.text('Kohlenhydrate'),
           matching: find.byType(FittedBox),
         ),
         findsNothing,

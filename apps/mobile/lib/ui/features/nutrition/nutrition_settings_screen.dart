@@ -83,7 +83,7 @@ class _NutritionSettingsScreenState extends State<NutritionSettingsScreen> {
           children: [
             GainerListRow(
               title: 'Wasser erfassen',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('nutrition-settings-water'),
                 value: values.waterEnabled,
                 onChanged: (value) => widget.preferences.update(

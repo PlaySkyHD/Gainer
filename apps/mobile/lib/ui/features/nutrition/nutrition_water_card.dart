@@ -31,7 +31,6 @@ class NutritionWaterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final label = '${formatWaterMl(amountMl)} / ${formatWaterMl(goalMl)} ml';
     final buttons = [
@@ -95,19 +94,12 @@ class NutritionWaterCard extends StatelessWidget {
                     ],
                   ],
                 ),
+              // Fehler mit Fehlersymbol (Spec 3.4), angesagt und spürbar.
               if (error case final message?)
-                Padding(
+                GainerErrorText(
+                  message,
+                  key: const ValueKey('nutrition-water-error'),
                   padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      message,
-                      key: const ValueKey('nutrition-water-error'),
-                      style: GainerTypography.label.copyWith(
-                        color: colors.destructive,
-                      ),
-                    ),
-                  ),
                 ),
             ],
           ),

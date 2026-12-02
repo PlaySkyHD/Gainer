@@ -277,7 +277,8 @@ class _FoodSearchField extends StatelessWidget {
       onTap: launch,
       semanticLabel: 'Lebensmittel suchen',
       minSize: 0,
-      effect: GainerPressEffect.scale,
+      // Das Feld hebt sich gedrückt hervor (Spec 7), es gibt nicht nach.
+      borderRadius: BorderRadius.circular(GainerRadii.field),
       child: IgnorePointer(child: ExcludeSemantics(child: field)),
     );
     if (!withBarcode) return launcher;
@@ -306,56 +307,6 @@ class _FoodSearchField extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Runder „+“-Knopf am Ende einer Zeile von „Zuletzt verwendet“: trägt die
-/// gewohnte Menge ohne Mengenschritt ein. Getönt, damit er neben der
-/// gefüllten Hauptaktion ruhig bleibt; die Trefferfläche ist mindestens
-/// 44 pt groß, Fläche und Symbol wachsen mit der Schrift.
-class _QuickAddButton extends StatelessWidget {
-  const _QuickAddButton({
-    required this.semanticLabel,
-    required this.onPressed,
-    super.key,
-  });
-
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onPressed != null;
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
-    final diameter = 30 * scale;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: semanticLabel,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        minimumSize: Size.square(
-          math.max(GainerPressFeedback.minTouchTarget, diameter),
-        ),
-        padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        child: Container(
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.accent.withValues(alpha: enabled ? 0.14 : 0.06),
-          ),
-          child: Icon(
-            CupertinoIcons.add,
-            size: 18 * scale,
-            color: enabled ? colors.accent : colors.disabledText,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -425,38 +376,37 @@ class _QuickActionTile extends StatelessWidget {
     final label = Text(
       action.label,
       textAlign: TextAlign.center,
-      style: GainerTypography.label.copyWith(
-        fontWeight: FontWeight.w600,
+      style: GainerTypography.footnote.copyWith(
         color: enabled ? colors.primaryText : colors.disabledText,
       ),
     );
+    final radius = BorderRadius.circular(GainerRadii.key);
+    // Kachel als Taste (Spec 9.5): Feld mit Radius 12, gedrückt zum
+    // Druckschatten; mit „Kontrast erhöhen“ trägt das Feld seine Kontur.
     return GainerPressable(
       key: action.key,
       onTap: action.onTap,
       semanticLabel: action.label,
       minSize: 0,
-      effect: GainerPressEffect.scale,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+      effect: GainerPressEffect.press,
+      fill: colors.elevatedSurface,
+      border: Border.all(color: colors.fieldBorder),
+      borderRadius: radius,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.xxs,
+          vertical: GainerSpacing.s,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.xxs,
-            vertical: GainerSpacing.s,
-          ),
-          // Symbole stehen oben auf einer Linie, auch wenn eine Beschriftung
-          // zweizeilig umbricht.
-          child: Column(children: [icon, const SizedBox(height: 6), label]),
-        ),
+        // Symbole stehen oben auf einer Linie, auch wenn eine Beschriftung
+        // zweizeilig umbricht.
+        child: Column(children: [icon, const SizedBox(height: 6), label]),
       ),
     );
   }
 }
 
-/// Abschnittsüberschrift mit optionalem Textknopf rechts, z. B.
-/// „Zuletzt verwendet · Alle anzeigen“.
+/// Abschnittsüberschrift als Kennung mit optionalem Verweis rechts, z. B.
+/// „ZULETZT VERWENDET · Alle anzeigen ›“ (Spec 9.5).
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
@@ -472,34 +422,26 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final label = actionLabel;
     final heading = Semantics(
       header: true,
-      child: Text(
-        title,
-        style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
-      ),
+      child: gainerSectionTitle(context, title),
     );
     final action = label == null
         ? null
-        : CupertinoButton(
+        : GainerTextAction(
             key: actionKey,
-            padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
-            minimumSize: const Size(44, 36),
+            label: label,
+            chevron: true,
             onPressed: onAction,
-            child: Text(
-              label,
-              style: GainerTypography.body.copyWith(color: colors.accent),
-            ),
           );
-    // Bei großer Schrift steht der Textknopf unter dem Titel, damit keiner
+    // Bei großer Schrift steht der Verweis unter dem Titel, damit keiner
     // mitten im Wort bricht.
     final stacked = _largeText(context);
     return Padding(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         left: GainerSpacing.xxs,
-        bottom: GainerSpacing.xxs,
+        bottom: action == null ? GainerSpacing.xs : 0,
       ),
       child: stacked
           ? Column(
@@ -606,9 +548,7 @@ class _AmountStep extends StatelessWidget {
                   Text(
                     food.name,
                     key: const ValueKey('nutrition-amount-food'),
-                    style: GainerTypography.title.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+                    style: GainerTypography.titleLarge.copyWith(
                       color: colors.primaryText,
                     ),
                   ),
@@ -619,12 +559,22 @@ class _AmountStep extends StatelessWidget {
                       per100Grams: food.per100Grams,
                       pieceGrams: food.pieceGrams,
                     ),
-                    style: GainerTypography.label.copyWith(
+                    style: GainerTypography.meta.copyWith(
                       color: colors.secondaryText,
                     ),
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: GainerSpacing.m),
+            // Kalorien und Protein für diese Menge über der Zahl (Spec 9.5),
+            // als Anzeigen in Mono.
+            _AmountFigures(
+              kcal: kcal == null ? null : _fmtKcal(kcal),
+              protein: !knowsProtein || protein == null
+                  ? null
+                  : _fmtGrams(protein),
+              showProtein: knowsProtein,
             ),
             const SizedBox(height: GainerSpacing.m),
             if (pieceGrams != null) ...[
@@ -698,24 +648,6 @@ class _AmountStep extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: GainerSpacing.s),
-            GainerGroupedSection(
-              children: [
-                GainerListRow(
-                  key: const ValueKey('nutrition-amount-kcal'),
-                  title: 'Kalorien',
-                  value: kcal == null ? '–' : '${_fmtKcal(kcal)} kcal',
-                  valueColor: colors.primaryText,
-                ),
-                if (knowsProtein)
-                  GainerListRow(
-                    key: const ValueKey('nutrition-amount-protein'),
-                    title: 'Protein',
-                    value: protein == null ? '–' : '${_fmtGrams(protein)} g',
-                    valueColor: colors.primaryText,
-                  ),
-              ],
-            ),
             const SizedBox(height: GainerSpacing.l),
             GainerPillButton(
               key: const ValueKey('nutrition-amount-add'),
@@ -741,6 +673,93 @@ class _AmountStep extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Kalorien und Protein der gewählten Menge als Anzeigen nebeneinander,
+/// darunter ihre Namen in Geist. Ohne gültige Menge steht „–“.
+class _AmountFigures extends StatelessWidget {
+  const _AmountFigures({
+    required this.kcal,
+    required this.protein,
+    required this.showProtein,
+  });
+
+  final String? kcal;
+  final String? protein;
+  final bool showProtein;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _AmountFigure(
+            key: const ValueKey('nutrition-amount-kcal'),
+            value: kcal,
+            unit: 'kcal',
+            label: 'Kalorien',
+            spokenUnit: 'Kilokalorien',
+          ),
+        ),
+        if (showProtein) ...[
+          const SizedBox(width: GainerSpacing.m),
+          Expanded(
+            child: _AmountFigure(
+              key: const ValueKey('nutrition-amount-protein'),
+              value: protein,
+              unit: 'g',
+              label: 'Protein',
+              spokenUnit: 'Gramm',
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _AmountFigure extends StatelessWidget {
+  const _AmountFigure({
+    required this.value,
+    required this.unit,
+    required this.label,
+    required this.spokenUnit,
+    super.key,
+  });
+
+  final String? value;
+  final String unit;
+  final String label;
+  final String spokenUnit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final number = value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GainerReadout(
+          value: number ?? '–',
+          unit: number == null ? null : unit,
+          size: GainerReadoutSize.s,
+          semanticsLabel: number == null
+              ? '$label: keine gültige Menge'
+              : '$label $number $spokenUnit',
+        ),
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: GainerTypography.footnote.copyWith(
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -800,24 +819,30 @@ class _BigNumberFieldState extends State<_BigNumberField> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final style = GainerTypography.largeTitle.copyWith(
-      fontSize: 40,
-      fontWeight: FontWeight.w700,
+    // Die Menge ist eine Anzeige (Spec 9.5): Geist Mono 44 pt, wie jede
+    // Anzeige höchstens auf das 1,3-Fache vergrößert.
+    final style = GainerTypography.readoutXL.copyWith(
       color: colors.primaryText,
-      fontFeatures: const [FontFeature.tabularFigures()],
     );
-    return MergeSemantics(
-      child: Semantics(
-        label: widget.semanticLabel,
-        child: CupertinoTextField.borderless(
-          controller: widget.controller,
-          focusNode: _focus,
-          textAlign: TextAlign.center,
-          keyboardType: _decimalKeyboard,
-          padding: EdgeInsets.zero,
-          style: style,
-          placeholder: '0',
-          placeholderStyle: style.copyWith(color: colors.placeholderText),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: GainerReadout.maxTextScale,
+      child: MergeSemantics(
+        child: Semantics(
+          label: widget.semanticLabel,
+          child: CupertinoTextField.borderless(
+            controller: widget.controller,
+            focusNode: _focus,
+            textAlign: TextAlign.center,
+            keyboardType: _decimalKeyboard,
+            padding: EdgeInsets.zero,
+            style: style,
+            cursorColor: colors.primaryText,
+            placeholder: '0',
+            placeholderStyle: style.copyWith(
+              color: colors.placeholderText,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
         ),
       ),
     );
@@ -907,7 +932,7 @@ class _PieceDisclosureState extends State<_PieceDisclosure> {
         GainerListRow(
           key: const ValueKey('nutrition-piece-toggle'),
           title: 'In Stück angeben',
-          trailing: CupertinoSwitch(value: _open, onChanged: _toggle),
+          trailing: GainerSwitch(value: _open, onChanged: _toggle),
           onTap: () => _toggle(!_open),
         ),
         if (_open) ...[

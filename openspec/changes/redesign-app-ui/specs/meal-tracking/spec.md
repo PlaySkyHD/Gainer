@@ -103,6 +103,20 @@ Ohne Online-Anbindung MUST das Hinzufügen-Sheet die Schnellaktionen „Barcode�
 - **WHEN** er das Hinzufügen-Sheet für eine Mahlzeit öffnet
 - **THEN** sind „Barcode“, „KI-Schätzung“ und „Etikett scannen“ blass und nicht tippbar, darunter steht „Barcode, KI-Schätzung und Etikett scannen: Nur mit Verbindung.“, und das Suchfeld bleibt verfügbar
 
+### Requirement: Rückmeldung im Ernährungstag
+
+Hinzufügen, Sichern, Übernehmen, Entfernen und Archivieren SHALL kurz bestätigt werden: eine Bestätigung oben, die von selbst verschwindet, Haptik und eine VoiceOver-Ansage. Die Bestätigung MUST NOT als bleibende Karte im Tagebuch stehen. Hinweise eines Werkzeugs (etwa „Keine Treffer“) SHALL im Hinzufügen-Sheet beim Werkzeug stehen. Ein Barcode-Treffer SHALL spürbar sein, „nicht gefunden“ als Warnung.
+
+#### Scenario: Eintrag hinzugefügt
+- **GIVEN** das Hinzufügen-Sheet zeigt „Salz hinzufügen“ mit „Teelöffel“
+- **WHEN** der Nutzer „Salz hinzufügen“ tippt
+- **THEN** schließt das Sheet, oben erscheint kurz die Bestätigung „„Salz“ hinzugefügt.“ mit leichter Haptik und verschwindet nach etwa 1,6 Sekunden
+
+#### Scenario: Eintrag gelöscht
+- **GIVEN** ein Eintrag im Frühstück
+- **WHEN** der Nutzer ihn nach links wischt und das Löschen bestätigt
+- **THEN** erscheint kurz „Eintrag entfernt.“ mit Lösch-Haptik
+
 ## ADDED Requirements
 
 ### Requirement: Direkte Aktionen bei Gerichten und Vorlagen
@@ -181,7 +195,7 @@ War die App mindestens 30 Minuten im Hintergrund, SHALL das Ernährungstagebuch 
 
 ### Requirement: Zuletzt verwendet mit einem Tipp
 
-In Mahlzeiten des Tages SHALL jede Zeile von „Zuletzt verwendet“ rechts einen runden Knopf „+“ mit mindestens 44 pt Trefferfläche zeigen. Er MUST die genannte gewohnte Menge (Gramm oder Stück, mit Quelle) ohne Mengenschritt in die gewählte Mahlzeit eintragen und mit Haptik und „<Name> · <Menge> <zur Mahlzeit> hinzugefügt.“ bestätigen. Während eines Speicherns ist „+“ gesperrt. Bestandteile eines Gerichts erhalten kein „+“.
+In Mahlzeiten des Tages SHALL jede Zeile von „Zuletzt verwendet“ rechts eine Werkzeugtaste „+“ (44 × 44 pt, Radius 12) zeigen. Sie MUST die genannte gewohnte Menge (Gramm oder Stück, mit Quelle) ohne Mengenschritt in die gewählte Mahlzeit eintragen und mit Haptik und „<Name> · <Menge> <zur Mahlzeit> hinzugefügt.“ bestätigen. Während eines Speicherns ist „+“ gesperrt. Bestandteile eines Gerichts erhalten kein „+“.
 
 #### Scenario: Skyr zu den Snacks
 - **GIVEN** „Skyr natur“ steht mit 250 g · 158 kcal unter „Zuletzt verwendet“ im Hinzufügen-Sheet für die Snacks
@@ -219,7 +233,7 @@ In Mahlzeiten des Tages SHALL jede Zeile von „Zuletzt verwendet“ rechts eine
 
 ### Requirement: Fertig nur ohne eigene Hauptaktion
 
-Im Modus „Mehrere hinzufügen“ SHALL „Fertig“ als gefüllte Kapsel im Kopf der Seiten ohne eigene Hauptaktion stehen (Startseite, Zuletzt verwendet, Suche, Gespeicherte Gerichte). Seiten mit eigener gefüllter Hauptaktion (Menge, Manuell, Salz, Etikett, Schätzen, Barcode) MUST kein „Fertig“ zeigen.
+Im Modus „Mehrere hinzufügen“ SHALL „Fertig“ als Signal-Kopftaste im Kopf der Seiten ohne eigene Hauptaktion stehen (Startseite, Zuletzt verwendet, Suche, Gespeicherte Gerichte). Seiten mit eigener gefüllter Hauptaktion (Menge, Manuell, Salz, Etikett, Schätzen, Barcode) MUST kein „Fertig“ zeigen.
 
 #### Scenario: Manuell ohne Fertig
 - **GIVEN** das Sheet ist im Modus „Mehrere hinzufügen“ auf der Startseite offen
