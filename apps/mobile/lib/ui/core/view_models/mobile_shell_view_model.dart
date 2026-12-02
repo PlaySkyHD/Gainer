@@ -1,18 +1,22 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
+import '../components/gainer_glyphs.dart';
 
 enum MobileArea {
   calendar('Übersicht', CupertinoIcons.square_grid_2x2),
-  body('Check-in', CupertinoIcons.heart),
-  nutrition('Essen', CupertinoIcons.drop),
-  training('Training', CupertinoIcons.sportscourt),
-  more('Mehr', CupertinoIcons.ellipsis);
+  body('Check-in', CupertinoIcons.gauge),
+  nutrition('Essen', CupertinoIcons.cart, GainerGlyph.forkKnife),
+  training('Training', CupertinoIcons.sportscourt, GainerGlyph.dumbbell),
+  more('Mehr', CupertinoIcons.ellipsis_circle);
 
-  const MobileArea(this.label, this.icon);
+  const MobileArea(this.label, this.icon, [this.glyph]);
 
   final String label;
   final IconData icon;
+
+  /// Gezeichnetes Symbol, wenn es kein passendes Cupertino-Icon gibt.
+  final GainerGlyph? glyph;
 }
 
 class MobileShellViewModel extends ChangeNotifier {

@@ -6,8 +6,9 @@ import '../../../domain/models/cardio/cardio_progress.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
-import '../training/training_format.dart';
+import '../training/contrast_tones.dart';
 import 'cardio_format.dart';
 import 'cardio_progress_charts.dart';
 
@@ -356,9 +357,16 @@ class _WeeksCard extends StatelessWidget {
           CardioWeeklyBars(
             values: values,
             goal: progress.weeklyTargetMinutes,
-            barColor: colors.accent.withValues(alpha: .45),
+            // Vergangene Wochen ruhiger als die laufende, aber mit 3:1
+            // (mit „Kontrast erhöhen“ 4,5:1) gegen die Karte: an den Balken
+            // stehen keine Werte.
+            barColor: toneAtContrast(
+              [colors.surface, colors.accent],
+              graphicContrast(highContrast: MediaQuery.highContrastOf(context)),
+            ),
             currentColor: colors.accent,
             goalColor: colors.secondaryText,
+            surfaceColor: colors.surface,
             labelStyle: labelStyle,
             semanticLabel:
                 'Minuten pro Woche, letzte ${weeks.length} Wochen: '
@@ -371,7 +379,7 @@ class _WeeksCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  formatShortDate(weeks.first.start),
+                  formatGermanDate(weeks.first.start),
                   style: labelStyle,
                 ),
               ),

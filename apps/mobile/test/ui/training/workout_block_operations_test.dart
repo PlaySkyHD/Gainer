@@ -270,4 +270,48 @@ void main() {
     expect(stored.exercises.single.sets.single.repetitions, isNull);
     expect(stored.endedAtUtc, isNotNull);
   });
+
+  test('clearSetValues leert nur Gewicht und Wiederholungen', () async {
+    final model = await open([
+      _block(
+        'a',
+        'sa',
+        'Bankdrücken',
+        sets: const [
+          LoggedSet(
+            setId: 'set',
+            setType: SetType.warmup,
+            weightKg: 100,
+            repetitions: 8,
+            notes: 'Notiz',
+          ),
+        ],
+      ),
+    ]);
+
+    expect(await model.clearSetValues('a', 'set'), isTrue);
+
+    final set = model.workout!.exercises.single.sets.single;
+    expect(set.weightKg, isNull);
+    expect(set.repetitions, isNull);
+    expect(set.setType, SetType.warmup);
+    expect(set.notes, 'Notiz');
+    final stored = await harness.repository.readWorkout(model.workoutId);
+    expect(stored!.exercises.single.sets.single.weightKg, isNull);
+  });
+
+  test('wasJustRecorded gilt 500 ms ab dem Erfassen', () async {
+    final model = await open([_block('a', 'sa', 'Bankdrücken')]);
+    expect(model.wasJustRecorded('set'), isFalse);
+
+    await model.setWeight('a', 'set', 100);
+    expect(model.wasJustRecorded('set'), isFalse);
+    await model.setRepetitions('a', 'set', 8);
+    expect(model.wasJustRecorded('set'), isTrue);
+
+    harness.now = harness.now.add(const Duration(milliseconds: 499));
+    expect(model.wasJustRecorded('set'), isTrue);
+    harness.now = harness.now.add(const Duration(milliseconds: 1));
+    expect(model.wasJustRecorded('set'), isFalse);
+  });
 }

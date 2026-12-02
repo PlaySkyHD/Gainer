@@ -14,20 +14,32 @@ import 'schedule_day_actions.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_sheet.dart';
 import 'training_today_card.dart';
+import 'workout_screen.dart';
 
-/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus, Planliste mit Umordnen,
-/// Duplizieren und Archivieren sowie der Rhythmus-Editor.
+/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus (mit „Fortsetzen“, solange
+/// ein Training läuft), Zeile „Rhythmus“, Planliste mit „Neuer Plan“,
+/// Umordnen, Duplizieren und Archivieren sowie der Katalog.
 enum _PlanAction { start, duplicate, archive }
 
 class TrainingPlansSection extends StatefulWidget {
   const TrainingPlansSection({
     required this.repository,
     required this.activeWorkout,
+    this.editing = false,
+    this.onEditableChanged,
     super.key,
   });
 
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
+
+  /// Bearbeiten-Modus der Planliste (Archivieren, Umordnen). Geschaltet wird
+  /// er über „Bearbeiten“ in der Leiste des Trainings-Tabs, an derselben
+  /// Stelle wie im Tagebuch.
+  final bool editing;
+
+  /// Meldet, ob es Pläne zum Bearbeiten gibt; ohne Pläne fehlt „Bearbeiten“.
+  final ValueChanged<bool>? onEditableChanged;
 
   @override
   State<TrainingPlansSection> createState() => _TrainingPlansSectionState();
@@ -37,7 +49,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   late final TrainingPlansViewModel _viewModel = TrainingPlansViewModel(
     repository: widget.repository,
   );
-  bool _editing = false;
+  bool get _editing => widget.editing;
+
+  /// Zuletzt gemeldeter Stand für [TrainingPlansSection.onEditableChanged].
+  bool? _reportedEditable;
 
   /// Reihenfolge während eines Umordnens, bis das Speichern abgeschlossen ist.
   List<String>? _pendingOrder;
@@ -49,6 +64,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   @override
   void initState() {
     super.initState();
+    _viewModel.addListener(_reportEditable);
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.load());
   }
@@ -69,8 +85,17 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     _viewModel.load();
   }
 
+  /// Meldet nach jedem Laden, ob es Pläne gibt.
+  void _reportEditable() {
+    final editable = _viewModel.plans.isNotEmpty;
+    if (editable == _reportedEditable) return;
+    _reportedEditable = editable;
+    widget.onEditableChanged?.call(editable);
+  }
+
   @override
   void dispose() {
+    _viewModel.removeListener(_reportEditable);
     widget.activeWorkout.removeListener(_onActiveWorkoutChanged);
     _viewModel.dispose();
     super.dispose();
@@ -99,6 +124,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (mounted) await _viewModel.load();
   }
 
+  Future<void> _resume() async {
+    final running = widget.activeWorkout.active;
+    if (running == null) return;
+    await openWorkoutScreen(
+      context,
+      repository: widget.repository,
+      activeWorkout: widget.activeWorkout,
+      workoutId: running.workoutId,
+    );
+    if (mounted) await _viewModel.load();
+  }
+
   Future<void> _openSchedule() async {
     final changed = await showTrainingScheduleSheet(
       context,
@@ -107,7 +144,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (changed && mounted) await _viewModel.load();
   }
 
-  Future<void> _openDayActions(ScheduledTraining training) async {
+  Future<void> _openDayActions(
+    ScheduledTraining training, {
+    ScheduledTrainingChoice? choice,
+  }) async {
     final projection = _viewModel.projection;
     if (projection == null) return;
     final changed = await showScheduledTrainingActions(
@@ -115,6 +155,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       repository: widget.repository,
       projection: projection,
       training: training,
+      choice: choice,
     );
     if (changed && mounted) await _viewModel.load();
   }
@@ -299,15 +340,33 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           onStart: _start,
           onSetup: _openSchedule,
           onActions: _openDayActions,
+          activeWorkout: widget.activeWorkout,
+          onResume: _resume,
         ),
         const SizedBox(height: GainerSpacing.m),
       ],
+      if (!_editing && projection != null) ...[
+        _buildScheduleRow(),
+        const SizedBox(height: GainerSpacing.l),
+      ],
+      _buildPlansHeader(colors),
+      const SizedBox(height: GainerSpacing.xxs),
+      if (_editing) _buildEditableList(plans) else _buildList(plans, colors),
       if (plans.isEmpty)
-        _buildEmpty(colors)
-      else if (_editing)
-        _buildEditableList(plans)
-      else
-        _buildList(plans),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.xs,
+            GainerSpacing.m,
+            0,
+          ),
+          child: Text(
+            'Lege einen Plan an, z. B. „Push“, um Trainings schneller zu starten.',
+            style: GainerTypography.caption.copyWith(
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
     ];
   }
 
@@ -321,31 +380,6 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: GainerSpacing.xs,
-              runSpacing: GainerSpacing.xs,
-              children: [
-                GainerPillButton(
-                  label: 'Neuer Plan',
-                  icon: CupertinoIcons.add,
-                  onPressed: () => _openEditor(null),
-                ),
-                GainerPillButton(
-                  key: const ValueKey('training-plans-schedule'),
-                  label: 'Rhythmus',
-                  variant: GainerPillVariant.tonal,
-                  onPressed: _openSchedule,
-                ),
-                if (plans.isNotEmpty)
-                  GainerPillButton(
-                    key: const ValueKey('training-plans-edit-toggle'),
-                    label: _editing ? 'Fertig' : 'Bearbeiten',
-                    variant: GainerPillVariant.tonal,
-                    onPressed: () => setState(() => _editing = !_editing),
-                  ),
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.m),
             ..._stateChildren(plans, colors),
             const SizedBox(height: GainerSpacing.l),
             _buildCatalogSection(),
@@ -355,20 +389,83 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
-  Widget _buildEmpty(GainerColors colors) {
-    return GainerCard(
-      padding: const EdgeInsets.all(GainerSpacing.l),
+  /// Zeile „Rhythmus“ mit der gewählten Art; ohne Rhythmus „Einrichten“.
+  Widget _buildScheduleRow() {
+    final schedule = _viewModel.projection?.schedule;
+    final value = switch (schedule?.mode) {
+      null => 'Einrichten',
+      TrainingScheduleMode.cycle => 'Zyklus',
+      TrainingScheduleMode.weekly => 'Feste Tage',
+    };
+    // Bei großer Schrift steht die Art unter dem Titel statt daneben.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('training-plans-schedule'),
+          title: 'Rhythmus',
+          leadingIcon: CupertinoIcons.calendar,
+          value: stacked ? null : value,
+          subtitle: stacked ? value : null,
+          showChevron: true,
+          onTap: _openSchedule,
+        ),
+      ],
+    );
+  }
+
+  /// Überschrift „Pläne“. „Bearbeiten“ steht in der Leiste des Tabs.
+  Widget _buildPlansHeader(GainerColors colors) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.xs,
+        GainerSpacing.m,
+        GainerSpacing.xxs,
+      ),
       child: Text(
-        'Noch keine Pläne. Lege einen Plan an, z. B. „Push“, um Trainings schneller zu starten.',
-        textAlign: TextAlign.center,
-        style: GainerTypography.body.copyWith(color: colors.secondaryText),
+        'Pläne',
+        style: GainerTypography.label.copyWith(color: colors.secondaryText),
       ),
     );
   }
 
-  Widget _buildList(List<TrainingPlanModel> plans) {
+  /// „Neuer Plan“ als letzte Zeile der Planliste, wie „Hinzufügen“ in iOS.
+  Widget _newPlanRow(GainerColors colors) {
+    return GainerPressable(
+      key: const ValueKey('training-plans-new'),
+      onTap: () => _openEditor(null),
+      semanticLabel: 'Neuer Plan',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GainerSpacing.m,
+            vertical: 11,
+          ),
+          // Zeilenaktion (Spec 3.4): Aktionssymbol und Beschriftung 600.
+          child: Row(
+            children: [
+              GainerActionGlyph(CupertinoIcons.add, color: colors.accent),
+              const SizedBox(width: GainerSpacing.s),
+              Expanded(
+                child: Text(
+                  'Neuer Plan',
+                  style: GainerTypography.body.copyWith(
+                    color: colors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(List<TrainingPlanModel> plans, GainerColors colors) {
     return GainerGroupedSection(
-      header: 'Pläne',
       children: [
         for (final plan in plans)
           GainerSwipeToDelete(
@@ -386,6 +483,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
               longPressLabel: 'Aktionen',
             ),
           ),
+        _newPlanRow(colors),
       ],
     );
   }
@@ -415,9 +513,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                     children: [
                       CupertinoButton(
                         padding: EdgeInsets.zero,
-                        minimumSize: const Size.square(
-                          GainerRadii.iconButtonDiameter,
-                        ),
+                        minimumSize: const Size.square(GainerSizes.toolKey),
                         onPressed: () => _archive(plan),
                         child: Icon(
                           CupertinoIcons.archivebox,
@@ -443,8 +539,8 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                         child: ReorderableDragStartListener(
                           index: index,
                           child: SizedBox(
-                            width: GainerRadii.iconButtonDiameter,
-                            height: GainerRadii.iconButtonDiameter,
+                            width: GainerSizes.toolKey,
+                            height: GainerSizes.toolKey,
                             child: Icon(
                               CupertinoIcons.line_horizontal_3,
                               color: colors.secondaryText,

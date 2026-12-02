@@ -46,7 +46,7 @@ void main() {
     String query,
     String name,
   ) async {
-    await tester.tap(find.text('+ Übung hinzufügen'));
+    await tester.tap(find.text('Übung hinzufügen'));
     await settle(tester);
     await tester.enterText(find.byType(CupertinoSearchTextField), query);
     await settle(tester);
@@ -194,7 +194,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+      await tester.tap(find.byIcon(CupertinoIcons.minus).last);
       await settle(tester);
     }
 
@@ -221,7 +221,7 @@ void main() {
     expect(isEnabled(tester, 'Superset lösen'), isTrue);
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+      await tester.tap(find.byIcon(CupertinoIcons.minus).last);
       await settle(tester);
     }
 
@@ -242,7 +242,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
-    await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+    await tester.tap(find.byIcon(CupertinoIcons.minus).last);
     await settle(tester);
     await tester.tap(find.text('Fertig'));
     await settle(tester);
@@ -316,7 +316,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
-    await tester.tap(find.byIcon(CupertinoIcons.plus_circle).last);
+    await tester.tap(find.byIcon(CupertinoIcons.plus).last);
     await settle(tester);
 
     expect(
@@ -344,6 +344,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 
@@ -377,6 +384,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 
@@ -419,7 +433,8 @@ void main() {
     );
     await settle(tester);
 
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await settle(tester);
 
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
@@ -467,7 +482,8 @@ void main() {
     expect(slow.createCalls, 1);
     await tester.enterText(name, 'Push 2');
     await tester.pump();
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);

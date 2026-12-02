@@ -11,6 +11,8 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_water_card.dart';
 
+import '../core/kennung_finder.dart';
+
 const _accountId = '00000000-0000-4000-8000-000000000091';
 const _day = '2026-10-25';
 
@@ -90,6 +92,8 @@ void main() {
 
     expect(_amount, findsNothing);
     expect(find.text('Wasser'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Wasser'), findsNothing);
   });
 
   testWidgets('quick buttons add water offline as one waiting change', (
@@ -220,10 +224,11 @@ void main() {
 
     expect(saved, isFalse);
     expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('nutrition-water-error')))
-          .data,
-      'Mehr als 10.000 ml am Tag sind nicht möglich.',
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-water-error')),
+        matching: find.text('Mehr als 10.000 ml am Tag sind nicht möglich.'),
+      ),
+      findsOneWidget,
     );
     expect(_valueText(tester), '9.900 / 2.500 ml');
     expect(harness.viewModel.errorOperation, NutritionErrorOperation.water);
@@ -290,6 +295,13 @@ void main() {
     await _pump(tester, waterMl: 1250, textScale: 2);
 
     expect(tester.takeException(), isNull);
+    // Die Tageskarte ist bei großer Schrift höher; die Wasserkarte folgt
+    // darunter.
+    await tester.scrollUntilVisible(
+      _amount,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(_amount, findsOneWidget);
     await tester.ensureVisible(_add(500));
     await tester.pumpAndSettle();
@@ -321,7 +333,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsNothing);
 
-    await tester.pageBack();
+    // Zurück ist der runde Knopf des Gainer-Kopfs.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await tester.pumpAndSettle();
     expect(_valueText(tester), '0 / 3.000 ml');
     final stored = await harness.repository.preferences.read();

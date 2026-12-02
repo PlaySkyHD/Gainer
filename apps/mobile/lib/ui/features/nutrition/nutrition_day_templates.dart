@@ -41,7 +41,6 @@ Future<SaveTemplateChoice?> showSaveTemplateSheet(
   required List<NutritionDayTemplate> templates,
 }) => showGainerSheet<SaveTemplateChoice>(
   context: context,
-  heightFactor: 0.75,
   builder: (_) => SaveTemplateSheet(templates: templates),
 );
 
@@ -92,11 +91,15 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // So hoch wie der Inhalt; lange Listen scrollen.
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GainerSheetHeader(
-          title: 'Als Vorlage speichern',
+          // Wie die Aktion, die das Sheet öffnet; bei großer Schrift bricht
+          // der Titel neben „Sichern“ in zwei Zeilen um.
+          title: 'Vorlage speichern',
           trailing: _mode == _SaveMode.create
               ? GainerPillButton(
                   key: const ValueKey('template-save'),
@@ -109,8 +112,9 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
                 )
               : null,
         ),
-        Expanded(
+        Flexible(
           child: ListView(
+            shrinkWrap: true,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(
               GainerSpacing.m,
@@ -205,13 +209,14 @@ Future<NutritionDayTemplate?> showChooseTemplateSheet(
   required List<NutritionDayTemplate> templates,
 }) => showGainerSheet<NutritionDayTemplate>(
   context: context,
-  heightFactor: 0.7,
   builder: (sheetContext) => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const GainerSheetHeader(title: 'Aus Vorlage befüllen'),
-      Expanded(
+      Flexible(
         child: ListView(
+          shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(
             GainerSpacing.m,
             GainerSpacing.s,

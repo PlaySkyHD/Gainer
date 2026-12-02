@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_running_card.dart';
 
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -60,6 +61,27 @@ void main() {
     await pumpUi(tester);
   }
 
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('laufende Werte passen bei 320 pt und Textgröße $scale', (
+      tester,
+    ) async {
+      await startRunning(tester, bpm: 130);
+      await openLive(tester, textScale: scale);
+      tester.view.physicalSize = const Size(320, 844);
+      await pumpUi(tester);
+
+      final stats = find.byKey(const ValueKey('cardio-live-stats'));
+      await scrollIntoView(tester, stats);
+      for (final label in ['Dauer', 'Ø-Puls', 'Max-Puls']) {
+        expect(
+          find.descendant(of: stats, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   String stateLabel(WidgetTester tester) => tester
       .widget<Text>(find.byKey(const ValueKey('cardio-live-state')))
       .data!;
@@ -81,7 +103,8 @@ void main() {
     expect(stateColor(tester), GainerStatusColors.success(Brightness.light));
     expect(find.text('Ziel'), findsOneWidget);
     expect(find.text('125–140 bpm'), findsOneWidget);
-    expect(find.text('1:30 min'), findsOneWidget);
+    // Laufende Dauer als Uhr ohne Einheit, wie der Pausentimer.
+    expect(find.text('1:30'), findsOneWidget);
     expect(find.text('Polar H10'), findsOneWidget);
     expect(find.text('Verbunden · Akku 80\u00A0%'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -126,11 +149,11 @@ void main() {
   testWidgets('die Dauer läuft jede Sekunde weiter', (tester) async {
     await startRunning(tester, bpm: 130, after: const Duration(seconds: 10));
     await openLive(tester);
-    expect(find.text('0:10 min'), findsOneWidget);
+    expect(find.text('0:10'), findsOneWidget);
 
     harness.now = t0.add(const Duration(seconds: 12));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('0:12 min'), findsOneWidget);
+    expect(find.text('0:12'), findsOneWidget);
   });
 
   testWidgets('Zielbereich ändern gilt sofort', (tester) async {
@@ -211,7 +234,7 @@ void main() {
 
     expect(harness.controller.isRunning, isFalse);
     expect(find.byType(CardioDetailScreen), findsOneWidget);
-    expect(find.text('Kennzahlen'), findsOneWidget);
+    expect(findKennung('Kennzahlen'), findsOneWidget);
   });
 
   testWidgets('ab 60 s verwirft erst eine zweite Bestätigung', (tester) async {

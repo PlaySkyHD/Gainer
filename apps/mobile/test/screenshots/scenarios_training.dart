@@ -1,0 +1,186 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'screenshot_harness.dart';
+
+/// Öffnet den Pausentimer über den „Timer“-Knopf des laufenden Trainings.
+Future<void> _openRestTimer(ScreenshotDriver d) => d.tapSemantics('Timer');
+
+/// Startet das Training aus dem Plan über die Heute-Karte der Übersicht.
+Future<void> _startPlanWorkout(ScreenshotDriver d) async {
+  await d.tab('Übersicht');
+  await d.tapKey('training-today-start');
+}
+
+/// Szenarien für den Bereich Training und Cardio.
+final trainingScenarios = <ScreenshotScenario>[
+  ScreenshotScenario('training', 'Tab Training: Tagebuch', (d) async {
+    await d.tab('Training');
+  }),
+  ScreenshotScenario('training-start-menu', 'Training: Plus-Pull-down', (
+    d,
+  ) async {
+    await d.tab('Training');
+    await d.tapSemantics('Training hinzufügen');
+  }),
+  ScreenshotScenario('training-plans', 'Training: Pläne', (d) async {
+    await d.tab('Training');
+    await d.tapText('Pläne');
+  }),
+  ScreenshotScenario(
+    'training-plans-active',
+    'Pläne mit laufendem Training: Fortsetzen',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tapSemantics('Minimieren');
+      await d.tab('Training');
+      await d.tapText('Pläne');
+    },
+  ),
+  ScreenshotScenario('training-statistics', 'Training: Statistik', (d) async {
+    await d.tab('Training');
+    await d.tapText('Statistik');
+  }),
+  ScreenshotScenario('training-plan-editor', 'Plan bearbeiten', (d) async {
+    await d.tab('Training');
+    await d.tapText('Pläne');
+    await d.tapKey('training-plan-00000000-0000-4000-8000-000000000006');
+  }),
+  ScreenshotScenario('training-exercises', 'Übungsbibliothek', (d) async {
+    await d.tab('Training');
+    await d.tapText('Pläne');
+    await d.scrollToKey('training-plans-exercises');
+    await d.tapKey('training-plans-exercises');
+  }),
+  ScreenshotScenario('training-workout-detail', 'Beendetes Training', (
+    d,
+  ) async {
+    await d.tab('Training');
+    await d.tapText('Ganzkörper A');
+  }),
+  ScreenshotScenario('training-active', 'Laufendes Training aus dem Plan', (
+    d,
+  ) async {
+    await _startPlanWorkout(d);
+  }),
+  ScreenshotScenario(
+    'training-active-filled',
+    'Laufendes Training: Sätze übernommen und Notiz',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tapSemantics('Satz 1, Vorwert übernehmen');
+      await d.tapSemantics('Satz 2, Vorwert übernehmen');
+      // Notiz zu Satz 3 der letzten Übung über das Satzmenü.
+      await d.tap(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Satzmenü' &&
+              widget.properties.hint == 'Satz 3',
+        ),
+      );
+      await d.tapText('Notiz hinzufügen');
+      await d.enterText(
+        find.byType(CupertinoTextField),
+        'Letzte Wdh. mit Hilfe',
+      );
+      await d.tapText('Fertig');
+    },
+  ),
+  ScreenshotScenario('training-active-menu', 'Laufendes Training: Menü', (
+    d,
+  ) async {
+    await _startPlanWorkout(d);
+    await d.tapSemantics('Weitere Aktionen');
+  }),
+  ScreenshotScenario('training-set-menu', 'Laufendes Training: Satzmenü', (
+    d,
+  ) async {
+    await _startPlanWorkout(d);
+    await d.tap(
+      find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.label == 'Satzmenü',
+          )
+          .first,
+    );
+  }),
+  ScreenshotScenario(
+    'training-exercise-picker',
+    'Laufendes Training: Übung hinzufügen',
+    (d) async {
+      await d.tab('Training');
+      await d.tapSemantics('Training hinzufügen');
+      await d.tapText('Leeres Training starten');
+      await d.tapText('Übung hinzufügen');
+    },
+  ),
+  ScreenshotScenario(
+    'training-minimized',
+    'Minimiertes Training über Tabs mit dem nächsten offenen Satz',
+    (d) async {
+      await _startPlanWorkout(d);
+      // Satz 1 der Kniebeuge erfassen: Die Leiste nennt dann Satz 2.
+      await d.tap(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == 'Satz 1, Vorwert übernehmen',
+            )
+            .first,
+      );
+      await d.tapSemantics('Minimieren');
+    },
+  ),
+  ScreenshotScenario('training-muscles', 'Statistik: Muskelkarte', (d) async {
+    await d.tab('Training');
+    await d.tapText('Statistik');
+    await d.scrollToKey('statistics-muscles');
+    await d.tapKey('statistics-muscles');
+  }),
+  ScreenshotScenario('training-analysis', 'Statistik: Analyse', (d) async {
+    await d.tab('Training');
+    await d.tapText('Statistik');
+    await d.scrollToKey('statistics-analysis');
+    await d.tapKey('statistics-analysis');
+  }),
+  ScreenshotScenario('cardio-start', 'Cardio starten (Sheet)', (d) async {
+    await d.tab('Training');
+    await d.tapSemantics('Training hinzufügen');
+    await d.tapText('Cardio starten');
+  }),
+  ScreenshotScenario('cardio-live', 'Laufende Cardio-Einheit', (d) async {
+    await d.tab('Training');
+    await d.tapSemantics('Training hinzufügen');
+    await d.tapText('Cardio starten');
+    await d.tapKey('cardio-start');
+  }),
+  ScreenshotScenario('training-rest-timer', 'Pausentimer im Training', (
+    d,
+  ) async {
+    await _startPlanWorkout(d);
+    await _openRestTimer(d);
+  }),
+  ScreenshotScenario(
+    'training-rest-timer-add',
+    'Pausentimer: Dauer für neuen Shortcut wählen',
+    (d) async {
+      await _startPlanWorkout(d);
+      await _openRestTimer(d);
+      await d.tapSemantics('Shortcut hinzufügen');
+    },
+  ),
+  ScreenshotScenario(
+    'training-workout-time',
+    'Startzeit des Trainings ändern',
+    (d) async {
+      await _startPlanWorkout(d);
+      // Bei großer Schrift stehen Startzeit und Notizen am Ende der Liste.
+      await d.scrollToText('Startzeit');
+      await d.tapText('Startzeit');
+      await d.tapKey('workout-time-clock');
+    },
+  ),
+];

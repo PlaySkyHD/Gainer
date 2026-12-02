@@ -388,6 +388,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
                         _primaryMuscles,
                         _secondaryMuscles,
                         colors,
+                        highContrast: MediaQuery.highContrastOf(context),
                       ),
                       onMuscleTap: editable ? _cycleMuscle : null,
                       semanticLabel:

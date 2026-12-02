@@ -6,8 +6,11 @@ import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../strava/strava_test_support.dart';
 import '../training/training_test_support.dart';
@@ -61,9 +64,20 @@ void main() {
     await openDetail(tester, session.sessionId);
 
     expect(find.text('Rad-Ergometer'), findsWidgets);
-    expect(find.text('So, 18. Okt. · 10:15 Uhr'), findsOneWidget);
+    // Datum mit Uhrzeit nach der Datumsregel („So., 18. Okt., 10:15“).
+    expect(
+      find.text(formatGermanDateTime(DateTime(2026, 10, 18, 10, 15))),
+      findsOneWidget,
+    );
     expect(find.text('Dauer'), findsOneWidget);
-    expect(find.text('0:20 min'), findsOneWidget);
+    // Beschriftete Uhr-Dauer ohne Einheit.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(GainerListRow, 'Dauer'),
+        matching: find.text('0:20'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Ø-Puls'), findsOneWidget);
     expect(find.text('128,5 bpm'), findsOneWidget);
     expect(find.text('Max-Puls'), findsOneWidget);
@@ -381,12 +395,16 @@ void main() {
     harness.strava = FakeStravaService(stravaStatus());
     await openDetail(tester, session.sessionId);
     expect(find.text('Strava'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Strava'), findsNothing);
 
     await markSynced(tester, session);
     harness.strava = FakeStravaService(stravaStatus(connected: false));
     await openDetail(tester, session.sessionId);
     await pumpUi(tester);
     expect(find.text('Strava'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Strava'), findsNothing);
   });
 
   testWidgets('fehlgeschlagener Export bietet erneutes Senden an', (

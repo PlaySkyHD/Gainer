@@ -79,6 +79,56 @@ class NutritionFood {
   final double? pieceGrams;
 }
 
+/// Zuletzt gegessene Menge eines Lebensmittels: Gramm und, wenn in Stück
+/// erfasst, die Stückzahl. [recency] ordnet Portionen über alle Lebensmittel:
+/// kleiner ist neuer.
+class RecentPortion {
+  const RecentPortion({
+    required this.grams,
+    required this.recency,
+    this.pieces,
+  });
+
+  final double grams;
+  final double? pieces;
+  final int recency;
+}
+
+/// Ein Lebensmittel aus „Zuletzt verwendet“ mit der gewohnten Menge, auch
+/// manuell erfasste (ohne [source]). Nährwerte und Stückgewicht stammen vom
+/// jüngsten Eintrag.
+class RecentFood {
+  const RecentFood({
+    required this.name,
+    required this.brand,
+    required this.per100Grams,
+    required this.source,
+    required this.last,
+    required this.lastByMeal,
+    this.pieceGrams,
+  });
+
+  final String name;
+  final String? brand;
+  final NutritionTotals per100Grams;
+
+  /// Null für manuell erfasste Lebensmittel.
+  final NutritionSource? source;
+  final double? pieceGrams;
+
+  /// Jüngste Portion über alle Mahlzeiten.
+  final RecentPortion last;
+
+  /// Jüngste Portion je Mahlzeit, in der das Lebensmittel vorkam.
+  final Map<NutritionMeal, RecentPortion> lastByMeal;
+
+  /// Gewohnte Menge in [meal], sonst die jüngste überhaupt.
+  RecentPortion portionFor(NutritionMeal meal) => lastByMeal[meal] ?? last;
+}
+
+/// Einträge einer Mahlzeit an einem früheren Tag, Quelle für „Wie gestern“.
+typedef PreviousMeal = ({String localDate, List<NutritionEntry> entries});
+
 /// Treffer der lokalen Suche; [partial], wenn keiner alle Wörter enthält.
 class LocalFoodSearch {
   const LocalFoodSearch({required this.foods, this.partial = false});
@@ -226,11 +276,12 @@ class NutritionSnapshot {
     required this.day,
     required this.meals,
     required this.targetSchedule,
-    required this.recentFoods,
+    this.recentFoods = const [],
     this.dayTarget,
     this.automaticDayKind = NutritionDayKind.rest,
     this.templates = const [],
     this.suggestedTemplate,
+    this.previousMeals = const {},
     this.waterMl = 0,
   });
   final NutritionDay day;
@@ -248,11 +299,15 @@ class NutritionSnapshot {
     automaticDayKind: automaticDayKind,
     templates: templates,
     suggestedTemplate: suggestedTemplate,
+    previousMeals: previousMeals,
     waterMl: amountMl,
   );
   final List<({String id, ReusableMeal value})> meals;
   final NutritionTargetSchedule? targetSchedule;
-  final List<NutritionFood> recentFoods;
+
+  /// Zuletzt verwendete Lebensmittel mit gewohnter Menge, neueste zuerst,
+  /// auch manuell erfasste.
+  final List<RecentFood> recentFoods;
 
   /// Ziel des Tages nach Tagesart; null ohne Ziele.
   final NutritionDayTargetResult? dayTarget;
@@ -265,6 +320,10 @@ class NutritionSnapshot {
 
   /// Vorlage, die zur Tagesart des leeren Tages passt (nur heute und künftig).
   final NutritionDayTemplate? suggestedTemplate;
+
+  /// Nur heute: je Mahlzeit der jüngste der sechs Vortage, an dem sie
+  /// Einträge hatte, für „Wie gestern“.
+  final Map<NutritionMeal, PreviousMeal> previousMeals;
 }
 
 /// Local-first diary, reusable meals and target phases over the account-bound SQLite outbox.
@@ -408,11 +467,16 @@ class NutritionRepository {
     final templates = await readTemplates();
     final automatic = automaticDayKind(LocalDay.parse(localDate), projection);
     final kind = day.dayKind ?? automatic;
+    // Ein Durchlauf über alle Tage für „Zuletzt verwendet“ und „Wie gestern“.
+    final history = await _allDays();
     return NutritionSnapshot(
       day: day,
       meals: List.unmodifiable(meals),
       targetSchedule: schedule,
-      recentFoods: await recentFoods(),
+      recentFoods: _recentFoodUses(history, limit: 20),
+      previousMeals: localDate == _dateString(clock())
+          ? _previousMeals(history, localDate)
+          : const {},
       dayTarget: dayTarget(
         localDate: localDate,
         targets: schedule,
@@ -530,6 +594,163 @@ class NutritionRepository {
     }
     return List.unmodifiable(result);
   }
+
+  /// Zuletzt verwendete Lebensmittel mit gewohnter Menge, auch manuell
+  /// erfasste. Neueste zuerst nach dem Kalendertag des Eintrags (nicht nach
+  /// der letzten Änderung des Tages), innerhalb eines Tages die spätere
+  /// Mahlzeit und Position zuerst. Gleich sind Name, Marke und Barcode.
+  Future<List<RecentFood>> recentFoodUses({int limit = 20}) async {
+    if (limit < 1 || limit > 50) throw RangeError.range(limit, 1, 50, 'limit');
+    return _recentFoodUses(await _allDays(), limit: limit);
+  }
+
+  /// Alle lokalen Tage, jede Zeile einmal dekodiert.
+  Future<List<NutritionDay>> _allDays() async => [
+    for (final row in onePerLocalDate(
+      await store.readAggregates(_nutritionDayType),
+    ))
+      NutritionDay.fromJson(_map(row.workingCopy)),
+  ];
+
+  static List<RecentFood> _recentFoodUses(
+    List<NutritionDay> days, {
+    required int limit,
+  }) {
+    final uses =
+        [
+          for (final day in days)
+            for (final entry in day.entries)
+              (date: day.localDate, entry: entry),
+        ]..sort((a, b) {
+          final byDate = b.date.compareTo(a.date);
+          if (byDate != 0) return byDate;
+          final byMeal = b.entry.meal.index.compareTo(a.entry.meal.index);
+          if (byMeal != 0) return byMeal;
+          return b.entry.position.compareTo(a.entry.position);
+        });
+    final foods =
+        <
+          String,
+          ({
+            NutritionEntry newest,
+            RecentPortion last,
+            Map<NutritionMeal, RecentPortion> byMeal,
+          })
+        >{};
+    for (final (index, use) in uses.indexed) {
+      final entry = use.entry;
+      final key =
+          '${entry.productName.toLowerCase()}|${entry.brand?.toLowerCase() ?? ''}|${entry.source?.barcode ?? ''}';
+      final portion = RecentPortion(
+        grams: entry.amountGrams,
+        pieces: entry.pieceCount,
+        recency: index,
+      );
+      final known = foods[key];
+      if (known != null) {
+        known.byMeal.putIfAbsent(entry.meal, () => portion);
+      } else if (foods.length < limit) {
+        foods[key] = (
+          newest: entry,
+          last: portion,
+          byMeal: {entry.meal: portion},
+        );
+      }
+    }
+    return List.unmodifiable([
+      for (final food in foods.values)
+        RecentFood(
+          name: food.newest.productName,
+          brand: food.newest.brand,
+          per100Grams: food.newest.per100Grams,
+          source: food.newest.source,
+          pieceGrams: food.newest.pieceGrams,
+          last: food.last,
+          lastByMeal: Map.unmodifiable(food.byMeal),
+        ),
+    ]);
+  }
+
+  /// Je Mahlzeit der jüngste Tag von [localDate] − 6 bis − 1 mit Einträgen
+  /// in ihr; sechs Tage, damit der Wochentag eindeutig bleibt.
+  static Map<NutritionMeal, PreviousMeal> _previousMeals(
+    List<NutritionDay> days,
+    String localDate,
+  ) {
+    final from = shiftLocalDate(localDate, -6);
+    final to = shiftLocalDate(localDate, -1);
+    final recent = [
+      for (final day in days)
+        if (day.localDate.compareTo(from) >= 0 &&
+            day.localDate.compareTo(to) <= 0)
+          day,
+    ]..sort((a, b) => b.localDate.compareTo(a.localDate));
+    final result = <NutritionMeal, PreviousMeal>{};
+    for (final day in recent) {
+      for (final meal in NutritionMeal.values) {
+        if (result.containsKey(meal)) continue;
+        final entries = [
+          for (final entry in day.entries)
+            if (entry.meal == meal) entry,
+        ]..sort((a, b) => a.position.compareTo(b.position));
+        if (entries.isNotEmpty) {
+          result[meal] = (
+            localDate: day.localDate,
+            entries: List.unmodifiable(entries),
+          );
+        }
+      }
+    }
+    return Map.unmodifiable(result);
+  }
+
+  /// Kopiert die Einträge von [meal] am Tag [fromDate] mit neuen IDs ans
+  /// Ende derselben Mahlzeit am Tag [toDate]. Menge, Stück, Nährwerte, Marke
+  /// und Quelle bleiben; ein manueller Eintrag bleibt manuell. Liest den
+  /// Quelltag erst jetzt, damit die Kopie dem aktuellen Stand entspricht.
+  /// Liefert die Zahl der kopierten Einträge.
+  Future<int> copyMealFromDay({
+    required String fromDate,
+    required String toDate,
+    required NutritionMeal meal,
+  }) => _serializedDay(() async {
+    final (row: _, day: source) = await _readDay(fromDate);
+    final copied = [
+      for (final entry in source.entries)
+        if (entry.meal == meal) entry,
+    ]..sort((a, b) => a.position.compareTo(b.position));
+    if (copied.isEmpty) return 0;
+    final (row: dayRow, :day) = await _readDay(toDate);
+    if (day.entries.length + copied.length > maxEntriesPerDay) {
+      throw const NutritionValidationException({
+        'entries': 'Ein Tag kann höchstens 200 Einträge haben.',
+      });
+    }
+    var position = day.entries
+        .where((item) => item.meal == meal)
+        .fold<int>(
+          0,
+          (max, item) => item.position >= max ? item.position + 1 : max,
+        );
+    final next = [
+      ...day.entries,
+      for (final entry in copied)
+        NutritionEntry(
+          entryId: ids(),
+          meal: meal,
+          position: position++,
+          productName: entry.productName,
+          brand: entry.brand,
+          amountGrams: entry.amountGrams,
+          per100Grams: entry.per100Grams,
+          source: entry.source,
+          pieceGrams: entry.pieceGrams,
+          pieceCount: entry.pieceCount,
+        ),
+    ];
+    await _saveDay(day.withEntries(next), dayRow);
+    return copied.length;
+  });
 
   /// Hintereinander laufende Lesen-Ändern-Schreiben-Abläufe auf Ernährungstage.
   /// Zwei schnelle Aktionen auf denselben Tag lesen sonst denselben Stand, und

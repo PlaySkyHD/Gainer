@@ -428,12 +428,19 @@ class MobileAuthController extends ChangeNotifier
     };
     _assertRouteAccountUnchanged(routeScope, generation);
     // Widget und Kurzbefehl zeigen den Tab selbst; ein offenes Vollbild
-    // darüber würde ihn verdecken. Die Live Activity holt dagegen das
-    // laufende Training bzw. die Cardio-Einheit nach vorn.
+    // darüber würde ihn verdecken. „Check-in öffnen“ öffnet dort das
+    // Formular von heute, wenn heute noch keins gesichert ist; gespeichert
+    // wird erst mit „Sichern“. Die Live Activity holt dagegen das laufende
+    // Training bzw. die Cardio-Einheit nach vorn.
     if (request.source != NativeRouteSource.liveActivity) {
       shell.requestCloseOverlays();
     }
     shell.selectTab(index);
+    // Ohne await seit der Kontoprüfung: Die Anfrage erreicht nur dieses Konto.
+    if (request.destination == NativeAppRoute.checkIn &&
+        request.source != NativeRouteSource.liveActivity) {
+      routeScope.bodyViewModel.requestTodayCheckIn();
+    }
     // Die Live Activity öffnet die laufende Cardio-Einheit, sonst das aktive
     // Training; ohne beides bleibt es beim Tab.
     if (request.source == NativeRouteSource.liveActivity &&

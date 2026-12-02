@@ -13,9 +13,6 @@ import 'training_statistics_view_model.dart';
 /// Zeitraum des Kontexts, wie der Standard von `get_exercise_context`.
 const contextPeriod = TrendPeriod.threeMonths;
 
-/// Alternativen im Kontext, wie der Standard von `get_exercise_alternatives`.
-const contextAlternatives = 5;
-
 enum ChartMetric { estimatedOneRepMax, maxWeight, volume }
 
 enum ChartPeriod { threeMonths, oneYear, all }

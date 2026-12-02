@@ -6,47 +6,125 @@ import '../../core/components/components.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
-enum _MainChoice { move, skip, catchUp, continueFromToday, undo }
+/// Tagesaktion eines geplanten Trainings, wie sie das Menü „…“ der Karte
+/// „Heute“ und das Kontext-Sheet anbieten.
+enum ScheduledTrainingChoice { move, skip, catchUp, continueFromToday, undo }
 
-/// Kontext-Sheet mit den Tagesaktionen für ein geplantes Training (D7). Es
-/// zeigt nur die Aktionen, die nach `training-schedule` zulässig sind; ohne
-/// zulässige Aktion erscheint nichts. Jede Aktion schreibt sofort lokal.
-/// Liefert true, wenn der Rhythmus geändert wurde.
+/// Rückmeldung der Tagesaktionen für [training]. [choice] ist die im Menü
+/// „…“ schon gewählte Aktion; ohne Wert (langes Drücken, VoiceOver-Aktion,
+/// Planzeile) zeigt [showScheduledTrainingActions] erst das Kontext-Sheet.
+typedef ScheduledTrainingActionsCallback = void Function(
+  ScheduledTraining training, {
+  ScheduledTrainingChoice? choice,
+});
+
+/// Ein Eintrag der Tagesaktionen mit Beschriftung, Symbol und Hinweis.
+typedef ScheduledTrainingMenuEntry = ({
+  ScheduledTrainingChoice choice,
+  String label,
+  IconData icon,
+  String? hint,
+});
+
+/// Die nach `training-schedule` zulässigen Tagesaktionen für [training], in
+/// der Reihenfolge des Sheets; „Aufheben“ steht am Ende.
+List<ScheduledTrainingMenuEntry> scheduledTrainingMenuEntries(
+  TrainingScheduleProjection projection,
+  ScheduledTraining training,
+) {
+  final actions = projection.actionsFor(training);
+  return [
+    for (final group in _mainGroups(
+      projection,
+      training,
+      actions,
+      _moves(actions),
+    ))
+      for (final action in group)
+        (
+          choice: action.value,
+          label: action.label,
+          icon: action.icon,
+          hint: action.hint,
+        ),
+  ];
+}
+
+List<ScheduleAction> _moves(List<ScheduleAction> actions) => [
+  for (final action in actions)
+    if (action.kind == ScheduleActionKind.shiftRhythm ||
+        action.kind == ScheduleActionKind.moveSingle)
+      action,
+];
+
+/// Ob [choice] für die zulässigen [actions] noch angeboten würde.
+bool _allows(
+  ScheduledTrainingChoice choice,
+  List<ScheduleAction> actions,
+  List<ScheduleAction> moves,
+) {
+  bool has(ScheduleActionKind kind) => actions.any((a) => a.kind == kind);
+  return switch (choice) {
+    ScheduledTrainingChoice.move => moves.isNotEmpty,
+    ScheduledTrainingChoice.skip => has(ScheduleActionKind.skip),
+    ScheduledTrainingChoice.catchUp => has(ScheduleActionKind.catchUpToday),
+    ScheduledTrainingChoice.continueFromToday => has(
+      ScheduleActionKind.continueFromToday,
+    ),
+    ScheduledTrainingChoice.undo => has(ScheduleActionKind.undo),
+  };
+}
+
+/// Tagesaktionen für ein geplantes Training (D7). Ohne vorab gewählte Aktion
+/// zeigt es ein Kontext-Sheet (langes Drücken, VoiceOver); hat das Menü „…“
+/// sie schon gewählt ([choice]), wird sie nach erneuter Prüfung direkt
+/// ausgeführt. Angeboten wird nur, was nach `training-schedule` zulässig
+/// ist; ohne zulässige Aktion geschieht nichts. Jede Aktion schreibt sofort
+/// lokal. Liefert true, wenn der Rhythmus geändert wurde.
 Future<bool> showScheduledTrainingActions(
   BuildContext context, {
   required TrainingLogRepository repository,
   required TrainingScheduleProjection projection,
   required ScheduledTraining training,
+  ScheduledTrainingChoice? choice,
 }) async {
   final actions = projection.actionsFor(training);
   if (actions.isEmpty) return false;
-  final moves = [
-    for (final action in actions)
-      if (action.kind == ScheduleActionKind.shiftRhythm ||
-          action.kind == ScheduleActionKind.moveSingle)
-        action,
-  ];
+  final moves = _moves(actions);
 
-  final choice = await showGainerActionSheet<_MainChoice>(
-    context: context,
-    title: '${training.planName} · ${scheduleDateLabel(training.date)}',
-    groups: _mainGroups(projection, training, actions, moves),
-  );
-  if (choice == null || !context.mounted) return false;
+  final ScheduledTrainingChoice? chosen;
+  if (choice != null) {
+    // Der Stand kann sich seit dem Öffnen des Menüs geändert haben.
+    if (!_allows(choice, actions, moves)) return false;
+    chosen = choice;
+  } else {
+    chosen = await showGainerActionSheet<ScheduledTrainingChoice>(
+      context: context,
+      title: '${training.planName} · ${scheduleDateLabel(training.date)}',
+      groups: _mainGroups(projection, training, actions, moves),
+    );
+  }
+  if (chosen == null || !context.mounted) return false;
 
-  final ScheduleAction? action = switch (choice) {
-    _MainChoice.move => await _chooseMove(context, projection, training, moves),
-    _MainChoice.skip => const ScheduleAction.skip(),
-    _MainChoice.catchUp => const ScheduleAction.catchUpToday(),
-    _MainChoice.continueFromToday => const ScheduleAction.continueFromToday(),
-    _MainChoice.undo => const ScheduleAction.undo(),
+  final ScheduleAction? action = switch (chosen) {
+    ScheduledTrainingChoice.move => await _chooseMove(
+      context,
+      projection,
+      training,
+      moves,
+    ),
+    ScheduledTrainingChoice.skip => const ScheduleAction.skip(),
+    ScheduledTrainingChoice.catchUp => const ScheduleAction.catchUpToday(),
+    ScheduledTrainingChoice.continueFromToday =>
+      const ScheduleAction.continueFromToday(),
+    ScheduledTrainingChoice.undo => const ScheduleAction.undo(),
   };
   if (action == null || !context.mounted) return false;
 
   return _applyAction(context, repository, training, action);
 }
 
-List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
+List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
   TrainingScheduleProjection projection,
   ScheduledTraining training,
   List<ScheduleAction> actions,
@@ -59,27 +137,27 @@ List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
         const GainerSheetAction(
           label: 'Verschieben…',
           icon: CupertinoIcons.arrow_right_arrow_left,
-          value: _MainChoice.move,
+          value: ScheduledTrainingChoice.move,
         ),
       if (has(ScheduleActionKind.skip))
         const GainerSheetAction(
           label: 'Überspringen',
           icon: CupertinoIcons.forward_end,
-          value: _MainChoice.skip,
+          value: ScheduledTrainingChoice.skip,
           hint: 'Alle anderen Tage bleiben, wie sie sind.',
         ),
       if (has(ScheduleActionKind.catchUpToday))
         const GainerSheetAction(
           label: 'Heute nachholen',
           icon: CupertinoIcons.arrow_counterclockwise,
-          value: _MainChoice.catchUp,
+          value: ScheduledTrainingChoice.catchUp,
           hint: 'Nur dieses Training liegt dann auf heute.',
         ),
       if (has(ScheduleActionKind.continueFromToday))
         const GainerSheetAction(
           label: 'Ab heute weiter',
           icon: CupertinoIcons.arrow_right_circle,
-          value: _MainChoice.continueFromToday,
+          value: ScheduledTrainingChoice.continueFromToday,
           hint: 'Der Rhythmus rückt nach, die Tage davor sind pausiert.',
         ),
     ],
@@ -88,7 +166,7 @@ List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
         GainerSheetAction(
           label: 'Aufheben',
           icon: CupertinoIcons.arrow_uturn_left,
-          value: _MainChoice.undo,
+          value: ScheduledTrainingChoice.undo,
           hint: training.status == ScheduledTrainingStatus.skipped
               ? 'Das Training ist wieder geplant.'
               : 'Das Training liegt wieder auf '

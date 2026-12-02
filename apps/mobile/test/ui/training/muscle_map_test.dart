@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
@@ -11,6 +12,7 @@ import 'package:gainer_mobile/ui/features/training/muscle_map_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_catalog_test_support.dart';
 import 'muscle_map_test_support.dart';
 import 'training_plans_test_support.dart';
@@ -95,7 +97,7 @@ void main() {
     await pumpScreen(tester);
     final row = find.byKey(ValueKey('missing-muscles-${scenario.curlId}'));
     await scrollIntoView(tester, row);
-    expect(find.text('Ohne Muskeln'), findsOneWidget);
+    expect(findKennung('Ohne Muskeln'), findsOneWidget);
 
     await tester.tap(row);
     await settle(tester);
@@ -110,7 +112,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(MuscleMapScreen), findsOneWidget);
-    expect(find.text('Ohne Muskeln'), findsNothing);
+    expect(findKennung('Ohne Muskeln'), findsNothing);
     await showRow(tester, Muscle.biceps);
     // Curls 3 Sätze als Hauptmuskel plus 1,5 aus Klimmzügen.
     expect(valueOf(tester, Muscle.biceps), '4,5 Sätze');
@@ -148,7 +150,7 @@ void main() {
       await settle(tester);
 
       expect(find.byType(ExerciseLibraryScreen), findsOneWidget);
-      final toggle = tester.widget<CupertinoSwitch>(
+      final toggle = tester.widget<GainerSwitch>(
         find.byKey(const ValueKey('exercise-library-without-muscles')),
       );
       expect(toggle.value, isTrue);

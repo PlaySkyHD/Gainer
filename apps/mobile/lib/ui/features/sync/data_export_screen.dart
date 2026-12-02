@@ -92,7 +92,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       if (!widget.online) 'Der Export geht nur mit Verbindung.',
       if (pendingCount > 0)
         '${pendingCount == 1 ? '1 Änderung ist noch nicht gesendet und fehlt' : '$pendingCount Änderungen sind noch nicht gesendet und fehlen'} '
-            'im Export. Synchronisiere zuerst unter „Sync & Gerätewechsel“.',
+            'im Export. Synchronisiere zuerst unter „Sync & Gerät“.',
       _contents,
     ];
     return GainerGroupedSection(

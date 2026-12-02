@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../core/components/components.dart';
+import '../../core/theme.dart';
 
 const cardioWarmupMinutes = [0, 1, 2, 3, 5];
 
-/// Wählt die Aufwärmzeit ohne Alarm (0, 1, 2, 3 oder 5 min). Andere Werte
-/// rasten auf die nächste Stufe ein.
+/// Wählt die Aufwärmzeit ohne Alarm in den Stufen 0, 1, 2, 3 und 5 min mit
+/// runden −/+-Knöpfen (52 pt) statt schmaler Segmente. Andere Werte rasten
+/// auf die nächste Stufe ein.
 class CardioWarmupPicker extends StatelessWidget {
   const CardioWarmupPicker({
     required this.seconds,
@@ -18,15 +20,55 @@ class CardioWarmupPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final minutes = cardioWarmupMinutes.reduce(
       (best, next) => (next * 60 - seconds).abs() < (best * 60 - seconds).abs()
           ? next
           : best,
     );
-    return GainerSegmentedControl<int>(
-      options: {for (final value in cardioWarmupMinutes) value: '$value'},
-      value: minutes,
-      onChanged: (value) => onChanged(value * 60),
+    final index = cardioWarmupMinutes.indexOf(minutes);
+    final label = minutes == 0 ? 'Ohne' : '$minutes min';
+    void step(int delta) => onChanged(cardioWarmupMinutes[index + delta] * 60);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GainerStepperButton(
+          key: const ValueKey('cardio-warmup-less'),
+          icon: CupertinoIcons.minus,
+          semanticLabel: 'Kürzer aufwärmen',
+          onStep: index > 0 ? () => step(-1) : null,
+        ),
+        // Bei großer Schrift auf schmalem Gerät wird der Wert kleiner,
+        // statt die Knöpfe hinauszuschieben.
+        Flexible(
+          child: Semantics(
+            label: 'Aufwärmen $label',
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 64),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: GainerTypography.body.copyWith(
+                    color: colors.primaryText,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        GainerStepperButton(
+          key: const ValueKey('cardio-warmup-more'),
+          icon: CupertinoIcons.plus,
+          semanticLabel: 'Länger aufwärmen',
+          onStep: index < cardioWarmupMinutes.length - 1 ? () => step(1) : null,
+        ),
+      ],
     );
   }
 }

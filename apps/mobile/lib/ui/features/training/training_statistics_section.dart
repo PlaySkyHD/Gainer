@@ -4,12 +4,12 @@ import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_statistics_area.dart';
 import 'exercise_statistics_screen.dart';
 import 'muscle_map_screen.dart';
 import 'training_analysis_screen.dart';
-import 'training_format.dart';
 import 'training_heatmap_card.dart';
 import 'training_statistics_view_model.dart';
 import 'training_trend_tiles.dart';
@@ -185,7 +185,7 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
             title: exercise.name,
             subtitle:
                 'Max. ${formatStatisticsWeight(exercise.maxWeightKg, model.weightUnit)} · '
-                'zuletzt ${formatShortDate(exercise.lastTrainedAtUtc.toLocal())}',
+                'zuletzt ${formatGermanDate(exercise.lastTrainedAtUtc)}',
             // Geschätztes One-Rep-Max aus dem besten Satz.
             value:
                 '1RM ${formatStatisticsWeight(exercise.estimatedOneRepMaxKg, model.weightUnit)}',

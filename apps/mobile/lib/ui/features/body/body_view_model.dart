@@ -74,6 +74,23 @@ class BodyViewModel extends ChangeNotifier {
     return date;
   }
 
+  /// Widget oder Kurzbefehl „Check-in öffnen“: Der Check-in-Screen öffnet
+  /// das Formular von heute, falls es noch keinen heutigen Check-in gibt.
+  /// „Heute“ bestimmt der Screen mit seiner Uhr.
+  bool todayCheckInRequested = false;
+
+  void requestTodayCheckIn() {
+    todayCheckInRequested = true;
+    _notify();
+  }
+
+  /// Liefert die Anfrage einmal und löscht sie danach.
+  bool takeTodayCheckInRequest() {
+    final requested = todayCheckInRequested;
+    todayCheckInRequested = false;
+    return requested;
+  }
+
   Future<void> load() => _run(() async {
     // Veröffentlicht die Kontoeinheit; ohne lesbare Einstellungen bleibt kg.
     try {

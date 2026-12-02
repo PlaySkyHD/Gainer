@@ -46,8 +46,6 @@ class _Pick {
   final String? planId;
 }
 
-enum _MenuAction { delete }
-
 class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   bool _loading = true;
   String? _loadError;
@@ -309,22 +307,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     }
   }
 
-  Future<void> _openMenu() async {
-    final action = await showGainerActionSheet<_MenuAction>(
-      context: context,
-      title: 'Rhythmus',
-      groups: const [
-        [
-          GainerSheetAction(
-            label: 'Rhythmus löschen',
-            icon: CupertinoIcons.trash,
-            value: _MenuAction.delete,
-            destructive: true,
-          ),
-        ],
-      ],
-    );
-    if (action != _MenuAction.delete || !mounted) return;
+  /// „Rhythmus löschen“ als rote Zeile am Ende des Inhalts, mit Rückfrage.
+  Future<void> _delete() async {
     final confirmed = await confirmGainerDelete(
       context,
       title: 'Rhythmus löschen?',
@@ -352,53 +336,18 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final canSave = !_loading && !_saving && _dirty && validation == null;
     return Column(
       children: [
-        // Eigene Kopfzeile: Neben „Speichern“ braucht das Kontextmenü Platz,
-        // der Titel schrumpft bei großer Schrift statt umzubrechen.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.xs,
-            GainerSpacing.xs,
-            GainerSpacing.s,
-            0,
+        GainerSheetHeader(
+          title: 'Rhythmus',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Schließen',
+            onPressed: () => Navigator.of(context).pop(false),
           ),
-          child: Row(
-            children: [
-              GainerToolbarButton(
-                icon: CupertinoIcons.xmark,
-                semanticLabel: 'Schließen',
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Rhythmus',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-              ),
-              if (_existing != null)
-                GainerToolbarButton(
-                  key: const ValueKey('schedule-menu'),
-                  icon: CupertinoIcons.ellipsis,
-                  semanticLabel: 'Weitere Aktionen',
-                  onPressed: _saving ? null : _openMenu,
-                ),
-              // Vorrang vor dem Titel; bricht nur bei sehr großer Schrift um.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.6,
-                ),
-                child: GainerPillButton(
-                  key: const ValueKey('schedule-save'),
-                  label: 'Speichern',
-                  isLoading: _saving,
-                  onPressed: canSave ? _save : null,
-                ),
-              ),
-            ],
+          trailing: GainerPillButton(
+            key: const ValueKey('schedule-save'),
+            label: 'Speichern',
+            isLoading: _saving,
+            onPressed: canSave ? _save : null,
           ),
         ),
         Expanded(child: _body(colors, validation)),
@@ -469,6 +418,24 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
         if (_previewSchedule case final preview?) ...[
           const SizedBox(height: GainerSpacing.l),
           _preview(preview, colors),
+        ],
+        if (existing != null) ...[
+          const SizedBox(height: GainerSpacing.l),
+          GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('schedule-delete'),
+                title: 'Rhythmus löschen',
+                isDestructive: true,
+                trailing: Icon(
+                  CupertinoIcons.trash,
+                  size: 20,
+                  color: colors.destructive,
+                ),
+                onTap: _saving ? null : _delete,
+              ),
+            ],
+          ),
         ],
       ],
     );
@@ -569,8 +536,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
               trailing: ReorderableDragStartListener(
                 index: index,
                 child: SizedBox(
-                  width: GainerRadii.iconButtonDiameter,
-                  height: GainerRadii.iconButtonDiameter,
+                  width: GainerSizes.toolKey,
+                  height: GainerSizes.toolKey,
                   child: Icon(
                     CupertinoIcons.line_horizontal_3,
                     color: colors.secondaryText,
@@ -608,7 +575,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   String _previewDayLabel(int index, LocalDay date) => switch (index) {
     0 => 'Heute',
     1 => 'Morgen',
-    _ => scheduleDateLabel(date),
+    _ => scheduleDateLabel(date, today: _today),
   };
 
   Widget _preview(TrainingSchedule schedule, GainerColors colors) {

@@ -2,9 +2,9 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_progress_charts.dart';
-import '../training/training_format.dart';
 
 /// Ruhepuls und HRV der letzten 30 Tage als eine kompakte Gruppe im Körper-Tab:
 /// Liniendiagramm mit den letzten Werten und, wenn möglich, dem Einstieg in die
@@ -38,16 +38,15 @@ class RestingHistoryCard extends StatelessWidget {
     return GainerGroupedSection(
       header: 'Ruhepuls und HRV',
       footer: visible.isEmpty
-          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf der '
-                'letzten $days Tage.'
+          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf.'
           : null,
       children: [
         if (visible.isNotEmpty) _history(context, from, visible),
         if (onMeasure != null)
           GainerListRow(
             key: const ValueKey('body-open-hrv'),
-            title: 'HRV-Messung',
-            subtitle: 'Mit Pulsgurt, 1 bis 5 Minuten',
+            title: 'HRV messen',
+            subtitle: '1 bis 5 Minuten',
             leadingIcon: CupertinoIcons.waveform_path_ecg,
             showChevron: true,
             onTap: onMeasure,
@@ -63,8 +62,12 @@ class RestingHistoryCard extends StatelessWidget {
   ) {
     final colors = GainerDesign.colorsOf(context);
     final brightness = MediaQuery.platformBrightnessOf(context);
-    final hrvColor = colors.accent;
-    final rateColor = GainerStatusColors.info(brightness);
+    // Linien in Textfarbe, die zweite Reihe (Ruhepuls) in Stahlblau.
+    final hrvColor = colors.primaryText;
+    final rateColor = GainerStatusColors.info(
+      brightness,
+      highContrast: MediaQuery.highContrastOf(context),
+    );
     double x(DateTime date) =>
         date.difference(from).inDays.clamp(0, days - 1) / (days - 1);
     final hrv = [
@@ -125,12 +128,17 @@ class RestingHistoryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: Text(formatShortDate(from), style: labelStyle)),
+              Flexible(
+                child: Text(
+                  formatGermanDate(from, today: today),
+                  style: labelStyle,
+                ),
+              ),
               Flexible(
                 child: Text(
                   latest.entry.isPending
                       ? 'wartet auf Check-in'
-                      : 'zuletzt ${formatShortDate(latest.date)}',
+                      : 'zuletzt ${formatGermanDate(latest.date, today: today)}',
                   textAlign: TextAlign.right,
                   style: labelStyle,
                 ),
@@ -162,9 +170,12 @@ class _Legend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: const SizedBox(width: 10, height: 10),
+        // Wie der letzte Punkt der Linie: ein 6 × 6-Quadrat (Spec 3.4).
+        ExcludeSemantics(
+          child: ColoredBox(
+            color: color,
+            child: const SizedBox.square(dimension: 6),
+          ),
         ),
         const SizedBox(width: GainerSpacing.xxs),
         Flexible(
