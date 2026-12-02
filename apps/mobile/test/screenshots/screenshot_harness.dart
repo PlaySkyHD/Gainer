@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -131,9 +132,10 @@ class ScreenshotDriver {
       .last;
 }
 
-/// Lädt Inter als Ersatz für SF Pro (gleiche Laufweite und Gewichte), dazu
-/// die Cupertino-Icons. [fontDirectory] enthält Inter-*.ttf und
-/// InterDisplay-*.ttf.
+/// Lädt die gebündelten Schriften der App (Geist, Geist Mono, Cupertino-Icons)
+/// aus dem `FontManifest.json`, wie `golden_toolkit.loadAppFonts`, und Inter
+/// als Ersatz für SF Pro in Systemoberflächen (Dialoge, Statusleiste im
+/// Rahmen). [fontDirectory] enthält Inter-*.ttf und InterDisplay-*.ttf.
 Future<void> loadScreenshotFonts(String fontDirectory) async {
   Future<void> load(String family, List<String> files) async {
     final loader = FontLoader(family);
@@ -170,12 +172,17 @@ Future<void> loadScreenshotFonts(String fontDirectory) async {
   for (final family in ['CupertinoSystemDisplay', '.SF Pro Display']) {
     await load(family, display);
   }
-  final icons = await rootBundle.load(
-    'packages/cupertino_icons/assets/CupertinoIcons.ttf',
-  );
-  final iconLoader = FontLoader('packages/cupertino_icons/CupertinoIcons')
-    ..addFont(Future.value(icons));
-  await iconLoader.load();
+  final manifest = jsonDecode(
+    await rootBundle.loadString('FontManifest.json'),
+  ) as List<dynamic>;
+  for (final family in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font
+        in (family['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
 }
 
 /// Statusleiste und Home-Indikator wie auf einem iPhone, damit Bilder den

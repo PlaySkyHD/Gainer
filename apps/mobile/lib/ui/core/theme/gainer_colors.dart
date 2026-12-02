@@ -1,6 +1,15 @@
 import 'package:flutter/cupertino.dart';
 
-/// Farbrollen der App. Widgets lesen nur Rollen, nie Hex-Werte.
+import 'gainer_color_worlds.dart';
+import 'palettes/graphit.dart';
+
+/// Farbrollen der App (Graphit Signal, Spec 3.2). Widgets lesen nur Rollen,
+/// nie Hex-Werte. Die Werte stehen in `palettes/graphit.dart`; eine Farbwelt
+/// ändert davon nur [signal].
+///
+/// Alle Paletten erfüllen WCAG 2.2 AA (Text 4,5:1, Grafiken 3:1) und die
+/// Graphit-Regeln aus Spec 3.5; geprüft in `gainer_contrast_test.dart` über
+/// alle Farbwelten und alle acht Paletten.
 @immutable
 final class GainerColors {
   const GainerColors({
@@ -8,266 +17,215 @@ final class GainerColors {
     required this.surface,
     required this.elevatedSurface,
     required this.separator,
+    required this.edge,
+    required this.fieldBorder,
     required this.highlight,
+    required this.track,
+    required this.segmentTrack,
+    required this.segmentThumb,
     required this.primaryText,
     required this.secondaryText,
     required this.placeholderText,
+    required this.disabledText,
+    required this.control,
     required this.accent,
     required this.onAccent,
-    required this.warning,
-    required this.destructive,
-    required this.carbohydrate,
-    required this.protein,
-    required this.fat,
-    required this.segmentTrack,
-    required this.segmentThumb,
     required this.accentFill,
     required this.onAccentFill,
-    required this.disabledText,
-    required this.destructiveFill,
-    required this.onDestructiveFill,
+    required this.signalEdge,
+    required this.macro,
+    required this.pressShade,
+    required this.warning,
     required this.warningFill,
     required this.onWarningFill,
+    required this.destructive,
+    required this.destructiveFill,
+    required this.onDestructiveFill,
   });
 
+  /// Seite: warm, dunkel fast schwarz, hell Papier.
   final Color background;
+
+  /// Panel, Listenabschnitt und Tableiste; liegt höchstens 1,06:1 über der
+  /// Seite, [edge] grenzt es ab.
   final Color surface;
+
+  /// Feld: Eingabe, tonale Taste, Werkzeugtaste, Segmentspur.
   final Color elevatedSurface;
+
+  /// Haarlinie in echten Listen.
   final Color separator;
 
-  /// Hervorhebung einer gedrückten Zeile, wie bei iOS-Tabellenzellen.
+  /// 1-px-Kante von Panels, Tableiste und Anzeigefenster, in HC auch von
+  /// Tasten.
+  final Color edge;
+
+  /// Kontur von Feldern: normal transparent, mit „Kontrast erhöhen“ [edge].
+  final Color fieldBorder;
+
+  /// Gedrückte Zeile oder gedrücktes Panel, mindestens 1,2:1 zum Panel.
   final Color highlight;
-  final Color primaryText;
-  final Color secondaryText;
-  final Color placeholderText;
-  final Color accent;
-  final Color onAccent;
-  final Color warning;
-  final Color destructive;
 
-  /// Makrofarben für Punkt und Balken; Werte und Namen bleiben in Textfarben.
-  /// Mit dem Paletten-Validator für Farbfehlsichtigkeit geprüft.
-  final Color carbohydrate;
-  final Color protein;
-  final Color fat;
+  /// Spur der Skalen.
+  final Color track;
 
-  /// Spur und Auswahl der Segment-Steuerung: die Auswahl liegt heller auf
-  /// der Spur, dunkel als graue Kapsel, hell als weiße.
+  /// Spur und Auswahl der Segment-Steuerung.
   final Color segmentTrack;
   final Color segmentThumb;
 
-  /// Fläche gefüllter Hauptknöpfe; dunkel ein tiefes Türkis mit weißer
-  /// Schrift wie iOS-Knöpfe im Dunkelmodus, damit große Knöpfe nicht lauter
-  /// sind als der Inhalt.
-  ///
-  /// Alle Paletten erfüllen WCAG 2.2 AA (Text 4,5:1, Grafiken 3:1) auf Seite,
-  /// Karte und Feld; geprüft in `gainer_contrast_test.dart`.
-  final Color accentFill;
+  final Color primaryText;
+  final Color secondaryText;
 
-  /// Schrift auf [accentFill] (Kontrast mindestens 4,5:1).
-  final Color onAccentFill;
+  /// Vorwerte wie „zuletzt 82,5“; gelten als Text und erreichen 4,5:1.
+  final Color placeholderText;
 
   /// Deaktivierte Beschriftungen und Symbole: bewusst blass. WCAG nimmt
   /// inaktive Bedienelemente vom Kontrast aus; Hinweise gehören in
-  /// [placeholderText], das 4,5:1 erreicht.
+  /// [placeholderText].
   final Color disabledText;
+
+  /// Offener Haken, Teilstriche, Chevrons, Kalendermarke „geplant“ (3:1).
+  final Color control;
+
+  /// Gleich [primaryText]: Text- und Symbolaktionen und die Fläche der
+  /// Umkehrung (Auswahl, „heute“). Nie die Fläche einer Hauptaktion.
+  final Color accent;
+
+  /// Inhalt auf der Umkehrung (Seite bzw. Panel).
+  final Color onAccent;
+
+  /// Signal der Farbwelt: nur als Fläche für die eine Hauptaktion, laufenden
+  /// Fortschritt und das, was gerade läuft. Nie Text oder Symbol.
+  /// Neuer Name: [signal].
+  final Color accentFill;
+
+  /// Inhalt auf [accentFill], immer Tinte. Neuer Name: [onSignal].
+  final Color onAccentFill;
+
+  /// 1-px-Kontur um Signalflächen: hell und mit „Kontrast erhöhen“ in
+  /// Textfarbe, sonst gleich [signal] (unsichtbar).
+  final Color signalEdge;
+
+  /// Füllung der Makroskalen, einfarbig (= [secondaryText]).
+  final Color macro;
+
+  /// Druckschatten der Tasten: gedrückt ist
+  /// `Color.lerp(fill, pressShade, 0.08)`. Hell Textfarbe, sonst Schwarz.
+  final Color pressShade;
+
+  /// Warnung („über Ziel“, „vor 3 Tagen“), immer mit Warnsymbol.
+  final Color warning;
+
+  /// Nur noch für Altfälle; Anhalten ist neutral.
+  final Color warningFill;
+  final Color onWarningFill;
+
+  /// Löschen und Fehler; Fehler immer mit Fehlersymbol.
+  final Color destructive;
 
   /// Volle rote Fläche, etwa beim Wischen zum Löschen, mit
   /// [onDestructiveFill] als Schrift (mindestens 4,5:1).
   final Color destructiveFill;
   final Color onDestructiveFill;
 
-  /// Orange Fläche mit Symbol, etwa „Anhalten“ im Pausentimer wie in der
-  /// iOS-Uhr; [onWarningFill] erreicht darauf mindestens 4,5:1.
-  final Color warningFill;
-  final Color onWarningFill;
+  /// Signal der Farbwelt (= [accentFill]).
+  Color get signal => accentFill;
 
-  static const dark = GainerColors(
-    background: Color(0xFF000000),
-    surface: Color(0xFF1C1C1E),
-    elevatedSurface: Color(0xFF2C2C2E),
-    separator: Color(0xFF38383A),
-    highlight: Color(0xFF3A3A3C),
-    primaryText: Color(0xFFFFFFFF),
-    secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFF939395),
-    accent: Color(0xFF45CFDD),
-    onAccent: Color(0xFF002A2E),
-    warning: Color(0xFFFFA400),
-    destructive: Color(0xFFFF7B73),
-    carbohydrate: Color(0xFF3DBE5A),
-    protein: Color(0xFF4C9BFF),
-    fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF2C2C2E),
-    segmentThumb: Color(0xFF636366),
-    accentFill: Color(0xFF127F8A),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFF636366),
-    destructiveFill: Color(0xFFC4302B),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFFFFA400),
-    onWarningFill: Color(0xFF2A1600),
-  );
+  /// Inhalt auf [signal] (= [onAccentFill]).
+  Color get onSignal => onAccentFill;
 
-  /// Dunkle Sheets liegen eine Ebene höher: Fläche wie eine Karte, Zeilen
-  /// heller als die Fläche, wie bei iOS.
-  static const darkElevated = GainerColors(
-    background: Color(0xFF1C1C1E),
-    surface: Color(0xFF2C2C2E),
-    elevatedSurface: Color(0xFF3A3A3C),
-    separator: Color(0xFF444448),
-    highlight: Color(0xFF48484A),
-    primaryText: Color(0xFFFFFFFF),
-    secondaryText: Color(0xFFAEAEB2),
-    placeholderText: Color(0xFFA3A3A6),
-    accent: Color(0xFF45CFDD),
-    onAccent: Color(0xFF002A2E),
-    warning: Color(0xFFFFA400),
-    destructive: Color(0xFFFF7B73),
-    carbohydrate: Color(0xFF3DBE5A),
-    protein: Color(0xFF4C9BFF),
-    fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF3A3A3C),
-    segmentThumb: Color(0xFF636366),
-    accentFill: Color(0xFF127F8A),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFF6E6E73),
-    destructiveFill: Color(0xFFC4302B),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFFFFA400),
-    onWarningFill: Color(0xFF2A1600),
-  );
+  /// Zeiger der Skalen (= [primaryText]).
+  Color get needle => primaryText;
 
-  static const light = GainerColors(
-    background: Color(0xFFF2F2F7),
-    surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFEBEBF0),
-    separator: Color(0xFFD8D8DD),
-    highlight: Color(0xFFD1D1D6),
-    primaryText: Color(0xFF1C1C1E),
-    secondaryText: Color(0xFF636366),
-    placeholderText: Color(0xFF6A6A70),
-    accent: Color(0xFF007680),
-    onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFF995C00),
-    destructive: Color(0xFFCF1754),
-    carbohydrate: Color(0xFF1E8E3E),
-    protein: Color(0xFF2A78D6),
-    fat: Color(0xFFD23F7A),
-    segmentTrack: Color(0xFFE3E3E8),
-    segmentThumb: Color(0xFFFFFFFF),
-    accentFill: Color(0xFF007680),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFFAEAEB2),
-    destructiveFill: Color(0xFFCF1754),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFFF5891F),
-    onWarningFill: Color(0xFF2A1600),
-  );
+  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
+  Color get protein => macro;
+
+  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
+  Color get carbohydrate => macro;
+
+  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
+  Color get fat => macro;
+
+  /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur folgt
+  /// dem Signal nur dort, wo sie unsichtbar ist (dunkel ohne „Kontrast
+  /// erhöhen“). Unverändertes Signal liefert dieselbe Instanz.
+  GainerColors withSignal(Color value) {
+    if (value == accentFill) return this;
+    return GainerColors(
+      background: background,
+      surface: surface,
+      elevatedSurface: elevatedSurface,
+      separator: separator,
+      edge: edge,
+      fieldBorder: fieldBorder,
+      highlight: highlight,
+      track: track,
+      segmentTrack: segmentTrack,
+      segmentThumb: segmentThumb,
+      primaryText: primaryText,
+      secondaryText: secondaryText,
+      placeholderText: placeholderText,
+      disabledText: disabledText,
+      control: control,
+      accent: accent,
+      onAccent: onAccent,
+      accentFill: value,
+      onAccentFill: onAccentFill,
+      signalEdge: signalEdge == accentFill ? value : signalEdge,
+      macro: macro,
+      pressShade: pressShade,
+      warning: warning,
+      warningFill: warningFill,
+      onWarningFill: onWarningFill,
+      destructive: destructive,
+      destructiveFill: destructiveFill,
+      onDestructiveFill: onDestructiveFill,
+    );
+  }
+
+  // Statische Fassade: die Paletten der Standardwelt Signal. Neue Widgets
+  // lesen Rollen über `GainerDesign.colorsOf(context)`.
+  static const dark = GraphitPalettes.dark;
+
+  /// Dunkle Sheets liegen eine Stufe heller als die Seite.
+  static const darkElevated = GraphitPalettes.darkSheet;
+  static const light = GraphitPalettes.light;
 
   /// „Kontrast erhöhen“ (iOS-Bedienungshilfen): Fließtext mindestens 7:1,
-  /// Platzhalter 4,5:1, Trennlinien 3:1.
-  static const lightHighContrast = GainerColors(
-    background: Color(0xFFF2F2F7),
-    surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFEBEBF0),
-    separator: Color(0xFF9393A1),
-    highlight: Color(0xFFC7C7CC),
-    primaryText: Color(0xFF1C1C1E),
-    secondaryText: Color(0xFF4D4D50),
-    placeholderText: Color(0xFF5D5D62),
-    accent: Color(0xFF00565E),
-    onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFF704300),
-    destructive: Color(0xFF9A113E),
-    carbohydrate: Color(0xFF1E8E3E),
-    protein: Color(0xFF2A78D6),
-    fat: Color(0xFFD23F7A),
-    segmentTrack: Color(0xFF9393A8),
-    segmentThumb: Color(0xFFFFFFFF),
-    accentFill: Color(0xFF00565E),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFF8E8E93),
-    destructiveFill: Color(0xFF9A113E),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFF704300),
-    onWarningFill: Color(0xFFFFFFFF),
-  );
-
-  static const darkHighContrast = GainerColors(
-    background: Color(0xFF000000),
-    surface: Color(0xFF1C1C1E),
-    elevatedSurface: Color(0xFF2C2C2E),
-    separator: Color(0xFF757579),
-    highlight: Color(0xFF3A3A3C),
-    primaryText: Color(0xFFFFFFFF),
-    secondaryText: Color(0xFFCBCBCD),
-    placeholderText: Color(0xFFB5B5B8),
-    accent: Color(0xFF72DBE5),
-    onAccent: Color(0xFF002A2E),
-    warning: Color(0xFFFFB340),
-    destructive: Color(0xFFFFA59F),
-    carbohydrate: Color(0xFF3DBE5A),
-    protein: Color(0xFF4C9BFF),
-    fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF1C1C1E),
-    segmentThumb: Color(0xFF757579),
-    accentFill: Color(0xFF0E626B),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFF8E8E93),
-    destructiveFill: Color(0xFFB3261E),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFFFFB340),
-    onWarningFill: Color(0xFF2A1600),
-  );
-
-  static const darkElevatedHighContrast = GainerColors(
-    background: Color(0xFF1C1C1E),
-    surface: Color(0xFF2C2C2E),
-    elevatedSurface: Color(0xFF3A3A3C),
-    separator: Color(0xFF74747A),
-    highlight: Color(0xFF48484A),
-    primaryText: Color(0xFFFFFFFF),
-    secondaryText: Color(0xFFCBCBCD),
-    placeholderText: Color(0xFFB5B5B8),
-    accent: Color(0xFF72DBE5),
-    onAccent: Color(0xFF002A2E),
-    warning: Color(0xFFFFB340),
-    destructive: Color(0xFFFFA59F),
-    carbohydrate: Color(0xFF3DBE5A),
-    protein: Color(0xFF4C9BFF),
-    fat: Color(0xFFFF6FA3),
-    segmentTrack: Color(0xFF2C2C2E),
-    segmentThumb: Color(0xFF757579),
-    accentFill: Color(0xFF0E626B),
-    onAccentFill: Color(0xFFFFFFFF),
-    disabledText: Color(0xFF8E8E93),
-    destructiveFill: Color(0xFFB3261E),
-    onDestructiveFill: Color(0xFFFFFFFF),
-    warningFill: Color(0xFFFFB340),
-    onWarningFill: Color(0xFF2A1600),
-  );
+  /// Platzhalter 5,5:1, Kanten und Trennlinien 3:1.
+  static const lightHighContrast = GraphitPalettes.lightHighContrast;
+  static const darkHighContrast = GraphitPalettes.darkHighContrast;
+  static const darkElevatedHighContrast = GraphitPalettes.darkSheetHighContrast;
 
   /// Helle Sheets nutzen dieselben Rollen wie Seiten.
   static const lightElevated = light;
   static const lightElevatedHighContrast = lightHighContrast;
 
-  /// Rollen für eine Ebene über der Seite (Sheets, Dialoge).
-  GainerColors get elevated => identical(this, dark)
-      ? darkElevated
-      : identical(this, darkHighContrast)
-      ? darkElevatedHighContrast
-      : this;
+  /// Anzeigefenster: in Hell und Dunkel dieselbe dunkle Palette.
+  static const window = GraphitPalettes.window;
+  static const windowHighContrast = GraphitPalettes.windowHighContrast;
 
-  /// Rollen für Hell oder Dunkel; [highContrast] folgt „Kontrast erhöhen“
-  /// in den iOS-Bedienungshilfen.
+  /// Rollen für eine Ebene über der Seite (Sheets, Dialoge), nachgeschlagen
+  /// über alle Farbwelten.
+  @Deprecated('GainerPaletteSet.sheet nutzen. Entfernung in Paket Z.')
+  GainerColors get elevated {
+    for (final world in GainerColorWorlds.all) {
+      for (final brightness in Brightness.values) {
+        for (final highContrast in const [false, true]) {
+          final set = world.palettes(brightness, highContrast: highContrast);
+          if (identical(this, set.page)) return set.sheet;
+        }
+      }
+    }
+    return this;
+  }
+
+  /// Rollen der Standardwelt für Hell oder Dunkel; [highContrast] folgt
+  /// „Kontrast erhöhen“ in den iOS-Bedienungshilfen.
   static GainerColors forBrightness(
     Brightness brightness, {
     bool highContrast = false,
-  }) => switch ((brightness, highContrast)) {
-    (Brightness.dark, false) => dark,
-    (Brightness.dark, true) => darkHighContrast,
-    (Brightness.light, false) => light,
-    (Brightness.light, true) => lightHighContrast,
-  };
+  }) => GainerColorWorlds.standard
+      .palettes(brightness, highContrast: highContrast)
+      .page;
 }

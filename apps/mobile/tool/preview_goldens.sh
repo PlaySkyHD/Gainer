@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rendert Golden-Tests mit echter Schrift, damit Layouts beurteilt werden können.
+# Rendert Golden-Tests mit echter Schrift (Geist, Geist Mono), damit Layouts
+# beurteilt werden können.
 # Die echten Goldens unter test/ bleiben unverändert.
 #
 # Nutzung (aus apps/mobile):
@@ -16,13 +17,16 @@ fi
 
 cd "$(dirname "$0")/.."
 
+# App-Schriften Geist und Geist Mono aus dem Bundle; DejaVu ersetzt nur die
+# Systemschrift (Dialoge).
+export GAINER_PREVIEW_APP_FONTS="${GAINER_PREVIEW_APP_FONTS:-assets/fonts/geist}"
 export GAINER_PREVIEW_FONT="${GAINER_PREVIEW_FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}"
 if [[ -z "${GAINER_PREVIEW_ICONS:-}" ]]; then
   GAINER_PREVIEW_ICONS="$(find "${PUB_CACHE:-$HOME/.pub-cache}" -path '*cupertino_icons*/assets/CupertinoIcons.ttf' 2>/dev/null | sort | tail -1)"
   export GAINER_PREVIEW_ICONS
 fi
-if [[ ! -f "$GAINER_PREVIEW_FONT" || ! -f "$GAINER_PREVIEW_ICONS" ]]; then
-  echo "Schrift oder Icons fehlen: GAINER_PREVIEW_FONT / GAINER_PREVIEW_ICONS setzen." >&2
+if [[ ! -f "$GAINER_PREVIEW_FONT" || ! -f "$GAINER_PREVIEW_ICONS" || ! -f "$GAINER_PREVIEW_APP_FONTS/Geist-Regular.ttf" ]]; then
+  echo "Schrift oder Icons fehlen: GAINER_PREVIEW_FONT / GAINER_PREVIEW_ICONS / GAINER_PREVIEW_APP_FONTS setzen." >&2
   exit 1
 fi
 
