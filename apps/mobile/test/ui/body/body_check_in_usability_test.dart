@@ -257,8 +257,16 @@ void main() {
     final suggestion = find.byKey(const ValueKey('body-checkin-outlier-fix'));
     final confirm = find.byKey(const ValueKey('body-checkin-outlier-confirm'));
 
-    String? placeholder(WidgetTester tester) =>
-        tester.widget<CupertinoTextField>(_weightField).placeholder?.trim();
+    /// Platzhalter im leeren Anzeigefeld: der Vorwert in 400 oder
+    /// „Eintragen“; das Feld selbst hat keinen eigenen Platzhalter.
+    String? placeholder(WidgetTester tester) {
+      final shown = find.byKey(
+        const ValueKey('body-checkin-weight-placeholder'),
+      );
+      if (shown.evaluate().isEmpty) return null;
+      return tester.widget<Text>(shown).textSpan?.toPlainText() ??
+          tester.widget<Text>(shown).data;
+    }
 
     Future<void> enterWeightAndSave(WidgetTester tester, String text) async {
       await tester.enterText(_weightField, text);
@@ -289,11 +297,21 @@ void main() {
       await _pump(tester, checkIns: {1: 82.5, 3: 83.1});
       await _openNew(tester);
 
-      expect(placeholder(tester), 'zuletzt 82,5');
+      expect(placeholder(tester), '82,5');
       expect(
         tester.widget<CupertinoTextField>(_weightField).controller!.text,
         '',
       );
+      // Die Kopfzeile des Gewichts nennt Wert und Tag.
+      expect(find.text('zuletzt 82,5\u00A0kg · gestern'), findsOneWidget);
+      // VoiceOver: Feld mit Namen und dem Vorwert als Hinweis.
+      final semantics = tester.getSemantics(_weightField);
+      expect(semantics.label, contains('Gewicht in Kilogramm'));
+      expect(semantics.hint, 'zuletzt 82,5');
+      // Eine Eingabe ersetzt den Platzhalter.
+      await tester.enterText(_weightField, '82,1');
+      await tester.pump();
+      expect(placeholder(tester), isNull);
     });
 
     testWidgets('ohne Vorwert der letzten 30 Tage bleibt „Eintragen“', (
@@ -303,6 +321,10 @@ void main() {
       await _openNew(tester);
 
       expect(placeholder(tester), 'Eintragen');
+      expect(
+        find.byKey(const ValueKey('body-checkin-reference')),
+        findsNothing,
+      );
     });
 
     testWidgets('ein Ausreißer wird nicht gesichert, das Sheet bleibt offen', (
@@ -665,7 +687,7 @@ void main() {
       // Sie steht oben in „Heute“, vor dem Körperziel.
       expect(
         tester.getTopLeft(mainAction).dy,
-        greaterThan(tester.getTopLeft(find.text('Heute')).dy),
+        greaterThan(tester.getTopLeft(findKennung('Heute')).dy),
       );
       expect(
         tester.getTopLeft(mainAction).dy,
@@ -1074,11 +1096,12 @@ void main() {
 
       expect(saveCheckIn, findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('body-checkin-date')),
-          matching: find.text('Heute'),
-        ),
-        findsOneWidget,
+        tester
+            .widget<GainerChoiceChip>(
+              find.byKey(const ValueKey('body-checkin-date-today')),
+            )
+            .selected,
+        isTrue,
       );
       // Öffnen speichert nichts.
       expect(

@@ -126,12 +126,27 @@ String _weightText(WidgetTester tester) => tester
     .controller!
     .text;
 
+/// Klappt unter der Kachel „Schlaf“ die Uhrzeiten auf, falls sie zu sind.
+Future<void> _showSleepTimes(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('body-checkin-bedtime')).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('body-checkin-sleep')));
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Text in einer Kachel des Check-ins.
+Finder _inTile(String tileKey, String text) => find.descendant(
+  of: find.byKey(ValueKey(tileKey)),
+  matching: find.text(text),
+);
+
 Future<void> _pickTime(
   WidgetTester tester,
   String rowKey,
   int hour,
   int minute,
 ) async {
+  await _showSleepTimes(tester);
   // Eine leere Uhrzeit übernimmt beim ersten Antippen den Vorschlag. Danach
   // setzt der Test die Zeit über die Zeile, ohne das Raster aufzuklappen
   // (die Testschrift ist breiter als das Raster).
@@ -154,6 +169,9 @@ void main() {
   ) async {
     final h = _harness(tester, FakeHealthPlatform());
     await _open(tester, h);
+    // Ohne Schlaf zeigt die Kachel die Aktion „Eintragen“.
+    expect(_inTile('body-checkin-sleep', 'Eintragen'), findsOneWidget);
+    await _showSleepTimes(tester);
 
     // Ein Tipp öffnet die Auswahl beim Vorschlag 23:00; gesetzt ist noch
     // nichts, bis eine Stunde gewählt wird.
@@ -183,6 +201,9 @@ void main() {
     );
     await h.model.load();
     await _open(tester, h);
+    // Die Kachel zeigt die Dauer mit ihrer Herkunft.
+    expect(_inTile('body-checkin-sleep', 'ohne Uhrzeiten'), findsOneWidget);
+    await _showSleepTimes(tester);
 
     expect(_inSleep('7 h 18 min'), findsOneWidget);
     // Beschreibt den Wert, keine Systemmeldung wie „… gespeichert“.
@@ -213,12 +234,26 @@ void main() {
 
     expect(_weightText(tester), '81,4');
     expect(find.text('Gewicht aus Apple Health'), findsOneWidget);
+    // Kacheln: Dauer und Schritte mit Herkunft; die Uhrzeiten auf Tipp.
+    expect(_inTile('body-checkin-sleep', 'aus Apple Health'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('body-checkin-sleep'))),
+      matchesSemantics(
+        label: 'Schlaf, 7 Stunden 35 Minuten, aus Apple Health',
+        hint: 'Uhrzeiten bearbeiten',
+        isButton: true,
+        hasTapAction: true,
+        hasExpandedState: true,
+      ),
+    );
+    expect(find.text('23:10'), findsNothing);
+    await _showSleepTimes(tester);
     expect(find.text('23:10'), findsOneWidget);
     expect(find.text('06:45'), findsOneWidget);
     expect(find.text('7 h 35 min'), findsOneWidget);
-    expect(find.text('Schlaf aus Apple Health'), findsOneWidget);
-    expect(find.text('8.432'), findsOneWidget);
-    expect(find.text('Keine Daten aus Apple Health'), findsNothing);
+    expect(_inTile('body-checkin-steps', '8.432'), findsOneWidget);
+    expect(_inTile('body-checkin-steps', 'aus Apple Health'), findsOneWidget);
+    expect(_inTile('body-checkin-steps', 'Keine Daten'), findsNothing);
   });
 
   testWidgets('new check-in has no calorie or macro fields', (tester) async {
@@ -232,6 +267,9 @@ void main() {
     for (final label in ['Kalorien', 'Protein', 'Kohlenhydrate', 'Fett']) {
       expect(find.text(label), findsNothing);
     }
+    // Schlaf als Kachel; die Uhrzeiten klappen auf Tipp auf.
+    expect(find.text('Zu Bett'), findsNothing);
+    await _showSleepTimes(tester);
     expect(find.text('Zu Bett'), findsOneWidget);
     expect(find.text('Aufgestanden'), findsOneWidget);
   });
@@ -242,9 +280,18 @@ void main() {
     final h = _harness(tester, FakeHealthPlatform());
     await _open(tester, h);
 
-    expect(find.text('Keine Daten aus Apple Health'), findsOneWidget);
-    // Die Zeile nennt die Herkunft schon; keine doppelte Fußnote.
+    // Schritte lassen sich nicht eintragen: kein Wert, keine Aktion.
+    expect(_inTile('body-checkin-steps', 'Keine Daten'), findsOneWidget);
+    expect(_inTile('body-checkin-steps', 'aus Apple Health'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('body-checkin-steps')),
+        matching: find.byType(GainerPressable),
+      ),
+      findsNothing,
+    );
     expect(find.textContaining('Kommen automatisch'), findsNothing);
+    await _showSleepTimes(tester);
     expect(_inSleep('Eintragen'), findsNWidgets(2));
     expect(find.text('Gewicht aus Apple Health'), findsNothing);
 
@@ -340,6 +387,7 @@ void main() {
         );
       final h = _harness(tester, health, today: day);
       await _open(tester, h);
+      await _showSleepTimes(tester);
 
       expect(find.text('23:30'), findsOneWidget);
       expect(find.text('07:00'), findsOneWidget);
@@ -402,6 +450,7 @@ void main() {
       );
     final h = _harness(tester, health, today: _autumnDay);
     await _open(tester, h);
+    await _showSleepTimes(tester);
 
     final bed = bedtimeUtc.toLocal(), wake = wakeUtc.toLocal();
     expect(
@@ -521,6 +570,7 @@ void main() {
   testWidgets('changing the date reloads the Health values', (tester) async {
     final h = _harness(tester, _healthWithData(_day));
     await _open(tester, h);
+    await _showSleepTimes(tester);
     expect(find.text('23:10'), findsOneWidget);
 
     final yesterday = DateTime(h.today.year, h.today.month, h.today.day - 1);
