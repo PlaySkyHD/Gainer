@@ -205,12 +205,19 @@ void main() {
       tester,
     ) async {
       await openRunning(tester, bpm: 132);
-      final number = tester.widget<Text>(
-        find.byKey(const ValueKey('cardio-live-bpm')),
-      );
-      expect(number.data, '132');
-      expect(number.style!.fontFamily, GainerFonts.mono);
-      expect(number.style!.fontWeight, FontWeight.w600);
+      final readout = find.byKey(const ValueKey('cardio-live-bpm'));
+      // Eine Anzeige in eigener Größe (96 pt), ohne Überblendung je Wert.
+      final widget = tester.widget<GainerReadout>(readout);
+      expect(widget.value, '132');
+      expect(widget.fontSize, 96);
+      expect(widget.animate, isFalse);
+      final number = tester
+          .widgetList<RichText>(
+            find.descendant(of: readout, matching: find.byType(RichText)),
+          )
+          .firstWhere((text) => text.text.toPlainText() == '132');
+      expect(number.text.style!.fontFamily, GainerFonts.mono);
+      expect(number.text.style!.fontWeight, FontWeight.w600);
       final unit = tester.widget<Text>(find.text('bpm').first);
       expect(unit.style!.fontFamily, GainerFonts.mono);
       expect(unit.style!.color, GainerColors.light.secondaryText);

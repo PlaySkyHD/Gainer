@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../core/components/components.dart';
-import '../../core/theme.dart';
 
 String dayKindLabel(NutritionDayKind kind) => switch (kind) {
   NutritionDayKind.training => 'Trainingstag',
@@ -12,10 +11,9 @@ String dayKindLabel(NutritionDayKind kind) => switch (kind) {
 /// Chip „Trainingstag“ bzw. „Ruhetag · manuell“ über dem Tagesziel. Antippen
 /// öffnet die Auswahl „Zählt als“.
 ///
-/// Mit Aktion ein Panel-Chip (Spec 3.4, 9.1): Panelfläche mit 1-px-Kante,
-/// Radius 8 und Symbol in Textfarbe, keine Tönung und kein Signal. Ohne
-/// Aktion steht die Tagesart als ruhige Zeile mit Symbol, damit nichts wie
-/// eine Taste aussieht, das keine ist.
+/// Ein Panel-Chip (Spec 3.4, 9.1): Panelfläche mit 1-px-Kante, Radius 8 und
+/// Symbol in Textfarbe, keine Tönung und kein Signal. Mit Aktion ist er eine
+/// Taste, ohne Aktion zeigt er nur die Tagesart (`GainerChoiceChip.panel`).
 class NutritionDayKindChip extends StatelessWidget {
   const NutritionDayKindChip({
     required this.kind,
@@ -52,7 +50,7 @@ class NutritionDayKindChip extends StatelessWidget {
       onTap: tap,
       excludeSemantics: true,
       child: tap == null
-          ? _DayKindLabel(icon: _icon, text: text)
+          ? GainerChoiceChip.panel(label: text, leadingIcon: _icon)
           : GainerChoiceChip(
               label: text,
               selected: null,
@@ -60,38 +58,6 @@ class NutritionDayKindChip extends StatelessWidget {
               leadingIcon: _icon,
               onTap: tap,
             ),
-    );
-  }
-}
-
-/// Tagesart ohne Aktion: Symbol und Text in Sekundärfarbe.
-class _DayKindLabel extends StatelessWidget {
-  const _DayKindLabel({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          size: GainerDesign.glyph(context, 13),
-          color: colors.secondaryText,
-        ),
-        const SizedBox(width: GainerSpacing.xxs),
-        Flexible(
-          child: Text(
-            text,
-            style: GainerTypography.footnote.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

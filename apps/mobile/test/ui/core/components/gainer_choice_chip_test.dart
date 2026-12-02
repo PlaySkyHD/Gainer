@@ -184,6 +184,37 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('Panel-Chip ohne Aktion: Fläche und Kante wie frei, Text in '
+      'Textfarbe, keine Taste', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      componentHarness(
+        child: const GainerChoiceChip.panel(
+          label: 'Trainingstag',
+          leadingIcon: CupertinoIcons.bolt_fill,
+        ),
+      ),
+    );
+    final colors = GainerColors.light;
+    final face = _chipFace(tester, 'Trainingstag');
+    expect(face.color, colors.surface);
+    expect((face.border! as Border).top.color, colors.edge);
+    expect(
+      tester.widget<Text>(find.text('Trainingstag')).style?.color,
+      colors.primaryText,
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(CupertinoIcons.bolt_fill)).color,
+      colors.primaryText,
+    );
+    expect(find.byType(CupertinoButton), findsNothing);
+    final node = tester.getSemantics(find.bySemanticsLabel('Trainingstag'));
+    expect(node.flagsCollection.isButton, isFalse);
+    expect(node.flagsCollection.isEnabled, Tristate.none);
+    expect(node.flagsCollection.isSelected, Tristate.none);
+    semantics.dispose();
+  });
+
   group('Überlauf der Datums-Chips auf 320 pt', () {
     setUpAll(loadGainerFonts);
     for (final scale in [1.3, 2.0]) {

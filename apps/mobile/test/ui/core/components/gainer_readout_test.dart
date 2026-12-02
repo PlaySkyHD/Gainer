@@ -329,4 +329,93 @@ void main() {
     // geschrumpft (Zeilenhöhe 1 × 44 pt × 1,3).
     expect(number.height, moreOrLessEquals(44 * 1.3, epsilon: 0.5));
   });
+
+  testWidgets('eigene Größe: 96 pt, gekappt wie hero, Einheit 40 %', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const GainerReadout(
+        value: '150',
+        unit: 'bpm',
+        size: GainerReadoutSize.hero,
+        fontSize: 96,
+        semanticsLabel: '150 Schläge pro Minute',
+      ),
+      textScale: 2,
+    );
+    final number = _number(tester, '150');
+    expect(number.text.style?.fontSize, 96);
+    expect(number.textScaler.scale(96), moreOrLessEquals(96 * 1.3));
+    final unit = tester.widget<Text>(find.text('bpm'));
+    expect(unit.style?.fontSize, moreOrLessEquals(38.4));
+  });
+
+  group('Hilfen für eigene Anzeigen', () {
+    test('kernedSpan rückt Ziffer und Trennzeichen zusammen', () {
+      const style = TextStyle(fontSize: 64);
+      final span = GainerReadout.kernedSpan('82,4', -10, style: style);
+      expect(span.style, style);
+      expect(span.toPlainText(), '82,4');
+      final spacing = <double>[];
+      span.visitChildren((child) {
+        if (child is TextSpan && child.text != null) {
+          for (var i = 0; i < child.text!.length; i++) {
+            spacing.add(child.style?.letterSpacing ?? 0);
+          }
+        }
+        return true;
+      });
+      expect(spacing, [0, -10, -10, 0]);
+    });
+
+    testWidgets('kerningFor nutzt die skalierte Schriftgröße', (tester) async {
+      late double kerning;
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) {
+            kerning = GainerReadout.kerningFor(
+              context,
+              GainerTypography.readoutHero,
+            );
+            return const SizedBox();
+          },
+        ),
+        textScale: 1.2,
+      );
+      expect(kerning, moreOrLessEquals(-0.16 * 64 * 1.2));
+    });
+
+    testWidgets('GainerReadoutTextController setzt die Eingabe gekernt', (
+      tester,
+    ) async {
+      final controller = GainerReadoutTextController(text: '82,4');
+      addTearDown(controller.dispose);
+      await _pump(
+        tester,
+        CupertinoTextField(
+          controller: controller,
+          style: GainerTypography.readoutHero,
+        ),
+      );
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      final span = editable.controller.buildTextSpan(
+        context: tester.element(find.byType(EditableText)),
+        style: GainerTypography.readoutHero,
+        withComposing: false,
+      );
+      final spacing = <double>[];
+      span.visitChildren((child) {
+        if (child is TextSpan && child.text != null) {
+          for (var i = 0; i < child.text!.length; i++) {
+            spacing.add(child.style?.letterSpacing ?? 0);
+          }
+        }
+        return true;
+      });
+      expect(spacing.first, 0);
+      expect(spacing[1], moreOrLessEquals(-0.16 * 64));
+    });
+  });
 }

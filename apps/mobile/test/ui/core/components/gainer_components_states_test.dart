@@ -294,6 +294,34 @@ void main() {
       expect(title.style?.color, GainerColors.light.accent);
     });
 
+    testWidgets('Aktionszeile mit Symbol: Symbol im Aktionsrahmen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerListRow(
+            title: 'Neues Gericht anlegen',
+            leadingIcon: CupertinoIcons.add,
+            isAction: true,
+            onTap: () {},
+          ),
+        ),
+      );
+      final glyph = tester.widget<GainerActionGlyph>(
+        find.byType(GainerActionGlyph),
+      );
+      expect(glyph.icon, CupertinoIcons.add);
+      // Das Symbol steht nur im Rahmen, nicht zusätzlich frei davor.
+      expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(GainerActionGlyph),
+          matching: find.byIcon(CupertinoIcons.add),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('aufklappbar: Chevron dreht sich, offener Wert in Textfarbe '
         '600, VoiceOver meldet den Zustand', (tester) async {
       final semantics = tester.ensureSemantics();

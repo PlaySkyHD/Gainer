@@ -111,7 +111,7 @@ class _BodyScreenState extends State<BodyScreen> {
 
   /// Gewicht im Check-in; setzt die Eingabe wie eine Anzeige (Kerning).
   late final TextEditingController _checkInWeight =
-      ReadoutTextEditingController();
+      GainerReadoutTextController();
 
   /// Gewichtsfeld im Check-in; ein neuer Check-in setzt den Fokus hinein.
   final _checkInWeightFocus = FocusNode();

@@ -38,6 +38,7 @@ class GainerReadout extends StatelessWidget {
     this.color,
     this.align = TextAlign.start,
     this.animate = true,
+    this.fontSize,
     super.key,
   });
 
@@ -63,6 +64,10 @@ class GainerReadout extends StatelessWidget {
   /// false für Timer: Der neue Wert steht sofort da.
   final bool animate;
 
+  /// Eigene Schriftgröße statt der von [size], etwa 96 pt für den Puls im
+  /// Cardio. Kappung und Einheit (40 %) folgen weiter [size].
+  final double? fontSize;
+
   /// Laufweite von Ziffer und Trennzeichen je pt skalierter Schriftgröße.
   static const separatorKerning = -0.16;
 
@@ -87,7 +92,7 @@ class GainerReadout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final base = styleOf(size);
+    final base = styleOf(size).copyWith(fontSize: fontSize);
     final numberStyle = base.copyWith(
       fontWeight: placeholder ? FontWeight.w400 : null,
       color:
@@ -103,7 +108,7 @@ class GainerReadout extends StatelessWidget {
             .scale(base.fontSize ?? 17);
         final spacing = scaled * separatorKerning;
         final text = Text.rich(
-          _kerned(value, spacing),
+          kernedSpan(value, spacing),
           style: numberStyle,
           softWrap: false,
         );
@@ -176,9 +181,17 @@ class GainerReadout extends StatelessWidget {
     );
   }
 
+  /// Laufweite der Trennzeichen für eine eigene Anzeige in [style]:
+  /// −0,16 × skalierte Schriftgröße. Flutter skaliert `letterSpacing` nicht
+  /// mit der Textgröße.
+  static double kerningFor(BuildContext context, TextStyle style) =>
+      MediaQuery.textScalerOf(context).scale(style.fontSize ?? 17) *
+      separatorKerning;
+
   /// Teilt [text] in Abschnitte: Ziffer vor einem Trennzeichen und das
-  /// Zeichen selbst bekommen [spacing], der Rest nicht.
-  static TextSpan _kerned(String text, double spacing) {
+  /// Zeichen selbst bekommen [spacing], der Rest nicht (Spec 4.3, Punkt 6).
+  /// Für eigene Anzeigen und Eingaben, die wie [GainerReadout] stehen.
+  static TextSpan kernedSpan(String text, double spacing, {TextStyle? style}) {
     final spans = <TextSpan>[];
     final buffer = StringBuffer();
     bool? current;
@@ -200,7 +213,7 @@ class GainerReadout extends StatelessWidget {
       buffer.write(text[i]);
     }
     flush();
-    return TextSpan(children: spans);
+    return TextSpan(style: style, children: spans);
   }
 
   /// Ob das Zeichen an [index] ein Trennzeichen ist oder davor steht.
@@ -208,5 +221,32 @@ class GainerReadout extends StatelessWidget {
     if (index >= text.length) return false;
     final next = index + 1 < text.length ? text[index + 1] : '';
     return _separators.contains(text[index]) || _separators.contains(next);
+  }
+}
+
+/// Eingabe einer Anzeige: setzt den Text mit dem Trennzeichen-Kerning von
+/// [GainerReadout], damit „82,4“ im Feld genauso steht wie in einer Anzeige.
+class GainerReadoutTextController extends TextEditingController {
+  GainerReadoutTextController({super.text});
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    // Eine laufende Komposition (Diktat, IME) zeigt das System selbst an.
+    if (withComposing && value.isComposingRangeValid) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    return GainerReadout.kernedSpan(
+      text,
+      GainerReadout.kerningFor(context, style ?? GainerTypography.readoutHero),
+      style: style,
+    );
   }
 }
