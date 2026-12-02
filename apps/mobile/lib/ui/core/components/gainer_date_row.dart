@@ -371,24 +371,26 @@ class _GainerDateRowState extends State<GainerDateRow> {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final enabled = widget.onChanged != null;
     final open = _open && enabled;
+    final suggestion =
+        widget.value == null && open && widget.mode == GainerDateMode.time;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
+        GainerListRow(
+          title: widget.title,
+          // Offen ohne Wert zeigt die Zeile den Vorschlag als solchen.
+          value: suggestion
+              ? 'Vorschlag ${widget.format(_base)}'
+              : switch (widget.value) {
+                  final value? => widget.format(value),
+                  null => widget.placeholder,
+                },
+          // Offen steht der Wert in Textfarbe 600 und der Chevron dreht
+          // sich; ein Vorschlag bleibt Platzhalter.
+          valueColor: suggestion ? colors.placeholderText : null,
           expanded: enabled ? open : null,
-          child: GainerListRow(
-            title: widget.title,
-            // Offen ohne Wert zeigt die Zeile den Vorschlag als solchen.
-            value: switch (widget.value) {
-              final value? => widget.format(value),
-              null when open && widget.mode == GainerDateMode.time =>
-                'Vorschlag ${widget.format(_base)}',
-              null => widget.placeholder,
-            },
-            valueColor: open ? colors.accent : null,
-            onTap: enabled ? _toggle : null,
-          ),
+          onTap: enabled ? _toggle : null,
         ),
         AnimatedSize(
           duration: reduceMotion

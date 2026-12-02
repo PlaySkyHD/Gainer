@@ -2,16 +2,23 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_pressable.dart';
+import 'gainer_text_action.dart';
 
-/// Zeile mit optionalem Icon links, Titel und Untertitel, rechts Wert oder `trailing` (z. B. Switch) und optionalem Pfeil.
+/// Listenzeile (Spec 6.2), mindestens 52 hoch: optionales SF Symbol links
+/// (22 pt in Textfarbe, ohne Kachel), Titel und Untertitel, rechts Wert oder
+/// `trailing` (z. B. Schalter) und optionaler Chevron in Steuerfarbe.
 /// `value` und `trailing` schließen sich aus.
 ///
-/// Mit `onTap` hebt sich die Zeile beim Aufsetzen des Fingers grau hervor wie
-/// eine iOS-Tabellenzelle. `enabled: false` zeigt eine sonst tippbare Zeile
-/// blass und für VoiceOver als deaktiviert; `isDestructive` färbt Titel und
-/// Icon rot (Abmelden, Trennen); `selected` macht sie zur Auswahlzeile mit
-/// Haken. Eine Zeile ohne `onTap` mit `trailing`-Bedienelement (Switch) liest
-/// VoiceOver zusammen mit dem Titel als ein Element.
+/// Mit `onTap` hebt sich die Zeile beim Aufsetzen des Fingers hervor
+/// (`highlight`). `enabled: false` zeigt eine sonst tippbare Zeile blass und
+/// für VoiceOver als deaktiviert; `isDestructive` färbt Titel und Symbol rot
+/// (Abmelden, Trennen); `selected` macht sie zur Auswahlzeile mit Haken;
+/// `expanded` zur aufklappbaren Zeile mit drehendem Chevron. Eine Zeile ohne
+/// `onTap` mit `trailing`-Bedienelement (Schalter) liest VoiceOver zusammen
+/// mit dem Titel als ein Element.
+/// Mindesthöhe einer Zeile.
+const double _minHeight = 52;
+
 class GainerListRow extends StatelessWidget {
   const GainerListRow({
     required this.title,
@@ -29,6 +36,7 @@ class GainerListRow extends StatelessWidget {
     this.selected,
     this.onLongPress,
     this.longPressLabel = 'Optionen',
+    this.expanded,
     super.key,
   }) : assert(
          value == null || trailing == null,
@@ -39,12 +47,12 @@ class GainerListRow extends StatelessWidget {
   final String? subtitle;
   final IconData? leadingIcon;
 
-  /// Hintergrund eines gerundeten Icon-Containers; ohne Wert steht das Icon frei in Akzentfarbe.
+  /// Veraltet (Graphit): entfällt in Paket Z. Ersatz: keiner, das Symbol
+  /// steht ohne Kachel in Textfarbe. Der Wert wird ignoriert.
   final Color? leadingIconBackground;
   final String? value;
 
-  /// Farbe des Werts; Standard ist Sekundärtext. Akzent zeigt etwa ein
-  /// aufgeklapptes Datum an.
+  /// Farbe des Werts; Standard ist Sekundärtext, aufgeklappt Textfarbe.
   final Color? valueColor;
   final Widget? trailing;
   final bool showChevron;
@@ -54,7 +62,8 @@ class GainerListRow extends StatelessWidget {
   /// „Jetzt synchronisieren“ ohne Verbindung. Den Grund erklärt `subtitle`.
   final bool enabled;
 
-  /// Aktionszeile wie in iOS-Formularen: Titel in Akzentfarbe.
+  /// Aktionszeile: Titel 600 in Textfarbe; ohne [leadingIcon] steht ein
+  /// Aktionssymbol davor, damit die Aktion ohne Farbe erkennbar ist.
   final bool isAction;
 
   /// Rote Aktion wie „Abmelden“ oder „Verbindung trennen“.
@@ -72,11 +81,17 @@ class GainerListRow extends StatelessWidget {
   /// Name der VoiceOver-Aktion für [onLongPress].
   final String longPressLabel;
 
+  /// Aufklappbare Zeile (etwa eine Datumszeile): `false` zeigt den Chevron
+  /// nach rechts, `true` dreht ihn nach unten und setzt den Wert in
+  /// Textfarbe 600. VoiceOver meldet den Zustand. `null` ist nicht
+  /// aufklappbar.
+  final bool? expanded;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
+      constraints: const BoxConstraints(minHeight: _minHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: GainerSpacing.m,
@@ -99,12 +114,7 @@ class GainerListRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _texts(colors),
-                        Text(
-                          value!,
-                          style: GainerTypography.value.copyWith(
-                            color: valueColor ?? colors.secondaryText,
-                          ),
-                        ),
+                        Text(value!, style: _valueStyle(colors)),
                       ],
                     ),
                   ),
@@ -128,7 +138,18 @@ class GainerListRow extends StatelessWidget {
         ),
       ),
     );
-    return _withSwitchSemantics(_interactive(row));
+    final result = _withSwitchSemantics(_interactive(row));
+    final open = expanded;
+    if (open == null) return result;
+    return Semantics(expanded: enabled ? open : null, child: result);
+  }
+
+  TextStyle _valueStyle(GainerColors colors) {
+    final open = expanded ?? false;
+    return GainerTypography.value.copyWith(
+      color: valueColor ?? (open ? colors.primaryText : colors.secondaryText),
+      fontWeight: open && valueColor == null ? FontWeight.w600 : null,
+    );
   }
 
   /// Rot für Destruktives, blass wenn deaktiviert.
@@ -139,13 +160,18 @@ class GainerListRow extends StatelessWidget {
 
   List<Widget> _leading(GainerColors colors) {
     final icon = leadingIcon;
-    if (icon == null) return const [];
+    final tint = _tinted(colors, colors.accent);
+    if (icon == null) {
+      if (!isAction) return const [];
+      return [
+        GainerActionGlyph(CupertinoIcons.arrow_right, color: tint),
+        const SizedBox(width: GainerSpacing.s),
+      ];
+    }
     return [
-      _LeadingIcon(
-        icon: icon,
-        background: leadingIconBackground,
-        color: _tinted(colors, colors.accent),
-        onBackground: enabled ? colors.onAccent : colors.disabledText,
+      Builder(
+        builder: (context) =>
+            Icon(icon, size: GainerDesign.glyph(context, 22), color: tint),
       ),
       const SizedBox(width: GainerSpacing.s),
     ];
@@ -163,6 +189,7 @@ class GainerListRow extends StatelessWidget {
               colors,
               isAction ? colors.accent : colors.primaryText,
             ),
+            fontWeight: isAction ? FontWeight.w600 : null,
           ),
         ),
         if (subtitle case final text?)
@@ -191,13 +218,7 @@ class GainerListRow extends StatelessWidget {
           // Long values wrap instead of overflowing the row.
           constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
           child: spaced(
-            Text(
-              text,
-              textAlign: TextAlign.end,
-              style: GainerTypography.value.copyWith(
-                color: valueColor ?? colors.secondaryText,
-              ),
-            ),
+            Text(text, textAlign: TextAlign.end, style: _valueStyle(colors)),
           ),
         ),
       if (trailing case final widget?) spaced(widget),
@@ -209,16 +230,27 @@ class GainerListRow extends StatelessWidget {
             color: enabled ? colors.accent : colors.disabledText,
           ),
         ),
-      if (showChevron)
+      if (expanded case final open?)
         spaced(
-          Icon(
-            CupertinoIcons.chevron_forward,
-            size: GainerDesign.glyph(context, 16),
-            color: colors.secondaryText,
+          AnimatedRotation(
+            turns: open ? 0.25 : 0,
+            duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            child: _chevron(context, colors),
           ),
-        ),
+        )
+      else if (showChevron)
+        spaced(_chevron(context, colors)),
     ];
   }
+
+  Widget _chevron(BuildContext context, GainerColors colors) => Icon(
+    CupertinoIcons.chevron_forward,
+    size: GainerDesign.glyph(context, 16),
+    color: enabled ? colors.control : colors.disabledText,
+  );
 
   /// Tippbare Zeile mit Druckzustand; sonst nur die passende Semantik.
   Widget _interactive(Widget row) {
@@ -251,42 +283,5 @@ class GainerListRow extends StatelessWidget {
       return MergeSemantics(child: result);
     }
     return result;
-  }
-}
-
-class _LeadingIcon extends StatelessWidget {
-  const _LeadingIcon({
-    required this.icon,
-    required this.background,
-    required this.color,
-    required this.onBackground,
-  });
-
-  final IconData icon;
-  final Color? background;
-  final Color color;
-  final Color onBackground;
-
-  @override
-  Widget build(BuildContext context) {
-    final tile = background;
-    if (tile == null) {
-      return Icon(icon, size: GainerDesign.glyph(context, 22), color: color);
-    }
-    final side = GainerDesign.glyph(context, 28);
-    return Container(
-      width: side,
-      height: side,
-      decoration: BoxDecoration(
-        color: tile,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        icon,
-        size: GainerDesign.glyph(context, 16),
-        color: onBackground,
-      ),
-    );
   }
 }
