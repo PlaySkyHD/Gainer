@@ -251,8 +251,26 @@ class AnalysisStatusBadge extends StatelessWidget {
         color: roleTint(colors, color),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        analysisStatusLabel(status),
+      // Fortschritt trägt zusätzlich ↑ (Spec Anhang A): `accent` ist
+      // Textfarbe, die Farbe allein unterscheidet ihn nicht mehr.
+      child: Text.rich(
+        TextSpan(
+          children: [
+            if (status == ExerciseProgressStatus.progressing)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 2),
+                  child: Icon(
+                    CupertinoIcons.arrow_up_right,
+                    size: GainerDesign.glyph(context, 12),
+                    color: color,
+                  ),
+                ),
+              ),
+            TextSpan(text: analysisStatusLabel(status)),
+          ],
+        ),
         style: GainerTypography.label.copyWith(color: color),
       ),
     );
