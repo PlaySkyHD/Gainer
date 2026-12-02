@@ -81,7 +81,6 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
       children: [
         GainerGroupedSection(
           header: 'Zielbereich',
-          footer: zone == null && typed ? zoneRangeError : null,
           children: [
             GainerTextFieldRow(
               label: 'Von',
@@ -103,6 +102,20 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
             ),
           ],
         ),
+        // Fehler mit Achteck unter den Feldern (Spec 3.4); er wechselt beim
+        // Tippen, deshalb ohne Haptik, nur angesagt.
+        if (zone == null && typed)
+          GainerErrorText(
+            zoneRangeError,
+            key: const ValueKey('cardio-zone-error'),
+            haptic: false,
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              0,
+            ),
+          ),
         const SizedBox(height: GainerSpacing.s),
         if (widget.zones.isNotEmpty)
           _ZoneChips(

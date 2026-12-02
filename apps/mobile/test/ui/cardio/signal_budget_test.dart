@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_offer_card.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
@@ -112,6 +113,25 @@ void main() {
     final budget = countSignalSurfaces(tester);
     expect(budget.keys, 1, reason: '$budget');
     expectSignalBudget(tester);
+  });
+
+  testWidgets('Cardio-Angebot: „Starten“ tonal neben „Fertig“ der Seite', (
+    tester,
+  ) async {
+    // Die Zusammenfassung hat ihre eigene Signaltaste „Fertig“; die Karte
+    // darf keine zweite bringen (Spec 1).
+    phoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: SafeArea(child: CardioOfferCard(feature: harness.feature)),
+        ),
+      ),
+    );
+    await pumpUi(tester);
+
+    expect(find.byKey(const ValueKey('cardio-offer-start')), findsOneWidget);
+    expect(countSignalSurfaces(tester).groups, 0);
   });
 
   testWidgets('Einstellungen: Schalter sind Auswahl, kein Signal', (
