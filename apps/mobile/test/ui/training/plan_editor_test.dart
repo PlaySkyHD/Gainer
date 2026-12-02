@@ -46,7 +46,7 @@ void main() {
     String query,
     String name,
   ) async {
-    await tester.tap(find.text('+ Übung hinzufügen'));
+    await tester.tap(find.text('Übung hinzufügen'));
     await settle(tester);
     await tester.enterText(find.byType(CupertinoSearchTextField), query);
     await settle(tester);

@@ -173,7 +173,7 @@ Sobald seit Trainingsbeginn bzw. seit Beginn der letzten Pause ein Satz erfasst 
 
 ### Requirement: Aufbau der großen Timeransicht
 
-Die große Timeransicht SHALL in Hell und Dunkel ein dunkles Anzeigefenster mit Griff sein und den großen Countdown, darunter eine Segmentskala mit Zeiger (eine Zelle je 30 s), die Tasten „−15 s“, Anhalten bzw. Fortsetzen (⏸/▶) und „+15 s“ sowie die Schnellwahl als gleich breite Tasten mit „+“ zum Anlegen zeigen. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; die tonale Taste „Pause beenden“ beendet sie ausdrücklich.
+Die große Timeransicht SHALL in Hell und Dunkel ein dunkles Anzeigefenster mit Griff sein und den großen Countdown, darunter eine Segmentskala mit Zeiger (eine Zelle je 30 s), die Tasten „−15 s“, Anhalten bzw. Fortsetzen (⏸/▶) und „+15 s“ sowie, solange keine Pause läuft, die Schnellwahl als gleich breite Tasten mit „+“ zeigen. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; die tonale Taste „Pause beenden“ beendet sie ausdrücklich.
 
 #### Scenario: Angehaltene Pause minimieren
 - **GIVEN** eine angehaltene Pause mit 1:20 Restzeit und offener großer Ansicht

@@ -17,7 +17,8 @@ Finder _semantics(String label) => find.byWidgetPredicate(
 final trainingUsabilityScenarios = <ScreenshotScenario>[
   ScreenshotScenario(
     'training-u-rest-sheet',
-    'Timer-Sheet bei laufender Pause: Minimieren und „Pause beenden“',
+    'Timer-Sheet im Anzeigefenster bei laufender Pause: Segmentskala, '
+        'Minimieren und tonale Taste „Pause beenden“',
     (d) async {
       await _startPlanWorkout(d);
       await d.tapSemantics('Timer');
@@ -26,8 +27,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-rest-sheet-progress',
-    'Pausen-Sheet nach „−15 s“: Bogen bei 0:45 von 1:00 auf grauer Spur, '
-        '⏸ auf oranger Fläche',
+    'Pausen-Sheet nach „−15 s“: Segmentskala bei 0:45 von 1:00, '
+        '⏸ als neutrale Fenstertaste',
     (d) async {
       await _startPlanWorkout(d);
       await d.tapSemantics('Timer');
@@ -47,7 +48,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-u-reopen',
-    'Zwei Sätze per Kreis erfasst; der Haken öffnet sie wieder',
+    'Zwei Sätze per Statusfeld erfasst; das Signalquadrat öffnet sie '
+        'wieder',
     (d) async {
       await _startPlanWorkout(d);
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
@@ -84,7 +86,7 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-rest-suggested',
-    'Ein Satz erfasst: „Pause starten“ gefüllt als Hauptaktion',
+    'Ein Satz erfasst: „Pause starten“ als Signaltaste',
     (d) async {
       await _startPlanWorkout(d);
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
@@ -94,7 +96,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-rest-paused',
-    'Pausenleiste angehalten: ▶ Fortsetzen neben ✕',
+    'Pausenleiste im Anzeigefenster angehalten: Kennung „ANGEHALTEN“, '
+        '▶ Fortsetzen neutral',
     (d) async {
       await _startPlanWorkout(d);
       await d.tapSemantics('Timer');
@@ -112,9 +115,24 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
       for (final set in ['Satz 1', 'Satz 2', 'Satz 3']) {
         await d.tap(_semantics('$set, Vorwert übernehmen').first);
       }
-      // Der erste offene Kreis gehört jetzt zu Bankdrücken.
+      // Das erste offene Statusfeld gehört jetzt zu Bankdrücken.
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
       await d.scrollBy(-2000);
+    },
+  ),
+  ScreenshotScenario(
+    'training-summary',
+    'Zusammenfassung nach „Vorwerte übernehmen“: Panels mit Kennungen, '
+        '„Training fortsetzen“ als Verweis',
+    (d) async {
+      await _startPlanWorkout(d);
+      await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
+      // Das Ende muss nach dem Start liegen; die Uhr der Aufnahme läuft echt.
+      await d.tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+      );
+      await d.tapText('Beenden');
+      await d.tapText('Vorwerte übernehmen');
     },
   ),
   ScreenshotScenario(
