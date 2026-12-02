@@ -3,21 +3,45 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_pressable.dart';
 import 'gainer_sheet.dart';
+import 'gainer_signal_surface.dart';
 
 enum GainerPillVariant {
+  /// Die eine Hauptaktion: Signal mit Tinte.
   filled,
+
+  /// Feld mit Text 600.
   tonal,
+
+  /// Feld mit roter Schrift (Löschen).
   destructive,
 
-  /// Ohne Fläche, nur Akzenttext, etwa „Abbrechen“ unter gestapelten
+  /// Ohne Fläche, nur Text 600, etwa „Abbrechen“ unter gestapelten
   /// Dialogaktionen.
   plain,
 }
 
-/// Pillenförmiger Button. `filled` ist die Abschlussaktion, `destructive` markiert Löschen.
-/// Im Ladezustand ist der Button deaktiviert und zeigt statt des Labels einen Spinner;
-/// das Label bleibt unsichtbar im Layout, damit sich die Breite nicht ändert.
+/// Taste (Spec 6.1): Rechteck mit Fläche statt Pille. Der Klassenname bleibt,
+/// damit keine Massenumbenennung entsteht.
+///
+/// - `filled`: 56 hoch, Radius 12, `signal` mit `onSignal`, Kontur
+///   `signalEdge` (hell und mit „Kontrast erhöhen“ sichtbar). Markiert sich
+///   als Signalfläche.
+/// - `tonal`: Feld mit `primaryText` 600; `destructive`: Feld mit
+///   `destructive` 600. Mit „Kontrast erhöhen“ beide mit `fieldBorder`.
+/// - `plain`: ohne Fläche, nur in gestapelten Dialogen; blendet beim Drücken
+///   ab.
+/// - In einer Kopfzeile ([GainerHeaderActionScope]): 36 hoch, Radius 8,
+///   Trefferfläche 44, `buttonCompact`.
+/// - Deaktiviert: `filled` wird ein Feld mit Platzhalterschrift ohne Signal,
+///   `tonal` und `plain` stehen in `disabledText`.
+/// - Gedrückt: Fläche 8 % zum Druckschatten und 1 pt nach unten
+///   ([GainerKeyPress]); ein Wechsel der Variante blendet in 160 ms über.
+///
+/// Im Ladezustand ist die Taste deaktiviert und zeigt statt des Labels einen
+/// Spinner; das Label bleibt unsichtbar im Layout, damit sich die Breite
+/// nicht ändert.
 class GainerPillButton extends StatelessWidget {
   const GainerPillButton({
     required this.label,
@@ -39,133 +63,243 @@ class GainerPillButton extends StatelessWidget {
   /// Füllt die verfügbare Breite, etwa für gestapelte Dialogaktionen.
   final bool expand;
 
-  /// Weniger Innenabstand für mehrere Buttons nebeneinander, etwa
-  /// Schnellknöpfe in einer Karte.
+  /// Innenabstand 12 statt 20 für mehrere Tasten nebeneinander.
   final bool compact;
+
+  /// Überblendung beim Wechsel von Variante oder Zustand.
+  static const fade = Duration(milliseconds: 160);
+
+  /// Innenabstand der Kopftaste links und rechts.
+  static const _headerKeyPadding = 10.0;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null && !isLoading;
-    final (background, foreground) = switch (variant) {
-      GainerPillVariant.filled => (colors.accentFill, colors.onAccentFill),
-      GainerPillVariant.tonal => (colors.elevatedSurface, colors.accent),
+    // Im Ladezustand bleibt die Fläche der aktiven Taste.
+    final active = enabled || isLoading;
+    final (fill, content) = switch (variant) {
+      GainerPillVariant.filled =>
+        active
+            ? (colors.signal, colors.onSignal)
+            : (colors.elevatedSurface, colors.placeholderText),
+      GainerPillVariant.tonal => (
+        colors.elevatedSurface,
+        active ? colors.primaryText : colors.disabledText,
+      ),
       GainerPillVariant.destructive => (
         colors.elevatedSurface,
-        colors.destructive,
+        active ? colors.destructive : colors.disabledText,
       ),
-      GainerPillVariant.plain => (CupertinoColors.transparent, colors.accent),
+      GainerPillVariant.plain => (
+        CupertinoColors.transparent,
+        active ? colors.primaryText : colors.disabledText,
+      ),
     };
-    final filled = variant == GainerPillVariant.filled;
-    // Deaktiviert: blasse Akzentfläche mit lesbarer, gedämpfter Schrift –
-    // erkennbar als Hauptknopf, aber nicht als aktiv.
-    final contentColor = enabled || isLoading
-        ? foreground
-        : filled
-        ? colors.secondaryText
-        : colors.disabledText;
-    final disabledFill = filled
-        ? background.withValues(alpha: 0.3)
-        : variant == GainerPillVariant.plain
-        ? CupertinoColors.transparent
-        : colors.elevatedSurface;
-    if (GainerHeaderActionScope.of(context)) {
-      return _headerAction(
-        colors,
-        enabled: enabled,
-        background: background,
-        foreground: foreground,
-        contentColor: contentColor,
-        disabledFill: disabledFill,
-      );
+    final signal = variant == GainerPillVariant.filled && active;
+    final contour = switch (variant) {
+      // Dunkel ist die Kontur gleich dem Signal und entfällt.
+      GainerPillVariant.filled =>
+        signal && colors.signalEdge != colors.signal ? colors.signalEdge : null,
+      GainerPillVariant.tonal || GainerPillVariant.destructive =>
+        colors.fieldBorder.a > 0 ? colors.fieldBorder : null,
+      GainerPillVariant.plain => null,
+    };
+    final header = GainerHeaderActionScope.of(context);
+    Widget key = header
+        ? _headerKey(
+            colors,
+            enabled: enabled,
+            fill: fill,
+            content: content,
+            contour: contour,
+          )
+        : _key(
+            context,
+            colors,
+            enabled: enabled,
+            fill: fill,
+            content: content,
+            contour: contour,
+          );
+    if (signal) {
+      key = GainerSignalSurface(kind: GainerSignalKind.key, child: key);
     }
+    if (!expand || header) return key;
+    return SizedBox(width: double.infinity, child: key);
+  }
+
+  Widget _key(
+    BuildContext context,
+    GainerColors colors, {
+    required bool enabled,
+    required Color fill,
+    required Color content,
+    required Color? contour,
+  }) {
+    final plain = variant == GainerPillVariant.plain;
+    final radius = BorderRadius.circular(GainerRadii.key);
     // Das Symbol steht im Text: Bricht die Beschriftung bei großer Schrift
     // um, bleibt es am ersten Wort, statt getrennt links neben dem Block.
-    final content = _PillLabel(
+    final caption = _PillLabel(
       label: label,
       icon: icon,
       iconSize: GainerDesign.glyph(context, 18),
       // Volle Breite: ein langes Wort darf nicht mitten im Wort
-      // umbrechen. Nur hier messen; schmale Knöpfe stehen auch in
+      // umbrechen. Nur hier messen; schmale Tasten stehen auch in
       // Leisten, die ihre Breite vorab erfragen.
       keepWords: expand,
-      style: GainerTypography.body.copyWith(
-        fontWeight: FontWeight.w600,
-        color: contentColor,
-      ),
+      style: GainerTypography.button.copyWith(color: content),
     );
     // Der sichtbare Inhalt ist von der Semantik ausgeschlossen; das Label
-    // kommt deshalb immer von hier, sonst bliebe der Button für VoiceOver
+    // kommt deshalb immer von hier, sonst bliebe die Taste für VoiceOver
     // namenlos.
-    final button = Semantics(
+    return Semantics(
       label: isLoading ? '$label, lädt' : label,
-      child: CupertinoButton(
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? GainerSpacing.s : GainerSpacing.l,
-        ),
-        color: enabled || isLoading ? background : disabledFill,
-        disabledColor: enabled || isLoading ? background : disabledFill,
-        borderRadius: GainerRadii.pill,
-        onPressed: enabled ? onPressed : null,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Opacity(
-              opacity: isLoading ? 0 : 1,
-              child: ExcludeSemantics(child: content),
+      child: _PressedFace(
+        enabled: enabled && !plain,
+        fill: fill,
+        builder: (context, face, offset) => Transform.translate(
+          offset: offset,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: contour == null ? null : Border.all(color: contour),
+              borderRadius: radius,
             ),
-            if (isLoading) CupertinoActivityIndicator(color: foreground),
-          ],
+            child: CupertinoButton(
+              minimumSize: Size(
+                GainerSizes.minHit,
+                plain ? GainerSizes.minHit : GainerSizes.key,
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? GainerSpacing.s : 20,
+              ),
+              color: face,
+              disabledColor: face,
+              // Tasten mit Fläche dunkeln beim Drücken ab; ohne Fläche
+              // blendet der Text ab wie bei iOS.
+              pressedOpacity: plain ? GainerPressFeedback.pressedOpacity : null,
+              borderRadius: radius,
+              onPressed: enabled ? onPressed : null,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: isLoading ? 0 : 1,
+                    child: ExcludeSemantics(child: caption),
+                  ),
+                  if (isLoading) CupertinoActivityIndicator(color: content),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
-    if (!expand) return button;
-    return SizedBox(width: double.infinity, child: button);
   }
 
-  /// In einer Kopfzeile: 34 pt hohe Kapsel mit 15-pt-Text in einer
+  /// In einer Kopfzeile: 36 pt hohe Kopftaste mit 16-pt-Text in einer
   /// 44-pt-Trefferfläche, rechts bündig wie „Fertig“ in iOS.
-  Widget _headerAction(
+  Widget _headerKey(
     GainerColors colors, {
     required bool enabled,
-    required Color background,
-    required Color foreground,
-    required Color contentColor,
-    required Color disabledFill,
+    required Color fill,
+    required Color content,
+    required Color? contour,
   }) {
-    final fill = enabled || isLoading ? background : disabledFill;
+    final plain = variant == GainerPillVariant.plain;
+    final radius = BorderRadius.circular(GainerRadii.headerKey);
     return Semantics(
       button: true,
       enabled: enabled,
       label: isLoading ? '$label, lädt' : label,
       excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(44, 44),
-        onPressed: enabled ? onPressed : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: GainerRadii.pill,
-          ),
-          child: Center(
-            widthFactor: 1,
-            child: isLoading
-                ? CupertinoActivityIndicator(color: foreground, radius: 8)
-                : Text(
-                    label,
-                    maxLines: 1,
-                    style: GainerTypography.body.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: contentColor,
+      child: _PressedFace(
+        enabled: enabled && !plain,
+        fill: fill,
+        builder: (context, face, offset) => CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(GainerSizes.minHit),
+          pressedOpacity: plain ? GainerPressFeedback.pressedOpacity : null,
+          onPressed: enabled ? onPressed : null,
+          child: Transform.translate(
+            offset: offset,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: face, borderRadius: radius),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: contour == null ? null : Border.all(color: contour),
+                  borderRadius: radius,
+                ),
+                child: SizedBox(
+                  height: GainerSizes.headerKey,
+                  child: Padding(
+                    // Knapp wie ein Chip: Der Titel des Sheet-Kopfs bleibt
+                    // mittig, solange beide Seiten Platz lassen.
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: _headerKeyPadding,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      child: isLoading
+                          ? CupertinoActivityIndicator(
+                              color: content,
+                              radius: 8,
+                            )
+                          : Text(
+                              label,
+                              maxLines: 1,
+                              style: GainerTypography.buttonCompact.copyWith(
+                                color: content,
+                              ),
+                            ),
                     ),
                   ),
+                ),
+              ),
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fläche einer Taste mit Druck und Überblendung: Ein Wechsel von [fill]
+/// (etwa „Pause starten“ tonal → Signal) blendet in 160 ms über, der Druck
+/// kommt aus [GainerKeyPress]. [builder] bekommt Fläche und Versatz.
+class _PressedFace extends StatelessWidget {
+  const _PressedFace({
+    required this.enabled,
+    required this.fill,
+    required this.builder,
+  });
+
+  final bool enabled;
+  final Color fill;
+  final Widget Function(BuildContext context, Color face, Offset offset)
+  builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: fill),
+      duration: reduceMotion ? Duration.zero : GainerPillButton.fade,
+      curve: Curves.easeOutCubic,
+      builder: (context, rest, _) => GainerKeyPress(
+        enabled: enabled,
+        builder: (context, pressed, _) => builder(
+          context,
+          GainerPressFeedback.pressedFill(
+            rest ?? fill,
+            colors.pressShade,
+            pressed,
+          ),
+          GainerPressFeedback.pressedOffset(context, pressed),
         ),
       ),
     );

@@ -47,18 +47,26 @@ Widget _reducedMotion(Widget child) => Builder(
   ),
 );
 
-/// Deckkraft der Hervorhebung unter der ersten tippbaren Fläche.
-double _highlightAlpha(WidgetTester tester) {
-  final box = tester.widget<DecoratedBox>(
-    find
-        .descendant(
-          of: find.byType(GainerPressable),
-          matching: find.byType(DecoratedBox),
-        )
-        .first,
-  );
-  final color = (box.decoration as BoxDecoration).color;
-  return color?.a ?? 0;
+/// Hervorhebung der ersten tippbaren Fläche: die über den Inhalt gemischte
+/// `highlight`-Fläche.
+BoxDecoration _highlight(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(GainerPressable),
+        matching: find.byType(DecoratedBox),
+      ),
+    )
+    .map((box) => box.decoration)
+    .whereType<BoxDecoration>()
+    .firstWhere((decoration) => decoration.backgroundBlendMode != null);
+
+/// Deckkraft der Hervorhebung der ersten tippbaren Fläche.
+double _highlightAlpha(WidgetTester tester) => _highlight(tester).color?.a ?? 0;
+
+/// Bis der Druck voll steht: ein Bild zum Start, dann 80 ms.
+Future<void> _pressed(WidgetTester tester) async {
+  await tester.pump(kPressTimeout);
+  await tester.pump(GainerPressFeedback.pressIn);
 }
 
 double _opacityIn(WidgetTester tester, Finder of) {
@@ -83,18 +91,51 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Wasserziel')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       expect(taps, 0);
 
       await gesture.up();
       await tester.pump();
       expect(taps, 1);
-      await tester.pump(GainerPressFeedback.release ~/ 2);
+      await tester.pump(GainerPressFeedback.pressOut ~/ 2);
       expect(_highlightAlpha(tester), inExclusiveRange(0, 1));
       await tester.pumpAndSettle();
       expect(_highlightAlpha(tester), 0);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('Hervorhebung färbt die Fläche, nicht den Text '
+          '(${brightness.name})', (tester) async {
+        await tester.pumpWidget(
+          componentHarness(
+            brightness: brightness,
+            child: GainerListRow(title: 'Wasserziel', onTap: () {}),
+          ),
+        );
+        final colors = GainerColors.forBrightness(brightness);
+        final highlight = _highlight(tester);
+        expect(highlight.color, colors.highlight.withValues(alpha: 0));
+        // Dunkel ist `highlight` heller als Panel und dunkler als Text:
+        // aufhellen; hell umgekehrt.
+        expect(
+          highlight.backgroundBlendMode,
+          brightness == Brightness.dark ? BlendMode.lighten : BlendMode.darken,
+        );
+        final overlay = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .firstWhere(
+              (box) =>
+                  (box.decoration as BoxDecoration).backgroundBlendMode != null,
+            );
+        expect(overlay.position, DecorationPosition.foreground);
+      });
+    }
 
     testWidgets('Wegziehen nimmt die Hervorhebung ohne Aktion zurück', (
       tester,
@@ -108,7 +149,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Wasserziel')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       await gesture.moveBy(const Offset(0, 80));
       await gesture.up();
@@ -117,7 +158,9 @@ void main() {
       expect(_highlightAlpha(tester), 0);
     });
 
-    testWidgets('Pillen-Button wird beim Aufsetzen blasser', (tester) async {
+    testWidgets('Taste wird beim Aufsetzen dunkler, nicht blasser', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         componentHarness(
           child: Center(
@@ -125,11 +168,18 @@ void main() {
           ),
         ),
       );
+      final colors = GainerColors.light;
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Speichern')),
       );
-      await tester.pump(kPressTimeout);
-      await tester.pump(const Duration(milliseconds: 150));
+      await _pressed(tester);
+      final button = tester.widget<CupertinoButton>(
+        find.byType(CupertinoButton),
+      );
+      expect(
+        button.color,
+        GainerPressFeedback.pressedFill(colors.signal, colors.pressShade, 1),
+      );
       final fade = tester.widget<FadeTransition>(
         find
             .descendant(
@@ -138,22 +188,25 @@ void main() {
             )
             .first,
       );
-      expect(
-        fade.opacity.value,
-        closeTo(GainerPressFeedback.pressedOpacity, .01),
-      );
+      expect(fade.opacity.value, 1);
       await gesture.up();
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Kachel gibt nach, bei reduzierter Bewegung nur Abblenden', (
-      tester,
-    ) async {
+    testWidgets('Kachel über deckender Fläche hebt sich hervor, gibt nicht '
+        'nach, auch bei reduzierter Bewegung', (tester) async {
       Future<void> pressTile({required bool reduced}) async {
         final tile = GainerPressable(
           effect: GainerPressEffect.scale,
           onTap: () {},
-          child: const SizedBox(width: 120, height: 80, child: Text('Kachel')),
+          child: Builder(
+            // Deckende Fläche wie ein Panel: Die Hervorhebung muss
+            // trotzdem sichtbar sein.
+            builder: (context) => ColoredBox(
+              color: GainerDesign.colorsOf(context).surface,
+              child: const SizedBox(width: 120, height: 80, child: Text('A')),
+            ),
+          ),
         );
         await tester.pumpWidget(
           componentHarness(
@@ -161,41 +214,93 @@ void main() {
           ),
         );
         final gesture = await tester.startGesture(
-          tester.getCenter(find.text('Kachel')),
+          tester.getCenter(find.text('A')),
         );
-        await tester.pump(kPressTimeout);
-        await tester.pumpAndSettle();
-        if (reduced) {
-          expect(
-            find.descendant(
-              of: find.byType(GainerPressable),
-              matching: find.byType(Transform),
-            ),
-            findsNothing,
-          );
-          expect(
-            _opacityIn(tester, find.byType(GainerPressable)),
-            GainerPressFeedback.pressedOpacity,
-          );
-        } else {
-          final transform = tester.widget<Transform>(
-            find.descendant(
-              of: find.byType(GainerPressable),
-              matching: find.byType(Transform),
-            ),
-          );
-          expect(
-            transform.transform.entry(0, 0),
-            closeTo(GainerPressFeedback.pressedScale, .001),
-          );
-        }
+        await _pressed(tester);
+        expect(_highlightAlpha(tester), 1);
+        // Die Hervorhebung liegt über dem Inhalt und mischt sich ein.
+        final overlay = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .firstWhere(
+              (box) =>
+                  (box.decoration as BoxDecoration).backgroundBlendMode != null,
+            );
+        expect(overlay.position, DecorationPosition.foreground);
+        expect(
+          find.descendant(
+            of: find.byType(GainerPressable),
+            matching: find.byType(Transform),
+          ),
+          findsNothing,
+        );
         await gesture.up();
         await tester.pumpAndSettle();
+        expect(_highlightAlpha(tester), 0);
       }
 
       await pressTile(reduced: false);
       await pressTile(reduced: true);
     });
+
+    for (final reduced in [false, true]) {
+      testWidgets('Pressable als Taste: Fläche 8 % dunkler'
+          '${reduced ? ', ohne Versatz' : ' und 1 pt tiefer'}', (tester) async {
+        final colors = GainerColors.light;
+        final key = GainerPressable(
+          effect: GainerPressEffect.press,
+          fill: colors.elevatedSurface,
+          border: Border.all(color: colors.fieldBorder),
+          borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+          semanticLabel: 'Mehr',
+          onTap: () {},
+          child: const Icon(CupertinoIcons.ellipsis),
+        );
+        await tester.pumpWidget(
+          componentHarness(
+            child: Center(child: reduced ? _reducedMotion(key) : key),
+          ),
+        );
+        BoxDecoration face() => tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration as BoxDecoration)
+            .firstWhere((decoration) => decoration.color != null);
+        double shift() => tester
+            .widget<Transform>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(Transform),
+              ),
+            )
+            .transform
+            .getTranslation()
+            .y;
+        expect(face().color, colors.elevatedSurface);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(GainerPressable)),
+        );
+        await _pressed(tester);
+        expect(
+          face().color,
+          Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08),
+        );
+        expect(shift(), reduced ? 0 : 1);
+        await gesture.up();
+        await tester.pump();
+        await tester.pump(GainerPressFeedback.pressOut);
+        expect(face().color, colors.elevatedSurface);
+        expect(shift(), 0);
+      });
+    }
 
     testWidgets('Tab wird beim Aufsetzen blasser', (tester) async {
       await tester.pumpWidget(
@@ -253,7 +358,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Verschieben')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       await gesture.up();
       await tester.pumpAndSettle();
