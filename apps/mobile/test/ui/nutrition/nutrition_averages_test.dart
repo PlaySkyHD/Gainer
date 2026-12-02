@@ -9,6 +9,10 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_averages_view.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
+
+import '../core/real_fonts.dart';
+import '../training/contrast_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000004';
 const today = '2026-10-19';
@@ -83,12 +87,16 @@ Future<NutritionRepository> seededRepository({
   return repository;
 }
 
-Widget app(Widget home, {double textScale = 1}) => CupertinoApp(
+Widget app(
+  Widget home, {
+  double textScale = 1,
+  Brightness brightness = Brightness.light,
+}) => CupertinoApp(
   debugShowCheckedModeBanner: false,
-  theme: GainerTheme.forBrightness(Brightness.light),
+  theme: GainerTheme.forBrightness(brightness),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(
-      platformBrightness: Brightness.light,
+      platformBrightness: brightness,
       textScaler: TextScaler.linear(textScale),
     ),
     child: GainerDesign(child: child!),
@@ -113,14 +121,15 @@ void main() {
     await tester.pumpWidget(app(NutritionScreen(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Durchschnitt'), findsOneWidget);
+    // Ruhige Verweiszeile ohne eigenen Titel; das Sheet heißt „Durchschnitt“.
+    expect(find.text('Durchschnitt'), findsNothing);
     expect(find.text('Ø 7 Tage 2.160 kcal · Protein 140 g'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nutrition-averages-entry')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Ø 2.160'), findsOneWidget);
-    expect(find.text('pro erfasstem Tag'), findsOneWidget);
+    expect(find.text('2.160'), findsOneWidget);
+    expect(find.text('Ø pro erfasstem Tag'), findsOneWidget);
     expect(find.text('5 von 7 Tagen erfasst'), findsOneWidget);
     expect(find.text('Ziel Ø 2.300 kcal'), findsOneWidget);
     expect(find.text('3 von 5 Tagen im Zielbereich ±10 %'), findsOneWidget);
@@ -160,8 +169,8 @@ void main() {
     expect(find.text('Noch keine Einträge'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('nutrition-averages-entry')));
     await tester.pumpAndSettle();
-    // Ohne Daten öffnet die Zeile kein Sheet (nur die Zeile selbst heißt so).
-    expect(find.text('Durchschnitt'), findsOneWidget);
+    // Ohne Daten öffnet die Zeile kein Sheet.
+    expect(find.text('Durchschnitt'), findsNothing);
     expect(find.text('7 Tage'), findsNothing);
   });
 
@@ -230,12 +239,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5 von 30 Tagen erfasst'), findsOneWidget);
     expect(find.text('25 Tage nichts erfasst'), findsOneWidget);
-    expect(find.textContaining('Ø 2.160'), findsOneWidget);
+    expect(find.text('2.160'), findsOneWidget);
 
     await tester.tap(find.text('7 Tage'));
     await tester.pumpAndSettle();
     expect(find.text('5 von 7 Tagen erfasst'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('chart: target ticks stay visible on bars, empty days reach '
+        '3:1 (${brightness.name})', (tester) async {
+      tester.view.physicalSize = const Size(390, 1480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = await seededRepository();
+      final overview = await repository.readAverages(today);
+      await tester.pumpWidget(
+        app(
+          CupertinoPageScaffold(
+            child: NutritionAveragesSheet(overview: overview),
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final chart = find.byKey(const ValueKey('nutrition-averages-chart'));
+      final painter =
+          tester.widget<CustomPaint>(chart).painter!
+              as NutritionDailyBarsPainter;
+      final backdrop = backdropAround(tester, chart);
+      // Tage ohne Eintrag: Strich und Legendenfeld mit 3:1.
+      expect(
+        contrastRatio(painter.emptyColor, backdrop),
+        greaterThanOrEqualTo(3),
+      );
+      final legend = find.ancestor(
+        of: find.text('2 Tage nichts erfasst'),
+        matching: find.byType(Row),
+      );
+      final swatch = find.descendant(
+        of: legend.first,
+        matching: find.byType(Container),
+      );
+      expect(
+        (tester.widget<Container>(swatch.first).decoration! as BoxDecoration)
+            .color,
+        painter.emptyColor,
+      );
+
+      // 15.10. liegt mit 2.530 kcal über dem Ziel von 2.300 kcal.
+      final days = painter.days;
+      final size = tester.getSize(chart);
+      final barWidth = (size.width - 8 * (days.length - 1)) / days.length;
+      final maxValue = NutritionDailyBarsPainter.maxOf(days);
+      final index = days.indexWhere((day) => day.localDate == '2026-10-15');
+      final goal = days[index].targetKilocalories!;
+      final pixel = await pixelsOf(tester, chart);
+      expect(
+        maxContrastNear(
+          pixel,
+          center: Offset(
+            index * (barWidth + 8) + barWidth / 2,
+            size.height - size.height * goal / maxValue,
+          ),
+          against: painter.barColor,
+          dx: 3,
+        ),
+        greaterThanOrEqualTo(3),
+      );
+    });
+  }
 
   testWidgets('without target no comparison is shown', (tester) async {
     tester.view.physicalSize = const Size(390, 1480);
@@ -256,43 +331,52 @@ void main() {
   });
 
   // Die Makrozeilen stapeln ab `>= 1.5`: 1,3 und 1,4 liegen darunter, 1,5
-  // genau an der Schwelle.
-  for (final scale in [1.3, 1.4, 1.5]) {
-    testWidgets('text scale $scale at 320 pt does not overflow', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 1480);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final repository = await seededRepository();
-      final overview = await repository.readAverages(today);
-      await tester.pumpWidget(
-        app(
-          CupertinoPageScaffold(
-            child: NutritionAveragesSheet(overview: overview),
+  // genau an der Schwelle. Die Leitzahl und die Kennungen stehen in Geist
+  // Mono: ab hier misst die Datei mit echten Schriften (Spec 4.5). Sie hat
+  // keine Goldens, die Testschrift bräuchten.
+  group('mit echten Schriften', () {
+    setUpAll(loadGainerFonts);
+    for (final scale in [1.3, 1.4, 1.5, 2.0]) {
+      testWidgets('text scale $scale at 320 pt does not overflow', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 1480);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = await seededRepository();
+        final overview = await repository.readAverages(today);
+        await tester.pumpWidget(
+          app(
+            CupertinoPageScaffold(
+              child: NutritionAveragesSheet(overview: overview),
+            ),
+            textScale: scale,
           ),
-          textScale: scale,
-        ),
-      );
-      for (final label in ['Ballaststoffe', 'Salz']) {
-        final finder = find.text(label);
-        await tester.scrollUntilVisible(
-          finder,
-          100,
-          scrollable: find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is Scrollable &&
-                    widget.axisDirection == AxisDirection.down,
-              )
-              .first,
         );
-        expect(finder, findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
+        for (final finder in [
+          find.byKey(const ValueKey('nutrition-averages-kcal')),
+          find.text('Ballaststoffe'),
+          find.text('Salz'),
+          find.byKey(const ValueKey('nutrition-averages-chart')),
+        ]) {
+          await tester.scrollUntilVisible(
+            finder,
+            100,
+            scrollable: find
+                .byWidgetPredicate(
+                  (widget) =>
+                      widget is Scrollable &&
+                      widget.axisDirection == AxisDirection.down,
+                )
+                .first,
+          );
+          expect(finder, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('text scale 2 does not overflow', (tester) async {
     tester.view.physicalSize = const Size(390, 1480);

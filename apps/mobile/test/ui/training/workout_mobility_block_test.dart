@@ -9,11 +9,18 @@ import 'package:gainer_mobile/ui/features/training/mobility_timer_controller.dar
 import 'package:gainer_mobile/ui/features/training/mobility_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
 
 // Block „Dehnen & Mobilität“ im Trainingsscreen (Issue #423).
+
+/// Dauer eines Eintrags („30 s je Seite“). Die Anzeige setzt Zahl und Einheit
+/// getrennt, deshalb über das Semantik-Label der Dauer.
+Finder _duration(String text) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == 'Dauer $text',
+);
 
 const _hamstring = MobilityExercise(
   id: 'm-hamstring',
@@ -138,7 +145,7 @@ void main() {
     await pumpWorkout(tester, id);
 
     await reveal(tester, find.byKey(const ValueKey('mobility-add')));
-    expect(find.text('Dehnen & Mobilität'), findsOneWidget);
+    expect(findKennung('Dehnen & Mobilität'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mobility-add')));
     await settle(tester);
 
@@ -163,7 +170,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mobility-row-m-hamstring')));
     await settle(tester);
 
-    await reveal(tester, find.text('30 s je Seite'));
+    await reveal(tester, _duration('30 s je Seite'));
     expect(find.text(_hamstring.name), findsOneWidget);
     expect(find.text('Gesamt 1 min'), findsOneWidget);
     final stored = await storedWorkout(tester, harness, id);
@@ -188,7 +195,7 @@ void main() {
     await reveal(tester, find.byKey(plus));
     await tester.tap(find.byKey(plus));
     await settle(tester);
-    expect(find.text('45 s je Seite'), findsOneWidget);
+    expect(_duration('45 s je Seite'), findsOneWidget);
 
     await reveal(tester, find.byKey(const ValueKey('mobility-entry-b')));
     await tester.drag(
@@ -215,16 +222,12 @@ void main() {
     await pumpWorkout(tester, id);
 
     await reveal(tester, find.byKey(const ValueKey('mobility-entry-high')));
-    CupertinoButton button(String key) => tester.widget<CupertinoButton>(
-      find.descendant(
-        of: find.byKey(ValueKey(key)),
-        matching: find.byType(CupertinoButton),
-      ),
-    );
-    expect(button('mobility-minus-low').onPressed, isNull);
-    expect(button('mobility-plus-low').onPressed, isNotNull);
-    expect(button('mobility-plus-high').onPressed, isNull);
-    expect(find.text('1.800 s'), findsOneWidget);
+    GainerStepperButton button(String key) =>
+        tester.widget<GainerStepperButton>(find.byKey(ValueKey(key)));
+    expect(button('mobility-minus-low').onStep, isNull);
+    expect(button('mobility-plus-low').onStep, isNotNull);
+    expect(button('mobility-plus-high').onStep, isNull);
+    expect(_duration('1.800 s'), findsOneWidget);
   });
 
   testWidgets('ohne Katalog erscheint ein neutraler Name', (tester) async {
@@ -233,7 +236,7 @@ void main() {
     await pumpWorkout(tester, id);
 
     await reveal(tester, find.text('Dehn- oder Mobilitätsübung'));
-    expect(find.text('30 s je Seite'), findsOneWidget);
+    expect(_duration('30 s je Seite'), findsOneWidget);
   });
 
   testWidgets('beendetes Training ohne Einträge zeigt keinen Block', (
@@ -258,8 +261,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Seite 1 von 2'), findsOneWidget);
-    expect(find.text('00:30'), findsOneWidget);
+    expect(findKennung('Seite 1 von 2'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     // Der Pausentimer des Trainings bleibt unberührt.
     expect(active.restTimer, isNull);
 
@@ -273,7 +276,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('Seite 1 von 2'), findsNothing);
+    expect(findKennung('Seite 1 von 2'), findsNothing);
   });
 
   for (final scale in [1.3, 2.0]) {
@@ -294,7 +297,7 @@ void main() {
         await reveal(tester, find.byKey(ValueKey(key)));
         expect(find.byKey(ValueKey(key)), findsOneWidget);
       }
-      expect(find.text('1.800 s je Seite'), findsOneWidget);
+      expect(_duration('1.800 s je Seite'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -326,7 +329,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Seite 1 von 2'), findsOneWidget);
+    expect(findKennung('Seite 1 von 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
     controller.pause();
   });

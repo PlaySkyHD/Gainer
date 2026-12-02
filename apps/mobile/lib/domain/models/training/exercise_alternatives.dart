@@ -16,6 +16,10 @@ const alternativeSecondaryPoints = 1;
 /// Alternativen, die eine Empfehlung „Reiz wechseln“ nennt.
 const alternativesForRecommendation = 3;
 
+/// Alternativen im Übungskontext und beim Ersetzen, wie der Standard von
+/// `get_exercise_alternatives`.
+const contextAlternatives = 5;
+
 /// Haupt- und Hilfsmuskeln ohne Wiederholungen; ein Muskel in beiden Listen
 /// zählt als Hauptmuskel.
 class ExerciseMuscles {

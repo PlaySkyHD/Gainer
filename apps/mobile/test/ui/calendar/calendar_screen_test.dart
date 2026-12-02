@@ -2,15 +2,18 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
-import 'package:gainer_mobile/ui/features/calendar/calendar_format.dart';
+import 'package:gainer_mobile/ui/features/calendar/calendar_check_in_tiles.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
+import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
@@ -36,8 +39,46 @@ void main() {
     final schedule = tester.widget<GainerToolbarButton>(
       find.byKey(const ValueKey('calendar-schedule')),
     );
-    expect(schedule.icon, CupertinoIcons.repeat);
-    expect(schedule.semanticLabel, 'Rhythmus');
+    // Nummerierte Liste statt Pfeilen, die wie Sync wirkten.
+    expect(schedule.icon, CupertinoIcons.list_number);
+    expect(schedule.semanticLabel, 'Trainingsrhythmus');
+  });
+
+  testWidgets('the legend names only the markers shown in the month', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final push = await harness.plan('Push');
+      await harness.finishedFromPlan(push, _oct(21));
+      await harness.checkIn(_oct(21));
+    });
+    await pumpCalendar(tester, harness);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
+    await settle(tester);
+    final legend = find.byKey(const ValueKey('calendar-legend'));
+    await scrollIntoView(tester, legend);
+    final shown = tester
+        .widgetList<Text>(
+          find.descendant(of: legend, matching: find.byType(Text)),
+        )
+        .map((text) => text.data)
+        .toList();
+    expect(shown, isNotEmpty);
+    expect([
+      'Kraft',
+      'Cardio',
+      'Check-in',
+      'Geplant',
+      'Verpasst',
+    ], containsAll(shown));
+    // Die Tageszellen nennen ihre Markierungen selbst.
+    expect(
+      find.descendant(of: legend, matching: find.byType(Semantics)),
+      findsNothing,
+    );
   });
 
   testWidgets('opens on today with title, month and weekday names', (
@@ -67,7 +108,7 @@ void main() {
       find.byKey(ValueKey('calendar-day-${calendarToday.toIso()}')),
     );
     expect(today.selected, isTrue);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -89,39 +130,60 @@ void main() {
         .first;
     double offset() => tester.state<ScrollableState>(scroll).position.pixels;
 
-    // Ein Tipp auf den Text scrollt zum Kalender unten.
+    // Ein Tipp auf den Text scrollt zum Kalender unten, soweit er nicht
+    // schon ganz sichtbar ist.
     await tester.tap(pill);
     await settle(tester);
-    expect(offset(), greaterThan(0));
     expect(find.text('Oktober 2026').hitTestable(), findsOneWidget);
 
     // Ein Tag im Kalender führt zurück nach oben zu seinen Werten.
     await tapDay(tester, LocalDay(2026, 10, 14));
     expect(offset(), 0);
     expect(pillText(), 'Mi. 14. Okt.');
-    expect(find.text('Mittwoch, 14. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(14)), findsOneWidget);
 
     // Pfeile wechseln den Tag, auch über die Monatsgrenze.
     await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
     await settle(tester);
-    expect(find.text('Dienstag, 13. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(13)), findsOneWidget);
     for (var i = 0; i < 19; i++) {
       await tester.tap(find.bySemanticsLabel('Nächster Tag'));
       await settle(tester);
     }
     expect(pillText(), 'So. 1. Nov.');
-    expect(find.text('Sonntag, 1. November'), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 11, 1)), findsOneWidget);
     await scrollIntoView(tester, find.text('November 2026'));
     expect(find.text('November 2026'), findsOneWidget);
 
-    // „Zu heute“ steht nur bei einem anderen Tag.
+    // „Heute“ am Kalender steht nur bei einem anderen Tag oder Monat.
     await scrollIntoView(tester, find.byKey(const ValueKey('calendar-today')));
     await tester.tap(find.byKey(const ValueKey('calendar-today')));
     await settle(tester);
     expect(pillText(), 'Heute');
     expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
   });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('month header with „Heute“ fits 320 pt at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final harness = await createCalendarHarness(tester);
+      await pumpCalendar(tester, harness, textScale: scale);
+
+      await tester.tap(find.bySemanticsLabel('Vorheriger Tag'));
+      await settle(tester);
+      final today = find.byKey(const ValueKey('calendar-today'));
+      await scrollIntoView(tester, today);
+      expect(today, findsOneWidget);
+      expect(find.text('Oktober 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('both day arrows are tappable at 320 pt, text scale $scale', (
@@ -236,14 +298,21 @@ void main() {
 
     await tapDay(tester, _oct(23));
 
-    expect(find.text('Freitag, 23. Oktober'), findsOneWidget);
-    expect(find.text('Plan'), findsOneWidget);
+    expect(shownDay(_oct(23)), findsOneWidget);
+    expect(findKennung('Plan'), findsOneWidget);
     expect(find.text('Beine'), findsOneWidget);
-    expect(find.text('Geplant'), findsOneWidget);
+    // Die Legende am Kalender nennt „Geplant“ ebenfalls.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('calendar-plan-card')),
+        matching: find.text('Geplant'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Starten'), findsNothing);
-    expect(find.text('Training'), findsNothing);
-    expect(find.text('Ernährung'), findsNothing);
-    expect(find.text('Check-in'), findsNothing);
+    expect(findKennung('Training'), findsNothing);
+    expect(findKennung('Ernährung'), findsNothing);
+    expect(findKennung('Check-in'), findsNothing);
 
     await tester.tap(find.text('Beine'));
     await settle(tester);
@@ -281,9 +350,9 @@ void main() {
 
     await tapDay(tester, _oct(3));
 
-    expect(find.text('Samstag, 3. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(3)), findsOneWidget);
     expect(find.text('Keine Einträge'), findsOneWidget);
-    expect(find.text('Plan'), findsNothing);
+    expect(findKennung('Plan'), findsNothing);
   });
 
   testWidgets('a past day shows done plan, training and nutrition', (
@@ -327,15 +396,15 @@ void main() {
     expect(find.text('Erledigt'), findsOneWidget);
     expect(find.text('Pull'), findsNWidgets(2));
     expect(find.text('58 min · Volumen 1.200 kg'), findsOneWidget);
-    expect(find.text('2.350'), findsOneWidget);
-    expect(find.text('kcal übrig'), findsOneWidget);
-    expect(find.text('142 / 180 g'), findsOneWidget);
+    expect(find.textContaining('2.350'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
+    expect(find.text('noch 38 g'), findsOneWidget);
     expect(find.text('82,4 kg'), findsOneWidget);
     expect(find.text('8.432'), findsOneWidget);
     expect(find.text('7 h 35 min'), findsOneWidget);
     expect(find.text('Keine Einträge'), findsNothing);
 
-    await tester.tap(find.text('2.350'));
+    await tester.tap(find.textContaining('2.350'));
     await settle(tester);
     expect(days, ['2026-10-14']);
 
@@ -428,12 +497,12 @@ void main() {
     await tester.fling(grid, const Offset(300, 0), 1000);
     await settle(tester);
     expect(find.text('August 2026'), findsOneWidget);
-    expect(find.text('Samstag, 1. August'), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 8, 1)), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('calendar-today')));
     await settle(tester);
     expect(find.text('Oktober 2026'), findsOneWidget);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
 
     await tester.fling(grid, const Offset(-300, 0), 1000);
     await settle(tester);
@@ -467,39 +536,49 @@ void main() {
       onOpenArea: areas.add,
     );
 
-    expect(find.text('Heute: Push'), findsOneWidget);
-    expect(find.text('Starten'), findsOneWidget);
-    expect(find.text('Gewicht'), findsOneWidget);
-    expect(find.text('82,4 kg', findRichText: true), findsOneWidget);
+    // Panel „HEUTE · TRAINING“ mit Planname und Signaltaste (Spec 9.1).
+    expect(findKennung('Heute · Training'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Training starten'), findsOneWidget);
+    expect(findKennung('Gewicht'), findsOneWidget);
+    expect(find.text('82,4'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
-    expect(find.text('Trainingsübersicht'), findsOneWidget);
+    expect(findKennung('Trainingsübersicht'), findsOneWidget);
     expect(find.text('1.280'), findsOneWidget);
     expect(find.text('42 g'), findsOneWidget);
     expect(find.text('9.000'), findsOneWidget);
-    // Das Gewicht steht nur in der Gewichtskarte.
+    // Das Gewicht steht nur im Gewichtspanel; Schritte als Kachel.
     final checkIn = find.byKey(const ValueKey('calendar-checkin-card'));
     expect(checkIn, findsOneWidget);
     expect(
-      find.descendant(of: checkIn, matching: find.text('Gewicht')),
+      find.descendant(of: checkIn, matching: findKennung('Gewicht')),
       findsNothing,
     );
+    expect(
+      find.descendant(of: checkIn, matching: findKennung('Schritte')),
+      findsOneWidget,
+    );
 
-    final plan = tester.getTopLeft(find.text('Heute: Push')).dy;
-    final weight = tester.getTopLeft(find.text('Gewicht')).dy;
-    final nutrition = tester.getTopLeft(find.text('Ernährung')).dy;
-    final training = tester.getTopLeft(find.text('Trainingsübersicht')).dy;
-    // Plan, dann Ernährung, Gewicht und Trainingsübersicht.
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final plan = top(find.text('Push'));
+    final weight = top(findKennung('Gewicht'));
+    final nutrition = top(findKennung('Ernährung'));
+    final tiles = top(checkIn);
+    final training = top(findKennung('Trainingsübersicht'));
+    // Training, Ernährung, Gewicht, Kacheln, Trainingsübersicht.
     expect(plan, lessThan(nutrition));
     expect(nutrition, lessThan(weight));
-    expect(weight, lessThan(training));
+    expect(weight, lessThan(tiles));
+    expect(tiles, lessThan(training));
 
-    await tester.tap(find.text('Trainingsübersicht'));
+    await tester.tap(findKennung('Trainingsübersicht'));
     await settle(tester);
     expect(areas, [MobileArea.training]);
   });
 
-  // Die Check-in-Zeilen stapeln den Wert ab `> 1.4`: 1,3 und 1,4 liegen
-  // darunter bzw. genau an der Schwelle, 1,5 darüber.
+  // Ohne Dashboard stehen die Werte von heute als Zeilen; sie stapeln den
+  // Wert ab `> 1.4`: 1,3 und 1,4 liegen darunter bzw. genau an der
+  // Schwelle, 1,5 darüber.
   for (final scale in [1.3, 1.4, 1.5]) {
     testWidgets('check-in rows at 320 pt and text scale $scale', (
       tester,
@@ -548,7 +627,8 @@ void main() {
 
     final card = find.byKey(const ValueKey('calendar-nutrition-card'));
     await scrollIntoView(tester, card);
-    expect(find.text('kcal gegessen'), findsOneWidget);
+    // Ohne Ziel nur die gegessene Menge (Spec 6.1).
+    expect(find.text('gegessen'), findsOneWidget);
     await tester.tap(card);
     await settle(tester);
 
@@ -604,7 +684,7 @@ void main() {
     );
 
     // Beim ersten Bild angefragt: der Tag aus einem anderen Monat.
-    expect(find.text(calendarDayLabel(LocalDay(2026, 9, 15))), findsOneWidget);
+    expect(shownDay(LocalDay(2026, 9, 15)), findsOneWidget);
     expect(find.text('Septembertraining'), findsOneWidget);
 
     await tester.runAsync(
@@ -614,7 +694,7 @@ void main() {
     tab.value = 0;
     await settle(tester);
 
-    expect(find.text(calendarDayLabel(_oct(5))), findsOneWidget);
+    expect(shownDay(_oct(5)), findsOneWidget);
     expect(find.text('Oktobertraining'), findsOneWidget);
     expect(requested, isNull);
   });
@@ -662,7 +742,7 @@ void main() {
 
     expect(tickersAtTake, [true]);
     expect(requested, isNull);
-    expect(find.text(calendarDayLabel(_oct(5))), findsOneWidget);
+    expect(shownDay(_oct(5)), findsOneWidget);
   });
 
   testWidgets('a refresh signal reloads while visible', (tester) async {
@@ -679,7 +759,7 @@ void main() {
     expect(dayLabel(tester, _oct(20)), contains('Check-in'));
   });
 
-  testWidgets('failing nutrition keeps grid, plan and "Starten"', (
+  testWidgets('failing nutrition keeps grid, plan and „Training starten“', (
     tester,
   ) async {
     usePhoneSize(tester);
@@ -696,8 +776,8 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
-    expect(find.text('Heute: Push'), findsOneWidget);
-    expect(find.text('Starten'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Training starten'), findsOneWidget);
     expect(find.text('Nicht geladen: Ernährung.'), findsOneWidget);
   });
 
@@ -715,13 +795,64 @@ void main() {
 
     await pumpCalendar(tester, harness, overview: fakeOverview());
 
-    expect(find.text('81,2 kg', findRichText: true), findsOneWidget);
-    expect(find.text('82,4 kg', findRichText: true), findsNothing);
+    expect(find.text('81,2'), findsOneWidget);
+    expect(find.text('82,4'), findsNothing);
     final checkIn = find.byKey(const ValueKey('calendar-checkin-card'));
     expect(
-      find.descendant(of: checkIn, matching: find.text('Gewicht')),
+      find.descendant(of: checkIn, matching: findKennung('Gewicht')),
       findsNothing,
     );
+  });
+
+  testWidgets('today shows a locally saved goal before the dashboard has it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await createCalendarHarness(tester);
+    // Das Dashboard kennt das Ziel noch nicht (vor dem nächsten Sync).
+    await tester.runAsync(
+      () => harness.body.activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 84,
+        targetWeightKg: 81,
+        startDate: '2026-09-01',
+        targetDate: null,
+      ),
+    );
+
+    await pumpCalendar(
+      tester,
+      harness,
+      overview: fakeOverview(),
+      body: harness.body,
+    );
+
+    // 81 kg liegt unter dem Verlauf: „Ziel 81 kg ↓“ steht darunter.
+    expect(find.textContaining('Ziel 81 kg'), findsOneWidget);
+  });
+
+  testWidgets('the today menu skips directly, without a second sheet', (
+    tester,
+  ) async {
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final push = await harness.plan('Push');
+      final pull = await harness.plan('Pull');
+      await harness.cycle([push.planId, pull.planId, null]);
+    });
+    await pumpCalendar(tester, harness);
+
+    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+    await settle(tester);
+    await tester.tap(find.text('Überspringen'));
+    await settle(tester);
+
+    // Kein Kontext-Sheet mit Titel „Push · …“ dazwischen.
+    expect(find.textContaining('Push · '), findsNothing);
+    expect(find.text('Push: Übersprungen'), findsOneWidget);
   });
 
   testWidgets('without targets the overview cards only show, no chevron', (
@@ -740,29 +871,31 @@ void main() {
     await pumpCalendar(tester, harness, overview: fakeOverview());
 
     for (final title in ['Gewicht', 'Trainingsübersicht', 'Schritte']) {
-      expect(find.text(title), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.text(title),
-          matching: find.byType(CupertinoButton),
-        ),
-        findsNothing,
-        reason: '$title darf kein Button sein',
-      );
+      expect(findKennung(title), findsOneWidget);
+      for (final button in [CupertinoButton, GainerPressable]) {
+        expect(
+          find.ancestor(of: findKennung(title), matching: find.byType(button)),
+          findsNothing,
+          reason: '$title darf kein Button sein',
+        );
+      }
     }
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is GainerListRow && widget.title == 'Schritte',
-      ),
-      findsOneWidget,
-    );
-    final steps = tester.widget<GainerListRow>(
-      find.byWidgetPredicate(
-        (widget) => widget is GainerListRow && widget.title == 'Schritte',
-      ),
+    final steps = tester.widget<CalendarCheckInTile>(
+      find.byKey(const ValueKey('calendar-tile-steps')),
     );
     expect(steps.onTap, isNull);
-    expect(steps.showChevron, isFalse);
+    for (final panel in [TodayWeightOverview, TodayTrainingOverview]) {
+      expect(
+        find.descendant(
+          of: find.byType(panel),
+          matching: find.byIcon(CupertinoIcons.chevron_forward),
+        ),
+        findsNothing,
+      );
+    }
+    // Ohne offenes Training und ohne Ziel gibt es auch kein „Check-in
+    // eintragen“: Das Gewicht ist von heute.
+    expect(find.byKey(const ValueKey('overview-checkin')), findsNothing);
   });
 
   testWidgets('showing the tab again also reloads the dashboard', (
@@ -794,7 +927,7 @@ void main() {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);
     await pumpCalendar(tester, harness);
-    expect(find.text('Donnerstag, 22. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(22)), findsOneWidget);
 
     harness.training.now = DateTime.utc(2026, 10, 23, 10);
     for (final state in const [
@@ -809,7 +942,7 @@ void main() {
     }
     await settle(tester);
 
-    expect(find.text('Freitag, 23. Oktober'), findsOneWidget);
+    expect(shownDay(_oct(23)), findsOneWidget);
     expect(dayLabel(tester, _oct(23)), startsWith('Heute'));
   });
 

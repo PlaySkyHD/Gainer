@@ -4,7 +4,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
 import '../theme.dart';
+import 'gainer_display_window.dart';
+import 'gainer_glyphs.dart';
 import 'gainer_haptics.dart';
+import 'gainer_sheet.dart';
+import 'gainer_signal_surface.dart';
 
 /// Lässt VoiceOver eine kurze Rückmeldung vorlesen, etwa „Kopiert“.
 /// Fehler laufen mit `assertive`, damit sie laufende Ansagen unterbrechen.
@@ -36,14 +40,21 @@ enum GainerConfirmationKind {
 }
 
 /// Wie lange eine Bestätigung stehen bleibt, bevor sie ausblendet.
-const gainerConfirmationDuration = Duration(milliseconds: 1500);
+const gainerConfirmationDuration = Duration(milliseconds: 1600);
 
 _GainerHudHandle? _activeHud;
 
 /// Kurze Rückmeldung für eine abgeschlossene Aktion: spürbar (Haptik nach
-/// [GainerHaptics]), für VoiceOver angesagt und oben als Pille im Gainer-Stil
-/// sichtbar, die nicht antippbar ist und nach [duration] von selbst
-/// verschwindet. Eine neue Bestätigung ersetzt eine noch sichtbare.
+/// [GainerHaptics]), für VoiceOver angesagt und oben als Kapsel im
+/// Anzeigefenster sichtbar (dunkel, Radius 12, 44 hoch; Spec 6.1), die nicht
+/// antippbar ist und nach [duration] von selbst verschwindet. Erfolg zeigt
+/// ein Signalquadrat mit Haken, ein Fehler das Achteck. Eine neue
+/// Bestätigung ersetzt eine noch sichtbare.
+///
+/// Liegt ein Sheet mit [GainerSheetHeader] oben, steht die Kapsel unter
+/// dessen Kopf, damit sie X und „Fertig“ nicht verdeckt, gleich ob das Sheet
+/// oder die Seite darunter meldet. Ein Sheet ohne solchen Kopf zeigt sie am
+/// unteren Rand. Auf Seiten bleibt sie oben.
 ///
 /// Mit `showHud: false` bleibt es bei Haptik und Ansage, etwa wenn die Zeile
 /// den Zustand schon selbst zeigt (siehe `GainerCopyRow`).
@@ -78,6 +89,7 @@ void _showHud(
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
+  final placement = _placementFor(context);
   _activeHud?.remove();
   late final _GainerHudHandle handle;
   final entry = OverlayEntry(
@@ -85,12 +97,41 @@ void _showHud(
       message: message,
       kind: kind,
       duration: duration,
+      placement: placement,
       onDone: () => handle.remove(),
     ),
   );
   handle = _GainerHudHandle(entry);
   _activeHud = handle;
   overlay.insert(entry);
+}
+
+/// Wo die Kapsel steht: oben auf der Seite, unter einem Sheet-Kopf (globale
+/// Unterkante) oder am unteren Rand eines Sheets ohne Kopf.
+sealed class _HudPlacement {
+  const _HudPlacement();
+}
+
+final class _HudTop extends _HudPlacement {
+  const _HudTop();
+}
+
+final class _HudBelow extends _HudPlacement {
+  const _HudBelow(this.y);
+
+  final double y;
+}
+
+final class _HudBottom extends _HudPlacement {
+  const _HudBottom();
+}
+
+_HudPlacement _placementFor(BuildContext context) {
+  if (gainerTopSheetHeaderBottom() case final y?) return _HudBelow(y);
+  // Ein Sheet ohne Kopf meldet selbst: unten statt über seinem Inhalt.
+  final route = ModalRoute.of(context);
+  if (route is PopupRoute && route.isCurrent) return const _HudBottom();
+  return const _HudTop();
 }
 
 final class _GainerHudHandle {
@@ -114,12 +155,14 @@ class _GainerHud extends StatefulWidget {
     required this.message,
     required this.kind,
     required this.duration,
+    required this.placement,
     required this.onDone,
   });
 
   final String message;
   final GainerConfirmationKind kind;
   final Duration duration;
+  final _HudPlacement placement;
   final VoidCallback onDone;
 
   @override
@@ -161,86 +204,165 @@ class _GainerHudState extends State<_GainerHud>
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final failure = widget.kind == GainerConfirmationKind.error;
-    final pill = DecoratedBox(
-      decoration: BoxDecoration(
-        // Hell hebt sich die weiße Fläche mit Schatten vom grauen Hintergrund
-        // ab, dunkel die erhöhte Fläche vom Schwarz.
-        color: colors.background.computeLuminance() < 0.5
-            ? colors.elevatedSurface
-            : colors.surface,
-        borderRadius: GainerRadii.pill,
-        boxShadow: [
-          BoxShadow(
-            color: CupertinoColors.black.withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: GainerSpacing.m,
-          vertical: GainerSpacing.xs,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              switch (widget.kind) {
-                GainerConfirmationKind.success =>
-                  CupertinoIcons.checkmark_circle_fill,
-                GainerConfirmationKind.deleted => CupertinoIcons.trash_fill,
-                GainerConfirmationKind.error =>
-                  CupertinoIcons.exclamationmark_circle_fill,
-              },
-              size: 20,
-              color: failure ? colors.destructive : colors.accent,
-            ),
-            const SizedBox(width: GainerSpacing.xs),
-            Flexible(
-              child: Text(
-                widget.message,
-                textAlign: TextAlign.center,
-                style: GainerTypography.body.copyWith(
-                  color: colors.primaryText,
-                  fontWeight: FontWeight.w600,
+    // Kapsel im Anzeigefenster: dunkel auch auf heller Seite (Spec 6.1).
+    final pill = GainerDisplayWindow(
+      radius: GainerRadii.panel,
+      margin: EdgeInsets.zero,
+      // Oben fällt der Schatten nach unten, unten nach oben.
+      top: widget.placement is! _HudBottom,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Builder(
+        builder: (context) {
+          final colors = GainerDesign.colorsOf(context);
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _GainerHudMark(kind: widget.kind, colors: colors),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(
+                      widget.message,
+                      textAlign: TextAlign.center,
+                      style: GainerTypography.headline.copyWith(
+                        color: colors.primaryText,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
+    );
+    final animated = AnimatedBuilder(
+      animation: _curve,
+      child: pill,
+      builder: (context, child) {
+        final t = _curve.value;
+        final faded = Opacity(opacity: t, child: child);
+        // Bei reduzierter Bewegung nur Einblenden, kein Größenwechsel.
+        if (reduceMotion) return faded;
+        return Transform.scale(scale: 0.95 + 0.05 * t, child: faded);
+      },
     );
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.xs,
-                GainerSpacing.m,
-                0,
-              ),
-              child: AnimatedBuilder(
-                animation: _curve,
-                child: pill,
-                builder: (context, child) {
-                  final t = _curve.value;
-                  final faded = Opacity(opacity: t, child: child);
-                  // Bei reduzierter Bewegung nur Einblenden, kein Größenwechsel.
-                  if (reduceMotion) return faded;
-                  return Transform.scale(scale: 0.95 + 0.05 * t, child: faded);
-                },
+        child: switch (widget.placement) {
+          _HudTop() => SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  GainerDisplayWindow.edgeMargin,
+                  GainerSpacing.xs,
+                  GainerDisplayWindow.edgeMargin,
+                  0,
+                ),
+                child: animated,
               ),
             ),
           ),
-        ),
+          // Unter dem Sheet-Kopf: X und „Fertig“ bleiben sichtbar.
+          _HudBelow(:final y) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              GainerDisplayWindow.edgeMargin,
+              y + GainerSpacing.xs,
+              GainerDisplayWindow.edgeMargin,
+              0,
+            ),
+            child: Align(alignment: Alignment.topCenter, child: animated),
+          ),
+          // Über Tastatur und Home-Indikator am unteren Rand.
+          _HudBottom() => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GainerDisplayWindow.edgeMargin,
+                    0,
+                    GainerDisplayWindow.edgeMargin,
+                    GainerSpacing.m,
+                  ),
+                  child: animated,
+                ),
+              ),
+            ),
+          ),
+        },
       ),
     );
+  }
+}
+
+/// Zeichen links in der Bestätigung: Erfolg als 20 × 20-Quadrat in Signal
+/// mit Tintenhaken (eine laufende Signalfläche), Löschen als Papierkorb,
+/// Fehler als Achteck in `destructive`.
+class _GainerHudMark extends StatelessWidget {
+  const _GainerHudMark({required this.kind, required this.colors});
+
+  final GainerConfirmationKind kind;
+
+  /// Rollen des Anzeigefensters.
+  final GainerColors colors;
+
+  static const _size = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (kind) {
+      case GainerConfirmationKind.success:
+        final radius = BorderRadius.circular(GainerRadii.actionGlyph);
+        return GainerSignalSurface(
+          kind: GainerSignalKind.running,
+          child: SizedBox.square(
+            dimension: _size,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.signal,
+                borderRadius: radius,
+              ),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  // Mit „Kontrast erhöhen“ trägt das Signal eine Kontur.
+                  border: colors.signalEdge == colors.signal
+                      ? null
+                      : Border.all(color: colors.signalEdge),
+                  borderRadius: radius,
+                ),
+                child: Center(
+                  child: GainerGlyphIcon(
+                    GainerGlyph.squareCheck,
+                    size: 16,
+                    color: colors.onSignal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      case GainerConfirmationKind.deleted:
+        return Icon(
+          CupertinoIcons.trash_fill,
+          size: 18,
+          color: colors.primaryText,
+        );
+      case GainerConfirmationKind.error:
+        return GainerGlyphIcon(
+          GainerGlyph.error,
+          size: _size,
+          color: colors.destructive,
+        );
+    }
   }
 }

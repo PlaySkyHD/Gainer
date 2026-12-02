@@ -141,11 +141,8 @@ class _MuscleChip extends StatelessWidget {
     final roleLabel = muscleRoleLabel(role);
     final (background, border, foreground) = switch (role) {
       MuscleRole.primary => (colors.accent, colors.accent, colors.onAccent),
-      MuscleRole.secondary => (
-        colors.accent.withValues(alpha: 0.12),
-        colors.accent,
-        colors.accent,
-      ),
+      // Rahmen-Chip: Fläche wie das Panel, Rahmen und Text in Textfarbe.
+      MuscleRole.secondary => (colors.surface, colors.accent, colors.accent),
       MuscleRole.none => (
         colors.elevatedSurface,
         colors.separator,
@@ -178,7 +175,7 @@ class _MuscleChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           border: Border.all(color: border, width: 1.5),
-          borderRadius: GainerRadii.pill,
+          borderRadius: BorderRadius.circular(GainerRadii.chip),
         ),
         // Schrift wechselt mit dem Hintergrund, sonst ist sie mitten im
         // Übergang kurz unsichtbar.

@@ -21,7 +21,7 @@ class WarmupSetsRow extends StatelessWidget {
         GainerListRow(
           title: 'Aufwärmsätze einbeziehen',
           subtitle: 'Gilt für Statistik, Rekorde und Verlauf',
-          trailing: CupertinoSwitch(value: value, onChanged: onChanged),
+          trailing: GainerSwitch(value: value, onChanged: onChanged),
         ),
       ],
     );

@@ -1,18 +1,35 @@
 import 'package:flutter/cupertino.dart';
 
-/// Statusfarben, die die Rollenpalette nicht kennt: „in Ordnung“ (Grün) und
-/// „zu niedrig“ (Blau), etwa für den Zielbereich beim Cardio.
+import 'gainer_colors.dart';
+import 'palettes/graphit.dart';
+
+/// Statusfarben, fest in allen Farbwelten (Spec 3.2). Der Normalzustand ist
+/// neutral, nur Abweichungen haben Farbe: „Im Zielbereich“ steht in
+/// Textfarbe mit Haken, „Zu niedrig“ in Stahlblau mit ↓.
+///
+/// Als Text erreichen beide 4,5:1 auf Seite, Panel und Feld, auch im Sheet
+/// und im Anzeigefenster, mit [highContrast] („Kontrast erhöhen“) 7:1.
+/// Sheets und Fenster wählen mit der dunklen Helligkeit; im Fenster setzt
+/// `GainerDesign.window` sie.
 abstract final class GainerStatusColors {
-  static Color success(Brightness brightness) => brightness == Brightness.dark
-      ? const Color(0xFF30D158)
-      : const Color(0xFF1E9E45);
+  /// „In Ordnung“: Textfarbe, erkennbar an Symbol und Wort.
+  static Color success(Brightness brightness, {bool highContrast = false}) =>
+      GainerColors.forBrightness(
+        brightness,
+        highContrast: highContrast,
+      ).primaryText;
 
-  static Color info(Brightness brightness) => brightness == Brightness.dark
-      ? const Color(0xFF64D2FF)
-      : const Color(0xFF0A74D6);
+  /// „Zu niedrig“: Stahlblau.
+  static Color info(Brightness brightness, {bool highContrast = false}) =>
+      switch ((brightness, highContrast)) {
+        (Brightness.dark, false) => GraphitPalettes.infoDark,
+        (Brightness.dark, true) => GraphitPalettes.infoDarkHighContrast,
+        (Brightness.light, false) => GraphitPalettes.infoLight,
+        (Brightness.light, true) => GraphitPalettes.infoLightHighContrast,
+      };
 
-  /// Cardio-Markierung im Kalender, passend zum Herz-Symbol.
-  static Color cardio(Brightness brightness) => brightness == Brightness.dark
-      ? const Color(0xFFFF6B93)
-      : const Color(0xFFD62F62);
+  /// Cardio ist keine eigene Farbe mehr; die Kalendermarke unterscheidet
+  /// sich durch ihre Form (Raute). Liefert die Werte von [success].
+  @Deprecated('Kalendermarke Cardio in primaryText. Entfernung in Paket Z.')
+  static Color cardio(Brightness brightness) => success(brightness);
 }

@@ -64,7 +64,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lebensmittel suchen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('nutrition-entry-search')),
@@ -84,7 +84,7 @@ void main() {
       final harness = await _pump(tester, variant.brightness);
       await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Manuell erfassen'));
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(CupertinoApp),

@@ -72,8 +72,39 @@ class _MobileTabScaffoldState extends State<MobileTabScaffold> {
                       currentIndex: widget.model.selectedIndex,
                       tabBuilder: widget.tabBuilder,
                     );
-                    return widget.contentWrapper?.call(context, bodies) ??
-                        bodies;
+                    final background = GainerDesign.colorsOf(context)
+                        .background;
+                    // Inhalte laufen weich unter der Tableiste aus statt
+                    // hart abgeschnitten zu enden.
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child:
+                              widget.contentWrapper?.call(context, bodies) ??
+                              bodies,
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 28,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    background.withValues(alpha: 0),
+                                    background,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
               ),
@@ -110,6 +141,7 @@ class _MobileTabScaffoldState extends State<MobileTabScaffold> {
                                 GainerTabItem(
                                   label: area.label,
                                   icon: area.icon,
+                                  glyph: area.glyph,
                                 ),
                             ],
                             currentIndex: widget.model.selectedIndex,

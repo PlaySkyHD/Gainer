@@ -21,6 +21,9 @@ final _day = DateTime(2026, 10, 12);
 const _fatKey = ValueKey('body-checkin-body-fat');
 const _leanKey = ValueKey('body-checkin-lean-mass');
 
+/// Herkunftszeile der Waagenwerte, nicht die von Gewicht oder Schlaf.
+final _compositionFromHealth = RegExp('(Körperfett|Masse) aus Apple Health');
+
 class _Harness {
   _Harness(this.model, this.repository, this.health);
 
@@ -79,7 +82,15 @@ Future<void> _open(
 String _text(WidgetTester tester, Key key) =>
     tester.widget<CupertinoTextField>(find.byKey(key)).controller!.text;
 
+/// Klappt „Weitere Messwerte“ auf, falls Körperfett noch nicht sichtbar ist.
+Future<void> _showMore(WidgetTester tester) async {
+  if (find.byKey(_fatKey).evaluate().isNotEmpty) return;
+  await tester.tap(find.byKey(const ValueKey('body-checkin-more')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _enter(WidgetTester tester, Key key, String value) async {
+  if (key == _fatKey || key == _leanKey) await _showMore(tester);
   await tester.enterText(find.byKey(key), value);
   await tester.pump();
 }
@@ -114,17 +125,14 @@ void main() {
     final h = _harness(tester, _health(fat: 15.2, lean: 67.8));
     await _open(tester, h);
 
+    // Mit Werten sind die weiteren Messwerte ohne Antippen aufgeklappt.
     expect(_text(tester, _fatKey), '15,2');
     expect(_text(tester, _leanKey), '67,8');
-    expect(find.textContaining('Körperfett aus Apple Health'), findsOneWidget);
     expect(
-      find.textContaining('Fettfreie Masse aus Apple Health'),
+      find.textContaining('Körperfett und fettfreie Masse aus Apple Health'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('Nicht die Muskelmasse deiner Waage.'),
-      findsOne,
-    );
+    expect(find.textContaining('nicht die Muskelmasse der Waage.'), findsOne);
     // Vorbelegt, aber noch nichts gespeichert.
     expect((await h.repository.read()).checkIns, isEmpty);
   });
@@ -137,10 +145,14 @@ void main() {
     final h = _harness(tester, denied);
     await _open(tester, h);
 
+    // Ohne Werte bleiben die weiteren Messwerte eingeklappt.
+    expect(find.byKey(_fatKey), findsNothing);
+    expect(find.text('Körperfett, fettfreie Masse'), findsOneWidget);
+    await _showMore(tester);
     expect(_text(tester, _fatKey), isEmpty);
     expect(_text(tester, _leanKey), isEmpty);
     expect(find.byKey(const ValueKey('body-sheet-error')), findsNothing);
-    expect(find.textContaining('Körperfett aus Apple Health'), findsNothing);
+    expect(find.textContaining(_compositionFromHealth), findsNothing);
   });
 
   testWidgets('does not prefill invalid probes or a mass above the weight', (
@@ -149,6 +161,7 @@ void main() {
     final h = _harness(tester, _health(fat: 1.5, lean: 90));
     await _open(tester, h);
 
+    await _showMore(tester);
     expect(_text(tester, _fatKey), isEmpty);
     expect(_text(tester, _leanKey), isEmpty);
   });
@@ -170,7 +183,7 @@ void main() {
 
     expect(_text(tester, _fatKey), '18');
     expect(_text(tester, _leanKey), isEmpty);
-    expect(find.textContaining('Körperfett aus Apple Health'), findsNothing);
+    expect(find.textContaining(_compositionFromHealth), findsNothing);
   });
 
   testWidgets('saves both values, then keeps them and clears on request', (
@@ -256,6 +269,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the collapsed row summarises entered values and folds back', (
+    tester,
+  ) async {
+    final h = _harness(tester, FakeHealthPlatform());
+    await _open(tester, h);
+    await _enter(tester, _fatKey, '15,2');
+    await tester.tap(find.byKey(const ValueKey('body-checkin-more')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_fatKey), findsNothing);
+    expect(find.text('15,2 %'), findsOneWidget);
+  });
 
   test('editableNumber trims zeros and uses a comma', () {
     expect(editableNumber(15), '15');
