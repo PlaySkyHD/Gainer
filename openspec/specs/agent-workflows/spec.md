@@ -537,4 +537,4 @@ Jeder von Agenten oder Menschen erstellte PR SHALL genau einen archivierten Open
 #### Scenario: Regel steht an einer Stelle
 - **GIVEN** ein Agent sucht die Regel zum OpenSpec-Change
 - **WHEN** er `implement-issue`, `refine-issue` oder `refinement-readiness.md` liest
-- **THEN** verweisen diese auf die vollständige Regel in `code-review.instructions.md`, ohne sie zu kopieren.
+- **THEN** verweisen diese für die vollständige Regel auf `code-review.instructions.md` und nennen nur die Folge für ihren eigenen Schritt.

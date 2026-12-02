@@ -39,7 +39,7 @@ Ein systemd-Timer SHALL das Backup täglich um 03:30 mit bis zu 15 Minuten zufä
 - **WHEN** `restore.sh` läuft
 - **THEN** endet es mit Exit 64, und die Quelldatenbank bleibt unverändert.
 
-#### Scenario: Zulässige Zielnamen
+#### Scenario: Unzulässige Zielnamen
 - **GIVEN** `RESTORE_DATABASE` enthält andere Zeichen als Kleinbuchstaben, Ziffern und Unterstriche, beginnt mit einer Ziffer oder ist länger als 63 Zeichen
 - **WHEN** `restore.sh` läuft
 - **THEN** endet es mit Exit 64, bevor es das Repository oder die Datenbank anspricht.
@@ -73,7 +73,7 @@ Der Entwicklungs-AppHost SHALL denselben S3-Emulator wie der Drill als Ressource
 #### Scenario: AppHost-Topologie
 - **GIVEN** der Entwicklungs-AppHost wird gebaut
 - **WHEN** die Topologie geprüft wird
-- **THEN** enthält sie `backup-storage` mit dem SeaweedFS-Image und genau den Endpunkten `s3` und `console`.
+- **THEN** enthält sie `backup-storage` mit dem SeaweedFS-Image und die Endpunkte `s3` und `console`.
 
 #### Scenario: Produktionskonfiguration
 - **GIVEN** das Produktions-Backup wird eingerichtet
