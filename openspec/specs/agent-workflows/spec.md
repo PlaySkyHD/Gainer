@@ -219,6 +219,11 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **WHEN** der Helfer die Zuordnung herstellt
 - **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
 
+#### Scenario: Nachprüfung nach der Verknüpfung
+- **GIVEN** der `pull_request_target`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
+- **WHEN** create-pull-request den Metadaten-Check nach der Link-Änderung neu auswertet
+- **THEN** wartet es diesen Lauf ab und startet ihn bei einem anderen Ergebnis als `success` neu; ein Dispatch, der den PR-Lauf über die gemeinsame Concurrency-Gruppe abbrechen würde, kommt nur ohne PR-Lauf für den Head zum Einsatz.
+
 #### Scenario: Unvertrauenswürdiger PR-Code
 - **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
 - **WHEN** der Metadaten-Workflow läuft
