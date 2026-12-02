@@ -209,6 +209,8 @@ class _GainerHudState extends State<_GainerHud>
     final pill = GainerDisplayWindow(
       radius: GainerRadii.panel,
       margin: EdgeInsets.zero,
+      // Oben fällt der Schatten nach unten, unten nach oben.
+      top: widget.placement is! _HudBottom,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Builder(
         builder: (context) {

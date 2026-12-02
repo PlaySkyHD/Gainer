@@ -153,12 +153,16 @@ void main() {
         'Symbol in Textfarbe, Beschriftung in footnote', (tester) async {
       await _openSheet(tester, []);
       final colors = GainerColors.light;
-      final tile = tester.widget<Container>(
-        find.byKey(const ValueKey('gainer-action-tile-Verschieben')),
+      // Die Kachel drückt wie eine Taste; ihre Fläche zeichnet die
+      // Tastenfläche.
+      final tile = tester.widget<GainerKeyFace>(
+        find.descendant(
+          of: find.byKey(const ValueKey('gainer-action-tile-Verschieben')),
+          matching: find.byType(GainerKeyFace),
+        ),
       );
-      final face = tile.decoration! as BoxDecoration;
-      expect(face.color, colors.elevatedSurface);
-      expect(face.borderRadius, BorderRadius.circular(GainerRadii.panel));
+      expect(tile.fill, colors.elevatedSurface);
+      expect(tile.borderRadius, BorderRadius.circular(GainerRadii.panel));
       expect(
         tester
             .widget<Icon>(find.byIcon(CupertinoIcons.arrow_up_arrow_down))

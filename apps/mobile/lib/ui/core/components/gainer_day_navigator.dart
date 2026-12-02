@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../german_date_time.dart';
 import '../theme.dart';
+import 'gainer_pressable.dart';
 
 /// Tagesnavigator „‹ Heute ›“ (Spec 6.2): ein Feld mit Radius 12 und 44 pt
 /// Höhe. Die Pfeile wechseln den Tag, der Text in `headline` in der Mitte
@@ -32,6 +33,9 @@ class GainerDayNavigator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // Druck wie bei Werkzeugtasten (Spec 6.1): Im gemeinsamen Feld geht nur
+    // das Stück unter dem Finger zum Druckschatten.
+    final shape = BorderRadius.circular(GainerRadii.toolKey);
     // Die Pfeile sind Werkzeugsymbole im gemeinsamen Feld.
     Widget arrow(IconData icon, String semanticLabel, VoidCallback onTap) =>
         Semantics(
@@ -39,11 +43,24 @@ class GainerDayNavigator extends StatelessWidget {
           label: semanticLabel,
           excludeSemantics: true,
           onTap: onTap,
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size.square(GainerSizes.toolKey),
-            onPressed: onTap,
-            child: Icon(icon, size: 22, color: colors.accent),
+          child: GainerKeyPress(
+            enabled: true,
+            builder: (context, pressed, _) => CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(GainerSizes.toolKey),
+              pressedOpacity: null,
+              onPressed: onTap,
+              child: GainerKeyFace(
+                pressed: pressed,
+                borderRadius: shape,
+                child: SizedBox.square(
+                  dimension: GainerSizes.toolKey,
+                  child: Center(
+                    child: Icon(icon, size: 22, color: colors.accent),
+                  ),
+                ),
+              ),
+            ),
           ),
         );
     Widget pill() => Semantics(
@@ -55,16 +72,38 @@ class GainerDayNavigator extends StatelessWidget {
       },
       excludeSemantics: true,
       onTap: onPick,
-      child: CupertinoButton(
-        key: pillKey,
-        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-        minimumSize: const Size(0, GainerSizes.toolKey),
-        onPressed: onPick,
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GainerTypography.headline.copyWith(color: colors.primaryText),
+      child: GainerKeyPress(
+        enabled: true,
+        builder: (context, pressed, _) => CupertinoButton(
+          key: pillKey,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, GainerSizes.toolKey),
+          pressedOpacity: null,
+          onPressed: onPick,
+          child: GainerKeyFace(
+            pressed: pressed,
+            borderRadius: shape,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: GainerSizes.toolKey),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GainerSpacing.xs,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GainerTypography.headline.copyWith(
+                      color: colors.primaryText,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

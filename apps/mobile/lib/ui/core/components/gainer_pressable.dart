@@ -60,6 +60,13 @@ abstract final class GainerPressFeedback {
       ? fill
       : Color.lerp(fill, pressShade, pressShadeAmount * pressed)!;
 
+  /// Druckschatten über einer deckenden Fläche, die selbst überblendet
+  /// (etwa ein Chip beim Wechsel der Auswahl): `pressShade` zu 8 % über der
+  /// Fläche ergibt dieselbe Farbe wie [pressedFill]. Er liegt unter dem
+  /// Inhalt, Text und Symbole bleiben.
+  static Color pressedOverlay(Color pressShade, double pressed) =>
+      pressShade.withValues(alpha: pressShadeAmount * pressed.clamp(0, 1));
+
   /// Versatz einer Taste beim Druckanteil [pressed]; bei reduzierter
   /// Bewegung keiner.
   static Offset pressedOffset(BuildContext context, double pressed) =>
@@ -369,9 +376,7 @@ class GainerKeyFace extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final rest = fill;
     final color = rest == null
-        ? colors.pressShade.withValues(
-            alpha: GainerPressFeedback.pressShadeAmount * pressed,
-          )
+        ? GainerPressFeedback.pressedOverlay(colors.pressShade, pressed)
         : GainerPressFeedback.pressedFill(rest, colors.pressShade, pressed);
     return Transform.translate(
       offset: GainerPressFeedback.pressedOffset(context, pressed),

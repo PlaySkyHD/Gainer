@@ -4,8 +4,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/components/gainer_display_window.dart';
-import 'package:gainer_mobile/ui/core/components/gainer_signal_surface.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import 'component_harness.dart';

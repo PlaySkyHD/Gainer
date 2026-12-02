@@ -144,25 +144,21 @@ class _QuickAction<T> extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final tint = action.destructive ? colors.destructive : colors.accent;
     // Kachel: Feld mit Radius 12, Symbol in Textfarbe, Beschriftung in
-    // footnote (Spec 6.2).
+    // footnote (Spec 6.2). Sie drückt wie eine Taste (Spec 6.1): Auf dem
+    // Feld wäre `highlight` kaum zu sehen.
     return GainerPressable(
+      key: ValueKey('gainer-action-tile-${action.label}'),
       semanticLabel: action.label,
-      effect: GainerPressEffect.scale,
+      effect: GainerPressEffect.press,
+      fill: colors.elevatedSurface,
+      border: Border.all(color: colors.fieldBorder),
+      borderRadius: BorderRadius.circular(GainerRadii.panel),
       onTap: () => Navigator.of(context).pop<T>(action.value),
       child: Container(
-        key: ValueKey('gainer-action-tile-${action.label}'),
         constraints: const BoxConstraints(minHeight: 72),
         padding: const EdgeInsets.symmetric(
           horizontal: GainerSpacing.xxs,
           vertical: GainerSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.panel),
-        ),
-        foregroundDecoration: BoxDecoration(
-          border: Border.all(color: colors.fieldBorder),
-          borderRadius: BorderRadius.circular(GainerRadii.panel),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

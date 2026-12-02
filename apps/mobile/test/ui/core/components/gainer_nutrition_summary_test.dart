@@ -2,9 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/components/gainer_readout.dart';
-import 'package:gainer_mobile/ui/core/components/gainer_scale.dart';
-import 'package:gainer_mobile/ui/core/components/gainer_signal_surface.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../real_fonts.dart';

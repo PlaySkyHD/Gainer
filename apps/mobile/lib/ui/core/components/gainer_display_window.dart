@@ -19,6 +19,7 @@ class GainerDisplayWindow extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.margin = const EdgeInsets.symmetric(horizontal: edgeMargin),
     this.radius = GainerRadii.window,
+    this.top = false,
     super.key,
   });
 
@@ -32,6 +33,10 @@ class GainerDisplayWindow extends StatelessWidget {
 
   /// Eckradius; die Bestätigung nutzt 12.
   final double radius;
+
+  /// Schwebt oben (Bestätigung oben oder unter dem Sheet-Kopf): Der
+  /// Schatten fällt dann nach unten (`GainerShadows.floatingTop`).
+  final bool top;
 
   /// Deckkraft der Fensterfläche.
   static const opacity = 0.96;
@@ -53,7 +58,9 @@ class GainerDisplayWindow extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: shape,
-          boxShadow: GainerShadows.floating(page),
+          boxShadow: top
+              ? GainerShadows.floatingTop(page)
+              : GainerShadows.floating(page),
         ),
         child: GainerDesign.window(
           context: context,

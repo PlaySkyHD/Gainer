@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_pressable.dart';
 import 'gainer_toolbar_button.dart';
 
 /// Deutsche Monatsnamen, Januar zuerst.
@@ -533,12 +534,34 @@ class _ChoiceCell extends StatelessWidget {
         enabled: enabled,
         label: label,
         excludeSemantics: true,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(44, 44),
-          color: selected ? colors.accent : null,
-          borderRadius: BorderRadius.circular(GainerRadii.field),
-          onPressed: enabled ? onTap : null,
+        // Druck wie bei Tasten (Spec 6.1): Die gewählte Fläche geht zum
+        // Druckschatten, eine freie bekommt ihn als Fläche.
+        child: GainerKeyPress(
+          enabled: enabled,
+          builder: (context, pressed, child) => Transform.translate(
+            offset: GainerPressFeedback.pressedOffset(context, pressed),
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 44),
+              pressedOpacity: null,
+              color: selected
+                  ? GainerPressFeedback.pressedFill(
+                      colors.accent,
+                      colors.pressShade,
+                      pressed,
+                    )
+                  // Ohne Druck keine Fläche, auch nicht deaktiviert.
+                  : pressed > 0
+                  ? GainerPressFeedback.pressedOverlay(
+                      colors.pressShade,
+                      pressed,
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(GainerRadii.field),
+              onPressed: enabled ? onTap : null,
+              child: child!,
+            ),
+          ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

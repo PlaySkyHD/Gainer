@@ -100,6 +100,32 @@ void main() {
           .firstWhere((decoration) => decoration.boxShadow != null);
       expect(shadow.boxShadow, GainerShadows.floating(brightness));
     }
+    // Oben schwebend fällt der Schatten nach unten.
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        displayHarness(
+          brightness: brightness,
+          padding: EdgeInsets.zero,
+          child: const Align(
+            alignment: Alignment.topCenter,
+            child: GainerDisplayWindow(top: true, child: SizedBox(height: 44)),
+          ),
+        ),
+      );
+      final shadow = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(GainerDisplayWindow),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((decoration) => decoration.boxShadow != null);
+      expect(shadow.boxShadow, GainerShadows.floatingTop(brightness));
+      expect(shadow.boxShadow!.single.offset, const Offset(0, 10));
+    }
+    await _pump(tester);
     final blur = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
     expect(blur.filter, ImageFilter.blur(sigmaX: 20, sigmaY: 20));
     final window = tester.getRect(find.byType(GainerDisplayWindow));

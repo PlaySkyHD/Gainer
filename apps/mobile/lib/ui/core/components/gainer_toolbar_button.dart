@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_pressable.dart';
 
 /// Eine Aktion für Toolbar-Buttons; `semanticLabel` ist Pflicht, weil Icons allein nicht sprechen.
 final class GainerToolbarAction {
@@ -49,14 +50,19 @@ class GainerToolbarButton extends StatelessWidget {
       action: action,
       colors: colors,
       glyphSize: compact ? 20 : 22,
-      face: (icon) => Container(
-        key: _faceKey,
-        width: side,
-        height: side,
-        alignment: Alignment.center,
-        decoration: _field(colors, radius),
-        foregroundDecoration: _fieldBorder(colors, radius),
-        child: icon,
+      // Taste mit eigenem Feld: Das Feld geht beim Drücken 8 % zum
+      // Druckschatten und rückt 1 pt nach unten (Spec 6.1).
+      face: (context, icon, pressed) => Transform.translate(
+        offset: GainerPressFeedback.pressedOffset(context, pressed),
+        child: Container(
+          key: _faceKey,
+          width: side,
+          height: side,
+          alignment: Alignment.center,
+          decoration: _field(colors, radius, pressed: pressed),
+          foregroundDecoration: _fieldBorder(colors, radius),
+          child: icon,
+        ),
       ),
     );
   }
@@ -93,9 +99,18 @@ class GainerToolbarGroup extends StatelessWidget {
 /// Fläche einer Werkzeugtaste, für Tests auffindbar.
 const _faceKey = ValueKey('gainer-tool-key-face');
 
-/// Feldfläche einer Werkzeugtaste.
-BoxDecoration _field(GainerColors colors, double radius) => BoxDecoration(
-  color: colors.elevatedSurface,
+/// Feldfläche einer Werkzeugtaste, beim Druckanteil [pressed] zum
+/// Druckschatten verschoben.
+BoxDecoration _field(
+  GainerColors colors,
+  double radius, {
+  double pressed = 0,
+}) => BoxDecoration(
+  color: GainerPressFeedback.pressedFill(
+    colors.elevatedSurface,
+    colors.pressShade,
+    pressed,
+  ),
   borderRadius: BorderRadius.circular(radius),
 );
 
@@ -106,11 +121,16 @@ BoxDecoration _fieldBorder(GainerColors colors, double radius) => BoxDecoration(
   borderRadius: BorderRadius.circular(radius),
 );
 
+/// Werkzeugtaste mit Druckeffekt (Spec 6.1): Den Druck liefert
+/// [GainerKeyPress], die Geste verarbeitet weiter der `CupertinoButton`.
+/// Ohne [face] steht die Taste in einem gemeinsamen Feld
+/// ([GainerToolbarGroup]); dann geht nur ihr eigenes Feldstück zum
+/// Druckschatten.
 Widget _toolKey({
   required GainerToolbarAction action,
   required GainerColors colors,
   required double glyphSize,
-  Widget Function(Widget icon)? face,
+  Widget Function(BuildContext context, Widget icon, double pressed)? face,
 }) {
   final enabled = action.onPressed != null;
   final icon = Icon(
@@ -124,11 +144,24 @@ Widget _toolKey({
     label: action.semanticLabel,
     excludeSemantics: true,
     onTap: action.onPressed,
-    child: CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(GainerSizes.toolKey),
-      onPressed: action.onPressed,
-      child: face?.call(icon) ?? icon,
+    child: GainerKeyPress(
+      enabled: enabled,
+      builder: (context, pressed, _) => CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size.square(GainerSizes.toolKey),
+        pressedOpacity: null,
+        onPressed: action.onPressed,
+        child:
+            face?.call(context, icon, pressed) ??
+            GainerKeyFace(
+              pressed: pressed,
+              borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+              child: SizedBox.square(
+                dimension: GainerSizes.toolKey,
+                child: Center(child: icon),
+              ),
+            ),
+      ),
     ),
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_pressable.dart';
 
 /// Breite von Häkchen bzw. führendem Symbol samt Abstand, damit Raster mit
 /// gleich breiten Chips (`GainerDateShortcuts`, Dauer-Vorgaben) die
@@ -87,33 +88,50 @@ class GainerChoiceChip extends StatelessWidget {
         if (expand) text else Flexible(child: text),
       ],
     );
-    final face = AnimatedContainer(
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 120),
-      curve: Curves.easeOut,
-      width: expand ? double.infinity : null,
-      constraints: const BoxConstraints(minHeight: GainerSizes.chip),
-      // Mit der Kante ergibt das 36 pt bei Textgröße 1.
-      padding: const EdgeInsets.symmetric(
-        horizontal: gainerChoiceChipPadding - _border,
-        vertical: GainerSpacing.xs - _border,
-      ),
-      decoration: BoxDecoration(
-        color: chosen ? colors.accent : colors.surface,
-        border: Border.all(
-          color: chosen ? colors.accent : colors.edge,
-          width: _border,
+    // Die Auswahl blendet in 120 ms über; der Druck (Spec 6.1) liegt als
+    // Druckschatten zwischen Fläche und Inhalt, damit er nicht mit der
+    // Überblendung nachläuft.
+    Widget face(BuildContext context, double pressed) => Transform.translate(
+      offset: GainerPressFeedback.pressedOffset(context, pressed),
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        width: expand ? double.infinity : null,
+        constraints: const BoxConstraints(minHeight: GainerSizes.chip),
+        decoration: BoxDecoration(
+          color: chosen ? colors.accent : colors.surface,
+          border: Border.all(
+            color: chosen ? colors.accent : colors.edge,
+            width: _border,
+          ),
+          borderRadius: BorderRadius.circular(GainerRadii.chip),
         ),
-        borderRadius: BorderRadius.circular(GainerRadii.chip),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: GainerPressFeedback.pressedOverlay(
+              colors.pressShade,
+              pressed,
+            ),
+            borderRadius: BorderRadius.circular(GainerRadii.chip - _border),
+          ),
+          child: Padding(
+            // Mit der Kante ergibt das 36 pt bei Textgröße 1.
+            padding: const EdgeInsets.symmetric(
+              horizontal: gainerChoiceChipPadding - _border,
+              vertical: GainerSpacing.xs - _border,
+            ),
+            // Mittig, ohne in der Höhe zu wachsen.
+            child: expand
+                ? Center(
+                    heightFactor: 1,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: content),
+                  )
+                : content,
+          ),
+        ),
       ),
-      // Mittig, ohne in der Höhe zu wachsen.
-      child: expand
-          ? Center(
-              heightFactor: 1,
-              child: FittedBox(fit: BoxFit.scaleDown, child: content),
-            )
-          : content,
     );
     return Padding(
       padding: expand ? const EdgeInsets.all(3) : EdgeInsets.zero,
@@ -125,11 +143,15 @@ class GainerChoiceChip extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         onTap: onTap,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(GainerSizes.minHit),
-          onPressed: onTap,
-          child: face,
+        child: GainerKeyPress(
+          enabled: enabled,
+          builder: (context, pressed, _) => CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(GainerSizes.minHit),
+            pressedOpacity: null,
+            onPressed: onTap,
+            child: face(context, pressed),
+          ),
         ),
       ),
     );

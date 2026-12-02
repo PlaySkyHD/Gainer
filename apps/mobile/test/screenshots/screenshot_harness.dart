@@ -270,6 +270,23 @@ class ScreenshotDeviceChrome extends StatelessWidget {
   }
 }
 
+/// Führt [body] mit weichen Schatten wie auf dem Gerät aus.
+///
+/// flutter_test setzt `debugDisableShadows` und zeichnet `BoxShadow` dann
+/// als harten Block; Tableiste, Anzeigefenster und Bestätigung sähen in
+/// Screenshots anders aus als auf dem Gerät. Der Testwert gilt nach [body]
+/// wieder, weil flutter_test ihn direkt nach dem Testkörper prüft (vor
+/// `addTearDown`).
+Future<T> withDeviceShadows<T>(Future<T> Function() body) async {
+  final previous = debugDisableShadows;
+  debugDisableShadows = false;
+  try {
+    return await body();
+  } finally {
+    debugDisableShadows = previous;
+  }
+}
+
 /// Schreibt den Inhalt der RepaintBoundary als PNG.
 Future<ui.Image> captureBoundary(GlobalKey key, double pixelRatio) async {
   final boundary =

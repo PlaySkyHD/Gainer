@@ -293,7 +293,20 @@ abstract final class GainerShadows {
     BoxShadow(color: Color(0x2E000000), offset: Offset(0, -10), blurRadius: 40),
   ];
 
+  static const _darkTop = [
+    BoxShadow(color: Color(0x73000000), offset: Offset(0, 10), blurRadius: 40),
+  ];
+  static const _lightTop = [
+    BoxShadow(color: Color(0x2E000000), offset: Offset(0, 10), blurRadius: 40),
+  ];
+
   /// Versatz 0/−10, Unschärfe 40, Schwarz zu 45 % (dunkel) bzw. 18 % (hell).
   static List<BoxShadow> floating(Brightness brightness) =>
       brightness == Brightness.dark ? _dark : _light;
+
+  /// Wie [floating], aber für Elemente, die oben schweben (Bestätigung
+  /// oben bzw. unter dem Sheet-Kopf): Der Schatten fällt nach unten
+  /// (Versatz 0/10), sonst läge er unsichtbar über dem Bildschirmrand.
+  static List<BoxShadow> floatingTop(Brightness brightness) =>
+      brightness == Brightness.dark ? _darkTop : _lightTop;
 }

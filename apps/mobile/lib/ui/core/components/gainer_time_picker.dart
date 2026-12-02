@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'gainer_choice_chip.dart';
 import 'gainer_haptics.dart';
 import 'gainer_pill_button.dart';
+import 'gainer_pressable.dart';
 import 'gainer_segmented_control.dart';
 
 // Bisher lag der Chip hier; Dateien, die nur diese Datei importieren,
@@ -307,29 +308,50 @@ class _GridCell extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         onTap: onTap,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(GainerSizes.minHit),
-          onPressed: onTap,
-          child: AnimatedContainer(
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            width: double.infinity,
-            height: GainerSizes.chip,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? colors.accent : colors.elevatedSurface,
-              borderRadius: BorderRadius.circular(GainerRadii.chip),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: GainerTypography.buttonCompact.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: selected ? colors.onAccent : colors.primaryText,
+        // Druck wie bei Tasten (Spec 6.1); der Druckschatten liegt
+        // zwischen Fläche und Ziffer, die Auswahl blendet weiter über.
+        child: GainerKeyPress(
+          enabled: true,
+          builder: (context, pressed, _) => CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(GainerSizes.minHit),
+            pressedOpacity: null,
+            onPressed: onTap,
+            child: Transform.translate(
+              offset: GainerPressFeedback.pressedOffset(context, pressed),
+              child: AnimatedContainer(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 120),
+                curve: Curves.easeOut,
+                width: double.infinity,
+                height: GainerSizes.chip,
+                decoration: BoxDecoration(
+                  color: selected ? colors.accent : colors.elevatedSurface,
+                  borderRadius: BorderRadius.circular(GainerRadii.chip),
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: GainerPressFeedback.pressedOverlay(
+                      colors.pressShade,
+                      pressed,
+                    ),
+                    borderRadius: BorderRadius.circular(GainerRadii.chip),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: GainerTypography.buttonCompact.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: selected
+                              ? colors.onAccent
+                              : colors.primaryText,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

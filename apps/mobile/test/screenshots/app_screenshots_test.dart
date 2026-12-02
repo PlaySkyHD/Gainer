@@ -44,112 +44,116 @@ void main() {
         );
       }
 
-      final output = Directory(out!);
-      final selected = [
-        for (final scenario in screenshotScenarios)
-          if (filter.hasMatch(scenario.id)) scenario,
-      ];
-      final index = StringBuffer('# Gainer Screenshots\n\n');
-      final failures = <String>[];
-      final sheets = <String, List<(String, ui.Image)>>{};
+      // Weiche Schatten wie auf dem Gerät (Tableiste, Anzeigefenster,
+      // Bestätigung).
+      await withDeviceShadows(() async {
+        final output = Directory(out!);
+        final selected = [
+          for (final scenario in screenshotScenarios)
+            if (filter.hasMatch(scenario.id)) scenario,
+        ];
+        final index = StringBuffer('# Gainer Screenshots\n\n');
+        final failures = <String>[];
+        final sheets = <String, List<(String, ui.Image)>>{};
 
-      for (final themeName in themes) {
-        final dark = themeName == 'dark';
-        tester.platformDispatcher.platformBrightnessTestValue = dark
-            ? Brightness.dark
-            : Brightness.light;
-        final theme = GainerTheme.forBrightness(
-          dark ? Brightness.dark : Brightness.light,
-          highContrast: highContrast,
-        );
-        for (final scenario in selected) {
-          final fixture = await tester.runAsync(
-            () => createUiDesignFixture(richData: true),
+        for (final themeName in themes) {
+          final dark = themeName == 'dark';
+          tester.platformDispatcher.platformBrightnessTestValue = dark
+              ? Brightness.dark
+              : Brightness.light;
+          final theme = GainerTheme.forBrightness(
+            dark ? Brightness.dark : Brightness.light,
+            highContrast: highContrast,
           );
-          if (fixture == null) throw StateError('Fixture fehlt.');
-          final boundary = GlobalKey();
-          var shot = 0;
-          Future<void> capture(String? suffix) async {
-            final name = suffix == null
-                ? scenario.id
-                : '${scenario.id}-$suffix';
-            await tester.runAsync(() async {
-              final image = await captureBoundary(boundary, scale);
-              await writePng(
-                image,
-                File('${output.path}/$themeName/$name.png'),
-              );
-              (sheets[themeName] ??= []).add((name, image));
-            });
-            shot++;
-          }
+          for (final scenario in selected) {
+            final fixture = await tester.runAsync(
+              () => createUiDesignFixture(richData: true),
+            );
+            if (fixture == null) throw StateError('Fixture fehlt.');
+            final boundary = GlobalKey();
+            var shot = 0;
+            Future<void> capture(String? suffix) async {
+              final name = suffix == null
+                  ? scenario.id
+                  : '${scenario.id}-$suffix';
+              await tester.runAsync(() async {
+                final image = await captureBoundary(boundary, scale);
+                await writePng(
+                  image,
+                  File('${output.path}/$themeName/$name.png'),
+                );
+                (sheets[themeName] ??= []).add((name, image));
+              });
+              shot++;
+            }
 
-          try {
-            await tester.pumpWidget(
-              RepaintBoundary(
-                key: boundary,
-                child: ScreenshotDeviceChrome(
-                  dark: dark,
-                  child: fixture.app(theme),
+            try {
+              await tester.pumpWidget(
+                RepaintBoundary(
+                  key: boundary,
+                  child: ScreenshotDeviceChrome(
+                    dark: dark,
+                    child: fixture.app(theme),
+                  ),
                 ),
-              ),
-            );
-            final driver = ScreenshotDriver(tester, capture);
-            await _waitForDashboard(tester, fixture);
-            await driver.settle();
-            await scenario.run(driver);
-            await driver.settle();
-            await capture(null);
-            if (themeName == themes.first) {
-              index.writeln('- `${scenario.id}`: ${scenario.description}');
+              );
+              final driver = ScreenshotDriver(tester, capture);
+              await _waitForDashboard(tester, fixture);
+              await driver.settle();
+              await scenario.run(driver);
+              await driver.settle();
+              await capture(null);
+              if (themeName == themes.first) {
+                index.writeln('- `${scenario.id}`: ${scenario.description}');
+              }
+            } on Object catch (error) {
+              failures.add('[$themeName] ${scenario.id}: $error');
+              if (shot == 0) {
+                // Teilbild für die Fehlersuche.
+                await capture('FAILED');
+              }
+            } finally {
+              // Ausnahmen aus dem Framework nicht in den nächsten Ablauf tragen.
+              tester.takeException();
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await _dispose(tester, fixture);
             }
-          } on Object catch (error) {
-            failures.add('[$themeName] ${scenario.id}: $error');
-            if (shot == 0) {
-              // Teilbild für die Fehlersuche.
-              await capture('FAILED');
-            }
-          } finally {
-            // Ausnahmen aus dem Framework nicht in den nächsten Ablauf tragen.
-            tester.takeException();
-            await tester.pumpWidget(const SizedBox.shrink());
-            await tester.pump();
-            await _dispose(tester, fixture);
           }
         }
-      }
-      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+        tester.platformDispatcher.clearPlatformBrightnessTestValue();
 
-      await tester.runAsync(() async {
-        for (final entry in sheets.entries) {
-          final dark = entry.key == 'dark';
-          final shots = entry.value;
-          for (var start = 0, page = 1; start < shots.length; start += 6) {
-            final chunk = shots.sublist(
-              start,
-              start + 6 > shots.length ? shots.length : start + 6,
-            );
-            final sheet = await composeContactSheet(chunk, dark: dark);
-            await writePng(
-              sheet,
-              File(
-                '${output.path}/contact-${entry.key}-'
-                '${(page++).toString().padLeft(2, '0')}.png',
-              ),
-            );
+        await tester.runAsync(() async {
+          for (final entry in sheets.entries) {
+            final dark = entry.key == 'dark';
+            final shots = entry.value;
+            for (var start = 0, page = 1; start < shots.length; start += 6) {
+              final chunk = shots.sublist(
+                start,
+                start + 6 > shots.length ? shots.length : start + 6,
+              );
+              final sheet = await composeContactSheet(chunk, dark: dark);
+              await writePng(
+                sheet,
+                File(
+                  '${output.path}/contact-${entry.key}-'
+                  '${(page++).toString().padLeft(2, '0')}.png',
+                ),
+              );
+            }
           }
-        }
+          if (failures.isNotEmpty) {
+            index
+              ..writeln('\n## Fehlgeschlagen\n')
+              ..writeAll(failures.map((f) => '- $f\n'));
+          }
+          await File('${output.path}/index.md').writeAsString(index.toString());
+        });
         if (failures.isNotEmpty) {
-          index
-            ..writeln('\n## Fehlgeschlagen\n')
-            ..writeAll(failures.map((f) => '- $f\n'));
+          // ignore: avoid_print
+          print('Screenshot-Fehler:\n${failures.join('\n')}');
         }
-        await File('${output.path}/index.md').writeAsString(index.toString());
       });
-      if (failures.isNotEmpty) {
-        // ignore: avoid_print
-        print('Screenshot-Fehler:\n${failures.join('\n')}');
-      }
     },
     skip: out == null,
     timeout: const Timeout(Duration(minutes: 40)),

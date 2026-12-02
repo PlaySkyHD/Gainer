@@ -82,12 +82,19 @@ Future<void> _finish(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Ob das Anzeigefenster der Bestätigung oben schwebt, der Schatten also
+/// nach unten fällt.
+bool _shadowFallsDown(WidgetTester tester) =>
+    tester.widget<GainerDisplayWindow>(find.byType(GainerDisplayWindow)).top;
+
 void main() {
   testWidgets('auf einer Seite steht die Bestätigung oben', (tester) async {
     await _pumpPage(tester);
     await tester.tap(find.text('Seite melden'));
     final pill = await _pill(tester, 'Auf der Seite');
     expect(pill.top, lessThan(80));
+    // Oben fällt der Schatten nach unten.
+    expect(_shadowFallsDown(tester), isTrue);
     await _finish(tester);
   });
 
@@ -100,6 +107,7 @@ void main() {
     await tester.tap(find.text('Im Sheet'));
     final pill = await _pill(tester, 'Eintrag gesichert');
     expect(pill.top, greaterThanOrEqualTo(header.bottom));
+    expect(_shadowFallsDown(tester), isTrue);
     await _finish(tester);
   });
 
@@ -135,6 +143,8 @@ void main() {
     await tester.tap(find.text('Im Sheet'));
     final pill = await _pill(tester, 'Eintrag gesichert');
     expect(pill.top, greaterThan(844 / 2));
+    // Unten fällt der Schatten nach oben wie bei der Tableiste.
+    expect(_shadowFallsDown(tester), isFalse);
     await _finish(tester);
   });
 
