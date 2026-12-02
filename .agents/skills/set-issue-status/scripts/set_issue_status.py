@@ -69,11 +69,15 @@ def category_of(statuses, status):
     return next((s["category"]["key"] for s in statuses if s["id"] == status["id"]), None)
 
 
-def check_guards(snapshot, target, allow_reopen, allow_downgrade):
-    issue, viewer = snapshot["issue"], snapshot["viewer"]
-    foreign = sorted(a["login"] for a in issue["assignees"]["nodes"] if a["login"] != viewer)
+def check_owner(snapshot):
+    viewer = snapshot["viewer"]
+    foreign = sorted(a["login"] for a in snapshot["issue"]["assignees"]["nodes"] if a["login"] != viewer)
     if foreign:
         raise Blocked(f"blocked-owned: assigned to {', '.join(foreign)}")
+
+
+def check_transition(snapshot, target, allow_reopen, allow_downgrade):
+    issue = snapshot["issue"]
     if issue["state"] == "CLOSED" and target["category"]["state"] == "OPEN" and not allow_reopen:
         raise Blocked(f"blocked-status: {target['name']!r} would reopen the closed issue; pass --allow-reopen")
     current = category_of(snapshot["statuses"], issue["status"])
@@ -92,15 +96,19 @@ def set_issue_status(repo, number, name, dry_run=False, allow_reopen=False, allo
     target = resolve_status(before["statuses"], name)
     report = {"repository": repo, "issue": number, "viewer": before["viewer"], "target": name,
               "statusId": target["id"], "before": view(before["issue"])}
+    expected = {"state": target["category"]["state"], "status": name}
+    check_owner(before)
     if (before["issue"]["status"] or {}).get("id") == target["id"]:
+        if report["before"] != expected:
+            raise ValueError(f"Status matches but state differs: {json.dumps(report, ensure_ascii=False)}")
         return {**report, "result": "unchanged", "after": report["before"]}
-    check_guards(before, target, allow_reopen, allow_downgrade)
+    check_transition(before, target, allow_reopen, allow_downgrade)
     if dry_run:
         return {**report, "result": "dry-run", "after": None}
     graphql(MUTATION, {"issue": before["issue"]["id"], "status": target["id"]})
     after = view(read_snapshot(repo, number)["issue"])
     report.update(result="updated", after=after)
-    if after != {"state": target["category"]["state"], "status": name}:
+    if after != expected:
         raise ValueError(f"Verification failed: {json.dumps(report, ensure_ascii=False)}")
     return report
 

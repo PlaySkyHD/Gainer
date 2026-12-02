@@ -62,6 +62,12 @@ class SetIssueStatusTests(unittest.TestCase):
         self.assertEqual(result["result"], "unchanged")
         self.assertEqual(api.call_count, 1)
 
+    def test_matching_status_still_checks_owner_and_open_closed_state(self):
+        with self.assertRaisesRegex(helper.Blocked, "blocked-owned"):
+            run(snapshot("In progress", assignees=("other",)))
+        with self.assertRaisesRegex(ValueError, "state differs"):
+            run(snapshot("Done", state="OPEN"), name="Done")
+
     def test_dry_run_reports_without_writing(self):
         result, api = run(snapshot("Todo"), dry_run=True)
         self.assertEqual((result["result"], result["statusId"], result["after"]), ("dry-run", "S3", None))
