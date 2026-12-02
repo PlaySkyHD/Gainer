@@ -4,9 +4,24 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/components/gainer_display_window.dart';
+import 'package:gainer_mobile/ui/core/components/gainer_signal_surface.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import 'component_harness.dart';
+
+/// Gezeichnete Symbole einer Art unter [of].
+Iterable<GainerGlyphIcon> _glyphs(
+  WidgetTester tester,
+  GainerGlyph glyph, {
+  Finder? of,
+}) => tester
+    .widgetList<GainerGlyphIcon>(
+      of == null
+          ? find.byType(GainerGlyphIcon)
+          : find.descendant(of: of, matching: find.byType(GainerGlyphIcon)),
+    )
+    .where((icon) => icon.glyph == glyph);
 
 /// Zeichnet Zwischenablage und Haptik auf; `failCopy` lässt das Kopieren
 /// scheitern wie auf einer Plattform, die die Zwischenablage verweigert.
@@ -648,12 +663,51 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Gespeichert'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
+      // Kapsel im Anzeigefenster: dunkel auch auf heller Seite, Radius 12,
+      // 44 hoch, Text in Fenster-Primärtext.
+      final window = find.ancestor(
+        of: find.text('Gespeichert'),
+        matching: find.byType(GainerDisplayWindow),
+      );
+      expect(window, findsOneWidget);
+      expect(
+        tester.widget<GainerDisplayWindow>(window).radius,
+        GainerRadii.panel,
+      );
+      expect(
+        tester.getSize(window).height,
+        greaterThanOrEqualTo(GainerSizes.minHit),
+      );
+      expect(
+        tester.widget<Text>(find.text('Gespeichert')).style?.color,
+        GainerColors.window.primaryText,
+      );
+      // Links ein 20 × 20-Quadrat in Signal mit Tintenhaken.
+      final mark = tester.widget<GainerSignalSurface>(
+        find.byType(GainerSignalSurface),
+      );
+      expect(mark.kind, GainerSignalKind.running);
+      final square = find.descendant(
+        of: find.byType(GainerSignalSurface),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(square.first), const Size.square(20));
+      expect(
+        (tester.widget<DecoratedBox>(square.first).decoration as BoxDecoration)
+            .color,
+        GainerColors.window.signal,
+      );
+      expect(
+        _glyphs(tester, GainerGlyph.squareCheck).single.color,
+        GainerColors.window.onSignal,
+      );
       expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
       final announcements = tester.takeAnnouncements();
       expect(announcements.single.message, 'Gespeichert');
       expect(announcements.single.assertiveness, Assertiveness.polite);
 
+      // Steht 1,6 s.
+      expect(gainerConfirmationDuration, const Duration(milliseconds: 1600));
       await tester.pump(gainerConfirmationDuration);
       await tester.pumpAndSettle();
       expect(find.text('Gespeichert'), findsNothing);
@@ -691,6 +745,12 @@ void main() {
       await tester.pump();
       expect(find.text('Gelöscht'), findsNothing);
       expect(find.text('Speichern fehlgeschlagen'), findsOneWidget);
+      // Fehler: Achteck in Rot statt Signalquadrat.
+      expect(
+        _glyphs(tester, GainerGlyph.error).single.color,
+        GainerColors.window.destructive,
+      );
+      expect(find.byType(GainerSignalSurface), findsNothing);
       expect(platform.haptics, [
         'HapticFeedbackType.mediumImpact',
         'HapticFeedbackType.errorNotification',
@@ -839,8 +899,9 @@ void main() {
       await tester.tap(find.text('Einladungslink kopieren'));
       await tester.pump();
       expect(find.text('Kopieren fehlgeschlagen'), findsOneWidget);
+      // Fehler tragen das Achteck, Warnungen das Dreieck.
       expect(
-        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+        find.byIcon(CupertinoIcons.exclamationmark_octagon),
         findsOneWidget,
       );
       expect(tester.getSize(find.byType(GainerListRow)), before);
@@ -867,6 +928,16 @@ void main() {
         tester.getSemantics(find.byType(GainerErrorText)),
         // Nur die Ansage, keine Live-Region, sonst liest VoiceOver doppelt.
         matchesSemantics(label: 'Ungültige E-Mail'),
+      );
+      // Fehler in Rot mit Achteck.
+      final colors = GainerColors.light;
+      expect(
+        _glyphs(tester, GainerGlyph.error).single.color,
+        colors.destructive,
+      );
+      expect(
+        tester.widget<Text>(find.text('Ungültige E-Mail')).style?.color,
+        colors.destructive,
       );
 
       // Gleicher Text: keine zweite Meldung; neuer Text: neue Meldung.
@@ -911,6 +982,30 @@ void main() {
       await show(2);
       expect(tester.takeAnnouncements().single.message, 'Offline');
       expect(platform.haptics, hasLength(2));
+    });
+  });
+
+  group('GainerWarningText', () {
+    testWidgets('Warnung mit Dreieck in Warnfarbe, ohne Haptik und Ansage', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final platform = _Platform(tester);
+      await tester.pumpWidget(
+        componentHarness(child: const GainerWarningText('12 g über Ziel')),
+      );
+      await tester.pump();
+      final colors = GainerColors.light;
+      expect(_glyphs(tester, GainerGlyph.warning).single.color, colors.warning);
+      expect(_glyphs(tester, GainerGlyph.error), isEmpty);
+      expect(
+        tester.widget<Text>(find.text('12 g über Ziel')).style?.color,
+        colors.warning,
+      );
+      expect(find.bySemanticsLabel('12 g über Ziel'), findsOneWidget);
+      expect(platform.haptics, isEmpty);
+      expect(tester.takeAnnouncements(), isEmpty);
+      semantics.dispose();
     });
   });
 

@@ -2,9 +2,10 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_confirmation.dart';
+import 'gainer_glyphs.dart';
 import 'gainer_haptics.dart';
 
-/// Fehlermeldung in Rot mit Warnsymbol, etwa unter einem Formular oder in
+/// Fehlermeldung in Rot mit Fehlersymbol (Achteck), etwa unter einem Formular oder in
 /// einer Karte. Erscheint sie, ändert sich der Text oder [occurrence], gibt
 /// sie Fehler-Haptik und VoiceOver sagt sie einmal sofort an (nur per
 /// Ansage, keine Live-Region, sonst käme sie doppelt).
@@ -66,29 +67,83 @@ class _GainerErrorTextState extends State<GainerErrorText> {
       excludeSemantics: true,
       child: Padding(
         padding: widget.padding,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(
-                CupertinoIcons.exclamationmark_circle_fill,
-                size: GainerDesign.glyph(context, 18),
-                color: colors.destructive,
-              ),
-            ),
-            const SizedBox(width: GainerSpacing.xs),
-            Expanded(
-              child: Text(
-                widget.message,
-                style: GainerTypography.label.copyWith(
-                  color: colors.destructive,
-                ),
-              ),
-            ),
-          ],
+        child: _GlyphMessage(
+          glyph: GainerGlyph.error,
+          message: widget.message,
+          color: colors.destructive,
         ),
       ),
+    );
+  }
+}
+
+/// Warnhinweis in `warning` mit Warnsymbol (Dreieck), etwa „12 g über Ziel“
+/// oder „vor 3 Tagen“ (Spec 3.4). Anders als [GainerErrorText] ohne Haptik
+/// und Ansage: Warnungen entstehen meist aus Daten, nicht aus einer Aktion.
+/// Wer ansagen muss (Ausreißer im Check-in), tut das selbst.
+class GainerWarningText extends StatelessWidget {
+  const GainerWarningText(
+    this.message, {
+    this.style,
+    this.padding = EdgeInsets.zero,
+    super.key,
+  });
+
+  final String message;
+
+  /// Schriftrolle ohne Farbe; Standard `label`.
+  final TextStyle? style;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      container: true,
+      label: message,
+      excludeSemantics: true,
+      child: Padding(
+        padding: padding,
+        child: _GlyphMessage(
+          glyph: GainerGlyph.warning,
+          message: message,
+          color: colors.warning,
+          style: style,
+        ),
+      ),
+    );
+  }
+}
+
+/// Symbol vor einem Text in derselben Farbe; das Symbol wächst gedeckelt
+/// mit der Schrift und steht auf der ersten Zeile.
+class _GlyphMessage extends StatelessWidget {
+  const _GlyphMessage({
+    required this.glyph,
+    required this.message,
+    required this.color,
+    this.style,
+  });
+
+  final GainerGlyph glyph;
+  final String message;
+  final Color color;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = (style ?? GainerTypography.label).copyWith(color: color);
+    final size = GainerDesign.glyph(context, (text.fontSize ?? 13) + 3);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: GainerGlyphIcon(glyph, size: size, color: color),
+        ),
+        const SizedBox(width: GainerSpacing.xs),
+        Expanded(child: Text(message, style: text)),
+      ],
     );
   }
 }
