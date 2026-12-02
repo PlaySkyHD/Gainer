@@ -13,5 +13,5 @@ Non-Goals: keine Alarmierung bei fehlgeschlagenen Backups, kein Backup vor Migra
 
 ## Capabilities
 
-### New Capabilities
-- backup-restore: Verhalten des Backup-Jobs beim Prüfen und Anlegen des restic-Repositorys.
+### Modified Capabilities
+- operations: neue Anforderung zur Repository-Prüfung vor dem Backup; der Restore-Drill prüft zusätzlich einen nicht existierenden Bucket.
