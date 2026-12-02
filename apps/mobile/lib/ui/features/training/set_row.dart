@@ -962,28 +962,30 @@ class _ErrorLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final style = GainerTypography.caption.copyWith(color: colors.destructive);
     return Padding(
       padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 2),
-                child: GainerGlyphIcon(
-                  GainerGlyph.error,
-                  size: GainerDesign.glyph(context, 12),
-                  color: colors.destructive,
-                ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1, right: 2),
+            child: GainerGlyphIcon(
+              GainerGlyph.error,
+              size: GainerDesign.glyph(context, 12),
+              color: colors.destructive,
+            ),
+          ),
+          Flexible(
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GainerTypography.caption.copyWith(
+                color: colors.destructive,
               ),
             ),
-            TextSpan(text: message),
-          ],
-        ),
-        textAlign: TextAlign.center,
-        style: style,
+          ),
+        ],
       ),
     );
   }

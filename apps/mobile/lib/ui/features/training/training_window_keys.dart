@@ -30,6 +30,7 @@ class TrainingWindowKey extends StatelessWidget {
     this.kind = TrainingWindowKeyKind.neutral,
     this.expand = false,
     this.size = GainerSizes.windowKey,
+    this.width,
     super.key,
   }) : assert(icon != null || label != null);
 
@@ -44,6 +45,9 @@ class TrainingWindowKey extends StatelessWidget {
 
   /// Kantenlänge; Standard 52.
   final double size;
+
+  /// Feste Breite einer Taste mit [label]; der Text schrumpft dann darin.
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +79,7 @@ class TrainingWindowKey extends StatelessWidget {
             offset: GainerPressFeedback.pressedOffset(context, pressed),
             child: Container(
               constraints: BoxConstraints(minWidth: size, minHeight: size),
-              width: expand ? double.infinity : null,
+              width: expand ? double.infinity : width,
               padding: EdgeInsets.symmetric(
                 horizontal: label == null ? 0 : GainerSpacing.s,
               ),

@@ -173,9 +173,14 @@ class _RestTimerBarState extends State<RestTimerBar>
                 GainerSpacing.s,
                 GainerSpacing.s,
               ),
-              child: AnimatedBuilder(
-                animation: controller,
-                builder: (context, _) => _content(context),
+              // Wie eine Navigationsleiste wächst die Leiste nur bis 1,3;
+              // die Restzeit ist eine Anzeige und ohnehin bei 1,3 gekappt.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: RestTimerBar.valuesTextScaleLimit,
+                child: AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) => _content(context),
+                ),
               ),
             ),
             Positioned.fill(child: _ExpiryFlash(animation: _flash)),
@@ -248,6 +253,7 @@ class _RestTimerBarState extends State<RestTimerBar>
           TrainingWindowKey(
             key: const ValueKey('rest-timer-bar-extend'),
             label: '+15 s',
+            width: _extendWidth,
             semanticLabel: '15 Sekunden mehr',
             onPressed: () {
               unawaited(GainerHaptics.selection());
@@ -324,6 +330,9 @@ class _RestTimerBarState extends State<RestTimerBar>
     );
   }
 }
+
+/// Breite von „+15 s“: fest, damit die Restzeit auch auf 320 pt Platz hat.
+const _extendWidth = 64.0;
 
 /// Einmalige Umkehrung beim Ablauf: Signal deckt die Leiste und blendet
 /// zurück.

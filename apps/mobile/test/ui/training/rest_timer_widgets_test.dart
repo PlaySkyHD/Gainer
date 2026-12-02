@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
 
@@ -57,8 +58,8 @@ void main() {
       expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
       expect(find.bySemanticsLabel('Fortsetzen'), findsOneWidget);
       // Der Zustand steht als Wort über der Zahl, nicht nur als Symbol.
-      expect(find.text('Angehalten'), findsOneWidget);
-      expect(find.text('Pause'), findsNothing);
+      expect(findKennung('Angehalten'), findsOneWidget);
+      expect(findKennung('Pause · von 3:00'), findsNothing);
 
       await tester.tap(find.bySemanticsLabel('Fortsetzen'));
       await tester.pump();
@@ -67,7 +68,7 @@ void main() {
   });
 
   testWidgets(
-    'große Ansicht: ⏸ hält an, ▶ setzt fort, ±15 s als runde Knöpfe',
+    'große Ansicht: ⏸ hält an, ▶ setzt fort, ±15 s als Fenstertasten',
     (tester) {
       return runRestTimerTest((fixture) async {
         final controller = fixture.controllerFor();
@@ -92,8 +93,8 @@ void main() {
           find.byType(GainerStepperButton),
         );
         expect(
-          [for (final b in steppers) (b.text, b.unit)],
-          [('−15', 's'), ('+15', 's')],
+          [for (final b in steppers) (b.text, b.unit, b.size)],
+          [('−15 s', null, 52.0), ('+15 s', null, 52.0)],
         );
         await tester.tap(find.byKey(const ValueKey('rest-timer-sheet-extend')));
         await tester.pump();
@@ -358,7 +359,7 @@ void main() {
 
         expect(controller.phase, RestTimerPhase.expired);
         expect(find.text('+15 s'), findsNothing);
-        expect(find.text('Pause vorbei'), findsOneWidget);
+        expect(findKennung('Pause vorbei'), findsOneWidget);
         expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
       });
     });

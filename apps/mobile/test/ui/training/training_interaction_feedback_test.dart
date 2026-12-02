@@ -17,6 +17,7 @@ import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_text_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_catalog_test_support.dart';
 import 'rest_timer_test_support.dart';
 import 'training_plans_test_support.dart' show usePhoneSize;
@@ -389,7 +390,7 @@ void main() {
         await tester.pump();
 
         expect(controller.phase, RestTimerPhase.expired);
-        expect(find.text(restTimerExpiredText), findsOneWidget);
+        expect(findKennung(restTimerExpiredText), findsOneWidget);
         expect(
           tester.takeAnnouncements().map((a) => a.message),
           contains(restTimerExpiredText),

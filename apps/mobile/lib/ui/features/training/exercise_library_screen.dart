@@ -151,7 +151,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   ),
                   GainerListRow(
                     title: 'Archivierte anzeigen',
-                    trailing: CupertinoSwitch(
+                    trailing: GainerSwitch(
                       key: const ValueKey('exercise-library-archived'),
                       value: _viewModel.showArchived,
                       onChanged: _viewModel.setShowArchived,
@@ -159,7 +159,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   ),
                   GainerListRow(
                     title: 'Nur ohne Muskeln',
-                    trailing: CupertinoSwitch(
+                    trailing: GainerSwitch(
                       key: const ValueKey('exercise-library-without-muscles'),
                       value: _viewModel.onlyWithoutMuscles,
                       onChanged: _viewModel.setOnlyWithoutMuscles,

@@ -259,7 +259,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Seite 1 von 2'), findsOneWidget);
+    expect(findKennung('Seite 1 von 2'), findsOneWidget);
     expect(find.text('0:30'), findsOneWidget);
     // Der Pausentimer des Trainings bleibt unberührt.
     expect(active.restTimer, isNull);
@@ -274,7 +274,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('Seite 1 von 2'), findsNothing);
+    expect(findKennung('Seite 1 von 2'), findsNothing);
   });
 
   for (final scale in [1.3, 2.0]) {
@@ -327,7 +327,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Seite 1 von 2'), findsOneWidget);
+    expect(findKennung('Seite 1 von 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
     controller.pause();
   });
