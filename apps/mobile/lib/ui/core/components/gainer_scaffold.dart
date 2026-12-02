@@ -255,16 +255,16 @@ class _GainerScaffoldState extends State<GainerScaffold> {
   }
 
   /// Kompakter Titel der Kopfzeile; erscheint, während der große ausblendet.
-  Widget _compactTitle() {
+  /// Im Querformat zeigt die Leiste keinen großen Titel; dort steht der
+  /// kompakte Titel immer da.
+  Widget _compactTitle({bool always = false}) {
     if (!widget.collapsedTitle) return const SizedBox.shrink();
-    return _Faded(
-      opacity: _titleOpacity,
-      inverted: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(widget.title, maxLines: 1),
-      ),
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(widget.title, maxLines: 1),
     );
+    if (always) return title;
+    return _Faded(opacity: _titleOpacity, inverted: true, child: title);
   }
 
   List<Widget> _content() => [
@@ -299,7 +299,9 @@ class _GainerScaffoldState extends State<GainerScaffold> {
               ),
             ),
             automaticallyImplyLeading: false,
-            middle: _compactTitle(),
+            middle: _compactTitle(
+              always: MediaQuery.orientationOf(context) != Orientation.portrait,
+            ),
             leading: leading,
             trailing: _trailing(),
           ),
@@ -329,8 +331,9 @@ class _GainerScaffoldState extends State<GainerScaffold> {
       ),
       child: CustomScrollView(
         slivers: [
-          // Der Titel ist der erste Eintrag; das Aktualisieren erscheint wie
-          // in der Leiste darunter.
+          // Das Aktualisieren steht zuerst: Nur der erste Eintrag sieht das
+          // Überziehen am Listenanfang.
+          ..._content(),
           SliverToBoxAdapter(
             child: _ListTitle(
               key: _blockKey,
@@ -343,7 +346,6 @@ class _GainerScaffoldState extends State<GainerScaffold> {
               eyebrowOpacity: _eyebrowOpacity,
             ),
           ),
-          ..._content(),
           _list(),
         ],
       ),

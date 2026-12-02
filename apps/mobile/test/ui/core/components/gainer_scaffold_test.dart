@@ -219,4 +219,46 @@ void main() {
     );
     semantics.dispose();
   });
+
+  for (final (name, eyebrow, title) in [
+    ('Titel in der Leiste', null, 'Training'),
+    ('Titel mit Kennung in der Liste', 'Di · 1. Dezember', 'Übersicht'),
+    ('umbrechender Titel', null, 'Kurzhantel-Schrägbankdrücken'),
+  ]) {
+    testWidgets('$name: Herunterziehen aktualisiert', (tester) async {
+      _useSize(tester, const Size(320, 700));
+      var refreshed = 0;
+      await tester.pumpWidget(
+        _app(
+          GainerScaffold(
+            title: title,
+            eyebrow: eyebrow,
+            onRefresh: () async => refreshed++,
+            children: const [SizedBox(height: 2000, child: Text('Inhalt'))],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.timedDrag(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+      expect(refreshed, 1);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('$name: im Querformat steht ein Titel sichtbar da', (
+      tester,
+    ) async {
+      _useSize(tester, const Size(844, 390));
+      await tester.pumpWidget(_app(_page(title: title, eyebrow: eyebrow)));
+      await tester.pumpAndSettle();
+      final visible = _titles(
+        tester,
+        title,
+      ).map((copy) => copy.opacity).fold<double>(0, (a, b) => a > b ? a : b);
+      expect(visible, greaterThanOrEqualTo(0.5));
+    });
+  }
 }
