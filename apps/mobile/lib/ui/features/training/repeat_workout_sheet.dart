@@ -92,7 +92,15 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
   PreviousValueSource _selected = PreviousValueSource.exercise;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels, tonale Tasten und Werkzeugtasten darauf als Flächen lesen.
+      GainerDesign.elevated(
+        context: context,
+        child: Builder(builder: _sheet),
+      );
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final source = widget.source;
     final options = [
@@ -125,8 +133,8 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
           GainerSpacing.m,
         ),
         decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+          color: colors.background,
+          borderRadius: BorderRadius.circular(GainerRadii.sheet),
         ),
         child: SingleChildScrollView(
           child: Column(

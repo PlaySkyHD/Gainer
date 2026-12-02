@@ -81,7 +81,15 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels, tonale Tasten und Werkzeugtasten darauf als Flächen lesen.
+      GainerDesign.elevated(
+        context: context,
+        child: Builder(builder: _sheet),
+      );
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final setsError = _setsError;
     return GainerSheetDiscardGuard(
@@ -103,8 +111,8 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
             GainerSpacing.m,
           ),
           decoration: BoxDecoration(
-            color: colors.elevatedSurface,
-            borderRadius: BorderRadius.circular(GainerRadii.card),
+            color: colors.background,
+            borderRadius: BorderRadius.circular(GainerRadii.sheet),
           ),
           child: SingleChildScrollView(
             child: Column(

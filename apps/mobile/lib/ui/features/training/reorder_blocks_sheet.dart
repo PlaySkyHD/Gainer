@@ -93,11 +93,18 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final maxListHeight = MediaQuery.sizeOf(context).height * 0.7;
     return GainerSheetDiscardGuard(
       isDirty: _dirty,
-      child: _sheet(context, colors, maxListHeight),
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels und tonale Kopftasten darauf als Flächen lesen.
+      child: GainerDesign.elevated(
+        context: context,
+        child: Builder(
+          builder: (context) =>
+              _sheet(context, GainerDesign.colorsOf(context), maxListHeight),
+        ),
+      ),
     );
   }
 
@@ -116,8 +123,8 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
           bottom: GainerSpacing.m,
         ),
         decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+          color: colors.background,
+          borderRadius: BorderRadius.circular(GainerRadii.sheet),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
