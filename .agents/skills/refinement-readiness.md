@@ -15,7 +15,7 @@ Im Issue oder dauerhaft verlinkten, zugänglichen Artefakten festhalten:
 - Geordnete Umsetzungsschritte mit betroffenen Bereichen, Voraussetzungen und Prüfungen zu den Akzeptanzkriterien. Native blocked-by-/Sub-Issue-Beziehungen samt Reihenfolge; jedes zu liefernde Sub-Issue braucht eigene Bereitschaft.
 - Entschiedene materielle Fragen und verbleibende Blocker. Keine offene wesentliche Produkt-/Designfrage als stillschweigende Agent-Annahme kaschieren.
 
-Die Designphase implementiert nichts. OpenSpec-Proposal und Tasks werden später vor Code aus diesem Design abgeleitet; sie dürfen fehlendes initiales Refinement nicht ersetzen. Ein bereits passender Change wird referenziert und wiederverwendet.
+Die Designphase implementiert nichts. OpenSpec-Proposal und Tasks werden später vor Code aus diesem Design abgeleitet; sie dürfen fehlendes initiales Refinement nicht ersetzen. Ein bereits passender Change wird referenziert und wiederverwendet. Das Refinement nennt die Ziel-Capability des späteren Changes, bei Betriebsthemen `operations`. „Kein OpenSpec-Change“ ist keine zulässige Refinement-Entscheidung; Regel: Abschnitt „OpenSpec“ in [code-review.instructions.md](../instructions/code-review.instructions.md).
 
 ## Paketprüfung gemeinsam refineter Issues
 
