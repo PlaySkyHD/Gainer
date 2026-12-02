@@ -24,6 +24,12 @@ reader = module("issue_reader", ".agents/skills/read-issue/scripts/read_issue.py
 worktrees = module("worktree_helper", ".agents/skills/prepare-worktree/scripts/prepare_worktree.py")
 sonar = module("sonar_reader", ".agents/skills/read-sonar-issues/scripts/read_sonar.py")
 layers = module("skill_layers", "scripts/check_skill_layers.py")
+HEAD = "a" * 40
+OLD = "b" * 40
+
+
+def listing(sha):
+    return {"pullRequests": [{"key": "42", "analysisDate": "2026-12-01T10:00:00+0000", "commit": {"sha": sha}}]}
 
 
 class IssueReaderTests(unittest.TestCase):
@@ -105,13 +111,15 @@ class SonarTests(unittest.TestCase):
         self.assertEqual(30, http.call_args.kwargs["timeout"])
 
     def test_cli_reports_successful_snapshot_and_network_failure(self):
-        args = ["read_sonar.py", "--project", "demo", "--pr", "42"]
+        args = ["read_sonar.py", "--project", "demo", "--pr", "42", "--head", HEAD]
         with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
-                patch.object(sonar, "request", side_effect=[{"projectStatus": {"status": "OK"}},
+                patch.object(sonar, "request", side_effect=[listing(HEAD), {"projectStatus": {"status": "OK"}},
                     {"issues": [], "paging": {"pageIndex": 1, "total": 0}},
                     {"hotspots": [], "paging": {"pageIndex": 1, "total": 0}}]):
             self.assertEqual(0, sonar.main())
-            self.assertFalse(json.loads(out.getvalue())["headShaVerified"])
+            result = json.loads(out.getvalue())
+            self.assertTrue(result["headShaVerified"])
+            self.assertEqual(HEAD, result["headSha"]["analysed"])
         with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
                 patch.object(sonar, "request", side_effect=OSError("network failed")):
             self.assertEqual(1, sonar.main())
@@ -119,6 +127,8 @@ class SonarTests(unittest.TestCase):
 
     def test_issues_and_hotspots_both_paginate(self):
         def response(endpoint, params):
+            if endpoint.startswith("project_pull_requests"):
+                return listing(HEAD)
             if endpoint.startswith("qualitygates"):
                 return {"projectStatus": {"status": "OK"}}
             key = "issues" if endpoint.startswith("issues") else "hotspots"
@@ -126,10 +136,10 @@ class SonarTests(unittest.TestCase):
             return {key: [{"key": f"{key}-{page}"}],
                     "paging": {"pageIndex": page, "total": 2}}
         with patch.object(sonar, "request", side_effect=response):
-            result = sonar.read_sonar("demo", 42)
+            result = sonar.read_sonar("demo", 42, HEAD)
         self.assertEqual(2, len(result["issues"]))
         self.assertEqual(2, len(result["hotspots"]))
-        self.assertFalse(result["headShaVerified"])
+        self.assertTrue(result["headShaVerified"])
 
     def test_incomplete_paging_and_http_failure_cannot_look_green(self):
         with patch.object(sonar, "request", return_value={
@@ -138,7 +148,45 @@ class SonarTests(unittest.TestCase):
                 sonar.pages("issues/search", {}, "issues")
         with patch.object(sonar, "request", side_effect=OSError("unavailable")):
             with self.assertRaises(OSError):
-                sonar.read_sonar("demo", 42)
+                sonar.read_sonar("demo", 42, HEAD)
+
+    def test_head_sha_is_verified_only_for_the_identical_analysed_commit(self):
+        cases = [
+            (listing(HEAD), "verified", HEAD),
+            (listing(OLD), "stale", OLD),
+            ({"pullRequests": [{"key": "41", "commit": {"sha": HEAD}}]}, "unknown", None),
+            ({"pullRequests": [{"key": "42", "commit": None}]}, "unknown", None),
+            ({"pullRequests": [{"key": "42"}]}, "unknown", None),
+        ]
+        for response, expected, analysed in cases:
+            with self.subTest(expected=expected, analysed=analysed), \
+                    patch.object(sonar, "request", return_value=response):
+                check = sonar.head_check(sonar.pull_request_analysis("demo", 42), HEAD)
+            self.assertEqual((expected, analysed, HEAD), (check["result"], check["analysed"], check["expected"]))
+        self.assertEqual("2026-12-01T10:00:00+0000", sonar.head_check(listing(HEAD)["pullRequests"][0], HEAD)["analysisDate"])
+
+    def test_green_gate_of_a_stale_analysis_is_not_verified(self):
+        def response(endpoint, params):
+            if endpoint.startswith("project_pull_requests"):
+                return listing(OLD)
+            if endpoint.startswith("qualitygates"):
+                return {"projectStatus": {"status": "OK"}}
+            key = "issues" if endpoint.startswith("issues") else "hotspots"
+            return {key: [], "paging": {"pageIndex": 1, "total": 0}}
+        with patch.object(sonar, "request", side_effect=response):
+            result = sonar.read_sonar("demo", 42, HEAD)
+        self.assertEqual("OK", result["projectStatus"]["status"])
+        self.assertEqual(("stale", False), (result["headSha"]["result"], result["headShaVerified"]))
+
+    def test_listing_failure_and_invalid_head_fail_the_cli(self):
+        args = ["read_sonar.py", "--project", "demo", "--pr", "42", "--head", HEAD]
+        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
+                patch.object(sonar, "request", side_effect=OSError("listing down")):
+            self.assertEqual(1, sonar.main())
+            self.assertIn("listing down", err.getvalue())
+        with patch.object(sys, "argv", args[:-1] + ["abc123"]), patch.object(sys, "stderr", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                sonar.main()
 
 
 class WorktreeTests(unittest.TestCase):
