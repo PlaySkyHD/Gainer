@@ -313,9 +313,13 @@ void main() {
       final between = needleX(tester);
       expect(between, greaterThan(_width * 0.2 + 1));
       expect(between, lessThan(_width * 0.8 - 1));
-      await tester.pumpAndSettle();
+      // Ohne Nachschwingen: nie über das Ziel hinaus, nach etwa 300 ms da.
+      for (var frame = 0; frame < 30; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(needleX(tester), lessThanOrEqualTo(_width * 0.8 + 0.5));
+      }
       expect(needleX(tester), moreOrLessEquals(_width * 0.8, epsilon: 1));
-      // Ohne Nachschwingen: nie über das Ziel hinaus.
+      await tester.pumpAndSettle();
     });
 
     testWidgets('einmal von 0 in 450 ms', (tester) async {

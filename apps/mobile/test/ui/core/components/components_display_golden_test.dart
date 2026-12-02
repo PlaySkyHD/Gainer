@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/components/gainer_display_window.dart';
 import 'package:gainer_mobile/ui/core/components/gainer_readout.dart';
