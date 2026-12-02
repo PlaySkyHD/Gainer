@@ -26,7 +26,7 @@ Inhalte SHALL in Panels auf dem Hintergrund liegen: etwa 12 pt Rundung mit feine
 
 ### Requirement: Sheets und Kontextmenüs
 
-Kleine Menüs an einem Toolbar-Knopf („…“, „+“) SHALL als iOS-Pull-down-Menü direkt am Knopf erscheinen, destruktive Einträge rot am Ende. Umfangreichere Kontextaktionen SHALL in einem gerundeten Bottom-Sheet mit dem Standard-Kopf erscheinen: Schließen links, Titel mittig. Die häufigsten Aktionen stehen als Reihe gleich breiter Icon-Text-Buttons oben; weitere Aktionen folgen in gruppierten Karten mit Icon rechts. Destruktive Aktionen MUST rot und als Zeile in einer eigenen Gruppe am Ende stehen, nie als Kachel in der oberen Reihe.
+Kleine Menüs an einem Toolbar-Knopf („…“, „+“) SHALL als Pull-down direkt am Knopf erscheinen, destruktive Einträge rot am Ende. Umfangreichere Kontextaktionen SHALL in einem Bottom-Sheet mit Standard-Kopf erscheinen (Schließen links, Titel mittig): oben eine Reihe gleich breiter Icon-Text-Buttons für die häufigsten Aktionen, darunter gruppierte Karten. Destruktive Aktionen MUST rot als Zeile in einer eigenen Gruppe am Ende stehen, nie als Kachel.
 
 #### Scenario: Übungsmenü
 - **GIVEN** ein Übungsblock im Training
@@ -59,27 +59,12 @@ Alle Bottom-Sheets SHALL einen Griff oben zeigen und per Wischen nach unten, per
 
 ### Requirement: Datumsauswahl
 
-Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. Der Check-in wählt das Datum stattdessen über die Chips „Heute · Gestern · Anderer Tag“; „Anderer Tag“ klappt den Monatskalender unter den Chips auf. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne ein zweites Sheet zu öffnen; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und mit Sprung zu Monat und Jahr über den Monatstitel. Uhrzeiten werden über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit angezeigter Schrittweite und Einheit („−5 min“) gewählt; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet bei einem gekennzeichneten Vorschlag („Vorschlag 23:00“), gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“, das den Vorschlag mit einem Tipp setzt und die Auswahl zuklappt. Dauern werden über Minus, Plus und Vorschläge gewählt. Drehräder und Freitexteingaben im Format JJJJ-MM-TT MUST entfallen. Ohne Formular (etwa ein Tag im Ernährungstagebuch) öffnet der Kalender im Sheet und übernimmt den Tag beim Antippen.
+Datum und Uhrzeit SHALL über eine Zeile mit aktuellem Wert rechts gewählt werden. In einem Formular MUST die Auswahl direkt unter der Zeile aufklappen, ohne zweites Sheet; immer ist höchstens eine Auswahl offen. Ein Tag wird in einem Monatskalender gewählt, mit Schnellwahl wie „Heute“ und „Gestern“, wo sie passt, und Sprung zu Monat und Jahr über den Monatstitel. Drehräder und Freitext (JJJJ-MM-TT) MUST entfallen. Ohne Formular öffnet der Kalender im Sheet.
 
 #### Scenario: Zeitraum für Apple Health
 - **GIVEN** die Apple-Health-Prüfung
 - **WHEN** der Nutzer „Von“ antippt
 - **THEN** klappt unter der Zeile ein Monatskalender auf und der angetippte Tag erscheint in der Zeile
-
-#### Scenario: Datum im Check-in
-- **GIVEN** das Check-in-Sheet ist offen
-- **WHEN** der Nutzer den Chip „Gestern“ antippt
-- **THEN** ist „Gestern“ gewählt, der Check-in gilt für gestern und es öffnet sich weder ein Kalender noch ein weiteres Sheet
-
-#### Scenario: Anderer Tag im Check-in
-- **GIVEN** das Check-in-Sheet ist offen
-- **WHEN** der Nutzer den Chip „Anderer Tag“ antippt
-- **THEN** klappt unter den Chips ein Monatskalender auf und der angetippte Tag gilt für den Check-in, ohne zweites Sheet
-
-#### Scenario: Vorschlag übernehmen
-- **GIVEN** „Zu Bett“ ist leer und zeigt „Vorschlag 23:00“
-- **WHEN** der Nutzer „23:00 übernehmen“ tippt
-- **THEN** steht 23:00 in der Zeile und die Auswahl klappt zu
 
 #### Scenario: Geburtsdatum
 - **GIVEN** die Seite „Persönliche Daten“
@@ -410,3 +395,26 @@ Was gerade läuft, SHALL in einem Anzeigefenster erscheinen: Pausenleiste, groß
 - **GIVEN** Hellmodus
 - **WHEN** ein Check-in gesichert wird
 - **THEN** erscheint die Bestätigung „Check-in gesichert“ oben als dunkles Fenster
+
+### Requirement: Uhrzeit- und Dauerauswahl
+
+Uhrzeiten SHALL über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit Schrittweite und Einheit („−5 min“) gewählt werden; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet mit einem gekennzeichneten Vorschlag („Vorschlag 23:00“); gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“. Dauern werden über Minus, Plus und Vorschläge gewählt.
+
+#### Scenario: Vorschlag übernehmen
+- **GIVEN** „Zu Bett“ ist leer und zeigt „Vorschlag 23:00“
+- **WHEN** der Nutzer „23:00 übernehmen“ tippt
+- **THEN** steht 23:00 in der Zeile und die Auswahl klappt zu
+
+### Requirement: Datum im Check-in per Chips
+
+Der Check-in SHALL das Datum über die Chips „Heute · Gestern · Anderer Tag“ wählen; „Anderer Tag“ klappt den Monatskalender unter den Chips auf, ohne zweites Sheet.
+
+#### Scenario: Datum im Check-in
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer den Chip „Gestern“ antippt
+- **THEN** ist „Gestern“ gewählt, der Check-in gilt für gestern und es öffnet sich weder ein Kalender noch ein weiteres Sheet
+
+#### Scenario: Anderer Tag im Check-in
+- **GIVEN** das Check-in-Sheet ist offen
+- **WHEN** der Nutzer den Chip „Anderer Tag“ antippt
+- **THEN** klappt unter den Chips ein Monatskalender auf und der angetippte Tag gilt für den Check-in, ohne zweites Sheet
