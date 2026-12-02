@@ -70,7 +70,10 @@ class GainerSwipeToDelete extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: GainerSpacing.m),
-        color: colors.destructiveFill,
+        decoration: BoxDecoration(
+          color: colors.destructiveFill,
+          borderRadius: BorderRadius.circular(GainerRadii.panel),
+        ),
         child: Text(
           label,
           style: GainerTypography.body.copyWith(
@@ -111,7 +114,7 @@ class GainerDeleteMinusButton extends StatelessWidget {
       excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+        minimumSize: const Size.square(GainerSizes.minHit),
         onPressed: onPressed,
         child: Icon(
           CupertinoIcons.minus_circle_fill,
