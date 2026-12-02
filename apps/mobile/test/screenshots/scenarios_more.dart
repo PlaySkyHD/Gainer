@@ -20,7 +20,7 @@ final moreScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'more-appearance',
-    'Darstellung: Erscheinungsbild Automatisch, Hell, Dunkel',
+    'Darstellung: Erscheinungsbild und Farbwelt',
     (d) async {
       await d.tab('Mehr');
       await d.scrollToText('Darstellung');

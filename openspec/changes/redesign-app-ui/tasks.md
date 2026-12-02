@@ -49,5 +49,5 @@
 - [ ] 6.13 Prüfpunkt 2: Council-Screenshots und Geräteprüfung
 - [x] 6.14 Z Aufräumen: veraltete APIs entfernen, Ausnahmeliste der Kennungen kürzen, `ACCESSIBILITY.md`
 - [x] 6.15 T1 Erscheinungsbild: Mehr › Darstellung mit Automatisch, Hell und Dunkel
-- [ ] 6.16 T2 Farbwelten Mint und Iris
+- [x] 6.16 T2 Farbwelten Mint und Iris
 - [ ] 6.17 Prüfpunkt 3: Farbwelten auf dem Gerät
