@@ -185,7 +185,8 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
       ),
       const SizedBox(height: GainerSpacing.m),
       GainerGroupedSection(
-        header: 'Sätze je Muskel',
+        // Die Zeilen nennen Muskel und Sätze („Brust · 4 Sätze“).
+        header: 'Muskeln',
         children: [
           for (final muscle in volume.ranked)
             GainerListRow(

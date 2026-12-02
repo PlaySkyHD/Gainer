@@ -118,7 +118,7 @@ Satznummer, Satzfelder und „Satz hinzufügen“ der Übungskarte SHALL mindest
 
 ### Requirement: Plan- und Wiederholen-Ansichten
 
-Der Planeditor SHALL einen großen Titel, die tonale Taste „Training beginnen“, ein Panel mit Name und Notizen, die Wahl „Gewichte übernehmen aus“ („Letztem Training der Übung“ oder „Letztem Training mit diesem Plan“), je Eintrag ein Panel mit Satzanzahl und „Übung hinzufügen“ zeigen. „Training wiederholen“ ist ein Sheet mit „Training beginnen“ und den Vorwertquellen „Aktuellste“, „Wiederholtes Training“ und, nur bei Trainings aus einem Plan, „Trainingsplan“; die gewählte trägt einen Haken.
+Der Planeditor SHALL einen großen Titel, die tonale Taste „Training beginnen“, ein Panel mit Name und Notizen, die Wahl „Gewichte übernehmen“ („Aus letztem Training der Übung“ oder „Aus letztem Training mit diesem Plan“), je Eintrag ein Panel mit Satzanzahl und „Übung hinzufügen“ zeigen. „Training wiederholen“ ist ein Sheet mit „Training beginnen“ und den Vorwertquellen „Aktuellste“, „Wiederholtes Training“ und, nur bei Trainings aus einem Plan, „Trainingsplan“; die gewählte trägt einen Haken.
 
 #### Scenario: Vorwertquelle beim Wiederholen
 - **GIVEN** das Sheet „Training wiederholen“ für ein Training vom 9. Oktober

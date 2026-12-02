@@ -738,8 +738,22 @@ class _ReviewSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const GainerSectionHeader(title: 'Übernehmen'),
-        const SizedBox(height: GainerSpacing.xs),
+        // Titel des Abschnitts in Geist statt als Kennung: Darunter folgen
+        // die Kennungen der Tage („TRAININGSTAG“), zwei Kennungen direkt
+        // untereinander läsen sich wie eine.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Übernehmen',
+              style: GainerTypography.headline.copyWith(
+                color: colors.primaryText,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.s),
         if (limit != null) ...[
           _limitGroup(limit),
           const SizedBox(height: GainerSpacing.m),

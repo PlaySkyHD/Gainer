@@ -11,43 +11,21 @@
 ///
 /// Zugeordnet wird über Datei und Text; die Zeile ist nur ein Hinweis und
 /// darf veralten. `text` ist der Inhalt des Literals wie im Quelltext,
-/// Interpolationen eingeschlossen. Die Bereichspakete kürzen ihre Einträge
-/// oder behalten sie begründet (Spec 12.3); in Paket Z bleiben nur
-/// begründete Rückfälle (dynamische Texte, Eigennamen).
+/// Interpolationen eingeschlossen. Seit Paket Z (Graphit Signal) stehen hier
+/// nur begründete Rückfälle: dynamische Texte und Eigennamen. Feste Köpfe
+/// werden gekürzt, statt hier zu landen.
 library;
 
 /// Ein Abschnittskopf, der auf Geist zurückfällt.
 typedef KennungException = ({String file, int line, String text});
 
-/// Stand P0c (Graphit Signal): 16 feste und 3 dynamische Köpfe; dazu ein
-/// dynamischer Kopf aus main (#420), den Paket C Essen kürzt.
+/// Stand Paket Z: ein dynamischer Kopf mit Eigennamen.
 const List<KennungException> kennungExceptions = [
-  // Begründet behalten (Paket B): `body_hrv_entry_test.dart` (E) sucht den
-  // Kopf als Text; testrelevante Texte geteilter Widgets bleiben bis Z.
-  (
-    file: 'lib/ui/features/body/resting_history_card.dart',
-    line: 39,
-    text: 'Ruhepuls und HRV',
-  ),
-  // Dynamisch: Anbieter als Eigenname, etwa „Open Food Facts“; bleibt
-  // begründet (Paket C).
+  // Dynamisch mit Eigennamen: der Anbieter der Schätzung, etwa „Open Food
+  // Facts“; seine Länge steht nicht fest.
   (
     file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
-    line: 2156,
+    line: 2158,
     text: r'Vorschlag prüfen · ${estimate.provider}',
-  ),
-  // Paket D: „je“ trägt die Bedeutung (Sätze pro Muskel, nicht Muskelsätze);
-  // gekürzt läse es sich wie eine andere Kennzahl.
-  (
-    file: 'lib/ui/features/training/muscle_map_screen.dart',
-    line: 188,
-    text: 'Sätze je Muskel',
-  ),
-  // Paket D: Der Kopf ist der Satzanfang der Zeilen darunter („… aus
-  // letztem Training der Übung“); ohne „aus“ fehlt der Bezug.
-  (
-    file: 'lib/ui/features/training/plan_editor_screen.dart',
-    line: 581,
-    text: 'Gewichte übernehmen aus',
   ),
 ];

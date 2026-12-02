@@ -133,7 +133,7 @@ void main() {
     await tester.runAsync(model.load);
     await tester.pumpAndSettle();
 
-    expect(find.text('Ruhepuls und HRV'), findsOneWidget);
+    expect(findKennung('Ruhewerte'), findsOneWidget);
     expect(find.byKey(const ValueKey('resting-history')), findsOneWidget);
     expect(find.text('HRV 55 ms'), findsOneWidget);
     expect(find.text('Ruhepuls 57 bpm'), findsOneWidget);
