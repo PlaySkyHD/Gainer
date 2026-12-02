@@ -34,7 +34,7 @@ while [[ $# -gt 0 ]]; do
     --text-scale) text_scale="$2"; shift 2 ;;
     --high-contrast) high_contrast=1; shift ;;
     --world) world="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$self"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$self"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 64 ;;
   esac
 done
