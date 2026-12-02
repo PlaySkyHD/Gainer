@@ -1616,6 +1616,36 @@ void main() {
     }, tags: ['golden']);
   }
 
+  // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('Ergebnis mit Verlauf ${brightness.name}', (tester) async {
+      _size(tester, height: 2600);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith();
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyCalculatorSheet(feature: harness.feature),
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile(
+          'goldens/energy_calculator_observed_${brightness.name}.png',
+        ),
+      );
+    }, tags: ['golden']);
+  }
+
   testWidgets('Rechner-Sheet mit Begrenzung light', (tester) async {
     _size(tester, height: 2600);
     final harness = await _setUp(tester);

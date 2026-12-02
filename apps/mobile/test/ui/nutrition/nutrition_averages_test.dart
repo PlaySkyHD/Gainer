@@ -127,8 +127,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nutrition-averages-entry')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Ø 2.160'), findsOneWidget);
-    expect(find.text('pro erfasstem Tag'), findsOneWidget);
+    expect(find.text('2.160'), findsOneWidget);
+    expect(find.text('Ø pro erfasstem Tag'), findsOneWidget);
     expect(find.text('5 von 7 Tagen erfasst'), findsOneWidget);
     expect(find.text('Ziel Ø 2.300 kcal'), findsOneWidget);
     expect(find.text('3 von 5 Tagen im Zielbereich ±10 %'), findsOneWidget);
@@ -238,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5 von 30 Tagen erfasst'), findsOneWidget);
     expect(find.text('25 Tage nichts erfasst'), findsOneWidget);
-    expect(find.textContaining('Ø 2.160'), findsOneWidget);
+    expect(find.text('2.160'), findsOneWidget);
 
     await tester.tap(find.text('7 Tage'));
     await tester.pumpAndSettle();

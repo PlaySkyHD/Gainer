@@ -526,6 +526,7 @@ class _SessionsSection extends StatelessWidget {
             key: const ValueKey('energy-session-add'),
             title: 'Einheit hinzufügen',
             leadingIcon: CupertinoIcons.add,
+            isAction: true,
             onTap: () => onEdit(null),
           ),
       ],

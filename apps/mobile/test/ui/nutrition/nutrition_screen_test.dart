@@ -566,7 +566,13 @@ void main() {
           '50',
         );
         await tester.pump();
-        expect(find.text('174 kcal'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('nutrition-amount-kcal')),
+            matching: find.text('174'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
         await tester.pumpAndSettle();
         expect(
@@ -1137,7 +1143,13 @@ void main() {
     );
     await tester.tap(plus);
     await tester.pump();
-    expect(find.text('155 kcal'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-amount-kcal')),
+        matching: find.text('155'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
     await tester.pumpAndSettle();
 

@@ -277,7 +277,8 @@ class _FoodSearchField extends StatelessWidget {
       onTap: launch,
       semanticLabel: 'Lebensmittel suchen',
       minSize: 0,
-      effect: GainerPressEffect.scale,
+      // Das Feld hebt sich gedrückt hervor (Spec 7), es gibt nicht nach.
+      borderRadius: BorderRadius.circular(GainerRadii.field),
       child: IgnorePointer(child: ExcludeSemantics(child: field)),
     );
     if (!withBarcode) return launcher;

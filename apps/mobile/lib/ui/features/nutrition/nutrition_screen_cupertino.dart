@@ -1681,7 +1681,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             key: const ValueKey('reusable-meal-new'),
             title: 'Neues Gericht anlegen',
             leadingIcon: CupertinoIcons.add,
-            showChevron: true,
+            isAction: true,
             onTap: () => _editReusableMeal(),
           ),
         ],
@@ -2401,7 +2401,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             GainerListRow(
               title: 'Neues Gericht anlegen',
               leadingIcon: CupertinoIcons.add,
-              showChevron: true,
+              isAction: true,
               onTap: () => _editReusableMeal(),
             ),
             ..._mealRows(vm),
@@ -2441,8 +2441,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
                     'als Vorlage speichern',
           subtitle: hasEntries ? null : 'Der Tag hat noch keine Einträge.',
           leadingIcon: CupertinoIcons.add,
+          isAction: true,
           enabled: hasEntries,
-          showChevron: true,
           onTap: hasEntries ? _saveDayAsTemplate : null,
         ),
         for (final template in templates)
@@ -4762,7 +4762,7 @@ class _TargetsSummary extends StatelessWidget {
                 key: const ValueKey('nutrition-targets-set'),
                 title: 'Ziele festlegen',
                 leadingIcon: CupertinoIcons.add,
-                showChevron: true,
+                isAction: true,
                 onTap: onEdit,
               ),
             ]

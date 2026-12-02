@@ -346,12 +346,14 @@ class _FigureCard extends StatelessWidget {
           // Wort darunter in Geist.
           GainerReadout(
             key: const ValueKey('nutrition-averages-kcal'),
-            value: 'Ø $kcal',
+            value: kcal,
             unit: 'kcal',
             size: GainerReadoutSize.xl,
             semanticsLabel: 'Durchschnitt $kcal Kilokalorien pro erfasstem Tag',
           ),
-          Text('pro erfasstem Tag', style: secondary),
+          ExcludeSemantics(
+            child: Text('Ø pro erfasstem Tag', style: secondary),
+          ),
           const SizedBox(height: GainerSpacing.xs),
           Text(
             '${averages.loggedDays} von ${averages.windowDays} Tagen erfasst',
