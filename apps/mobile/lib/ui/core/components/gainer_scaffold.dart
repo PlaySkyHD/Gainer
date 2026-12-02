@@ -162,6 +162,10 @@ double _largeTitleRoom(BuildContext context) {
   return 52 * damped - 8;
 }
 
+/// So weit rücken Kennung und Titel in den Rand unter dem großen Titel,
+/// damit beide bei Textgröße 1 ungekürzt Platz haben (16 + 4 + 30 pt).
+const double _eyebrowShift = 6;
+
 /// Kennung über dem großen Titel. Beide stehen im Platz des großen Titels
 /// und werden gemeinsam kleiner, wenn sie bei großer Schrift nicht passen.
 class _TitleWithEyebrow extends StatelessWidget {
@@ -172,19 +176,24 @@ class _TitleWithEyebrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: _largeTitleRoom(context),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.bottomStart,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GainerKennung(eyebrow),
-            // Ohne die Zeilenhöhe des Titels passen beide in 44 pt.
-            Text(title, maxLines: 1, style: const TextStyle(height: 1)),
-          ],
+    return Transform.translate(
+      offset: const Offset(0, _eyebrowShift),
+      child: SizedBox(
+        height: _largeTitleRoom(context) + _eyebrowShift,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.bottomStart,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GainerKennung(eyebrow),
+              // Abstand für die Umlautpunkte („Übersicht“) unter der Kennung.
+              const SizedBox(height: 4),
+              // Ohne die Zeilenhöhe des Titels passen beide in den Platz.
+              Text(title, maxLines: 1, style: const TextStyle(height: 1)),
+            ],
+          ),
         ),
       ),
     );
