@@ -81,6 +81,20 @@ Jeder Pull Request MUST in der CI Format, Analyse und Flutter-Tests auf Linux be
 - **THEN** wird der Signier-Job nicht ausgeführt und es werden keine Signier-Secrets gelesen
 - **AND** schlägt ein Prüfjob ohne Secrets sofort mit dem Hinweis fehl, den Lauf von `main` auszulösen, sodass der Lauf rot endet
 
+### Requirement: Gesperrte Dart-Abhängigkeiten in der CI
+
+Die CI MUST Dart-Pakete gesperrt aus `pubspec.lock` auflösen. Nur der Dependabot-Lock-Workflow darf ohne Lock-Datei auflösen, um eine veraltete `pubspec.lock` neu zu schreiben; dieser Job MUST ohne Secrets laufen.
+
+#### Scenario: Pakete gesperrt auflösen
+- **GIVEN** ein CI-Job, der Flutter über die gemeinsame Action einrichtet
+- **WHEN** er die Dart-Pakete auflöst
+- **THEN** nutzt er `--enforce-lockfile`
+
+#### Scenario: Dependabot-Update der Pub-Pakete
+- **GIVEN** ein Dependabot-PR, dessen `pubspec.yaml` nicht zur `pubspec.lock` passt
+- **WHEN** der Dependabot-Lock-Workflow läuft
+- **THEN** löst nur dessen Job ohne Secrets ohne Lock-Datei auf und liefert die neu geschriebene `pubspec.lock` als Patch
+
 ### Requirement: Kein Web-Client
 
 Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einzige Client der API sein. Build, CI und Deploy MUST ohne Node.js und npm auskommen, ausgenommen der Workflow „OpenSpec“, der beides nur für die gepinnte OpenSpec-CLI in `tools/openspec` nutzt.

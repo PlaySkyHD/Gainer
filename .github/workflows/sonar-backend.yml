@@ -122,6 +122,8 @@ jobs:
         # e6 S107: MCP tool parameters are the tool's input schema; assistants fill flat, described parameters more
         #    reliably than one nested object, and the tool classes take their query and write services by injection.
         # e7 S107: the OAuth authorize endpoint binds the query parameters RFC 6749 and RFC 8707 define.
+        # e8 S8550: the Dependabot pub job must resolve without the lock file to rewrite it; it holds no
+        #    secrets and all other jobs resolve with --enforce-lockfile (setup-flutter-linux).
         run: >
           dotnet sonarscanner begin
           /k:"playskyhd_gainer_backend"
@@ -132,7 +134,7 @@ jobs:
           /d:sonar.coverage.exclusions="scripts/**,src/Gainer.Api/Connectors/*.js"
           /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml"
           /d:sonar.python.coverage.reportPaths="$RUNNER_TEMP/skill-coverage.xml"
-          /d:sonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5,e6,e7
+          /d:sonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5,e6,e7,e8
           /d:sonar.issue.ignore.multicriteria.e1.ruleKey=csharpsquid:S6667
           /d:sonar.issue.ignore.multicriteria.e1.resourceKey=src/Gainer.Infrastructure/Persistence/SyncMutationProcessor.cs
           /d:sonar.issue.ignore.multicriteria.e2.ruleKey=csharpsquid:S6960
@@ -147,6 +149,8 @@ jobs:
           /d:sonar.issue.ignore.multicriteria.e6.resourceKey=src/Gainer.Api/Mcp/**
           /d:sonar.issue.ignore.multicriteria.e7.ruleKey=csharpsquid:S107
           /d:sonar.issue.ignore.multicriteria.e7.resourceKey=src/Gainer.Api/Controllers/OAuthController.cs
+          /d:sonar.issue.ignore.multicriteria.e8.ruleKey=githubactions:S8550
+          /d:sonar.issue.ignore.multicriteria.e8.resourceKey=.github/workflows/dependabot-lockfiles.yml
 
       - name: Build backend
         run: dotnet build Gainer.slnx --no-restore
