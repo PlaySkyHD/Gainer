@@ -16,9 +16,24 @@ Im Issue oder dauerhaft verlinkten, zugänglichen Artefakten festhalten:
 
 Die Designphase implementiert nichts. OpenSpec-Proposal und Tasks werden später vor Code aus diesem Design abgeleitet; sie dürfen fehlendes initiales Refinement nicht ersetzen. Ein bereits passender Change wird referenziert und wiederverwendet.
 
+## Paketprüfung gemeinsam refineter Issues
+
+Gilt, wenn ein Refinement-Auftrag mehrere Issues gemeinsam refined, etwa eine vereinbarte Auswahl, eine Folge-Issue-Queue oder einen Parent mit Sub-Issues. Bevor eines davon `refined=true` oder `ready` erhält, prüft der Agent die zurückgelesenen Fassungen aller Issues des Pakets einmal zusammen:
+
+1. **Widersprüche:** Keine Größe, Regel, Reihenfolge oder Zuständigkeit ist in zwei Issues unterschiedlich festgelegt. Eine spätere Ergänzung ersetzt die ältere Vorgabe, statt neben ihr zu stehen.
+2. **Gemeinsame Datenverträge und Defaults:** Felder, Formate, Mutationen und Schnittstellen, die ein Issue liefert und ein anderes nutzt, sind im liefernden Issue genau einmal festgelegt, mit Eingaben, Standardwerten und Leeren/NULL. Das nutzende Issue verlangt nichts, was der Vertrag nicht bietet.
+3. **Randfälle und Rundung:** Jede Formel für jeden zulässigen Zweig und Grenzwert durchrechnen (Nenner 0, exakt erreichte Schwellen, negative Werte), Beispielzahlen nachrechnen, Rundung in allen Implementierungen gleich.
+4. **Alte Clients, Offline und Retry:** Ältere App-Versionen, Offline-Queue, Wiederholung, mehrere Geräte und Kontowechsel verlieren oder überschreiben keine Daten.
+5. **Größenlimits und Agent-Tools:** Gemeinsame Grenzen gelten in allen Issues gleich; MCP-Tools ziehen mit, wenn sich App-Verhalten ändert.
+6. **Abhängigkeiten, Prüfungen und geteilte Dateien:** Nutzt ein Issue eine Leistung eines anderen Paket-Issues, ist das eine native harte Voraussetzung über [link-issue-relations](link-issue-relations/SKILL.md), ohne Zyklen. Keine Fallbacks „falls vorhanden“, übersprungenen Tests oder Starts auf ungemergten Branches für geplante Leistungen. Empfohlene Reihenfolge wegen geteilter Dateien oder Specs getrennt von harten Voraussetzungen festhalten. Zurückgestellte Issues und externe Startbedingungen benennen.
+
+Befunde an der maßgeblichen Stelle einarbeiten, also im Issue, das den Vertrag liefert oder die Entscheidung besitzt. Widersprechende ältere Vorgaben in allen Paket-Issues entfernen oder durch einen Verweis ersetzen. Geänderte Issues erneut prüfen, veröffentlichen und zurücklesen, dann die Paketprüfung für die betroffenen Issues wiederholen. Eine offene materielle Frage gilt für jedes betroffene Issue des Pakets.
+
+Der Abschluss nennt die geprüften Issues mit Änderungsstand, gefundene Widersprüche und Korrekturen, harte Voraussetzungen getrennt von empfohlener Reihenfolge sowie externe Startbedingungen. Die Prüfdimensionen werden nicht in die Issues kopiert. Eine geprüfte Planung ist kein Nachweis einer fehlerfreien Implementierung. Ein einzelnes Issue ohne gemeinsam refinete Nachbarn braucht keine Paketprüfung.
+
 ## Readiness-Nachweis
 
-`refined=true` erst nach vollständiger Klärung einschließlich Design und Veröffentlichung mit anschließendem Rücklesen ausgeben. Die Übergabe enthält Issue-URL, gelesenen Änderungsstand, Design-/Kontextquellen, Bereitschaftsbegründung, Akzeptanzkriterien, Umsetzung/Prüfplan und offene Abhängigkeiten. Sie muss ohne Zugriff auf den vorherigen Chat verständlich sein. Ein rein lesend erstellter Entwurf gilt noch nicht als veröffentlichte Delivery-Übergabe.
+`refined=true` erst nach vollständiger Klärung einschließlich Design und Veröffentlichung mit anschließendem Rücklesen ausgeben, bei gemeinsam refineten Issues zusätzlich nach bestandener Paketprüfung. Die Übergabe enthält Issue-URL, gelesenen Änderungsstand, Design-/Kontextquellen, Bereitschaftsbegründung, Akzeptanzkriterien, Umsetzung/Prüfplan und offene Abhängigkeiten. Sie muss ohne Zugriff auf den vorherigen Chat verständlich sein. Ein rein lesend erstellter Entwurf gilt noch nicht als veröffentlichte Delivery-Übergabe.
 
 `ready` zusätzlich nur bei aktuell erfüllten Voraussetzungen ausgeben; sonst fachlich refined, aber `blocked-by-dependency`. Todo oder ein Refined-Label allein ist kein Nachweis. Vorhandene gleichwertige Inhalte akzeptieren, ohne starre Überschriften oder eine neue Marker-Version zu erzwingen.
 
