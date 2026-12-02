@@ -118,8 +118,9 @@ class RegenerateMigrationTests(unittest.TestCase):
         self.assertEqual(1, len(commands.calls))
 
     def test_missing_migration_stops_before_changes(self):
+        commands, out = FakeCommands(self.repo), io.StringIO()
         with self.assertRaisesRegex(regen.RegenerateError, "found: none"):
-            regen.regenerate(self.repo, "Unknown", "origin/main", FakeCommands(self.repo), io.StringIO())
+            regen.regenerate(self.repo, "Unknown", "origin/main", commands, out)
         self.assertIn(f"20261130080000_{NAME}.cs", self.names())
 
     def test_missing_new_files_after_ef_is_an_error(self):
