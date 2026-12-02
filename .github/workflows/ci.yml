@@ -159,15 +159,13 @@ jobs:
           GAINER_EDGE_PORT: "8081"
           GAINER_SITE_ADDRESS: :80
           GAINER_SECRETS_DIR: /tmp/gainer-secrets
-          AZURE_STORAGE_ACCOUNT_NAME: gainertest
-          RESTIC_REPOSITORY: azure:gainer-backups:/test
+          RESTIC_REPOSITORY: s3:https://s3.example.invalid/gainer-backups/test
         run: ./scripts/Test-DeploymentTopology.ps1
 
       - name: Build production container images
         env:
           GAINER_SECRETS_DIR: /tmp/gainer-secrets
-          AZURE_STORAGE_ACCOUNT_NAME: gainertest
-          RESTIC_REPOSITORY: azure:gainer-backups:/test
+          RESTIC_REPOSITORY: s3:https://s3.example.invalid/gainer-backups/test
         run: docker compose -f deploy/compose.yaml --profile operations build api migrator edge backup
 
       - name: Verify non-root application images
@@ -184,8 +182,7 @@ jobs:
         shell: pwsh
         env:
           GAINER_SECRETS_DIR: /tmp/gainer-secrets
-          AZURE_STORAGE_ACCOUNT_NAME: gainertest
-          RESTIC_REPOSITORY: azure:gainer-backups:/test
+          RESTIC_REPOSITORY: s3:https://s3.example.invalid/gainer-backups/test
         run: |
           New-Item -ItemType Directory -Force artifacts/container-metadata | Out-Null
           docker image inspect gainer-api:local gainer-migrator:local gainer-edge:local gainer-backup:local | Out-File artifacts/container-metadata/inspect.json

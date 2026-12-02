@@ -1,12 +1,12 @@
 FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-RUN apk add --no-cache rclone restic
+RUN apk add --no-cache restic
 COPY deploy/scripts/backup.sh /usr/local/bin/backup.sh
 COPY deploy/scripts/restore.sh /usr/local/bin/restore.sh
 RUN chmod 0555 /usr/local/bin/backup.sh /usr/local/bin/restore.sh \
     && addgroup -g 1654 -S backup \
     && adduser -u 1654 -S -G backup -H -s /sbin/nologin backup
 # Same uid as the API user (Dockerfile.api): the data-protection volume is read through that owner.
-# The root file system is read-only in Compose, so caches and rclone config go to /tmp.
+# The root file system is read-only in Compose, so the restic cache goes to /tmp.
 ENV HOME=/tmp RESTIC_CACHE_DIR=/tmp/restic-cache
 USER 1654:1654
 ENTRYPOINT ["/usr/local/bin/backup.sh"]

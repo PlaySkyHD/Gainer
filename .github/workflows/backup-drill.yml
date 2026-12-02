@@ -17,6 +17,9 @@ on:
       - "src/Gainer.Infrastructure/Persistence/Migrations/**"
       - scripts/Test-BackupRestoreDrill.sh
       - .github/workflows/backup-drill.yml
+  # Weekly, so a changed emulator or restic release surfaces without a deploy change.
+  schedule:
+    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -36,5 +39,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Back up and restore through a local restic repository
+      - name: Verify the backup systemd units
+        # Missing host paths on the runner only warn; syntax errors fail the step.
+        run: systemd-analyze verify deploy/systemd/gainer-backup.service deploy/systemd/gainer-backup.timer
+
+      - name: Back up and restore through a local S3 emulator
         run: ./scripts/Test-BackupRestoreDrill.sh

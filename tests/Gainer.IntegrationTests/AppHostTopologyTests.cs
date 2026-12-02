@@ -1,5 +1,4 @@
 using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Azure;
 using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 
@@ -8,10 +7,11 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class AppHostTopologyTests
 {
-    private static readonly string[] ExpectedResourceNames = ["postgres", "gainer-db", "backup-storage", "backup-blobs", "api"];
+    private static readonly string[] ExpectedResourceNames = ["postgres", "gainer-db", "backup-storage", "api"];
+    private static readonly string[] ExpectedBackupStorageEndpoints = ["s3", "console"];
 
     [TestMethod]
-    public async Task AppHostDefinesPostgresAzuriteAndApiWithReferences()
+    public async Task AppHostDefinesPostgresS3EmulatorAndApiWithReferences()
     {
         var appHost = await DistributedApplicationTestingBuilder
             .CreateAsync<Projects.Gainer_AppHost>(TestContext.CancellationToken);
@@ -24,8 +24,14 @@ public sealed class AppHostTopologyTests
 
         Assert.IsInstanceOfType<PostgresServerResource>(resources["postgres"]);
         Assert.IsInstanceOfType<PostgresDatabaseResource>(resources["gainer-db"]);
-        Assert.IsInstanceOfType<AzureStorageResource>(resources["backup-storage"]);
-        Assert.IsInstanceOfType<AzureBlobStorageResource>(resources["backup-blobs"]);
+        var backupStorage = Assert.IsInstanceOfType<ContainerResource>(resources["backup-storage"]);
+        Assert.IsTrue(backupStorage.TryGetContainerImageName(out var backupStorageImage));
+        Assert.AreEqual(
+            "chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d",
+            backupStorageImage);
+        CollectionAssert.IsSubsetOf(
+            ExpectedBackupStorageEndpoints,
+            backupStorage.Annotations.OfType<EndpointAnnotation>().Select(endpoint => endpoint.Name).ToArray());
         Assert.IsInstanceOfType<DotnetProjectResource>(resources["api"]);
         AssertHasReference(resources["api"], resources["gainer-db"]);
     }
