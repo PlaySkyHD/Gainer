@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 
+import '../ui/core/kennung_finder.dart';
 import 'screenshot_harness.dart';
 
 /// Szenarien für den Bereich Check-in.
@@ -55,7 +56,8 @@ final checkinScenarios = <ScreenshotScenario>[
     d,
   ) async {
     await d.tab('Check-in');
-    await d.scrollToText('Verlauf');
+    // Der Kopf „Verlauf“ steht als Kennung in Versalien.
+    await d.scrollTo(findKennung('Verlauf'));
     await d.scrollBy(200);
   }),
   ScreenshotScenario('checkin-sheet', 'Sheet Check-in erfassen', (d) async {
