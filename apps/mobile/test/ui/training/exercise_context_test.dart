@@ -68,7 +68,7 @@ void main() {
 
     await pumpContext(tester, scenario!.pulldown.id);
 
-    expect(find.text('Entwicklung (3 Monate)'), findsOneWidget);
+    expect(findKennung('Verlauf · 3 Monate'), findsOneWidget);
     expect(find.text('Stagniert'), findsOneWidget);
     expect(find.text('Reiz wechseln'), findsOneWidget);
     await scrollIntoView(tester, find.text('Latissimus: weniger Sätze'));
@@ -79,7 +79,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Bizeps (Hilfsmuskel): weniger Sätze'), findsOneWidget);
-    await scrollIntoView(tester, find.text('Anteil am Wochenvolumen'));
+    await scrollIntoView(tester, findKennung('Wochenvolumen'));
     expect(find.text('100 %'), findsNWidgets(2));
     expect(find.text('1,4 von 1,4 Sätzen je Woche'), findsOneWidget);
     await scrollIntoView(tester, find.text('Zug'));

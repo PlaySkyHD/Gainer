@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_entry_editor_sheet.dart';
@@ -238,7 +239,7 @@ void main() {
       }
     });
 
-    testWidgets('vollständiger Satz gibt Haptik, Ansage und gefüllten Kreis', (
+    testWidgets('vollständiger Satz gibt Haptik, Ansage und Signalquadrat', (
       tester,
     ) async {
       final haptics = _Haptics(tester);
@@ -257,6 +258,19 @@ void main() {
         contains('Bankdrücken: Satz 1 erfasst'),
       );
       expect(_labelled('Satz 1, erfasst'), findsOneWidget);
+      // Erledigt heißt Signalquadrat (Spec 9.3): eine laufende Signalfläche
+      // in der Gruppe der Übung, Quadrat mit Radius 8 statt Kreis.
+      final check = find.byWidgetPredicate(
+        (widget) =>
+            widget is GainerSignalSurface &&
+            widget.kind == GainerSignalKind.running &&
+            '${widget.group}'.startsWith('sets-'),
+      );
+      expect(check, findsOneWidget);
+      final square = tester.widget<ClipRRect>(
+        find.descendant(of: check, matching: find.byType(ClipRRect)),
+      );
+      expect(square.borderRadius, BorderRadius.circular(GainerRadii.check));
     });
 
     testWidgets('Satz mit Werten wird erst nach Rückfrage entfernt', (

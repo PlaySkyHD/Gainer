@@ -110,11 +110,10 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
       top: false,
       child: Container(
         margin: const EdgeInsets.all(GainerSpacing.xs),
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.s,
-          GainerSpacing.s,
-          GainerSpacing.s,
-          GainerSpacing.m,
+        // Kopf und Liste stehen auf dem 16-pt-Rand des Sheet-Kopfs.
+        padding: const EdgeInsets.only(
+          top: GainerSpacing.s,
+          bottom: GainerSpacing.m,
         ),
         decoration: BoxDecoration(
           color: colors.elevatedSurface,
@@ -126,40 +125,29 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
           children: [
             const Center(child: GainerSheetGrabber()),
             const SizedBox(height: GainerSpacing.xs),
-            Row(
-              children: [
-                // Kopftasten (Spec 3.4): tonal, 36 hoch, Trefferfläche 44.
-                GainerHeaderActionScope(
-                  child: GainerPillButton(
-                    label: 'Abbrechen',
-                    variant: GainerPillVariant.tonal,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+            // Sheet-Kopf mit tonalen Kopftasten (Spec 3.4); er wächst wie
+            // eine Navigationsleiste nur bis 1,3 mit der Schrift.
+            GainerSheetHeader(
+              title: 'Übungen anordnen',
+              leading: GainerHeaderActionScope(
+                child: GainerPillButton(
+                  label: 'Abbrechen',
+                  variant: GainerPillVariant.tonal,
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
-                Expanded(
-                  child: Text(
-                    'Übungen anordnen',
-                    textAlign: TextAlign.center,
-                    style: GainerTypography.headline.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-                GainerHeaderActionScope(
-                  child: GainerPillButton(
-                    label: 'Fertig',
-                    variant: GainerPillVariant.tonal,
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pop([for (final item in _items) item.id]),
-                  ),
-                ),
-              ],
+              ),
+              trailing: GainerPillButton(
+                label: 'Fertig',
+                variant: GainerPillVariant.tonal,
+                onPressed: () =>
+                    Navigator.of(context)
+                        .pop([for (final item in _items) item.id]),
+              ),
             ),
             const SizedBox(height: GainerSpacing.s),
             if (_items.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: GainerSpacing.m),
+                padding: const EdgeInsets.all(GainerSpacing.m),
                 child: Text(
                   widget.emptyNote,
                   textAlign: TextAlign.center,
@@ -174,11 +162,16 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
                 child: CustomScrollView(
                   shrinkWrap: true,
                   slivers: [
-                    SliverReorderableList(
-                      itemCount: _items.length,
-                      onReorderItem: _move,
-                      itemBuilder: (context, index) =>
-                          _row(context, _items[index], index),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GainerSpacing.m,
+                      ),
+                      sliver: SliverReorderableList(
+                        itemCount: _items.length,
+                        onReorderItem: _move,
+                        itemBuilder: (context, index) =>
+                            _row(context, _items[index], index),
+                      ),
                     ),
                   ],
                 ),

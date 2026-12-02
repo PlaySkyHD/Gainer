@@ -106,21 +106,15 @@ const List<KennungException> kennungExceptions = [
     line: 437,
     text: 'Auf dieses Gerät wechseln',
   ),
-  (
-    file: 'lib/ui/features/training/exercise_links_widgets.dart',
-    line: 164,
-    text: 'Anteil am Wochenvolumen',
-  ),
-  (
-    file: 'lib/ui/features/training/exercise_statistics_screen.dart',
-    line: 838,
-    text: 'Entwicklung (3 Monate)',
-  ),
+  // Paket D: „je“ trägt die Bedeutung (Sätze pro Muskel, nicht Muskelsätze);
+  // gekürzt läse es sich wie eine andere Kennzahl.
   (
     file: 'lib/ui/features/training/muscle_map_screen.dart',
     line: 188,
     text: 'Sätze je Muskel',
   ),
+  // Paket D: Der Kopf ist der Satzanfang der Zeilen darunter („… aus
+  // letztem Training der Übung“); ohne „aus“ fehlt der Bezug.
   (
     file: 'lib/ui/features/training/plan_editor_screen.dart',
     line: 581,

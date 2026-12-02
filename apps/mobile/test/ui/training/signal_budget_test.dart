@@ -4,9 +4,12 @@ import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/compact_training_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
+import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
 import '../core/signal_budget.dart';
 import 'rest_timer_test_support.dart';
@@ -121,6 +124,82 @@ void main() {
     expect(budget.progress, 1, reason: 'Pausenbalken');
     expect(budget.running, 2, reason: 'Haken und Satznummer');
     expect(budget.keys, 0, reason: 'Während der Pause keine Signaltaste');
+    expectSignalBudget(tester);
+  });
+
+  testWidgets('Trainings-Tab: Tagebuch ohne Signalfläche', (tester) async {
+    await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Ganzkörper A',
+        start: DateTime.utc(2026, 10, 16, 8),
+        end: DateTime.utc(2026, 10, 16, 9),
+        blocks: [_bench(sets: 3, done: 3)],
+      ),
+    );
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: TrainingHomeScreen(
+          repository: harness.repository,
+          activeWorkout: active,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    final budget = countSignalSurfaces(tester);
+    expect(budget.groups, 0, reason: '$budget');
+    expectSignalBudget(tester);
+  });
+
+  testWidgets('Zusammenfassung: höchstens eine Signaltaste', (tester) async {
+    final workout = await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Ganzkörper A',
+        start: DateTime.utc(2026, 10, 17, 8),
+        end: DateTime.utc(2026, 10, 17, 9),
+        blocks: [_bench(sets: 3, done: 3)],
+      ),
+    );
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: WorkoutSummaryScreen(
+          repository: harness.repository,
+          workoutId: workout!.workoutId,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expectSignalBudget(tester);
+  });
+
+  testWidgets('minimiertes Training: kein Signal, „Pause starten“ fehlt', (
+    tester,
+  ) async {
+    await tester.runAsync(() => seed([_bench(sets: 3, done: 1)]));
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: CompactTrainingBar(
+              activeWorkout: active,
+              repository: harness.repository,
+              clock: () => DateTime.utc(2026, 10, 17, 8, 12, 5),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
     expectSignalBudget(tester);
   });
 
