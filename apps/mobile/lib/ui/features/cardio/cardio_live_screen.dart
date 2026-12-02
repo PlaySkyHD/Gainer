@@ -670,11 +670,16 @@ class _LiveStats extends StatelessWidget {
             children: [
               Expanded(child: GainerKennung(stats[i].label)),
               const SizedBox(width: GainerSpacing.s),
+              // Rechtsbündig; ein zu breiter Wert schrumpft, statt die
+              // Kennung zu verdrängen.
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
+                child: Align(
                   alignment: Alignment.centerRight,
-                  child: stats[i].readout(align: TextAlign.end),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: stats[i].readout(align: TextAlign.end),
+                  ),
                 ),
               ),
             ],
