@@ -100,7 +100,8 @@ void main() {
               highContrast: highContrast,
             ),
           );
-          final label = find.text(analysisStatusLabel(status));
+          // „Steigt“ trägt ein ↑ davor (Text.rich), daher enthält statt gleich.
+          final label = find.textContaining(analysisStatusLabel(status));
           final context = tester.element(label);
           expectReadableOnTint(
             tester.widget<Text>(label).style!.color!,

@@ -131,7 +131,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('personal-data-later')));
     await settle(tester);
     await openTab(tester, 'Check-in');
-    expect(find.textContaining('82,4 kg'), findsWidgets);
+    // Das Gewicht steht als Anzeige (Zahl und Einheit getrennt); VoiceOver
+    // liest es als ein Element mit ausgeschriebener Einheit.
+    expect(find.bySemanticsLabel(RegExp(r'82,4 Kilogramm')), findsWidgets);
 
     await openTab(tester, 'Mehr');
     await tester.tap(find.byKey(const ValueKey('more-personal-data')));
@@ -152,8 +154,8 @@ void main() {
     expect(personal(fixture).state.value.weightUnit, WeightUnit.lbs);
     expect(fixture.account.bodyViewModel.weightUnit.value, WeightUnit.lbs);
     // 82,4 kg × 2,20462 = 181,66 lbs.
-    expect(find.textContaining('181,7 lbs'), findsWidgets);
-    expect(find.textContaining('82,4 kg'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'181,7 Pfund')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'82,4 Kilogramm')), findsNothing);
   });
 
   testWidgets('ein laufendes Training verschiebt die Seite bis zur Rückkehr '
