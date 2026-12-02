@@ -37,11 +37,11 @@ void main() {
       expect(find.text('Ansehen').hitTestable(), findsNothing);
 
       // Der Weg über Mehr öffnet dieselbe Seite, ebenfalls nur einmal.
-      await tester.pageBack();
+      await tester.tap(find.bySemanticsLabel('Zurück'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mehr').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sync & Gerätewechsel'));
+      await tester.tap(find.text('Sync & Gerät'));
       await tester.pumpAndSettle();
       expect(find.byType(SyncScreen, skipOffstage: false), findsOneWidget);
       expect(tester.takeException(), isNull);

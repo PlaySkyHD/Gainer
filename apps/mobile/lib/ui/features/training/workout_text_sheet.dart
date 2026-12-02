@@ -16,7 +16,8 @@ Future<String?> showWorkoutTextSheet({
 }) {
   return showCupertinoModalPopup<String>(
     context: context,
-    builder: (_) => GainerKeyboardInset(
+    builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
       child: _WorkoutTextSheet(
         title: title,
         initialText: initialText,
@@ -29,7 +30,7 @@ Future<String?> showWorkoutTextSheet({
   );
 }
 
-/// Gerundetes Sheet mit Titel, Textfeld, Fehlertext und „Fertig“.
+/// Sheet mit Standardkopf (X, Titel, „Fertig“), Textfeld und Fehlertext.
 class _WorkoutTextSheet extends StatefulWidget {
   const _WorkoutTextSheet({
     required this.title,
@@ -79,93 +80,71 @@ class _WorkoutTextSheetState extends State<_WorkoutTextSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return GainerSheetDiscardGuard(
       listenable: _controller,
       isDirty: () => _controller.text.trim() != widget.initialText.trim(),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(GainerRadii.card),
-          ),
+      child: GainerSheetFrame(child: Builder(builder: _content)),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          0,
+          GainerSpacing.m,
+          GainerSpacing.m,
         ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(GainerSpacing.m),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(
-                        'Abbrechen',
-                        style: GainerTypography.body.copyWith(
-                          color: colors.accent,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        textAlign: TextAlign.center,
-                        style: GainerTypography.title.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 72),
-                  ],
-                ),
-                const SizedBox(height: GainerSpacing.m),
-                CupertinoTextField(
-                  controller: _controller,
-                  autofocus: true,
-                  placeholder: widget.placeholder,
-                  placeholderStyle: GainerTypography.value.copyWith(
-                    color: colors.placeholderText,
-                  ),
-                  style: GainerTypography.value.copyWith(
-                    color: colors.primaryText,
-                  ),
-                  minLines: widget.multiline ? 4 : 1,
-                  maxLines: widget.multiline ? 8 : 1,
-                  padding: const EdgeInsets.all(GainerSpacing.s),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(GainerRadii.field),
-                    border: _error == null
-                        ? null
-                        : Border.all(color: colors.destructive, width: 1.5),
-                  ),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
-                ),
-                if (_error case final error?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                    child: Text(
-                      error,
-                      style: GainerTypography.label.copyWith(
-                        color: colors.destructive,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: GainerSpacing.m),
-                GainerPillButton(
-                  label: 'Fertig',
-                  expand: true,
-                  onPressed: _save,
-                ),
-              ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerSheetHeader(
+              title: widget.title,
+              // Schließen fragt bei geändertem Text nach.
+              leading: GainerToolbarButton(
+                icon: CupertinoIcons.xmark,
+                semanticLabel: 'Abbrechen',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              trailing: GainerPillButton(label: 'Fertig', onPressed: _save),
             ),
-          ),
+            const SizedBox(height: GainerSpacing.xs),
+            CupertinoTextField(
+              controller: _controller,
+              autofocus: true,
+              placeholder: widget.placeholder,
+              placeholderStyle: GainerTypography.value.copyWith(
+                color: colors.placeholderText,
+              ),
+              style: GainerTypography.value.copyWith(color: colors.primaryText),
+              minLines: widget.multiline ? 4 : 1,
+              maxLines: widget.multiline ? 8 : 1,
+              padding: const EdgeInsets.all(GainerSpacing.s),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(GainerRadii.field),
+                border: _error == null
+                    ? null
+                    : Border.all(color: colors.destructive, width: 1.5),
+              ),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: GainerSpacing.xs),
+                child: Text(
+                  error,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.destructive,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

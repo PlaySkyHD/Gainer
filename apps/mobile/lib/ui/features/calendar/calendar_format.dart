@@ -2,17 +2,16 @@ import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart';
-import '../training/training_format.dart';
-import '../training/training_schedule_format.dart';
+import '../../core/german_date_time.dart';
 
 /// „Oktober 2026“.
 String calendarMonthTitle(LocalDay month) =>
-    formatMonthTitle(month.toDateTime());
+    formatGermanMonthYear(month.toDateTime());
 
-/// „Donnerstag, 22. Oktober“.
-String calendarDayLabel(LocalDay day) =>
-    '${scheduleWeekdayLong(day.weekday - 1)}, ${day.day}. '
-    '${formatMonthName(day.month)}';
+/// Ausgeschrieben für VoiceOver: „Donnerstag, 22. Oktober“, außerhalb des
+/// Jahres von [today] mit Jahr.
+String calendarDayLabel(LocalDay day, {LocalDay? today}) =>
+    formatGermanLongDate(day.toDateTime(), today: today?.toDateTime());
 
 /// Gewicht in der Kontoeinheit mit höchstens einer Nachkommastelle:
 /// „82,4 kg“, „82 kg“, „181,7 lbs“.

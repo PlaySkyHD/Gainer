@@ -206,12 +206,52 @@ class _StravaScreenState extends State<StravaScreen> {
       ];
     }
     if (!status.connected) {
+      // Noch nicht verbunden: kurz erklären, was passiert, und eine
+      // eindeutige Hauptaktion anbieten.
       return [
-        GainerGroupedSection(
-          footer:
-              'Gainer sendet neue Cardio-Einheiten mit Pulskurve an Strava. '
-              'Krafttraining kannst du danach getrennt einschalten.',
-          children: [_connectRow(_connectLabel)],
+        GainerCard(
+          key: const ValueKey('strava-intro'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colors.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  CupertinoIcons.arrow_up_right,
+                  color: colors.onAccent,
+                ),
+              ),
+              const SizedBox(height: GainerSpacing.s),
+              Text(
+                'Einheiten an Strava senden',
+                style: GainerTypography.cardTitle.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+              const SizedBox(height: GainerSpacing.xxs),
+              Text(
+                'Neue Cardio-Einheiten gehen mit Pulskurve an Strava. '
+                'Krafttraining schaltest du danach getrennt ein.',
+                style: GainerTypography.body.copyWith(
+                  color: colors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: GainerSpacing.m),
+              GainerPillButton(
+                key: const ValueKey('strava-connect'),
+                label: _connectLabel,
+                icon: CupertinoIcons.link,
+                expand: true,
+                isLoading: _busy,
+                onPressed: _connect,
+              ),
+            ],
+          ),
         ),
       ];
     }
@@ -258,9 +298,8 @@ class _StravaScreenState extends State<StravaScreen> {
       GainerGroupedSection(
         header: 'Automatisch senden',
         footer:
-            'Neue Einheiten gehen kurz nach dem Sync an Strava, nur ab dem '
-            'Einschalten. Ältere Cardio-Einheiten sendest du in ihrer '
-            'Detailansicht.',
+            'Neue Einheiten ab dem Einschalten, kurz nach dem Sync. Ältere '
+            'Cardio-Einheiten sendest du in ihrer Detailansicht.',
         children: [
           GainerListRow(
             title: 'Cardio-Einheiten',

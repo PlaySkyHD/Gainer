@@ -222,7 +222,8 @@ void main() {
       find.byKey(const ValueKey('cardio-zone-high')),
       '140',
     );
-    await tester.tap(find.text('5'));
+    // Von 3 auf 5 min.
+    await tester.tap(find.byKey(const ValueKey('cardio-warmup-more')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('cardio-start')));
     await pumpUi(tester);
@@ -287,6 +288,12 @@ void main() {
       await openSheet(tester, textScale: scale);
 
       expect(find.text('Ski-Ergometer'), findsOneWidget);
+      // Die runden −/+-Knöpfe der Aufwärmzeit passen neben bzw. unter die
+      // Beschriftung (Schwelle > 1,3).
+      expect(
+        find.byKey(const ValueKey('cardio-warmup-more'), skipOffstage: false),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }

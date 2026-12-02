@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.da
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_analysis_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_context_test_support.dart';
 import 'training_test_support.dart';
 
@@ -113,7 +114,7 @@ void main() {
     );
     expect(find.text('Klimmzug'), findsWidgets);
     expect(find.text('Keine Einheit im Zeitraum'), findsOneWidget);
-    expect(find.text('Mögliche Ursachen'), findsNothing);
+    expect(findKennung('Mögliche Ursachen'), findsNothing);
     await scrollIntoView(tester, find.text('In keinem aktiven Plan'));
     await scrollIntoView(
       tester,
@@ -200,13 +201,13 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Alternativen'), findsOneWidget);
+    expect(findKennung('Alternativen'), findsOneWidget);
     expect(
       find.byKey(ValueKey('alternative-${scenario.pullup.id}')),
       findsOneWidget,
     );
     await scrollIntoView(tester, find.text('Latissimus: weniger Sätze'));
-    expect(find.text('Mögliche Ursachen'), findsOneWidget);
+    expect(findKennung('Mögliche Ursachen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

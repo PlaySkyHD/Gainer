@@ -43,6 +43,9 @@ class MobilityTimerController extends ChangeNotifier {
   /// Laufende Phase, ab 1.
   int get currentPhase => _side;
 
+  /// Zustand der laufenden Phase, z. B. für den Knopf ⏸/▶.
+  RestTimerPhase get phase => _state.phase;
+
   bool get isRunning => _state.phase == RestTimerPhase.running;
 
   /// Alle Phasen sind abgelaufen.

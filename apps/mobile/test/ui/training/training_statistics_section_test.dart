@@ -5,6 +5,7 @@ import 'package:gainer_mobile/ui/features/training/training_statistics_section.d
 import 'package:gainer_mobile/ui/features/training/training_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_trend_tiles.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_statistics_test_support.dart';
 import 'training_test_support.dart';
 
@@ -85,11 +86,11 @@ void main() {
 
     await pumpSection(tester);
 
-    expect(find.text('Verlauf'), findsOneWidget);
+    expect(findKennung('Verlauf'), findsOneWidget);
     // Drei beendete Trainings à 60 min; gelöschte und laufende zählen nicht.
     expect(find.text('Ø 0,2 pro Woche'), findsOneWidget);
-    expect(find.text('Ø 60 min'), findsOneWidget);
-    expect(find.text('3:00 h'), findsOneWidget);
+    expect(find.text('Ø 1 h'), findsOneWidget);
+    expect(find.text('3 h'), findsOneWidget);
     expect(find.text('3.550 kg'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('38'), findsOneWidget);
@@ -130,7 +131,7 @@ void main() {
     _phoneSize(tester);
     await pumpSection(tester);
 
-    expect(find.text('Verlauf'), findsNothing);
+    expect(findKennung('Verlauf'), findsNothing);
   });
 
   for (final scale in [1.4, 2.0]) {

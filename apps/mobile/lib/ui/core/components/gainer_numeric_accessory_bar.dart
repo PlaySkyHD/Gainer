@@ -1,9 +1,14 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_pill_button.dart';
+import 'gainer_sheet.dart';
+import 'gainer_toolbar_button.dart';
 
-/// Leiste über der Ziffernblock-Tastatur für Fokuswechsel zwischen Satzfeldern.
-/// Ein fehlender Callback deaktiviert den zugehörigen Button.
+/// Leiste über der Ziffernblock-Tastatur für Fokuswechsel zwischen
+/// Satzfeldern (Spec 6.1): Zurück und Weiter als Werkzeugtasten links,
+/// rechts „Tastatur ausblenden“ und „Fertig“ als kompakte tonale Taste.
+/// Ein fehlender Callback deaktiviert die zugehörige Taste.
 class GainerNumericAccessoryBar extends StatelessWidget {
   const GainerNumericAccessoryBar({
     this.onPrevious,
@@ -18,6 +23,9 @@ class GainerNumericAccessoryBar extends StatelessWidget {
   final VoidCallback? onDone;
   final VoidCallback? onHideKeyboard;
 
+  /// Höhe: Werkzeugtasten 44 mit je 4 pt Rand.
+  static const height = GainerSizes.toolKey + 2 * GainerSpacing.xxs;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -27,68 +35,47 @@ class GainerNumericAccessoryBar extends StatelessWidget {
         border: Border(top: BorderSide(color: colors.separator, width: 0.5)),
       ),
       child: SizedBox(
-        height: 44,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-          child: Row(
-            children: [
-              _AccessoryButton(
-                icon: CupertinoIcons.chevron_up,
-                label: 'Zurück',
-                onPressed: onPrevious,
-              ),
-              _AccessoryButton(
-                icon: CupertinoIcons.chevron_down,
-                label: 'Weiter',
-                onPressed: onNext,
-              ),
-              const Spacer(),
-              _AccessoryButton(
-                icon: CupertinoIcons.checkmark,
-                label: 'Fertig',
-                onPressed: onDone,
-              ),
-              _AccessoryButton(
-                icon: CupertinoIcons.keyboard_chevron_compact_down,
-                label: 'Tastatur ausblenden',
-                onPressed: onHideKeyboard,
-              ),
-            ],
+        height: height,
+        // Wie der Sheet-Kopf wächst die Leiste nur begrenzt mit der Schrift,
+        // damit „Fertig“ neben den Werkzeugtasten Platz behält.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.xs,
+              vertical: GainerSpacing.xxs,
+            ),
+            child: Row(
+              children: [
+                GainerToolbarButton(
+                  icon: CupertinoIcons.chevron_up,
+                  semanticLabel: 'Zurück',
+                  onPressed: onPrevious,
+                ),
+                const SizedBox(width: GainerSpacing.xs),
+                GainerToolbarButton(
+                  icon: CupertinoIcons.chevron_down,
+                  semanticLabel: 'Weiter',
+                  onPressed: onNext,
+                ),
+                const Spacer(),
+                GainerToolbarButton(
+                  icon: CupertinoIcons.keyboard_chevron_compact_down,
+                  semanticLabel: 'Tastatur ausblenden',
+                  onPressed: onHideKeyboard,
+                ),
+                const SizedBox(width: GainerSpacing.xs),
+                // Kompakt wie eine Kopftaste: 36 hoch in 44 Trefferfläche.
+                GainerHeaderActionScope(
+                  child: GainerPillButton(
+                    label: 'Fertig',
+                    variant: GainerPillVariant.tonal,
+                    onPressed: onDone,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AccessoryButton extends StatelessWidget {
-  const _AccessoryButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        minimumSize: const Size.square(44),
-        padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        child: Icon(
-          icon,
-          size: 22,
-          color: enabled ? colors.accent : colors.placeholderText,
         ),
       ),
     );

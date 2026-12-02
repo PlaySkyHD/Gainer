@@ -46,7 +46,7 @@ void main() {
       await settle(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.text('02:30'), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
       await expectLater(
         find.byType(WorkoutScreen),
         matchesGoldenFile('goldens/workout_timer_running_$name.png'),
@@ -92,7 +92,7 @@ void main() {
       await settle(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.text('02:30'), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
       await expectLater(
         find.byType(MobileTabScaffold),
         matchesGoldenFile('goldens/compact_training_bar_rest_$name.png'),

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/training/exercise_library_screen.dart'
 import 'package:gainer_mobile/ui/features/training/exercise_library_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_plans_section.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_catalog_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -235,7 +236,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Brust'), findsOneWidget);
+    expect(findKennung('Brust'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('exercise-row-chest-base-bench')),
       findsOneWidget,
@@ -244,14 +245,14 @@ void main() {
       tester,
       find.byKey(const ValueKey('exercise-row-arms-base-bench')),
     );
-    expect(find.text('Arme'), findsOneWidget);
+    expect(findKennung('Arme'), findsOneWidget);
     expect(find.text(withoutMuscleRegionLabel), findsNothing);
 
     await tester.enterText(find.byType(CupertinoSearchTextField), 'kniebeu');
     await settle(tester);
 
-    expect(find.text('Treffer'), findsOneWidget);
-    expect(find.text('Beine'), findsNothing);
+    expect(findKennung('Treffer'), findsOneWidget);
+    expect(findKennung('Beine'), findsNothing);
     expect(find.text('Kniebeuge'), findsOneWidget);
     expect(find.text('Bulgarische Kniebeuge'), findsOneWidget);
 
@@ -367,7 +368,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Katalog'), findsOneWidget);
+    expect(findKennung('Katalog'), findsOneWidget);
     expect(find.text('Kategorien verwalten'), findsNothing);
 
     await tester.tap(find.text('Übungen verwalten'));

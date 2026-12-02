@@ -2,10 +2,15 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import 'gainer_glyphs.dart';
+import 'gainer_search_field.dart';
 
-/// Formularzeile für gruppierte Karten: Beschriftung links, Eingabe rechts
-/// ohne eigenen Rahmen, optional mit Einheit dahinter.
-class GainerTextFieldRow extends StatelessWidget {
+/// Formularzeile für gruppierte Karten (Spec 6.1): Beschriftung links, rechts
+/// ein Feld (`elevatedSurface`, Radius 8) mit Vorwert als Platzhalter und
+/// optional mit Einheit. Fokus zeigt ein 2-pt-Rand in Textfarbe, „Kontrast
+/// erhöhen“ zusätzlich 1 px Feldkontur in Ruhe. Bei sehr großer Schrift oder
+/// mehrzeilig steht die Beschriftung in `meta` über dem Feld.
+class GainerTextFieldRow extends StatefulWidget {
   const GainerTextFieldRow({
     required this.label,
     this.controller,
@@ -19,6 +24,7 @@ class GainerTextFieldRow extends StatelessWidget {
     this.fieldKey,
     this.maxLines = 1,
     this.minLines = 1,
+    this.focusNode,
     super.key,
   });
 
@@ -42,44 +48,114 @@ class GainerTextFieldRow extends StatelessWidget {
   /// Mindestzahl sichtbarer Zeilen eines mehrzeiligen Felds.
   final int minLines;
 
+  /// Fokus von außen, etwa um ein Feld beim Öffnen eines Sheets sofort
+  /// tippbereit zu machen.
+  final FocusNode? focusNode;
+
+  /// Ab dieser Textgröße steht die Beschriftung über dem Feld.
+  static const stackAbove = 1.5;
+
+  @override
+  State<GainerTextFieldRow> createState() => _GainerTextFieldRowState();
+}
+
+class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
+  FocusNode? _own;
+
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(GainerTextFieldRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode == widget.focusNode) return;
+    (oldWidget.focusNode ?? _own)?.removeListener(_changed);
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_changed);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final error = errorText;
+    final error = widget.errorText;
     // Bei sehr großer Schrift steht die Beschriftung über der Eingabe.
     final stacked =
-        maxLines > 1 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
+        widget.maxLines > 1 ||
+        MediaQuery.textScalerOf(context).scale(1) >
+            GainerTextFieldRow.stackAbove;
     final labelText = Text(
-      label,
-      style: GainerTypography.body.copyWith(color: colors.primaryText),
+      widget.label,
+      style: stacked
+          ? GainerTypography.meta.copyWith(color: colors.secondaryText)
+          : GainerTypography.body.copyWith(color: colors.primaryText),
     );
-    final field = CupertinoTextField.borderless(
-      key: fieldKey,
-      controller: controller,
-      placeholder: placeholder,
-      keyboardType:
-          keyboardType ?? (maxLines > 1 ? TextInputType.multiline : null),
-      minLines: minLines,
-      maxLines: maxLines,
-      inputFormatters: inputFormatters,
-      onChanged: onChanged,
-      textAlign: stacked ? TextAlign.start : textAlign,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      style: GainerTypography.body.copyWith(color: colors.primaryText),
-      placeholderStyle: GainerTypography.body.copyWith(
-        color: colors.placeholderText,
-      ),
-      // Die Einheit gehört zum Feld und steht immer am rechten Rand.
-      suffix: switch (unit) {
-        final suffix? => Padding(
-          padding: const EdgeInsets.only(left: GainerSpacing.xxs),
-          child: Text(
-            suffix,
-            style: GainerTypography.body.copyWith(color: colors.secondaryText),
-          ),
+    final alignedEnd =
+        !stacked &&
+        (widget.textAlign == TextAlign.right ||
+            widget.textAlign == TextAlign.end);
+    final radius = BorderRadius.circular(GainerRadii.field);
+    final field = GainerFieldFrame(
+      focused: _focus.hasFocus,
+      borderRadius: radius,
+      child: CupertinoTextField(
+        focusNode: _focus,
+        key: widget.fieldKey,
+        controller: widget.controller,
+        decoration: BoxDecoration(
+          color: colors.elevatedSurface,
+          borderRadius: radius,
         ),
-        null => null,
-      },
+        // Rechtsbündig blinkt der Cursor am rechten Rand des leeren Felds
+        // und läge sonst über dem letzten Zeichen des Platzhalters. Ein
+        // geschütztes Leerzeichen hält Abstand; ein normales ignoriert der
+        // Zeilenumbruch.
+        placeholder: switch (widget.placeholder) {
+          final text? when alignedEnd => '$text ',
+          final text => text,
+        },
+        keyboardType:
+            widget.keyboardType ??
+            (widget.maxLines > 1 ? TextInputType.multiline : null),
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        inputFormatters: widget.inputFormatters,
+        onChanged: widget.onChanged,
+        textAlign: stacked ? TextAlign.start : widget.textAlign,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        cursorColor: colors.primaryText,
+        style: GainerTypography.body.copyWith(color: colors.primaryText),
+        placeholderStyle: GainerTypography.body.copyWith(
+          color: colors.placeholderText,
+        ),
+        // Die Einheit gehört zum Feld und steht immer am rechten Rand.
+        suffix: switch (widget.unit) {
+          final suffix? => Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Text(
+              suffix,
+              style: GainerTypography.body.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+          null => null,
+        },
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -92,11 +168,12 @@ class GainerTextFieldRow extends StatelessWidget {
         children: [
           if (stacked) ...[
             labelText,
+            const SizedBox(height: GainerSpacing.xxs),
             field,
           ] else
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 36),
-              // Die Beschriftung nimmt höchstens die halbe Breite, die Eingabe
+              // Die Beschriftung nimmt höchstens die halbe Breite, das Feld
               // füllt den Rest bis zum rechten Rand.
               child: LayoutBuilder(
                 builder: (context, constraints) => Row(
@@ -115,12 +192,32 @@ class GainerTextFieldRow extends StatelessWidget {
             ),
           if (error != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
-              child: Text(
-                error,
-                style: GainerTypography.label.copyWith(
-                  color: colors.destructive,
-                ),
+              padding: const EdgeInsets.only(
+                top: GainerSpacing.xxs,
+                bottom: GainerSpacing.xxs,
+              ),
+              // Fehler in Rot mit Achteck (Spec 3.4).
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: GainerGlyphIcon(
+                      GainerGlyph.error,
+                      size: GainerDesign.glyph(context, 16),
+                      color: colors.destructive,
+                    ),
+                  ),
+                  const SizedBox(width: GainerSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      error,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.destructive,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

@@ -221,8 +221,8 @@ class _EnergyRows {
   }
 }
 
-/// Harris-Benedict und Katch-McArdle, eingeklappt; darunter Quellen und der
-/// Hinweis auf die Schätzung.
+/// Harris-Benedict und Katch-McArdle und die Quellen, je eingeklappt;
+/// darunter bleibt der Hinweis auf die Schätzung sichtbar.
 class _OtherFormulas extends StatefulWidget {
   const _OtherFormulas({required this.derivation});
 
@@ -234,24 +234,26 @@ class _OtherFormulas extends StatefulWidget {
 
 class _OtherFormulasState extends State<_OtherFormulas> {
   bool _open = false;
+  bool _sourcesOpen = false;
+
+  Widget _chevron(BuildContext context, bool open) => Icon(
+    open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+    size: 16,
+    color: GainerDesign.colorsOf(context).secondaryText,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final comparisons = widget.derivation.results.expenditure.comparisons;
     final katch = comparisons.katchMcArdleKcal;
     return GainerGroupedSection(
-      footer:
-          'Quellen: ${widget.derivation.sources.join(', ')}. '
-          '${EnergyLabels.disclaimer}',
+      footer: EnergyLabels.disclaimer,
       children: [
         GainerListRow(
           key: const ValueKey('energy-other-formulas'),
           title: 'Andere Formeln',
-          trailing: Icon(
-            _open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            size: 16,
-            color: GainerDesign.colorsOf(context).secondaryText,
-          ),
+          trailing: _chevron(context, _open),
           onTap: () => setState(() => _open = !_open),
         ),
         if (_open) ...[
@@ -265,6 +267,37 @@ class _OtherFormulasState extends State<_OtherFormulas> {
             value: katch == null ? '–' : EnergyLabels.kcal(katch),
           ),
         ],
+        GainerListRow(
+          key: const ValueKey('energy-sources'),
+          title: 'Quellen',
+          trailing: _chevron(context, _sourcesOpen),
+          onTap: () => setState(() => _sourcesOpen = !_sourcesOpen),
+        ),
+        if (_sourcesOpen)
+          Padding(
+            key: const ValueKey('energy-sources-list'),
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              GainerSpacing.s,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final source in widget.derivation.sources)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      source,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

@@ -10,6 +10,7 @@ import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
 import '../profile/personal_data_view_model.dart' show personalDataMissingText;
@@ -406,7 +407,7 @@ class _ProfileSection extends StatelessWidget {
     final checkIn = model.checkIn;
     if (checkIn == null) return 'Noch kein Gewicht im Check-in. $scope';
     final bodyFat = model.bodyFatFromCheckIn ? model.bodyFatCheckIn : null;
-    // Das Datum endet schon mit einem Punkt: „vom 29.11.“.
+    // Das Datum endet schon mit einem Punkt: „vom 29. Nov.“.
     if (model.weightFromCheckIn && bodyFat?.localDate == checkIn.localDate) {
       return 'Gewicht und Körperfett aus dem Check-in vom '
           '${_shortDate(checkIn.localDate)} $scope';
@@ -849,8 +850,8 @@ class _ReviewSection extends StatelessWidget {
 
 const _decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
 
-/// `YYYY-MM-DD` → „30.11.“.
+/// `YYYY-MM-DD` → „30. Nov.“ nach der Datumsregel.
 String _shortDate(String isoDate) {
-  final parts = isoDate.split('-');
-  return parts.length == 3 ? '${parts[2]}.${parts[1]}.' : isoDate;
+  final date = DateTime.tryParse(isoDate);
+  return date == null ? isoDate : formatGermanDate(date);
 }

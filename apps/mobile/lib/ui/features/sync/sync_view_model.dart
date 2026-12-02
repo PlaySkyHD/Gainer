@@ -84,7 +84,7 @@ class SyncViewModel extends ChangeNotifier {
         pending.frozenRevision! < 0 ||
         pending.frozenRevision! > _maxJavaScriptSafeInteger ||
         !pending.expiresAtUtc!.isAfter(DateTime.now().toUtc())) {
-      reportInputError('Übergabedaten sind auf diesem Gerät nicht verfügbar.');
+      reportInputError('Der Wechselcode ist auf diesem Gerät nicht verfügbar.');
       return null;
     }
     return jsonEncode({
@@ -214,29 +214,25 @@ class SyncViewModel extends ChangeNotifier {
     required String sourceClientId,
     required String frozenRevision,
     required DateTime expiresAtUtc,
-  }) => _run(
-    () async {
-      if (!isOnline) throw StateError('offline');
-      final revision = int.tryParse(frozenRevision.trim());
-      if (revision == null ||
-          revision < 0 ||
-          revision > _maxJavaScriptSafeInteger) {
-        throw const FormatException('revision');
-      }
-      final result = await sync.completeHandover(
-        handoverId: handoverId.trim(),
-        oneTimeCode: oneTimeCode.trim(),
-        sourceClientId: sourceClientId.trim(),
-        frozenRevision: revision,
-        expiresAtUtc: expiresAtUtc.toUtc(),
-      );
-      _requireActiveScope();
-      pendingHandover = await sync.readPendingHandover();
-      return result;
-    },
-    successMessage:
-        'Dieses Gerät ist jetzt als aktives Schreibgerät bestätigt.',
-  );
+  }) => _run(() async {
+    if (!isOnline) throw StateError('offline');
+    final revision = int.tryParse(frozenRevision.trim());
+    if (revision == null ||
+        revision < 0 ||
+        revision > _maxJavaScriptSafeInteger) {
+      throw const FormatException('revision');
+    }
+    final result = await sync.completeHandover(
+      handoverId: handoverId.trim(),
+      oneTimeCode: oneTimeCode.trim(),
+      sourceClientId: sourceClientId.trim(),
+      frozenRevision: revision,
+      expiresAtUtc: expiresAtUtc.toUtc(),
+    );
+    _requireActiveScope();
+    pendingHandover = await sync.readPendingHandover();
+    return result;
+  }, successMessage: 'Dieses Gerät ist jetzt das aktive Gerät.');
 
   Future<CompleteSyncHandoverResponse?> resumeTargetHandover() async {
     final pending = pendingHandover;
@@ -506,7 +502,7 @@ class SyncViewModel extends ChangeNotifier {
         _pruneSelection();
       } catch (_) {}
       if (!_canUpdate) return null;
-      errorMessage = failureMessage?.call() ?? 'Aktion fehlgeschlagen. Prüfe Verbindung, Übergabedaten und Sync-Status.';
+      errorMessage = failureMessage?.call() ?? 'Aktion fehlgeschlagen. Prüfe Verbindung, Wechselcode und Sync-Status.';
       messageCount++;
       return null;
     } finally {
