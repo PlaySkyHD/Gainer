@@ -19,12 +19,14 @@ const double _trackInset = 2;
 ///   mit „Kontrast erhöhen“ in Textfarbe 400 (Sekundärtext erreicht auf der
 ///   HC-Spur nicht 4,5:1). Die Auswahl erkennt man dort am Daumen.
 /// - VoiceOver: jedes Segment ist ein Button in einer exklusiven Gruppe mit
-///   „ausgewählt“.
+///   „ausgewählt“. Mit [semanticsGroupLabel] steht der Name der Gruppe vor
+///   jedem Segment („Erscheinungsbild, Automatisch, ausgewählt“).
 class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   const GainerSegmentedControl({
     required this.options,
     required this.value,
     required this.onChanged,
+    this.semanticsGroupLabel,
     super.key,
   });
 
@@ -34,6 +36,12 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   /// Gewähltes Segment; `null` zeigt keins als gewählt (Angabe fehlt noch).
   final T? value;
   final ValueChanged<T> onChanged;
+
+  /// Name der Gruppe für VoiceOver, etwa „Erscheinungsbild“: Jedes Segment
+  /// liest dann „Erscheinungsbild, Automatisch“ als ein Element. Sichtbar
+  /// bleibt nur der Name des Segments. Ohne Wert liest jedes Segment nur
+  /// seinen Namen.
+  final String? semanticsGroupLabel;
 
   void _select(T option) {
     if (option == value) return;
@@ -81,6 +89,7 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
                   Expanded(
                     child: _Segment(
                       label: options[option]!,
+                      semanticsGroupLabel: semanticsGroupLabel,
                       selected: option == value,
                       highContrast: highContrast,
                       duration: reduceMotion
@@ -101,6 +110,7 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
 class _Segment extends StatelessWidget {
   const _Segment({
     required this.label,
+    required this.semanticsGroupLabel,
     required this.selected,
     required this.highContrast,
     required this.duration,
@@ -108,6 +118,7 @@ class _Segment extends StatelessWidget {
   });
 
   final String label;
+  final String? semanticsGroupLabel;
   final bool selected;
   final bool highContrast;
   final Duration duration;
@@ -117,11 +128,12 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final free = highContrast ? colors.primaryText : colors.secondaryText;
+    final group = semanticsGroupLabel;
     return Semantics(
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      label: label,
+      label: group == null ? label : '$group, $label',
       excludeSemantics: true,
       onTap: onTap,
       child: AnimatedContainer(
