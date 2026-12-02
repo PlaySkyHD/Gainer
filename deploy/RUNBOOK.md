@@ -121,7 +121,7 @@ Run the operations profile from a root-owned systemd timer:
 docker compose --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm backup
 ```
 
-Snapshots use the fixed restic host `gainer-vps`, so retention (`BACKUP_KEEP_*`) groups them and removes expired ones.
+Snapshots use the fixed restic host `gainer-vps`, so retention (`BACKUP_KEEP_*`) groups them and removes expired ones. Older snapshots carry a random container hostname: neither retention nor `restore.sh` selects them. If a repository still holds such snapshots, take a new backup before the first restore, then expire the old ones once with `restic forget --tag gainer-vps --group-by tags --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune`.
 
 Quarterly, restore into a separate database, never over production:
 
@@ -133,7 +133,7 @@ The target is `RESTORE_DATABASE`, default `gainer_restore`; choose another with 
 
 Record identity/tracking/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
 
-`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access: it backs up a migrated database with synthetic rows twice into a local restic repository, restores it into a separate database, compares row counts and checks the restore guards. The `backup-drill.yml` workflow runs it for changes under `deploy/`.
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access: it backs up a migrated database with synthetic rows three times into a local restic repository, checks that retention expires a snapshot, restores it into a separate database, compares row counts and checks the restore guards. The `backup-drill.yml` workflow runs it for changes under `deploy/`.
 
 ## Local Azure Blob drill
 

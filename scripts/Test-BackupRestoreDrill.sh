@@ -128,7 +128,8 @@ SQL
 
 # One line per check table, as restore.sh prints them.
 row_counts() {
-    sql "$1" --command="
+    local database="$1"
+    sql "${database}" --command="
         SELECT (SELECT COUNT(*) FROM identity.users) || ' '
             || (SELECT COUNT(*) FROM tracking.body_goals) || ' '
             || (SELECT COUNT(*) FROM training.workouts) || ' '
@@ -162,8 +163,9 @@ backup_container() {
 }
 
 restore_exit_code() {
+    local target="$1"
     local code=0
-    backup_container --env RESTORE_DATABASE="$1" --entrypoint /usr/local/bin/restore.sh "${backup_image}" >&2 || code=$?
+    backup_container --env RESTORE_DATABASE="${target}" --entrypoint /usr/local/bin/restore.sh "${backup_image}" >&2 || code=$?
     echo "${code}"
 }
 

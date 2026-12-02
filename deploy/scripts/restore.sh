@@ -25,6 +25,7 @@ fi
 case "$restore_database" in
   "$source_database") reject_target "it is the source database (PGDATABASE)." ;;
   postgres | template0 | template1) reject_target "it is a PostgreSQL system database." ;;
+  *) : ;;
 esac
 case "$RESTIC_REPOSITORY" in
   azure:*)
