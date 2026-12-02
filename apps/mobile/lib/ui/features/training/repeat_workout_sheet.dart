@@ -137,26 +137,10 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
               const SizedBox(height: GainerSpacing.xs),
               Row(
                 children: [
-                  Semantics(
-                    button: true,
-                    label: 'Schließen',
-                    excludeSemantics: true,
-                    child: CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size.square(
-                        GainerRadii.iconButtonDiameter,
-                      ),
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(
-                        GainerRadii.iconButtonDiameter / 2,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Icon(
-                        CupertinoIcons.xmark,
-                        size: 18,
-                        color: colors.primaryText,
-                      ),
-                    ),
+                  GainerToolbarButton(
+                    icon: CupertinoIcons.xmark,
+                    semanticLabel: 'Schließen',
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                   Expanded(
                     child: Text(
@@ -167,7 +151,7 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: GainerRadii.iconButtonDiameter),
+                  const SizedBox(width: GainerSizes.toolKey),
                 ],
               ),
               const SizedBox(height: GainerSpacing.s),

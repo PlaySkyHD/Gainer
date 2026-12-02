@@ -9,6 +9,7 @@ import '../../core/components/gainer_pill_button.dart';
 import '../../core/components/gainer_sheet.dart';
 import '../../core/components/gainer_swipe_to_delete.dart';
 import '../../core/components/gainer_time_picker.dart';
+import '../../core/components/gainer_toolbar_button.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
@@ -119,7 +120,7 @@ class RestTimerDurationPicker extends StatelessWidget {
 /// Schlüssel des Häkchens oben rechts in den Unter-Sheets.
 const restTimerOptionDoneKey = ValueKey('rest-timer-option-done');
 
-/// Großer Titel links, Häkchen rechts oben, darunter scrollbarer Inhalt.
+/// Großer Titel links, „Fertig“ rechts oben, darunter scrollbarer Inhalt.
 class _OptionSheetBody extends StatelessWidget {
   const _OptionSheetBody({required this.title, required this.children});
 
@@ -155,26 +156,14 @@ class _OptionSheetBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                Semantics(
-                  key: restTimerOptionDoneKey,
-                  button: true,
-                  label: 'Fertig',
-                  excludeSemantics: true,
-                  child: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
-                    color: colors.accent,
-                    borderRadius: BorderRadius.circular(
-                      GainerRadii.iconButtonDiameter / 2,
-                    ),
+                // „Fertig“ als tonale Kopftaste (Spec 3.4); eine Fläche in
+                // Textfarbe hieße Auswahl, nicht Aktion.
+                GainerHeaderActionScope(
+                  child: GainerPillButton(
+                    key: restTimerOptionDoneKey,
+                    label: 'Fertig',
+                    variant: GainerPillVariant.tonal,
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Icon(
-                      CupertinoIcons.checkmark,
-                      size: 22,
-                      color: colors.onAccent,
-                    ),
                   ),
                 ),
               ],
@@ -257,15 +246,13 @@ class _ShortcutListState extends State<_ShortcutList> {
           curve: Curves.easeOut,
           alignment: Alignment.topCenter,
           child: draft == null
-              ? Semantics(
-                  button: true,
-                  label: 'Shortcut hinzufügen',
-                  excludeSemantics: true,
-                  child: CupertinoButton(
-                    minimumSize: const Size.square(44),
+              ? Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: GainerToolbarButton(
+                    icon: CupertinoIcons.plus,
+                    semanticLabel: 'Shortcut hinzufügen',
                     onPressed: () =>
                         setState(() => _draft = restTimerNewShortcutDefault),
-                    child: Icon(CupertinoIcons.plus, color: colors.accent),
                   ),
                 )
               : _NewShortcutPanel(

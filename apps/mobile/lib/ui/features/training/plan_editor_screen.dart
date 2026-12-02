@@ -761,9 +761,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                   ],
                   CupertinoButton(
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
+                    minimumSize: const Size.square(GainerSizes.toolKey),
                     onPressed: () => _showEntryMenu(index),
                     child: Semantics(
                       label: 'Übungsmenü',
@@ -835,7 +833,10 @@ class _SupersetBadge extends StatelessWidget {
       width: 24,
       height: 24,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: colors.accent, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: colors.accent,
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
       child: Text(
         letter,
         style: GainerTypography.label.copyWith(color: colors.onAccent),

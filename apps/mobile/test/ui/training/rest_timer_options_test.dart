@@ -302,14 +302,15 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Digitaler Wecker'), findsOneWidget);
-        expect(find.byIcon(CupertinoIcons.checkmark), findsNWidgets(2));
+        // Nur der gewählte Ton trägt ein Häkchen; „Fertig“ ist eine Taste.
+        expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
 
         await tester.tap(find.text('Gong'));
         await tester.pumpAndSettle();
 
         expect(fixture.alerts.played, ['gong']);
         expect(controller.soundId, 'gong');
-        expect(find.byIcon(CupertinoIcons.checkmark), findsNWidgets(2));
+        expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
 
         await tester.tap(find.byKey(restTimerOptionDoneKey));
         await tester.pumpAndSettle();

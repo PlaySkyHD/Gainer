@@ -194,7 +194,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+      await tester.tap(find.byIcon(CupertinoIcons.minus).last);
       await settle(tester);
     }
 
@@ -221,7 +221,7 @@ void main() {
     expect(isEnabled(tester, 'Superset lösen'), isTrue);
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+      await tester.tap(find.byIcon(CupertinoIcons.minus).last);
       await settle(tester);
     }
 
@@ -242,7 +242,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
-    await tester.tap(find.byIcon(CupertinoIcons.minus_circle).last);
+    await tester.tap(find.byIcon(CupertinoIcons.minus).last);
     await settle(tester);
     await tester.tap(find.text('Fertig'));
     await settle(tester);
@@ -316,7 +316,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
     await settle(tester);
-    await tester.tap(find.byIcon(CupertinoIcons.plus_circle).last);
+    await tester.tap(find.byIcon(CupertinoIcons.plus).last);
     await settle(tester);
 
     expect(

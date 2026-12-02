@@ -75,7 +75,7 @@ class MobilityBlockCard extends StatelessWidget {
           GainerListRow(
             key: const ValueKey('mobility-add'),
             title: 'Übung hinzufügen',
-            leadingIcon: CupertinoIcons.add,
+            isAction: true,
             enabled: viewModel.canAddMobilityEntry,
             onTap: () => _add(context),
           ),
@@ -147,13 +147,17 @@ class _MobilityEntryRow extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: GainerSpacing.xxs),
               Row(
                 children: [
-                  _StepButton(
+                  // Minus und Plus als Werkzeugtasten (Spec 3.4), die Dauer
+                  // als Anzeige in Geist Mono dazwischen.
+                  GainerStepperButton(
                     key: ValueKey('mobility-minus-$id'),
-                    icon: CupertinoIcons.minus_circle,
+                    icon: CupertinoIcons.minus,
                     semanticLabel: '$name: 15 Sekunden weniger',
-                    onPressed:
+                    repeatOnHold: false,
+                    onStep:
                         entry.durationSeconds > MobilityEntry.minDurationSeconds
                         ? () => onStep(-mobilityDurationStepSeconds)
                         : null,
@@ -164,24 +168,22 @@ class _MobilityEntryRow extends StatelessWidget {
                       excludeSemantics: true,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: GainerSpacing.xs,
+                          horizontal: GainerSpacing.s,
                         ),
-                        child: Text(
-                          duration,
+                        child: _Duration(
                           key: ValueKey('mobility-duration-$id'),
-                          textAlign: TextAlign.center,
-                          style: GainerTypography.value.copyWith(
-                            color: colors.primaryText,
-                          ),
+                          entry: entry,
+                          text: duration,
                         ),
                       ),
                     ),
                   ),
-                  _StepButton(
+                  GainerStepperButton(
                     key: ValueKey('mobility-plus-$id'),
-                    icon: CupertinoIcons.plus_circle,
+                    icon: CupertinoIcons.plus,
                     semanticLabel: '$name: 15 Sekunden mehr',
-                    onPressed:
+                    repeatOnHold: false,
+                    onStep:
                         entry.durationSeconds < MobilityEntry.maxDurationSeconds
                         ? () => onStep(mobilityDurationStepSeconds)
                         : null,
@@ -196,30 +198,42 @@ class _MobilityEntryRow extends StatelessWidget {
   }
 }
 
-class _StepButton extends StatelessWidget {
-  const _StepButton({
-    required this.icon,
-    required this.semanticLabel,
-    required this.onPressed,
-    super.key,
-  });
+/// Dauer eines Eintrags als Anzeige („30 s“), „je Seite“ daneben in Geist.
+class _Duration extends StatelessWidget {
+  const _Duration({required this.entry, required this.text, super.key});
 
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
+  final MobilityEntry entry;
+
+  /// Ganze Dauer als Text, etwa „30 s je Seite“, für Tests und Semantik.
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-      onPressed: onPressed,
-      child: Icon(
-        icon,
-        size: 28,
-        color: onPressed == null ? colors.disabledText : colors.accent,
-        semanticLabel: semanticLabel,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          GainerReadout(
+            value: formatCount(entry.durationSeconds),
+            unit: 's',
+            size: GainerReadoutSize.m,
+            semanticsLabel: text,
+          ),
+          if (entry.perSide) ...[
+            const SizedBox(width: GainerSpacing.xs),
+            Text(
+              'je Seite',
+              style: GainerTypography.footnote.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

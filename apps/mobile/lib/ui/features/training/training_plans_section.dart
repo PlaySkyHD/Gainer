@@ -443,18 +443,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
             horizontal: GainerSpacing.m,
             vertical: 11,
           ),
+          // Zeilenaktion (Spec 3.4): Aktionssymbol und Beschriftung 600.
           child: Row(
             children: [
-              Icon(
-                CupertinoIcons.add_circled_solid,
-                size: 22,
-                color: colors.accent,
-              ),
+              GainerActionGlyph(CupertinoIcons.add, color: colors.accent),
               const SizedBox(width: GainerSpacing.s),
               Expanded(
                 child: Text(
                   'Neuer Plan',
-                  style: GainerTypography.body.copyWith(color: colors.accent),
+                  style: GainerTypography.body.copyWith(
+                    color: colors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -513,9 +513,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                     children: [
                       CupertinoButton(
                         padding: EdgeInsets.zero,
-                        minimumSize: const Size.square(
-                          GainerRadii.iconButtonDiameter,
-                        ),
+                        minimumSize: const Size.square(GainerSizes.toolKey),
                         onPressed: () => _archive(plan),
                         child: Icon(
                           CupertinoIcons.archivebox,
@@ -541,8 +539,8 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                         child: ReorderableDragStartListener(
                           index: index,
                           child: SizedBox(
-                            width: GainerRadii.iconButtonDiameter,
-                            height: GainerRadii.iconButtonDiameter,
+                            width: GainerSizes.toolKey,
+                            height: GainerSizes.toolKey,
                             child: Icon(
                               CupertinoIcons.line_horizontal_3,
                               color: colors.secondaryText,

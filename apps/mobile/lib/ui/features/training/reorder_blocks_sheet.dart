@@ -128,39 +128,30 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
             const SizedBox(height: GainerSpacing.xs),
             Row(
               children: [
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(72, 44),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Abbrechen',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                    ),
+                // Kopftasten (Spec 3.4): tonal, 36 hoch, Trefferfläche 44.
+                GainerHeaderActionScope(
+                  child: GainerPillButton(
+                    label: 'Abbrechen',
+                    variant: GainerPillVariant.tonal,
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
                 Expanded(
                   child: Text(
                     'Übungen anordnen',
                     textAlign: TextAlign.center,
-                    style: GainerTypography.cardTitle.copyWith(
+                    style: GainerTypography.headline.copyWith(
                       color: colors.primaryText,
                     ),
                   ),
                 ),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(72, 44),
-                  onPressed: () =>
-                      Navigator.of(context)
-                          .pop([for (final item in _items) item.id]),
-                  child: Text(
-                    'Fertig',
-                    textAlign: TextAlign.end,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
+                GainerHeaderActionScope(
+                  child: GainerPillButton(
+                    label: 'Fertig',
+                    variant: GainerPillVariant.tonal,
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop([for (final item in _items) item.id]),
                   ),
                 ),
               ],

@@ -352,12 +352,33 @@ class _DiaryRow extends StatelessWidget {
                   if (formatMobilitySummary(workout.mobilityEntries)
                       case final mobility?) ...[
                     const SizedBox(height: GainerSpacing.xxs),
-                    Text(
-                      mobility,
+                    // Eigener Teil unter den Übungszeilen: Symbol vorn, Text
+                    // in derselben Größe wie die Übungen.
+                    Row(
                       key: ValueKey('diary-mobility-${workout.workoutId}'),
-                      style: GainerTypography.label.copyWith(
-                        color: colors.secondaryText,
-                      ),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, right: 6),
+                          child: Icon(
+                            CupertinoIcons.person_crop_circle_badge_checkmark,
+                            size: GainerDesign.glyph(context, 13),
+                            color: colors.secondaryText,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            mobility,
+                            style: GainerTypography.label.copyWith(
+                              color: colors.secondaryText,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],

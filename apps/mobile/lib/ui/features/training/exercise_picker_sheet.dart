@@ -522,7 +522,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   }
 }
 
-/// Haken im Supersatz-Modus; ohne Auswahl ein leerer Kreis.
+/// Haken im Supersatz-Modus; ohne Auswahl ein leeres Quadrat.
 class _SelectionMark extends StatelessWidget {
   const _SelectionMark({required this.selected});
 
@@ -531,12 +531,24 @@ class _SelectionMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // Haken-Quadrat (Spec 5.3): gewählt als Umkehrung mit Häkchen, frei als
+    // Rahmen in Steuerfarbe.
+    final radius = BorderRadius.circular(GainerRadii.actionGlyph);
     if (selected) {
-      return Icon(
-        CupertinoIcons.checkmark_circle_fill,
-        color: colors.accent,
-        size: 26,
-        semanticLabel: 'ausgewählt',
+      return Semantics(
+        label: 'ausgewählt',
+        child: Container(
+          width: 24,
+          height: 24,
+          margin: const EdgeInsets.all(1),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: colors.accent, borderRadius: radius),
+          child: GainerGlyphIcon(
+            GainerGlyph.squareCheck,
+            size: 18,
+            color: colors.onAccent,
+          ),
+        ),
       );
     }
     return Container(
@@ -544,7 +556,7 @@ class _SelectionMark extends StatelessWidget {
       height: 24,
       margin: const EdgeInsets.all(1),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        borderRadius: radius,
         // Bedienrand: mindestens 3:1 (WCAG 1.4.11), mit „Kontrast erhöhen“
         // 4,5:1; die Trennlinienfarbe erreichte nur 1,4:1.
         border: Border.all(
