@@ -44,6 +44,7 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
    - Read the section the Vorschlag goes into. The new text must not contradict a neighbouring rule; if it overrides one, change that rule in the same Vorschlag (PR #232: new `sonnet` routing vs. existing `haiku` routing).
    - Put a rule in one file and point to it from others (see Steering hygiene). If it must stand in two files, both get the same wording and scope.
    - A value that holds for one widget, endpoint or job only is written with that scope.
+   - The Vorschlag contains no host paths and no steps for one machine or agent environment (rule in `.agents/instructions/agent-config.instructions.md`).
 5. **File them** as described under "Issues". If nothing survives, say so in one line and stop.
 6. **Report** in two or three lines which issues you created or commented on.
 
