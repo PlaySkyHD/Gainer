@@ -9,7 +9,7 @@ final overviewScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'overview-other-day',
-    'Übersicht für gestern: Datum nur in der Pille',
+    'Übersicht für gestern: Datum im Tagesnavigator und als Kennung',
     (d) async {
       await d.tab('Übersicht');
       await d.tapSemantics('Vorheriger Tag');
@@ -31,6 +31,39 @@ final overviewScenarios = <ScreenshotScenario>[
     (d) async {
       await d.tab('Übersicht');
       await d.scrollToKey('calendar-month-grid');
+    },
+  ),
+  ScreenshotScenario(
+    'overview-weight',
+    'Übersicht Mitte: Panel Gewicht mit Anzeige, Trend-Chip und Verlauf, '
+        'darunter die Kacheln',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.scrollToKey('overview-weight');
+      // Die Anzeige steht oben am Rand; Kennung und Chip mit ins Bild.
+      await d.scrollBy(-90);
+    },
+  ),
+  ScreenshotScenario(
+    'overview-rest-day',
+    'Heute übersprungen: Ernährung rückt nach oben, Training als kompakte '
+        'Zeile ohne Taste, nur die Kalorienskala in Signal',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapKey('training-today-actions');
+      await d.tapText('Überspringen');
+      await d.scrollBy(-3000);
+    },
+  ),
+  ScreenshotScenario(
+    'overview-running',
+    'Training läuft minimiert: Panel mit „Fortsetzen“ und Trainingszeit',
+    (d) async {
+      await d.tab('Übersicht');
+      await d.tapKey('training-today-start');
+      await d.tapSemantics('Minimieren');
+      await d.tab('Übersicht');
+      await d.scrollBy(-3000);
     },
   ),
   ScreenshotScenario('overview-schedule', 'Sheet Trainingsrhythmus', (d) async {

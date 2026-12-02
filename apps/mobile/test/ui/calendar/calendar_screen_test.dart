@@ -8,7 +8,9 @@ import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
+import 'package:gainer_mobile/ui/features/calendar/calendar_check_in_tiles.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
+import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../core/kennung_finder.dart';
@@ -534,39 +536,49 @@ void main() {
       onOpenArea: areas.add,
     );
 
-    expect(find.text('Heute: Push'), findsOneWidget);
-    expect(find.text('Starten'), findsOneWidget);
-    expect(find.text('Gewicht'), findsOneWidget);
-    expect(find.text('82,4 kg', findRichText: true), findsOneWidget);
+    // Panel „HEUTE · TRAINING“ mit Planname und Signaltaste (Spec 9.1).
+    expect(findKennung('Heute · Training'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Training starten'), findsOneWidget);
+    expect(findKennung('Gewicht'), findsOneWidget);
+    expect(find.text('82,4'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
-    expect(find.text('Trainingsübersicht'), findsOneWidget);
+    expect(findKennung('Trainingsübersicht'), findsOneWidget);
     expect(find.text('1.280'), findsOneWidget);
     expect(find.text('42 g'), findsOneWidget);
     expect(find.text('9.000'), findsOneWidget);
-    // Das Gewicht steht nur in der Gewichtskarte.
+    // Das Gewicht steht nur im Gewichtspanel; Schritte als Kachel.
     final checkIn = find.byKey(const ValueKey('calendar-checkin-card'));
     expect(checkIn, findsOneWidget);
     expect(
-      find.descendant(of: checkIn, matching: find.text('Gewicht')),
+      find.descendant(of: checkIn, matching: findKennung('Gewicht')),
       findsNothing,
     );
+    expect(
+      find.descendant(of: checkIn, matching: findKennung('Schritte')),
+      findsOneWidget,
+    );
 
-    final plan = tester.getTopLeft(find.text('Heute: Push')).dy;
-    final weight = tester.getTopLeft(find.text('Gewicht')).dy;
-    final nutrition = tester.getTopLeft(find.text('Ernährung')).dy;
-    final training = tester.getTopLeft(find.text('Trainingsübersicht')).dy;
-    // Plan, dann Ernährung, Gewicht und Trainingsübersicht.
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final plan = top(find.text('Push'));
+    final weight = top(findKennung('Gewicht'));
+    final nutrition = top(findKennung('Ernährung'));
+    final tiles = top(checkIn);
+    final training = top(findKennung('Trainingsübersicht'));
+    // Training, Ernährung, Gewicht, Kacheln, Trainingsübersicht.
     expect(plan, lessThan(nutrition));
     expect(nutrition, lessThan(weight));
-    expect(weight, lessThan(training));
+    expect(weight, lessThan(tiles));
+    expect(tiles, lessThan(training));
 
-    await tester.tap(find.text('Trainingsübersicht'));
+    await tester.tap(findKennung('Trainingsübersicht'));
     await settle(tester);
     expect(areas, [MobileArea.training]);
   });
 
-  // Die Check-in-Zeilen stapeln den Wert ab `> 1.4`: 1,3 und 1,4 liegen
-  // darunter bzw. genau an der Schwelle, 1,5 darüber.
+  // Ohne Dashboard stehen die Werte von heute als Zeilen; sie stapeln den
+  // Wert ab `> 1.4`: 1,3 und 1,4 liegen darunter bzw. genau an der
+  // Schwelle, 1,5 darüber.
   for (final scale in [1.3, 1.4, 1.5]) {
     testWidgets('check-in rows at 320 pt and text scale $scale', (
       tester,
@@ -747,7 +759,7 @@ void main() {
     expect(dayLabel(tester, _oct(20)), contains('Check-in'));
   });
 
-  testWidgets('failing nutrition keeps grid, plan and "Starten"', (
+  testWidgets('failing nutrition keeps grid, plan and „Training starten“', (
     tester,
   ) async {
     usePhoneSize(tester);
@@ -764,8 +776,8 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
-    expect(find.text('Heute: Push'), findsOneWidget);
-    expect(find.text('Starten'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Training starten'), findsOneWidget);
     expect(find.text('Nicht geladen: Ernährung.'), findsOneWidget);
   });
 
@@ -783,11 +795,11 @@ void main() {
 
     await pumpCalendar(tester, harness, overview: fakeOverview());
 
-    expect(find.text('81,2 kg', findRichText: true), findsOneWidget);
-    expect(find.text('82,4 kg', findRichText: true), findsNothing);
+    expect(find.text('81,2'), findsOneWidget);
+    expect(find.text('82,4'), findsNothing);
     final checkIn = find.byKey(const ValueKey('calendar-checkin-card'));
     expect(
-      find.descendant(of: checkIn, matching: find.text('Gewicht')),
+      find.descendant(of: checkIn, matching: findKennung('Gewicht')),
       findsNothing,
     );
   });
@@ -859,29 +871,31 @@ void main() {
     await pumpCalendar(tester, harness, overview: fakeOverview());
 
     for (final title in ['Gewicht', 'Trainingsübersicht', 'Schritte']) {
-      expect(find.text(title), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.text(title),
-          matching: find.byType(CupertinoButton),
-        ),
-        findsNothing,
-        reason: '$title darf kein Button sein',
-      );
+      expect(findKennung(title), findsOneWidget);
+      for (final button in [CupertinoButton, GainerPressable]) {
+        expect(
+          find.ancestor(of: findKennung(title), matching: find.byType(button)),
+          findsNothing,
+          reason: '$title darf kein Button sein',
+        );
+      }
     }
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is GainerListRow && widget.title == 'Schritte',
-      ),
-      findsOneWidget,
-    );
-    final steps = tester.widget<GainerListRow>(
-      find.byWidgetPredicate(
-        (widget) => widget is GainerListRow && widget.title == 'Schritte',
-      ),
+    final steps = tester.widget<CalendarCheckInTile>(
+      find.byKey(const ValueKey('calendar-tile-steps')),
     );
     expect(steps.onTap, isNull);
-    expect(steps.showChevron, isFalse);
+    for (final panel in [TodayWeightOverview, TodayTrainingOverview]) {
+      expect(
+        find.descendant(
+          of: find.byType(panel),
+          matching: find.byIcon(CupertinoIcons.chevron_forward),
+        ),
+        findsNothing,
+      );
+    }
+    // Ohne offenes Training und ohne Ziel gibt es auch kein „Check-in
+    // eintragen“: Das Gewicht ist von heute.
+    expect(find.byKey(const ValueKey('overview-checkin')), findsNothing);
   });
 
   testWidgets('showing the tab again also reloads the dashboard', (

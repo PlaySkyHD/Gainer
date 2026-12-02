@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
+import '../test/ui/core/kennung_finder.dart';
 import 'ui_design_fixture.dart';
 
 /// Baut die App für ein Theme. Integrationstests nutzen `fixture.app`, die
@@ -60,7 +61,8 @@ Future<void> runUiDesignCaptureFlow(
   // Übersicht: oben heute mit Plan-Karte und Gewicht, unten der Monatskalender.
   expect(find.byKey(const ValueKey('calendar-date-pill')), findsOneWidget);
   expect(find.byKey(const ValueKey('training-today-card')), findsOneWidget);
-  expect(find.text('Gewicht'), findsWidgets);
+  // Panelköpfe sind Kennungen („GEWICHT“).
+  expect(findKennung('Gewicht'), findsWidgets);
   await _scrollActiveTabUntilVisible(
     tester,
     find.byKey(const ValueKey('calendar-month-grid')),

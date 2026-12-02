@@ -145,6 +145,32 @@ void main() {
     }, tags: ['golden']);
   }
 
+  // Ruhetag ohne Check-in (Spec 9.1): Ernährung oben, das Training als
+  // kompakte Zeile, „Check-in eintragen“ als einzige Signaltaste.
+  testWidgets('Kalender Ruhetag ohne Check-in', (tester) async {
+    _useTallPhone(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final push = await harness.plan('Push');
+      await harness.cycle([null, push.planId]);
+      await harness.target(from: '2026-10-01');
+      await harness.food(calendarToday, kcal: 1264, protein: 105, fat: 20);
+    });
+    await pumpCalendar(
+      tester,
+      harness,
+      onOpenArea: _openArea,
+      onOpenCheckInDay: (_) {},
+      overview: fakeOverview(FakeDashboardApi(calendarDashboardWithoutToday)),
+    );
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/calendar_rest_day_light.png'),
+    );
+  }, tags: ['golden']);
+
   testWidgets('Kalender ohne Rhythmus', (tester) async {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);

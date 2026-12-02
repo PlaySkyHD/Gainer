@@ -13,6 +13,7 @@ import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../core/kennung_finder.dart';
+import '../core/signal_budget.dart';
 
 /// Fester Sonntag als heutiger Tag.
 DateTime _today() => DateTime(2026, 10, 18);
@@ -189,8 +190,10 @@ void main() {
     // Die Ernährung von heute zeigt der Kalender selbst.
     expect(find.textContaining('kcal heute', findRichText: true), findsNothing);
 
-    expect(find.text('Gewicht'), findsOneWidget);
-    expect(_rich('81,5 kg'), findsOneWidget);
+    expect(findKennung('Gewicht'), findsOneWidget);
+    // Leitzahl als Anzeige mit Einheit, als ein Element gelesen.
+    expect(find.text('81,5'), findsOneWidget);
+    expect(_chartLabel('81,5 Kilogramm'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
     expect(find.text('Ziel 82 kg'), findsOneWidget);
@@ -205,8 +208,10 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.text('Trainingsübersicht'), findsOneWidget);
-    expect(_rich('4 Trainings in 7 Tagen'), findsOneWidget);
+    expect(findKennung('Trainingsübersicht'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('Trainings in 7 Tagen'), findsOneWidget);
+    expect(_chartLabel('4 Trainings in 7 Tagen'), findsOneWidget);
     expect(find.text('Volumen 4.200 kg · 30 Tage'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -439,7 +444,7 @@ void main() {
 
     await _pumpScreen(tester, model);
 
-    expect(_rich('1 Training in 7 Tagen'), findsOneWidget);
+    expect(_chartLabel('1 Training in 7 Tagen'), findsOneWidget);
     expect(find.text('+0,5 kg/Woche'), findsOneWidget);
   });
 
@@ -480,6 +485,148 @@ void main() {
     expect(find.text('Check-in eintragen'), findsNothing);
   });
 
+  group('„Check-in eintragen“ (Spec 9.1)', () {
+    GainerPillButton invite(WidgetTester tester) =>
+        tester.widget<GainerPillButton>(
+          find.byKey(const ValueKey('overview-checkin')),
+        );
+
+    testWidgets('ist tonal, solange ein Training offen ist', (tester) async {
+      _useTallView(tester);
+      final api = _DashboardApi((_) async => _insights());
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+
+      await _pumpScreen(tester, model, onWeight: () {});
+
+      expect(invite(tester).variant, GainerPillVariant.tonal);
+      expect(countSignalSurfaces(tester).keys, 0);
+    });
+
+    testWidgets('ist ohne offenes Training die Signaltaste', (tester) async {
+      _useTallView(tester);
+      final api = _DashboardApi((_) async => _insights());
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+      var opened = 0;
+
+      await _pumpScreen(
+        tester,
+        model,
+        onWeight: () => opened++,
+        checkInIsMainAction: true,
+      );
+
+      expect(invite(tester).variant, GainerPillVariant.filled);
+      expect(countSignalSurfaces(tester).keys, 1);
+      await tester.tap(find.byKey(const ValueKey('overview-checkin')));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    });
+
+    testWidgets('fehlt mit einem Gewicht von heute', (tester) async {
+      _useTallView(tester);
+      final api = _DashboardApi((_) async => _insights());
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.light,
+          home: GainerScaffold(
+            title: 'Kalender',
+            children: [
+              ListenableBuilder(
+                listenable: model,
+                builder: (context, _) => TodayWeightOverview(
+                  viewModel: model,
+                  today: _today(),
+                  todayWeightKg: 81.2,
+                  weightUnit: WeightUnit.kg,
+                  onTap: () {},
+                  checkInIsMainAction: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      unawaited(model.load());
+      await tester.pumpAndSettle();
+
+      expect(find.text('81,2'), findsOneWidget);
+      expect(find.text('Heute'), findsOneWidget);
+      expect(find.byKey(const ValueKey('overview-checkin')), findsNothing);
+    });
+  });
+
+  testWidgets('das Alter trägt seine Schwere als Form (Spec 3.4)', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    Future<void> pumpAged(String date) async {
+      final api = _DashboardApi(
+        (_) async => _insights(
+          weightSeries: [ApiWeightPoint(date: date, weightKg: 81.5)],
+        ),
+      );
+      final model = ProgressViewModel(InsightsRepository(api));
+      addTearDown(model.dispose);
+      addTearDown(api.close);
+      await _pumpScreen(tester, model);
+    }
+
+    const warning = ValueKey('overview-weight-age-warning');
+    const error = ValueKey('overview-weight-age-error');
+
+    await pumpAged('2026-10-17');
+    expect(find.byKey(warning), findsNothing);
+    expect(find.byKey(error), findsNothing);
+
+    // 2 bis 6 Tage: Warndreieck.
+    await pumpAged('2026-10-14');
+    expect(find.byKey(warning), findsOneWidget);
+    expect(find.byKey(error), findsNothing);
+
+    // Ab 7 Tagen: Fehler-Achteck.
+    await pumpAged('2026-10-11');
+    expect(find.byKey(warning), findsNothing);
+    expect(find.byKey(error), findsOneWidget);
+  });
+
+  testWidgets('der Trend steht als Chip mit Richtungspfeil im Kopf', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi((_) async => _insights(trendKgPerWeek: -0.4));
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model, onWeight: () {});
+
+    final chip = find.byKey(const ValueKey('overview-weight-trend'));
+    expect(
+      find.descendant(of: chip, matching: find.text('−0,4 kg/Woche')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: chip,
+        matching: find.byIcon(CupertinoIcons.arrow_down),
+      ),
+      findsOneWidget,
+    );
+    // Neben der Kennung, über der Anzeige.
+    expect(
+      tester.getCenter(chip).dy,
+      lessThan(tester.getTopLeft(find.text('81,5')).dy),
+    );
+  });
+
   testWidgets('cards call their tap callbacks', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi((_) async => _insights());
@@ -494,10 +641,8 @@ void main() {
       onWeight: () => taps.add('weight'),
       onTraining: () => taps.add('training'),
     );
-    await tester.tap(find.widgetWithText(CupertinoButton, 'Gewicht'));
-    await tester.tap(
-      find.widgetWithText(CupertinoButton, 'Trainingsübersicht'),
-    );
+    await tester.tap(findKennung('Gewicht'));
+    await tester.tap(findKennung('Trainingsübersicht'));
     await tester.pumpAndSettle();
 
     expect(taps, ['weight', 'training']);
@@ -532,7 +677,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CupertinoActivityIndicator), findsNothing);
-    expect(find.text('Gewicht'), findsOneWidget);
+    expect(findKennung('Gewicht'), findsOneWidget);
   });
 
   testWidgets('failed first load shows a safe error and retry recovers', (
@@ -559,7 +704,7 @@ void main() {
     // Auch kein Abschnittskopf (Kennung).
     expect(findKennung('Gewicht'), findsNothing);
 
-    await tester.tap(find.text('Erneut versuchen'));
+    await tester.tap(find.text('Erneut laden'));
     await tester.pumpAndSettle();
 
     expect(api.calls, 2);
@@ -569,7 +714,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('Gewicht'), findsOneWidget);
+    expect(findKennung('Gewicht'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -601,7 +746,7 @@ void main() {
     unawaited(model.load());
     await tester.pump();
     // Die gespeicherten Werte stehen schon da, ohne Hinweis.
-    expect(_rich('81,5 kg'), findsOneWidget);
+    expect(find.text('81,5'), findsOneWidget);
     expect(find.text(hint), findsNothing);
 
     response.complete(_insights(trendKgPerWeek: -0.4));
@@ -639,10 +784,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_rich('81,5 kg'), findsOneWidget);
+    expect(find.text('81,5'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(find.text('−0,5 kg/Woche'), findsOneWidget);
-    expect(find.text('Erneut versuchen'), findsOneWidget);
+    expect(find.text('Erneut laden'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -682,7 +827,7 @@ void main() {
 
     await _pumpScreen(tester, model);
 
-    expect(_rich('81,5 kg'), findsOneWidget);
+    expect(find.text('81,5'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(
       _chartLabel('Gewichtsverlauf. Mittwoch, 14. Oktober: 81,5 kg'),
@@ -815,7 +960,8 @@ void main() {
     await _pumpScreen(tester, model, unit: WeightUnit.lbs, onWeight: () {});
 
     // 81,5 kg = 179,7 lbs; −0,4 kg = −0,9 lbs; 82 kg = 180,8 lbs
-    expect(_rich('179,7 lbs'), findsOneWidget);
+    expect(find.text('179,7'), findsOneWidget);
+    expect(_chartLabel('179,7 Pfund'), findsOneWidget);
     expect(find.text('−0,9 lbs/Woche'), findsOneWidget);
     expect(find.text('Ziel 180,8 lbs'), findsOneWidget);
     expect(find.textContaining('kg/Woche'), findsNothing);
@@ -832,14 +978,17 @@ void main() {
 
     await _pumpScreen(tester, model);
 
-    expect(find.text('Gewicht'), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: find.text('Gewicht'),
-        matching: find.byType(CupertinoButton),
-      ),
-      findsNothing,
-    );
+    expect(findKennung('Gewicht'), findsOneWidget);
+    for (final button in [CupertinoButton, GainerPressable]) {
+      expect(
+        find.ancestor(
+          of: findKennung('Gewicht'),
+          matching: find.byType(button),
+        ),
+        findsNothing,
+      );
+    }
+    expect(find.byIcon(CupertinoIcons.chevron_forward), findsNothing);
   });
 
   test('formats German numbers with grouping and comma', () {
@@ -848,8 +997,6 @@ void main() {
     expect(formatGermanNumber(-0.4, maxDecimals: 1), '−0,4');
   });
 }
-
-Finder _rich(String text) => find.text(text, findRichText: true);
 
 Finder _chartLabel(String label) => find.byWidgetPredicate(
   (widget) => widget is Semantics && widget.properties.label == label,
@@ -876,12 +1023,14 @@ class _Overview extends StatelessWidget {
     this.onWeight,
     this.onTraining,
     this.unit = WeightUnit.kg,
+    this.checkInIsMainAction = false,
   });
 
   final ProgressViewModel model;
   final WeightUnit unit;
   final VoidCallback? onWeight;
   final VoidCallback? onTraining;
+  final bool checkInIsMainAction;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -894,6 +1043,7 @@ class _Overview extends StatelessWidget {
           today: _today(),
           weightUnit: unit,
           onTap: onWeight,
+          checkInIsMainAction: checkInIsMainAction,
         ),
         const SizedBox(height: 16),
         TodayTrainingOverview(
@@ -914,6 +1064,7 @@ Future<void> _pumpScreen(
   VoidCallback? onWeight,
   VoidCallback? onTraining,
   WeightUnit unit = WeightUnit.kg,
+  bool checkInIsMainAction = false,
 }) async {
   await tester.pumpWidget(
     CupertinoApp(
@@ -929,6 +1080,7 @@ Future<void> _pumpScreen(
         onWeight: onWeight,
         onTraining: onTraining,
         unit: unit,
+        checkInIsMainAction: checkInIsMainAction,
       ),
     ),
   );

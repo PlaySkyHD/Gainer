@@ -236,7 +236,8 @@ final calendarToday = LocalDay(2026, 10, 22);
 
 /// Dashboard-API ohne Netz: liefert feste Werte für die Heute-Inhalte.
 class FakeDashboardApi extends ApiClient {
-  FakeDashboardApi()
+  /// [insights] ersetzt die festen Werte aus [calendarDashboard].
+  FakeDashboardApi([this.insights = calendarDashboard])
     : super(
         configuration: ApiConfiguration(
           apiOrigin: Uri.parse('http://127.0.0.1:5099'),
@@ -244,13 +245,15 @@ class FakeDashboardApi extends ApiClient {
         ),
       );
 
+  final ApiDashboardInsights Function() insights;
+
   @override
   Future<ApiDashboardInsights> getDashboardInsights({
     int days = 30,
     DateTime? through,
   }) async {
     calls++;
-    return calendarDashboard();
+    return insights();
   }
 
   int calls = 0;
@@ -265,53 +268,64 @@ ProgressViewModel fakeOverview([FakeDashboardApi? dashboardApi]) {
 }
 
 /// Gewicht heute 82,4 kg mit Verlauf, vier Trainings in sieben Tagen.
-ApiDashboardInsights calendarDashboard() => const ApiDashboardInsights(
-  asOfRevision: 7,
-  from: '2026-09-23',
-  through: '2026-10-22',
-  weightSeries: [
-    ApiWeightPoint(date: '2026-10-15', weightKg: 83.1),
-    ApiWeightPoint(date: '2026-10-18', weightKg: 82.8),
-    ApiWeightPoint(date: '2026-10-22', weightKg: 82.4),
-  ],
-  latestWeight: ApiWeightPoint(date: '2026-10-22', weightKg: 82.4),
-  sevenDayWeight: ApiWeightInsights(
-    unit: 'kg',
-    expectedDays: 7,
-    observedDays: 2,
-    coverage: .29,
-    averageKg: 82.6,
-  ),
-  weight: ApiWeightInsights(
-    unit: 'kg',
-    expectedDays: 30,
-    observedDays: 3,
-    coverage: .1,
-    averageKg: 82.8,
-    trendKgPerWeek: -0.4,
-  ),
-  nutrition: ApiNutritionInsights(
-    expectedDays: 30,
-    observedDays: 9,
-    coverage: .3,
-    mealDiaryDays: 9,
-    legacyCheckInDays: 0,
-    caloriesKcal: ApiMetricAverage(value: 2350, observedDays: 9),
-    proteinGrams: ApiMetricAverage(value: 145, observedDays: 9),
-    carbohydrateGrams: ApiMetricAverage(observedDays: 9),
-    fatGrams: ApiMetricAverage(observedDays: 9),
-  ),
-  training: ApiTrainingInsights(
-    workoutCount: 12,
-    volumeKgRepetitions: 42000,
-    volumeAlgorithmVersion: 'training-volume-v2',
-    estimatedOneRepMaxAlgorithmVersion: 'e1rm-epley-v2',
-    volumeUnit: 'kg-repetitions',
-    bestSet: null,
-    bodyweightMissing: false,
-  ),
-  workoutsLast7Days: 4,
-);
+ApiDashboardInsights calendarDashboard() => _dashboard(const [
+  ApiWeightPoint(date: '2026-10-15', weightKg: 83.1),
+  ApiWeightPoint(date: '2026-10-18', weightKg: 82.8),
+  ApiWeightPoint(date: '2026-10-22', weightKg: 82.4),
+]);
+
+/// Wie [calendarDashboard], aber das letzte Gewicht ist von gestern: Heute
+/// fehlt der Check-in.
+ApiDashboardInsights calendarDashboardWithoutToday() => _dashboard(const [
+  ApiWeightPoint(date: '2026-10-15', weightKg: 83.1),
+  ApiWeightPoint(date: '2026-10-18', weightKg: 82.8),
+  ApiWeightPoint(date: '2026-10-21', weightKg: 82.5),
+]);
+
+ApiDashboardInsights _dashboard(List<ApiWeightPoint> series) =>
+    ApiDashboardInsights(
+      asOfRevision: 7,
+      from: '2026-09-23',
+      through: '2026-10-22',
+      weightSeries: series,
+      latestWeight: series.last,
+      sevenDayWeight: const ApiWeightInsights(
+        unit: 'kg',
+        expectedDays: 7,
+        observedDays: 2,
+        coverage: .29,
+        averageKg: 82.6,
+      ),
+      weight: const ApiWeightInsights(
+        unit: 'kg',
+        expectedDays: 30,
+        observedDays: 3,
+        coverage: .1,
+        averageKg: 82.8,
+        trendKgPerWeek: -0.4,
+      ),
+      nutrition: const ApiNutritionInsights(
+        expectedDays: 30,
+        observedDays: 9,
+        coverage: .3,
+        mealDiaryDays: 9,
+        legacyCheckInDays: 0,
+        caloriesKcal: ApiMetricAverage(value: 2350, observedDays: 9),
+        proteinGrams: ApiMetricAverage(value: 145, observedDays: 9),
+        carbohydrateGrams: ApiMetricAverage(observedDays: 9),
+        fatGrams: ApiMetricAverage(observedDays: 9),
+      ),
+      training: const ApiTrainingInsights(
+        workoutCount: 12,
+        volumeKgRepetitions: 42000,
+        volumeAlgorithmVersion: 'training-volume-v2',
+        estimatedOneRepMaxAlgorithmVersion: 'e1rm-epley-v2',
+        volumeUnit: 'kg-repetitions',
+        bestSet: null,
+        bodyweightMissing: false,
+      ),
+      workoutsLast7Days: 4,
+    );
 Future<void> pumpCalendar(
   WidgetTester tester,
   CalendarHarness harness, {
