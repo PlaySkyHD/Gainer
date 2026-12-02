@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/body/body_goal_summary.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/check_in_tiles.dart';
@@ -272,6 +273,42 @@ void main() {
     }
 
     for (final scale in [1.4, 2.0]) {
+      testWidgets('„Verbrauch (beobachtet)“ am Körperziel bei $scale', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          CupertinoApp(
+            theme: GainerTheme.forBrightness(Brightness.light),
+            home: const CupertinoPageScaffold(
+              child: SingleChildScrollView(
+                // Seitenrand wie im Tab.
+                padding: EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+                child: GainerGroupedSection(
+                  children: [
+                    ObservedExpenditureReading(
+                      key: ValueKey('body-observed-expenditure'),
+                      kilocalories: 12566,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Verbrauch (beobachtet)'), findsOneWidget);
+        expect(find.text('aus Gewichtsverlauf und Essen'), findsOneWidget);
+        final error = tester.takeException();
+        expect(error, isNull, reason: error?.toString());
+      });
+
       testWidgets('Tab Check-in ohne heutigen Check-in bei $scale', (
         tester,
       ) async {
