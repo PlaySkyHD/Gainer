@@ -5,6 +5,8 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/schedule_day_actions.dart';
 import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
 
+import '../core/kennung_finder.dart';
+import '../core/signal_budget.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -25,7 +27,12 @@ void main() {
         todaySlotIndex: 0,
       );
 
-  Future<List<_Report>> pumpCard(WidgetTester tester) async {
+  Future<List<_Report>> pumpCard(
+    WidgetTester tester, {
+    TrainingTodayLayout layout = TrainingTodayLayout.inline,
+    List<String> exercises = const [],
+    ValueChanged<String>? onStart,
+  }) async {
     final projection = await tester.runAsync(
       harness.repository.schedule.readProjection,
     );
@@ -39,10 +46,12 @@ void main() {
               padding: const EdgeInsets.all(16),
               child: TrainingTodayCard(
                 projection: projection!,
-                onStart: (_) {},
+                onStart: onStart ?? (_) {},
                 onSetup: () {},
                 onActions: (training, {choice}) =>
                     reports.add((training.planName, choice)),
+                layout: layout,
+                exerciseNamesOf: (_) => exercises,
               ),
             ),
           ),
@@ -52,6 +61,136 @@ void main() {
     await settle(tester);
     return reports;
   }
+
+  group('Panel der Übersicht (Spec 9.1)', () {
+    testWidgets('offenes Training: Kennung, Planname, Übungen und Signal', (
+      tester,
+    ) async {
+      late String pushId;
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        pushId = push.planId;
+        await saveCycle([push.planId, null]);
+      });
+      final started = <String>[];
+      await pumpCard(
+        tester,
+        layout: TrainingTodayLayout.panel,
+        exercises: const ['Kniebeuge', 'Bankdrücken', 'Rudern'],
+        onStart: started.add,
+      );
+
+      expect(findKennung('Heute · Training'), findsOneWidget);
+      expect(find.text('Ganzkörper A'), findsOneWidget);
+      expect(find.text('Kniebeuge · Bankdrücken · Rudern'), findsOneWidget);
+      final start = tester.widget<GainerPillButton>(
+        find.byKey(const ValueKey('training-today-start')),
+      );
+      expect(start.label, 'Training starten');
+      expect(start.variant, GainerPillVariant.filled);
+      expect(countSignalSurfaces(tester).keys, 1);
+      // „…“ als kleine Werkzeugtaste rechts im Kopf, auf Höhe der Kennung.
+      final menu = find.byKey(const ValueKey('training-today-actions'));
+      expect(
+        tester.widget<GainerMenuButton>(find.byType(GainerMenuButton)).plain,
+        isTrue,
+      );
+      expect(
+        (tester.getCenter(menu).dy -
+                tester.getCenter(findKennung('Heute · Training')).dy)
+            .abs(),
+        lessThan(2),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('training-today-start')));
+      await settle(tester);
+      expect(started, [pushId]);
+    });
+
+    testWidgets('mehr als drei Übungen: die ersten drei und „N weitere“', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Push');
+        await saveCycle([push.planId, null]);
+      });
+      await pumpCard(
+        tester,
+        layout: TrainingTodayLayout.panel,
+        exercises: const ['A', 'B', 'C', 'D', 'E'],
+      );
+
+      expect(find.text('A · B · C · 2 weitere'), findsOneWidget);
+    });
+
+    testWidgets('Ruhetag: kompakte Zeile ohne Taste', (tester) async {
+      await tester.runAsync(() async {
+        final pull = await seedPlan(harness, name: 'Pull');
+        await saveCycle([null, pull.planId]);
+      });
+      await pumpCard(tester, layout: TrainingTodayLayout.panel);
+
+      expect(findKennung('Heute · Training'), findsOneWidget);
+      expect(find.text('Ruhetag'), findsOneWidget);
+      expect(find.textContaining('Nächstes: Pull am'), findsOneWidget);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(countSignalSurfaces(tester).groups, 0);
+    });
+
+    testWidgets('erledigt: Haken-Quadrat in Textfarbe statt Signal', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Push');
+        await saveCycle([push.planId, null]);
+        await seedFinishedFromPlan(
+          harness,
+          push,
+          DateTime.utc(2026, 10, 17, 7),
+        );
+      });
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      await pumpCard(tester, layout: TrainingTodayLayout.panel);
+
+      expect(find.text('Push · erledigt'), findsOneWidget);
+      expect(find.byType(TrainingDoneMark), findsOneWidget);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(countSignalSurfaces(tester).groups, 0);
+    });
+  });
+
+  test('showsMainAction: offen oder laufend ja, sonst nein', () async {
+    final push = await seedPlan(harness, name: 'Push');
+    final noSchedule = await harness.repository.schedule.readProjection();
+    expect(
+      TrainingTodayCard.showsMainAction(noSchedule, running: false),
+      isFalse,
+    );
+    expect(
+      TrainingTodayCard.showsMainAction(noSchedule, running: true),
+      isTrue,
+    );
+    await saveCycle([push.planId, null]);
+    final open = await harness.repository.schedule.readProjection();
+    expect(TrainingTodayCard.showsMainAction(open, running: false), isTrue);
+    await saveCycle([null, push.planId]);
+    final rest = await harness.repository.schedule.readProjection();
+    expect(TrainingTodayCard.showsMainAction(rest, running: false), isFalse);
+  });
+
+  testWidgets('der Trainings-Tab behält „Heute: Push“ mit „Starten“', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push');
+      await saveCycle([push.planId, null]);
+    });
+    await pumpCard(tester);
+
+    expect(find.text('Heute: Push'), findsOneWidget);
+    expect(find.text('Starten'), findsOneWidget);
+    expect(findKennung('Heute · Training'), findsNothing);
+  });
 
   testWidgets('das Pull-down meldet Training und gewählte Aktion', (
     tester,

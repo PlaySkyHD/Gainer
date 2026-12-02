@@ -215,7 +215,7 @@ void main() {
     expect(find.text('noch 212 g'), findsOneWidget);
   });
 
-  testWidgets('over target shows the excess as „zu viel“ in warning colour', (
+  testWidgets('over target shows the excess as „über Ziel“ in warning colour', (
     tester,
   ) async {
     await _pumpCard(
@@ -242,7 +242,7 @@ void main() {
     );
     expect(_warning('über Ziel'), findsOneWidget);
     expect(find.text('übrig'), findsNothing);
-    expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal zu viel'));
+    expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal über Ziel'));
   });
 
   testWidgets('without a target there is no ring, only eaten and macros', (

@@ -692,7 +692,7 @@ class _TrainingCount extends StatelessWidget {
             key: const ValueKey('overview-training-count'),
             value: '$count',
             size: GainerReadoutSize.xl,
-            semanticsLabel: '$count $words',
+            semanticsLabel: '$count',
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
