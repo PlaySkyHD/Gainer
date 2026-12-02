@@ -9,9 +9,9 @@ import '../../../domain/models/nutrition/water_intake.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../sync/day_adoption.dart' show waterAmountSetLocallyKey;
+import '../sync/day_row_selection.dart';
 import '../sync/local_conflict_recovery.dart' show waterIntakeAggregateType;
 import '../sync/local_sync_store.dart';
-import 'day_row_selection.dart';
 
 export '../sync/local_conflict_recovery.dart' show waterIntakeAggregateType;
 
