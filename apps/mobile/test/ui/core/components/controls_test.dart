@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 
 import 'component_harness.dart';
 
@@ -112,6 +113,60 @@ void main() {
         );
       }
       semantics.dispose();
+    });
+  });
+
+  group('GainerSearchField', () {
+    Border? frame(WidgetTester tester) {
+      for (final box in tester.widgetList<DecoratedBox>(
+        find.ancestor(
+          of: find.byType(CupertinoSearchTextField),
+          matching: find.byType(DecoratedBox),
+        ),
+      )) {
+        if (box.position == DecorationPosition.foreground) {
+          return (box.decoration as BoxDecoration).border as Border?;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('Feld mit Radius 8, Fokus als 2-pt-Rand, Barcode als '
+        'Werkzeugtaste', (tester) async {
+      var scans = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: GainerSearchField(
+            placeholder: 'Lebensmittel oder Marke',
+            onScanBarcode: () => scans++,
+          ),
+        ),
+      );
+      final colors = GainerColors.light;
+      final field = tester.widget<CupertinoSearchTextField>(
+        find.byType(CupertinoSearchTextField),
+      );
+      expect(field.backgroundColor, colors.elevatedSurface);
+      expect(field.borderRadius, BorderRadius.circular(GainerRadii.field));
+      expect(frame(tester), isNull);
+
+      await tester.tap(find.byType(CupertinoSearchTextField));
+      await tester.pump();
+      expect(frame(tester), Border.all(color: colors.primaryText, width: 2));
+
+      final barcode = tester.widget<GainerToolbarButton>(
+        find.byType(GainerToolbarButton),
+      );
+      expect(barcode.semanticLabel, 'Barcode scannen');
+      await tester.tap(find.byType(GainerToolbarButton));
+      expect(scans, 1);
+    });
+
+    testWidgets('ohne Barcode keine Werkzeugtaste', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(child: const GainerSearchField()),
+      );
+      expect(find.byType(GainerToolbarButton), findsNothing);
     });
   });
 

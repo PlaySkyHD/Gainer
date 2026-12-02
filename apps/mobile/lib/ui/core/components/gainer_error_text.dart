@@ -134,7 +134,10 @@ class _GlyphMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = (style ?? GainerTypography.label).copyWith(color: color);
     final size = GainerDesign.glyph(context, (text.fontSize ?? 13) + 3);
+    // Nur so breit wie nötig, damit der Hinweis auch neben anderem stehen
+    // kann; bei knapper Breite bricht der Text um.
     return Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -142,7 +145,7 @@ class _GlyphMessage extends StatelessWidget {
           child: GainerGlyphIcon(glyph, size: size, color: color),
         ),
         const SizedBox(width: GainerSpacing.xs),
-        Expanded(child: Text(message, style: text)),
+        Flexible(child: Text(message, style: text)),
       ],
     );
   }
