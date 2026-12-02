@@ -502,6 +502,32 @@ void main() {
       final mutation = await lastMutation();
       expect(mutation.aggregateId, serverId);
       expect(mutation.baseVersion, 3);
+      // Werte der bestätigten Zeile bleiben erhalten.
+      expect((mutation.body! as Map<String, dynamic>)['steps'], 4000);
+    });
+
+    test('der Health-Import meldet und ändert die bestätigte Zeile', () async {
+      final conflict = await repository.importHealthWeight(
+        probeId: 'p1',
+        localDate: day,
+        weightKg: 70,
+        replaceExistingCheckIn: false,
+        sessionGuard: () => true,
+      );
+      expect(conflict.status, HealthCheckInCommitStatus.dayConflict);
+      expect(conflict.checkInId, serverId);
+
+      final imported = await repository.importHealthWeight(
+        probeId: 'p2',
+        localDate: day,
+        weightKg: 70,
+        replaceExistingCheckIn: true,
+        sessionGuard: () => true,
+      );
+      expect(imported.checkInId, serverId);
+      final mutation = await lastMutation();
+      expect(mutation.aggregateId, serverId);
+      expect(mutation.baseVersion, 3);
     });
 
     test('updateSteps schreibt an die bestätigte Zeile', () async {

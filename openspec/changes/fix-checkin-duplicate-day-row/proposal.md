@@ -6,9 +6,10 @@
 
 - `BodyRepository.read()` liefert je Datum genau einen Check-in, die bestätigte Zeile zuerst (`onePerLocalDate`).
 - Alle Check-in-Schreiber (`saveCheckIn`, `updateSteps`, `updateBodyComposition`, `recordRestingMeasurement`, `flushPendingResting`, Health-Import) wählen die Tageszeile über `pickDayRow`, also die bestätigte.
+- `TrainingLogRepository.readCheckIns()` (Kalender, Körpergewicht für Trainingsvolumen und Zusammenfassung) liefert ebenfalls je Datum einen Check-in, die bestätigte zuerst.
 - `day_row_selection.dart` zieht von `nutrition/` nach `sync/` neben `day_adoption.dart`, weil Ernährung, Wasser, Aktivität und Körper die Auswahl teilen.
 
-Non-Goals: keine Änderung an `adoptLocalDay`, am Sync-Protokoll oder am Server; die abgelehnte lokale Zeile wird nicht aufgeräumt.
+Non-Goals: keine Änderung an `adoptLocalDay`, am Sync-Protokoll oder am Server; die abgelehnte lokale Zeile wird nicht aufgeräumt. Ihre Werte fließen nicht in die bestätigte Zeile ein und bleiben nur im Sync-Konflikt sichtbar, wo der Nutzer sie verwerfen kann; das war schon vor dieser Änderung so.
 
 ## Capabilities
 

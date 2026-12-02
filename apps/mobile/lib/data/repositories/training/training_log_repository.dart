@@ -9,6 +9,7 @@ import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../profile/personal_data.dart';
+import '../sync/day_row_selection.dart';
 import '../sync/local_sync_store.dart';
 import 'api_exercise_catalog_provider.dart';
 import 'mobility_catalog_provider.dart';
@@ -207,9 +208,10 @@ class TrainingLogRepository {
     ];
   }
 
-  /// Lokale Check-ins, die für die Statistik zu einem Training gehören.
+  /// Lokale Check-ins, die für die Statistik zu einem Training gehören; je
+  /// Datum einer, die vom Server bestätigte Zeile zuerst (#322).
   Future<List<DailyCheckIn>> readCheckIns() async => [
-    for (final row in await store.readAggregates(_checkInType))
+    for (final row in onePerLocalDate(await store.readAggregates(_checkInType)))
       DailyCheckIn.fromJson(_asMap(row.workingCopy)),
   ];
 
