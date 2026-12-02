@@ -23,6 +23,8 @@ void main() {
       double.tryParse(env['GAINER_SCREENSHOT_TEXT_SCALE'] ?? '') ?? 1;
   // „Kontrast erhöhen“ aus den iOS-Bedienungshilfen.
   final highContrast = env['GAINER_SCREENSHOT_HIGH_CONTRAST'] == '1';
+  // Farbwelt (`--world`), Standard Signal.
+  final world = screenshotWorld(env['GAINER_SCREENSHOT_WORLD']);
 
   testWidgets(
     'captures app screenshots for design review',
@@ -52,7 +54,9 @@ void main() {
           for (final scenario in screenshotScenarios)
             if (filter.hasMatch(scenario.id)) scenario,
         ];
-        final index = StringBuffer('# Gainer Screenshots\n\n');
+        final index = StringBuffer(
+          '# Gainer Screenshots (Farbwelt ${world.name})\n\n',
+        );
         final failures = <String>[];
         final sheets = <String, List<(String, ui.Image)>>{};
 
@@ -61,7 +65,8 @@ void main() {
           tester.platformDispatcher.platformBrightnessTestValue = dark
               ? Brightness.dark
               : Brightness.light;
-          final theme = GainerTheme.forBrightness(
+          final theme = GainerTheme.forWorld(
+            world,
             dark ? Brightness.dark : Brightness.light,
             highContrast: highContrast,
           );
@@ -93,7 +98,10 @@ void main() {
                   key: boundary,
                   child: ScreenshotDeviceChrome(
                     dark: dark,
-                    child: fixture.app(theme),
+                    child: ScreenshotAppearance(
+                      world: world,
+                      child: fixture.app(theme),
+                    ),
                   ),
                 ),
               );

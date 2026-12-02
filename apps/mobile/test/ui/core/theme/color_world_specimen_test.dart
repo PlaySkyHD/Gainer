@@ -1,11 +1,19 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/training/set_row.dart';
 
 /// Farbwelten im Einsatz (Spec 3.7, 8.3, 12.3 T2): `GainerDesign.preview`
 /// zeigt eine fremde Welt in fester Helligkeit, etwa auf der Seite
-/// „Darstellung“.
+/// „Darstellung“. Der Musterbogen zeigt jede Welt mit allen Bausteinen, die
+/// Signal, Umkehrung oder Fenster tragen, in Hell, Dunkel und beiden
+/// HC-Fassungen.
 void main() {
+  _specimenGoldens();
+
   group('GainerDesign.preview', () {
     late BuildContext inside;
     late BuildContext outside;
@@ -164,4 +172,370 @@ void main() {
       expect(MediaQuery.platformBrightnessOf(outside), Brightness.light);
     });
   });
+}
+
+/// Varianten des Musterbogens (Spec 12.3 T2): Hell, Dunkel, Hell HC und
+/// Dunkel HC, je Welt. Textgröße 2,0 prüfen die Bausteine selbst.
+const _variants = <({String suffix, Brightness brightness, bool highContrast})>[
+  (suffix: 'light', brightness: Brightness.light, highContrast: false),
+  (suffix: 'dark', brightness: Brightness.dark, highContrast: false),
+  (suffix: 'light_hc', brightness: Brightness.light, highContrast: true),
+  (suffix: 'dark_hc', brightness: Brightness.dark, highContrast: true),
+];
+
+/// 3 Welten × 4 Varianten = 12 Goldens unter
+/// `goldens/specimen_<welt>_<variante>.png`.
+void _specimenGoldens() {
+  group('Musterbogen', () {
+    for (final world in GainerColorWorlds.all) {
+      for (final variant in _variants) {
+        testWidgets('${world.id} ${variant.suffix}', (tester) async {
+          tester.view.physicalSize = const Size(800, 740);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final focus = [for (var i = 0; i < 9; i++) FocusNode()];
+          addTearDown(() {
+            for (final node in focus) {
+              node.dispose();
+            }
+          });
+          final boundary = GlobalKey();
+          // Weiche Schatten wie auf dem Gerät (Tableiste, Anzeigefenster,
+          // Bestätigung); flutter_test prüft den Wert direkt nach dem Test.
+          final shadows = debugDisableShadows;
+          debugDisableShadows = false;
+          try {
+            await _pumpAndMatch(tester, boundary, world, variant, focus);
+          } finally {
+            debugDisableShadows = shadows;
+          }
+        }, tags: ['golden']);
+      }
+    }
+  });
+}
+
+Future<void> _pumpAndMatch(
+  WidgetTester tester,
+  GlobalKey boundary,
+  GainerColorWorld world,
+  ({String suffix, Brightness brightness, bool highContrast}) variant,
+  List<FocusNode> focus,
+) async {
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundary,
+      child: _SpecimenApp(
+        world: world,
+        brightness: variant.brightness,
+        highContrast: variant.highContrast,
+        child: _Specimen(focus: focus),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  // Der Bogen steht in dieser Welt und zeigt ihr Signal.
+  final specimen = tester.element(find.byType(_Specimen));
+  expect(GainerDesign.worldOf(specimen), same(world));
+  expect(GainerDesign.colorsOf(specimen).signal, switch ((
+    variant.brightness,
+    variant.highContrast,
+  )) {
+    (Brightness.dark, false) => world.signals.dark,
+    (Brightness.dark, true) => world.signals.darkHighContrast,
+    (Brightness.light, false) => world.signals.light,
+    (Brightness.light, true) => world.signals.lightHighContrast,
+  });
+  await expectLater(
+    find.byKey(boundary),
+    matchesGoldenFile('goldens/specimen_${world.id}_${variant.suffix}.png'),
+  );
+  expect(tester.takeException(), isNull);
+  // Haltezeit und Ausblenden der Bestätigung laufen aus.
+  await tester.pump(gainerConfirmationDuration);
+  await tester.pumpAndSettle();
+}
+
+/// App mit Farbwelt, Helligkeit und „Kontrast erhöhen“ wie
+/// `GainerMobileApp`: `GainerDesign` im `builder`, damit auch die
+/// Bestätigung im Root-Overlay die Welt sieht.
+class _SpecimenApp extends StatelessWidget {
+  const _SpecimenApp({
+    required this.world,
+    required this.brightness,
+    required this.highContrast,
+    required this.child,
+  });
+
+  final GainerColorWorld world;
+  final Brightness brightness;
+  final bool highContrast;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoApp(
+      debugShowCheckedModeBanner: false,
+      theme: GainerTheme.forWorld(
+        world,
+        brightness,
+        highContrast: highContrast,
+      ),
+      builder: (context, navigator) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(platformBrightness: brightness, highContrast: highContrast),
+        child: GainerDesign(colorWorld: world, child: navigator!),
+      ),
+      home: Builder(
+        builder: (context) => ColoredBox(
+          color: GainerDesign.colorsOf(context).background,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Musterbogen in zwei Spalten. Oben bleibt Platz für die Bestätigung.
+class _Specimen extends StatefulWidget {
+  const _Specimen({required this.focus});
+
+  /// Fokusknoten der drei Satzzeilen (Gewicht, Wdh., RIR).
+  final List<FocusNode> focus;
+
+  @override
+  State<_Specimen> createState() => _SpecimenState();
+}
+
+class _SpecimenState extends State<_Specimen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showGainerConfirmation(context, 'Gespeichert');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        72,
+        GainerSpacing.m,
+        GainerSpacing.m,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: _leftColumn()),
+          const SizedBox(width: GainerSpacing.l),
+          Expanded(child: _rightColumn()),
+        ],
+      ),
+    );
+  }
+
+  Widget _leftColumn() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // Panel mit Skalen: Leitskala, Nebenskala, über Ziel.
+      const GainerCard(
+        header: GainerPanelHeader(kennung: 'Ernährung'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerScale(
+              progress: 0.527,
+              endLabel: '2.400 Ziel',
+              semanticsLabel: '1.264 von 2.400 Kilokalorien',
+            ),
+            SizedBox(height: GainerSpacing.s),
+            GainerScale(
+              progress: 0.64,
+              emphasis: GainerScaleEmphasis.secondary,
+              semanticsLabel: 'Protein',
+            ),
+            SizedBox(height: GainerSpacing.s),
+            GainerScale(progress: 1.13, semanticsLabel: 'über Ziel'),
+          ],
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      // Tasten: gefüllt, tonal, deaktiviert.
+      GainerPillButton(
+        label: 'Training starten',
+        icon: CupertinoIcons.play_fill,
+        expand: true,
+        onPressed: () {},
+      ),
+      const SizedBox(height: GainerSpacing.xs),
+      GainerPillButton(
+        label: 'Pause starten',
+        icon: CupertinoIcons.timer,
+        variant: GainerPillVariant.tonal,
+        expand: true,
+        onPressed: () {},
+      ),
+      const SizedBox(height: GainerSpacing.xs),
+      const GainerPillButton(label: 'Sichern', expand: true, onPressed: null),
+      const SizedBox(height: GainerSpacing.m),
+      // Satzzeilen: erledigt, aktuell, offen.
+      GainerCard(child: _setRows()),
+      const SizedBox(height: GainerSpacing.m),
+      // Chips und Schalter.
+      Row(
+        children: [
+          GainerChoiceChip(
+            label: 'Heute',
+            selected: true,
+            expand: false,
+            onTap: () {},
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          GainerChoiceChip(
+            label: 'Nein',
+            selected: false,
+            expand: false,
+            onTap: () {},
+          ),
+          const Spacer(),
+          GainerSwitch(value: true, onChanged: (_) {}),
+          const SizedBox(width: GainerSpacing.xs),
+          GainerSwitch(value: false, onChanged: (_) {}),
+        ],
+      ),
+    ],
+  );
+
+  Widget _setRows() {
+    final focus = widget.focus;
+    SetRow row(
+      int index, {
+      required LoggedSet set,
+      bool recorded = false,
+      bool current = false,
+    }) => SetRow(
+      loggedSet: set,
+      label: '${index + 1}',
+      kind: ExerciseKind.strength,
+      unit: WeightUnit.kg,
+      showRir: false,
+      previous: const LoggedSet(setId: 'v', weightKg: 95, repetitions: 8),
+      weightFocus: focus[index * 3],
+      repetitionsFocus: focus[index * 3 + 1],
+      rirFocus: focus[index * 3 + 2],
+      onWeightChanged: (_) {},
+      onRepetitionsChanged: (_) {},
+      onRirChanged: (_) {},
+      onLabelTap: null,
+      onNotesTap: () {},
+      menuSections: const [],
+      recorded: recorded,
+      current: current,
+      checkGroup: 'sets-specimen',
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SetGridHeader(
+          kind: ExerciseKind.strength,
+          unit: WeightUnit.kg,
+          showRir: false,
+        ),
+        row(
+          0,
+          set: const LoggedSet(setId: 'a', weightKg: 95, repetitions: 8),
+          recorded: true,
+        ),
+        const SizedBox(height: GainerSpacing.xs),
+        row(1, set: const LoggedSet(setId: 'b'), current: true),
+        const SizedBox(height: GainerSpacing.xs),
+        row(2, set: const LoggedSet(setId: 'c')),
+      ],
+    );
+  }
+
+  Widget _rightColumn() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // Kalender mit heute (Umkehrung) und gewähltem Tag (Rahmen).
+      GainerCalendar(
+        value: DateTime(2026, 12, 9),
+        today: DateTime(2026, 12, 2),
+        onChanged: (_) {},
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      // Anzeigefenster mit Segmentskala, wie die Pausenleiste.
+      GainerDisplayWindow(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.all(GainerSpacing.m),
+        child: Builder(
+          builder: (context) {
+            final colors = GainerDesign.colorsOf(context);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const GainerScale(
+                  progress: 0.53,
+                  emphasis: GainerScaleEmphasis.segmented,
+                  segments: 6,
+                  semanticsLabel: '1:24 von 3:00',
+                ),
+                const SizedBox(height: GainerSpacing.s),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const GainerKennung('Pause'),
+                          const GainerReadout(
+                            value: '1:24',
+                            size: GainerReadoutSize.xl,
+                            animate: false,
+                            semanticsLabel: '1 Minute 24 Sekunden',
+                          ),
+                          Text(
+                            'Kniebeuge · Satz 2',
+                            style: GainerTypography.footnote.copyWith(
+                              color: colors.secondaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GainerPillButton(
+                      label: '+15 s',
+                      variant: GainerPillVariant.tonal,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      GainerFloatingTabBar(
+        items: const [
+          GainerTabItem(
+            label: 'Übersicht',
+            icon: CupertinoIcons.square_grid_2x2,
+          ),
+          GainerTabItem(label: 'Check-in', icon: CupertinoIcons.gauge),
+          GainerTabItem(label: 'Essen', icon: CupertinoIcons.cart),
+          GainerTabItem(label: 'Training', icon: CupertinoIcons.flame),
+          GainerTabItem(label: 'Mehr', icon: CupertinoIcons.ellipsis),
+        ],
+        currentIndex: 3,
+        onTap: (_) {},
+      ),
+    ],
+  );
 }
