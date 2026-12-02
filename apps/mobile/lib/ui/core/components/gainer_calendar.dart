@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_toolbar_button.dart';
 
 /// Deutsche Monatsnamen, Januar zuerst.
 const gainerMonthNames = [
@@ -231,13 +232,12 @@ class _GainerCalendarState extends State<GainerCalendar> {
         ),
         if (_view == _CalendarView.days) ...[
           _arrow(
-            colors,
             icon: CupertinoIcons.chevron_left,
             label: 'Vorheriger Monat',
             onPressed: _canGoBack ? () => _shiftMonth(-1) : null,
           ),
+          const SizedBox(width: GainerSpacing.xs),
           _arrow(
-            colors,
             icon: CupertinoIcons.chevron_right,
             label: 'Nächster Monat',
             onPressed: _canGoForward ? () => _shiftMonth(1) : null,
@@ -247,26 +247,15 @@ class _GainerCalendarState extends State<GainerCalendar> {
     );
   }
 
-  Widget _arrow(
-    GainerColors colors, {
+  /// Pfeile als Werkzeugtasten; gesperrt bleibt das Feld stehen.
+  Widget _arrow({
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
-  }) => Semantics(
-    button: true,
-    enabled: onPressed != null,
-    label: label,
-    excludeSemantics: true,
-    child: CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(44),
-      onPressed: onPressed,
-      child: Icon(
-        icon,
-        size: 20,
-        color: onPressed == null ? colors.disabledText : colors.accent,
-      ),
-    ),
+  }) => GainerToolbarButton(
+    icon: icon,
+    semanticLabel: label,
+    onPressed: onPressed,
   );
 
   Widget _days(GainerColors colors) {
@@ -395,7 +384,10 @@ class _GainerCalendarState extends State<GainerCalendar> {
   }
 }
 
-/// Ein Tag im Raster: gefüllter Kreis für die Auswahl, Akzentfarbe für heute.
+/// Ein Tag im Raster (Spec 3.4): quadratisch 40 × 40 mit Radius 8. Heute
+/// ist eine Umkehrung, ein gewählter Tag trägt einen 1,5-pt-Rahmen in
+/// Textfarbe; heute und gewählt zeigt die Umkehrung im Rahmen mit 2 pt
+/// Abstand.
 class _DayCell extends StatefulWidget {
   const _DayCell({
     required this.day,
@@ -416,6 +408,10 @@ class _DayCell extends StatefulWidget {
   State<_DayCell> createState() => _DayCellState();
 }
 
+/// Rahmen der Auswahl und Abstand der Umkehrung darin.
+const double _frame = 1.5;
+const double _frameGap = 2;
+
 class _DayCellState extends State<_DayCell> {
   var _pressed = false;
 
@@ -423,31 +419,44 @@ class _DayCellState extends State<_DayCell> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final day = widget.day;
+    final today = widget.today;
+    final selected = widget.selected;
     final foreground = !widget.enabled
         ? colors.disabledText
-        : widget.selected
+        : today
         ? colors.onAccent
-        : widget.today
-        ? colors.accent
         : colors.primaryText;
-    // Heute trägt einen Ring statt einer Tönung: Akzentziffer auf getönter
-    // Fläche bliebe hell unter 4,5:1.
-    final fill = widget.selected
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Heute füllt die ganze Zelle, außer sie ist zugleich gewählt: Dann
+    // steht die Umkehrung im Rahmen.
+    final fill = today && !selected
         ? colors.accent
         : _pressed
         ? colors.highlight
-        : null;
-    final ring = widget.today && !widget.selected;
+        : colors.accent.withValues(alpha: 0);
     final label =
         '${_weekdayLong[day.weekday - 1]}, ${day.day}. '
         '${gainerMonthNames[day.month - 1]} ${day.year}'
-        '${widget.today ? ', heute' : ''}';
+        '${today ? ', heute' : ''}';
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '${day.day}',
+        style: GainerTypography.body.copyWith(
+          fontSize: 19,
+          fontWeight: selected || today ? FontWeight.w600 : FontWeight.w400,
+          color: foreground,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
       enabled: widget.enabled,
       label: label,
       excludeSemantics: true,
+      onTap: widget.enabled ? widget.onTap : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: widget.enabled
@@ -460,32 +469,37 @@ class _DayCellState extends State<_DayCell> {
         onTap: widget.enabled ? widget.onTap : null,
         child: Center(
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
             curve: Curves.easeOut,
             width: 40,
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: fill,
-              shape: BoxShape.circle,
-              border: ring
-                  ? Border.all(color: colors.accent, width: 1.5)
-                  : null,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${day.day}',
-                style: GainerTypography.body.copyWith(
-                  fontSize: 19,
-                  fontWeight: widget.selected || widget.today
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                  color: foreground,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+              borderRadius: BorderRadius.circular(GainerRadii.chip),
+              border: Border.all(
+                color: selected
+                    ? colors.primaryText
+                    : colors.primaryText.withValues(alpha: 0),
+                width: _frame,
               ),
             ),
+            child: today && selected
+                ? Container(
+                    key: const ValueKey('gainer-calendar-today-fill'),
+                    margin: const EdgeInsets.all(_frameGap),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.accent,
+                      borderRadius: BorderRadius.circular(
+                        GainerRadii.chip - _frame - _frameGap,
+                      ),
+                    ),
+                    child: number,
+                  )
+                : number,
           ),
         ),
       ),

@@ -99,7 +99,6 @@ class GainerChoiceChip extends StatelessWidget {
         horizontal: gainerChoiceChipPadding - _border,
         vertical: GainerSpacing.xs - _border,
       ),
-      alignment: expand ? Alignment.center : null,
       decoration: BoxDecoration(
         color: chosen ? colors.accent : colors.surface,
         border: Border.all(
@@ -108,8 +107,12 @@ class GainerChoiceChip extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(GainerRadii.chip),
       ),
+      // Mittig, ohne in der Höhe zu wachsen.
       child: expand
-          ? FittedBox(fit: BoxFit.scaleDown, child: content)
+          ? Center(
+              heightFactor: 1,
+              child: FittedBox(fit: BoxFit.scaleDown, child: content),
+            )
           : content,
     );
     return Padding(

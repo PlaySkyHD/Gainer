@@ -1,8 +1,25 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_haptics.dart';
 
-/// Umschalter mit Rollenfarben, z. B. „Tagebuch | Pläne | Statistik“.
+/// Rand über und unter der Spur: Er gehört zur Trefferfläche (44 pt), die
+/// Spur selbst ist 40 pt hoch.
+const double _hitMargin = (GainerSizes.minHit - 40) / 2;
+
+/// Innenabstand der Spur um den Daumen.
+const double _trackInset = 2;
+
+/// Segment-Steuerung (Spec 6.2), etwa „Tagebuch | Pläne | Statistik“.
+///
+/// - Spur `segmentTrack` mit Radius 10, 40 pt hoch, Trefferfläche 44 pt.
+/// - Daumen `segmentThumb` mit Radius 8 und 1-px-Kante; er blendet beim
+///   Wechsel in 120 ms über, statt zu gleiten.
+/// - Gewähltes Label in Textfarbe 600; freie Labels in Sekundärtext 400,
+///   mit „Kontrast erhöhen“ in Textfarbe 400 (Sekundärtext erreicht auf der
+///   HC-Spur nicht 4,5:1). Die Auswahl erkennt man dort am Daumen.
+/// - VoiceOver: jedes Segment ist ein Button in einer exklusiven Gruppe mit
+///   „ausgewählt“.
 class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   const GainerSegmentedControl({
     required this.options,
@@ -18,44 +35,131 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   final T? value;
   final ValueChanged<T> onChanged;
 
+  void _select(T option) {
+    if (option == value) return;
+    GainerHaptics.selection();
+    onChanged(option);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final track = colors.segmentTrack;
-    final thumb = colors.segmentThumb;
-    return SizedBox(
-      width: double.infinity,
-      child: CupertinoSlidingSegmentedControl<T>(
-        groupValue: value,
-        backgroundColor: track,
-        thumbColor: thumb,
-        onValueChanged: (selected) {
-          if (selected != null) onChanged(selected);
+    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final keys = options.keys.toList();
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // Die Segmente melden sich einzeln bei VoiceOver.
+        excludeFromSemantics: true,
+        // Der Tipp zählt auf der ganzen Breite und im Rand über und unter
+        // der Spur.
+        onTapUp: (details) {
+          final width = constraints.hasBoundedWidth
+              ? constraints.maxWidth
+              : (context.size?.width ?? 0);
+          if (keys.isEmpty || width <= 0) return;
+          final segment = (width - 2 * _trackInset) / keys.length;
+          final index = ((details.localPosition.dx - _trackInset) / segment)
+              .floor()
+              .clamp(0, keys.length - 1);
+          _select(keys[index]);
         },
-        children: {
-          for (final entry in options.entries)
-            entry.key: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: GainerSpacing.xs,
-                vertical: GainerSpacing.xs,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  entry.value,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.label.copyWith(
-                    fontSize: 14,
-                    fontWeight: entry.key == value
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: colors.primaryText,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: _hitMargin),
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.all(_trackInset),
+            decoration: BoxDecoration(
+              color: colors.segmentTrack,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                for (final option in keys)
+                  Expanded(
+                    child: _Segment(
+                      label: options[option]!,
+                      selected: option == value,
+                      highContrast: highContrast,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 120),
+                      onTap: () => _select(option),
+                    ),
                   ),
-                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({
+    required this.label,
+    required this.selected,
+    required this.highContrast,
+    required this.duration,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool highContrast;
+  final Duration duration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final free = highContrast ? colors.primaryText : colors.secondaryText;
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: 40 - 2 * _trackInset),
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.xs,
+          vertical: GainerSpacing.xxs,
+        ),
+        // Nicht gewählt bleibt derselbe Daumen, nur durchsichtig: so blendet
+        // die Auswahl über.
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.segmentThumb
+              : colors.segmentThumb.withValues(alpha: 0),
+          border: Border.all(
+            color: selected ? colors.edge : colors.edge.withValues(alpha: 0),
+          ),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        // Mittig, ohne in der Höhe zu wachsen.
+        child: Center(
+          heightFactor: 1,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: GainerTypography.label.copyWith(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? colors.primaryText : free,
               ),
             ),
-        },
+          ),
+        ),
       ),
     );
   }
