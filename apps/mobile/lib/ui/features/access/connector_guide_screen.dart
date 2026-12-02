@@ -66,8 +66,10 @@ class ConnectorGuideScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
+        // Was der Assistent darf und wie die Freigabe endet; als Kennung
+        // kurz genug (Spec 4.3).
         const GainerGroupedSection(
-          header: 'Gut zu wissen',
+          header: 'Zugriff',
           children: [
             GainerListRow(
               title: 'Lesen',
