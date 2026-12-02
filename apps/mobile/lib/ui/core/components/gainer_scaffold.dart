@@ -219,21 +219,22 @@ class _GainerScaffoldState extends State<GainerScaffold> {
   /// Toolbar-Aktionen statt des blanken Systempfeils. Modale Vollbilder
   /// schließen mit X.
   Widget? _leading(BuildContext context) {
-    final route = ModalRoute.of(context);
-    final modal = route is PageRoute && route.fullscreenDialog;
-    final back =
-        widget.leading ??
-        (route != null && route.canPop && route.impliesAppBarDismissal
-            ? GainerToolbarButton(
-                icon: modal
-                    ? CupertinoIcons.xmark
-                    : CupertinoIcons.chevron_left,
-                semanticLabel: modal ? 'Schließen' : 'Zurück',
-                onPressed: () => Navigator.of(context).maybePop(),
-              )
-            : null);
+    final back = widget.leading ?? _back(context);
     if (back == null) return null;
     return GainerToolbarLeadingSlot(link: _toolbarLink, child: back);
+  }
+
+  Widget? _back(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.canPop || !route.impliesAppBarDismissal) {
+      return null;
+    }
+    final modal = route is PageRoute && route.fullscreenDialog;
+    return GainerToolbarButton(
+      icon: modal ? CupertinoIcons.xmark : CupertinoIcons.chevron_left,
+      semanticLabel: modal ? 'Schließen' : 'Zurück',
+      onPressed: () => Navigator.of(context).maybePop(),
+    );
   }
 
   Widget? _trailing() {
