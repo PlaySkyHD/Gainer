@@ -699,8 +699,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Gewichtskarte oben und Verlaufszeile zeigen dasselbe Gewicht.
-    expect(find.text('77,2 kg'), findsNWidgets(2));
+    // Gewichtskarte oben (Anzeige, gelesen als „77,2 Kilogramm“) und
+    // Verlaufszeile zeigen dasselbe Gewicht.
+    expect(find.bySemanticsLabel('77,2 Kilogramm'), findsOneWidget);
+    expect(find.text('77,2 kg'), findsOneWidget);
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
     expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
@@ -1005,8 +1007,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 80 kg = 176,4 lbs in Heute-Zeile und Verlauf, ohne „kg“.
-    expect(find.text('176,4 lbs'), findsNWidgets(2));
+    // 80 kg = 176,4 lbs in Gewichtskarte und Verlauf, ohne „kg“.
+    expect(find.bySemanticsLabel('176,4 Pfund'), findsOneWidget);
+    expect(find.text('176,4 lbs'), findsOneWidget);
     expect(find.textContaining(' kg'), findsNothing);
 
     // Der Check-in-Editor startet in der Kontoeinheit.
