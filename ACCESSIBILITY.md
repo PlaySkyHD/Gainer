@@ -16,8 +16,10 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 ## Darstellung
 
 - **Erscheinungsbild:** Unter „Mehr › Darstellung“ wählst du „Automatisch“ (folgt iOS), „Hell“ oder „Dunkel“. Die Wahl wirkt sofort, ohne Neustart und ohne Verlust von Eingaben, und gilt auch für Tastatur, Teilen-Sheet und Systemdialoge. Sie bleibt nur auf dem Gerät, auch nach dem Abmelden.
-- **VoiceOver:** Die Seite liest erst die Überschrift „Erscheinungsbild“, dann jede Wahl mit „ausgewählt“. Ab der 1,5-fachen Textgröße stehen die drei Wahlen als Zeilen mit Häkchen untereinander.
-- **Kontrast und Textgröße** stellt nur iOS ein („Kontrast erhöhen“, Textgröße); die App folgt beidem und hat dafür keinen eigenen Schalter.
+- **VoiceOver:** Die Seite liest erst die Überschrift „Erscheinungsbild“, dann jede Wahl als ein Element mit Gruppennamen („Erscheinungsbild, Automatisch, ausgewählt“). Ab der 1,5-fachen Textgröße stehen die drei Wahlen als Zeilen mit Häkchen untereinander.
+- **Farbwelt:** Darunter wählst du die Signalfarbe: „Signal“ (Gelb, Standard), „Mint“ (wie das App-Symbol) oder „Iris“ (Violett). Sie ändert nur die Fläche von Hauptaktion, Fortschritt und Laufendem; Texte, Flächen, Warn- und Fehlerfarben bleiben gleich, und jede Welt besteht dieselben Kontrast- und Farbfehlsichtigkeitsprüfungen (Protan, Deutan, Tritan) wie Signal. Die Wahl wirkt sofort ohne Neustart und bleibt nur auf dem Gerät.
+- **Farbwelt mit VoiceOver:** Jedes Panel ist ein Element mit Name und Beschreibung („Mint, wie das App-Symbol“) und „ausgewählt“ in einer exklusiven Gruppe. Die Vorschau (Dunkel und Hell nebeneinander) ist rein visuell und wird nicht vorgelesen; die gewählte Welt erkennt man auch ohne Farbe an der Kante in Textfarbe und am Häkchen. Ab der 1,3-fachen Textgröße steht die Vorschau über dem Text.
+- **Kontrast und Textgröße** stellt nur iOS ein („Kontrast erhöhen“, Textgröße); die App folgt beidem und hat dafür keinen eigenen Schalter. Die Vorschau zeigt mit „Kontrast erhöhen“ die kontrastreichen Farben.
 
 ## Was wir umsetzen
 
@@ -31,7 +33,7 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 
 ## Design „Graphit Signal“
 
-- **Farbe trägt nie allein Information.** Das Signalgelb ist nur Fläche (die eine Hauptaktion, laufender Fortschritt), nie Text oder Symbol. Aktionen erkennt man an der Form: Taste mit Fläche, Symbol im Aktionsrahmen, Chevron oder Werkzeugtaste. Warnungen tragen ein Dreieck, Fehler ein Achteck, immer mit Text; beides wird angesagt, Fehler genau einmal.
+- **Farbe trägt nie allein Information.** Die Signalfarbe (je nach Farbwelt Gelb, Mint oder Violett) ist nur Fläche (die eine Hauptaktion, laufender Fortschritt), nie Text oder Symbol. Aktionen erkennt man an der Form: Taste mit Fläche, Symbol im Aktionsrahmen, Chevron oder Werkzeugtaste. Warnungen tragen ein Dreieck, Fehler ein Achteck, immer mit Text; beides wird angesagt, Fehler genau einmal.
 - **Auswahl als Umkehrung:** Gewählter Tab, Chip, Kalendertag, Schnellwahl und eingeschalteter Schalter stehen invertiert, Chips zusätzlich mit Häkchen. VoiceOver meldet „ausgewählt“ in einer exklusiven Gruppe, Schalter „ein“ oder „aus“.
 - **Kennungen** (kleine Versalien in Geist Mono wie „ERNÄHRUNG“ oder „SATZ 3 VON 3“) liest VoiceOver in normaler Schreibung, nie buchstabenweise. Ein Test prüft, dass keine Versalien im Semantikbaum stehen.
 - **Anzeigen** (große Zahlen in Geist Mono) lesen Zahl und Einheit als ein Element („82,4 Kilogramm“, „Volumen, 120 Kilogramm“). Sie wachsen bis zum 1,3-Fachen, Beschriftungen daneben voll; Kennzahlen stapeln sich ab 1,3.
@@ -73,6 +75,7 @@ Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/
 - Die App gibt es nur für iOS. Android und Web werden nicht unterstützt.
 - Diagramme (zum Beispiel Verläufe und Herzfrequenz) sind visuell; VoiceOver liest Zusammenfassungen, nicht jeden Datenpunkt.
 - Widgets und Live Activity haben noch keine eigenen Farben für „Kontrast erhöhen“; der Sekundärtext im hellen Home-Widget erreicht dann 6,84:1 statt 7:1. Die Dynamic Island zeigt als Ausnahme einen kleinen Ring statt einer Skala.
+- Widgets und Live Activity folgen der Farbwelt nicht und zeigen immer „Signal“ (Gelb); die Seite „Darstellung“ sagt das in ihrer Fußnote.
 - Die Muskelkarte ist eine Grafik. VoiceOver liest eine Beschreibung und bietet jeden markierten Muskel als eigene Aktion an.
 - Barcode- und Etiketten-Scan setzen das Ausrichten der Kamera voraus. Lebensmittel lassen sich alternativ per Suche, Diktat oder manuell erfassen.
 - Die App ist nur auf Deutsch verfügbar.

@@ -6,6 +6,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/services/appearance/appearance_controller.dart';
+import 'package:gainer_mobile/domain/models/appearance/appearance_settings.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/appearance/appearance_scope.dart';
 
 /// Ein Zustand der App, der als Screenshot festgehalten wird. [run] startet
 /// in der Tab-Ansicht „Übersicht“ und navigiert zum Ziel; danach nimmt der
@@ -188,6 +192,71 @@ Future<void> loadScreenshotFonts(String fontDirectory) async {
 /// Statusleiste und Home-Indikator wie auf einem iPhone, damit Bilder den
 /// sicheren Bereich realistisch zeigen. Liegt über der App und fängt keine
 /// Taps ab.
+/// Farbwelt der Screenshots (`tool/screenshots.sh --world <id>`), wie in
+/// `GainerMobileApp`: `GainerDesign` mit der Welt aus der Darstellungswahl
+/// und `AppearanceScope` für Mehr › Darstellung. Ein Tipp auf eine Welt in
+/// einem Szenario färbt die App sofort um.
+///
+/// Liegt um die `CupertinoApp` der Fixture; Helligkeit und „Kontrast
+/// erhöhen“ kommen aus der Testansicht (`MediaQuery.fromView`).
+class ScreenshotAppearance extends StatefulWidget {
+  const ScreenshotAppearance({
+    required this.world,
+    required this.child,
+    super.key,
+  });
+
+  final GainerColorWorld world;
+  final Widget child;
+
+  @override
+  State<ScreenshotAppearance> createState() => _ScreenshotAppearanceState();
+}
+
+class _ScreenshotAppearanceState extends State<ScreenshotAppearance> {
+  late final AppearanceController _controller = AppearanceController.inMemory(
+    AppearanceSettings(colorWorldId: widget.world.id),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.fromView(
+      view: View.of(context),
+      child: AppearanceScope(
+        controller: _controller,
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, child) => GainerDesign(
+            colorWorld: GainerColorWorlds.byId(_controller.value.colorWorldId),
+            child: child!,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Welt zur Id aus `--world`; eine unbekannte Id ist ein Bedienfehler.
+GainerColorWorld screenshotWorld(String? id) {
+  if (id == null || id.isEmpty) return GainerColorWorlds.standard;
+  for (final world in GainerColorWorlds.all) {
+    if (world.id == id) return world;
+  }
+  final known = GainerColorWorlds.all.map((world) => world.id).join(', ');
+  throw ArgumentError.value(
+    id,
+    'world',
+    'Unbekannte Farbwelt (bekannt: $known)',
+  );
+}
+
 class ScreenshotDeviceChrome extends StatelessWidget {
   const ScreenshotDeviceChrome({
     required this.child,

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/appearance/appearance_controller.dart';
 import 'package:gainer_mobile/domain/models/appearance/appearance_settings.dart';
@@ -14,7 +15,8 @@ import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
 
 /// Gruppe „App“ in Mehr (Spec 8.3, 9.6): Zeile „Darstellung“ mit Symbol,
-/// aktueller Wahl als Wert und Chevron; sie öffnet die Seite „Darstellung“.
+/// aktueller Wahl als Wert („Signal · Automatisch“) und Chevron; sie öffnet
+/// die Seite „Darstellung“.
 void main() {
   setUpAll(loadGainerFonts);
 
@@ -48,7 +50,7 @@ void main() {
     final listRow = tester.widget<GainerListRow>(row());
     expect(listRow.title, 'Darstellung');
     expect(listRow.leadingIcon, CupertinoIcons.circle_lefthalf_fill);
-    expect(listRow.value, 'Automatisch');
+    expect(listRow.value, 'Signal · Automatisch');
     expect(listRow.showChevron, isTrue);
   });
 
@@ -59,11 +61,104 @@ void main() {
 
     await controller.setMode(AppearanceMode.dark);
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
+
+    await controller.setColorWorld('mint');
+    await tester.pump();
+    expect(tester.widget<GainerListRow>(row()).value, 'Mint · Dunkel');
 
     await controller.setMode(AppearanceMode.light);
+    await controller.setColorWorld('iris');
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Hell');
+    expect(tester.widget<GainerListRow>(row()).value, 'Iris · Hell');
+  });
+
+  group('Wert neben oder unter dem Titel', () {
+    /// Zeile wie in Mehr: Seitenrand 16 pt, Breite [width], Textgröße
+    /// [scale], echte Schriften.
+    Future<void> pumpInMore(
+      WidgetTester tester, {
+      required double width,
+      required double scale,
+    }) async {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controller = AppearanceController.inMemory(
+        const AppearanceSettings(colorWorldId: 'mint'),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.light,
+          builder: (context, child) => GainerDesign(child: child!),
+          home: CupertinoPageScaffold(
+            child: AppearanceScope(
+              controller: controller,
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+                  child: AppearanceMoreSection(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// Der Titel steht in einer Zeile, nicht mitten im Wort umgebrochen.
+    void expectTitleInOneLine(WidgetTester tester) {
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('Darstellung'),
+      );
+      expect(
+        title.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(title.size.width + 0.5),
+      );
+    }
+
+    testWidgets('rechts, wenn beides in eine Zeile passt (393 pt, 1,0)', (
+      tester,
+    ) async {
+      await pumpInMore(tester, width: 393, scale: 1);
+
+      final listRow = tester.widget<GainerListRow>(row());
+      expect(listRow.value, 'Mint · Automatisch');
+      expect(listRow.subtitle, isNull);
+      expectTitleInOneLine(tester);
+    });
+
+    for (final (width, scale) in [(320.0, 1.0), (393.0, 1.2), (393.0, 1.4)]) {
+      testWidgets('als Untertitel, wenn der Wert den Titel umbräche '
+          '($width pt, $scale)', (tester) async {
+        await pumpInMore(tester, width: width, scale: scale);
+
+        final listRow = tester.widget<GainerListRow>(row());
+        expect(listRow.value, isNull);
+        expect(listRow.subtitle, 'Mint · Automatisch');
+        expect(
+          tester.getTopLeft(find.text('Mint · Automatisch')).dy,
+          greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
+        );
+        expectTitleInOneLine(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('eine unbekannte Welt zeigt Signal', (tester) async {
+    final controller = AppearanceController.inMemory(
+      const AppearanceSettings(colorWorldId: 'volt'),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpSection(tester, controller: controller);
+
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
   });
 
   testWidgets('öffnet „Darstellung“ mit dem Controller der App', (
@@ -91,7 +186,7 @@ void main() {
   ) async {
     await pumpSection(tester);
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Automatisch');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
     await tester.tap(row());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dunkel'));
@@ -99,7 +194,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
   });
 
   group('in Mehr', () {
@@ -154,7 +249,7 @@ void main() {
         if (scale >= 1.5) {
           // Bei großer Schrift steht der Wert unter dem Titel.
           expect(
-            tester.getTopLeft(find.text('Automatisch')).dy,
+            tester.getTopLeft(find.text('Signal · Automatisch')).dy,
             greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
           );
         }

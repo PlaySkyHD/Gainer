@@ -9,6 +9,7 @@
 #   tool/screenshots.sh --filter 'nutrition|goal' --theme dark
 #   tool/screenshots.sh --out /tmp/shots --scale 3 --text-scale 1.4
 #   tool/screenshots.sh --high-contrast        # „Kontrast erhöhen“ (iOS)
+#   tool/screenshots.sh --world mint           # Farbwelt: signal, mint, iris
 # Ergebnis: <out>/<theme>/<id>.png, Übersichtsbögen <out>/contact-*.png und
 # <out>/index.md mit Beschreibung und Fehlern. Standard-Ausgabe:
 # ../../artifacts/mobile/screenshots (nicht versioniert).
@@ -22,6 +23,7 @@ themes='light,dark'
 scale=2
 text_scale=1
 high_contrast=0
+world=signal
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out="$2"; shift 2 ;;
@@ -30,7 +32,8 @@ while [[ $# -gt 0 ]]; do
     --scale) scale="$2"; shift 2 ;;
     --text-scale) text_scale="$2"; shift 2 ;;
     --high-contrast) high_contrast=1; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --world) world="$2"; shift 2 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 64 ;;
   esac
 done
@@ -50,6 +53,13 @@ if [[ ! -f "$fonts/Inter-SemiBold.ttf" ]]; then
   done
 fi
 
+# Ids aus GainerColorWorlds.all; eine neue Welt braucht die Freigabe des
+# Besitzers und steht dann auch hier.
+case "$world" in
+  signal|mint|iris) ;;
+  *) echo "Unbekannte Farbwelt: $world (bekannt: signal, mint, iris)" >&2; exit 64 ;;
+esac
+
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 # Ein gefilterter Lauf ersetzt nur seine eigenen Bilder.
@@ -65,6 +75,7 @@ GAINER_SCREENSHOT_THEMES="$themes" \
 GAINER_SCREENSHOT_SCALE="$scale" \
 GAINER_SCREENSHOT_TEXT_SCALE="$text_scale" \
 GAINER_SCREENSHOT_HIGH_CONTRAST="$high_contrast" \
+GAINER_SCREENSHOT_WORLD="$world" \
   flutter test --reporter failures-only test/screenshots/app_screenshots_test.dart
 
 echo "Screenshots: $out"

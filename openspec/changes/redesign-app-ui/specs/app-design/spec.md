@@ -425,6 +425,30 @@ Was gerade läuft, SHALL in einem Anzeigefenster erscheinen: Pausenleiste, groß
 - **WHEN** ein Check-in gesichert wird
 - **THEN** erscheint die Bestätigung „Check-in gesichert“ oben als dunkles Fenster
 
+### Requirement: Farbwelten
+
+Die App SHALL unter „Mehr › Darstellung“ die Farbwelten „Signal“ (Signalgelb, Standard), „Mint“ (wie das App-Symbol) und „Iris“ (Violett) anbieten, je mit Vorschau in Hell und Dunkel. Eine Farbwelt MUST nur die Signalfarbe ändern; Flächen, Texte, Bedeutungs- und Statusfarben bleiben gleich. Die Wahl wirkt sofort ohne Neustart und bleibt nur auf dem Gerät. Widgets und Live Activity zeigen immer die Farbwelt Signal.
+
+#### Scenario: Farbwelt wechseln
+- **GIVEN** die App zeigt die Farbwelt Signal
+- **WHEN** der Nutzer unter „Mehr › Darstellung“ das Panel „Mint“ tippt
+- **THEN** sind Signaltasten, Skalenfüllungen und erledigte Satz-Haken sofort mint, ohne Sichern und ohne Neustart, die Seite bleibt offen und „Mint“ ist ausgewählt
+
+#### Scenario: Bedeutungsfarben bleiben fest
+- **GIVEN** die Farbwelt Iris und ein überschrittenes Fettziel
+- **WHEN** die Übersicht die Makros zeigt
+- **THEN** steht „über Ziel“ weiter in Warnfarbe mit Warnsymbol, und Texte, Flächen und Kanten sehen aus wie in der Farbwelt Signal
+
+#### Scenario: Live Activity bleibt Signal
+- **GIVEN** die Farbwelt Mint und eine laufende Pause
+- **WHEN** der Nutzer den Sperrbildschirm ansieht
+- **THEN** zeigt die Live Activity den Pausenbalken in Signalgelb, und die Seite „Darstellung“ nennt das in ihrer Fußnote
+
+#### Scenario: Farbwelt mit VoiceOver wählen
+- **GIVEN** VoiceOver ist aktiv und die Farbwelt Mint gewählt
+- **WHEN** der Fokus auf dem Panel „Mint“ liegt
+- **THEN** liest VoiceOver „Mint, wie das App-Symbol, ausgewählt“ als ein Element, und die Vorschau liest es nicht vor
+
 ### Requirement: Uhrzeit- und Dauerauswahl
 
 Uhrzeiten SHALL über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit Schrittweite und Einheit („−5 min“) gewählt werden; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet mit einem gekennzeichneten Vorschlag („Vorschlag 23:00“); gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“. Dauern werden über Minus, Plus und Vorschläge gewählt.
