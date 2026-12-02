@@ -1,8 +1,6 @@
-## Lessons learned
+## Agent workflow
 
 Issue-Delivery und Skill-Schichten: [.agents/skills/architecture.md](.agents/skills/architecture.md). Einstieg: `deliver-issue <nummer|url>` oder `deliver-issues <auswahl>`. Nach fachlichen Skills führt der zuständige Aufrufer die Retro aus; eigenständige Aufträge unter L5 über `run-with-retro` abschließen (Vertrag: [.agents/skills/domain-completion.md](.agents/skills/domain-completion.md)).
-
-Before working in this repo or briefing subagents, read `docs/agent-lessons-learned.md` (worktrees start on main, Swift only builds in CI, Pigeon/format, golden previews via `apps/mobile/tool/preview_goldens.sh`, deploy steps, design and sync rules). Read it from the remote, not from the local checkout: `git fetch origin`, then `git show origin/main:docs/agent-lessons-learned.md`. A local `main` can lag far behind `origin/main` and hold outdated rules, so never treat it as current (check with `git rev-list --left-right --count main...origin/main`); start new branches from `origin/main` in an own worktree and leave the main checkout untouched. Put these two commands, not just the file path, in every subagent prompt.
 
 ## graphify
 

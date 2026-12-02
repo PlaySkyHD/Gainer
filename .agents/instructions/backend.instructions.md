@@ -24,8 +24,9 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 - `UserOwnedEntity.UserId` behält `private set`: EF Core mappt per Konvention nur Properties mit Setter, sonst hängt die Nutzerisolation am expliziten Mapping jeder Entität. Sonar S1144 ist dafür in `sonar-backend.yml` ausgenommen.
 - Schreibende Handler prüfen die Basisversion, erhöhen `Version` und melden Abweichungen über die fachliche `*ConflictException`. `SyncMutationProcessor` übersetzt sie in Sync-Codes.
 - Ein Unique-Fehler ist nur dann ein Konflikt, wenn wirklich ein anderer Stand existiert. Werden Kindzeilen mit gleichen IDs ersetzt, das Entfernen zuerst mit `SaveChanges` abschließen, beides in einer Transaktion.
-- Migrationen: `dotnet ef migrations add` mit Startprojekt `src/Gainer.Infrastructure`, danach `dotnet format`.
+- Migrationen: `dotnet ef migrations add` mit Startprojekt `src/Gainer.Infrastructure`, danach `dotnet format` (generierte Dateien haben BOM und Block-Namespace). Hat `main` eine eigene Migration bekommen, nach dem Mergen von `main` die eigene mit `python3 scripts/regenerate_migration.py --name <Name>` neu erzeugen.
 - Neue Antwortfelder sind optional. Der Build erzeugt `contracts/openapi/Gainer.Api.json`; die Datei gehört in den Commit.
+- Die OpenAPI-Prüfung vergleicht gegen den ersten Elternteil des Merge-Refs, nicht gegen `pull_request.base.sha`. `accepted-breaking-changes.json` erst leeren, wenn alle offenen PRs `main` nach dem Vertragsbruch enthalten. Ein Re-Run nutzt den alten Merge-Commit; für einen neuen Stand pushen oder `main` mergen.
 
 ## MCP-Connector
 
@@ -49,7 +50,9 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 
 ## Tests
 
-- Neues Verhalten bekommt einen Test, bevorzugt einen Integrationstest gegen Postgres (`PostgreSqlTestFixture`, Testcontainers). Aufruf: `dotnet test <testprojekt> --filter <klassen> --verbosity quiet --logger "console;verbosity=minimal"`, direkt ohne `sg docker`; Docker-Zugang siehe Lessons, Abschnitt 4. `quiet` dämpft die Build-Ausgabe, der Logger zeigt fehlgeschlagene Tests mit Name und Meldung; ohne ihn meldet `quiet` nur „1 failed“ und ein zweiter Lauf ist nötig. Nur die betroffenen Testklassen laufen lassen (`--filter`), die CI prüft den Rest.
+- Neues Verhalten bekommt einen Test, bevorzugt einen Integrationstest gegen Postgres (`PostgreSqlTestFixture`, Testcontainers). Aufruf: `dotnet test <testprojekt> --filter <klassen> --verbosity quiet --logger "console;verbosity=minimal"`, direkt aufrufen. Scheitert `docker info`, beim Nutzer nachfragen; kein Workaround (kein lokales Postgres, kein `apt install`, kein Dienst auf dem Host). `quiet` dämpft die Build-Ausgabe, der Logger zeigt fehlgeschlagene Tests mit Name und Meldung; ohne ihn meldet `quiet` nur „1 failed“ und ein zweiter Lauf ist nötig. Nur die betroffenen Testklassen laufen lassen (`--filter`), die CI prüft den Rest.
 - Datenbanktests holen sich mit `PostgreSqlTestFixture.CreateMigratedDatabaseAsync()` eine eigene Datenbank (Kopie der einmal migrierten Vorlage) und laufen parallel. Kein eigener Container je Klasse, kein `[DoNotParallelize]`, kein `MigrateAsync` im Test-Setup; nur Migrationstests nehmen `CreateEmptyDatabaseAsync()`. Gemeinsamer Zustand zwischen Tests (statische Felder, Umgebungsvariablen) ist ein Fehler im Test.
 - Datenzugriffe prüfen Nutzerisolation mit mindestens zwei Testnutzern.
+- Tests nicht auf die Größe des Basiskatalogs bauen (über 1.000 Übungen, nach Name sortiert). Eigene Testübungen bekommen einen eindeutigen Namen und werden per Suche gefunden (z. B. `Search("Movement", …)` in `ExerciseCatalogSyncPersistenceTests`), nicht auf der ersten Seite oder unter den ersten Treffern erwartet. Tests alter Migrationen zählen mit dem festen Stand von damals (`baseExercisesAtTheTime`).
+- Nach Änderungen an `contracts/fixtures/*.json` `dotnet test` ohne `--no-build` ausführen; die Fixtures werden beim Build nach `bin/` kopiert, sonst prüft C# die alte Kopie.
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.

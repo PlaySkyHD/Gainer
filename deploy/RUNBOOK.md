@@ -145,3 +145,13 @@ For the local drill use `RESTIC_REPOSITORY=rclone::azureblob:<container>/<path>`
 - Before deployment, record current API, migrator, and edge image digests. On a failed health check, restore all three previous immutable references in `/etc/gainer/deployment.env` and run `docker compose up -d --wait` again.
 - Follow expand/contract migrations: deploy additive schema before new code and remove old columns only after every rollback candidate no longer uses them.
 - Never run `docker compose down -v` in production. Rollbacks change image references, not volumes.
+
+## Rewriting main history
+
+Only on an explicit operator decision.
+
+- Back up with `git clone --mirror` first and rewrite in a separate clone. Do not use `--prune-empty`; it drops intentionally empty commits such as "ci: trigger checks".
+- Compare the number of commits and merges and the subject lines before and after.
+- Merge or close open pull requests first. GitHub closes them on the force-push and does not reopen them.
+- Disable the ruleset only for the push, push with `git push --force-with-lease=main:<old-sha>` and re-enable the ruleset immediately.
+- `refs/pull/*` keep old commits visible on GitHub; only GitHub Support can remove them.

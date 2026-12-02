@@ -53,7 +53,7 @@ one appears.
    smallest change that works. Fix the case that happened, not every case
    that could. If you are on the default branch, create a branch first. In
    this repo every change is an OpenSpec change, archived in the same PR
-   (`docs/agent-lessons-learned.md`, section 8).
+   (`openspec archive <change> -y`, then `openspec validate --specs --strict`).
 2. **Prove it.** Get proof for every change you made. See "Proof".
 3. **Get feedback.** Use [sol-loop](../sol-loop/SKILL.md) to verify changes.
    Then run [code-review](../code-review/SKILL.md) on the same diff: this repo's
