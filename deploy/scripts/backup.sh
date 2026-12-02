@@ -40,7 +40,9 @@ pg_dump \
   --file="$work/database.dump"
 
 tar -C /source -czf "$work/persistent-keys.tar.gz" data-protection
-if ! restic snapshots >/dev/null 2>&1; then
+# The probe also waits for a lock: a locked repository would otherwise look missing and the
+# init below would fail with a misleading "config file already exists".
+if ! restic snapshots --retry-lock 10m >/dev/null 2>&1; then
   restic init
 fi
 # A fixed host: every `compose run` gets a new container id as hostname, and forget groups by

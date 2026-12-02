@@ -75,26 +75,6 @@ The manually dispatched `Deploy production` workflow builds immutable API, migra
 
 Install the matching public key on the VPS only after verifying its fingerprint. Prefer a dedicated deployment account and a narrowly scoped sudoers rule over unrestricted root SSH. The workflow uses GitHub's short-lived token to authenticate the server to GHCR during the rollout; no long-lived registry password is required. Production values such as `OPENFOODFACTS_CONTACT_EMAIL` remain in `/etc/gainer/deployment.env` and are never copied into GitHub Actions.
 
-### Pre-migration backup
-
-`deploy-release.sh` checks for pending migrations after pulling the images and before `up`:
-
-1. `docker compose … run --rm migrator --check-pending` runs the **new** migrator image in check mode. It applies nothing, prints only the IDs of the migrations the database lacks and exits with 0 (nothing pending), 3 (migrations pending) or another code on failure. It starts PostgreSQL if it is not running.
-2. Exit 0: no backup, the log says `No pending migrations, skipping pre-migration backup.` Pure code deploys take no longer.
-3. Exit 3: a backup runs through the backup service with `BACKUP_EXTRA_TAG=pre-migration`. Its snapshot carries the tags `gainer-vps` and `pre-migration` and follows the normal retention, so it usually stays as the snapshot of its day.
-4. If the backup or the check fails, the deployment stops before the migrator or the new API starts. The `ERR` trap restores the previous image references and keeps the previous release running.
-
-Backups wait up to 10 minutes for a concurrent run (daily timer or another deploy backup) instead of failing on the restic lock. The deploy job therefore has a 30-minute timeout.
-
-Emergency switch: if the backup storage is down and a migration must still go out, add `GAINER_SKIP_PRE_MIGRATION_BACKUP=1` to `/etc/gainer/deployment.env` by hand on the VPS. The deploy then skips the backup and logs a `WARNING` that it migrates without one. Remove the line again right after this deployment; there is deliberately no workflow input for it. Only the exact value `1` counts.
-
-For a manual deploy with the commands above, run the same check and, on exit 3, the backup before `up`:
-
-```sh
-docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml run --rm migrator --check-pending
-docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm -e BACKUP_EXTRA_TAG=pre-migration backup
-```
-
 Before reloading host Caddy, smoke-test the loopback edge while preserving the public Host header:
 
 ```sh
@@ -122,6 +102,26 @@ Strict-Transport-Security "max-age=31536000; includeSubDomains"
 Do not use `preload` until every subdomain is permanently HTTPS-only.
 
 Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. Invite colleagues through the operator endpoints; this role never grants access to fitness data.
+
+### Pre-migration backup
+
+`deploy-release.sh` checks for pending migrations after pulling the images and before `up`:
+
+1. `docker compose … run --rm migrator --check-pending` runs the **new** migrator image in check mode. It applies nothing, prints only the IDs of the migrations the database lacks and exits with 0 (nothing pending), 3 (migrations pending) or another code on failure. It starts PostgreSQL if it is not running.
+2. Exit 0: no backup, the log says `No pending migrations, skipping pre-migration backup.` Pure code deploys take no longer.
+3. Exit 3: a backup runs through the backup service with `BACKUP_EXTRA_TAG=pre-migration`. Its snapshot carries the tags `gainer-vps` and `pre-migration` and follows the normal retention, so it usually stays as the snapshot of its day.
+4. If the backup or the check fails, the deployment stops before the migrator or the new API starts. The `ERR` trap restores the previous image references and keeps the previous release running.
+
+Backups wait up to 10 minutes for a concurrent run (daily timer or another deploy backup) instead of failing on the restic lock. The deploy job therefore has a 30-minute timeout.
+
+Emergency switch: if the backup storage is down and a migration must still go out, add `GAINER_SKIP_PRE_MIGRATION_BACKUP=1` to `/etc/gainer/deployment.env` by hand on the VPS. The deploy then skips the backup and logs a `WARNING` that it migrates without one. Remove the line again right after this deployment; there is deliberately no workflow input for it. Only the exact value `1` counts.
+
+For a manual deploy with the commands at the start of this section, run the same check and, on exit 3, the backup before `up`:
+
+```sh
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml run --rm migrator --check-pending
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm -e BACKUP_EXTRA_TAG=pre-migration backup
+```
 
 ### Correct exercise muscles
 
