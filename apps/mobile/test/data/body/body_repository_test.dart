@@ -438,6 +438,90 @@ void main() {
     });
   });
 
+  group('Doppelzeile eines Datums (#322)', () {
+    final serverId = testId(900);
+    const day = '2026-10-12';
+
+    DailyCheckInInput input({double? calories}) => DailyCheckInInput(
+      localDate: day,
+      weightKg: 71,
+      caloriesKcal: calories,
+      proteinGrams: null,
+      carbohydrateGrams: null,
+      fatGrams: null,
+      steps: null,
+      sleepMinutes: null,
+    );
+
+    /// Lokaler, nie bestätigter Check-in (kleinere ID, steht beim Lesen
+    /// vorn) und der gezogene Server-Check-in desselben Datums, den
+    /// adoptLocalDay nicht übernommen hat.
+    setUp(() async {
+      await repository.saveCheckIn(input(calories: 2000));
+      await database
+          .into(database.localResources)
+          .insert(
+            LocalResourcesCompanion.insert(
+              aggregateType: 'daily-check-in',
+              aggregateId: serverId,
+              envelopeJson: serverEnvelope(
+                aggregateId: serverId,
+                snapshot: const DailyCheckIn(
+                  localDate: day,
+                  weightKg: 72,
+                  caloriesKcal: 1800,
+                  proteinGrams: null,
+                  carbohydrateGrams: null,
+                  fatGrams: null,
+                  steps: 4000,
+                  sleepMinutes: null,
+                  createdAtUtc: '2026-10-12T06:00:00.000Z',
+                  updatedAtUtc: '2026-10-12T06:00:00.000Z',
+                ).toJson(),
+                version: 3,
+              ).encode(),
+              updatedAtEpochMs: 0,
+            ),
+          );
+    });
+
+    Future<LocalMutation> lastMutation() async =>
+        (await repository.store.readOutbox(aggregateType: 'daily-check-in'))
+            .last;
+
+    test(
+      'der Verlauf zeigt den Tag einmal, mit der bestätigten Zeile',
+      () async {
+        final checkIns = (await repository.read()).checkIns;
+        expect(checkIns.map((item) => item.id), [serverId]);
+      },
+    );
+
+    test('saveCheckIn schreibt an die bestätigte Zeile', () async {
+      expect(await repository.saveCheckIn(input(calories: 2500)), serverId);
+      final mutation = await lastMutation();
+      expect(mutation.aggregateId, serverId);
+      expect(mutation.baseVersion, 3);
+    });
+
+    test('updateSteps schreibt an die bestätigte Zeile', () async {
+      expect(await repository.updateSteps(localDate: day, steps: 9000), isTrue);
+      expect((await lastMutation()).aggregateId, serverId);
+    });
+
+    test('Ruhewerte gehen an die bestätigte Zeile', () async {
+      expect(
+        await repository.recordRestingMeasurement(
+          localDate: day,
+          restingHeartRateBpm: 55,
+          restingHrvMs: 60,
+        ),
+        RestingMeasurementStatus.savedToCheckIn,
+      );
+      expect((await lastMutation()).aggregateId, serverId);
+    });
+  });
+
   group('Körperfett und fettfreie Masse', () {
     Future<void> save({
       double weight = 80,
