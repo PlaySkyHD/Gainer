@@ -147,4 +147,121 @@ void main() {
       expect(label.style?.color, GainerColors.light.destructive);
     });
   });
+
+  group('Graphit', () {
+    testWidgets('Schnellaktionen sind Kacheln auf dem Feld mit Radius 12, '
+        'Symbol in Textfarbe, Beschriftung in footnote', (tester) async {
+      await _openSheet(tester, []);
+      final colors = GainerColors.light;
+      final tile = tester.widget<Container>(
+        find.byKey(const ValueKey('gainer-action-tile-Verschieben')),
+      );
+      final face = tile.decoration! as BoxDecoration;
+      expect(face.color, colors.elevatedSurface);
+      expect(face.borderRadius, BorderRadius.circular(GainerRadii.panel));
+      expect(
+        tester
+            .widget<Icon>(find.byIcon(CupertinoIcons.arrow_up_arrow_down))
+            .color,
+        colors.accent,
+      );
+      final label = tester.widget<Text>(find.text('Verschieben')).style!;
+      expect(label.fontSize, GainerTypography.footnote.fontSize);
+    });
+
+    testWidgets('Gruppenzeilen wie Listenzeilen: Symbol vorn in Textfarbe, '
+        'destruktiv am Ende in Rot', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerActionSheet<String>(
+            title: 'Eintrag',
+            groups: [
+              [
+                GainerSheetAction(
+                  label: 'Kopieren',
+                  icon: CupertinoIcons.doc_on_doc,
+                  value: 'copy',
+                ),
+                GainerSheetAction(
+                  label: 'Teilen',
+                  icon: CupertinoIcons.share,
+                  value: 'share',
+                  enabled: false,
+                  hint: 'Ohne Verbindung nicht möglich',
+                ),
+              ],
+            ],
+            quickActions: [
+              GainerSheetAction(
+                label: 'Löschen',
+                icon: CupertinoIcons.trash,
+                value: 'delete',
+                destructive: true,
+              ),
+            ],
+          ),
+        ),
+      );
+      final colors = GainerColors.light;
+      final icon = find.byIcon(CupertinoIcons.doc_on_doc);
+      expect(tester.widget<Icon>(icon).color, colors.accent);
+      expect(
+        tester.getTopLeft(icon).dx,
+        lessThan(tester.getTopLeft(find.text('Kopieren')).dx),
+      );
+      expect(
+        tester
+            .getSize(
+              find.ancestor(
+                of: find.text('Kopieren'),
+                matching: find.byType(GainerPressable),
+              ),
+            )
+            .height,
+        greaterThanOrEqualTo(52),
+      );
+      // Deaktiviert blass statt durchsichtig.
+      expect(
+        tester.widget<Text>(find.text('Teilen')).style?.color,
+        colors.disabledText,
+      );
+      expect(
+        find.ancestor(of: find.text('Teilen'), matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      // Destruktiv steht als rote Zeile ganz unten.
+      expect(
+        tester.getTopLeft(find.text('Löschen')).dy,
+        greaterThan(tester.getTopLeft(find.text('Teilen')).dy),
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(CupertinoIcons.trash)).color,
+        colors.destructive,
+      );
+    });
+
+    testWidgets('Dialog mit Radius 14', (tester) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerStackedDialog<String>(
+            title: 'Training löschen?',
+            message: 'Dieser Vorgang kann nicht rückgängig gemacht werden.',
+            actions: [GainerDialogAction(label: 'Abbrechen', value: 'cancel')],
+          ),
+        ),
+      );
+      final box = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('Training löschen?'),
+              matching: find.byType(Container),
+            )
+            .last,
+      );
+      expect(
+        (box.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.circular(14),
+      );
+    });
+  });
 }

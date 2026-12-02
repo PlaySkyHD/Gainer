@@ -46,7 +46,8 @@ Future<T?> showGainerActionSheet<T>({
   );
 }
 
-/// Gerundetes Bottom-Sheet: Titel mit X, Reihe gleich breiter Aktionen, darunter Gruppen.
+/// Kontext-Sheet: Titel mit X, Reihe gleich breiter Kacheln, darunter Gruppen
+/// wie Listenzeilen; destruktive Aktionen stehen als rote Zeile am Ende.
 class GainerActionSheet<T> extends StatelessWidget {
   const GainerActionSheet({
     required this.title,
@@ -114,14 +115,9 @@ class GainerActionSheet<T> extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var i = 0; i < group.length; i++) ...[
+                            // Haarlinien in voller Breite wie in Listen.
                             if (i > 0)
-                              Container(
-                                height: 0.5,
-                                margin: const EdgeInsets.only(
-                                  left: GainerSpacing.m,
-                                ),
-                                color: colors.separator,
-                              ),
+                              Container(height: 0.5, color: colors.separator),
                             _GroupRow<T>(action: group[i]),
                           ],
                         ],
@@ -147,19 +143,26 @@ class _QuickAction<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final tint = action.destructive ? colors.destructive : colors.accent;
+    // Kachel: Feld mit Radius 12, Symbol in Textfarbe, Beschriftung in
+    // footnote (Spec 6.2).
     return GainerPressable(
       semanticLabel: action.label,
       effect: GainerPressEffect.scale,
       onTap: () => Navigator.of(context).pop<T>(action.value),
       child: Container(
+        key: ValueKey('gainer-action-tile-${action.label}'),
         constraints: const BoxConstraints(minHeight: 72),
         padding: const EdgeInsets.symmetric(
           horizontal: GainerSpacing.xxs,
           vertical: GainerSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+          color: colors.elevatedSurface,
+          borderRadius: BorderRadius.circular(GainerRadii.panel),
+        ),
+        foregroundDecoration: BoxDecoration(
+          border: Border.all(color: colors.fieldBorder),
+          borderRadius: BorderRadius.circular(GainerRadii.panel),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -175,7 +178,7 @@ class _QuickAction<T> extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GainerTypography.caption.copyWith(
+              style: GainerTypography.footnote.copyWith(
                 color: action.destructive
                     ? colors.destructive
                     : colors.primaryText,
@@ -188,6 +191,8 @@ class _QuickAction<T> extends StatelessWidget {
   }
 }
 
+/// Gruppenzeile wie eine Listenzeile: Symbol vorn in Textfarbe (destruktiv
+/// rot), mindestens 52 hoch, deaktiviert blass mit Grund darunter.
 class _GroupRow<T> extends StatelessWidget {
   const _GroupRow({required this.action});
 
@@ -196,14 +201,19 @@ class _GroupRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final row = GainerPressable(
+    final tint = !action.enabled
+        ? colors.disabledText
+        : action.destructive
+        ? colors.destructive
+        : colors.accent;
+    return GainerPressable(
       semanticLabel: action.label,
       semanticHint: action.hint,
       onTap: action.enabled
           ? () => Navigator.of(context).pop<T>(action.value)
           : null,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: GainerSpacing.m,
@@ -211,6 +221,12 @@ class _GroupRow<T> extends StatelessWidget {
           ),
           child: Row(
             children: [
+              Icon(
+                action.icon,
+                size: GainerDesign.glyph(context, 22),
+                color: tint,
+              ),
+              const SizedBox(width: GainerSpacing.s),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,7 +235,9 @@ class _GroupRow<T> extends StatelessWidget {
                     Text(
                       action.label,
                       style: GainerTypography.body.copyWith(
-                        color: action.destructive
+                        color: !action.enabled
+                            ? colors.disabledText
+                            : action.destructive
                             ? colors.destructive
                             : colors.primaryText,
                       ),
@@ -234,18 +252,10 @@ class _GroupRow<T> extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                action.icon,
-                size: GainerDesign.glyph(context, 20),
-                color: action.destructive
-                    ? colors.destructive
-                    : colors.secondaryText,
-              ),
             ],
           ),
         ),
       ),
     );
-    return action.enabled ? row : Opacity(opacity: 0.4, child: row);
   }
 }

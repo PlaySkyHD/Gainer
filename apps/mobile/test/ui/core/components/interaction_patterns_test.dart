@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -776,6 +777,123 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         });
+      }
+    });
+  });
+
+  group('GainerScaffold', () {
+    testWidgets('großer Titel in display, kompakter Titel in headline', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerScaffold(
+            title: 'Mehr',
+            children: [Text('Inhalt')],
+          ),
+        ),
+      );
+      final theme = CupertinoTheme.of(tester.element(find.text('Inhalt')))
+          .textTheme;
+      expect(
+        theme.navLargeTitleTextStyle.fontSize,
+        GainerTypography.display.fontSize,
+      );
+      expect(
+        theme.navLargeTitleTextStyle.fontWeight,
+        GainerTypography.display.fontWeight,
+      );
+      expect(
+        theme.navTitleTextStyle.fontSize,
+        GainerTypography.headline.fontSize,
+      );
+      expect(
+        theme.navLargeTitleTextStyle.color,
+        GainerColors.light.primaryText,
+      );
+    });
+
+    testWidgets('Kennung über dem Titel, beide im großen Titel', (
+      tester,
+    ) async {
+      // Hochformat: Quer zeigt die Navigationsleiste keinen großen Titel.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        componentHarness(
+          child: const GainerScaffold(
+            title: 'Übersicht',
+            eyebrow: 'Di · 1. Dezember',
+            collapsedTitle: false,
+            children: [Text('Inhalt')],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final eyebrow = tester.getRect(find.text('DI · 1. DEZEMBER'));
+      final title = tester.getRect(find.text('Übersicht'));
+      expect(eyebrow.bottom, lessThanOrEqualTo(title.top + 0.5));
+      expect(eyebrow.left, moreOrLessEquals(title.left, epsilon: 0.5));
+      // Unter der Leiste mit den Toolbar-Aktionen (44 pt).
+      final top = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      expect(eyebrow.top, greaterThanOrEqualTo(top + 44 - 0.5));
+    });
+
+    group('Kennung und Titel auf 320 pt', () {
+      setUpAll(loadGainerFonts);
+      for (final scale in [1.3, 2.0]) {
+        testWidgets('Textgröße $scale', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          await tester.pumpWidget(
+            componentHarness(
+              textScale: scale,
+              child: const GainerScaffold(
+                title: 'Trainingsübersicht',
+                eyebrow: 'Di · 1. Dezember',
+                collapsedTitle: false,
+                children: [Text('Inhalt')],
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final eyebrow = tester.getRect(find.text('DI · 1. DEZEMBER'));
+          final title = tester.getRect(find.text('Trainingsübersicht'));
+          expect(eyebrow.bottom, lessThanOrEqualTo(title.top + 0.5));
+          expect(title.right, lessThanOrEqualTo(320));
+          final top = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+          expect(eyebrow.top, greaterThanOrEqualTo(top + 44 - 0.5));
+        });
+      }
+    });
+
+    testWidgets('Statusleiste folgt der Helligkeit', (tester) async {
+      for (final (brightness, style) in [
+        (Brightness.light, SystemUiOverlayStyle.dark),
+        (Brightness.dark, SystemUiOverlayStyle.light),
+      ]) {
+        await tester.pumpWidget(
+          componentHarness(
+            brightness: brightness,
+            child: const GainerScaffold(
+              title: 'Mehr',
+              children: [Text('Inhalt')],
+            ),
+          ),
+        );
+        final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find
+              .descendant(
+                of: find.byType(GainerScaffold),
+                matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+              )
+              .first,
+        );
+        expect(region.value, style);
       }
     });
   });

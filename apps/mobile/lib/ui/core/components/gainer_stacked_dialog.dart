@@ -42,7 +42,12 @@ Future<T?> showGainerStackedDialog<T>({
   );
 }
 
-/// Zentrierter, gerundeter Dialog mit gestapelten, vollbreiten Aktionen.
+/// Rundung des Dialogs (Spec 6.2).
+const double _dialogRadius = 14;
+
+/// Zentrierter Dialog (Radius 14) mit gestapelten, vollbreiten Tasten: die
+/// Standardaktion als gefüllte Taste (das eine Signal des Dialogs),
+/// destruktive als `destructive`, „Abbrechen“ als `plain`.
 class GainerStackedDialog<T> extends StatelessWidget {
   const GainerStackedDialog({
     required this.title,
@@ -83,7 +88,7 @@ class GainerStackedDialog<T> extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: colors.background,
-                    borderRadius: BorderRadius.circular(GainerRadii.sheet - 8),
+                    borderRadius: BorderRadius.circular(_dialogRadius),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -98,7 +103,7 @@ class GainerStackedDialog<T> extends StatelessWidget {
                               Text(
                                 title,
                                 textAlign: TextAlign.center,
-                                style: GainerTypography.cardTitle.copyWith(
+                                style: GainerTypography.headline.copyWith(
                                   color: colors.primaryText,
                                 ),
                               ),

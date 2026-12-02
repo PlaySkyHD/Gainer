@@ -1,10 +1,15 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import 'gainer_kennung.dart';
 import 'gainer_toolbar_button.dart';
 import 'gainer_toolbar_slots.dart';
 
-/// Seite mit großem Titel am Listenanfang, der beim Scrollen in eine kompakte Titelleiste übergeht.
+/// Seite mit großem Titel in `display` am Listenanfang, der beim Scrollen in
+/// eine kompakte Titelleiste in `headline` übergeht (Spec 6.2). Optional
+/// steht eine Kennung über dem Titel (`eyebrow`), etwa „DI · 1. DEZEMBER“
+/// auf der Übersicht.
 class GainerScaffold extends StatefulWidget {
   const GainerScaffold({
     required this.title,
@@ -13,6 +18,7 @@ class GainerScaffold extends StatefulWidget {
     this.trailing = const [],
     this.onRefresh,
     this.collapsedTitle = true,
+    this.eyebrow,
     super.key,
   });
 
@@ -32,6 +38,10 @@ class GainerScaffold extends StatefulWidget {
   /// (etwa der Tages-Pille), statt wie ein Brotkrumen daneben zu rutschen.
   final bool collapsedTitle;
 
+  /// Kennung über dem großen Titel in normaler Schreibung, etwa
+  /// „Di · 1. Dezember“. Sie ersetzt keine Datumsanzeige im Inhalt.
+  final String? eyebrow;
+
   @override
   State<GainerScaffold> createState() => _GainerScaffoldState();
 }
@@ -42,11 +52,17 @@ class _GainerScaffoldState extends State<GainerScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final GainerScaffold(:title, :children, :leading, :trailing, :onRefresh) =
-        widget;
+    final GainerScaffold(
+      :title,
+      :children,
+      :leading,
+      :trailing,
+      :onRefresh,
+      :eyebrow,
+    ) = widget;
     final colors = GainerDesign.colorsOf(context);
     final theme = CupertinoTheme.of(context);
-    // Zurück sieht überall gleich aus: runder Knopf wie die übrigen
+    // Zurück sieht überall gleich aus: Werkzeugtaste wie die übrigen
     // Toolbar-Aktionen statt des blanken Systempfeils.
     // Modale Vollbilder schließen mit X.
     final route = ModalRoute.of(context);
@@ -62,13 +78,14 @@ class _GainerScaffoldState extends State<GainerScaffold> {
                 onPressed: () => Navigator.of(context).maybePop(),
               )
             : null);
-    return CupertinoTheme(
+    final brightness = MediaQuery.platformBrightnessOf(context);
+    final scaffold = CupertinoTheme(
       data: theme.copyWith(
         textTheme: theme.textTheme.copyWith(
-          navLargeTitleTextStyle: GainerTypography.largeTitle.copyWith(
+          navLargeTitleTextStyle: GainerTypography.display.copyWith(
             color: colors.primaryText,
           ),
-          navTitleTextStyle: GainerTypography.title.copyWith(
+          navTitleTextStyle: GainerTypography.headline.copyWith(
             color: colors.primaryText,
           ),
         ),
@@ -83,11 +100,13 @@ class _GainerScaffoldState extends State<GainerScaffold> {
               // statt abgeschnitten zu werden.
               largeTitle: Padding(
                 padding: const EdgeInsetsDirectional.only(end: GainerSpacing.m),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(title, maxLines: 1),
-                ),
+                child: eyebrow == null
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(title, maxLines: 1),
+                      )
+                    : _TitleWithEyebrow(title: title, eyebrow: eyebrow),
               ),
               automaticallyImplyLeading: false,
               middle: widget.collapsedTitle ? null : const SizedBox.shrink(),
@@ -120,6 +139,51 @@ class _GainerScaffoldState extends State<GainerScaffold> {
               ),
               sliver: SliverList(delegate: SliverChildListDelegate(children)),
             ),
+          ],
+        ),
+      ),
+    );
+    // Statusleiste nach der wirksamen Helligkeit: hell dunkle Symbole.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: scaffold,
+    );
+  }
+}
+
+/// Höhe des großen Titels in der Navigationsleiste wie in
+/// `CupertinoSliverNavigationBar`: 52 pt, mit der Schrift gedämpft
+/// wachsend (Faktor 1/3), abzüglich 8 pt Rand unten.
+double _largeTitleRoom(BuildContext context) {
+  final scale = MediaQuery.textScalerOf(context).scale(52) / 52;
+  final damped = scale < 1 ? scale : 1 + (scale - 1) / 3;
+  return 52 * damped - 8;
+}
+
+/// Kennung über dem großen Titel. Beide stehen im Platz des großen Titels
+/// und werden gemeinsam kleiner, wenn sie bei großer Schrift nicht passen.
+class _TitleWithEyebrow extends StatelessWidget {
+  const _TitleWithEyebrow({required this.title, required this.eyebrow});
+
+  final String title;
+  final String eyebrow;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _largeTitleRoom(context),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.bottomStart,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GainerKennung(eyebrow),
+            // Ohne die Zeilenhöhe des Titels passen beide in 44 pt.
+            Text(title, maxLines: 1, style: const TextStyle(height: 1)),
           ],
         ),
       ),
