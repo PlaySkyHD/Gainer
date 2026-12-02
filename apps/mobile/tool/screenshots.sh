@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Nimmt Screenshots vieler App-Zustände mit Beispieldaten auf, in Hell und
-# Dunkel, mit Inter als Ersatz für SF Pro. Für Design-Reviews anhand von
+# Dunkel, mit den gebündelten App-Schriften Geist und Geist Mono und Inter als
+# Ersatz für SF Pro in Systemoberflächen. Für Design-Reviews anhand von
 # Bildern; die Szenarien stehen in test/screenshots/screenshot_scenarios.dart.
 #
 # Nutzung (aus apps/mobile):
@@ -29,14 +30,14 @@ while [[ $# -gt 0 ]]; do
     --scale) scale="$2"; shift 2 ;;
     --text-scale) text_scale="$2"; shift 2 ;;
     --high-contrast) high_contrast=1; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 64 ;;
   esac
 done
 
 fonts="${GAINER_SCREENSHOT_FONTS:-$HOME/.cache/gainer-ui-fonts}"
 if [[ ! -f "$fonts/Inter-SemiBold.ttf" ]]; then
-  echo "Lade Inter 4.1 (OFL) nach $fonts …" >&2
+  echo "Lade Inter 4.1 (OFL, Ersatz für SF Pro) nach $fonts …" >&2
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL -o "$tmp/inter.zip" \
