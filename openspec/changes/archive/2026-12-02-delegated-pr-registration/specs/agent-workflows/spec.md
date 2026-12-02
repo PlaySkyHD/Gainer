@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: T3-Registrierung delegierter Delivery-Läufe
-Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, ohne Kanal dafür spätestens in seiner Übergabe, an seinen Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und über `scripts/pr_wait.py` in Hintergrundausführung warten. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf SHALL als Umweg gelten, nicht als Blocker.
+Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, ohne Kanal spätestens in seiner Übergabe, an den Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und per `scripts/pr_wait.py` in unterstützter Hintergrundausführung warten, sonst den Status übergeben. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf ist ein Umweg, kein Blocker.
 
 #### Scenario: Subagent legt einen PR an
 - **GIVEN** deliver-issue läuft als delegierter Subagent eines Batches

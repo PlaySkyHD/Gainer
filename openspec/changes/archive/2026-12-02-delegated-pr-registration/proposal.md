@@ -5,7 +5,7 @@ Delegierte Issue-Läufe (Subagent über das Agent-Tool, delegierter L4-Lauf eine
 ## What Changes
 
 - deliver-issues: Ein delegierter Lauf ohne eigenen Thread meldet die PR-URL sofort an den Orchestrator (ohne Kanal dafür spätestens in der Übergabe) und ruft keine thread-gebundenen T3-PR-Tools auf. Der Orchestrator ruft `link_pull_request` auf, legt keinen zusätzlichen Watch an und wiederholt einen fehlgeschlagenen Aufruf einmal nach der nächsten Turn-Grenze. Der delegierte Lauf wartet ohne T3-Watch mit `python3 scripts/pr_wait.py <pr> --timeout 110` in unterstützter Hintergrundausführung; ein fehlgeschlagener T3-Aufruf ist ein Umweg, kein Blocker.
-- create-pull-request, pr-delivery und watch-pull-request verweisen für delegierte Läufe ohne eigenen Thread auf diese Regel.
+- create-pull-request, read-pull-request, pr-delivery und watch-pull-request verweisen für delegierte Läufe ohne eigenen Thread auf diese Regel.
 
 Non-Goals: keine Änderung an T3 oder an der GitHub-Issue-Verknüpfung (`issue_linkage.py`). Keine Produktänderung.
 
