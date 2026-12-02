@@ -44,6 +44,7 @@ random_secret() {
 
 echo "==> Building backup and migrator images"
 # Compose needs these values only to render the file; the drill uses none of them.
+env -u GAINER_BACKUP_IMAGE -u GAINER_MIGRATOR_IMAGE \
 GAINER_SECRETS_DIR="${scratch}/unused" \
 AZURE_STORAGE_ACCOUNT_NAME=drill \
 RESTIC_REPOSITORY=rclone:unused:/unused \
@@ -173,16 +174,18 @@ backup_container "${backup_image}"
 # Within one host/paths group, keep-daily keeps the newest snapshot of the day, and restic also
 # keeps the oldest one while a policy bucket is still unfilled. Expiry therefore shows as the
 # middle snapshot being removed. Random container hostnames would put every snapshot in its own
-# group, and all three would remain.
+# group, and all three would remain. A run across midnight (UTC) legitimately keeps all three.
 snapshots="$(backup_container --entrypoint restic "${backup_image}" snapshots --json)"
-read -r snapshot_total snapshot_vps < <(python3 -c '
+read -r snapshot_total snapshot_vps snapshot_days < <(python3 -c '
 import json, sys
 snapshots = json.load(sys.stdin)
-print(len(snapshots), sum(1 for s in snapshots if s.get("hostname") == "gainer-vps"))
+print(len(snapshots), sum(1 for s in snapshots if s.get("hostname") == "gainer-vps"),
+      len({s["time"][:10] for s in snapshots}))
 ' <<<"${snapshots}")
-echo "Snapshots: ${snapshot_total} total, ${snapshot_vps} with host gainer-vps"
-[[ "${snapshot_total}" == 2 && "${snapshot_vps}" == 2 ]] \
-    || fail "retention must group gainer-vps snapshots and remove the expired one."
+echo "Snapshots: ${snapshot_total} total, ${snapshot_vps} with host gainer-vps, ${snapshot_days} day(s)"
+[[ "${snapshot_vps}" == "${snapshot_total}" ]] || fail "every snapshot must use the restic host gainer-vps."
+[[ "${snapshot_total}" == 2 || ("${snapshot_total}" == 3 && "${snapshot_days}" -gt 1) ]] \
+    || fail "retention must remove the expired snapshot."
 
 echo "==> Restore into ${restore_database}"
 code="$(restore_exit_code "${restore_database}")"
@@ -192,12 +195,26 @@ echo "Restored counts (users goals workouts mutations): ${restored_counts}"
 [[ "${restored_counts}" == "${source_counts}" ]] || fail "restored counts differ from the source."
 
 echo "==> Restore guards"
+# A row written after the backup tells a rejected restore apart from one that silently
+# replaced the source with the snapshot.
+sql "${source_database}" <<'SQL'
+INSERT INTO identity.users
+    ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed",
+     "SecurityStamp", "ConcurrencyStamp", "PhoneNumberConfirmed", "TwoFactorEnabled",
+     "LockoutEnabled", "AccessFailedCount", "IsActive")
+VALUES
+    ('00000000-0000-4000-8000-000000000003', 'drill-three@example.invalid', 'DRILL-THREE@EXAMPLE.INVALID',
+     'drill-three@example.invalid', 'DRILL-THREE@EXAMPLE.INVALID', true,
+     'drill-stamp-3', 'drill-concurrency-3', false, false, true, 0, true);
+SQL
+live_counts="$(row_counts "${source_database}")"
+[[ "${live_counts}" == "3 1 0 0" ]] || fail "unexpected source counts after the extra row: ${live_counts}"
 for rejected in "${source_database}" "" 'x;drop' postgres template1 Gainer; do
     code="$(restore_exit_code "${rejected}")"
     [[ "${code}" == 64 ]] || fail "RESTORE_DATABASE='${rejected}' exited with ${code}, expected 64."
     echo "RESTORE_DATABASE='${rejected}' rejected with 64"
 done
 after_counts="$(row_counts "${source_database}")"
-[[ "${after_counts}" == "${source_counts}" ]] || fail "the source database changed: ${after_counts}."
+[[ "${after_counts}" == "${live_counts}" ]] || fail "the source database changed: ${after_counts}."
 
 echo "Backup/restore drill passed."

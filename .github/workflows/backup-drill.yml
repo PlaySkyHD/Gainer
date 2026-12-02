@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "deploy/**"
+      # The restore checks and the drill rows depend on the database schema.
+      - "src/Gainer.Infrastructure/Persistence/Migrations/**"
       - scripts/Test-BackupRestoreDrill.sh
       - .github/workflows/backup-drill.yml
   pull_request:
     branches: [main]
     paths:
       - "deploy/**"
+      # The restore checks and the drill rows depend on the database schema.
+      - "src/Gainer.Infrastructure/Persistence/Migrations/**"
       - scripts/Test-BackupRestoreDrill.sh
       - .github/workflows/backup-drill.yml
   workflow_dispatch:
