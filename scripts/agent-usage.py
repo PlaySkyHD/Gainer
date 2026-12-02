@@ -143,38 +143,56 @@ def codex_to_claude_usage(usage):
     }
 
 
+class CodexTranscript:
+    """Sammelt je Antwort eine Codex-Nutzung, das aktuelle Modell und große Tool-Ergebnisse."""
+
+    def __init__(self):
+        self.records = {}
+        self.counts = []
+        self.big_results = 0
+        self.model = "-"
+        self.previous_total = None
+
+    def add(self, record):
+        payload = record.get("payload")
+        handler = getattr(self, "on_" + str(record.get("type")), None)
+        if isinstance(payload, dict) and handler:
+            handler(payload, record.get("timestamp") or "")
+
+    def on_turn_context(self, payload, _timestamp):
+        self.model = payload.get("model") or self.model
+
+    def on_response_item(self, payload, _timestamp):
+        if payload.get("type") in CODEX_TOOL_OUTPUTS and text_length(payload.get("output")) > BIG_RESULT_CHARS:
+            self.big_results += 1
+
+    def on_token_usage_record(self, payload, timestamp):
+        if isinstance(payload.get("usage"), dict):
+            response_id = payload.get("response_id") or f"record-{len(self.records)}"
+            self.records[response_id] = (codex_to_claude_usage(payload["usage"]), timestamp, self.model)
+
+    def on_event_msg(self, payload, timestamp):
+        if payload.get("type") != "token_count":
+            return
+        info = payload.get("info") or {}
+        last, total = info.get("last_token_usage"), info.get("total_token_usage")
+        # Dieselbe Meldung kann mehrfach kommen; dann bleibt die kumulative Summe gleich.
+        if not isinstance(last, dict) or (total is not None and total == self.previous_total):
+            return
+        self.previous_total = total
+        self.counts.append((codex_to_claude_usage(last), timestamp, self.model))
+
+    def messages(self):
+        # Nie beide Quellen zählen: sie beschreiben dieselben Antworten.
+        return self.records or {f"count-{index}": entry for index, entry in enumerate(self.counts)}
+
+
 def read_codex_transcript(path):
     """Liest ein Codex-Transkript: eine Nutzung je Antwort und Zahl großer Tool-Ergebnisse."""
-    records = {}
-    counts = []
-    big_results = 0
-    model = "-"
-    previous_total = None
+    transcript = CodexTranscript()
     for record in read_records(path):
-        payload = record.get("payload")
-        if not isinstance(payload, dict):
-            continue
-        kind = record.get("type")
-        timestamp = record.get("timestamp") or ""
-        if kind == "turn_context":
-            model = payload.get("model") or model
-        elif kind == "response_item" and payload.get("type") in CODEX_TOOL_OUTPUTS:
-            if text_length(payload.get("output")) > BIG_RESULT_CHARS:
-                big_results += 1
-        elif kind == "token_usage_record" and isinstance(payload.get("usage"), dict):
-            response_id = payload.get("response_id") or f"record-{len(records)}"
-            records[response_id] = (codex_to_claude_usage(payload["usage"]), timestamp, model)
-        elif kind == "event_msg" and payload.get("type") == "token_count":
-            info = payload.get("info") or {}
-            last, total = info.get("last_token_usage"), info.get("total_token_usage")
-            # Dieselbe Meldung kann mehrfach kommen; dann bleibt die kumulative Summe gleich.
-            if not isinstance(last, dict) or (total is not None and total == previous_total):
-                continue
-            previous_total = total
-            counts.append((codex_to_claude_usage(last), timestamp, model))
-    # Nie beide Quellen zählen: sie beschreiben dieselben Antworten.
-    messages = records or {f"count-{index}": entry for index, entry in enumerate(counts)}
-    return messages, big_results
+        transcript.add(record)
+    return transcript.messages(), transcript.big_results
 
 
 def analyse(path):
@@ -240,10 +258,8 @@ def transcript_name(root, path, single_root):
     return name
 
 
-def main(argv=None):
-    arguments = sys.argv[1:] if argv is None else argv
-    if not arguments:
-        sys.exit("Aufruf: python3 -I scripts/agent-usage.py <transkript-oder-session-ohne-.jsonl> [...]")
+def collect_results(arguments):
+    """Analysiert alle Eingaben; ein Pfad ohne Datei erscheint als fehlende Abdeckung."""
     results = []
     for argument in arguments:
         root, paths = transcript_paths(argument)
@@ -252,27 +268,10 @@ def main(argv=None):
             results.append((os.path.basename(root), {"provider": "missing", "covered": False}))
         for path in paths:
             results.append((transcript_name(root, path, len(arguments) == 1), analyse(path)))
-    if all(result["provider"] == "missing" for _, result in results):
-        sys.exit("Keine Transkripte gefunden.")
+    return results
 
-    covered = [(name, result) for name, result in results if result["covered"]]
-    missing = [(name, result) for name, result in results if not result["covered"]]
-    if not covered:
-        print(f"Keine Nutzungsdaten in {len(results)} Transkripten; kein Verbrauch messbar.")
-        print_missing(missing, len(results))
-        return 1
 
-    total = sum(result["weight"] for _, result in covered) or 1.0
-    per_hour = collections.Counter()
-    per_model = collections.Counter()
-    per_provider = collections.Counter()
-    for _, result in covered:
-        per_hour.update(result["per_hour"])
-        per_model.update(result["models"])
-        per_provider[result["provider"]] += result["weight"]
-
-    print(f"Gewicht gesamt {total / 1e6:.1f}M (Näherung, keine Abrechnung), "
-          f"{len(results)} Transkripte, {len(covered)} mit Nutzungsdaten")
+def print_table(covered, total):
     print("Gewicht  Anteil  Turns  Ø-Ktx  Max-Ktx  Neuaufb.  Große  Provider Modell   Transkript")
     for name, result in sorted(covered, key=lambda item: -item[1]["weight"]):
         print(
@@ -281,7 +280,16 @@ def main(argv=None):
             f"{result['rebuilds']:9d} {result['big_results']:6d}  "
             f"{result['provider']:8} {short_model(result['model']):8} {name[:40]}"
         )
-    print_missing(missing, len(results))
+
+
+def print_shares(covered, total):
+    per_hour = collections.Counter()
+    per_model = collections.Counter()
+    per_provider = collections.Counter()
+    for _, result in covered:
+        per_hour.update(result["per_hour"])
+        per_model.update(result["models"])
+        per_provider[result["provider"]] += result["weight"]
 
     print("\nProvideranteil:")
     for provider, value in per_provider.most_common():
@@ -294,6 +302,29 @@ def main(argv=None):
     print("\nGewicht pro Stunde (UTC):")
     for hour, value in sorted(per_hour.items()):
         print(f"  {hour or '?':13} {value / 1e6:6.2f}M {'#' * int(value / total * 100)}")
+
+
+def main(argv=None):
+    arguments = sys.argv[1:] if argv is None else argv
+    if not arguments:
+        sys.exit("Aufruf: python3 -I scripts/agent-usage.py <transkript-oder-session-ohne-.jsonl> [...]")
+    results = collect_results(arguments)
+    if all(result["provider"] == "missing" for _, result in results):
+        sys.exit("Keine Transkripte gefunden.")
+
+    covered = [(name, result) for name, result in results if result["covered"]]
+    missing = [(name, result) for name, result in results if not result["covered"]]
+    if not covered:
+        print(f"Keine Nutzungsdaten in {len(results)} Transkripten; kein Verbrauch messbar.")
+        print_missing(missing, len(results))
+        return 1
+
+    total = sum(result["weight"] for _, result in covered) or 1.0
+    print(f"Gewicht gesamt {total / 1e6:.1f}M (Näherung, keine Abrechnung), "
+          f"{len(results)} Transkripte, {len(covered)} mit Nutzungsdaten")
+    print_table(covered, total)
+    print_missing(missing, len(results))
+    print_shares(covered, total)
     return 0
 
 
