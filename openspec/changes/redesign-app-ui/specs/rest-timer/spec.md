@@ -16,17 +16,17 @@ Während eines aktiven Trainings SHALL eine kompakte Leiste die Pause zeigen, so
 
 ### Requirement: Kompakte und große Timeransicht
 
-Die kompakte Timerleiste SHALL am unteren Rand liegen: links ein runder Knopf zum Anhalten und Fortsetzen (laufend orange ⏸, VoiceOver „Anhalten“; angehalten ▶, „Fortsetzen“), mittig der Countdown mit „Pause“ bzw. „Angehalten“, solange die Pause läuft oder angehalten ist „+15 s“, und rechts ✕ („Pause beenden“). Ein Stopp-Symbol MUST entfallen. Hochziehen oder Antippen der Leiste sowie der Timer-Knopf im Kopf des Trainings öffnen die große Ansicht.
+Die kompakte Timerleiste SHALL als dunkles Anzeigefenster unten schweben: oben eine Segmentskala, links eine neutrale Taste zum Anhalten und Fortsetzen (laufend ⏸, VoiceOver „Anhalten“; angehalten ▶, „Fortsetzen“), mittig der Countdown unter der Kennung „Pause · von M:SS“ bzw. „Angehalten“, bei laufender oder angehaltener Pause „+15 s“, rechts ✕ („Pause beenden“). Ein Stopp-Symbol MUST entfallen. Hochziehen oder Antippen der Leiste sowie der Timer-Knopf im Kopf öffnen die große Ansicht.
 
 #### Scenario: Große Ansicht öffnen
 - **GIVEN** keine Pause läuft und der Timer steht auf 3:00
 - **WHEN** der Nutzer im Kopf des Trainings „Timer“ tippt
-- **THEN** erscheint die große Ansicht mit vollem Ring, 3:00, dem Knopf ▶ in Akzentfarbe sowie der Schnellwahl 1:00, 2:00, 3:00 und „+“
+- **THEN** erscheint die große Ansicht mit voller Segmentskala, 3:00, der Signaltaste ▶ „Start“ sowie der Schnellwahl 1:00, 2:00, 3:00 und „+“
 
 #### Scenario: Laufender Timer
 - **GIVEN** die große Ansicht mit laufendem Timer
 - **WHEN** Zeit vergeht
-- **THEN** nimmt der Ring proportional ab und der zentrale Knopf ist orange mit dem Pause-Symbol ⏸
+- **THEN** läuft die Segmentskala proportional ab und die mittlere Taste ist neutral mit dem Pause-Symbol ⏸
 
 #### Scenario: Große Ansicht nach unten wischen
 - **GIVEN** die große Ansicht mit laufendem Timer
@@ -35,8 +35,8 @@ Die kompakte Timerleiste SHALL am unteren Rand liegen: links ein runder Knopf zu
 
 #### Scenario: Pause anhalten
 - **GIVEN** die große Ansicht mit laufendem Timer
-- **WHEN** der Nutzer den zentralen Knopf ⏸ tippt
-- **THEN** steht der Timer, der Knopf zeigt ▶, und die Leiste zeigt ▶ und „Angehalten“
+- **WHEN** der Nutzer die mittlere Taste ⏸ tippt
+- **THEN** steht der Timer, die Taste zeigt ▶, und die Leiste zeigt ▶ und die Kennung „Angehalten“
 
 ### Requirement: Stop pausiert, Start setzt fort
 
@@ -63,7 +63,7 @@ Anhalten (⏸) MUST einen laufenden Timer mit erhaltener Restzeit anhalten; Fort
 
 ### Requirement: Schließen setzt zurück
 
-„Pause beenden“ (X in der Leiste oder Textknopf in der großen Ansicht) MUST den Timer beenden; im Bereit- oder Ablaufzustand beendet auch das X der großen Ansicht. Bei laufender oder angehaltener Pause schließt die große Ansicht nur über Minimieren oder Wischen, und die Pause läuft weiter. Beim erneuten Öffnen SHALL die zuletzt gestartete Ausgangsdauer im Bereit-Zustand bereitstehen, nicht die alte Restzeit.
+„Pause beenden“ (X in der Leiste oder tonale Taste „Pause beenden“ in der großen Ansicht) MUST den Timer beenden; im Bereit- oder Ablaufzustand beendet auch das X der großen Ansicht. Bei laufender oder angehaltener Pause schließt die große Ansicht nur über Minimieren oder Wischen, und die Pause läuft weiter. Beim erneuten Öffnen SHALL die zuletzt gestartete Ausgangsdauer im Bereit-Zustand bereitstehen, nicht die alte Restzeit.
 
 #### Scenario: Nach X erneut öffnen
 - **GIVEN** ein auf 3:00 gestarteter Timer mit 1:00 Restzeit
@@ -113,30 +113,67 @@ In der großen Ansicht MUST „−15 s“ und „+15 s“ nach Ablauf deaktivier
 - **WHEN** der Nutzer „+15 s“ betrachtet
 - **THEN** ist der Button ausgegraut und für VoiceOver deaktiviert
 
+### Requirement: Live-Activity-Layout
+
+Die Sperrbildschirm-Karte SHALL in Hell und Dunkel ein dunkles Anzeigefenster sein und ohne Abschneiden in die von iOS erlaubte Höhe passen: oben App-Icon und Trainingstitel, während einer Pause rechtsbündig die Trainingszeit; darunter links die Pause mit Fortschrittsbalken in Signalfarbe (ohne Pause die Übung), rechts Satzposition mit Satzquadraten, Zielwert und „Übung x/y“. Die kompakte Dynamic Island zeigt links den kleinen Pausenring oder das Icon und rechts Countdown oder Trainingszeit.
+
+#### Scenario: Pause mit Übung
+- **GIVEN** Details aktiv, Training „Legs 2“, Beinbeuger mit zwei Sätzen, der erste erfasst, Pause läuft mit 0:32
+- **WHEN** das iPhone gesperrt ist
+- **THEN** zeigt die Karte links den Countdown 0:32 groß in Fenstertextfarbe mit Fortschrittsbalken in Signalfarbe und rechts „Beinbeuger - Sitzen“, „Satz 2 von 2“ mit Satzquadraten (erledigt in Signalfarbe, aktuell gerahmt, offen in der Steuerfarbe des Fensters) und den Zielwert, sofern vorhanden
+
+#### Scenario: Sperrbildschirm mit Details
+- **GIVEN** Detailfreigabe aktiv, Training „Legs 2“, Übung „Beinbeuger - Sitzen“, erster von zwei Sätzen, kein Timer
+- **WHEN** das iPhone gesperrt ist
+- **THEN** zeigt die Karte „Legs 2“, die Trainingszeit, „Beinbeuger - Sitzen“ und „Satz 1 von 2“
+
+#### Scenario: Details abgeschaltet
+- **GIVEN** Details sind abgeschaltet und eine Pause läuft
+- **WHEN** das iPhone gesperrt ist
+- **THEN** zeigt die Karte „Pause“, den Countdown und die Trainingszeit, ohne Übung, Satzposition und Zielwert
+
+### Requirement: Shortcuts bedienbar
+
+Shortcut-Tasten und das Lösch-Minus der Shortcuts SHALL mindestens 44 pt groß sein. Das Umordnen der Shortcuts MUST für VoiceOver über die Aktionen „Nach oben“ und „Nach unten“ gehen.
+
+#### Scenario: Shortcut mit VoiceOver verschieben
+- **GIVEN** die Shortcuts 1:00 und 2:00
+- **WHEN** VoiceOver bei 2:00 „Nach oben“ ausführt
+- **THEN** steht 2:00 vor 1:00
+
+### Requirement: Ablauf in der Timerleiste
+
+Ist die Pause abgelaufen, SHALL sich die Timerleiste einmal umkehren und danach die Kennung „Pause vorbei“ über „0:00“ zeigen, und VoiceOver SHALL es ansagen; der Zustand darf nicht nur über die Farbe erkennbar sein. Der Countdown der Leiste SHALL für VoiceOver ein Button „Pausentimer M:SS, Timer öffnen“ sein.
+
+#### Scenario: Pause läuft ab
+- **GIVEN** eine laufende Pause mit 0:01
+- **WHEN** sie abläuft
+- **THEN** zeigt die Leiste „Pause vorbei“ über „0:00“ und VoiceOver sagt „Pause vorbei“ an
+
 ## ADDED Requirements
 
 ### Requirement: Pause starten als Hauptaktion
 
-Sobald seit Trainingsbeginn bzw. seit Beginn der letzten Pause ein Satz erfasst ist, SHALL „Pause starten · M:SS“ als gefüllte Kapsel die Hauptaktion des Trainingsscreens sein und auch bei offener Zahlentastatur über der Zahlenleiste stehen; sonst ist sie ruhig (tonal). Der Zustand MUST nach Minimieren und Wiederöffnen erhalten bleiben. „Timer automatisch starten“ bleibt standardmäßig aus.
+Sobald seit Trainingsbeginn bzw. seit Beginn der letzten Pause ein Satz erfasst ist, SHALL „Pause starten · M:SS“ als Signaltaste die Hauptaktion des Trainingsscreens sein und auch bei offener Zahlentastatur über der Zahlenleiste stehen; sonst ist sie eine tonale Taste. Der Zustand MUST nach Minimieren und Wiederöffnen erhalten bleiben. „Timer automatisch starten“ bleibt standardmäßig aus.
 
 #### Scenario: Satz per Tastatur erfasst
 - **GIVEN** „Timer automatisch starten“ ist aus und keine Pause läuft
 - **WHEN** der Nutzer einen Satz per Tastatur vollständig einträgt
-- **THEN** erscheint über der Zahlenleiste gefüllt „Pause starten · 3:00“, und ein Tipp darauf startet die Pause mit 3:00
+- **THEN** erscheint über der Zahlenleiste die Signaltaste „Pause starten · 3:00“, und ein Tipp darauf startet die Pause mit 3:00
 
 #### Scenario: Gefüllt nach Minimieren
-- **GIVEN** „Pause starten · 3:00“ ist nach einem erfassten Satz gefüllt
+- **GIVEN** „Pause starten · 3:00“ ist nach einem erfassten Satz die Signaltaste
 - **WHEN** der Nutzer das Training minimiert und wieder öffnet
-- **THEN** ist „Pause starten · 3:00“ weiter gefüllt
+- **THEN** ist „Pause starten · 3:00“ weiter die Signaltaste
 
 #### Scenario: Ruhig ohne neuen Satz
 - **GIVEN** eine Pause wurde beendet und seitdem ist kein Satz erfasst
 - **WHEN** der Nutzer den Trainingsscreen ansieht
-- **THEN** steht „Pause starten“ als ruhige, tonale Kapsel da
+- **THEN** steht „Pause starten“ als tonale Taste ohne Signalfläche da
 
 ### Requirement: Aufbau der großen Timeransicht
 
-Die große Timeransicht SHALL Griff, Ring-Fortschritt, großen Countdown, runde Knöpfe „−15 s“ und „+15 s“, den Knopf zum Anhalten und Fortsetzen (⏸/▶) und darunter die Schnellwahl mit „+“ zum Anlegen zeigen. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; „Pause beenden“ beendet sie ausdrücklich.
+Die große Timeransicht SHALL in Hell und Dunkel ein dunkles Anzeigefenster mit Griff sein und den großen Countdown, darunter eine Segmentskala mit Zeiger (eine Zelle je 30 s), die Tasten „−15 s“, Anhalten bzw. Fortsetzen (⏸/▶) und „+15 s“ sowie die Schnellwahl als gleich breite Tasten mit „+“ zum Anlegen zeigen. Bei laufender oder angehaltener Pause minimiert ein Pfeil nach unten die große Ansicht, ohne die Pause zu beenden; die tonale Taste „Pause beenden“ beendet sie ausdrücklich.
 
 #### Scenario: Angehaltene Pause minimieren
 - **GIVEN** eine angehaltene Pause mit 1:20 Restzeit und offener großer Ansicht
@@ -147,3 +184,8 @@ Die große Timeransicht SHALL Griff, Ring-Fortschritt, großen Countdown, runde 
 - **GIVEN** eine laufende Pause und die große Ansicht ist offen
 - **WHEN** der Nutzer „Pause beenden“ tippt
 - **THEN** ist die Pause beendet, und die Leiste zeigt keinen Countdown mehr
+
+#### Scenario: Dunkles Fenster im Hellmodus
+- **GIVEN** das iPhone steht im Hellmodus und eine Pause läuft
+- **WHEN** der Nutzer die große Ansicht öffnet
+- **THEN** ist sie dunkel wie die Pausenleiste, und Countdown und Tasten stehen in heller Schrift
