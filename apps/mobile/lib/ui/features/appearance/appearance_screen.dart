@@ -7,12 +7,13 @@ import '../../../domain/models/appearance/appearance_settings.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'appearance_texts.dart';
+import 'color_world_panels.dart';
 
-/// Seite „Darstellung“ in Mehr (Spec 8.3).
+/// Seite „Darstellung“ in Mehr (Spec 8.3): Erscheinungsbild und Farbwelt.
 ///
 /// Ein Tipp wirkt sofort auf die ganze App, ohne Sichern und ohne
 /// Animation; rückgängig ist ein Tipp auf die vorige Wahl. Die Seite hat
-/// keine Hauptaktion und damit kein Signal.
+/// keine Hauptaktion; Signal steht nur in den Vorschauen der Farbwelten.
 class AppearanceScreen extends StatelessWidget {
   const AppearanceScreen({required this.controller, super.key});
 
@@ -29,10 +30,15 @@ class AppearanceScreen extends StatelessWidget {
             mode: controller.value.mode,
             onChanged: (mode) => unawaited(controller.setMode(mode)),
           ),
-          // Farbwelten (T2): Kennung „FARBWELT“ und die drei Panels folgen
-          // hier, ihre Fußnote ergänzt die Zeilen unten.
           const SizedBox(height: GainerSpacing.l),
-          const _Footnote(lines: [appearanceAccessibilityNote]),
+          _WorldSection(
+            world: GainerColorWorlds.byId(controller.value.colorWorldId),
+            onChanged: (world) => unawaited(controller.setColorWorld(world.id)),
+          ),
+          const SizedBox(height: GainerSpacing.l),
+          const _Footnote(
+            lines: [appearanceAccessibilityNote, appearanceWidgetsNote],
+          ),
         ],
       ),
     );
@@ -70,6 +76,8 @@ class _ModeSection extends StatelessWidget {
   }
 
   Widget _segment() => GainerSegmentedControl<AppearanceMode>(
+    // VoiceOver: „Erscheinungsbild, Automatisch, ausgewählt“.
+    semanticsGroupLabel: 'Erscheinungsbild',
     options: {
       for (final option in AppearanceMode.values)
         option: appearanceModeLabel(option),
@@ -95,6 +103,30 @@ class _ModeSection extends StatelessWidget {
     if (option == mode) return;
     unawaited(GainerHaptics.selection());
     onChanged(option);
+  }
+}
+
+/// Kennung „FARBWELT“ und je Welt ein Panel mit Vorschau (Spec 8.3).
+class _WorldSection extends StatelessWidget {
+  const _WorldSection({required this.world, required this.onChanged});
+
+  final GainerColorWorld world;
+  final ValueChanged<GainerColorWorld> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    // VoiceOver liest erst die Überschrift, dann die Panels der Gruppe.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Header('Farbwelt'),
+          ColorWorldPanels(selected: world, onChanged: onChanged),
+        ],
+      ),
+    );
   }
 }
 

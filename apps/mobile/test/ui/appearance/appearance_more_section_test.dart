@@ -14,7 +14,8 @@ import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
 
 /// Gruppe „App“ in Mehr (Spec 8.3, 9.6): Zeile „Darstellung“ mit Symbol,
-/// aktueller Wahl als Wert und Chevron; sie öffnet die Seite „Darstellung“.
+/// aktueller Wahl als Wert („Signal · Automatisch“) und Chevron; sie öffnet
+/// die Seite „Darstellung“.
 void main() {
   setUpAll(loadGainerFonts);
 
@@ -48,7 +49,7 @@ void main() {
     final listRow = tester.widget<GainerListRow>(row());
     expect(listRow.title, 'Darstellung');
     expect(listRow.leadingIcon, CupertinoIcons.circle_lefthalf_fill);
-    expect(listRow.value, 'Automatisch');
+    expect(listRow.value, 'Signal · Automatisch');
     expect(listRow.showChevron, isTrue);
   });
 
@@ -59,11 +60,27 @@ void main() {
 
     await controller.setMode(AppearanceMode.dark);
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
+
+    await controller.setColorWorld('mint');
+    await tester.pump();
+    expect(tester.widget<GainerListRow>(row()).value, 'Mint · Dunkel');
 
     await controller.setMode(AppearanceMode.light);
+    await controller.setColorWorld('iris');
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Hell');
+    expect(tester.widget<GainerListRow>(row()).value, 'Iris · Hell');
+  });
+
+  testWidgets('eine unbekannte Welt zeigt Signal', (tester) async {
+    final controller = AppearanceController.inMemory(
+      const AppearanceSettings(colorWorldId: 'volt'),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpSection(tester, controller: controller);
+
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
   });
 
   testWidgets('öffnet „Darstellung“ mit dem Controller der App', (
@@ -91,7 +108,7 @@ void main() {
   ) async {
     await pumpSection(tester);
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Automatisch');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
     await tester.tap(row());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dunkel'));
@@ -99,7 +116,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
   });
 
   group('in Mehr', () {
@@ -154,7 +171,7 @@ void main() {
         if (scale >= 1.5) {
           // Bei großer Schrift steht der Wert unter dem Titel.
           expect(
-            tester.getTopLeft(find.text('Automatisch')).dy,
+            tester.getTopLeft(find.text('Signal · Automatisch')).dy,
             greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
           );
         }
