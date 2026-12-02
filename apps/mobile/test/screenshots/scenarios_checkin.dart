@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 
 import '../ui/core/kennung_finder.dart';
@@ -128,11 +129,41 @@ final checkinScenarios = <ScreenshotScenario>[
     await d.tapKey('body-open-checkin');
     await d.tapKey('body-checkin-date');
   }),
+  ScreenshotScenario(
+    'checkin-sleep-times',
+    'Sheet Check-in: Kachel Schlaf aufgeklappt mit Zu Bett, Aufgestanden und '
+        'Dauer',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.scrollToKey('body-checkin-sleep');
+      await d.tapKey('body-checkin-sleep');
+      await d.scrollToKey('body-checkin-sleep-duration');
+    },
+  ),
+  ScreenshotScenario(
+    'checkin-date-other',
+    'Sheet Check-in für einen früheren Tag: Chip „Anderer Tag“ zeigt das '
+        'Datum',
+    (d) async {
+      await d.tab('Check-in');
+      await d.tapKey('body-open-checkin');
+      await d.tapKey('body-checkin-date');
+      final day = DateTime.now().subtract(const Duration(days: 3));
+      d.tester
+          .widget<GainerCalendar>(find.byType(GainerCalendar))
+          .onChanged(DateTime(day.year, day.month, day.day));
+      await d.settle();
+    },
+  ),
   ScreenshotScenario('checkin-time-picker', 'Uhrzeit-Auswahl Schlafenszeit', (
     d,
   ) async {
     await d.tab('Check-in');
     await d.tapKey('body-open-checkin');
+    // Die Uhrzeiten liegen unter der Kachel „Schlaf“.
+    await d.scrollToKey('body-checkin-sleep');
+    await d.tapKey('body-checkin-sleep');
     await d.scrollToKey('body-checkin-bedtime');
     // Das erste Antippen übernimmt 23:00, das zweite klappt die Zeit auf.
     await d.tapKey('body-checkin-bedtime');

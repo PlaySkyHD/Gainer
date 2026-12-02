@@ -104,14 +104,24 @@ class _CheckInDateChipsState extends State<CheckInDateChips> {
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: open
+              // Im Panel, damit der Kalender als Teil der Datumswahl liest
+              // und nicht als eigener Abschnitt des Sheets.
               ? Padding(
                   padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                  child: GainerCalendar(
-                    key: const ValueKey('body-checkin-calendar'),
-                    value: value,
-                    today: today,
-                    maximum: today,
-                    onChanged: _pick,
+                  child: GainerCard(
+                    padding: const EdgeInsets.fromLTRB(
+                      GainerSpacing.xs,
+                      GainerSpacing.xs,
+                      GainerSpacing.xs,
+                      GainerSpacing.s,
+                    ),
+                    child: GainerCalendar(
+                      key: const ValueKey('body-checkin-calendar'),
+                      value: value,
+                      today: today,
+                      maximum: today,
+                      onChanged: _pick,
+                    ),
                   ),
                 )
               : const SizedBox(width: double.infinity),
