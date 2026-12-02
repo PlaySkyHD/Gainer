@@ -813,7 +813,7 @@ void main() {
       );
     });
 
-    testWidgets('Kennung über dem Titel, beide im großen Titel', (
+    testWidgets('Kennung über dem Titel, beide unter der Kopfzeile', (
       tester,
     ) async {
       // Hochformat: Quer zeigt die Navigationsleiste keinen großen Titel.
@@ -836,9 +836,9 @@ void main() {
       final title = tester.getRect(find.text('Übersicht'));
       expect(eyebrow.bottom, lessThanOrEqualTo(title.top + 0.5));
       expect(eyebrow.left, moreOrLessEquals(title.left, epsilon: 0.5));
-      // Unter der Leiste mit den Toolbar-Aktionen (44 pt).
-      final top = tester.getTopLeft(find.byType(CustomScrollView)).dy;
-      expect(eyebrow.top, greaterThanOrEqualTo(top + 44 - 0.5));
+      // 8–10 pt unter der Leiste mit den Toolbar-Aktionen (Spec 6.2).
+      final bar = tester.getRect(find.byType(CupertinoNavigationBar)).bottom;
+      expect(eyebrow.top - bar, inInclusiveRange(8, 10.5));
     });
 
     group('Kennung und Titel auf 320 pt', () {
@@ -865,8 +865,10 @@ void main() {
           final title = tester.getRect(find.text('Trainingsübersicht'));
           expect(eyebrow.bottom, lessThanOrEqualTo(title.top + 0.5));
           expect(title.right, lessThanOrEqualTo(320));
-          final top = tester.getTopLeft(find.byType(CustomScrollView)).dy;
-          expect(eyebrow.top, greaterThanOrEqualTo(top + 44 - 0.5));
+          final bar = tester
+              .getRect(find.byType(CupertinoNavigationBar))
+              .bottom;
+          expect(eyebrow.top, greaterThanOrEqualTo(bar + 8 - 0.5));
         });
       }
     });

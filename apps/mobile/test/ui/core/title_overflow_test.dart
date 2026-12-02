@@ -141,43 +141,33 @@ void main() {
     });
   }
 
-  // Spec 4.4 verlangt für `display` und `titleLarge` ab Faktor 1,3 einen
-  // Umbruch in zwei Zeilen. GainerScaffold verkleinert den großen Titel
-  // heute stattdessen (FittedBox in der Navigationsleiste, deren Höhe nur
-  // gedämpft mitwächst). Gemessen bei 2,0 auf 320 pt (Zeilenhöhe, bei 1,0
-  // 34 pt): „Trainingsübersicht“ 37,6, „Kalorienrechner“ 44,0, „Persönliche
-  // Daten“ 38,4, „Kurzhantel-Schrägbankdrücken“ 24,6, also kleiner als bei
-  // Textgröße 1.
-  testWidgets(
-    'großer Titel bleibt bei 2,0 mindestens so groß wie bei 1,0',
-    (tester) async {
-      _useSmallPhone(tester);
-      final display = GainerTypography.display;
-      final lineAtOne = display.fontSize! * display.height!;
-      for (final title in _titles) {
-        await tester.pumpWidget(
-          _app(GainerScaffold(title: title, children: const []), textScale: 2),
-        );
-        await tester.pumpAndSettle();
-        final copies = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.text(title),
-        );
-        // Die Navigationsleiste baut den großen Titel mehrfach; zählt der
-        // größte.
-        final height = [
-          for (var i = 0; i < copies.evaluate().length; i++)
-            tester.getRect(copies.at(i)).height,
-        ].reduce((a, b) => a > b ? a : b);
-        expect(
-          height,
-          greaterThanOrEqualTo(lineAtOne - 0.5),
-          reason: '„$title“ ist kleiner als bei Textgröße 1',
-        );
-      }
-    },
-    // Offen für b1 bzw. Z: GainerScaffold bricht den großen Titel noch
-    // nicht um, sondern verkleinert ihn.
-    skip: true,
-  );
+  // Spec 4.4: Der große Titel bricht bei großer Schrift an Leerzeichen und
+  // Bindestrichen um, statt zu schrumpfen. Nur ein einzelnes Wort, das
+  // breiter als die Zeile ist, wird kleiner, aber nie kleiner als bei
+  // Textgröße 1 (Zeilenhöhe 34 pt).
+  testWidgets('großer Titel bleibt bei 2,0 mindestens so groß wie bei 1,0', (
+    tester,
+  ) async {
+    _useSmallPhone(tester);
+    final display = GainerTypography.display;
+    final lineAtOne = display.fontSize! * display.height!;
+    for (final title in _titles) {
+      await tester.pumpWidget(
+        _app(GainerScaffold(title: title, children: const []), textScale: 2),
+      );
+      await tester.pumpAndSettle();
+      _expectWholeWords(tester, title);
+      // Großer und kompakter Titel stehen beide im Baum; zählt der größte.
+      final copies = find.text(title);
+      final height = [
+        for (var i = 0; i < copies.evaluate().length; i++)
+          tester.getRect(copies.at(i)).height,
+      ].reduce((a, b) => a > b ? a : b);
+      expect(
+        height,
+        greaterThanOrEqualTo(lineAtOne - 0.5),
+        reason: '„$title“ ist kleiner als bei Textgröße 1',
+      );
+    }
+  });
 }
