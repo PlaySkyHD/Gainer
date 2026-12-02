@@ -6,13 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-bool checkPending = PendingMigrationCheck.TryTakeSwitch(args, out string[] hostArgs);
-HostApplicationBuilder builder = Host.CreateApplicationBuilder(hostArgs);
-if (checkPending)
-{
-    // Standard output carries only the pending migration IDs; log messages go to standard error.
-    builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-}
+HostApplicationBuilder builder = PendingMigrationCheck.CreateHostBuilder(args, out bool checkPending);
 builder.Services.AddSingleton<IUserContext, MigrationUserContext>();
 builder.AddGainerPersistence();
 using IHost host = builder.Build();

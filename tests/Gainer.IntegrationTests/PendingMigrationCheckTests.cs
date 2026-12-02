@@ -1,5 +1,10 @@
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Gainer.IntegrationTests;
@@ -76,6 +81,33 @@ public sealed class PendingMigrationCheckTests
         Assert.IsFalse(PendingMigrationCheck.TryTakeSwitch([], out remaining));
         Assert.IsEmpty(remaining);
     }
+
+    [TestMethod]
+    public void CheckModeHostReadsTheRemainingArgumentsAndLogsToStandardError()
+    {
+        HostApplicationBuilder builder = PendingMigrationCheck.CreateHostBuilder(
+            ["--Database:Host=db.example.test", "--check-pending"], out bool checkPending);
+        using IHost host = builder.Build();
+
+        Assert.IsTrue(checkPending);
+        Assert.AreEqual("db.example.test", builder.Configuration["Database:Host"]);
+        Assert.AreEqual(LogLevel.Trace, ConsoleThreshold(host));
+    }
+
+    [TestMethod]
+    public void MigrationHostKeepsTheDefaultConsoleLogging()
+    {
+        HostApplicationBuilder builder = PendingMigrationCheck.CreateHostBuilder(
+            ["--Database:Host=db.example.test"], out bool checkPending);
+        using IHost host = builder.Build();
+
+        Assert.IsFalse(checkPending);
+        Assert.AreEqual("db.example.test", builder.Configuration["Database:Host"]);
+        Assert.AreEqual(LogLevel.None, ConsoleThreshold(host));
+    }
+
+    private static LogLevel ConsoleThreshold(IHost host) =>
+        host.Services.GetRequiredService<IOptionsMonitor<ConsoleLoggerOptions>>().CurrentValue.LogToStandardErrorThreshold;
 
     private async Task<long> CountUserTablesAsync(string connectionString) =>
         await ScalarAsync(

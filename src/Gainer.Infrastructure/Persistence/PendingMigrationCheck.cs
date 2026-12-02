@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Gainer.Infrastructure.Persistence;
 
@@ -15,6 +17,21 @@ public static class PendingMigrationCheck
 
     /// <summary>At least one migration is pending. Any other non-zero exit code means the check itself failed.</summary>
     public const int PendingExitCode = 3;
+
+    /// <summary>
+    /// Creates the migrator host from the command line. With <see cref="Switch"/> the switch is taken out of the
+    /// arguments and log messages go to standard error, so standard output carries only the pending migration IDs.
+    /// </summary>
+    public static HostApplicationBuilder CreateHostBuilder(string[] args, out bool checkPending)
+    {
+        checkPending = TryTakeSwitch(args, out string[] hostArgs);
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder(hostArgs);
+        if (checkPending)
+        {
+            builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+        }
+        return builder;
+    }
 
     /// <summary>
     /// Removes <see cref="Switch"/> from the command line. The command-line configuration provider cannot read a
