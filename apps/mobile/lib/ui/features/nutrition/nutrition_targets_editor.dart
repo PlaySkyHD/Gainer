@@ -4,6 +4,7 @@ import '../../../domain/models/nutrition/nutrition.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'nutrition_averages_view.dart';
+import 'nutrition_number_input.dart';
 
 /// Eingaben des Ziel-Editors.
 typedef NutritionTargetsInput = ({
@@ -179,39 +180,19 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
     final colors = GainerDesign.colorsOf(context);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.xs,
-            GainerSpacing.xs,
-            GainerSpacing.s,
-            0,
+        GainerSheetHeader(
+          title: 'Ziele',
+          leading: GainerToolbarButton(
+            key: const ValueKey('nutrition-targets-close'),
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Schließen',
+            onPressed: () => Navigator.of(context).pop(),
           ),
-          child: Row(
-            children: [
-              GainerToolbarButton(
-                key: const ValueKey('nutrition-targets-close'),
-                icon: CupertinoIcons.xmark,
-                semanticLabel: 'Schließen',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Ziele',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-              ),
-              GainerPillButton(
-                key: const ValueKey('nutrition-targets-save'),
-                label: 'Sichern',
-                isLoading: _saving,
-                onPressed: _canSave && !_saving ? _save : null,
-              ),
-            ],
+          trailing: GainerPillButton(
+            key: const ValueKey('nutrition-targets-save'),
+            label: 'Sichern',
+            isLoading: _saving,
+            onPressed: _canSave && !_saving ? _save : null,
           ),
         ),
         Expanded(
@@ -520,14 +501,10 @@ class _DayTargetFields {
 
 const _decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
 
-double? _parse(String input) =>
-    double.tryParse(input.trim().replaceAll(',', '.'));
+double? _parse(String input) => parseNutritionInput(input);
 
-/// Eingabewert ohne Tausenderpunkt, mit Komma und ohne Nullen am Ende. Auch für
+/// Eingabewert mit Komma, Tausenderpunkt und ohne Nullen am Ende. Auch für
 /// vorbefüllte Felder anderer Nutzer-Eingaben (z. B. Menge in Gramm).
-String plainNumberInput(double value) => _plain(value);
+String plainNumberInput(double value) => formatNutritionInput(value);
 
-String _plain(double value) => value
-    .toStringAsFixed(2)
-    .replaceFirst(RegExp(r'\.?0+$'), '')
-    .replaceAll('.', ',');
+String _plain(double value) => formatNutritionInput(value);

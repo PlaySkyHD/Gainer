@@ -12,6 +12,8 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
+import '../core/kennung_finder.dart';
+
 /// Fester Sonntag als heutiger Tag.
 DateTime _today() => DateTime(2026, 10, 18);
 
@@ -71,8 +73,9 @@ void main() {
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20T23:30:00-02:00', weightKg: 80),
           WeightUnit.kg,
+          today: _today(),
         ),
-        '20.10.2026: 80 kg',
+        'Dienstag, 20. Oktober: 80 kg',
       );
     });
 
@@ -82,6 +85,28 @@ void main() {
         ApiWeightPoint(date: '2026-10-11', weightKg: 80),
       ], size);
       expect(positions.every((p) => p.dy == 40), isTrue);
+    });
+
+    test('ein nahes Ziel erweitert die Skala, ein fernes nicht', () {
+      const points = [
+        ApiWeightPoint(date: '2026-10-10', weightKg: 82),
+        ApiWeightPoint(date: '2026-10-12', weightKg: 81.5),
+      ];
+      // 81 kg liegt 0,5 kg unter dem Verlauf: nah genug für die Linie.
+      expect(weightGoalPosition(points, 81), WeightGoalPosition.inRange);
+      final positions = weightChartPositions(points, size, goalKg: 81);
+      // Skala 81 bis 82 kg: 82 oben, 81,5 mittig, die Ziellinie unten.
+      expect(positions.first.dy, 12);
+      expect(positions.last.dy, closeTo(40, 1e-9));
+      expect(weightChartGoalY(points, 81, size.height), closeTo(68, 1e-9));
+
+      // Mehr als 1 kg (bzw. die halbe Spanne) entfernt: nur Beschriftung.
+      expect(weightGoalPosition(points, 80.4), WeightGoalPosition.below);
+      expect(weightGoalPosition(points, 83.1), WeightGoalPosition.above);
+      expect(
+        weightChartPositions(points, size, goalKg: 80.4),
+        weightChartPositions(points, size),
+      );
     });
 
     test('handles width 0 and a single point', () {
@@ -104,8 +129,18 @@ void main() {
         weightPointLabel(
           const ApiWeightPoint(date: '2026-10-20', weightKg: 80.5),
           WeightUnit.kg,
+          today: _today(),
         ),
-        '20.10.2026: 80,5 kg',
+        'Dienstag, 20. Oktober: 80,5 kg',
+      );
+      // VoiceOver nennt das Jahr nur außerhalb des laufenden Jahres.
+      expect(
+        weightPointLabel(
+          const ApiWeightPoint(date: '2025-10-20', weightKg: 80.5),
+          WeightUnit.kg,
+          today: _today(),
+        ),
+        'Montag, 20. Oktober 2025: 80,5 kg',
       );
     });
   });
@@ -159,11 +194,13 @@ void main() {
     expect(find.text('vor 4 Tagen'), findsOneWidget);
     expect(find.text('−0,4 kg/Woche'), findsOneWidget);
     expect(find.text('Ziel 82 kg'), findsOneWidget);
-    // Zusammenfassung statt jedes einzelnen Punkts.
+    // Zusammenfassung statt jedes einzelnen Punkts, mit dem Ziel.
     expect(
       _chartLabel(
-        'Gewichtsverlauf, 2 Messungen, von 12.10.2026: 82 kg bis '
-        '14.10.2026: 81,5 kg. Niedrigster Wert 81,5 kg, höchster Wert 82 kg.',
+        'Gewichtsverlauf, 2 Messungen, von Montag, 12. Oktober: 82 kg bis '
+        'Mittwoch, 14. Oktober: 81,5 kg. Niedrigster Wert 81,5 kg, höchster '
+        'Wert 82 kg. '
+        'Ziel 82 kg.',
       ),
       findsOneWidget,
     );
@@ -424,6 +461,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ein Gewicht von früher lädt zum heutigen Check-in ein', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi((_) async => _insights());
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    // Antippbare Karte (Übersicht): Einladung unter dem Alter.
+    await _pumpScreen(tester, model, onWeight: () {});
+    expect(find.text('vor 4 Tagen'), findsOneWidget);
+    expect(find.text('Check-in eintragen'), findsOneWidget);
+
+    // Ohne Ziel (Check-in-Tab) keine Einladung.
+    await _pumpScreen(tester, model);
+    expect(find.text('Check-in eintragen'), findsNothing);
+  });
+
   testWidgets('cards call their tap callbacks', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi((_) async => _insights());
@@ -469,6 +525,8 @@ void main() {
 
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
     expect(find.text('Gewicht'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Gewicht'), findsNothing);
 
     gate.complete(_insights());
     await tester.pumpAndSettle();
@@ -498,6 +556,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Gewicht'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Gewicht'), findsNothing);
 
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pumpAndSettle();
@@ -624,7 +684,95 @@ void main() {
 
     expect(_rich('81,5 kg'), findsOneWidget);
     expect(find.text('vor 4 Tagen'), findsOneWidget);
-    expect(_chartLabel('Gewichtsverlauf. 14.10.2026: 81,5 kg'), findsNothing);
+    expect(
+      _chartLabel('Gewichtsverlauf. Mittwoch, 14. Oktober: 81,5 kg'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a goal inside the series is a dashed line with its period', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    // Standardziel 82 kg liegt zwischen 81,5 und 82 kg.
+    final api = _DashboardApi((_) async => _insights());
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    expect(
+      weightGoalPosition(_insights().weightSeries, 82),
+      WeightGoalPosition.inRange,
+    );
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
+    expect(find.text('Ziel 82 kg'), findsOneWidget);
+    expect(
+      _chartLabel(
+        'Gewichtsverlauf, 2 Messungen, von Montag, 12. Oktober: 82 kg bis '
+        'Mittwoch, 14. Oktober: 81,5 kg. Niedrigster Wert 81,5 kg, höchster '
+        'Wert 82 kg. '
+        'Ziel 82 kg.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ein Ziel nahe am Verlauf steht als Linie mit Beschriftung', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi(
+      (_) async => _insights(
+        activeGoal: const ApiActiveGoalInsight(
+          kind: 'cut',
+          startWeightKg: 84,
+          targetWeightKg: 81,
+          startDate: '2026-09-01',
+        ),
+      ),
+    );
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    // Die Beschriftung steht an der Linie im Verlauf, ohne Richtungspfeil.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-weight-chart-area')),
+        matching: find.text('Ziel 81 kg'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('↓'), findsNothing);
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
+  });
+
+  testWidgets('a goal outside the series points to where it lies', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final api = _DashboardApi(
+      (_) async => _insights(
+        activeGoal: const ApiActiveGoalInsight(
+          kind: 'cut',
+          startWeightKg: 84,
+          targetWeightKg: 78,
+          startDate: '2026-09-01',
+        ),
+      ),
+    );
+    final model = ProgressViewModel(InsightsRepository(api));
+    addTearDown(model.dispose);
+    addTearDown(api.close);
+
+    await _pumpScreen(tester, model);
+
+    expect(find.text('Ziel 78 kg ↓'), findsOneWidget);
+    expect(find.text('12. Okt. – 14. Okt.'), findsOneWidget);
   });
 
   testWidgets('weight chart paints a flat series', (tester) async {
@@ -647,8 +795,10 @@ void main() {
 
     expect(
       _chartLabel(
-        'Gewichtsverlauf, 3 Messungen, von 10.10.2026: 80 kg bis '
-        '12.10.2026: 80 kg. Niedrigster Wert 80 kg, höchster Wert 80 kg.',
+        'Gewichtsverlauf, 3 Messungen, von Samstag, 10. Oktober: 80 kg bis '
+        'Montag, 12. Oktober: 80 kg. Niedrigster Wert 80 kg, höchster Wert '
+        '80 kg. '
+        'Ziel 82 kg.',
       ),
       findsOneWidget,
     );

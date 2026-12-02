@@ -323,12 +323,14 @@ Future<void> pumpCalendar(
   ValueChanged<String>? onOpenCheckInDay,
   HealthStepsSync? steps,
   HealthBodyCompositionSync? bodyComposition,
+  BodyRepository? body,
   Listenable? visibility,
   bool Function()? isVisible,
   Listenable? refresh,
   NutritionRepository? nutrition,
   LocalDay? Function()? takeRequestedDay,
   Widget Function(Widget calendar)? wrap,
+  DateTime Function()? clock,
 }) async {
   final active = ActiveWorkoutController(harness.repository);
   addTearDown(active.dispose);
@@ -337,6 +339,7 @@ Future<void> pumpCalendar(
     activeWorkout: active,
     cardioSessions: harness.cardio,
     nutrition: nutrition ?? harness.nutrition,
+    body: body,
     overview: overview,
     onOpenArea: onOpenArea,
     onOpenNutritionDay: onOpenNutritionDay,
@@ -347,6 +350,7 @@ Future<void> pumpCalendar(
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,
     refresh: refresh,
+    clock: clock,
   );
   await tester.pumpWidget(
     trainingTestApp(
@@ -381,3 +385,7 @@ String dayLabel(WidgetTester tester, LocalDay day) => tester
       find.byKey(ValueKey('calendar-day-${day.toIso()}')),
     )
     .semanticLabel!;
+
+/// Die Tagesansicht von [day]; das Datum selbst steht nur in der Tages-Pille.
+Finder shownDay(LocalDay day) =>
+    find.byKey(ValueKey('calendar-day-view-${day.toIso()}'));

@@ -5,29 +5,59 @@ import '../../../domain/models/training/muscles.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'body_map.dart';
+import 'contrast_tones.dart';
 
 /// Farbe einer Satzstufe (Design D4); `null` = Grundfarbe der Karte.
-Color? muscleLevelColor(MuscleLevel level, GainerColors colors) =>
-    switch (level) {
-      MuscleLevel.none => null,
-      MuscleLevel.low => colors.accent.withValues(alpha: 0.3),
-      MuscleLevel.medium => colors.accent.withValues(alpha: 0.6),
-      MuscleLevel.high => colors.accent,
-      MuscleLevel.veryHigh => colors.warning,
-    };
-
-Map<Muscle, Color> volumeFills(MuscleVolume volume, GainerColors colors) => {
-  for (final muscle in Muscle.values)
-    muscle: ?muscleLevelColor(volume.levelFor(muscle), colors),
+/// Wenig, mittel und viel bilden eine Akzentskala über dem Körper: „wenig“
+/// hebt sich mit 3:1 vom Körper und den Fugen ab (mit „Kontrast erhöhen“
+/// 4,5:1), die Stufen steigen gleichmäßig im Kontrast; „über 20“ ist die
+/// Warnfarbe.
+Color? muscleLevelColor(
+  MuscleLevel level,
+  GainerColors colors, {
+  bool highContrast = false,
+}) => switch (level) {
+  MuscleLevel.none => null,
+  MuscleLevel.low => _muscleScale(colors, highContrast)[0],
+  MuscleLevel.medium => _muscleScale(colors, highContrast)[1],
+  MuscleLevel.high => _muscleScale(colors, highContrast)[2],
+  MuscleLevel.veryHigh => colors.warning,
 };
 
-/// Hauptmuskeln voll, Hilfsmuskeln halb eingefärbt.
+List<Color> _muscleScale(GainerColors colors, bool highContrast) =>
+    _muscleScales.putIfAbsent(
+      (colors, highContrast),
+      () => contrastRamp(
+        [bodyMapSilhouetteColor(colors), colors.accent, deepAccent(colors)],
+        first: graphicContrast(highContrast: highContrast),
+        count: 3,
+      ),
+    );
+
+final _muscleScales = <(GainerColors, bool), List<Color>>{};
+
+Map<Muscle, Color> volumeFills(
+  MuscleVolume volume,
+  GainerColors colors, {
+  bool highContrast = false,
+}) => {
+  for (final muscle in Muscle.values)
+    muscle: ?muscleLevelColor(
+      volume.levelFor(muscle),
+      colors,
+      highContrast: highContrast,
+    ),
+};
+
+/// Hauptmuskeln im Akzent, Hilfsmuskeln in der ersten Stufe der Skala:
+/// beide heben sich vom Körper ab, Hauptmuskeln deutlich stärker.
 Map<Muscle, Color> roleFills(
   List<Muscle> primary,
   List<Muscle> secondary,
-  GainerColors colors,
-) => {
-  for (final muscle in secondary) muscle: colors.accent.withValues(alpha: 0.4),
+  GainerColors colors, {
+  bool highContrast = false,
+}) => {
+  for (final muscle in secondary) muscle: _muscleScale(colors, highContrast)[0],
   for (final muscle in primary) muscle: colors.accent,
 };
 
@@ -68,7 +98,11 @@ class MuscleVolumeCard extends StatelessWidget {
         children: [
           _sized(
             BodyMap(
-              fills: volumeFills(volume, colors),
+              fills: volumeFills(
+                volume,
+                colors,
+                highContrast: MediaQuery.highContrastOf(context),
+              ),
               onMuscleTap: onMuscleTap,
               semanticLabel: trained.isEmpty
                   ? 'Körperkarte: keine Muskeln trainiert'
@@ -105,35 +139,55 @@ class MuscleLevelLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     return Semantics(
-      label: 'Legende Sätze: ${_labels.values.join(', ')}',
+      label: 'Legende Arbeitssätze: ${_labels.values.join(', ')}',
       excludeSemantics: true,
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: GainerSpacing.s,
-        runSpacing: GainerSpacing.xxs,
+      child: Column(
         children: [
-          for (final MapEntry(key: level, value: label) in _labels.entries)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: muscleLevelColor(level, colors) ?? colors.separator,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                const SizedBox(width: GainerSpacing.xxs),
-                Text(
-                  label,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ],
+          Text(
+            'Arbeitssätze pro Muskel',
+            textAlign: TextAlign.center,
+            style: GainerTypography.caption.copyWith(
+              color: colors.primaryText,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: GainerSpacing.s,
+            runSpacing: GainerSpacing.xxs,
+            children: [
+              for (final MapEntry(key: level, value: label) in _labels.entries)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color:
+                            muscleLevelColor(
+                              level,
+                              colors,
+                              highContrast: highContrast,
+                            ) ??
+                            muscleIdleColor(colors, highContrast: highContrast),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(width: GainerSpacing.xxs),
+                    Text(
+                      label,
+                      style: GainerTypography.caption.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ],
       ),
     );

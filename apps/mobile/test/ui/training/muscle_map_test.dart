@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/training/muscle_map_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_catalog_test_support.dart';
 import 'muscle_map_test_support.dart';
 import 'training_plans_test_support.dart';
@@ -95,7 +96,7 @@ void main() {
     await pumpScreen(tester);
     final row = find.byKey(ValueKey('missing-muscles-${scenario.curlId}'));
     await scrollIntoView(tester, row);
-    expect(find.text('Ohne Muskeln'), findsOneWidget);
+    expect(findKennung('Ohne Muskeln'), findsOneWidget);
 
     await tester.tap(row);
     await settle(tester);
@@ -110,7 +111,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(MuscleMapScreen), findsOneWidget);
-    expect(find.text('Ohne Muskeln'), findsNothing);
+    expect(findKennung('Ohne Muskeln'), findsNothing);
     await showRow(tester, Muscle.biceps);
     // Curls 3 Sätze als Hauptmuskel plus 1,5 aus Klimmzügen.
     expect(valueOf(tester, Muscle.biceps), '4,5 Sätze');

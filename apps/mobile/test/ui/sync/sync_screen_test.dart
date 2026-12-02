@@ -14,6 +14,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
 import '../../support/platform_feedback.dart';
+import '../core/kennung_finder.dart';
 
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
@@ -57,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Lokale Schreibzugriffe werden angehalten. Nur das neue Gerät kann nach erfolgreichem Abschluss wieder schreiben.',
+        'Änderungen auf diesem Gerät werden angehalten. Nach dem Wechsel kann nur das neue Gerät Daten ändern.',
       ),
       findsOneWidget,
     );
@@ -65,19 +66,19 @@ void main() {
     await tester.tap(find.text('Übergabe starten'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Übergabedaten'), findsOneWidget);
+    expect(find.text('Dein Einmalcode'), findsOneWidget);
     expect(find.textContaining('one_time-code-123'), findsOneWidget);
     expect(sync.lastRequestId, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(sync.pending?.phase, 'sourceBegan');
     await tester.tap(find.text('Schließen'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Übergabedaten kopieren'));
+    await tester.ensureVisible(find.text('Wechselcode kopieren'));
     tester.takeAnnouncements();
     haptics.clear();
-    await tester.tap(find.text('Übergabedaten kopieren'));
+    await tester.tap(find.text('Wechselcode kopieren'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Es wird in die Zwischenablage kopiert'),
+      find.textContaining('in die Zwischenablage kopiert'),
       findsOneWidget,
     );
     await tester.tap(find.text('Kopieren'));
@@ -124,12 +125,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Übergabe abgelaufen'), findsOneWidget);
+    expect(findKennung('Übergabe abgelaufen'), findsOneWidget);
     expect(find.textContaining('Brich die Übergabe ab'), findsOneWidget);
-    await tester.ensureVisible(find.text('Übergabedaten kopieren'));
-    await tester.tap(find.text('Übergabedaten kopieren'));
+    await tester.ensureVisible(find.text('Wechselcode kopieren'));
+    await tester.tap(find.text('Wechselcode kopieren'));
     await tester.pumpAndSettle();
-    expect(find.text('Übergabedaten kopieren?'), findsNothing);
+    expect(find.text('Wechselcode kopieren?'), findsNothing);
     await tester.tap(find.text('Einmalcode'));
     await tester.pumpAndSettle();
     expect(find.text('Einmalcode anzeigen'), findsNothing);
@@ -168,11 +169,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Übergabe bereit'), findsOneWidget);
+    expect(findKennung('Übergabe bereit'), findsOneWidget);
 
     await tester.pump(const Duration(minutes: 5, seconds: 1));
 
-    expect(find.text('Übergabe abgelaufen'), findsOneWidget);
+    expect(findKennung('Übergabe abgelaufen'), findsOneWidget);
     expect(find.textContaining('Brich die Übergabe ab'), findsOneWidget);
   });
 
@@ -302,20 +303,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dieses Gerät ablösen'), findsOneWidget);
+      await _openManualEntry(tester);
       await tester.enterText(
         find.byType(CupertinoTextField).at(0),
         '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
       );
       tester.testTextInput.hide();
       await tester.pump();
-      await tester.tap(find.text('Übergabedaten einfügen'));
+      await tester.tap(find.text('Wechselcode einfügen'));
       await tester.pump();
       await tester.ensureVisible(find.text('Gerätewechsel bestätigen'));
       await tester.tap(find.text('Gerätewechsel bestätigen'));
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Das neue Gerät übernimmt den Schreibzugriff. Das bisherige Gerät wird dabei abgelöst.',
+          'Dieses Gerät wird zum aktiven Gerät. Das bisherige kann danach keine Daten mehr ändern.',
         ),
         findsOneWidget,
       );
@@ -350,11 +352,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Anderes Gerät'), findsOneWidget);
-    expect(find.textContaining('Nur das Schreibgerät kann'), findsOneWidget);
+    expect(
+      find.textContaining('Nur auf dem aktiven Gerät möglich'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Dieses Gerät ablösen'));
     await tester.pumpAndSettle();
     expect(find.text('Übergabe starten'), findsNothing);
     expect(sync.beginCalls, 0);
+  });
+
+  testWidgets('„Jetzt synchronisieren“ syncs like Mehr and reloads the page', (
+    tester,
+  ) async {
+    final sync = _SyncActions();
+    await tester.pumpWidget(
+      _app(
+        sync,
+        synchronize: ({bool takeOverWriting = false}) =>
+            sync.synchronize(takeOverWriting: takeOverWriting),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final readsBefore = sync.pendingReads;
+
+    // Ein Name für eine Aktion: kein zweites „Status aktualisieren“.
+    expect(find.text('Status aktualisieren'), findsNothing);
+    await tester.tap(find.text('Jetzt synchronisieren'));
+    await tester.pumpAndSettle();
+
+    expect(sync.synchronizeCalls, 1);
+    expect(sync.pendingReads, readsBefore + 1);
+    expect(find.text('Änderungen synchronisiert.'), findsOneWidget);
   });
 
   testWidgets('writer device shows its role and can start a handover', (
@@ -368,17 +397,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dieses Gerät'), findsOneWidget);
-    expect(find.textContaining('Nur das Schreibgerät kann'), findsNothing);
+    expect(
+      find.textContaining('Nur auf dem aktiven Gerät möglich'),
+      findsNothing,
+    );
     await tester.tap(find.text('Dieses Gerät ablösen'));
     await tester.pumpAndSettle();
     expect(find.text('Übergabe starten'), findsOneWidget);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('writer rows do not overflow at text scale $scale', (
+  for (final (width, scale) in [
+    (390.0, 1.3),
+    (390.0, 2.0),
+    (320.0, 1.0),
+    (320.0, 1.3),
+  ]) {
+    testWidgets('writer rows do not overflow at $width pt, text scale $scale', (
       tester,
     ) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = Size(width, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -387,7 +424,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       for (final text in [
-        'Schreibgerät',
+        'Aktives Gerät',
         'Anderes Gerät',
         'Dieses Gerät ablösen',
       ]) {
@@ -452,7 +489,10 @@ void main() {
     expect(find.text('Wird geprüft …'), findsOneWidget);
     expect(find.text('Dieses Gerät'), findsNothing);
     expect(find.text('Anderes Gerät'), findsNothing);
-    expect(find.textContaining('Nur das Schreibgerät kann'), findsNothing);
+    expect(
+      find.textContaining('Nur auf dem aktiven Gerät möglich'),
+      findsNothing,
+    );
     await tester.tap(find.text('Dieses Gerät ablösen'));
     await tester.pumpAndSettle();
     expect(find.text('Übergabe starten'), findsOneWidget);
@@ -481,13 +521,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Anderes Gerät'), findsOneWidget);
+    await _openManualEntry(tester);
     await tester.enterText(
       find.byType(CupertinoTextField).at(0),
       '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
     );
     tester.testTextInput.hide();
     await tester.pump();
-    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.tap(find.text('Wechselcode einfügen'));
     await tester.pump();
     await tester.ensureVisible(find.text('Gerätewechsel bestätigen'));
     await tester.tap(find.text('Gerätewechsel bestätigen'));
@@ -511,15 +552,16 @@ void main() {
     final expiry = DateTime.now().toUtc().add(const Duration(hours: 1));
     await tester.pumpWidget(_app(sync, onBecameWriter: () => becameWriter++));
     await tester.pumpAndSettle();
+    await _openManualEntry(tester);
     await tester.enterText(
       find.byType(CupertinoTextField).at(0),
       '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
     );
     tester.testTextInput.hide();
     await tester.pump();
-    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.tap(find.text('Wechselcode einfügen'));
     await tester.pump();
-    expect(find.textContaining('Quellgerät b1234567'), findsOneWidget);
+    expect(find.textContaining('Erkannt: Gerät b1234567'), findsOneWidget);
 
     sync.pending = PendingHandoverRecord(
       apiOrigin: 'https://gainer.markfort.xyz',
@@ -533,15 +575,13 @@ void main() {
       expiresAtUtc: expiry,
       oneTimeCode: 'one_time-code-123',
     );
-    await tester.ensureVisible(find.text('Status aktualisieren'));
-    await tester.tap(find.text('Status aktualisieren'));
-    await tester.pumpAndSettle();
+    await _pullToRefresh(tester);
     await tester.tap(find.text('Übernahme fortsetzen'));
     await tester.pumpAndSettle();
 
     expect(sync.completed, isNotNull);
     expect(becameWriter, 1);
-    expect(find.textContaining('Quellgerät b1234567'), findsNothing);
+    expect(find.textContaining('Erkannt: Gerät b1234567'), findsNothing);
     final fields = tester.widgetList<CupertinoTextField>(
       find.byType(CupertinoTextField),
     );
@@ -549,6 +589,40 @@ void main() {
     for (final field in fields) {
       expect(field.controller!.text, isEmpty);
     }
+  });
+
+  testWidgets('pasting reads the clipboard again after an invalid paste', (
+    tester,
+  ) async {
+    var clipboardText = 'kein Paket';
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return {'text': clipboardText};
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final expiry = DateTime.now().toUtc().add(const Duration(hours: 1));
+    await tester.pumpWidget(_app(_SyncActions()));
+    await tester.pumpAndSettle();
+
+    // Ohne sichtbares Textfeld bleibt ein ungültiger Inhalt nicht hängen.
+    await tester.tap(find.text('Wechselcode einfügen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wechselcode ungültig'), findsOneWidget);
+
+    clipboardText =
+        '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}';
+    await tester.tap(find.text('Wechselcode einfügen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Erkannt: Gerät b1234567'), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsNothing);
   });
 
   testWidgets('successful handover completion clears the accept form', (
@@ -562,17 +636,16 @@ void main() {
     final expiry = DateTime.now().toUtc().add(const Duration(hours: 1));
     await tester.pumpWidget(_app(sync));
     await tester.pumpAndSettle();
+    await _openManualEntry(tester);
     await tester.enterText(
       find.byType(CupertinoTextField).at(0),
       '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
     );
     tester.testTextInput.hide();
     await tester.pump();
-    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.tap(find.text('Wechselcode einfügen'));
     await tester.pump();
-    await tester.tap(find.text('Manuell eingeben (erweitert)'));
-    await tester.pump();
-    expect(find.textContaining('Quellgerät b1234567'), findsOneWidget);
+    expect(find.textContaining('Gerät b1234567'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Gerätewechsel bestätigen'));
     await tester.tap(find.text('Gerätewechsel bestätigen'));
@@ -588,7 +661,7 @@ void main() {
     for (final field in fields) {
       expect(field.controller!.text, isEmpty);
     }
-    expect(find.textContaining('Quellgerät b1234567'), findsNothing);
+    expect(find.textContaining('Erkannt: Gerät b1234567'), findsNothing);
     final confirm = tester.widget<GainerPillButton>(
       find.byKey(const ValueKey('sync-confirm-handover')),
     );
@@ -845,20 +918,22 @@ void main() {
     await tester.pumpWidget(_app(sync));
     await tester.pumpAndSettle();
 
+    await _openManualEntry(tester);
+
     await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
     tester.testTextInput.hide();
     await tester.pump();
-    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.ensureVisible(find.text('Wechselcode einfügen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.tap(find.text('Wechselcode einfügen'));
     await tester.pumpAndSettle();
 
-    final message = find.textContaining('Übergabepaket ungültig');
+    final message = find.textContaining('Wechselcode ungültig');
     expect(message, findsOneWidget);
     final top = tester.getTopLeft(message).dy;
     expect(top, inInclusiveRange(0, 844));
     final announcement = tester.takeAnnouncements().single;
-    expect(announcement.message, startsWith('Übergabepaket ungültig'));
+    expect(announcement.message, startsWith('Wechselcode ungültig'));
     expect(announcement.assertiveness, Assertiveness.assertive);
     expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
   });
@@ -874,13 +949,15 @@ void main() {
     await tester.pumpWidget(_app(_SyncActions()));
     await tester.pumpAndSettle();
 
+    await _openManualEntry(tester);
+
     await tester.enterText(find.byType(CupertinoTextField).at(0), 'kein Paket');
     tester.testTextInput.hide();
     await tester.pump();
     for (var attempt = 0; attempt < 2; attempt++) {
-      await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+      await tester.ensureVisible(find.text('Wechselcode einfügen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Übergabedaten einfügen'));
+      await tester.tap(find.text('Wechselcode einfügen'));
       await tester.pumpAndSettle();
     }
 
@@ -902,24 +979,26 @@ void main() {
     await tester.pumpWidget(_app(_SyncActions()));
     await tester.pumpAndSettle();
 
+    await _openManualEntry(tester);
+
     await tester.enterText(
       find.byType(CupertinoTextField).at(0),
       '{"kind":"gainer-sync-handover","version":1,"accountId":"a1234567-1234-4234-8234-123456789abc","apiOrigin":"https://gainer.markfort.xyz","sourceClientId":"b1234567-1234-4234-8234-123456789abc","handoverId":"c1234567-1234-4234-8234-123456789abc","oneTimeCode":"one_time-code-123","frozenRevision":41,"expiresAtUtc":"${expiry.toIso8601String()}"}',
     );
     tester.testTextInput.hide();
     await tester.pump();
-    await tester.ensureVisible(find.text('Übergabedaten einfügen'));
+    await tester.ensureVisible(find.text('Wechselcode einfügen'));
     await tester.pumpAndSettle();
     final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
     final before = page.position.pixels;
-    await tester.tap(find.text('Übergabedaten einfügen'));
+    await tester.tap(find.text('Wechselcode einfügen'));
     await tester.pumpAndSettle();
 
     // Kein Sprung nach oben zur Statusmeldung; sie wird nur angesagt.
     expect(page.position.pixels, before);
     expect(
       tester.takeAnnouncements().single.message,
-      startsWith('Übergabedaten sind gültig'),
+      startsWith('Wechselcode ist gültig'),
     );
   });
 
@@ -939,10 +1018,13 @@ void main() {
     expect(tester.takeAnnouncements(), hasLength(1));
 
     sync.failReads = 1;
-    await tester.tap(find.text('Status aktualisieren'));
-    await tester.pumpAndSettle();
+    await _pullToRefresh(tester);
 
-    expect(feedback.haptics, ['HapticFeedbackType.errorNotification']);
+    // Ziehen zum Aktualisieren gibt beim Auslösen selbst einen Impuls.
+    expect(feedback.haptics, [
+      'HapticFeedbackType.mediumImpact',
+      'HapticFeedbackType.errorNotification',
+    ]);
     expect(tester.takeAnnouncements(), hasLength(1));
   });
 
@@ -1119,6 +1201,7 @@ Widget _app(
   bool? isWriter = true,
   double textScale = 1,
   VoidCallback? onBecameWriter,
+  Future<SyncRunReport> Function({bool takeOverWriting})? synchronize,
 }) => CupertinoApp(
   theme: GainerTheme.light,
   builder: (context, child) => MediaQuery(
@@ -1133,6 +1216,7 @@ Widget _app(
     apiOrigin: 'https://gainer.markfort.xyz',
     isWriter: isWriter,
     onBecameWriter: onBecameWriter,
+    synchronize: synchronize,
   ),
 );
 
@@ -1287,4 +1371,19 @@ class CompleteHandoverInput {
   final String sourceClientId;
   final int frozenRevision;
   final DateTime expiresAtUtc;
+}
+
+/// Text- und Einzelfelder der Übernahme stehen unter „Erweitert“.
+Future<void> _openManualEntry(WidgetTester tester) async {
+  final toggle = find.text('Manuell eingeben (erweitert)');
+  await tester.ensureVisible(toggle);
+  await tester.tap(toggle);
+  await tester.pump();
+}
+
+/// Lädt den Stand der Seite neu wie ein Nutzer: ganz nach oben und darüber
+/// hinaus ziehen.
+Future<void> _pullToRefresh(WidgetTester tester) async {
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+  await tester.pumpAndSettle();
 }

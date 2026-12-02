@@ -7,6 +7,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/training_heatmap.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/training_format.dart';
 import 'package:gainer_mobile/ui/features/training/training_heatmap_card.dart';
@@ -14,6 +15,7 @@ import 'package:gainer_mobile/ui/features/training/training_statistics_section.d
 import 'package:gainer_mobile/ui/features/training/training_statistics_view_model.dart';
 
 import '../calendar/calendar_test_support.dart';
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -99,7 +101,7 @@ void main() {
     await _pumpSection(tester, harness, cardio: harness.cardio);
 
     const summary = '3 Trainingstage in den letzten 12 Monaten';
-    expect(find.text('Trainingstage'), findsOneWidget);
+    expect(findKennung('Trainingstage'), findsOneWidget);
     expect(find.text(summary), findsOneWidget);
     expect(find.bySemanticsLabel(summary), findsOneWidget);
     expect(find.text('Weniger'), findsOneWidget);
@@ -171,7 +173,7 @@ void main() {
     await tester.tapAt(_cellCenter(tester, _oct(12)));
     await tester.pump();
     // 45 Minuten Kraft plus 32 Minuten Cardio.
-    expect(find.text('Mo, 12. Okt. · 77 min'), findsOneWidget);
+    expect(find.text('Mo., 12. Okt. · 1 h 17 min'), findsOneWidget);
     expect(opened, isEmpty);
 
     await tester.tap(find.byKey(_openKey));
@@ -197,7 +199,7 @@ void main() {
       find.text('3 Trainingstage in den letzten 12 Monaten'),
       findsOneWidget,
     );
-    expect(find.text('Do, 15. Okt. · 32 min'), findsOneWidget);
+    expect(find.text('Do., 15. Okt. · 32 min'), findsOneWidget);
     expect(find.text('Im Kalender öffnen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -260,13 +262,13 @@ void main() {
       final thirteenth = heatmap.cellOf(_oct(13))!;
       await tester.tapAt(cellAt(tester, thirteenth.week, thirteenth.weekday));
       await tester.pump();
-      expect(selection(tester), 'Di, 13. Okt. · kein Training');
+      expect(selection(tester), 'Di., 13. Okt. · kein Training');
 
       // Sonntag nach heute ist leer; nächstgelegen ist Sonntag, 18.
       final today = heatmap.cellOf(calendarToday)!;
       await tester.tapAt(cellAt(tester, today.week, 6));
       await tester.pump();
-      expect(selection(tester), 'So, 18. Okt. · kein Training');
+      expect(selection(tester), 'So., 18. Okt. · kein Training');
 
       await tester.tap(find.byKey(_openKey));
       expect(opened, [_oct(18)]);
@@ -282,7 +284,7 @@ void main() {
       await tester.tapAt(cellAt(tester, cell.week, cell.weekday));
       await tester.pump();
 
-      expect(selection(tester), 'Mo, 12. Okt. · 45 min');
+      expect(selection(tester), 'Mo., 12. Okt. · 45 min');
       expect(find.byKey(_openKey), findsNothing);
     });
 
@@ -302,25 +304,28 @@ void main() {
       expect(data.label, '3 Trainingstage in den letzten 12 Monaten');
       expect(data.value, 'Kein Tag gewählt');
       // Ohne Auswahl beginnen beide Richtungen beim jüngsten Trainingstag.
-      expect(data.increasedValue, 'Do, 15. Okt. · 30 min');
-      expect(data.decreasedValue, 'Do, 15. Okt. · 30 min');
+      expect(data.increasedValue, 'Donnerstag, 15. Oktober, 30 min');
+      expect(data.decreasedValue, 'Donnerstag, 15. Oktober, 30 min');
       expect(find.bySemanticsLabel('Im Kalender öffnen'), findsNothing);
 
       perform(SemanticsAction.increase);
       await tester.pump();
       data = node().getSemanticsData();
-      expect(data.value, 'Do, 15. Okt. · 30 min');
-      expect(data.decreasedValue, 'Mo, 12. Okt. · 45 min');
+      expect(data.value, 'Donnerstag, 15. Oktober, 30 min');
+      expect(data.decreasedValue, 'Montag, 12. Oktober, 45 min');
       // Nach dem jüngsten Trainingstag gibt es keinen weiteren.
       expect(data.hasAction(SemanticsAction.increase), isFalse);
 
       perform(SemanticsAction.decrease);
       await tester.pump();
-      expect(node().getSemanticsData().value, 'Mo, 12. Okt. · 45 min');
+      expect(node().getSemanticsData().value, 'Montag, 12. Oktober, 45 min');
 
       perform(SemanticsAction.increase);
       await tester.pump();
-      expect(node().getSemanticsData().value, 'Do, 15. Okt. · 30 min');
+      expect(
+        node().getSemanticsData().value,
+        'Donnerstag, 15. Oktober, 30 min',
+      );
 
       // Die sichtbare Zeile wird nicht ein zweites Mal vorgelesen.
       expect(find.byKey(_selectionKey), findsOneWidget);
@@ -346,7 +351,7 @@ void main() {
       await tester.pump();
 
       await pumpCard(tester, build());
-      expect(selection(tester), 'Mo, 12. Okt. · 45 min');
+      expect(selection(tester), 'Mo., 12. Okt. · 45 min');
 
       await pumpCard(tester, build(today: LocalDay(2027, 11, 1)));
       expect(find.byKey(_selectionKey), findsNothing);
@@ -568,12 +573,21 @@ void main() {
     );
 
     expect(
-      trainingHeatmapDayText(heatmap.dayOn(_oct(12))!),
-      'Mo, 12. Okt. · 45 min',
+      trainingHeatmapDayText(heatmap.dayOn(_oct(12))!, today: calendarToday),
+      'Mo., 12. Okt. · 45 min',
     );
     expect(
-      trainingHeatmapDayText(heatmap.dayOn(_oct(13))!),
-      'Di, 13. Okt. · kein Training',
+      trainingHeatmapDayText(heatmap.dayOn(_oct(13))!, today: calendarToday),
+      'Di., 13. Okt. · kein Training',
+    );
+    // VoiceOver liest das Datum ausgeschrieben.
+    expect(
+      trainingHeatmapDayText(
+        heatmap.dayOn(_oct(12))!,
+        today: calendarToday,
+        spoken: true,
+      ),
+      'Montag, 12. Oktober, 45 min',
     );
   });
 
@@ -595,9 +609,8 @@ void main() {
         'Dez',
       ],
     );
-    expect(formatMonthShort(3), 'März');
-    expect(formatMonthShort(9), 'Sept.');
-    expect(formatShortDate(DateTime(2026, 10, 16)), '16. Okt.');
+    expect(germanMonthShort(3), 'März');
+    expect(germanMonthShort(9), 'Sept.');
   });
 
   test('Zusammenfassung und Farben', () {
@@ -609,10 +622,10 @@ void main() {
       trainingHeatmapSummary(1),
       '1 Trainingstag in den letzten 12 Monaten',
     );
+    // Kontrast der Stufen prüft contrast_tones_test.dart.
     for (final colors in [GainerColors.light, GainerColors.dark]) {
       expect(trainingHeatmapColor(colors, 0), colors.elevatedSurface);
-      expect(trainingHeatmapColor(colors, 4), colors.accent);
-      expect(trainingHeatmapColor(colors, 9), colors.accent);
+      expect(trainingHeatmapColor(colors, 9), trainingHeatmapColor(colors, 4));
       expect(
         trainingHeatmapColor(colors, 1),
         isNot(trainingHeatmapColor(colors, 2)),

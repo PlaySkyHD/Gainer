@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/training_plans_section.dart';
 import 'package:gainer_mobile/ui/features/training/training_schedule_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -165,6 +166,117 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('Knopf „…“ öffnet ein Pull-down, Überspringen wirkt direkt', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId, null]);
+      });
+      await pumpSection(tester);
+
+      expect(find.bySemanticsLabel('Tagesaktionen'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      // Ein Menü am Knopf statt eines Sheets mit Titel.
+      expect(find.byType(CupertinoMenuItem), findsNWidgets(2));
+      expect(find.textContaining('Push · '), findsNothing);
+      expect(find.text('Verschieben…'), findsOneWidget);
+      expect(find.text('Überspringen'), findsOneWidget);
+      expect(
+        find.text('Alle anderen Tage bleiben, wie sie sind.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Überspringen'));
+      await settle(tester);
+      expect(find.text('Push: Übersprungen'), findsOneWidget);
+      expect(find.byType(CupertinoMenuItem), findsNothing);
+      final outbox = await tester.runAsync(
+        () => harness.store.readOutbox(
+          aggregateType: trainingScheduleAggregateType,
+        ),
+      );
+      expect(outbox, hasLength(1));
+    });
+
+    testWidgets('Verschieben… im Pull-down öffnet die Auswahl der Tage', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final plans = await seedPlans(['Push', 'Pull']);
+        await saveCycle([plans[0].planId, plans[1].planId]);
+      });
+      await pumpSection(tester);
+
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      await tester.tap(find.text('Verschieben…'));
+      await settle(tester);
+      expect(find.text('Rhythmus +1 Tag'), findsOneWidget);
+      await tester.tap(find.text('Rhythmus +1 Tag'));
+      await settle(tester);
+      expect(find.text('Ruhetag · Nächstes: Push am So'), findsOneWidget);
+    });
+
+    testWidgets(
+      'mit zwei Trainings heute gruppiert das Pull-down je Training',
+      (tester) async {
+        // Gestern Push verpasst und heute nachgeholt, heute ohnehin Pull.
+        harness.now = DateTime.utc(2026, 10, 16, 9);
+        await tester.runAsync(() async {
+          final plans = await seedPlans(['Push', 'Pull']);
+          await saveCycle([plans[0].planId, plans[1].planId]);
+        });
+        harness.now = DateTime.utc(2026, 10, 17, 9);
+        await tester.runAsync(() async {
+          final projection = await harness.repository.schedule.readProjection();
+          final missed = projection
+              .day(projection.today.addDays(-1))
+              .trainings
+              .single;
+          await harness.repository.schedule.applyAction(
+            missed,
+            const ScheduleAction.catchUpToday(),
+          );
+        });
+        await pumpSection(tester);
+
+        await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+        await settle(tester);
+        // Je Training ein Abschnitt mit Namen als Überschrift, kein Präfix.
+        final menu = find.byType(CupertinoMenuAnchor);
+        expect(
+          find.descendant(of: menu, matching: find.text('Pull')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: menu, matching: find.text('Push')),
+          findsOneWidget,
+        );
+        expect(find.text('Pull: Überspringen'), findsNothing);
+        expect(find.text('Überspringen'), findsNWidgets(2));
+
+        // Der Eintrag unter „Pull“ wirkt direkt auf Pull, ohne weiteres Sheet.
+        final pullTitle = tester.getRect(
+          find.descendant(of: menu, matching: find.text('Pull')),
+        );
+        final skips = find.text('Überspringen');
+        final pullSkip =
+            [
+              for (var i = 0; i < 2; i++)
+                if (tester.getRect(skips.at(i)).top >= pullTitle.bottom)
+                  skips.at(i),
+            ]..sort(
+              (a, b) => tester.getRect(a).top.compareTo(tester.getRect(b).top),
+            );
+        await tester.tap(pullSkip.first);
+        await settle(tester);
+        expect(find.byType(CupertinoMenuItem), findsNothing);
+        expect(find.text('Pull: Übersprungen'), findsOneWidget);
+      },
+    );
+
     testWidgets('Überspringen per langem Drücken und wieder aufheben', (
       tester,
     ) async {
@@ -301,6 +413,8 @@ void main() {
       );
       expect(saveEnabled(tester), isFalse);
       expect(find.text('Nächste 14 Tage'), findsNothing);
+      // Auch kein Abschnittskopf (Kennung).
+      expect(findKennung('Nächste 14 Tage'), findsNothing);
     });
 
     testWidgets('Plus Plan und Ruhetag ergänzen den Zyklus', (tester) async {
@@ -364,7 +478,7 @@ void main() {
       expect(saveEnabled(tester), isFalse);
     });
 
-    testWidgets('Rhythmus löschen über das Kontextmenü', (tester) async {
+    testWidgets('Rhythmus löschen über die rote Zeile am Ende', (tester) async {
       await tester.runAsync(() async {
         final push = (await seedPlans(['Push'])).single;
         await saveCycle([push.planId]);
@@ -372,9 +486,12 @@ void main() {
       await pumpSection(tester);
       await openEditor(tester);
 
-      await tester.tap(find.byKey(const ValueKey('schedule-menu')));
-      await settle(tester);
-      await tester.tap(find.text('Rhythmus löschen'));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('schedule-delete')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('schedule-delete')));
       await settle(tester);
       expect(find.text('Rhythmus löschen?'), findsOneWidget);
       await tester.tap(find.text('Löschen'));

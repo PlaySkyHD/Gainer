@@ -253,7 +253,12 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
           const GainerSheetHeader(title: 'Cardio starten'),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(GainerSpacing.m),
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.xs,
+                GainerSpacing.m,
+                GainerSpacing.m,
+              ),
               child: ListenableBuilder(
                 listenable: Listenable.merge([
                   _session,
@@ -285,6 +290,13 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                           showChevron: true,
                           onTap: _pickTemplate,
                         ),
+                        _WarmupRow(
+                          seconds: _warmupSeconds,
+                          onChanged: (seconds) => setState(() {
+                            _touched = true;
+                            _warmupSeconds = seconds;
+                          }),
+                        ),
                       ],
                     ),
                     const SizedBox(height: GainerSpacing.l),
@@ -307,41 +319,95 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                           setState(() => _zone = zone);
                         },
                       ),
-                    const SizedBox(height: GainerSpacing.l),
-                    GainerGroupedSection(
-                      header: 'Aufwärmen ohne Alarm in Minuten',
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(GainerSpacing.s),
-                          child: CardioWarmupPicker(
-                            seconds: _warmupSeconds,
-                            onChanged: (seconds) => setState(() {
-                              _touched = true;
-                              _warmupSeconds = seconds;
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_error case final error?) ...[
-                      const SizedBox(height: GainerSpacing.s),
-                      GainerErrorText(error),
-                    ],
-                    const SizedBox(height: GainerSpacing.l),
-                    GainerPillButton(
-                      key: const ValueKey('cardio-start'),
-                      label: 'Starten',
-                      expand: true,
-                      isLoading: _starting,
-                      onPressed: _canStart ? _start : null,
-                    ),
                   ],
                 ),
               ),
             ),
           ),
+          // Die Hauptaktion bleibt unten sichtbar, auch über der Tastatur.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              GainerSpacing.m,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_error case final error?) ...[
+                  GainerErrorText(error),
+                  const SizedBox(height: GainerSpacing.s),
+                ],
+                GainerPillButton(
+                  key: const ValueKey('cardio-start'),
+                  label: 'Starten',
+                  icon: CupertinoIcons.play_fill,
+                  expand: true,
+                  isLoading: _starting,
+                  onPressed: _canStart ? _start : null,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// „Aufwärmen“ als Zeile der Einstellungsgruppe: Minuten ohne Alarm direkt
+/// daneben mit −/+ wählbar; bei großer Schrift oder schmalem Gerät steht
+/// die Auswahl darunter.
+class _WarmupRow extends StatelessWidget {
+  const _WarmupRow({required this.seconds, required this.onChanged});
+
+  final int seconds;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        MediaQuery.sizeOf(context).width < 360;
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Aufwärmen',
+          style: GainerTypography.body.copyWith(color: colors.primaryText),
+        ),
+        Text(
+          'Minuten ohne Alarm',
+          style: GainerTypography.label.copyWith(color: colors.secondaryText),
+        ),
+      ],
+    );
+    final picker = CardioWarmupPicker(seconds: seconds, onChanged: onChanged);
+    return Padding(
+      key: const ValueKey('cardio-start-warmup'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.m,
+        vertical: GainerSpacing.s,
+      ),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label,
+                const SizedBox(height: GainerSpacing.xs),
+                Center(child: picker),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: label),
+                const SizedBox(width: GainerSpacing.s),
+                picker,
+              ],
+            ),
     );
   }
 }

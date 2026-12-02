@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
@@ -5,6 +7,8 @@ import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart'
+    show formatGermanDate, formatGermanLongDate;
 import '../../core/theme.dart';
 import '../training/training_format.dart';
 import 'bodyweight_missing_hint.dart';
@@ -21,6 +25,7 @@ class TodayWeightOverview extends StatelessWidget {
     this.todayWeightKg,
     this.todayBodyFatPercent,
     this.todayLeanBodyMassKg,
+    this.goalWeightKg,
     required this.weightUnit,
     this.onTap,
     super.key,
@@ -28,6 +33,11 @@ class TodayWeightOverview extends StatelessWidget {
 
   final ProgressViewModel viewModel;
   final DateTime today;
+
+  /// Zielgewicht des lokal gespeicherten aktiven Körperziels. Es ersetzt
+  /// wie [todayWeightKg] den Dashboard-Wert, damit ein gerade geändertes
+  /// Ziel sofort im Verlauf steht; ohne Wert gilt das Ziel des Dashboards.
+  final double? goalWeightKg;
 
   /// Gewichtseinheit des Kontos; gespeichert wird in kg.
   final WeightUnit weightUnit;
@@ -61,6 +71,7 @@ class TodayWeightOverview extends StatelessWidget {
             todayWeightKg: todayWeightKg,
             todayBodyFatPercent: todayBodyFatPercent,
             todayLeanBodyMassKg: todayLeanBodyMassKg,
+            goalWeightKg: goalWeightKg,
             unit: weightUnit,
             onTap: onTap,
           ),
@@ -232,11 +243,15 @@ class _WeightCard extends StatelessWidget {
     this.todayWeightKg,
     this.todayBodyFatPercent,
     this.todayLeanBodyMassKg,
+    this.goalWeightKg,
   });
 
   final ApiDashboardInsights data;
   final DateTime today;
   final double? todayWeightKg;
+
+  /// Lokales Zielgewicht; ersetzt das des Dashboards.
+  final double? goalWeightKg;
   final double? todayBodyFatPercent;
   final double? todayLeanBodyMassKg;
   final WeightUnit unit;
@@ -250,7 +265,7 @@ class _WeightCard extends StatelessWidget {
         ? data.latestWeight
         : ApiWeightPoint(date: _isoDate(today), weightKg: local);
     final trend = data.weight.trendKgPerWeek;
-    final goal = data.activeGoal;
+    final goal = goalWeightKg ?? data.activeGoal?.targetWeightKg;
     return _OverviewCard(
       title: 'Gewicht',
       onTap: onTap,
@@ -293,9 +308,24 @@ class _WeightCard extends StatelessWidget {
           ),
           const SizedBox(height: GainerSpacing.xxs),
           _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
+          // Das Gewicht ist nicht von heute: Die Karte führt zum Check-in.
+          if (onTap != null &&
+              local == null &&
+              latest.date != _isoDate(today)) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            Text(
+              'Check-in eintragen',
+              style: GainerTypography.body.copyWith(color: colors.accent),
+            ),
+          ],
           if (data.weightSeries.length > 1) ...[
             const SizedBox(height: GainerSpacing.s),
-            _WeightChart(points: data.weightSeries, unit: unit),
+            _WeightChart(
+              points: data.weightSeries,
+              unit: unit,
+              goalKg: goal,
+              today: today,
+            ),
           ],
           _BodyCompositionLines(
             data: data.bodyComposition,
@@ -304,10 +334,11 @@ class _WeightCard extends StatelessWidget {
             todayLeanBodyMassKg: todayLeanBodyMassKg,
             unit: unit,
           ),
-          if (goal != null) ...[
+          // Mit Verlauf steht das Ziel an der Grafik.
+          if (goal != null && data.weightSeries.length <= 1) ...[
             const SizedBox(height: GainerSpacing.xs),
             Text(
-              'Ziel ${formatBodyWeight(goal.targetWeightKg, unit)}',
+              'Ziel ${formatBodyWeight(goal, unit)}',
               style: GainerTypography.label.copyWith(
                 color: colors.secondaryText,
               ),
@@ -512,19 +543,40 @@ class _Notice extends StatelessWidget {
   );
 }
 
-/// Sprechbarer Text je Messpunkt, z. B. „20.10.2026: 80,5 kg“.
-String weightPointLabel(ApiWeightPoint point, WeightUnit unit) {
+/// Sprechbarer Text je Messpunkt mit ausgeschriebenem Datum, z. B.
+/// „Dienstag, 20. Oktober: 80,5 kg“ (außerhalb des Jahres von [today] mit
+/// Jahr).
+String weightPointLabel(
+  ApiWeightPoint point,
+  WeightUnit unit, {
+  DateTime? today,
+}) {
   final day = _calendarDay(point.date);
-  final date = day == null ? point.date : formatGermanDate(day);
+  final date = day == null
+      ? point.date
+      : formatGermanLongDate(day, today: today);
   return '$date: ${formatBodyWeight(point.weightKg, unit)}';
 }
 
 /// Kurze Textalternative zum Gewichtsverlauf: Zeitraum mit erstem und
 /// letztem Wert, dazu Minimum und Maximum, statt jeden Punkt vorzulesen.
-String weightChartLabel(List<ApiWeightPoint> points, WeightUnit unit) {
-  if (points.isEmpty) return 'Gewichtsverlauf ohne Messungen';
+String weightChartLabel(
+  List<ApiWeightPoint> points,
+  WeightUnit unit, {
+  double? goalKg,
+  DateTime? today,
+}) {
+  final goal = goalKg == null ? '' : ' Ziel ${formatBodyWeight(goalKg, unit)}.';
+  if (points.isEmpty) {
+    return goal.isEmpty
+        ? 'Gewichtsverlauf ohne Messungen'
+        : 'Gewichtsverlauf ohne Messungen.$goal';
+  }
   if (points.length == 1) {
-    return 'Gewichtsverlauf, eine Messung: ${weightPointLabel(points.single, unit)}';
+    final single =
+        'Gewichtsverlauf, eine Messung: '
+        '${weightPointLabel(points.single, unit, today: today)}';
+    return goal.isEmpty ? single : '$single.$goal';
   }
   var min = points.first.weightKg;
   var max = min;
@@ -533,10 +585,97 @@ String weightChartLabel(List<ApiWeightPoint> points, WeightUnit unit) {
     if (point.weightKg > max) max = point.weightKg;
   }
   return 'Gewichtsverlauf, ${points.length} Messungen, von '
-      '${weightPointLabel(points.first, unit)} bis '
-      '${weightPointLabel(points.last, unit)}. Niedrigster Wert '
+      '${weightPointLabel(points.first, unit, today: today)} bis '
+      '${weightPointLabel(points.last, unit, today: today)}. Niedrigster Wert '
       '${formatBodyWeight(min, unit)}, höchster Wert '
-      '${formatBodyWeight(max, unit)}.';
+      '${formatBodyWeight(max, unit)}.$goal';
+}
+
+/// Lage des Zielgewichts zum gezeigten Verlauf: [inRange] heißt im oder
+/// nahe am Bereich der Messwerte, die Grafik zeichnet dann die Ziellinie.
+enum WeightGoalPosition { inRange, below, above }
+
+/// So weit darf ein Ziel außerhalb der Messwerte liegen und wird noch als
+/// Linie gezeichnet: die halbe Spanne der Messwerte, mindestens 1 kg. So
+/// bleibt der Verlauf mindestens zwei Drittel so hoch wie ohne Ziel (bei
+/// sehr ruhigem Gewicht weniger, dann zeigt die Linie gerade den Abstand).
+const _goalNearMinKg = 1.0;
+
+/// Liegt [goalKg] im oder nahe am Bereich der Messwerte, zeichnet die
+/// Grafik eine Ziellinie; sonst zeigt die Beschriftung die Richtung.
+WeightGoalPosition weightGoalPosition(
+  List<ApiWeightPoint> points,
+  double goalKg,
+) {
+  final (min, max) = _weightRange(points);
+  final near = math.max((max - min) / 2, _goalNearMinKg);
+  if (goalKg < min - near) return WeightGoalPosition.below;
+  if (goalKg > max + near) return WeightGoalPosition.above;
+  return WeightGoalPosition.inRange;
+}
+
+/// Niedrigster und höchster Wert der Skala: die Messwerte, mit einem nahen
+/// Ziel ([weightGoalPosition]) auch dieses. Messpunkte, Ziellinie und ihre
+/// Beschriftung nutzen alle diese eine Skala.
+(double, double) _weightRange(List<ApiWeightPoint> points, {double? goalKg}) {
+  var min = points.first.weightKg;
+  var max = min;
+  for (final point in points) {
+    if (point.weightKg < min) min = point.weightKg;
+    if (point.weightKg > max) max = point.weightKg;
+  }
+  if (goalKg != null &&
+      weightGoalPosition(points, goalKg) == WeightGoalPosition.inRange) {
+    min = math.min(min, goalKg);
+    max = math.max(max, goalKg);
+  }
+  return (min, max);
+}
+
+/// Höhe eines Gewichts auf der Skala [range]: höheres Gewicht weiter oben,
+/// 12 px Rand für die Marker.
+double _weightChartYOf(double weightKg, (double, double) range, double height) {
+  final (min, max) = range;
+  final span = max - min;
+  if (span == 0) return height / 2;
+  return height - 12 - ((weightKg - min) / span) * (height - 24);
+}
+
+/// Höhe der Ziellinie in einer Grafik der Höhe [height]; null, wenn das
+/// Ziel zu weit vom Verlauf entfernt liegt und nur beschriftet wird.
+double? weightChartGoalY(
+  List<ApiWeightPoint> points,
+  double goalKg,
+  double height,
+) {
+  if (points.isEmpty ||
+      weightGoalPosition(points, goalKg) != WeightGoalPosition.inRange) {
+    return null;
+  }
+  return _weightChartYOf(goalKg, _weightRange(points, goalKg: goalKg), height);
+}
+
+/// Zeitraum des Verlaufs aus erstem und letztem Messtag: „28. Nov. – 1. Dez.“.
+/// Ohne lesbare Daten `null`.
+String? weightChartPeriod(List<ApiWeightPoint> points, DateTime today) {
+  if (points.length < 2) return null;
+  final first = _localDay(points.first.date);
+  final last = _localDay(points.last.date);
+  if (first == null || last == null) return null;
+  return '${formatGermanDate(first, today: today)} – '
+      '${formatGermanDate(last, today: today)}';
+}
+
+/// Lokaler Kalendertag aus `yyyy-MM-dd`, damit das Datum in jeder Zeitzone
+/// derselbe Tag bleibt.
+DateTime? _localDay(String date) {
+  final match = _datePart.firstMatch(date);
+  if (match == null) return null;
+  return DateTime(
+    int.parse(match[1]!),
+    int.parse(match[2]!),
+    int.parse(match[3]!),
+  );
 }
 
 final _datePart = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
@@ -555,13 +694,22 @@ DateTime? _calendarDay(String date) {
 /// Abstand der Marker vom Rand: Radius plus halbe Strichbreite.
 const _markerInset = 5.0;
 
-/// Bildschirmposition je Messpunkt. x folgt dem Datum, y dem Gewicht.
-/// Fehlen gültige oder verschiedene Daten, verteilt x nach Index.
-List<Offset> weightChartPositions(List<ApiWeightPoint> points, Size size) {
+/// Bildschirmposition je Messpunkt. x folgt dem Datum, y dem Gewicht auf
+/// der Skala der Messwerte; ein nahes [goalKg] erweitert die Skala, damit
+/// die Ziellinie im Bild liegt. Fehlen gültige oder verschiedene Daten,
+/// verteilt x nach Index.
+List<Offset> weightChartPositions(
+  List<ApiWeightPoint> points,
+  Size size, {
+  double? goalKg,
+}) {
   if (points.isEmpty) return const [];
   final xAt = _weightChartX(points, size.width);
-  final yAt = _weightChartY(points, size.height);
-  return [for (var i = 0; i < points.length; i++) Offset(xAt(i), yAt(i))];
+  final range = _weightRange(points, goalKg: goalKg);
+  return [
+    for (var i = 0; i < points.length; i++)
+      Offset(xAt(i), _weightChartYOf(points[i].weightKg, range, size.height)),
+  ];
 }
 
 /// x-Position je Messpunkt: nach Datum, sonst gleichmäßig nach Index.
@@ -602,56 +750,183 @@ List<int> _leadingCalendarDays(List<ApiWeightPoint> points) {
 double _xShare(int index, int count, List<int> days, int firstDay, int span) =>
     span > 0 ? (days[index] - firstDay) / span : index / (count - 1);
 
-/// y-Position je Messpunkt: höheres Gewicht weiter oben.
-double Function(int index) _weightChartY(
-  List<ApiWeightPoint> points,
-  double height,
-) {
-  var minValue = points.first.weightKg;
-  var maxValue = minValue;
-  for (final point in points) {
-    if (point.weightKg < minValue) minValue = point.weightKg;
-    if (point.weightKg > maxValue) maxValue = point.weightKg;
-  }
-  final range = maxValue - minValue;
-  return (index) {
-    if (range == 0) return height / 2;
-    return height -
-        12 -
-        ((points[index].weightKg - minValue) / range) * (height - 24);
-  };
-}
+/// Höhe der Verlaufsgrafik.
+const _weightChartHeight = 80.0;
 
+/// Die Beschriftung der Ziellinie wächst nur begrenzt mit der Schrift, damit
+/// sie den Verlauf nicht verdeckt; VoiceOver liest das Ziel ohnehin vor.
+const _goalLabelMaxTextScale = 1.3;
+
+/// Verlauf mit gestrichelter Ziellinie und kleiner Beschriftung daran, wenn
+/// das Ziel im oder nahe am gezeigten Bereich liegt; darunter der Zeitraum
+/// und bei fernem Ziel „Ziel 78 kg ↓“ mit Richtung.
 class _WeightChart extends StatelessWidget {
-  const _WeightChart({required this.points, required this.unit});
+  const _WeightChart({
+    required this.points,
+    required this.unit,
+    required this.today,
+    this.goalKg,
+  });
   final List<ApiWeightPoint> points;
   final WeightUnit unit;
+  final DateTime today;
+  final double? goalKg;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final goal = goalKg;
+    final position = goal == null ? null : weightGoalPosition(points, goal);
+    final lineGoal = position == WeightGoalPosition.inRange ? goal : null;
+    final period = weightChartPeriod(points, today);
+    final caption = GainerTypography.label.copyWith(
+      color: colors.secondaryText,
+    );
     return Semantics(
-      label: weightChartLabel(points, unit),
-      child: SizedBox(
-        height: 80,
-        child: CustomPaint(
-          painter: _WeightChartPainter(points, colors.accent),
-          child: const SizedBox.expand(),
-        ),
+      label: weightChartLabel(points, unit, goalKg: goal, today: today),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            key: const ValueKey('today-weight-chart-area'),
+            height: _weightChartHeight,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    key: const ValueKey('today-weight-chart'),
+                    painter: _WeightChartPainter(
+                      points,
+                      colors.accent,
+                      goalKg: lineGoal,
+                      goalColor: colors.secondaryText,
+                    ),
+                  ),
+                ),
+                if (lineGoal != null)
+                  _GoalLineLabel(
+                    text: 'Ziel ${formatBodyWeight(lineGoal, unit)}',
+                    lineY: weightChartGoalY(
+                      points,
+                      lineGoal,
+                      _weightChartHeight,
+                    )!,
+                    style: caption,
+                    background: colors.surface,
+                  ),
+              ],
+            ),
+          ),
+          if (period != null || (goal != null && lineGoal == null)) ...[
+            const SizedBox(height: GainerSpacing.xxs),
+            // Bei großer Schrift rutscht das Ziel unter den Zeitraum.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: GainerSpacing.s,
+              runSpacing: GainerSpacing.xxs,
+              children: [
+                if (period != null)
+                  Text(
+                    period,
+                    key: const ValueKey('today-weight-period'),
+                    style: caption,
+                  ),
+                // Ein fernes Ziel steht nicht in der Grafik: Beschriftung
+                // mit der Richtung, in der es liegt.
+                if (goal != null && lineGoal == null)
+                  Text(
+                    'Ziel ${formatBodyWeight(goal, unit)}'
+                    '${position == WeightGoalPosition.below ? ' ↓' : ' ↑'}',
+                    key: const ValueKey('today-weight-goal'),
+                    style: caption,
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
+/// Kleine Beschriftung der Ziellinie am linken Rand. Liegt die Linie in der
+/// unteren Hälfte, steht sie darüber, sonst darunter; dort verläuft eine
+/// Kurve, die sich dem Ziel nähert, selten. Eine Fläche in Kartenfarbe hält
+/// sie über Gitter und Kurve lesbar.
+class _GoalLineLabel extends StatelessWidget {
+  const _GoalLineLabel({
+    required this.text,
+    required this.lineY,
+    required this.style,
+    required this.background,
+  });
+
+  final String text;
+  final double lineY;
+  final TextStyle style;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 2.0;
+    final below = lineY < _weightChartHeight / 2;
+    final label = DecoratedBox(
+      key: const ValueKey('today-weight-goal'),
+      decoration: BoxDecoration(
+        color: background.withValues(alpha: .85),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: _goalLabelMaxTextScale,
+          child: Text(text, style: style, maxLines: 1),
+        ),
+      ),
+    );
+    return Positioned(
+      left: 0,
+      top: below ? lineY + gap : null,
+      bottom: below ? null : _weightChartHeight - lineY + gap,
+      child: label,
+    );
+  }
+}
+
+void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {
+  const dash = 4.0;
+  const gap = 3.0;
+  final length = (to - from).distance;
+  final direction = (to - from) / length;
+  for (var start = 0.0; start < length; start += dash + gap) {
+    final end = (start + dash).clamp(0, length).toDouble();
+    canvas.drawLine(from + direction * start, from + direction * end, paint);
+  }
+}
+
 class _WeightChartPainter extends CustomPainter {
-  _WeightChartPainter(this.points, this.color);
+  _WeightChartPainter(
+    this.points,
+    this.color, {
+    this.goalKg,
+    required this.goalColor,
+  });
   final List<ApiWeightPoint> points;
   final Color color;
+
+  /// Ziel im oder nahe am gezeigten Bereich; sonst `null` und keine Linie.
+  final double? goalKg;
+  final Color goalColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) {
       return;
     }
-    final positions = weightChartPositions(points, size);
+    final positions = weightChartPositions(points, size, goalKg: goalKg);
     final paint = Paint()
       ..color = color
       ..strokeWidth = 3
@@ -660,9 +935,24 @@ class _WeightChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = color.withValues(alpha: .14)
       ..strokeWidth = 1;
+    // Dieselbe Skala wie die Messpunkte und die Beschriftung.
+    final goal = goalKg;
+    final y = goal == null ? null : weightChartGoalY(points, goal, size.height);
     for (final fraction in [0.2, 0.5, 0.8]) {
-      final y = size.height * fraction;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+      final gridY = size.height * fraction;
+      // Eine Gitterlinie dicht an der Ziellinie sähe wie eine zweite aus.
+      if (y != null && (gridY - y).abs() < 10) continue;
+      canvas.drawLine(Offset(0, gridY), Offset(size.width, gridY), gridPaint);
+    }
+    if (y != null) {
+      _drawDashedLine(
+        canvas,
+        Offset(0, y),
+        Offset(size.width, y),
+        Paint()
+          ..color = goalColor
+          ..strokeWidth = 1.5,
+      );
     }
     if (positions.length > 1) {
       final path = Path()..moveTo(positions.first.dx, positions.first.dy);
@@ -681,5 +971,8 @@ class _WeightChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WeightChartPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.color != color;
+      oldDelegate.points != points ||
+      oldDelegate.color != color ||
+      oldDelegate.goalKg != goalKg ||
+      oldDelegate.goalColor != goalColor;
 }

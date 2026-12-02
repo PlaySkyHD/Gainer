@@ -117,6 +117,9 @@ class CalendarNutrition {
     this.saltGrams,
     this.fiberGrams,
     this.target,
+    this.proteinComplete = false,
+    this.carbohydrateComplete = false,
+    this.fatComplete = false,
   });
 
   /// Noch nichts erfasst: alles 0, Ziel wie an dem Tag gültig.
@@ -129,6 +132,9 @@ class CalendarNutrition {
         saltGrams: 0,
         fiberGrams: 0,
         target: target,
+        proteinComplete: true,
+        carbohydrateComplete: true,
+        fatComplete: true,
       );
 
   final double kilocalories;
@@ -138,6 +144,12 @@ class CalendarNutrition {
   final double? saltGrams;
   final double? fiberGrams;
   final CalendarNutritionTarget? target;
+
+  /// Kennen alle Einträge des Tages das Makro? Sonst ist die Summe nur eine
+  /// Teilsumme, und die Übersicht nennt keinen Rest („noch 60 g“).
+  final bool proteinComplete;
+  final bool carbohydrateComplete;
+  final bool fatComplete;
 
   double? get targetKilocalories => target?.kilocalories;
   double? get targetProteinGrams => target?.proteinGrams;
@@ -573,6 +585,15 @@ class CalendarViewModel extends ChangeNotifier {
         saltGrams: totals.saltGrams,
         fiberGrams: totals.fiberGrams,
         target: targetOn(day),
+        proteinComplete: entry.entries.every(
+          (item) => item.per100Grams.proteinGrams != null,
+        ),
+        carbohydrateComplete: entry.entries.every(
+          (item) => item.per100Grams.carbohydrateGrams != null,
+        ),
+        fatComplete: entry.entries.every(
+          (item) => item.per100Grams.fatGrams != null,
+        ),
       );
     }
     return nutritionByDay;

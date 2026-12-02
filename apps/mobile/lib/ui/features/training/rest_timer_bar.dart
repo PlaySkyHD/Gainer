@@ -157,8 +157,9 @@ class _RestTimerBarState extends State<RestTimerBar> {
             style: GainerTypography.timer.copyWith(color: colors.secondaryText),
           )
         : null;
+    // stop() hält nur an; beendet wird über das X.
     final toggle = RestTimerToggleButton(
-      running: running,
+      phase: phase,
       onPressed: () => running ? controller.stop() : controller.start(),
     );
     final expired = phase == RestTimerPhase.expired;
@@ -170,26 +171,49 @@ class _RestTimerBarState extends State<RestTimerBar> {
       effect: GainerPressEffect.dim,
       semanticLabel: expired
           ? '$restTimerExpiredText, Timer öffnen'
+          : phase == RestTimerPhase.paused
+          ? 'Pausentimer angehalten bei $countdownText, Timer öffnen'
           : 'Pausentimer $countdownText, Timer öffnen',
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            expired ? restTimerExpiredText : countdownText,
-            textAlign: TextAlign.center,
-            style: GainerTypography.timer.copyWith(
-              fontSize: expired ? 20 : 24,
-              color: expired ? colors.accent : colors.primaryText,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Benennt die Zahl, damit sie nicht mit der Trainingszeit
+              // verwechselt wird; angehalten steht der Zustand als Wort da.
+              if (!expired)
+                ExcludeSemantics(
+                  child: Text(
+                    phase == RestTimerPhase.paused ? 'Angehalten' : 'Pause',
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ),
+              Text(
+                expired ? restTimerExpiredText : countdownText,
+                textAlign: TextAlign.center,
+                style: GainerTypography.timer.copyWith(
+                  fontSize: expired ? 20 : 24,
+                  color: expired ? colors.accent : colors.primaryText,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
+    // Das X beendet die Pause samt Benachrichtigung; die Ansage sagt das.
     final close = GainerToolbarButton(
       icon: CupertinoIcons.xmark,
-      semanticLabel: 'Timer schließen',
+      semanticLabel: 'Pause beenden',
       onPressed: () => controller.close(),
     );
+    // Verlängern mit einem Tipp, ohne das Training zu verlassen. Abgelaufen
+    // wirkt es nicht mehr, und „Pause vorbei“ braucht den Platz.
+    final canAdjust =
+        phase == RestTimerPhase.running || phase == RestTimerPhase.paused;
     final leading =
         trainingTime != null &&
             widget.trainingTimeSide == RestTimerTrainingTimeSide.left
@@ -212,9 +236,57 @@ class _RestTimerBarState extends State<RestTimerBar> {
           const SizedBox(width: GainerSpacing.xs),
           trailing,
         ],
-        const SizedBox(width: GainerSpacing.xs),
+        if (canAdjust) ...[
+          _ExtendButton(
+            onPressed: () {
+              unawaited(GainerHaptics.selection());
+              unawaited(controller.adjust(restTimerAdjustStepSeconds));
+            },
+          ),
+          // Abstand, damit sich die Tap-Flächen von „+15 s“ und X nicht
+          // berühren.
+          const SizedBox(width: GainerSpacing.s),
+        ] else
+          const SizedBox(width: GainerSpacing.xs),
         close,
       ],
+    );
+  }
+}
+
+/// „+15 s“ in der Leiste: verlängert die laufende oder angehaltene Pause.
+class _ExtendButton extends StatelessWidget {
+  const _ExtendButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      button: true,
+      label: '15 Sekunden mehr',
+      excludeSemantics: true,
+      child: CupertinoButton(
+        key: const ValueKey('rest-timer-bar-extend'),
+        padding: EdgeInsets.zero,
+        minimumSize: const Size.square(44),
+        onPressed: onPressed,
+        child: SizedBox(
+          width: 52,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '+15 s',
+              maxLines: 1,
+              style: GainerTypography.body.copyWith(
+                color: colors.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

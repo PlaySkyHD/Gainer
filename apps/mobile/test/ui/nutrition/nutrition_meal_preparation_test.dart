@@ -205,4 +205,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('add sheet edits a saved meal directly without adding it', (
+    tester,
+  ) async {
+    final harness = await _pump(tester);
+    // Zurück vom Bereich „Gerichte und Vorlagen“ ins Tagebuch.
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    final meals = find.byKey(const ValueKey('nutrition-mode-meals'));
+    await tester.ensureVisible(meals);
+    await tester.pumpAndSettle();
+    await tester.tap(meals);
+    await tester.pumpAndSettle();
+    // Keine Anleitung zum Menü mehr, sondern Aktionen am Inhalt.
+    expect(find.textContaining('Bearbeiten im Menü'), findsNothing);
+    expect(find.byKey(const ValueKey('reusable-meal-new')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('reusable-meal-edit-Airfryer')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gericht bearbeiten'), findsOneWidget);
+    expect(harness.viewModel.snapshot!.day.entries, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-recipe-close')));
+    await tester.pumpAndSettle();
+    // Zurück im Hinzufügen-Sheet; der Tag bleibt unverändert.
+    expect(find.text('Gericht bearbeiten'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('reusable-meal-Airfryer')),
+      findsOneWidget,
+    );
+    expect(harness.viewModel.snapshot!.day.entries, isEmpty);
+  });
 }

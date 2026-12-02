@@ -8,6 +8,7 @@ import '../../../../domain/models/training/training_schedule.dart';
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
+import '../../training/contrast_tones.dart';
 import 'health_review_view_model.dart';
 
 class HealthReviewScreen extends StatefulWidget {
@@ -72,10 +73,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       GainerGroupedSection(
         header: 'Automatisch übernehmen',
         footer:
-            'Schritte, aktive Energie und Workouts deiner Uhr kommen beim '
-            'Öffnen der App aus Apple Health. Cardio-Einheiten erscheinen im '
-            'Cardio-Tagebuch, einmal je Workout, auch wenn Strava sie hat. '
-            'Aktive Energie fließt nicht ins Kalorienziel.',
+            'Beim Öffnen: Schritte, aktive Energie und Workouts (einmal im '
+            'Cardio-Tagebuch, auch mit Strava). Aktive Energie zählt nicht '
+            'zum Kalorienziel.',
         children: [
           GainerListRow(
             key: const ValueKey('health-activity-import'),
@@ -157,7 +157,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       ? [
           const SizedBox(height: GainerSpacing.m),
           GainerPillButton(
-            label: 'Health-Proben laden',
+            key: const ValueKey('health-load'),
+            label: 'Gewichte laden',
             expand: true,
             onPressed: vm.isLoading ? null : () => _prepare(vm),
           ),
@@ -186,7 +187,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         if (review != null) ...[
           GainerToolbarButton(
             icon: CupertinoIcons.arrow_clockwise,
-            semanticLabel: 'Health-Proben neu laden',
+            semanticLabel: 'Gewichte neu laden',
             onPressed: vm.isLoading ? null : () => _prepare(vm),
           ),
           GainerToolbarButton(
@@ -199,13 +200,13 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
 
   Widget _rangeSection(HealthReviewViewModel vm) => GainerGroupedSection(
     header: 'Gewicht übernehmen',
-    footer: 'Health-Daten werden nur nach deiner Aktion geprüft. Leere Ergebnisse sagen nicht aus, ob der Zugriff verweigert wurde.',
+    footer: 'Gainer liest Apple Health erst, wenn du die Gewichte lädst.',
     children: [
       GainerDateRow(
         key: const ValueKey('health-from'),
         title: 'Von',
         value: _from,
-        format: _displayDate,
+        format: (date) => formatGermanRelativeDate(date, today: _now()),
         maximum: _to,
         onChanged: vm.isLoading
             ? null
@@ -215,7 +216,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         key: const ValueKey('health-to'),
         title: 'Bis',
         value: _to,
-        format: _displayDate,
+        format: (date) => formatGermanRelativeDate(date, today: _now()),
         minimum: _from,
         maximum: _now(),
         onChanged: vm.isLoading
@@ -233,13 +234,15 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
       header: 'Gefundene Werte',
-      footer: 'Prüfe Gewicht, Messzeit und Quelle. Erst bestätigte Einträge werden an den Gainer-Sync vorgemerkt.',
+      footer:
+          'Prüfe Gewicht, Messzeit und Quelle. Erst bestätigte Werte werden '
+          'synchronisiert.',
       children: [
         if (review.samples.isEmpty)
           _dataRow(
             context,
             'Keine Werte im Zeitraum gefunden.',
-            'Das bedeutet nicht automatisch, dass der Zugriff verweigert wurde.',
+            'Das heißt nicht, dass der Zugriff verweigert wurde.',
           ),
         for (final sample in review.samples)
           GainerListRow(
@@ -248,7 +251,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
               vm.weightUnit.value,
             ),
             subtitle:
-                '${_localTime(sample.measuredAtUtc)} · ${sample.sourceName}',
+                '${_localTime(sample.measuredAtUtc, _now())} · '
+                '${sample.sourceName}',
             trailing: CupertinoSwitch(
               value: vm.selectedProbeIds.contains(sample.uuid),
               onChanged: (value) => vm.selectSample(sample.uuid, value),
@@ -290,7 +294,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           _dataRow(
             context,
             _status(result.status),
-            '${formatBodyWeight(result.sample.weightKilograms, vm.weightUnit.value)} · ${_localTime(result.sample.measuredAtUtc)}',
+            '${formatBodyWeight(result.sample.weightKilograms, vm.weightUnit.value)} · ${_localTime(result.sample.measuredAtUtc, _now())}',
           ),
       ],
     ),
@@ -302,22 +306,23 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   ) => [
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      header: 'Abgeschlossene Workouts exportieren',
-      footer: 'Nur serverbestätigte eigene Workouts werden angeboten. Es werden keine geschätzten Kalorien oder Pulswerte ergänzt.',
+      header: 'Workouts nach Apple Health',
+      footer:
+          'Nur synchronisierte, abgeschlossene Workouts, ohne geschätzte '
+          'Kalorien oder Pulswerte.',
       children: [
         if (vm.completedWorkouts.isEmpty)
-          _dataRow(
-            context,
-            'Keine serverbestätigten abgeschlossenen Workouts verfügbar.',
-            '',
-          ),
+          _dataRow(context, 'Noch keine abgeschlossenen Workouts', ''),
         for (final workout in vm.completedWorkouts)
           Semantics(
             hint: 'Workout nach Apple Health exportieren',
             child: GainerListRow(
               title: workout.value.title,
-              subtitle:
-                  '${_localTime(workout.value.startedAtUtc)} · ${_localTime(workout.value.endedAtUtc!)}',
+              subtitle: _timeSpan(
+                workout.value.startedAtUtc,
+                workout.value.endedAtUtc!,
+                _now(),
+              ),
               leadingIcon: CupertinoIcons.arrow_up_doc,
               // Der Ladezustand steht an der angetippten Zeile.
               trailing: _exportingId == workout.id
@@ -403,7 +408,7 @@ Widget _notice(BuildContext context, String text, {bool isError = false}) {
     margin: const EdgeInsets.symmetric(vertical: 6),
     padding: const EdgeInsets.all(GainerSpacing.s),
     decoration: BoxDecoration(
-      color: tint.withValues(alpha: .12),
+      color: roleTint(colors, tint),
       borderRadius: BorderRadius.circular(GainerRadii.field),
     ),
     child: Text(
@@ -447,12 +452,24 @@ Widget _dataRow(BuildContext context, String title, String detail) {
 
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
-String _displayDate(DateTime value) {
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${two(value.day)}.${two(value.month)}.${value.year}';
-}
 
-String _localTime(DateTime value) => formatGermanDateTime(value);
+/// Messzeit nach der Datumsregel: „Heute, 07:12“, „So., 22. Nov., 18:00“.
+String _localTime(DateTime value, DateTime today) =>
+    formatGermanDateTime(value, today: today);
+
+/// Zeitraum eines Workouts: am selben Tag „So., 22. Nov., 18:00–18:52“,
+/// sonst beide Zeitpunkte mit Tag.
+String _timeSpan(DateTime startUtc, DateTime endUtc, DateTime today) {
+  final start = startUtc.toLocal();
+  final end = endUtc.toLocal();
+  final sameDay =
+      start.year == end.year &&
+      start.month == end.month &&
+      start.day == end.day;
+  return sameDay
+      ? '${_localTime(start, today)}–${formatGermanTime(end)}'
+      : '${_localTime(start, today)} – ${_localTime(end, today)}';
+}
 
 String _status(HealthImportReviewStatus status) => switch (status) {
   HealthImportReviewStatus.imported => 'In Gainer übernommen',

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../integration_test/ui_design_fixture.dart';
 import '../../../integration_test/ui_design_flow.dart';
+import 'real_fonts.dart';
 
 const _previewNames = [
   'tab-kalender',
@@ -116,6 +117,9 @@ Future<void> _loadCupertinoFonts(String path) async {
       ..addFont(Future.value(ByteData.sublistView(bytes)));
     await loader.load();
   }
+  // Die App-Schriften Geist und Geist Mono aus dem Bundle; [path] ersetzt
+  // nur noch die Systemschrift.
+  await loadGainerFonts();
   final icons = await rootBundle.load(
     'packages/cupertino_icons/assets/CupertinoIcons.ttf',
   );

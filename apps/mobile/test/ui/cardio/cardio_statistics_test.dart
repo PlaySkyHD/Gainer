@@ -2,9 +2,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_progress_charts.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../training/contrast_test_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -95,7 +98,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Spec: Diese Woche 95 / 150 min · 3 Einheiten · 1:42 h', (
+  testWidgets('Spec: Diese Woche 95 / 150 min · 3 Einheiten · 1 h 42 min', (
     tester,
   ) async {
     await seed(
@@ -120,7 +123,7 @@ void main() {
 
     expect(find.text('Diese Woche 95 / 150 min'), findsOneWidget);
     expect(
-      find.text('3 Einheiten · 1:42 h · Minuten im Zielbereich'),
+      find.text('3 Einheiten · 1 h 42 min · Minuten im Zielbereich'),
       findsOneWidget,
     );
     // Ohne Zonen gibt es den Umschalter nicht.
@@ -135,6 +138,57 @@ void main() {
     expect(find.text('Ø Erholung', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Wochenbalken: vergangene Wochen mit 3:1, Ziellinie bleibt '
+        'auf Balken sichtbar (${brightness.name})', (tester) async {
+      // Älteste und laufende Woche über dem Ziel (150 min), eine darunter.
+      await seed(tester, start: DateTime(2026, 9, 1, 8), length: 190);
+      await seed(tester, start: DateTime(2026, 10, 13, 8), length: 60);
+      await seed(tester, start: DateTime(2026, 10, 20, 8), length: 200);
+      await openArea(tester, brightness: brightness);
+
+      final bars = find.descendant(
+        of: find.byType(CardioWeeklyBars),
+        matching: find.byType(CustomPaint),
+      );
+      final painter =
+          tester.widget<CustomPaint>(bars).painter! as CardioWeeklyBarsPainter;
+      final backdrop = backdropAround(tester, bars);
+      final past = Color.alphaBlend(painter.barColor, backdrop);
+      final current = Color.alphaBlend(painter.currentColor, backdrop);
+      expect(
+        contrastRatio(past, backdrop),
+        greaterThanOrEqualTo(3),
+        reason: 'vergangene Wochen gegen die Karte',
+      );
+
+      final size = tester.getSize(bars);
+      final values = painter.values;
+      final top = (painter.labelStyle.fontSize ?? 12) + 2;
+      final height = size.height - top;
+      final maxValue = CardioWeeklyBarsPainter.maxOf(values, painter.goal);
+      final barWidth = (size.width - 8 * (values.length - 1)) / values.length;
+      final goalY = size.height - height * painter.goal / maxValue;
+      final pixel = await pixelsOf(tester, bars);
+      var crossed = 0;
+      for (var i = 0; i < values.length; i++) {
+        if (values[i] <= painter.goal * 1.1) continue;
+        crossed++;
+        final bar = i == values.length - 1 ? current : past;
+        expect(
+          maxContrastNear(
+            pixel,
+            center: Offset(i * (barWidth + 8) + barWidth / 2, goalY),
+            against: bar,
+          ),
+          greaterThanOrEqualTo(3),
+          reason: 'Ziellinie über Woche ${i + 1}',
+        );
+      }
+      expect(crossed, greaterThanOrEqualTo(2));
+    });
+  }
 
   testWidgets('Wochenziel aus den Einstellungen', (tester) async {
     await seed(tester, start: DateTime(2026, 10, 20, 8), length: 30);

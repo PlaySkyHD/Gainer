@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -106,12 +107,14 @@ class _MobilityTimerSheetState extends State<MobilityTimerSheet> {
                     const SizedBox(height: GainerSpacing.l),
                     RestTimerToggleButton(
                       key: const ValueKey('mobility-timer-toggle'),
-                      running: controller.isRunning,
+                      phase: controller.phase,
                       diameter: 80,
-                      startLabel: controller.isFinished
-                          ? 'Timer neu starten'
-                          : 'Timer fortsetzen',
-                      stopLabel: 'Timer anhalten',
+                      semanticLabel: switch (controller.phase) {
+                        RestTimerPhase.running => 'Timer anhalten',
+                        RestTimerPhase.expired => 'Timer neu starten',
+                        RestTimerPhase.ready ||
+                        RestTimerPhase.paused => 'Timer fortsetzen',
+                      },
                       onPressed: controller.isRunning
                           ? controller.pause
                           : controller.start,

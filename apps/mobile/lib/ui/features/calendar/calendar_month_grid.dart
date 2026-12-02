@@ -19,6 +19,7 @@ class CalendarMonthGrid extends StatelessWidget {
     required this.markersOf,
     required this.onSelect,
     required this.onChangeMonth,
+    this.onToday,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class CalendarMonthGrid extends StatelessWidget {
 
   /// −1 für den Vormonat, +1 für den nächsten Monat.
   final ValueChanged<int> onChangeMonth;
+
+  /// Springt zu heute; null, solange heute gewählt und sein Monat sichtbar ist.
+  final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -54,35 +58,7 @@ class CalendarMonthGrid extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: GainerSpacing.xxs),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        calendarMonthTitle(month),
-                        key: const ValueKey('calendar-month-title'),
-                        style: GainerTypography.cardTitle.copyWith(
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_left,
-                  label: 'Vorheriger Monat',
-                  onPressed: () => onChangeMonth(-1),
-                ),
-                _MonthButton(
-                  icon: CupertinoIcons.chevron_right,
-                  label: 'Nächster Monat',
-                  onPressed: () => onChangeMonth(1),
-                ),
-              ],
-            ),
+            ..._header(context, colors),
             const SizedBox(height: GainerSpacing.xxs),
             // Das Raster wächst nur begrenzt mit der Textgröße, damit sieben
             // Spalten auch bei Textgröße 2 ohne Überlauf passen.
@@ -143,6 +119,125 @@ class CalendarMonthGrid extends StatelessWidget {
                 },
               ),
             ),
+            if (_legendMarkers(days) case final legend
+                when legend.isNotEmpty) ...[
+              const SizedBox(height: GainerSpacing.xs),
+              _MarkerLegend(markers: legend),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Monatstitel mit Pfeilen; „Heute“ steht daneben, bei großer Schrift in
+  /// eigener Zeile darunter, damit der Monatsname ganz bleibt.
+  List<Widget> _header(BuildContext context, GainerColors colors) {
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final today = switch (onToday) {
+      final toToday? => CupertinoButton(
+        key: const ValueKey('calendar-today'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        minimumSize: const Size(44, 44),
+        onPressed: toToday,
+        child: Text(
+          'Heute',
+          maxLines: 1,
+          style: GainerTypography.body.copyWith(
+            color: colors.accent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      null => null,
+    };
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: GainerSpacing.xxs),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  calendarMonthTitle(month),
+                  key: const ValueKey('calendar-month-title'),
+                  style: GainerTypography.cardTitle.copyWith(
+                    color: colors.primaryText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (today != null && !large) today,
+          _MonthButton(
+            icon: CupertinoIcons.chevron_left,
+            label: 'Vorheriger Monat',
+            onPressed: () => onChangeMonth(-1),
+          ),
+          _MonthButton(
+            icon: CupertinoIcons.chevron_right,
+            label: 'Nächster Monat',
+            onPressed: () => onChangeMonth(1),
+          ),
+        ],
+      ),
+      if (today != null && large)
+        Align(alignment: Alignment.centerLeft, child: today),
+    ];
+  }
+
+  /// Markierungen, die im sichtbaren Raster vorkommen, in fester Reihenfolge.
+  List<CalendarMarker> _legendMarkers(List<LocalDay> days) {
+    final shown = {for (final day in days) ...markersOf(day)};
+    return [
+      for (final marker in CalendarMarker.values)
+        if (shown.contains(marker)) marker,
+    ];
+  }
+}
+
+/// Kurze Legende unter dem Raster. Die Tageszellen nennen ihre
+/// Markierungen VoiceOver selbst, daher ohne eigene Semantik.
+class _MarkerLegend extends StatelessWidget {
+  const _MarkerLegend({required this.markers});
+
+  final List<CalendarMarker> markers;
+
+  static String _label(CalendarMarker marker) => switch (marker) {
+    CalendarMarker.strength => 'Kraft',
+    CalendarMarker.cardio => 'Cardio',
+    CalendarMarker.checkIn => 'Check-in',
+    CalendarMarker.planned => 'Geplant',
+    CalendarMarker.missed => 'Verpasst',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ExcludeSemantics(
+      child: Padding(
+        key: const ValueKey('calendar-legend'),
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: GainerSpacing.m,
+          runSpacing: GainerSpacing.xxs,
+          children: [
+            for (final marker in markers)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CalendarMarkerDot(marker: marker),
+                  const SizedBox(width: GainerSpacing.xxs + 2),
+                  Text(
+                    _label(marker),
+                    style: GainerTypography.caption.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -279,8 +374,22 @@ class _DayCell extends StatelessWidget {
 
 const double _dotSize = 6;
 
-/// Punkt einer Markierung: erledigt gefüllt, geplant als Ring, verpasst als
-/// Ring in Warnfarbe.
+/// Form eines Kalenderpunkts. Sie trägt die Bedeutung zusätzlich zur Farbe
+/// (WCAG 1.4.1): Erledigtes ist gefüllt (Kraft rund, Cardio als Raute,
+/// Check-in eckig), Geplantes ein Ring, Verpasstes ein Kreuz.
+enum CalendarMarkerShape { circle, diamond, square, ring, cross }
+
+CalendarMarkerShape calendarMarkerShape(CalendarMarker marker) =>
+    switch (marker) {
+      CalendarMarker.strength => CalendarMarkerShape.circle,
+      CalendarMarker.cardio => CalendarMarkerShape.diamond,
+      CalendarMarker.checkIn => CalendarMarkerShape.square,
+      CalendarMarker.planned => CalendarMarkerShape.ring,
+      CalendarMarker.missed => CalendarMarkerShape.cross,
+    };
+
+/// Punkt einer Markierung in Raster und Legende, in Farbe und Form
+/// ([calendarMarkerShape]).
 class CalendarMarkerDot extends StatelessWidget {
   const CalendarMarkerDot({required this.marker, super.key});
 
@@ -290,21 +399,72 @@ class CalendarMarkerDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final brightness = CupertinoTheme.brightnessOf(context);
-    final (Color color, bool filled) = switch (marker) {
-      CalendarMarker.strength => (colors.accent, true),
-      CalendarMarker.cardio => (GainerStatusColors.cardio(brightness), true),
-      CalendarMarker.checkIn => (colors.secondaryText, true),
-      CalendarMarker.planned => (colors.accent, false),
-      CalendarMarker.missed => (colors.warning, false),
+    final color = switch (marker) {
+      CalendarMarker.strength => colors.accent,
+      CalendarMarker.cardio => GainerStatusColors.cardio(brightness),
+      CalendarMarker.checkIn => colors.secondaryText,
+      CalendarMarker.planned => colors.accent,
+      CalendarMarker.missed => colors.warning,
     };
-    return Container(
-      width: _dotSize,
-      height: _dotSize,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: filled ? color : null,
-        border: filled ? null : Border.all(color: color, width: 1.5),
+    return SizedBox.square(
+      dimension: _dotSize,
+      child: CustomPaint(
+        painter: _MarkerPainter(
+          shape: calendarMarkerShape(marker),
+          color: color,
+        ),
       ),
     );
   }
+}
+
+class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter({required this.shape, required this.color});
+
+  final CalendarMarkerShape shape;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final center = bounds.center;
+    final fill = Paint()..color = color;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    switch (shape) {
+      case CalendarMarkerShape.circle:
+        canvas.drawCircle(center, size.shortestSide / 2, fill);
+      case CalendarMarkerShape.diamond:
+        canvas.drawPath(
+          Path()
+            ..moveTo(center.dx, bounds.top)
+            ..lineTo(bounds.right, center.dy)
+            ..lineTo(center.dx, bounds.bottom)
+            ..lineTo(bounds.left, center.dy)
+            ..close(),
+          fill,
+        );
+      case CalendarMarkerShape.square:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(bounds, const Radius.circular(1.2)),
+          fill,
+        );
+      case CalendarMarkerShape.ring:
+        canvas.drawCircle(center, (size.shortestSide - 1.5) / 2, stroke);
+      case CalendarMarkerShape.cross:
+        // Ein Kreuz statt eines durchgestrichenen Rings: Bei 6 pt liefe
+        // „⊘“ zu einem vollen Punkt zu.
+        final inner = bounds.deflate(.75);
+        stroke.strokeCap = StrokeCap.round;
+        canvas
+          ..drawLine(inner.topLeft, inner.bottomRight, stroke)
+          ..drawLine(inner.bottomLeft, inner.topRight, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarkerPainter old) =>
+      old.shape != shape || old.color != color;
 }

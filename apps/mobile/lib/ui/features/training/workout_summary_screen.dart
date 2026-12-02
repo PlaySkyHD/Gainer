@@ -6,6 +6,7 @@ import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
@@ -292,7 +293,8 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
               ),
               const SizedBox(height: GainerSpacing.xxs),
               Text(
-                '${formatShortDate(workout.startedAtUtc.toLocal())} · ${formatDurationMinutes(summary.duration)}',
+                '${formatGermanRelativeDate(workout.startedAtUtc, weekday: true)} · '
+                '${formatDurationMinutes(summary.duration)}',
                 style: GainerTypography.label.copyWith(
                   color: colors.secondaryText,
                 ),
@@ -420,7 +422,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             'Noch nicht fertig? Training fortsetzen',
             textAlign: TextAlign.center,
             style: GainerTypography.label.copyWith(
-              color: _resuming ? colors.placeholderText : colors.accent,
+              color: _resuming ? colors.disabledText : colors.accent,
               fontWeight: FontWeight.w600,
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/training/mobility_timer_controller.dar
 import 'package:gainer_mobile/ui/features/training/mobility_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
@@ -138,7 +139,7 @@ void main() {
     await pumpWorkout(tester, id);
 
     await reveal(tester, find.byKey(const ValueKey('mobility-add')));
-    expect(find.text('Dehnen & Mobilität'), findsOneWidget);
+    expect(findKennung('Dehnen & Mobilität'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mobility-add')));
     await settle(tester);
 
@@ -259,7 +260,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Seite 1 von 2'), findsOneWidget);
-    expect(find.text('00:30'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     // Der Pausentimer des Trainings bleibt unberührt.
     expect(active.restTimer, isNull);
 
