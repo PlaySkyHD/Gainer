@@ -171,6 +171,17 @@ void main() {
     await search(tester, 'curl');
     await tester.tap(pickerRow('Bizeps Curl'));
     await settle(tester);
+    // Das gewählte Quadrat liest VoiceOver als „ausgewählt“ (Spec 12.1).
+    expect(
+      find.descendant(
+        of: pickerRow('Bizeps Curl'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.label == 'ausgewählt',
+        ),
+      ),
+      findsOneWidget,
+    );
     await search(tester, 'trizeps');
     await tester.tap(pickerRow('Trizeps Drücken'));
     await settle(tester);
