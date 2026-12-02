@@ -1,5 +1,24 @@
 ## MODIFIED Requirements
 
+### Requirement: Hell- und Dunkelmodus nach Systemeinstellung
+
+Die App MUST ein helles und ein dunkles Erscheinungsbild besitzen und standardmäßig der iOS-Einstellung folgen. Unter „Mehr › Darstellung“ SHALL der Nutzer „Automatisch“, „Hell“ oder „Dunkel“ wählen; Hell und Dunkel gelten auch für Tastatur, Teilen-Sheet und Systemdialoge. Die Wahl bleibt nur auf dem Gerät und gilt ab dem ersten Bild nach dem Start. Ein Wechsel der Systemeinstellung oder der Wahl SHALL ohne Neustart und ohne Verlust eingegebener Werte übernommen werden.
+
+#### Scenario: Systemwechsel während der Eingabe
+- **GIVEN** der Nutzer tippt im hellen Modus ein Gewicht in eine Satzzeile
+- **WHEN** iOS auf den Dunkelmodus wechselt
+- **THEN** stellt die App sofort dunkel dar, das Feld bleibt fokussiert und der eingegebene Wert bleibt erhalten
+
+#### Scenario: Dunkel erzwingen
+- **GIVEN** iOS steht auf Hell
+- **WHEN** der Nutzer unter „Mehr › Darstellung“ „Dunkel“ tippt
+- **THEN** stellt die App ohne Sichern und ohne Neustart dunkel dar, die Seite bleibt offen, und Tastatur, Teilen-Sheet und Systemdialoge erscheinen ebenfalls dunkel
+
+#### Scenario: Wahl bleibt nach Neustart und Abmelden
+- **GIVEN** der Nutzer hat „Hell“ gewählt und iOS steht auf Dunkel
+- **WHEN** er sich abmeldet oder die App neu startet
+- **THEN** zeigen Anmeldung und App ab dem ersten Bild hell; die Wahl liegt nur auf dem Gerät und wird nicht synchronisiert
+
 ### Requirement: Flächen, Karten und Rundungen
 
 Inhalte SHALL in Panels auf dem Hintergrund liegen: etwa 12 pt Rundung mit feiner Kante statt Schatten, auch mit nur einer Zeile; Sheets haben oben etwa 24 pt. Bedienelemente sind Tasten mit 8 bis 14 pt Rundung statt Pillen, Werkzeugtasten 44 × 44 pt statt Kreisen, Haken Quadrate. Zeilen einer Liste trennt ein feiner Trenner. Sheets und Dialoge MUST eine Ebene über der Seite liegen: Im Dunkelmodus sind ihre Fläche und ihre Zeilen heller als die Seite und die Zeilen heller als die Sheet-Fläche.
