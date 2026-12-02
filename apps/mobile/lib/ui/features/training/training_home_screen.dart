@@ -276,9 +276,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
                 _segment = segment;
                 _editing = false;
               });
-              if (segment == TrainingSegment.diary && _viewModel.isTodayStale) {
-                _refreshToday();
-              }
+              // „Pläne“ kann den heutigen Tag ändern (Überspringen,
+              // Verschieben); das Tagebuch lädt die Vorschau deshalb neu.
+              if (segment == TrainingSegment.diary) _refreshToday();
             },
           ),
           const SizedBox(height: GainerSpacing.m),

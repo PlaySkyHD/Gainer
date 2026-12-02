@@ -114,6 +114,21 @@ class _GainerCalendarState extends State<GainerCalendar> {
   bool get _canGoBack => _monthAllowed(_month.year, _month.month - 1);
   bool get _canGoForward => _monthAllowed(_month.year, _month.month + 1);
 
+  /// Titel des Kalenders: öffnet die Jahr-/Monatsauswahl oder kehrt zum
+  /// Monat zurück.
+  void _toggleView({required bool expanded}) {
+    GainerHaptics.selection();
+    setState(() {
+      if (expanded) {
+        _view = _CalendarView.days;
+        return;
+      }
+      _view = _CalendarView.years;
+      _yearScroll?.dispose();
+      _yearScroll = null;
+    });
+  }
+
   void _shiftMonth(int delta) {
     GainerHaptics.selection();
     setState(() => _month = DateTime(_month.year, _month.month + delta));
@@ -183,6 +198,7 @@ class _GainerCalendarState extends State<GainerCalendar> {
               label: expanded
                   ? 'Zurück zum Monat'
                   : 'Monat und Jahr wählen, $title',
+              onTap: () => _toggleView(expanded: expanded),
               excludeSemantics: true,
               child: CupertinoButton(
                 key: const ValueKey('gainer-calendar-title'),
@@ -190,18 +206,7 @@ class _GainerCalendarState extends State<GainerCalendar> {
                   horizontal: GainerSpacing.xs,
                 ),
                 minimumSize: const Size(44, 44),
-                onPressed: () {
-                  GainerHaptics.selection();
-                  setState(() {
-                    if (expanded) {
-                      _view = _CalendarView.days;
-                      return;
-                    }
-                    _view = _CalendarView.years;
-                    _yearScroll?.dispose();
-                    _yearScroll = null;
-                  });
-                },
+                onPressed: () => _toggleView(expanded: expanded),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -533,6 +538,7 @@ class _ChoiceCell extends StatelessWidget {
         selected: selected,
         enabled: enabled,
         label: label,
+        onTap: enabled ? onTap : null,
         excludeSemantics: true,
         // Druck wie bei Tasten (Spec 6.1): Die gewählte Fläche geht zum
         // Druckschatten, eine freie bekommt ihn als Fläche.

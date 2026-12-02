@@ -503,6 +503,30 @@ void main() {
       expect(active?.title, 'Ganzkörper A');
     });
 
+    testWidgets('bietet ein in „Pläne“ übersprungenes Training nicht mehr an', (
+      tester,
+    ) async {
+      await seedRhythm(tester);
+      await pumpHome(tester);
+      expect(todayStart(), findsOneWidget);
+
+      await tester.tap(find.text('Pläne'));
+      await settle(tester);
+      // Überspringen über die Tagesaktionen der Pläne-Ansicht.
+      await tester.runAsync(() async {
+        final projection = await harness.repository.schedule.readProjection();
+        final today = projection.day(projection.today).trainings.single;
+        await harness.repository.schedule.applyAction(
+          today,
+          const ScheduleAction.skip(),
+        );
+      });
+      await tester.tap(find.text('Tagebuch'));
+      await settle(tester);
+
+      expect(todayStart(), findsNothing);
+    });
+
     testWidgets('fehlt am Ruhetag', (tester) async {
       await seedRhythm(tester, todaySlotIndex: 1);
       await pumpHome(tester);

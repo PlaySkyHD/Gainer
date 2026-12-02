@@ -107,12 +107,6 @@ class TrainingHomeViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Ob die geladene Vorschau einen anderen Tag als heute zeigt.
-  bool get isTodayStale {
-    final current = projection;
-    return current != null && current.today != repository.schedule.today();
-  }
-
   /// Startet ein leeres Training und liefert die ID des Trainings, das
   /// geöffnet werden soll. Existiert schon ein aktives Training, wird dessen
   /// ID geliefert. Bei Fehlern liefert die Methode null und setzt [errorMessage].

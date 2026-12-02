@@ -227,6 +227,9 @@ class GainerPillButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: isLoading ? '$label, lädt' : label,
+      // Die Semantik der Taste ist ausgeschlossen; ohne eigene Aktion lösen
+      // VoiceOver und Schaltersteuerung sie nicht aus.
+      onTap: enabled ? onPressed : null,
       excludeSemantics: true,
       child: _PressedFace(
         enabled: enabled && !plain,
