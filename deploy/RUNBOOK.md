@@ -124,7 +124,7 @@ Backblaze B2 hosts the bucket through its S3 API; the first 10 GB of storage and
 1. Create a **private** bucket, for example `gainer-backups`.
 2. Create an application key restricted to this bucket with read and write access. Note the key ID and the application key; B2 shows the key only once.
 3. Read the bucket's S3 endpoint from the bucket details, for example `s3.eu-central-003.backblazeb2.com`.
-4. Store the key ID in `/etc/gainer/secrets/s3_access_key_id` and the application key in `/etc/gainer/secrets/s3_secret_access_key`, with the same owner and mode as the other secrets (see [Host preparation](#host-preparation)). Write them without a trailing newline and without shell history, for example `systemd-ask-password 'B2 key ID:' | tr -d '\n' > /etc/gainer/secrets/s3_access_key_id`.
+4. Store the key ID in `/etc/gainer/secrets/s3_access_key_id` and the application key in `/etc/gainer/secrets/s3_secret_access_key`, with the same owner and mode as the other secrets (see [Host preparation](#host-preparation)). Write them without a trailing newline and without shell history, for example `systemd-ask-password 'B2 key ID:' | tr -d '\n' > /etc/gainer/secrets/s3_access_key_id && chmod 0444 /etc/gainer/secrets/s3_access_key_id`.
 5. Set `RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/vps` in `/etc/gainer/deployment.env`, for example `s3:https://s3.eu-central-003.backblazeb2.com/gainer-backups/vps`. Remove the former Azure storage account variable and SAS secret file.
 
 Restic reads S3 keys only from the environment. The scripts read the two secret files and export `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` themselves; for a manual `restic` command inside the backup container, export them the same way.

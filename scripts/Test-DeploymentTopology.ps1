@@ -21,7 +21,7 @@ try {
         [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, "Process")
     }
 
-    $rendered = & docker compose -f $composePath config --format json
+    $rendered = & docker compose -f $composePath --profile operations config --format json
     if ($LASTEXITCODE -ne 0) {
         throw "docker compose config failed with exit code $LASTEXITCODE."
     }
