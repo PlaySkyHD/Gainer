@@ -499,3 +499,11 @@ file-pr SHALL vor dem Anlegen eines PRs gegen `main` ein zugeordnetes Issue sich
 - **GIVEN** ein PR-Auftrag außerhalb der Issue-Delivery ohne zugeordnetes Issue
 - **WHEN** file-pr den PR anlegt
 - **THEN** legt es zuvor ein Issue über create-issue an, verweist mit `Issue: #<n>` im Body darauf und verknüpft es danach manuell, sodass der Check `Issue linkage` ohne zusätzliche CI-Runde für ein nachträgliches Issue besteht.
+
+### Requirement: Umgebungsneutrale Regeln und Skills
+Regeln und Skills unter `.agents/` SHALL für alle Mitwirkenden gelten und keine Host-Pfade oder Schritte für eine bestimmte Maschine oder Agent-Umgebung enthalten. Die Retro SHALL ihre Vorschläge vor dem Anlegen darauf prüfen.
+
+#### Scenario: Retro-Vorschlag mit Host-Angabe
+- **GIVEN** ein Retro-Finding, dessen Vorschlag einen Host-Pfad oder einen Schritt nur für eine bestimmte Maschine oder Agent-Umgebung enthält
+- **WHEN** die Retro in Schritt 4 den vorgeschlagenen Text prüft
+- **THEN** formuliert sie den Vorschlag umgebungsneutral oder verwirft den rein umgebungsspezifischen Teil, bevor sie das Issue anlegt
