@@ -1,0 +1,165 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/services/appearance/appearance_controller.dart';
+import 'package:gainer_mobile/domain/models/appearance/appearance_settings.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/appearance/appearance_more_section.dart';
+import 'package:gainer_mobile/ui/features/appearance/appearance_scope.dart';
+import 'package:gainer_mobile/ui/features/appearance/appearance_screen.dart';
+
+import '../../../integration_test/ui_design_fixture.dart'
+    show createUiDesignFixture;
+import '../core/kennung_finder.dart';
+import '../core/real_fonts.dart';
+
+/// Gruppe „App“ in Mehr (Spec 8.3, 9.6): Zeile „Darstellung“ mit Symbol,
+/// aktueller Wahl als Wert und Chevron; sie öffnet die Seite „Darstellung“.
+void main() {
+  setUpAll(loadGainerFonts);
+
+  Finder row() => find.byKey(const ValueKey('more-appearance'));
+
+  Future<void> pumpSection(
+    WidgetTester tester, {
+    AppearanceController? controller,
+  }) async {
+    const section = Center(child: AppearanceMoreSection());
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: GainerTheme.light,
+        builder: (context, child) => GainerDesign(child: child!),
+        home: CupertinoPageScaffold(
+          child: controller == null
+              ? section
+              : AppearanceScope(controller: controller, child: section),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('Kopf „APP“, Zeile mit Symbol, Wert und Chevron', (tester) async {
+    final controller = AppearanceController.inMemory();
+    addTearDown(controller.dispose);
+
+    await pumpSection(tester, controller: controller);
+
+    expect(findKennung('App'), findsOneWidget);
+    final listRow = tester.widget<GainerListRow>(row());
+    expect(listRow.title, 'Darstellung');
+    expect(listRow.leadingIcon, CupertinoIcons.circle_lefthalf_fill);
+    expect(listRow.value, 'Automatisch');
+    expect(listRow.showChevron, isTrue);
+  });
+
+  testWidgets('der Wert folgt der Wahl', (tester) async {
+    final controller = AppearanceController.inMemory();
+    addTearDown(controller.dispose);
+    await pumpSection(tester, controller: controller);
+
+    await controller.setMode(AppearanceMode.dark);
+    await tester.pump();
+    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+
+    await controller.setMode(AppearanceMode.light);
+    await tester.pump();
+    expect(tester.widget<GainerListRow>(row()).value, 'Hell');
+  });
+
+  testWidgets('öffnet „Darstellung“ mit dem Controller der App', (
+    tester,
+  ) async {
+    final controller = AppearanceController.inMemory();
+    addTearDown(controller.dispose);
+    await pumpSection(tester, controller: controller);
+
+    await tester.tap(row());
+    await tester.pumpAndSettle();
+
+    final screen = tester.widget<AppearanceScreen>(
+      find.byType(AppearanceScreen),
+    );
+    expect(screen.controller, same(controller));
+
+    await tester.tap(find.text('Hell'));
+    await tester.pump();
+    expect(controller.value.mode, AppearanceMode.light);
+  });
+
+  testWidgets('ohne App darüber gilt eine Wahl nur im Speicher', (
+    tester,
+  ) async {
+    await pumpSection(tester);
+
+    expect(tester.widget<GainerListRow>(row()).value, 'Automatisch');
+    await tester.tap(row());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dunkel'));
+    await tester.pump();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<GainerListRow>(row()).value, 'Dunkel');
+  });
+
+  group('in Mehr', () {
+    Finder verticalList() => find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
+
+    for (final scale in [1.0, 1.4, 2.0]) {
+      testWidgets('„App“ steht vor „Info“, ohne Überlauf auf 320 pt bei '
+          'Textgröße $scale', (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final fixture = await tester.runAsync(createUiDesignFixture);
+        if (fixture == null) throw StateError('Fixture fehlt.');
+        addTearDown(() => tester.runAsync(fixture.dispose));
+        await tester.pumpWidget(fixture.app(GainerTheme.light));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mehr').last);
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(row(), 120, scrollable: verticalList());
+        await tester.scrollUntilVisible(
+          findKennung('Info'),
+          120,
+          scrollable: verticalList(),
+        );
+        await tester.scrollUntilVisible(
+          findKennung('App'),
+          -120,
+          scrollable: verticalList(),
+        );
+        final app = tester.getTopLeft(findKennung('App')).dy;
+        final darstellung = tester.getTopLeft(row()).dy;
+        expect(app, lessThan(darstellung));
+        await tester.scrollUntilVisible(
+          findKennung('Info'),
+          120,
+          scrollable: verticalList(),
+        );
+        expect(
+          tester.getTopLeft(row()).dy,
+          lessThan(tester.getTopLeft(findKennung('Info')).dy),
+        );
+        if (scale >= 1.5) {
+          // Bei großer Schrift steht der Wert unter dem Titel.
+          expect(
+            tester.getTopLeft(find.text('Automatisch')).dy,
+            greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

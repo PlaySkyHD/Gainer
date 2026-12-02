@@ -200,6 +200,14 @@ enum PlatformHealthWriteStatus: Int, CaseIterable {
   case notAuthorized = 2
 }
 
+/// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
+/// und `dark` erzwingen den Modus (Mehr › Darstellung).
+enum PlatformInterfaceStyle: Int, CaseIterable {
+  case unspecified = 0
+  case light = 1
+  case dark = 2
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformHealthCheck: Hashable, CustomStringConvertible {
   var available: Bool
@@ -1301,40 +1309,46 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 131:
-      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return PlatformInterfaceStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 132:
-      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
+      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
     case 133:
-      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
+      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
     case 134:
-      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
+      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
     case 135:
-      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
+      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
     case 136:
-      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
+      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
     case 137:
-      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
+      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
     case 138:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 139:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 148:
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+    case 149:
       return PlatformDictationState.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1350,59 +1364,62 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformHealthWriteStatus {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformHealthCheck {
+    } else if let value = value as? PlatformInterfaceStyle {
       super.writeByte(131)
-      super.writeValue(value.toList())
-    } else if let value = value as? PlatformCapturedImage {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? PlatformHealthCheck {
       super.writeByte(132)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyMassSample {
+    } else if let value = value as? PlatformCapturedImage {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyCompositionSample {
+    } else if let value = value as? PlatformBodyMassSample {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformSleepWindow {
+    } else if let value = value as? PlatformBodyCompositionSample {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWorkoutExportResult {
+    } else if let value = value as? PlatformSleepWindow {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityDetail {
+    } else if let value = value as? PlatformWorkoutExportResult {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(148)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformDictationState {
+      super.writeByte(149)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1480,6 +1497,10 @@ protocol MobilePlatformApi {
   func areLiveActivitiesEnabled() async throws -> Bool
   /// Öffnet die Einstellungen der App, z. B. um Live Activities einzuschalten.
   func openAppSettings() async throws
+  /// Erzwingt Hell oder Dunkel für alle Fenster der App, damit auch
+  /// Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die Tastatur
+  /// folgen; `unspecified` folgt wieder iOS.
+  func setInterfaceStyle(style: PlatformInterfaceStyle) async throws
   /// Öffnet das Teilen-Sheet für die Datei unter [path], z. B. für den
   /// Datenexport. Kehrt zurück, sobald das Sheet geschlossen ist.
   func shareFile(path: String) async throws
@@ -2178,6 +2199,26 @@ class MobilePlatformApiSetup {
       }
     } else {
       openAppSettingsChannel.setMessageHandler(nil)
+    }
+    /// Erzwingt Hell oder Dunkel für alle Fenster der App, damit auch
+    /// Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die Tastatur
+    /// folgen; `unspecified` folgt wieder iOS.
+    let setInterfaceStyleChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.setInterfaceStyle\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setInterfaceStyleChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let styleArg = args[0] as! PlatformInterfaceStyle
+        Task { @MainActor in
+          do {
+            try await api.setInterfaceStyle(style: styleArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      setInterfaceStyleChannel.setMessageHandler(nil)
     }
     /// Öffnet das Teilen-Sheet für die Datei unter [path], z. B. für den
     /// Datenexport. Kehrt zurück, sobald das Sheet geschlossen ist.

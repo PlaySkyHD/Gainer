@@ -13,6 +13,12 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 - dynamische Schriftgröße (wir testen bis zur doppelten Textgröße)
 - Hell- und Dunkelmodus
 
+## Darstellung
+
+- **Erscheinungsbild:** Unter „Mehr › Darstellung“ wählst du „Automatisch“ (folgt iOS), „Hell“ oder „Dunkel“. Die Wahl wirkt sofort, ohne Neustart und ohne Verlust von Eingaben, und gilt auch für Tastatur, Teilen-Sheet und Systemdialoge. Sie bleibt nur auf dem Gerät, auch nach dem Abmelden.
+- **VoiceOver:** Die Seite liest erst die Überschrift „Erscheinungsbild“, dann jede Wahl mit „ausgewählt“. Ab der 1,5-fachen Textgröße stehen die drei Wahlen als Zeilen mit Häkchen untereinander.
+- **Kontrast und Textgröße** stellt nur iOS ein („Kontrast erhöhen“, Textgröße); die App folgt beidem und hat dafür keinen eigenen Schalter.
+
 ## Was wir umsetzen
 
 - **VoiceOver:** Bedienelemente haben Beschriftungen und Rollen. Kennzahlen werden als Einheit aus Beschriftung und Wert gelesen („Wdh. 1.234“). Wischgesten und langes Drücken haben gleichwertige VoiceOver-Aktionen, etwa „Archivieren“, „Aktionen“, „Nach oben“ und „Nach unten“.

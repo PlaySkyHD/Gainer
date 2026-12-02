@@ -12,6 +12,7 @@ class SceneDelegate: FlutterSceneDelegate {
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+    window?.overrideUserInterfaceStyle = GainerMobilePlatform.interfaceStyle
     for context in connectionOptions.urlContexts {
       receive(context.url)
     }

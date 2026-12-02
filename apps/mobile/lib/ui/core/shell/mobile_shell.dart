@@ -12,6 +12,7 @@ import '../../features/access/account_operator_screen.dart';
 import '../../features/access/connected_apps_screen.dart';
 import '../../features/access/logout_everywhere.dart';
 import '../../features/access/passkeys_screen.dart';
+import '../../features/appearance/appearance_more_section.dart';
 import '../../features/body/body_screen.dart';
 import '../../features/body/health/health_review_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
@@ -335,7 +336,7 @@ class _MoreScreen extends StatelessWidget {
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
   /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Verbindungen,
-  /// Konto, Info; das Abmelden steht als eigene Gruppe am Ende.
+  /// Konto, App, Info; das Abmelden steht als eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
     SyncNowSection(
@@ -446,6 +447,8 @@ class _MoreScreen extends StatelessWidget {
           ),
       ],
     ),
+    const SizedBox(height: GainerSpacing.l),
+    const AppearanceMoreSection(),
     const SizedBox(height: GainerSpacing.l),
     GainerGroupedSection(
       header: 'Info',

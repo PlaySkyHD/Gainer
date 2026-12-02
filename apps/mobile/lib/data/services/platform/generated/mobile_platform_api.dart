@@ -117,6 +117,10 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
+/// und `dark` erzwingen den Modus (Mehr › Darstellung).
+enum PlatformInterfaceStyle { unspecified, light, dark }
+
 class PlatformHealthCheck {
   PlatformHealthCheck({required this.available});
 
@@ -1481,59 +1485,62 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformHealthWriteStatus) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is PlatformHealthCheck) {
+    } else if (value is PlatformInterfaceStyle) {
       buffer.putUint8(131);
-      writeValue(buffer, value.encode());
-    } else if (value is PlatformCapturedImage) {
+      writeValue(buffer, value.index);
+    } else if (value is PlatformHealthCheck) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyMassSample) {
+    } else if (value is PlatformCapturedImage) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyCompositionSample) {
+    } else if (value is PlatformBodyMassSample) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSleepWindow) {
+    } else if (value is PlatformBodyCompositionSample) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWorkoutExportResult) {
+    } else if (value is PlatformSleepWindow) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityDetail) {
+    } else if (value is PlatformWorkoutExportResult) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(148);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformDictationState) {
+      buffer.putUint8(149);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1552,40 +1559,43 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : PlatformHealthWriteStatus.values[value];
       case 131:
-        return PlatformHealthCheck.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : PlatformInterfaceStyle.values[value];
       case 132:
-        return PlatformCapturedImage.decode(readValue(buffer)!);
+        return PlatformHealthCheck.decode(readValue(buffer)!);
       case 133:
-        return PlatformBodyMassSample.decode(readValue(buffer)!);
+        return PlatformCapturedImage.decode(readValue(buffer)!);
       case 134:
-        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
+        return PlatformBodyMassSample.decode(readValue(buffer)!);
       case 135:
-        return PlatformSleepWindow.decode(readValue(buffer)!);
+        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
       case 136:
-        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
+        return PlatformSleepWindow.decode(readValue(buffer)!);
       case 137:
-        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
+        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
       case 138:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 139:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 140:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 141:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 142:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 143:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 144:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 145:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 146:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 147:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 148:
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+      case 149:
         return PlatformDictationState.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2399,6 +2409,28 @@ class MobilePlatformApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Erzwingt Hell oder Dunkel für alle Fenster der App, damit auch
+  /// Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die Tastatur
+  /// folgen; `unspecified` folgt wieder iOS.
+  Future<void> setInterfaceStyle(PlatformInterfaceStyle style) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.setInterfaceStyle$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[style],
+    );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
       pigeonVar_replyList,

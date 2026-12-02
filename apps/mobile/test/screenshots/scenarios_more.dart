@@ -18,6 +18,15 @@ final moreScenarios = <ScreenshotScenario>[
     await d.scrollToText('Sync & Gerät');
     await d.tapText('Sync & Gerät');
   }),
+  ScreenshotScenario(
+    'more-appearance',
+    'Darstellung: Erscheinungsbild Automatisch, Hell, Dunkel',
+    (d) async {
+      await d.tab('Mehr');
+      await d.scrollToText('Darstellung');
+      await d.tapText('Darstellung');
+    },
+  ),
   ScreenshotScenario('more-licenses', 'Lizenzen mit Schriften', (d) async {
     await d.tab('Mehr');
     await d.scrollToText('Lizenzen');
