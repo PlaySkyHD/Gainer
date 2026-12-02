@@ -380,3 +380,16 @@ Das Repository SHALL ein Skript `scripts/regenerate_migration.py` bereitstellen,
 - **GIVEN** die Basis enthält bereits eine Migration mit diesem Namen
 - **WHEN** das Skript startet
 - **THEN** bricht es mit einer Meldung ab, ohne Dateien zu ändern.
+
+### Requirement: Von Sonar importierte CA-Regeln lokal melden
+Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1861 ausgeschaltet bleiben.
+
+#### Scenario: Verletzung in einem Testprojekt
+- **GIVEN** eine Testmethode übergibt `new JsonSerializerOptions(JsonSerializerDefaults.Web)` direkt an `JsonSerializer.SerializeToElement`
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** bricht der Build mit CA1869 ab, bevor Sonar die Verletzung meldet.
+
+#### Scenario: Generierte Migration
+- **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }`
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** meldet der Build für diese Datei kein CA1861.
