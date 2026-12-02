@@ -3,8 +3,8 @@ name: file-pr
 description: File a concise pull request. Use when the user asks to file, open, or create a PR. Issue delivery uses create-pull-request instead.
 metadata:
   layer: "2"
-  direct_skills: ["leaving-pr-comments"]
-  direct_scripts: ["apps/mobile/tool/preview_goldens.sh"]
+  direct_skills: ["create-issue", "leaving-pr-comments"]
+  direct_scripts: [".agents/skills/create-pull-request/scripts/issue_linkage.py", "apps/mobile/tool/preview_goldens.sh"]
 ---
 
 **Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
@@ -100,6 +100,18 @@ text:
 Before submission, check the title, description, quotes, and attachments for
 secrets and private details.
 
+Every PR against `main` needs a linked issue, or the required `Issue linkage`
+check fails. Without a matching issue, create one first with
+[create-issue](../create-issue/SKILL.md). Reference it as `Issue: #<n>` in the
+body, not with `Fixes`. After opening the PR, link it:
+
+```bash
+python3 .agents/skills/create-pull-request/scripts/issue_linkage.py link --repo <owner/repo> --pr <pr> --issue <n>
+```
+
+If the check's `pull_request_target` run already failed before the link, rerun
+it with `gh run rerun <id>`.
+
 Open a real PR rather than a draft so review bots run. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`.
@@ -113,5 +125,5 @@ comment is needed, use [leaving-pr-comments](../leaving-pr-comments/SKILL.md).
 
 Adapted from [`skills/file-pr`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/file-pr/SKILL.md)
 in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer
-contract, screenshots, and a hand-back to the caller instead of calling
+contract, screenshots, issue linkage, and a hand-back to the caller instead of calling
 `babysit-pr`.

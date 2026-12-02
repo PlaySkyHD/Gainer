@@ -129,9 +129,11 @@
     "file-pr": {
       "layer": 2,
       "calls": [
+        "create-issue",
         "leaving-pr-comments"
       ],
       "scripts": [
+        ".agents/skills/create-pull-request/scripts/issue_linkage.py",
         "apps/mobile/tool/preview_goldens.sh"
       ]
     },
