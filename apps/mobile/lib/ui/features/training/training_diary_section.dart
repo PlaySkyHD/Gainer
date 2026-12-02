@@ -4,12 +4,15 @@ import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_format.dart';
 import 'repeat_workout_sheet.dart';
 import 'save_workout_as_plan.dart';
+import 'schedule_day_actions.dart';
 import 'training_format.dart';
 import 'training_home_view_model.dart';
+import 'training_today_card.dart';
 
 const _deleteLabel = 'Löschen';
 
@@ -23,6 +26,8 @@ class TrainingDiarySection extends StatelessWidget {
     required this.onOpen,
     required this.onStart,
     this.onOpenCardio,
+    this.onStartPlan,
+    this.onTodayActions,
     super.key,
   });
 
@@ -36,6 +41,13 @@ class TrainingDiarySection extends StatelessWidget {
   /// Öffnet die Detailansicht einer Cardio-Einheit.
   final ValueChanged<CardioSession>? onOpenCardio;
 
+  /// Startet das heute geplante Training wie aus den Plänen. Ohne Wert zeigt
+  /// das Tagebuch keine Karte „Heute“.
+  final ValueChanged<String>? onStartPlan;
+
+  /// Tagesaktionen (verschieben, auslassen) zur Karte „Heute“.
+  final ScheduledTrainingActionsCallback? onTodayActions;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -43,9 +55,22 @@ class TrainingDiarySection extends StatelessWidget {
       builder: (context, _) {
         final colors = GainerDesign.colorsOf(context);
         final items = viewModel.items;
+        final today = viewModel.openToday;
+        final startPlan = onStartPlan;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Wer im Gym den Trainings-Tab öffnet, landet hier: Das offen
+            // geplante Training steht oben, statt nur über „+“ ein leeres.
+            if (today != null && startPlan != null) ...[
+              TrainingTodayCard(
+                projection: today,
+                onStart: startPlan,
+                onSetup: () {},
+                onActions: onTodayActions ?? (_, {choice}) {},
+              ),
+              const SizedBox(height: GainerSpacing.l),
+            ],
             if (viewModel.errorMessage case final message?) ...[
               GainerCard(
                 child: Text(
@@ -64,7 +89,9 @@ class TrainingDiarySection extends StatelessWidget {
             else
               for (final month in groupDiaryByMonth(items)) ...[
                 GainerSectionHeader(
-                  title: formatMonthTitle(DateTime(month.year, month.month)),
+                  title: formatGermanMonthYear(
+                    DateTime(month.year, month.month),
+                  ),
                   trailing: formatTrainingCount(month.items.length),
                 ),
                 const SizedBox(height: GainerSpacing.xs),
@@ -288,7 +315,7 @@ class _DiaryRow extends StatelessWidget {
           ? null
           : [
               workout.title,
-              formatShortDate(local),
+              formatGermanLongDate(local),
               duration,
               for (final block in workout.exercises) _blockLine(block),
               ?formatMobilitySummary(workout.mobilityEntries),
@@ -304,23 +331,14 @@ class _DiaryRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          workout.title,
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
-                          ),
-                        ),
+                  _TitleWithDuration(
+                    title: Text(
+                      workout.title,
+                      style: GainerTypography.cardTitle.copyWith(
+                        color: colors.primaryText,
                       ),
-                      Text(
-                        duration,
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ],
+                    ),
+                    duration: duration,
                   ),
                   for (final block in workout.exercises) ...[
                     const SizedBox(height: GainerSpacing.xxs),
@@ -427,7 +445,7 @@ class _CardioRow extends StatelessWidget {
           ? null
           : [
               _title,
-              formatShortDate(local),
+              formatGermanLongDate(local),
               formatDurationMinutes(session.duration),
               ?summary,
             ].join(', '),
@@ -442,29 +460,26 @@ class _CardioRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        cardioActivityIcon(session.activityType),
-                        size: 16,
-                        color: colors.destructive,
-                      ),
-                      const SizedBox(width: GainerSpacing.xxs),
-                      Expanded(
-                        child: Text(
-                          _title,
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
+                  _TitleWithDuration(
+                    title: Row(
+                      children: [
+                        Icon(
+                          cardioActivityIcon(session.activityType),
+                          size: 16,
+                          color: colors.destructive,
+                        ),
+                        const SizedBox(width: GainerSpacing.xxs),
+                        Flexible(
+                          child: Text(
+                            _title,
+                            style: GainerTypography.cardTitle.copyWith(
+                              color: colors.primaryText,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        formatDurationMinutes(session.duration),
-                        style: GainerTypography.label.copyWith(
-                          color: colors.secondaryText,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    duration: formatDurationMinutes(session.duration),
                   ),
                   if (summary != null) ...[
                     const SizedBox(height: GainerSpacing.xxs),
@@ -559,3 +574,34 @@ Future<bool> _confirmDelete(
       '„${workout.title}“ verschwindet sofort aus dem Tagebuch und wird beim nächsten Sync entfernt.',
   deleteLabel: _deleteLabel,
 );
+
+/// Titel mit Dauer rechts; bei großer Schrift steht die Dauer unter dem
+/// Titel, damit der Titel nicht mitten im Wort umbricht.
+class _TitleWithDuration extends StatelessWidget {
+  const _TitleWithDuration({required this.title, required this.duration});
+
+  final Widget title;
+  final String duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final text = Text(
+      duration,
+      style: GainerTypography.label.copyWith(color: colors.secondaryText),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) >= 1.5) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [title, text],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: title),
+        const SizedBox(width: GainerSpacing.xs),
+        text,
+      ],
+    );
+  }
+}

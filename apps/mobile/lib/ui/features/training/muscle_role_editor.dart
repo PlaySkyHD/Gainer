@@ -4,6 +4,7 @@ import '../../../domain/models/training/muscle_roles.dart';
 import '../../../domain/models/training/muscles.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 
 const _primaryLabel = 'Primär';
 const _secondaryLabel = 'Sekundär';
@@ -142,7 +143,7 @@ class _MuscleChip extends StatelessWidget {
     final (background, border, foreground) = switch (role) {
       MuscleRole.primary => (colors.accent, colors.accent, colors.onAccent),
       MuscleRole.secondary => (
-        colors.accent.withValues(alpha: 0.12),
+        roleTint(colors, colors.accent),
         colors.accent,
         colors.accent,
       ),

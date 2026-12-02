@@ -1,11 +1,14 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/workout_model.dart';
+import '../../../domain/models/training/workout_rules.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 import 'exercise_catalog_format.dart';
 
 /// Ergebnis der Übungsauswahl. Im Normalmodus liefert sie genau eine Übung,
@@ -27,17 +30,17 @@ Future<ExercisePickerResult?> showExercisePicker(
   bool allowSuperset = true,
   String title = 'Übung auswählen',
   String? excludedExerciseId,
+  String? replacingExerciseId,
 }) {
   return showCupertinoModalPopup<ExercisePickerResult>(
     context: context,
-    builder: (_) => GainerKeyboardInset(
-      child: GainerSwipeToDismiss(
-        child: _ExercisePickerSheet(
-          repository: repository,
-          allowSuperset: allowSuperset,
-          title: title,
-          excludedExerciseId: excludedExerciseId,
-        ),
+    builder: (_) => GainerSwipeToDismiss(
+      child: _ExercisePickerSheet(
+        repository: repository,
+        allowSuperset: allowSuperset,
+        title: title,
+        excludedExerciseId: excludedExerciseId,
+        replacingExerciseId: replacingExerciseId,
       ),
     ),
   );
@@ -47,12 +50,23 @@ enum _PickerMode { normal, superset }
 
 const _recentLimit = 5;
 
+/// Vorschlag beim Ersetzen mit dem Grund, warum er passt.
+typedef _Alternative = ({CatalogExercise exercise, String reason});
+
 class _PickerData {
-  _PickerData({required this.exercises, required this.recent})
-    : regions = ExerciseRegionIndex(exercises);
+  _PickerData({
+    required this.exercises,
+    required this.recent,
+    this.alternatives = const [],
+  }) : regions = ExerciseRegionIndex(exercises);
 
   final List<CatalogExercise> exercises;
   final List<CatalogExercise> recent;
+
+  /// Beim Ersetzen: schon trainierte Übungen mit ähnlichen Muskeln, in der
+  /// Rangfolge von `get_exercise_alternatives`, je mit gemeinsamem
+  /// Hauptmuskel und Gerät als Grund. Sonst leer.
+  final List<_Alternative> alternatives;
 
   /// Regionen je Übung, einmal beim Laden berechnet.
   final ExerciseRegionIndex regions;
@@ -67,6 +81,7 @@ class _ExercisePickerSheet extends StatefulWidget {
     required this.allowSuperset,
     required this.title,
     this.excludedExerciseId,
+    this.replacingExerciseId,
   });
 
   final TrainingLogRepository repository;
@@ -75,6 +90,9 @@ class _ExercisePickerSheet extends StatefulWidget {
 
   /// Übung, die nicht wählbar ist, z. B. die Quelle einer Zusammenführung.
   final String? excludedExerciseId;
+
+  /// Übung, die ersetzt wird. Mit Wert stehen passende Alternativen oben.
+  final String? replacingExerciseId;
 
   @override
   State<_ExercisePickerSheet> createState() => _ExercisePickerSheetState();
@@ -111,26 +129,41 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         for (final exercise in await widget.repository.readExercises())
           if (exercise.id != widget.excludedExerciseId) exercise,
       ];
-      final recent = await _recentExercises(exercises);
+      final diary = await widget.repository.readDiary();
+      final alternatives = await _alternatives(exercises, diary);
+      final recent = _recentExercises(
+        exercises,
+        diary,
+        skip: [for (final alternative in alternatives) alternative.exercise],
+      );
       if (!mounted) return;
       setState(() {
-        _data = _PickerData(exercises: exercises, recent: recent);
+        _data = _PickerData(
+          exercises: exercises,
+          recent: recent,
+          alternatives: alternatives,
+        );
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
   }
 
-  /// Zuletzt verwendete Übungen aus dem Tagebuch, neueste zuerst, ohne Dubletten.
-  Future<List<CatalogExercise>> _recentExercises(
+  /// Zuletzt verwendete Übungen aus dem Tagebuch, neueste zuerst, ohne
+  /// Dubletten und ohne die schon als Alternative gezeigten.
+  List<CatalogExercise> _recentExercises(
     List<CatalogExercise> exercises,
-  ) async {
+    List<Workout> diary, {
+    required List<CatalogExercise> skip,
+  }) {
     final byId = {for (final exercise in exercises) exercise.id: exercise};
     final recent = <CatalogExercise>[];
-    for (final workout in await widget.repository.readDiary()) {
+    for (final workout in diary) {
       for (final block in workout.exercises) {
         final exercise = byId[block.sourceExerciseId];
-        if (exercise == null || recent.any((item) => item.id == exercise.id)) {
+        if (exercise == null ||
+            recent.any((item) => item.id == exercise.id) ||
+            skip.any((item) => item.id == exercise.id)) {
           continue;
         }
         recent.add(exercise);
@@ -138,6 +171,77 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       }
     }
     return recent;
+  }
+
+  /// Beim Ersetzen: Übungen aus dem eigenen Tagebuch, die dieselben
+  /// Hauptmuskeln trainieren, in der Rangfolge von
+  /// `get_exercise_alternatives`. Nur schon trainierte Übungen, damit gleich
+  /// Vorwerte da sind und der große Katalog keine zufällig wirkende Auswahl
+  /// liefert. Ohne Muskelzuordnung der Übung bleibt die Liste leer.
+  Future<List<_Alternative>> _alternatives(
+    List<CatalogExercise> exercises,
+    List<Workout> diary,
+  ) async {
+    final targetId = widget.replacingExerciseId;
+    if (targetId == null) return const [];
+    // Auch archiviert: Die ersetzte Übung fehlt sonst in der Auswahl.
+    final all = ExerciseCatalogIndex.of(
+      await widget.repository.readExercises(includeArchived: true),
+    );
+    final target = all.find(targetId);
+    if (target == null || target.hasNoMuscles) return const [];
+    // Nur Übungen mit mindestens einem erfassten Satz: Sonst gäbe es für
+    // sie keinen Vorwert.
+    final logged = <String>{
+      targetId,
+      for (final workout in diary)
+        for (final block in workout.exercises)
+          if (block.sets.any(
+            (set) => isSetRecorded(set, block.exerciseTypeSnapshot),
+          ))
+            block.sourceExerciseId,
+    };
+    final ranked = rankExerciseAlternatives(
+      target,
+      ExerciseCatalogIndex.of([for (final id in logged) ?all.find(id)]),
+      limit: contextAlternatives,
+    );
+    final selectable = {
+      for (final exercise in exercises) exercise.id: exercise,
+    };
+    return [
+      for (final alternative in ranked)
+        if (selectable[alternative.exerciseId] case final exercise?)
+          (
+            exercise: exercise,
+            reason: _alternativeReason(alternative, exercise),
+          ),
+    ];
+  }
+
+  /// Erster Hauptmuskel und Gerät, etwa „Quadrizeps · Langhantel“; leer ohne
+  /// beides.
+  static String _muscleAndEquipment(CatalogExercise exercise) {
+    final equipment = exercise.equipment?.trim() ?? '';
+    return [
+      ?exercise.primaryMuscles.firstOrNull?.label,
+      if (equipment.isNotEmpty) equipment,
+    ].join(' · ');
+  }
+
+  /// Warum eine Alternative passt, aus der vorhandenen Muskelzuordnung:
+  /// gemeinsamer Hauptmuskel und Gerät, etwa „Brust · Kurzhantel“. Ohne
+  /// gemeinsamen Hauptmuskel ein gemeinsamer anderer Muskel.
+  static String _alternativeReason(
+    ExerciseAlternative alternative,
+    CatalogExercise exercise,
+  ) {
+    final muscle =
+        alternative.sharedPrimaryMuscles.firstOrNull ??
+        alternative.sharedOtherMuscles.firstOrNull ??
+        exercise.primaryMuscles.firstOrNull;
+    final equipment = exercise.equipment?.trim() ?? '';
+    return [?muscle?.label, if (equipment.isNotEmpty) equipment].join(' · ');
   }
 
   List<CatalogExercise> _visibleExercises(_PickerData data) {
@@ -180,7 +284,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   Future<void> _createExercise() async {
     final created = await showCupertinoModalPopup<CatalogExercise>(
       context: context,
-      builder: (_) => GainerKeyboardInset(
+      builder: (_) => GainerSwipeToDismiss(
         child: _QuickCreateSheet(repository: widget.repository),
       ),
     );
@@ -204,76 +308,61 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: gainerSheetHeight(context, 0.9),
-        margin: const EdgeInsets.all(GainerSpacing.xs),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: GainerSpacing.xs),
-              child: GainerSheetGrabber(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.xs,
-                GainerSpacing.xxs,
-                GainerSpacing.xs,
-                0,
-              ),
-              child: Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'Abbrechen',
-                      style: GainerTypography.body.copyWith(
-                        color: colors.accent,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.cardTitle.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                  GainerToolbarButton(
-                    icon: CupertinoIcons.add,
-                    semanticLabel: 'Eigene Übung anlegen',
-                    onPressed: _data == null ? null : _createExercise,
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.m,
-                GainerSpacing.s,
-                GainerSpacing.m,
-                GainerSpacing.xs,
-              ),
-              child: GainerSearchField(
-                controller: _searchController,
-                placeholder: 'Übung suchen',
-                onChanged: (value) => setState(() => _query = value),
-              ),
-            ),
-            Expanded(child: _buildBody(colors)),
-            if (widget.allowSuperset) _buildFooter(),
-          ],
-        ),
+    return GainerSheetFrame(
+      heightFactor: 0.9,
+      child: Builder(
+        builder: (context) => _buildContent(GainerDesign.colorsOf(context)),
       ),
+    );
+  }
+
+  Widget _buildContent(GainerColors colors) {
+    return Column(
+      children: [
+        GainerSheetHeader(
+          title: widget.title,
+          trailing: GainerToolbarButton(
+            icon: CupertinoIcons.add,
+            semanticLabel: 'Eigene Übung anlegen',
+            onPressed: _data == null ? null : _createExercise,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.s,
+            GainerSpacing.m,
+            GainerSpacing.xs,
+          ),
+          child: GainerSearchField(
+            controller: _searchController,
+            placeholder: 'Übung suchen',
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        // Die Art der Auswahl steht vor der Liste, wie ein Filter; unten
+        // bleibt nur die Bestätigung des Supersets.
+        if (widget.allowSuperset)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xxs,
+              GainerSpacing.m,
+              GainerSpacing.xs,
+            ),
+            child: GainerSegmentedControl<_PickerMode>(
+              options: const {
+                _PickerMode.normal: 'Normal',
+                _PickerMode.superset: 'Superset',
+              },
+              value: _mode,
+              onChanged: _setMode,
+            ),
+          ),
+        Expanded(child: _buildBody(colors)),
+        if (widget.allowSuperset && _mode == _PickerMode.superset)
+          _buildFooter(),
+      ],
     );
   }
 
@@ -300,6 +389,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     if (_browsing) return _regionBody(colors, data);
 
     return _list([
+      if (data.alternatives.isNotEmpty) ...[
+        _sectionHeader(colors, 'Alternativen'),
+        for (final alternative in data.alternatives)
+          _exerciseRow(alternative.exercise, reason: alternative.reason),
+      ],
       if (data.recent.isNotEmpty) ...[
         _sectionHeader(colors, 'Zuletzt verwendet'),
         for (final exercise in data.recent) _exerciseRow(exercise),
@@ -357,11 +451,20 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
   }
 
-  Widget _exerciseRow(CatalogExercise exercise) {
+  /// [reason]: Untertitel einer Alternative, warum sie passt
+  /// („Brust · Kurzhantel“); so fällt auch eine ohne das belegte Gerät auf.
+  /// Beim Ersetzen zeigen auch die übrigen Zeilen Hauptmuskel und Gerät, damit
+  /// sich Passendes von Unpassendem unterscheiden lässt; sonst die Übungsart.
+  Widget _exerciseRow(CatalogExercise exercise, {String? reason}) {
     final index = _selected.indexWhere((item) => item.id == exercise.id);
+    final replacing = widget.replacingExerciseId != null;
+    final described =
+        reason ?? (replacing ? _muscleAndEquipment(exercise) : '');
     return GainerListRow(
       title: exercise.name,
-      subtitle: _kindLabel(exercise.exerciseType),
+      subtitle: described.isNotEmpty
+          ? described
+          : _kindLabel(exercise.exerciseType),
       trailing: _mode == _PickerMode.superset
           ? _SelectionMark(selected: index >= 0)
           : null,
@@ -401,8 +504,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     ),
   );
 
+  /// Im Superset-Modus unten die Bestätigung, erst ab zwei Übungen aktiv.
   Widget _buildFooter() {
-    final showSuperset = _mode == _PickerMode.superset;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.m,
@@ -410,26 +513,10 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
         GainerSpacing.m,
         GainerSpacing.s,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GainerSegmentedControl<_PickerMode>(
-            options: const {
-              _PickerMode.normal: 'Normal',
-              _PickerMode.superset: 'Superset',
-            },
-            value: _mode,
-            onChanged: _setMode,
-          ),
-          if (showSuperset) ...[
-            const SizedBox(height: GainerSpacing.s),
-            GainerPillButton(
-              label: 'Als Superset hinzufügen',
-              expand: true,
-              onPressed: _selected.length >= 2 ? _confirmSuperset : null,
-            ),
-          ],
-        ],
+      child: GainerPillButton(
+        label: 'Als Superset hinzufügen',
+        expand: true,
+        onPressed: _selected.length >= 2 ? _confirmSuperset : null,
       ),
     );
   }
@@ -458,7 +545,15 @@ class _SelectionMark extends StatelessWidget {
       margin: const EdgeInsets.all(1),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: colors.separator, width: 1.5),
+        // Bedienrand: mindestens 3:1 (WCAG 1.4.11), mit „Kontrast erhöhen“
+        // 4,5:1; die Trennlinienfarbe erreichte nur 1,4:1.
+        border: Border.all(
+          color: quietGraphic(
+            colors,
+            highContrast: MediaQuery.highContrastOf(context),
+          ),
+          width: 1.5,
+        ),
       ),
     );
   }
@@ -520,83 +615,69 @@ class _QuickCreateSheetState extends State<_QuickCreateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return GainerSheetFrame(child: Builder(builder: _buildContent));
+  }
+
+  Widget _buildContent(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.all(GainerSpacing.xs),
-        padding: const EdgeInsets.all(GainerSpacing.m),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Neue Übung',
-              textAlign: TextAlign.center,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            CupertinoTextField(
-              key: const ValueKey('quick-create-name'),
-              controller: _nameController,
-              autofocus: true,
-              placeholder: 'Name der Übung',
-              placeholderStyle: GainerTypography.body.copyWith(
-                color: colors.placeholderText,
-              ),
-              style: GainerTypography.body.copyWith(color: colors.primaryText),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(GainerRadii.field),
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: GainerSpacing.xs),
-                child: Text(
-                  _error!,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.destructive,
-                  ),
-                ),
-              ),
-            const SizedBox(height: GainerSpacing.m),
-            GainerCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final kind in ExerciseKind.values)
-                    GainerListRow(
-                      title: _kindLabel(kind),
-                      trailing: kind == _kind
-                          ? Icon(
-                              CupertinoIcons.checkmark,
-                              color: colors.accent,
-                              size: 20,
-                            )
-                          : null,
-                      onTap: () => setState(() => _kind = kind),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            GainerPillButton(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        0,
+        GainerSpacing.m,
+        GainerSpacing.m,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GainerSheetHeader(
+            title: 'Neue Übung',
+            trailing: GainerPillButton(
               label: 'Anlegen',
-              expand: true,
               isLoading: _saving,
               onPressed: _saving ? null : _save,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          CupertinoTextField(
+            key: const ValueKey('quick-create-name'),
+            controller: _nameController,
+            autofocus: true,
+            placeholder: 'Name der Übung',
+            placeholderStyle: GainerTypography.body.copyWith(
+              color: colors.placeholderText,
+            ),
+            style: GainerTypography.body.copyWith(color: colors.primaryText),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(GainerRadii.field),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: GainerSpacing.xs),
+              child: Text(
+                _error!,
+                style: GainerTypography.caption.copyWith(
+                  color: colors.destructive,
+                ),
+              ),
+            ),
+          const SizedBox(height: GainerSpacing.m),
+          GainerGroupedSection(
+            header: 'Art',
+            children: [
+              for (final kind in ExerciseKind.values)
+                GainerListRow(
+                  title: _kindLabel(kind),
+                  selected: kind == _kind,
+                  onTap: () => setState(() => _kind = kind),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

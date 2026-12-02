@@ -183,7 +183,9 @@ class CardioLinePainter extends CustomPainter {
       old.axisFormat != axisFormat;
 }
 
-/// Balken je Woche mit gestrichelter Ziellinie.
+/// Balken je Woche mit gestrichelter Ziellinie. Die Linie liegt in einer
+/// schmalen Fuge in [surfaceColor] und bleibt so auch über Balken sichtbar;
+/// ihre Beschriftung steht auf derselben Fläche.
 class CardioWeeklyBars extends StatelessWidget {
   const CardioWeeklyBars({
     required this.values,
@@ -191,6 +193,7 @@ class CardioWeeklyBars extends StatelessWidget {
     required this.barColor,
     required this.currentColor,
     required this.goalColor,
+    required this.surfaceColor,
     required this.labelStyle,
     this.height = 140,
     this.semanticLabel,
@@ -203,6 +206,9 @@ class CardioWeeklyBars extends StatelessWidget {
   final Color barColor;
   final Color currentColor;
   final Color goalColor;
+
+  /// Fläche hinter dem Diagramm (Karte) für Fuge und Beschriftung.
+  final Color surfaceColor;
   final TextStyle labelStyle;
   final double height;
   final String? semanticLabel;
@@ -221,6 +227,7 @@ class CardioWeeklyBars extends StatelessWidget {
           barColor: barColor,
           currentColor: currentColor,
           goalColor: goalColor,
+          surfaceColor: surfaceColor,
           labelStyle: labelStyle,
         ),
       ),
@@ -235,6 +242,7 @@ class CardioWeeklyBarsPainter extends CustomPainter {
     required this.barColor,
     required this.currentColor,
     required this.goalColor,
+    required this.surfaceColor,
     required this.labelStyle,
   });
 
@@ -243,6 +251,7 @@ class CardioWeeklyBarsPainter extends CustomPainter {
   final Color barColor;
   final Color currentColor;
   final Color goalColor;
+  final Color surfaceColor;
   final TextStyle labelStyle;
 
   /// Obere Grenze der y-Achse: Ziel oder größter Balken, mit Luft darüber.
@@ -275,8 +284,16 @@ class CardioWeeklyBarsPainter extends CustomPainter {
         Paint()..color = i == values.length - 1 ? currentColor : barColor,
       );
     }
-    // Ziellinie gestrichelt mit Beschriftung.
+    // Ziellinie gestrichelt mit Beschriftung. Über Balken verschwände sie
+    // (1,1:1 auf dem Akzent); eine Fuge in der Kartenfarbe hält sie sichtbar.
     final y = plot.bottom - plot.height * goal / maxValue;
+    canvas.drawLine(
+      Offset(plot.left, y),
+      Offset(plot.right, y),
+      Paint()
+        ..color = surfaceColor
+        ..strokeWidth = 4.5,
+    );
     final dash = Paint()
       ..color = goalColor
       ..strokeWidth = 1.5;
@@ -291,7 +308,16 @@ class CardioWeeklyBarsPainter extends CustomPainter {
       text: TextSpan(text: 'Ziel $goal min', style: labelStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    label.paint(canvas, Offset(plot.left, math.max(0, y - label.height - 2)));
+    final at = Offset(plot.left, math.max(0, y - label.height - 2));
+    // Liegt die Beschriftung auf einem Balken, steht sie auf Kartenfarbe.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(at.dx, at.dy, label.width + 4, label.height),
+        const Radius.circular(3),
+      ),
+      Paint()..color = surfaceColor,
+    );
+    label.paint(canvas, at);
   }
 
   @override
@@ -300,5 +326,6 @@ class CardioWeeklyBarsPainter extends CustomPainter {
       old.goal != goal ||
       old.barColor != barColor ||
       old.currentColor != currentColor ||
-      old.goalColor != goalColor;
+      old.goalColor != goalColor ||
+      old.surfaceColor != surfaceColor;
 }

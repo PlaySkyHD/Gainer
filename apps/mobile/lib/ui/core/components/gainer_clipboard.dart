@@ -47,7 +47,7 @@ Future<bool> copyWithFeedback(
 }
 
 /// Zeile, die [text] beim Tippen kopiert und das Ergebnis selbst zeigt:
-/// Das Symbol wird zum Haken (oder Warnzeichen), und „Kopiert“ bzw.
+/// Das Symbol wird zum Haken (oder Fehler-Achteck), und „Kopiert“ bzw.
 /// „Kopieren fehlgeschlagen“ steht für [gainerCopyStatusDuration] im
 /// Untertitel, ohne Untertitel rechts als Wert. So verschiebt sich das Layout
 /// nicht. Haptik und VoiceOver-Ansage kommen aus [copyWithFeedback].
@@ -114,7 +114,8 @@ class _GainerCopyRowState extends State<GainerCopyRow> {
       value: inSubtitle ? null : status,
       leadingIcon: switch (_copied) {
         true => CupertinoIcons.checkmark_alt,
-        false => CupertinoIcons.exclamationmark_triangle,
+        // Fehler tragen das Achteck, Warnungen das Dreieck.
+        false => CupertinoIcons.exclamationmark_octagon,
         null => CupertinoIcons.doc_on_doc,
       },
       onTap: _copy,

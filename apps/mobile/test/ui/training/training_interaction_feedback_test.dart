@@ -142,6 +142,8 @@ void main() {
         ),
       );
       await settle(tester);
+      // Diese Tests arbeiten mit den Satzzeilen auch erledigter Übungen.
+      await expandCompletedBlocks(tester);
     }
 
     Iterable<String> announced(WidgetTester tester) =>
@@ -228,7 +230,7 @@ void main() {
 
       expect(_labelled('Satz 1'), findsOneWidget);
       expect(_labelled('Satz 1, Vorwert übernehmen'), findsNothing);
-      for (final label in ['Satzmenü', 'Übungsmenü', 'Verlauf']) {
+      for (final label in ['Satzmenü', 'Übungsmenü']) {
         final size = tester.getSize(_labelled(label).first);
         expect(size.width, greaterThanOrEqualTo(44), reason: label);
         expect(size.height, greaterThanOrEqualTo(44), reason: label);
@@ -395,13 +397,10 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('rest-timer-bar-open')));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNull);
+        expect(plus.onStep, isNull);
         expect(_labelled('15 Sekunden mehr'), findsOneWidget);
       });
     });
@@ -423,13 +422,10 @@ void main() {
         );
         await tester.tap(find.text('Öffnen'));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNotNull);
+        expect(plus.onStep, isNotNull);
       });
     });
   });

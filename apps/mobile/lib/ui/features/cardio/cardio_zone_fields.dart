@@ -106,28 +106,15 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
         ),
         const SizedBox(height: GainerSpacing.s),
         if (widget.zones.isNotEmpty)
-          Wrap(
-            spacing: GainerSpacing.xs,
-            runSpacing: GainerSpacing.xs,
-            children: [
-              for (final entry in widget.zones)
-                _ZoneChip(
-                  zone: entry,
-                  selected:
-                      zone != null &&
-                      zone.lowBpm == entry.lowBpm &&
-                      zone.highBpm == entry.highBpm,
-                  onTap: () {
-                    GainerHaptics.selection();
-                    setZone(
-                      CardioTargetZone(
-                        lowBpm: entry.lowBpm,
-                        highBpm: entry.highBpm,
-                      ),
-                    );
-                  },
-                ),
-            ],
+          _ZoneChips(
+            zones: widget.zones,
+            selected: zone,
+            onSelect: (entry) {
+              GainerHaptics.selection();
+              setZone(
+                CardioTargetZone(lowBpm: entry.lowBpm, highBpm: entry.highBpm),
+              );
+            },
           )
         else
           GainerPressable(
@@ -159,15 +146,62 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
   }
 }
 
+/// Zonen als eine Reihe gleich breiter Chips; bei großer Schrift brechen sie
+/// in Zeilen um, statt zu schrumpfen.
+class _ZoneChips extends StatelessWidget {
+  const _ZoneChips({
+    required this.zones,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<CardioZone> zones;
+  final CardioTargetZone? selected;
+  final ValueChanged<CardioZone> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    Widget chip(CardioZone entry) => _ZoneChip(
+      zone: entry,
+      fill: !wrap,
+      selected:
+          selected != null &&
+          selected!.lowBpm == entry.lowBpm &&
+          selected!.highBpm == entry.highBpm,
+      onTap: () => onSelect(entry),
+    );
+    if (wrap) {
+      return Wrap(
+        spacing: GainerSpacing.xs,
+        runSpacing: GainerSpacing.xs,
+        children: [for (final entry in zones) chip(entry)],
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < zones.length; i++) ...[
+          if (i > 0) const SizedBox(width: GainerSpacing.xs),
+          Expanded(child: chip(zones[i])),
+        ],
+      ],
+    );
+  }
+}
+
 class _ZoneChip extends StatelessWidget {
   const _ZoneChip({
     required this.zone,
     required this.selected,
     required this.onTap,
+    this.fill = false,
   });
 
   final CardioZone zone;
   final bool selected;
+
+  /// Füllt die Breite der Spalte; Texte schrumpfen dann statt umzubrechen.
+  final bool fill;
   final VoidCallback onTap;
 
   @override
@@ -181,31 +215,36 @@ class _ZoneChip extends StatelessWidget {
       effect: GainerPressEffect.dim,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: GainerSpacing.s,
+        padding: EdgeInsets.symmetric(
+          horizontal: fill ? GainerSpacing.xxs : GainerSpacing.s,
           vertical: GainerSpacing.xs,
         ),
         decoration: BoxDecoration(
           color: selected ? colors.accent : colors.surface,
           borderRadius: BorderRadius.circular(GainerRadii.field),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Zone ${zone.number}',
-              style: GainerTypography.label.copyWith(
-                fontWeight: FontWeight.w600,
-                color: selected ? colors.onAccent : colors.primaryText,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Zone ${zone.number}',
+                maxLines: 1,
+                style: GainerTypography.label.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: selected ? colors.onAccent : colors.primaryText,
+                ),
               ),
-            ),
-            Text(
-              '${zone.lowBpm}–${zone.highBpm}',
-              style: GainerTypography.caption.copyWith(
-                color: selected ? colors.onAccent : colors.secondaryText,
+              Text(
+                '${zone.lowBpm}–${zone.highBpm}',
+                maxLines: 1,
+                style: GainerTypography.caption.copyWith(
+                  color: selected ? colors.onAccent : colors.secondaryText,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

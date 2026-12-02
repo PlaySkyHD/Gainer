@@ -12,6 +12,8 @@ import '../body/check_in_format.dart';
 import '../cardio/cardio_format.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
+import '../training/active_workout_controller.dart';
+import '../training/schedule_day_actions.dart';
 import '../training/training_format.dart';
 import '../training/training_schedule_format.dart';
 import '../training/training_today_card.dart';
@@ -36,12 +38,20 @@ class CalendarDayView extends StatelessWidget {
     this.onDayKind,
     this.onOpenCardio,
     this.onOpenTraining,
-    this.onToday,
     this.liveSteps,
+    this.goalWeightKg,
     this.overview,
+    this.activeWorkout,
+    this.onResume,
     required this.weightUnit,
     super.key,
   });
+
+  /// Aktives Training: Die Karte „Heute“ zeigt dann „Fortsetzen“.
+  final ActiveWorkoutController? activeWorkout;
+
+  /// Öffnet das laufende Training.
+  final VoidCallback? onResume;
 
   final CalendarDay day;
   final LocalDay today;
@@ -53,8 +63,9 @@ class CalendarDayView extends StatelessWidget {
   /// Öffnet den Rhythmus-Editor.
   final VoidCallback onSetup;
 
-  /// Tagesaktionen für ein geplantes Training.
-  final ValueChanged<ScheduledTraining> onActions;
+  /// Tagesaktionen für ein geplantes Training; `choice` kommt aus dem Menü
+  /// „…“ der Karte „Heute“.
+  final ScheduledTrainingActionsCallback onActions;
   final ValueChanged<Workout> onOpenWorkout;
   final ValueChanged<CardioSession>? onOpenCardio;
   final VoidCallback onOpenNutrition;
@@ -69,12 +80,13 @@ class CalendarDayView extends StatelessWidget {
   /// Öffnet den Trainings-Tab aus der Trainingsübersicht.
   final VoidCallback? onOpenTraining;
 
-  /// Zurück zum heutigen Tag; null, wenn heute gezeigt wird.
-  final VoidCallback? onToday;
-
   /// Schritte von heute aus Apple Health. Sie ersetzen für heute den Wert des
   /// Check-ins, der meist morgens gespeichert wurde.
   final int? liveSteps;
+
+  /// Zielgewicht des lokal gesicherten aktiven Körperziels. Es ersetzt im
+  /// Gewichtsverlauf von heute das Ziel des Dashboards, wie im Check-in-Tab.
+  final double? goalWeightKg;
 
   /// Dashboard-Daten des früheren Heute-Tabs; nur für heute gesetzt.
   final ProgressViewModel? overview;
@@ -104,9 +116,8 @@ class CalendarDayView extends StatelessWidget {
     return Column(
       key: ValueKey('calendar-day-view-${day.date.toIso()}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      // Kein eigener Datumskopf: Das Datum steht in der Tages-Pille oben.
       children: [
-        _header(colors),
-        const SizedBox(height: GainerSpacing.s),
         for (var i = 0; i < sections.length; i++) ...[
           if (i > 0) const SizedBox(height: GainerSpacing.m),
           sections[i],
@@ -131,26 +142,6 @@ class CalendarDayView extends StatelessWidget {
     );
   }
 
-  Widget _header(GainerColors colors) => Row(
-    children: [
-      Expanded(child: GainerSectionHeader(title: calendarDayLabel(day.date))),
-      if (onToday case final toToday?)
-        CupertinoButton(
-          key: const ValueKey('calendar-today'),
-          padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-          minimumSize: const Size(0, GainerRadii.iconButtonDiameter),
-          onPressed: toToday,
-          child: Text(
-            'Zu heute',
-            style: GainerTypography.label.copyWith(
-              color: colors.accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-    ],
-  );
-
   List<Widget> _sections(ProgressViewModel? dashboard) {
     final plan = _isToday
         ? TrainingTodayCard(
@@ -158,6 +149,8 @@ class CalendarDayView extends StatelessWidget {
             onStart: onStart,
             onSetup: onSetup,
             onActions: onActions,
+            activeWorkout: activeWorkout,
+            onResume: onResume,
           )
         : _planSection();
     return [
@@ -175,6 +168,7 @@ class CalendarDayView extends StatelessWidget {
           todayWeightKg: day.checkIn?.weightKg,
           todayBodyFatPercent: day.checkIn?.bodyFatPercent,
           todayLeanBodyMassKg: day.checkIn?.leanBodyMassKg,
+          goalWeightKg: goalWeightKg,
           weightUnit: weightUnit,
           onTap: onOpenCheckIn,
         ),

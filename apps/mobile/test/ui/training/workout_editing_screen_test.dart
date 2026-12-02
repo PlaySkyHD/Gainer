@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/repositories/training/training_log_repository
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -121,6 +122,8 @@ void main() {
       ),
     );
     await settle(tester);
+    // Diese Tests arbeiten mit den Satzzeilen auch erledigter Übungen.
+    await expandCompletedBlocks(tester);
   }
 
   Future<Workout?> stored(WidgetTester tester, String workoutId) async {
@@ -285,8 +288,12 @@ void main() {
       expect(find.text('100'), findsNWidgets(2));
       expect(find.text('8'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
+      // Vorwerte sind lesbar (Sekundärtext), aber in normaler Schrift;
+      // eingetragene Werte stehen halbfett. Der Unterschied liegt nicht nur
+      // in der Farbe.
       final placeholder = tester.widget<Text>(find.text('100').first);
-      expect(placeholder.style?.color, colors.placeholderText);
+      expect(placeholder.style?.color, colors.secondaryText);
+      expect(placeholder.style?.fontWeight, FontWeight.w400);
       final set = (await stored(tester, id))!.exercises.single.sets.first;
       expect(set.weightKg, isNull);
       expect(set.repetitions, isNull);
@@ -459,16 +466,26 @@ void main() {
     expect(find.text('RIR'), findsNothing);
     expect((await stored(tester, id))!.exercises.single.sets.single.rir, 2);
 
+    // Der Schalter im Menü wirkt sofort; das Menü bleibt offen.
+    final rirSwitch = find.descendant(
+      of: find.byKey(const ValueKey('workout-menu-rir')),
+      matching: find.byType(CupertinoSwitch),
+    );
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
-    await tester.tap(find.text('RIR anzeigen'));
+    await tester.tap(rirSwitch);
+    await settle(tester);
+    expect(tester.widget<CupertinoSwitch>(rirSwitch).value, isTrue);
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
     await settle(tester);
     expect(find.text('RIR'), findsOneWidget);
     expect(_text(tester, 2), '2');
 
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
-    await tester.tap(find.text('RIR ausblenden'));
+    await tester.tap(rirSwitch);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
     await settle(tester);
     expect(find.text('RIR'), findsNothing);
     expect((await stored(tester, id))!.exercises.single.sets.single.rir, 2);
@@ -491,7 +508,7 @@ void main() {
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
     expect(find.text('Unter „Persönliche Daten“ ändern'), findsOneWidget);
-    await tester.tap(find.text('Gewichtseinheit: kg'));
+    await tester.tap(find.text('Gewichtseinheit'));
     await settle(tester);
     expect(find.byType(PersonalDataScreen), findsOneWidget);
     await tester.tap(find.text('lbs'));
@@ -502,7 +519,8 @@ void main() {
         (state) => state.weightUnit == WeightUnit.lbs,
       ),
     );
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await settle(tester);
     expect(find.byType(PersonalDataScreen), findsNothing);
     await enter(tester, 0, '225');
@@ -602,7 +620,10 @@ void main() {
     );
     await pumpWorkout(tester, id);
 
-    await tester.tap(_labelled('Verlauf'));
+    // Verlauf steht im Übungsmenü.
+    await tester.tap(_labelled('Übungsmenü'));
+    await settle(tester);
+    await tester.tap(find.text('Verlauf'));
     await settle(tester);
 
     expect(find.byType(ExerciseStatisticsScreen), findsOneWidget);
@@ -621,10 +642,10 @@ void main() {
 
     await tester.tap(find.text('Startzeit'));
     await settle(tester);
-    final picker = tester.widget<CupertinoDatePicker>(
-      find.byType(CupertinoDatePicker),
+    final picker = tester.widget<GainerDateRow>(
+      find.byKey(const ValueKey('workout-time-clock')),
     );
-    picker.onDateTimeChanged(DateTime(2026, 10, 15, 17, 41));
+    picker.onChanged!(DateTime(2026, 10, 15, 17, 41));
     await tester.pump();
     await tester.tap(find.text('Fertig'));
     await settle(tester);
@@ -632,7 +653,12 @@ void main() {
     final workout = await stored(tester, id);
     expect(workout!.startedAtUtc, DateTime(2026, 10, 15, 17, 41).toUtc());
     expect(
-      find.text(formatWorkoutDateTime(DateTime(2026, 10, 15, 17, 41))),
+      find.text(
+        formatWorkoutStart(
+          DateTime(2026, 10, 15, 17, 41),
+          now: harness.now.toLocal(),
+        ),
+      ),
       findsOneWidget,
     );
   });
@@ -675,7 +701,7 @@ void main() {
       await tester.tap(find.text('Fertig'));
       await settle(tester);
 
-      expect(find.byType(CupertinoDatePicker), findsNothing);
+      expect(find.byKey(const ValueKey('workout-time-clock')), findsNothing);
       final workout = await stored(tester, id);
       expect(workout!.endedAtUtc, end);
     },
@@ -691,12 +717,12 @@ void main() {
 
     await tester.tap(find.text('Endzeit'));
     await settle(tester);
-    final picker = tester.widget<CupertinoDatePicker>(
-      find.byType(CupertinoDatePicker),
+    final picker = tester.widget<GainerDateRow>(
+      find.byKey(const ValueKey('workout-time-clock')),
     );
-    picker.onDateTimeChanged(DateTime(2026, 10, 15, 17, 42));
+    picker.onChanged!(DateTime(2026, 10, 15, 17, 42));
     await tester.pump();
-    picker.onDateTimeChanged(DateTime(2026, 10, 15, 17, 41));
+    picker.onChanged!(DateTime(2026, 10, 15, 17, 41));
     await tester.pump();
     expect(
       find.text('Die Endzeit muss nach der Startzeit liegen.'),
@@ -705,7 +731,7 @@ void main() {
     await tester.tap(find.text('Fertig'));
     await settle(tester);
 
-    expect(find.byType(CupertinoDatePicker), findsNothing);
+    expect(find.byKey(const ValueKey('workout-time-clock')), findsNothing);
     final workout = await stored(tester, id);
     expect(workout!.endedAtUtc, end);
   });
@@ -723,10 +749,10 @@ void main() {
 
     await tester.tap(find.text('Endzeit'));
     await settle(tester);
-    final picker = tester.widget<CupertinoDatePicker>(
-      find.byType(CupertinoDatePicker),
+    final picker = tester.widget<GainerDateRow>(
+      find.byKey(const ValueKey('workout-time-clock')),
     );
-    picker.onDateTimeChanged(DateTime(2026, 10, 15, 17, 30));
+    picker.onChanged!(DateTime(2026, 10, 15, 17, 30));
     await tester.pump();
 
     expect(

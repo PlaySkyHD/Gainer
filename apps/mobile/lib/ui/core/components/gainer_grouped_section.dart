@@ -6,9 +6,12 @@ import 'gainer_clipboard.dart';
 import 'gainer_date_row.dart';
 import 'gainer_list_row.dart';
 import 'gainer_pressable.dart';
+import 'gainer_section_header.dart';
 
-/// Zeilen in einer gemeinsamen Karte, getrennt durch feine Trenner.
-/// `header` steht über der Karte, `footer` als Fußnote darunter.
+/// Zeilen in einem gemeinsamen Panel, getrennt durch Haarlinien in voller
+/// Breite (Spec 6.2). `header` steht über dem Panel wie ein
+/// [GainerSectionHeader] (Kennung oder Rückfall auf Geist), `footer` als
+/// Fußnote in `footnote` darunter.
 class GainerGroupedSection extends StatelessWidget {
   const GainerGroupedSection({
     required this.children,
@@ -26,15 +29,7 @@ class GainerGroupedSection extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) {
-        rows.add(
-          Container(
-            height: 0.5,
-            margin: const EdgeInsets.only(left: GainerSpacing.m),
-            color: colors.separator,
-          ),
-        );
-      }
+      if (i > 0) rows.add(Container(height: 0.5, color: colors.separator));
       rows.add(children[i]);
     }
     return Column(
@@ -42,22 +37,19 @@ class GainerGroupedSection extends StatelessWidget {
       children: [
         if (header case final text?)
           Padding(
+            // Mit dem Rand des Kopfs steht die Kennung auf der Flucht der
+            // Zeilentitel (16 pt).
             padding: const EdgeInsets.fromLTRB(
-              GainerSpacing.m,
+              GainerSpacing.m - GainerSpacing.xxs,
               0,
-              GainerSpacing.m,
+              GainerSpacing.m - GainerSpacing.xxs,
               GainerSpacing.xs,
             ),
-            child: Text(
-              text,
-              style: GainerTypography.label.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
+            child: GainerSectionHeader(title: text),
           ),
         GainerCard(
           padding: EdgeInsets.zero,
-          // Nur Karten mit tippbaren Zeilen brauchen den Zuschnitt.
+          // Nur Panels mit tippbaren Zeilen brauchen den Zuschnitt.
           clip: children.any(_isPressable),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +66,7 @@ class GainerGroupedSection extends StatelessWidget {
             ),
             child: Text(
               text,
-              style: GainerTypography.label.copyWith(
+              style: GainerTypography.footnote.copyWith(
                 color: colors.secondaryText,
               ),
             ),

@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/previous_values.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/repeat_workout_sheet.dart';
-import 'package:gainer_mobile/ui/features/training/training_format.dart';
 
 import 'training_test_support.dart';
 
@@ -83,9 +83,7 @@ void main() {
       expect(find.text('Aktuellste'), findsOneWidget);
       expect(find.text('Wiederholtes Training'), findsOneWidget);
       expect(
-        find.text(
-          'Werte vom ${formatShortDate(source.startedAtUtc.toLocal())}',
-        ),
+        find.text('Werte vom ${formatGermanDate(source.startedAtUtc)}'),
         findsOneWidget,
       );
       expect(find.text('Trainingsplan'), findsNothing);

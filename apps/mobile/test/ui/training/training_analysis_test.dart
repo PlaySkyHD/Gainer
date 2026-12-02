@@ -52,7 +52,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(TrainingAnalysisScreen), findsOneWidget);
-    expect(find.text('Trainingsanalyse'), findsWidgets);
+    expect(find.text('Analyse'), findsWidgets);
   });
 
   testWidgets('Liste zeigt Status, Empfehlung und Ermüdung', (tester) async {

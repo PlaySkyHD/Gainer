@@ -8,6 +8,19 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 
 import 'component_harness.dart';
 
+/// Gezeichnete Symbole einer Art unter [of].
+Iterable<GainerGlyphIcon> _glyphs(
+  WidgetTester tester,
+  GainerGlyph glyph, {
+  Finder? of,
+}) => tester
+    .widgetList<GainerGlyphIcon>(
+      of == null
+          ? find.byType(GainerGlyphIcon)
+          : find.descendant(of: of, matching: find.byType(GainerGlyphIcon)),
+    )
+    .where((icon) => icon.glyph == glyph);
+
 /// Zeichnet Zwischenablage und Haptik auf; `failCopy` lässt das Kopieren
 /// scheitern wie auf einer Plattform, die die Zwischenablage verweigert.
 class _Platform {
@@ -47,18 +60,26 @@ Widget _reducedMotion(Widget child) => Builder(
   ),
 );
 
-/// Deckkraft der Hervorhebung unter der ersten tippbaren Fläche.
-double _highlightAlpha(WidgetTester tester) {
-  final box = tester.widget<DecoratedBox>(
-    find
-        .descendant(
-          of: find.byType(GainerPressable),
-          matching: find.byType(DecoratedBox),
-        )
-        .first,
-  );
-  final color = (box.decoration as BoxDecoration).color;
-  return color?.a ?? 0;
+/// Hervorhebung der ersten tippbaren Fläche: die über den Inhalt gemischte
+/// `highlight`-Fläche.
+BoxDecoration _highlight(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(GainerPressable),
+        matching: find.byType(DecoratedBox),
+      ),
+    )
+    .map((box) => box.decoration)
+    .whereType<BoxDecoration>()
+    .firstWhere((decoration) => decoration.backgroundBlendMode != null);
+
+/// Deckkraft der Hervorhebung der ersten tippbaren Fläche.
+double _highlightAlpha(WidgetTester tester) => _highlight(tester).color?.a ?? 0;
+
+/// Bis der Druck voll steht: ein Bild zum Start, dann 80 ms.
+Future<void> _pressed(WidgetTester tester) async {
+  await tester.pump(kPressTimeout);
+  await tester.pump(GainerPressFeedback.pressIn);
 }
 
 double _opacityIn(WidgetTester tester, Finder of) {
@@ -83,18 +104,51 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Wasserziel')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       expect(taps, 0);
 
       await gesture.up();
       await tester.pump();
       expect(taps, 1);
-      await tester.pump(GainerPressFeedback.release ~/ 2);
+      await tester.pump(GainerPressFeedback.pressOut ~/ 2);
       expect(_highlightAlpha(tester), inExclusiveRange(0, 1));
       await tester.pumpAndSettle();
       expect(_highlightAlpha(tester), 0);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('Hervorhebung färbt die Fläche, nicht den Text '
+          '(${brightness.name})', (tester) async {
+        await tester.pumpWidget(
+          componentHarness(
+            brightness: brightness,
+            child: GainerListRow(title: 'Wasserziel', onTap: () {}),
+          ),
+        );
+        final colors = GainerColors.forBrightness(brightness);
+        final highlight = _highlight(tester);
+        expect(highlight.color, colors.highlight.withValues(alpha: 0));
+        // Dunkel ist `highlight` heller als Panel und dunkler als Text:
+        // aufhellen; hell umgekehrt.
+        expect(
+          highlight.backgroundBlendMode,
+          brightness == Brightness.dark ? BlendMode.lighten : BlendMode.darken,
+        );
+        final overlay = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .firstWhere(
+              (box) =>
+                  (box.decoration as BoxDecoration).backgroundBlendMode != null,
+            );
+        expect(overlay.position, DecorationPosition.foreground);
+      });
+    }
 
     testWidgets('Wegziehen nimmt die Hervorhebung ohne Aktion zurück', (
       tester,
@@ -108,7 +162,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Wasserziel')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       await gesture.moveBy(const Offset(0, 80));
       await gesture.up();
@@ -117,7 +171,9 @@ void main() {
       expect(_highlightAlpha(tester), 0);
     });
 
-    testWidgets('Pillen-Button wird beim Aufsetzen blasser', (tester) async {
+    testWidgets('Taste wird beim Aufsetzen dunkler, nicht blasser', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         componentHarness(
           child: Center(
@@ -125,11 +181,18 @@ void main() {
           ),
         ),
       );
+      final colors = GainerColors.light;
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Speichern')),
       );
-      await tester.pump(kPressTimeout);
-      await tester.pump(const Duration(milliseconds: 150));
+      await _pressed(tester);
+      final button = tester.widget<CupertinoButton>(
+        find.byType(CupertinoButton),
+      );
+      expect(
+        button.color,
+        GainerPressFeedback.pressedFill(colors.signal, colors.pressShade, 1),
+      );
       final fade = tester.widget<FadeTransition>(
         find
             .descendant(
@@ -138,22 +201,25 @@ void main() {
             )
             .first,
       );
-      expect(
-        fade.opacity.value,
-        closeTo(GainerPressFeedback.pressedOpacity, .01),
-      );
+      expect(fade.opacity.value, 1);
       await gesture.up();
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Kachel gibt nach, bei reduzierter Bewegung nur Abblenden', (
-      tester,
-    ) async {
+    testWidgets('Kachel über deckender Fläche hebt sich hervor, gibt nicht '
+        'nach, auch bei reduzierter Bewegung', (tester) async {
       Future<void> pressTile({required bool reduced}) async {
         final tile = GainerPressable(
           effect: GainerPressEffect.scale,
           onTap: () {},
-          child: const SizedBox(width: 120, height: 80, child: Text('Kachel')),
+          child: Builder(
+            // Deckende Fläche wie ein Panel: Die Hervorhebung muss
+            // trotzdem sichtbar sein.
+            builder: (context) => ColoredBox(
+              color: GainerDesign.colorsOf(context).surface,
+              child: const SizedBox(width: 120, height: 80, child: Text('A')),
+            ),
+          ),
         );
         await tester.pumpWidget(
           componentHarness(
@@ -161,41 +227,128 @@ void main() {
           ),
         );
         final gesture = await tester.startGesture(
-          tester.getCenter(find.text('Kachel')),
+          tester.getCenter(find.text('A')),
         );
-        await tester.pump(kPressTimeout);
-        await tester.pumpAndSettle();
-        if (reduced) {
-          expect(
-            find.descendant(
-              of: find.byType(GainerPressable),
-              matching: find.byType(Transform),
-            ),
-            findsNothing,
-          );
-          expect(
-            _opacityIn(tester, find.byType(GainerPressable)),
-            GainerPressFeedback.pressedOpacity,
-          );
-        } else {
-          final transform = tester.widget<Transform>(
-            find.descendant(
-              of: find.byType(GainerPressable),
-              matching: find.byType(Transform),
-            ),
-          );
-          expect(
-            transform.transform.entry(0, 0),
-            closeTo(GainerPressFeedback.pressedScale, .001),
-          );
-        }
+        await _pressed(tester);
+        expect(_highlightAlpha(tester), 1);
+        // Die Hervorhebung liegt über dem Inhalt und mischt sich ein.
+        final overlay = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .firstWhere(
+              (box) =>
+                  (box.decoration as BoxDecoration).backgroundBlendMode != null,
+            );
+        expect(overlay.position, DecorationPosition.foreground);
+        expect(
+          find.descendant(
+            of: find.byType(GainerPressable),
+            matching: find.byType(Transform),
+          ),
+          findsNothing,
+        );
         await gesture.up();
         await tester.pumpAndSettle();
+        expect(_highlightAlpha(tester), 0);
       }
 
       await pressTile(reduced: false);
       await pressTile(reduced: true);
     });
+
+    testWidgets('Panel mit `scale` ohne Rundung: Hervorhebung mit Radius 12', (
+      tester,
+    ) async {
+      // Wie die bisherigen Aufrufer: abgerundete Karte, kein borderRadius.
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPressable(
+              effect: GainerPressEffect.scale,
+              onTap: () {},
+              child: const GainerCard(child: Text('Panel')),
+            ),
+          ),
+        ),
+      );
+      expect(
+        _highlight(tester).borderRadius,
+        BorderRadius.circular(GainerRadii.panel),
+      );
+      // Eine eigene Rundung bleibt.
+      await tester.pumpWidget(
+        componentHarness(
+          child: Center(
+            child: GainerPressable(
+              effect: GainerPressEffect.scale,
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {},
+              child: const Text('Chip'),
+            ),
+          ),
+        ),
+      );
+      expect(_highlight(tester).borderRadius, BorderRadius.circular(18));
+    });
+
+    for (final reduced in [false, true]) {
+      testWidgets('Pressable als Taste: Fläche 8 % dunkler'
+          '${reduced ? ', ohne Versatz' : ' und 1 pt tiefer'}', (tester) async {
+        final colors = GainerColors.light;
+        final key = GainerPressable(
+          effect: GainerPressEffect.press,
+          fill: colors.elevatedSurface,
+          border: Border.all(color: colors.fieldBorder),
+          borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+          semanticLabel: 'Mehr',
+          onTap: () {},
+          child: const Icon(CupertinoIcons.ellipsis),
+        );
+        await tester.pumpWidget(
+          componentHarness(
+            child: Center(child: reduced ? _reducedMotion(key) : key),
+          ),
+        );
+        BoxDecoration face() => tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration as BoxDecoration)
+            .firstWhere((decoration) => decoration.color != null);
+        double shift() => tester
+            .widget<Transform>(
+              find.descendant(
+                of: find.byType(GainerPressable),
+                matching: find.byType(Transform),
+              ),
+            )
+            .transform
+            .getTranslation()
+            .y;
+        expect(face().color, colors.elevatedSurface);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(GainerPressable)),
+        );
+        await _pressed(tester);
+        expect(
+          face().color,
+          Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08),
+        );
+        expect(shift(), reduced ? 0 : 1);
+        await gesture.up();
+        await tester.pump();
+        await tester.pump(GainerPressFeedback.pressOut);
+        expect(face().color, colors.elevatedSurface);
+        expect(shift(), 0);
+      });
+    }
 
     testWidgets('Tab wird beim Aufsetzen blasser', (tester) async {
       await tester.pumpWidget(
@@ -253,7 +406,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Verschieben')),
       );
-      await tester.pump(kPressTimeout);
+      await _pressed(tester);
       expect(_highlightAlpha(tester), 1);
       await gesture.up();
       await tester.pumpAndSettle();
@@ -333,7 +486,7 @@ void main() {
       expect(taps, 0);
       expect(find.byType(GainerPressable), findsNothing);
       final title = tester.widget<Text>(find.text('Jetzt synchronisieren'));
-      expect(title.style?.color, GainerColors.light.placeholderText);
+      expect(title.style?.color, GainerColors.light.disabledText);
       expect(
         tester.getSemantics(find.byType(GainerListRow)),
         matchesSemantics(
@@ -543,12 +696,51 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Gespeichert'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
+      // Kapsel im Anzeigefenster: dunkel auch auf heller Seite, Radius 12,
+      // 44 hoch, Text in Fenster-Primärtext.
+      final window = find.ancestor(
+        of: find.text('Gespeichert'),
+        matching: find.byType(GainerDisplayWindow),
+      );
+      expect(window, findsOneWidget);
+      expect(
+        tester.widget<GainerDisplayWindow>(window).radius,
+        GainerRadii.panel,
+      );
+      expect(
+        tester.getSize(window).height,
+        greaterThanOrEqualTo(GainerSizes.minHit),
+      );
+      expect(
+        tester.widget<Text>(find.text('Gespeichert')).style?.color,
+        GainerColors.window.primaryText,
+      );
+      // Links ein 20 × 20-Quadrat in Signal mit Tintenhaken.
+      final mark = tester.widget<GainerSignalSurface>(
+        find.byType(GainerSignalSurface),
+      );
+      expect(mark.kind, GainerSignalKind.running);
+      final square = find.descendant(
+        of: find.byType(GainerSignalSurface),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(square.first), const Size.square(20));
+      expect(
+        (tester.widget<DecoratedBox>(square.first).decoration as BoxDecoration)
+            .color,
+        GainerColors.window.signal,
+      );
+      expect(
+        _glyphs(tester, GainerGlyph.squareCheck).single.color,
+        GainerColors.window.onSignal,
+      );
       expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
       final announcements = tester.takeAnnouncements();
       expect(announcements.single.message, 'Gespeichert');
       expect(announcements.single.assertiveness, Assertiveness.polite);
 
+      // Steht 1,6 s.
+      expect(gainerConfirmationDuration, const Duration(milliseconds: 1600));
       await tester.pump(gainerConfirmationDuration);
       await tester.pumpAndSettle();
       expect(find.text('Gespeichert'), findsNothing);
@@ -586,6 +778,12 @@ void main() {
       await tester.pump();
       expect(find.text('Gelöscht'), findsNothing);
       expect(find.text('Speichern fehlgeschlagen'), findsOneWidget);
+      // Fehler: Achteck in Rot statt Signalquadrat.
+      expect(
+        _glyphs(tester, GainerGlyph.error).single.color,
+        GainerColors.window.destructive,
+      );
+      expect(find.byType(GainerSignalSurface), findsNothing);
       expect(platform.haptics, [
         'HapticFeedbackType.mediumImpact',
         'HapticFeedbackType.errorNotification',
@@ -734,8 +932,9 @@ void main() {
       await tester.tap(find.text('Einladungslink kopieren'));
       await tester.pump();
       expect(find.text('Kopieren fehlgeschlagen'), findsOneWidget);
+      // Fehler tragen das Achteck, Warnungen das Dreieck.
       expect(
-        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+        find.byIcon(CupertinoIcons.exclamationmark_octagon),
         findsOneWidget,
       );
       expect(tester.getSize(find.byType(GainerListRow)), before);
@@ -762,6 +961,16 @@ void main() {
         tester.getSemantics(find.byType(GainerErrorText)),
         // Nur die Ansage, keine Live-Region, sonst liest VoiceOver doppelt.
         matchesSemantics(label: 'Ungültige E-Mail'),
+      );
+      // Fehler in Rot mit Achteck.
+      final colors = GainerColors.light;
+      expect(
+        _glyphs(tester, GainerGlyph.error).single.color,
+        colors.destructive,
+      );
+      expect(
+        tester.widget<Text>(find.text('Ungültige E-Mail')).style?.color,
+        colors.destructive,
       );
 
       // Gleicher Text: keine zweite Meldung; neuer Text: neue Meldung.
@@ -806,6 +1015,30 @@ void main() {
       await show(2);
       expect(tester.takeAnnouncements().single.message, 'Offline');
       expect(platform.haptics, hasLength(2));
+    });
+  });
+
+  group('GainerWarningText', () {
+    testWidgets('Warnung mit Dreieck in Warnfarbe, ohne Haptik und Ansage', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final platform = _Platform(tester);
+      await tester.pumpWidget(
+        componentHarness(child: const GainerWarningText('12 g über Ziel')),
+      );
+      await tester.pump();
+      final colors = GainerColors.light;
+      expect(_glyphs(tester, GainerGlyph.warning).single.color, colors.warning);
+      expect(_glyphs(tester, GainerGlyph.error), isEmpty);
+      expect(
+        tester.widget<Text>(find.text('12 g über Ziel')).style?.color,
+        colors.warning,
+      );
+      expect(find.bySemanticsLabel('12 g über Ziel'), findsOneWidget);
+      expect(platform.haptics, isEmpty);
+      expect(tester.takeAnnouncements(), isEmpty);
+      semantics.dispose();
     });
   });
 

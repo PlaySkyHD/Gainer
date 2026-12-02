@@ -13,6 +13,8 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_day_kind.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
+import '../core/kennung_finder.dart';
+
 const _accountId = '00000000-0000-4000-8000-000000000004';
 const _date = '2026-10-12';
 const _entryId = '00000000-0000-4000-8000-000000000201';
@@ -44,16 +46,33 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final mode in ['barcode', 'estimate', 'label']) {
-      final row = tester.widget<GainerListRow>(
+      final tile = tester.widget<GainerPressable>(
         find.byKey(ValueKey('nutrition-mode-$mode'), skipOffstage: false),
       );
-      expect(row.enabled, isFalse, reason: mode);
-      expect(row.subtitle, 'Nur mit Verbindung.', reason: mode);
+      expect(tile.onTap, isNull, reason: mode);
     }
-    final search = tester.widget<GainerListRow>(
-      find.byKey(const ValueKey('nutrition-mode-search')),
+    // Der Grund steht einmal unter den Kacheln.
+    expect(
+      find.text(
+        'Barcode, KI-Schätzung und Etikett scannen: Nur mit Verbindung.',
+      ),
+      findsOneWidget,
     );
-    expect(search.enabled, isTrue);
+    final search = tester.widget<GainerPressable>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-mode-search')),
+        matching: find.byType(GainerPressable),
+      ),
+    );
+    expect(search.onTap, isNotNull);
+    expect(
+      tester
+          .widget<GainerPressable>(
+            find.byKey(const ValueKey('nutrition-mode-manual')),
+          )
+          .onTap,
+      isNotNull,
+    );
   });
 
   testWidgets('mit Online-Anbindung sind die Wege verfügbar', (tester) async {
@@ -61,11 +80,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
 
-    final row = tester.widget<GainerListRow>(
+    final tile = tester.widget<GainerPressable>(
       find.byKey(const ValueKey('nutrition-mode-barcode')),
     );
-    expect(row.enabled, isTrue);
-    expect(row.subtitle, isNot('Nur mit Verbindung.'));
+    expect(tile.onTap, isNotNull);
+    expect(find.byKey(const ValueKey('nutrition-mode-offline')), findsNothing);
   });
 
   testWidgets('Hinzufügen bestätigt kurz mit Haptik statt bleibender Karte', (
@@ -153,8 +172,20 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
+    // Ein sichtbarer Schalter statt einer Navigationszeile; er lässt sich
+    // wieder ausschalten.
     expect(find.byKey(const ValueKey('nutrition-entry-done')), findsOneWidget);
-    expect(row, findsNothing);
+    expect(
+      tester
+          .widget<CupertinoSwitch>(
+            find.descendant(of: row, matching: find.byType(CupertinoSwitch)),
+          )
+          .value,
+      isTrue,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nutrition-entry-done')), findsNothing);
   });
 
   testWidgets('„+ Hinzufügen“ bietet „Mehrere hinzufügen“ auch für '
@@ -284,7 +315,17 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition-mode-recent')));
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('nutrition-piece-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    // Die Anzahl erscheint mit dem Gewicht pro Stück.
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-piece-grams')),
+      '60',
+    );
     await tester.pumpAndSettle();
 
     final field = tester.getSemantics(
@@ -396,28 +437,135 @@ void main() {
     expect(haptics, isNot(contains('HapticFeedbackType.mediumImpact')));
   });
 
-  testWidgets('Barcode: Haptik nur nach einem Nachschlagen, nicht nach '
-      'Abbruch', (tester) async {
+  testWidgets('Barcode: die Kachel scannt sofort, ein Treffer öffnet die '
+      'Menge mit Erfolgs-Haptik, Abbruch gibt kein Feedback', (tester) async {
     final capture = _Capture();
     final vm = await _pump(tester, online: _Online(), capture: capture);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
-    await tester.pumpAndSettle();
-    final scan = find.text('Barcode scannen');
 
     capture.barcode = '4001234567890';
-    await tester.tap(scan);
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
     await tester.pumpAndSettle();
+    expect(capture.scans, 1);
     expect(vm.barcodeFood?.name, 'Testprodukt');
     expect(haptics, ['HapticFeedbackType.successNotification']);
+    // Ohne Zwischenseite und ohne „Gefunden“-Tipp direkt im Mengenschritt.
+    expect(find.byKey(const ValueKey('nutrition-amount-food')), findsOneWidget);
+    expect(find.text('Testprodukt'), findsOneWidget);
+
+    // „Zurück“ führt zur Barcode-Seite mit dem Treffer; die Kamera startet
+    // dort nicht von selbst.
+    await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
+    await tester.pumpAndSettle();
+    expect(capture.scans, 1);
+    expect(findKennung('Gefunden'), findsOneWidget);
 
     // Abgebrochener Scan: kein Feedback aus dem Stand davor.
     haptics.clear();
     capture.barcode = null;
-    await tester.tap(scan);
+    await tester.tap(find.text('Erneut scannen'));
     await tester.pumpAndSettle();
+    expect(capture.scans, 2);
     expect(haptics, isEmpty);
+  });
+
+  testWidgets('Barcode: Abbruch direkt nach der Kachel führt zur Startseite', (
+    tester,
+  ) async {
+    final capture = _Capture();
+    await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    capture.barcode = null;
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+
+    expect(capture.scans, 1);
+    expect(haptics, isEmpty);
+    expect(
+      find.byKey(const ValueKey('nutrition-mode-barcode')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('nutrition-barcode-scan')), findsNothing);
+  });
+
+  testWidgets('Barcode: „nicht gefunden“ warnt und bietet „Erneut scannen“ '
+      'und „Manuell erfassen“ an', (tester) async {
+    final capture = _Capture();
+    await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    capture.barcode = '40012345678901';
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+
+    expect(haptics, ['HapticFeedbackType.warningNotification']);
+    expect(
+      find.text('Kein Produkt zu diesem Barcode gefunden.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('nutrition-barcode-retry')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('nutrition-barcode-manual')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nutrition-entry-name')), findsOneWidget);
+    // Der Barcode wird nicht ins Formular übernommen.
+    expect(find.textContaining('40012345678901'), findsNothing);
+  });
+
+  testWidgets('Barcode: ein Fehler nach der Kachel bleibt auf der '
+      'Barcode-Seite mit „Erneut scannen“ und „Manuell erfassen“', (
+    tester,
+  ) async {
+    final capture = _Capture();
+    final vm = await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+
+    capture.barcode = 'kein-barcode';
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+
+    expect(vm.errorMessage, isNotNull);
+    expect(find.byType(GainerErrorText), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('nutrition-barcode-retry')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('nutrition-barcode-manual')),
+      findsOneWidget,
+    );
+    // Kein Rücksprung zur Startseite und keine Erfolgs- oder Warnhaptik.
+    expect(find.byKey(const ValueKey('nutrition-mode-barcode')), findsNothing);
+    expect(haptics, isNot(contains('HapticFeedbackType.successNotification')));
+    expect(haptics, isNot(contains('HapticFeedbackType.warningNotification')));
+  });
+
+  testWidgets('Barcode: „Mehrere hinzufügen“ startet die Kamera nach dem '
+      'Speichern nicht erneut', (tester) async {
+    final capture = _Capture();
+    final vm = await _pump(tester, online: _Online(), capture: capture);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-several')));
+    await tester.pumpAndSettle();
+
+    capture.barcode = '4001234567890';
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-barcode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+    await tester.pumpAndSettle();
+
+    expect(vm.snapshot!.day.entries.map((e) => e.productName), ['Testprodukt']);
+    expect(capture.scans, 1);
+    expect(vm.barcodeFood, isNull);
+    expect(find.text('Nächsten Barcode scannen'), findsOneWidget);
   });
 
   test('lookupBarcode liefert nur nach einem Nachschlagen true', () async {
@@ -459,9 +607,16 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final text = tester.widget<Text>(find.text('Kohlenhydrate'));
-      // Gestapelt steht der Name ungekürzt.
+      // Gestapelt stehen Namen und Werte ungekürzt und unverkleinert; nur die
+      // Zahl im Ring passt sich an.
       expect(text.maxLines, isNull);
-      expect(find.byType(FittedBox), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-day-macros')),
+          matching: find.byType(FittedBox),
+        ),
+        findsNothing,
+      );
     });
   }
 }
@@ -560,9 +715,13 @@ class _Online implements NutritionOnlineProvider {
 /// Scanner, der [barcode] liefert; null heißt abgebrochen.
 class _Capture implements CapturePlatform {
   String? barcode;
+  int scans = 0;
 
   @override
-  Future<String?> scanBarcode() async => barcode;
+  Future<String?> scanBarcode() async {
+    scans++;
+    return barcode;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -17,6 +17,7 @@ import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import 'energy_calculator_labels.dart';
+import 'nutrition_number_input.dart';
 
 /// Was der Bedarfsrechner einer Kontositzung braucht: Körperziel und
 /// Check-ins, persönliche Daten sowie Zielphasen und Aktivitätsvorschläge.
@@ -817,11 +818,7 @@ class EnergyCalculatorViewModel extends ChangeNotifier {
 }
 
 /// Zahl mit Komma oder Punkt, wie im Ziel-Editor.
-double? _parse(String text) =>
-    double.tryParse(text.trim().replaceAll(',', '.'));
+double? _parse(String text) => parseNutritionInput(text);
 
-/// Eingabewert mit Komma und höchstens zwei Nachkommastellen.
-String _plain(double value) => value
-    .toStringAsFixed(2)
-    .replaceFirst(RegExp(r'\.?0+$'), '')
-    .replaceAll('.', ',');
+/// Eingabewert mit Komma, Tausenderpunkt und höchstens zwei Nachkommastellen.
+String _plain(double value) => formatNutritionInput(value);

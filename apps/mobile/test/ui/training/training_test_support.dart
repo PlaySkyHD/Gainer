@@ -174,3 +174,19 @@ Future<void> scrollIntoView(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
+
+/// Klappt alle zugeklappten erledigten Übungen eines laufenden Trainings auf,
+/// für Tests, die mit ihren Satzzeilen arbeiten.
+Future<void> expandCompletedBlocks(WidgetTester tester) async {
+  final collapsed = find.byWidgetPredicate(
+    (widget) =>
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith(
+          'workout-block-collapsed-',
+        ),
+  );
+  while (collapsed.evaluate().isNotEmpty) {
+    await tester.tap(collapsed.first);
+    await settle(tester);
+  }
+}

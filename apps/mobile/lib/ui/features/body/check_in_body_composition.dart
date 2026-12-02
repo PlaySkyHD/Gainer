@@ -3,11 +3,11 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../core/components/components.dart';
+import '../../core/theme.dart';
 
-/// Fußnote unter der fettfreien Masse.
+/// Kurze Erklärung unter der fettfreien Masse.
 const leanBodyMassFootnote =
-    'Alles außer Fett: Muskeln, Knochen, Wasser, Organe. Nicht die '
-    'Muskelmasse deiner Waage.';
+    'Fettfreie Masse: alles außer Fett, nicht die Muskelmasse der Waage.';
 
 /// Eingabe von Körperfett (%) und fettfreier Masse im Check-in-Formular.
 ///
@@ -17,6 +17,9 @@ const leanBodyMassFootnote =
 class CheckInBodyComposition {
   final TextEditingController bodyFat = TextEditingController();
   final TextEditingController leanMass = TextEditingController();
+
+  /// Aufgeklappt unter „Weitere Messwerte“; offen, sobald Werte da sind.
+  final ValueNotifier<bool> expanded = ValueNotifier(false);
   bool _bodyFatEdited = false;
   bool _leanMassEdited = false;
   String? _healthBodyFatText;
@@ -25,6 +28,7 @@ class CheckInBodyComposition {
   void dispose() {
     bodyFat.dispose();
     leanMass.dispose();
+    expanded.dispose();
   }
 
   /// Setzt das Formular auf den gespeicherten Check-in zurück (neuer Tag).
@@ -39,7 +43,11 @@ class CheckInBodyComposition {
     leanMass.text = existing?.leanBodyMassKg == null
         ? ''
         : editableNumber(fromKg(existing!.leanBodyMassKg!));
+    expanded.value = hasValues;
   }
+
+  bool get hasValues =>
+      bodyFat.text.trim().isNotEmpty || leanMass.text.trim().isNotEmpty;
 
   void markBodyFatEdited() => _bodyFatEdited = true;
 
@@ -72,13 +80,8 @@ class CheckInBodyComposition {
       _healthLeanMassText = leanMass.text = editableNumber(fromKg(lean));
       changed = true;
     }
+    if (changed) expanded.value = true;
     return changed;
-  }
-
-  /// Rechnet die Eingaben in die neue Einheit um (nur die fettfreie Masse).
-  void changeUnit(double Function(double value) convert) {
-    final value = _parse(leanMass);
-    if (value != null) leanMass.text = editableNumber(convert(value));
   }
 
   bool get bodyFatFromHealth =>
@@ -87,12 +90,17 @@ class CheckInBodyComposition {
   bool get leanMassFromHealth =>
       _healthLeanMassText != null && leanMass.text == _healthLeanMassText;
 
-  /// Fußzeile unter den Feldern: Health-Kennzeichnung und Fußnote.
-  String footer() => [
-    if (bodyFatFromHealth) 'Körperfett aus Apple Health',
-    if (leanMassFromHealth) 'Fettfreie Masse aus Apple Health',
-    leanBodyMassFootnote,
-  ].join('\n');
+  /// Fußzeile unter den Feldern: Herkunft aus Apple Health und Erklärung.
+  String footer() {
+    final fromHealth = [
+      if (bodyFatFromHealth) 'Körperfett',
+      if (leanMassFromHealth) 'fettfreie Masse',
+    ];
+    return [
+      if (fromHealth.isNotEmpty) '${fromHealth.join(' und ')} aus Apple Health',
+      leanBodyMassFootnote,
+    ].join('\n');
+  }
 
   /// Eingabe für das Repository. Ein leeres Feld leert den gespeicherten Wert
   /// ausdrücklich; unlesbare Eingabe wird NaN und scheitert an der Prüfung.
@@ -110,39 +118,93 @@ class CheckInBodyComposition {
     );
   }
 
-  /// Zwei Zeilen unter dem Gewicht: Körperfett (%) und fettfreie Masse.
+  /// „Weitere Messwerte“: eingeklappt eine Zeile mit den Werten, aufgeklappt
+  /// Körperfett (%) und fettfreie Masse. Feldfehler klappen sie auf.
   Widget section({
     required String unitLabel,
     required Map<String, String> errors,
   }) => ListenableBuilder(
-    listenable: Listenable.merge([bodyFat, leanMass]),
-    builder: (context, _) => GainerGroupedSection(
-      key: const ValueKey('body-checkin-composition'),
-      footer: footer(),
-      children: [
-        GainerTextFieldRow(
-          label: 'Körperfett',
-          controller: bodyFat,
-          placeholder: 'Optional',
-          unit: '%',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          errorText: errors['bodyFatPercent'],
-          fieldKey: const ValueKey('body-checkin-body-fat'),
-          onChanged: (_) => markBodyFatEdited(),
-        ),
-        GainerTextFieldRow(
-          label: 'Fettfreie Masse',
-          controller: leanMass,
-          placeholder: 'Optional',
-          unit: unitLabel,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          errorText: errors['leanBodyMassKg'],
-          fieldKey: const ValueKey('body-checkin-lean-mass'),
-          onChanged: (_) => markLeanMassEdited(),
-        ),
-      ],
-    ),
+    listenable: Listenable.merge([bodyFat, leanMass, expanded]),
+    builder: (context, _) {
+      final hasErrors =
+          errors.containsKey('bodyFatPercent') ||
+          errors.containsKey('leanBodyMassKg');
+      final open = expanded.value || hasErrors;
+      return GainerGroupedSection(
+        key: const ValueKey('body-checkin-composition'),
+        footer: open ? footer() : null,
+        children: [
+          _toggleRow(context, open: open, unitLabel: unitLabel),
+          if (open) ...[
+            GainerTextFieldRow(
+              label: 'Körperfett',
+              controller: bodyFat,
+              placeholder: 'Optional',
+              unit: '%',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              errorText: errors['bodyFatPercent'],
+              fieldKey: const ValueKey('body-checkin-body-fat'),
+              onChanged: (_) => markBodyFatEdited(),
+            ),
+            GainerTextFieldRow(
+              label: 'Fettfreie Masse',
+              controller: leanMass,
+              placeholder: 'Optional',
+              unit: unitLabel,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              errorText: errors['leanBodyMassKg'],
+              fieldKey: const ValueKey('body-checkin-lean-mass'),
+              onChanged: (_) => markLeanMassEdited(),
+            ),
+          ],
+        ],
+      );
+    },
   );
+
+  Widget _toggleRow(
+    BuildContext context, {
+    required bool open,
+    required String unitLabel,
+  }) {
+    final colors = GainerDesign.colorsOf(context);
+    final summary = [
+      if (bodyFat.text.trim().isNotEmpty) '${bodyFat.text.trim()} %',
+      if (leanMass.text.trim().isNotEmpty) '${leanMass.text.trim()} $unitLabel',
+    ].join(' · ');
+    return Semantics(
+      expanded: open,
+      child: GainerListRow(
+        key: const ValueKey('body-checkin-more'),
+        title: 'Weitere Messwerte',
+        // Eingeklappt sagt die Zeile, was darunter liegt, oder zeigt die Werte.
+        subtitle: open
+            ? null
+            : summary.isEmpty
+            ? 'Körperfett, fettfreie Masse'
+            : summary,
+        trailing: AnimatedRotation(
+          turns: open ? .5 : 0,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          child: Icon(
+            CupertinoIcons.chevron_down,
+            size: 16,
+            color: colors.placeholderText,
+          ),
+        ),
+        onTap: () {
+          GainerHaptics.selection();
+          expanded.value = !open;
+        },
+      ),
+    );
+  }
 
   static double? _parse(TextEditingController controller) =>
       double.tryParse(controller.text.trim().replaceAll(',', '.'));

@@ -344,6 +344,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 
@@ -377,6 +384,13 @@ void main() {
     });
     await pumpEditor(tester, planId: plan!.planId);
 
+    // „Training beginnen“ steht am Ende: Bearbeiten hat Vorrang.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plan-editor-start')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('plan-editor-start')));
     await settle(tester);
 
@@ -419,7 +433,8 @@ void main() {
     );
     await settle(tester);
 
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await settle(tester);
 
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
@@ -467,7 +482,8 @@ void main() {
     expect(slow.createCalls, 1);
     await tester.enterText(name, 'Push 2');
     await tester.pump();
-    await tester.pageBack();
+    // Zurück über den runden Knopf, damit PopScope greift.
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
