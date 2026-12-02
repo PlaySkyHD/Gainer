@@ -201,15 +201,9 @@ void _specimenGoldens() {
             }
           });
           final boundary = GlobalKey();
-          // Weiche Schatten wie auf dem Gerät (Tableiste, Anzeigefenster,
-          // Bestätigung); flutter_test prüft den Wert direkt nach dem Test.
-          final shadows = debugDisableShadows;
-          debugDisableShadows = false;
-          try {
-            await _pumpAndMatch(tester, boundary, world, variant, focus);
-          } finally {
-            debugDisableShadows = shadows;
-          }
+          // Schatten wie in allen Goldens als harte Fläche (flutter_test),
+          // damit der Vergleich auf jeder Maschine exakt bleibt.
+          await _pumpAndMatch(tester, boundary, world, variant, focus);
         }, tags: ['golden']);
       }
     }
