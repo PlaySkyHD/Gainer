@@ -520,3 +520,11 @@ Refinement SHALL für Bug-Issues eine Nachstellung mit dem `origin/main`-SHA fes
 - **GIVEN** schreibendes Refinement versucht einen gemeldeten Bug auf aktuellem `origin/main` nachzustellen
 - **WHEN** der Fehler nicht auftritt
 - **THEN** hält es das Ergebnis mit SHA fest und schlägt `already-done` vor
+
+### Requirement: AppHost-Callbacks als Coverage-Falle nennen
+Die Backend-Instructions SHALL im Punkt zum Sonar-Gate festhalten, dass `AppHostTopologyTests` keine Callbacks in `src/Gainer.AppHost/Program.cs` ausführt, Lambdas in `WithArgs`/`WithEnvironment` deshalb als nie ausgeführte Zeilen zählen und Werte direkt an `WithArgs(params object[])` bzw. `WithEnvironment(name, value)` zu übergeben sind.
+
+#### Scenario: Neues Argument mit Secret im AppHost
+- **GIVEN** ein Agent ergänzt im AppHost ein Container-Argument, das einen geheimen Parameter enthält
+- **WHEN** er `src/Gainer.AppHost/Program.cs` bearbeitet und die dafür geladenen Backend-Instructions befolgt
+- **THEN** übergibt er einen `ReferenceExpression` direkt an `WithArgs` statt eines Callbacks, und die neue Zeile zählt in Sonar als abgedeckt.
