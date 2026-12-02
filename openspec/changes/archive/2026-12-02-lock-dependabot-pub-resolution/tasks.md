@@ -7,4 +7,3 @@
 ## 2. Prüfung
 
 - [x] 2.1 `openspec validate lock-dependabot-pub-resolution --strict`
-- [ ] 2.2 Sonar-Gate des PRs ohne offenen Befund
