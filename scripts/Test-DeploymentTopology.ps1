@@ -10,8 +10,7 @@ $temporaryEnvironment = @{
     GAINER_EDGE_PORT = "8081"
     GAINER_SITE_ADDRESS = ":80"
     GAINER_SECRETS_DIR = (Join-Path $repositoryRoot "deploy")
-    AZURE_STORAGE_ACCOUNT_NAME = "topology-validation"
-    RESTIC_REPOSITORY = "azure:topology-validation:/gainer"
+    RESTIC_REPOSITORY = "s3:https://s3.example.invalid/topology-validation/gainer"
     OPENFOODFACTS_CONTACT_EMAIL = "topology@example.invalid"
 }
 $previousEnvironment = @{}
@@ -61,6 +60,23 @@ try {
     )
     if ($postgresDataVolume.Count -ne 1) {
         throw "PostgreSQL 18 data must be mounted at /var/lib/postgresql."
+    }
+
+    $backup = $configuration.services.backup
+    $backupSecrets = @(@($backup.secrets) | ForEach-Object { $_.source })
+    foreach ($secretName in @("restic_password", "s3_access_key_id", "s3_secret_access_key")) {
+        if ($backupSecrets -notcontains $secretName) {
+            throw "The backup service must receive the '$secretName' secret."
+        }
+    }
+
+    if ($backup.environment.S3_ACCESS_KEY_ID_FILE -ne "/run/secrets/s3_access_key_id" -or
+        $backup.environment.S3_SECRET_ACCESS_KEY_FILE -ne "/run/secrets/s3_secret_access_key") {
+        throw "The backup service must read its S3 keys from the Docker secret files."
+    }
+
+    if (-not ([string]$backup.environment.RESTIC_REPOSITORY).StartsWith("s3:")) {
+        throw "The backup repository must use the s3: backend."
     }
 
     Write-Host "Deployment topology passed: only 127.0.0.1:8081 is published."

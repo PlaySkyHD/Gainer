@@ -1,0 +1,12 @@
+# Starts gainer-backup.service once a day; Persistent catches up a run missed while the host was off.
+[Unit]
+Description=Daily Gainer restic backup
+Documentation=https://github.com/PlaySkyHD/Gainer/blob/main/deploy/RUNBOOK.md
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

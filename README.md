@@ -180,7 +180,7 @@ gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testfl
 
 - Einrichtung, Secrets, Deploy, Backup und Wiederherstellung stehen in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md).
 - Welche Daten an Drittanbieter gehen, steht in [`deploy/THIRD_PARTY_POLICY.md`](deploy/THIRD_PARTY_POLICY.md).
-- Das Backup-Ziel muss neu eingerichtet werden, weil die Azure-Ressource nicht mehr existiert: [#66](https://github.com/PlaySkyHD/Gainer/issues/66).
+- Backups gehen per restic in einen S3-Bucket (Backblaze B2), angestoßen von einem systemd-Timer aus `deploy/systemd/`.
 
 ## Mitwirken
 

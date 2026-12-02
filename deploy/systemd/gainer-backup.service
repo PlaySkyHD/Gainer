@@ -1,0 +1,15 @@
+# Daily restic backup of the Gainer database and data-protection keys (deploy/RUNBOOK.md).
+# Copy to /etc/systemd/system/ together with gainer-backup.timer; copy again when a release changes it.
+[Unit]
+Description=Gainer restic backup
+Documentation=https://github.com/PlaySkyHD/Gainer/blob/main/deploy/RUNBOOK.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1h
+# The project name matches deploy-release.sh, so the run joins the stack's networks and volumes.
+# /srv/gainer/current always points at the active release.
+ExecStart=/usr/bin/docker compose --project-name gainer --env-file /etc/gainer/deployment.env --file /srv/gainer/current/deploy/compose.yaml --profile operations run --rm backup

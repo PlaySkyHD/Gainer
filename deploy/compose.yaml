@@ -128,12 +128,13 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY}
       RESTIC_PASSWORD_FILE: /run/secrets/restic_password
-      AZURE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME:?set AZURE_STORAGE_ACCOUNT_NAME}
-      AZURE_ACCOUNT_SAS_FILE: /run/secrets/azure_storage_sas
+      S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_access_key_id
+      S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
     secrets:
       - postgres_password
       - restic_password
-      - azure_storage_sas
+      - s3_access_key_id
+      - s3_secret_access_key
     volumes:
       - data-protection:/source/data-protection:ro
     networks: [backend, public]
@@ -154,8 +155,10 @@ secrets:
     file: ${GAINER_SECRETS_DIR:?set GAINER_SECRETS_DIR}/account_operator.json
   restic_password:
     file: ${GAINER_SECRETS_DIR:?set GAINER_SECRETS_DIR}/restic_password
-  azure_storage_sas:
-    file: ${GAINER_SECRETS_DIR:?set GAINER_SECRETS_DIR}/azure_storage_sas
+  s3_access_key_id:
+    file: ${GAINER_SECRETS_DIR:?set GAINER_SECRETS_DIR}/s3_access_key_id
+  s3_secret_access_key:
+    file: ${GAINER_SECRETS_DIR:?set GAINER_SECRETS_DIR}/s3_secret_access_key
 
 volumes:
   postgres-data:

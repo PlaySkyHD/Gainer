@@ -28,19 +28,16 @@ case "$restore_database" in
   *) : ;;
 esac
 case "$RESTIC_REPOSITORY" in
-  azure:*)
-    : "${AZURE_ACCOUNT_NAME:?AZURE_ACCOUNT_NAME is required for the native Azure backend}"
-    AZURE_ACCOUNT_SAS="$(cat "${AZURE_ACCOUNT_SAS_FILE:?AZURE_ACCOUNT_SAS_FILE is required for the native Azure backend}")"
-    export AZURE_ACCOUNT_SAS
-    ;;
-  rclone:*)
-    : # rclone receives its Azure/Azurite configuration through RCLONE_AZUREBLOB_*.
-    ;;
+  s3:*) : ;;
   *)
-    echo "RESTIC_REPOSITORY must use the azure: or rclone: backend." >&2
+    echo "RESTIC_REPOSITORY must use the s3: backend, e.g. s3:https://<endpoint>/<bucket>/<path>." >&2
     exit 64
     ;;
 esac
+# restic reads S3 keys only from the environment; the Docker secrets provide them as files.
+AWS_ACCESS_KEY_ID="$(cat "${S3_ACCESS_KEY_ID_FILE:?S3_ACCESS_KEY_ID_FILE is required}")"
+AWS_SECRET_ACCESS_KEY="$(cat "${S3_SECRET_ACCESS_KEY_FILE:?S3_SECRET_ACCESS_KEY_FILE is required}")"
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 PGPASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"
 export PGPASSWORD
 target=/restore/gainer

@@ -143,9 +143,11 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           SHA: ${{ needs.resolve-ref.outputs.sha }}
         run: |
-          ssh -i ~/.ssh/gainer_deploy "$VPS_USER@$VPS_HOST" "install -d -m 0755 /srv/gainer/releases/$SHA/deploy/scripts"
+          ssh -i ~/.ssh/gainer_deploy "$VPS_USER@$VPS_HOST" "install -d -m 0755 /srv/gainer/releases/$SHA/deploy/scripts /srv/gainer/releases/$SHA/deploy/systemd"
           scp -i ~/.ssh/gainer_deploy deploy/compose.yaml "$VPS_USER@$VPS_HOST:/srv/gainer/releases/$SHA/deploy/compose.yaml"
           scp -i ~/.ssh/gainer_deploy deploy/scripts/deploy-release.sh "$VPS_USER@$VPS_HOST:/srv/gainer/releases/$SHA/deploy/scripts/deploy-release.sh"
+          # The units are installed by hand once (deploy/RUNBOOK.md); the deploy only ships them.
+          scp -i ~/.ssh/gainer_deploy deploy/systemd/gainer-backup.service deploy/systemd/gainer-backup.timer "$VPS_USER@$VPS_HOST:/srv/gainer/releases/$SHA/deploy/systemd/"
 
       - name: Authenticate server to GHCR
         shell: bash

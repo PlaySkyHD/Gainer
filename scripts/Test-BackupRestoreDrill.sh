@@ -2,9 +2,9 @@
 # Restore drill for deploy/scripts/backup.sh and restore.sh without cloud access.
 #
 # Builds the backup and migrator images, migrates a throwaway source database, writes synthetic
-# rows, backs it up three times into a local restic repository and restores it into a separate
-# database. It also checks retention and that restore.sh refuses the source database and invalid
-# names.
+# rows, backs it up three times into a restic repository on a local S3 emulator (SeaweedFS) and
+# restores it into a separate database. It also checks retention, that restore.sh refuses the
+# source database and invalid names, and that backup.sh refuses every backend except s3:.
 # Everything runs in Docker on its own network and is removed on exit.
 #
 # Usage: scripts/Test-BackupRestoreDrill.sh (needs Docker with Compose and python3).
@@ -18,17 +18,20 @@ migrator_image=gainer-migrator:local
 source_database=gainer_drill_source
 restore_database=gainer_restore_drill
 backup_uid=1654
+# S3 emulator: MinIO no longer publishes container images, so the drill uses SeaweedFS, as the
+# development AppHost does (src/Gainer.AppHost/Program.cs). Pinned to the multi-arch index digest.
+s3_image=chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+bucket=gainer-drill
 
 prefix="gainer-backup-drill-$$"
 network="${prefix}"
 postgres_container="${prefix}-postgres"
-repository_volume="${prefix}-repository"
+s3_container="${prefix}-s3"
 scratch="$(mktemp -d)"
 
 cleanup() {
-    docker rm --force "${postgres_container}" >/dev/null 2>&1 || true
+    docker rm --force --volumes "${postgres_container}" "${s3_container}" >/dev/null 2>&1 || true
     docker network rm "${network}" >/dev/null 2>&1 || true
-    docker volume rm "${repository_volume}" >/dev/null 2>&1 || true
     rm -rf "${scratch}"
 }
 trap cleanup EXIT
@@ -46,8 +49,7 @@ echo "==> Building backup and migrator images"
 # Compose needs these values only to render the file; the drill uses none of them.
 env -u GAINER_BACKUP_IMAGE -u GAINER_MIGRATOR_IMAGE \
 GAINER_SECRETS_DIR="${scratch}/unused" \
-AZURE_STORAGE_ACCOUNT_NAME=drill \
-RESTIC_REPOSITORY=rclone:unused:/unused \
+RESTIC_REPOSITORY=s3:http://unused/unused \
 OPENFOODFACTS_CONTACT_EMAIL=drill@example.invalid \
     docker compose -f "${compose_file}" --profile operations build backup migrator
 
@@ -56,16 +58,35 @@ OPENFOODFACTS_CONTACT_EMAIL=drill@example.invalid \
 mkdir -p "${scratch}/secrets" "${scratch}/data-protection"
 random_secret >"${scratch}/secrets/postgres_password"
 random_secret >"${scratch}/secrets/restic_password"
+random_secret >"${scratch}/secrets/s3_access_key_id"
+random_secret >"${scratch}/secrets/s3_secret_access_key"
 echo "synthetic drill key" >"${scratch}/data-protection/drill-key.xml"
 chmod 0755 "${scratch}/secrets" "${scratch}/data-protection"
 chmod 0644 "${scratch}/secrets/"* "${scratch}/data-protection/drill-key.xml"
 postgres_secret=(--volume "${scratch}/secrets/postgres_password:/run/secrets/postgres_password:ro")
 
 docker network create "${network}" >/dev/null
-docker volume create "${repository_volume}" >/dev/null
-# The backup user must own the local restic repository, like a writable bucket.
-docker run --rm --user 0 --entrypoint chown --volume "${repository_volume}:/repo" \
-    "${backup_image}" "${backup_uid}:${backup_uid}" /repo
+
+echo "==> Starting the S3 emulator with bucket ${bucket}"
+# The emulator takes its only access key from the environment; values come from the secret files,
+# so they never appear on a command line.
+docker run --detach --name "${s3_container}" --network "${network}" --network-alias s3 \
+    --env-file <(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' \
+        "$(cat "${scratch}/secrets/s3_access_key_id")" "$(cat "${scratch}/secrets/s3_secret_access_key")") \
+    --security-opt no-new-privileges:true \
+    "${s3_image}" mini -dir=/data -bucket="${bucket}" -webdav=false -admin.ui=false >/dev/null
+s3_ready() {
+    echo s3.bucket.list | docker exec --interactive "${s3_container}" weed shell -master=localhost:9333 2>/dev/null \
+        | grep -q "^ *${bucket}[[:space:]]" \
+        && docker exec "${s3_container}" wget --quiet --output-document=/dev/null http://127.0.0.1:8333/healthz
+}
+for _attempt in $(seq 1 60); do
+    if s3_ready; then
+        break
+    fi
+    sleep 1
+done
+s3_ready || fail "the S3 emulator did not create bucket ${bucket}."
 
 echo "==> Starting PostgreSQL (${postgres_image})"
 docker run --detach --name "${postgres_container}" --network "${network}" --network-alias postgres \
@@ -152,13 +173,15 @@ backup_container() {
         --env PGDATABASE="${source_database}" \
         --env PGUSER=gainer \
         --env POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
-        --env RESTIC_REPOSITORY=rclone:localrepo:/repo \
-        --env RCLONE_CONFIG_LOCALREPO_TYPE=local \
+        --env RESTIC_REPOSITORY="s3:http://s3:8333/${bucket}/drill" \
         --env RESTIC_PASSWORD_FILE=/run/secrets/restic_password \
+        --env S3_ACCESS_KEY_ID_FILE=/run/secrets/s3_access_key_id \
+        --env S3_SECRET_ACCESS_KEY_FILE=/run/secrets/s3_secret_access_key \
         "${postgres_secret[@]}" \
         --volume "${scratch}/secrets/restic_password:/run/secrets/restic_password:ro" \
+        --volume "${scratch}/secrets/s3_access_key_id:/run/secrets/s3_access_key_id:ro" \
+        --volume "${scratch}/secrets/s3_secret_access_key:/run/secrets/s3_secret_access_key:ro" \
         --volume "${scratch}/data-protection:/source/data-protection:ro" \
-        --volume "${repository_volume}:/repo" \
         "$@"
 }
 
@@ -169,6 +192,15 @@ restore_exit_code() {
     echo "${code}"
 }
 
+echo "==> Backends other than s3: are refused"
+for repository in azure:gainer-backups:/vps rclone:remote:/vps; do
+    code=0
+    message="$(backup_container --env RESTIC_REPOSITORY="${repository}" "${backup_image}" 2>&1 >/dev/null)" || code=$?
+    [[ "${code}" == 64 ]] || fail "RESTIC_REPOSITORY='${repository}' exited with ${code}, expected 64."
+    [[ "${message}" == *"must use the s3: backend"* ]] || fail "unclear message for '${repository}': ${message}"
+    echo "RESTIC_REPOSITORY='${repository}' rejected with 64"
+done
+
 echo "==> Backup, three times on the same day"
 backup_container "${backup_image}"
 backup_container "${backup_image}"
@@ -177,7 +209,11 @@ backup_container "${backup_image}"
 # keeps the oldest one while a policy bucket is still unfilled. Expiry therefore shows as the
 # middle snapshot being removed. Random container hostnames would put every snapshot in its own
 # group, and all three would remain. A run across midnight (UTC) legitimately keeps all three.
-snapshots="$(backup_container --entrypoint restic "${backup_image}" snapshots --json)"
+# restic reads the S3 keys from the environment only, as backup.sh exports them. The single
+# quotes are deliberate: the container's shell expands the file variables.
+# shellcheck disable=SC2016
+snapshots="$(backup_container --entrypoint sh "${backup_image}" -c \
+    'AWS_ACCESS_KEY_ID="$(cat "$S3_ACCESS_KEY_ID_FILE")" AWS_SECRET_ACCESS_KEY="$(cat "$S3_SECRET_ACCESS_KEY_FILE")" exec restic snapshots --json')"
 read -r snapshot_total snapshot_vps snapshot_days < <(python3 -c '
 import json, sys
 snapshots = json.load(sys.stdin)
