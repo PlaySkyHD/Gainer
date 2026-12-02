@@ -155,9 +155,8 @@ def is_open(pr):
 def read_sonar(key, number, head):
     """The Sonar state of one project, read in full only when its latest analysis is the head."""
     try:
-        listing = sonar_reader.request("project_pull_requests/list", {"project": key})
-        analysis = next((pr for pr in listing["pullRequests"] if pr["key"] == str(number)), None)
-        if (analysis or {}).get("commit", {}).get("sha") != head:
+        analysis = sonar_reader.pull_request_analysis(key, number)
+        if sonar_reader.analysed_sha(analysis) != head:
             return SonarState(analysis=analysis)
         scope = {"pullRequest": number}
         gate = sonar_reader.request("qualitygates/project_status", dict(scope, projectKey=key))
@@ -264,7 +263,7 @@ def sonar_lines(snapshot, report):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
         elif state.gate is None:
-            analysed = ((state.analysis or {}).get("commit") or {}).get("sha", "none")[:7]
+            analysed = (sonar_reader.analysed_sha(state.analysis) or "none")[:7]
             report.pending.append(f"Sonar {key}: no analysis of {snapshot.head[:7]} yet (latest: {analysed})")
         else:
             findings = sonar_findings(key, state)
