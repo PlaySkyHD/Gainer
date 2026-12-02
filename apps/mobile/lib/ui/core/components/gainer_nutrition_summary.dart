@@ -14,17 +14,12 @@ class GainerMacroValue {
   const GainerMacroValue({
     required this.name,
     required this.value,
-    this.color,
     this.target,
     this.exceeded = false,
     this.remaining,
   });
 
   final String name;
-
-  /// Veraltet (Graphit): entfällt in Paket Z. Makros sind einfarbig; der Wert
-  /// wird ignoriert.
-  final Color? color;
 
   /// Fertig formatierter Wert, etwa „105 / 165 g“ oder „105 g“.
   final String value;
@@ -58,16 +53,10 @@ class GainerNutritionSummary extends StatelessWidget {
     this.exceeded = false,
     this.progress = 0,
     this.secondary,
-    this.ringDiameter = 116,
     this.ringKey,
     this.centreKey,
-    this.compact = false,
     super.key,
   });
-
-  /// Veraltet (Graphit): entfällt in Paket Z. Übersicht und Essen zeigen
-  /// dieselbe Form; der Wert wird ignoriert.
-  final bool compact;
 
   /// Formatierte Zahlen ohne Einheit, etwa „1.264“.
   final String eaten;
@@ -83,10 +72,6 @@ class GainerNutritionSummary extends StatelessWidget {
 
   /// Nebenzeile, etwa „Ballaststoffe nicht erfasst · Salz 2,1 / 6 g“.
   final String? secondary;
-
-  /// Veraltet (Graphit): entfällt in Paket Z. Es gibt keinen Ring mehr; der
-  /// Wert wird ignoriert.
-  final double ringDiameter;
 
   /// Schlüssel der Leitskala (früher des Rings).
   final Key? ringKey;
@@ -406,71 +391,6 @@ class _Macros extends StatelessWidget {
               ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// Veraltet (Graphit): entfällt in Paket Z. Ersatz: [GainerNutritionSummary]
-/// oder `GainerReadout` mit `GainerScale`.
-///
-/// Zeigt statt des Rings die Zahl als Anzeige, die Beschriftung darunter und
-/// eine Leitskala, so breit wie [diameter].
-class GainerCalorieRing extends StatelessWidget {
-  const GainerCalorieRing({
-    required this.progress,
-    required this.exceeded,
-    required this.value,
-    required this.label,
-    this.diameter = 116,
-    this.centreKey,
-    super.key,
-  });
-
-  final double progress;
-  final bool exceeded;
-  final String value;
-  final String label;
-
-  /// Breite der Anzeige.
-  final double diameter;
-  final Key? centreKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      label: '$value $label',
-      excludeSemantics: true,
-      child: SizedBox(
-        width: diameter,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GainerReadout(
-              key: centreKey,
-              value: value,
-              size: GainerReadoutSize.xl,
-              semanticsLabel: '$value $label',
-              color: exceeded ? colors.warning : null,
-            ),
-            const SizedBox(height: GainerSpacing.xxs),
-            Text(
-              label,
-              style: GainerTypography.footnote.copyWith(
-                color: exceeded ? colors.warning : colors.secondaryText,
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.xs),
-            GainerScale(
-              progress: exceeded
-                  ? math.max(progress, 1.001)
-                  : progress.clamp(0.0, 1.0),
-              semanticsLabel: '',
-            ),
-          ],
-        ),
       ),
     );
   }

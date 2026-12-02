@@ -266,7 +266,6 @@ class _MissingMusclesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return GainerGroupedSection(
       header: 'Ohne Muskeln',
       footer:
@@ -278,7 +277,6 @@ class _MissingMusclesSection extends StatelessWidget {
             key: ValueKey('missing-muscles-${exercise.id}'),
             title: exercise.name,
             leadingIcon: CupertinoIcons.exclamationmark_circle,
-            leadingIconBackground: colors.warning,
             showChevron: canOpen(exercise.id),
             onTap: canOpen(exercise.id) ? () => onOpen(exercise.id) : null,
           ),

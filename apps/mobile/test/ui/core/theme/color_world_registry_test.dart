@@ -91,13 +91,11 @@ void main() {
       }
     });
 
-    test('elevated findet das Sheet jeder Welt', () {
+    test('Hell nutzt für Sheets die Seitenpalette jeder Welt', () {
       for (final world in GainerColorWorlds.all) {
-        for (final brightness in Brightness.values) {
-          for (final hc in [false, true]) {
-            final set = world.palettes(brightness, highContrast: hc);
-            expect(set.page.elevated, same(set.sheet), reason: world.id);
-          }
+        for (final hc in [false, true]) {
+          final set = world.palettes(Brightness.light, highContrast: hc);
+          expect(set.sheet, same(set.page), reason: world.id);
         }
       }
     });

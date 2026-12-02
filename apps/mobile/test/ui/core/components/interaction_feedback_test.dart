@@ -210,7 +210,7 @@ void main() {
         'nach, auch bei reduzierter Bewegung', (tester) async {
       Future<void> pressTile({required bool reduced}) async {
         final tile = GainerPressable(
-          effect: GainerPressEffect.scale,
+          effect: GainerPressEffect.highlight,
           onTap: () {},
           child: Builder(
             // Deckende Fläche wie ein Panel: Die Hervorhebung muss
@@ -260,15 +260,12 @@ void main() {
       await pressTile(reduced: true);
     });
 
-    testWidgets('Panel mit `scale` ohne Rundung: Hervorhebung mit Radius 12', (
-      tester,
-    ) async {
-      // Wie die bisherigen Aufrufer: abgerundete Karte, kein borderRadius.
+    testWidgets('Hervorhebung folgt der eigenen Rundung', (tester) async {
       await tester.pumpWidget(
         componentHarness(
           child: Center(
             child: GainerPressable(
-              effect: GainerPressEffect.scale,
+              borderRadius: BorderRadius.circular(GainerRadii.panel),
               onTap: () {},
               child: const GainerCard(child: Text('Panel')),
             ),
@@ -279,20 +276,6 @@ void main() {
         _highlight(tester).borderRadius,
         BorderRadius.circular(GainerRadii.panel),
       );
-      // Eine eigene Rundung bleibt.
-      await tester.pumpWidget(
-        componentHarness(
-          child: Center(
-            child: GainerPressable(
-              effect: GainerPressEffect.scale,
-              borderRadius: BorderRadius.circular(18),
-              onTap: () {},
-              child: const Text('Chip'),
-            ),
-          ),
-        ),
-      );
-      expect(_highlight(tester).borderRadius, BorderRadius.circular(18));
     });
 
     for (final reduced in [false, true]) {
@@ -633,7 +616,7 @@ void main() {
         componentHarness(
           child: GainerListRow(
             title: 'Erinnerungen',
-            trailing: CupertinoSwitch(value: true, onChanged: (_) {}),
+            trailing: GainerSwitch(value: true, onChanged: (_) {}),
           ),
         ),
       );

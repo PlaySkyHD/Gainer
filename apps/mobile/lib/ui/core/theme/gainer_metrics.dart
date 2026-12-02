@@ -56,16 +56,6 @@ abstract final class GainerRadii {
 
   /// Rahmen des Aktionssymbols (20 × 20).
   static const double actionGlyph = 5;
-
-  /// Pillenform für Altfälle.
-  @Deprecated('Tasten statt Pillen: key, headerKey oder chip. Entfernung in Z.')
-  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
-
-  /// Mischte Größe und Form.
-  @Deprecated(
-    'GainerSizes.toolKey mit GainerRadii.toolKey nutzen. Entfernung in Z.',
-  )
-  static const double iconButtonDiameter = 44;
 }
 
 /// Feste Größen in pt (Spec 5.2).

@@ -137,15 +137,6 @@ final class GainerColors {
   /// Zeiger der Skalen (= [primaryText]).
   Color get needle => primaryText;
 
-  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
-  Color get protein => macro;
-
-  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
-  Color get carbohydrate => macro;
-
-  @Deprecated('Makros sind einfarbig: macro nutzen. Entfernung in Paket Z.')
-  Color get fat => macro;
-
   /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur folgt
   /// dem Signal nur dort, wo sie unsichtbar ist (dunkel ohne „Kontrast
   /// erhöhen“). Unverändertes Signal liefert dieselbe Instanz.
@@ -204,21 +195,6 @@ final class GainerColors {
   /// Anzeigefenster: in Hell und Dunkel dieselbe dunkle Palette.
   static const window = GraphitPalettes.window;
   static const windowHighContrast = GraphitPalettes.windowHighContrast;
-
-  /// Rollen für eine Ebene über der Seite (Sheets, Dialoge), nachgeschlagen
-  /// über alle Farbwelten.
-  @Deprecated('GainerPaletteSet.sheet nutzen. Entfernung in Paket Z.')
-  GainerColors get elevated {
-    for (final world in GainerColorWorlds.all) {
-      for (final brightness in Brightness.values) {
-        for (final highContrast in const [false, true]) {
-          final set = world.palettes(brightness, highContrast: highContrast);
-          if (identical(this, set.page)) return set.sheet;
-        }
-      }
-    }
-    return this;
-  }
 
   /// Rollen der Standardwelt für Hell oder Dunkel; [highContrast] folgt
   /// „Kontrast erhöhen“ in den iOS-Bedienungshilfen.

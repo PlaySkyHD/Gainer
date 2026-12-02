@@ -116,8 +116,7 @@ void main() {
           title: 'Konto',
           subtitle: 'Aktiv',
           leadingIcon: CupertinoIcons.person_2,
-          leadingIconBackground: const Color(0xFF34C759),
-          trailing: CupertinoSwitch(
+          trailing: GainerSwitch(
             value: toggled,
             onChanged: (value) => toggled = value,
           ),
@@ -263,15 +262,12 @@ void main() {
       expect(chevron.color, colors.control);
     });
 
-    testWidgets('eine Kachelfarbe wird ignoriert', (tester) async {
+    testWidgets('Symbol ohne Kachel in Textfarbe', (tester) async {
       await tester.pumpWidget(
         componentHarness(
-          child: Builder(
-            builder: (context) => GainerListRow(
-              title: 'Strava',
-              leadingIcon: CupertinoIcons.flame,
-              leadingIconBackground: GainerDesign.colorsOf(context).warning,
-            ),
+          child: const GainerListRow(
+            title: 'Strava',
+            leadingIcon: CupertinoIcons.flame,
           ),
         ),
       );

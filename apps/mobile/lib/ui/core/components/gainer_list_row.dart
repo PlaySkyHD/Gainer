@@ -24,7 +24,6 @@ class GainerListRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leadingIcon,
-    this.leadingIconBackground,
     this.value,
     this.valueColor,
     this.trailing,
@@ -47,9 +46,6 @@ class GainerListRow extends StatelessWidget {
   final String? subtitle;
   final IconData? leadingIcon;
 
-  /// Veraltet (Graphit): entfällt in Paket Z. Ersatz: keiner, das Symbol
-  /// steht ohne Kachel in Textfarbe. Der Wert wird ignoriert.
-  final Color? leadingIconBackground;
   final String? value;
 
   /// Farbe des Werts; Standard ist Sekundärtext, aufgeklappt Textfarbe.
