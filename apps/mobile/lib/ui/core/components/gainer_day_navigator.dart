@@ -3,7 +3,8 @@ import 'package:flutter/cupertino.dart';
 import '../german_date_time.dart';
 import '../theme.dart';
 
-/// Tages-Pille „‹ Heute ›“: Pfeile wechseln den Tag, der Text in der Mitte
+/// Tagesnavigator „‹ Heute ›“ (Spec 6.2): ein Feld mit Radius 12 und 44 pt
+/// Höhe. Die Pfeile wechseln den Tag, der Text in `headline` in der Mitte
 /// öffnet die Tagesauswahl.
 class GainerDayNavigator extends StatelessWidget {
   const GainerDayNavigator({
@@ -31,16 +32,18 @@ class GainerDayNavigator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // Die Pfeile sind Werkzeugsymbole im gemeinsamen Feld.
     Widget arrow(IconData icon, String semanticLabel, VoidCallback onTap) =>
         Semantics(
           button: true,
           label: semanticLabel,
           excludeSemantics: true,
+          onTap: onTap,
           child: CupertinoButton(
             padding: EdgeInsets.zero,
-            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+            minimumSize: const Size.square(GainerSizes.toolKey),
             onPressed: onTap,
-            child: Icon(icon, size: 22, color: colors.primaryText),
+            child: Icon(icon, size: 22, color: colors.accent),
           ),
         );
     Widget pill() => Semantics(
@@ -51,19 +54,17 @@ class GainerDayNavigator extends StatelessWidget {
         null => '$label, Tag auswählen',
       },
       excludeSemantics: true,
+      onTap: onPick,
       child: CupertinoButton(
         key: pillKey,
         padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-        minimumSize: const Size(0, GainerRadii.iconButtonDiameter),
+        minimumSize: const Size(0, GainerSizes.toolKey),
         onPressed: onPick,
         child: Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GainerTypography.body.copyWith(
-            color: colors.primaryText,
-            fontWeight: FontWeight.w600,
-          ),
+          style: GainerTypography.headline.copyWith(color: colors.primaryText),
         ),
       ),
     );
@@ -74,13 +75,14 @@ class GainerDayNavigator extends StatelessWidget {
         final bounded = constraints.hasBoundedWidth;
         final room =
             constraints.maxWidth -
-            2 * GainerRadii.iconButtonDiameter -
+            2 * GainerSizes.toolKey -
             2 * GainerSpacing.xs;
         final showPill = !bounded || room >= _minPillTextWidth;
         return DecoratedBox(
           decoration: BoxDecoration(
             color: colors.elevatedSurface,
-            borderRadius: GainerRadii.pill,
+            border: Border.all(color: colors.fieldBorder),
+            borderRadius: BorderRadius.circular(GainerRadii.toolKey),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

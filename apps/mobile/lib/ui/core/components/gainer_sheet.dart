@@ -6,42 +6,67 @@ import 'package:flutter/rendering.dart';
 import '../theme.dart';
 import 'gainer_toolbar_button.dart';
 
+/// Fläche eines Sheets (Spec 6.2).
+enum GainerSheetSurface {
+  /// Eine Ebene über der Seite: dunkel eine Stufe heller, hell wie die Seite.
+  sheet,
+
+  /// Anzeigefenster für Laufendes (Pausentimer): in Hell und Dunkel die
+  /// dunkle Fensterpalette, mit „Kontrast erhöhen“ ihre HC-Fassung.
+  window,
+}
+
 /// Öffnet ein Bottom-Sheet mit Griff. Wischen nach unten, X oder Tippen auf den
 /// Hintergrund schließen es. Mit [heightFactor] hat es eine feste Höhe relativ
-/// zum Bildschirm, sonst passt es sich dem Inhalt an.
+/// zum Bildschirm, sonst passt es sich dem Inhalt an. [surface] wählt die
+/// Fläche, etwa das Anzeigefenster für den Pausentimer.
 Future<T?> showGainerSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double? heightFactor,
+  GainerSheetSurface surface = GainerSheetSurface.sheet,
 }) {
   return showCupertinoModalPopup<T>(
     context: context,
     builder: (sheetContext) => GainerSwipeToDismiss(
       child: GainerSheetFrame(
         heightFactor: heightFactor,
+        surface: surface,
         child: Builder(builder: builder),
       ),
     ),
   );
 }
 
-/// Gerundete Sheet-Fläche mit Griff oben. Sie liegt eine Ebene über der
-/// Seite: Inhalte darin erhalten die erhöhten Farbrollen. Ohne
-/// [heightFactor] wächst sie mit dem Inhalt, höchstens bis unter die
-/// Statusleiste.
+/// Gerundete Sheet-Fläche mit Griff oben (Radius 24). Standard liegt sie
+/// eine Ebene über der Seite: Inhalte darin erhalten die erhöhten
+/// Farbrollen. Mit [surface] `window` ist sie ein Anzeigefenster und in Hell
+/// und Dunkel dunkel. Ohne [heightFactor] wächst sie mit dem Inhalt,
+/// höchstens bis unter die Statusleiste. Tastaturabstand, Griff und Wischen
+/// sind in beiden Flächen gleich.
 class GainerSheetFrame extends StatelessWidget {
-  const GainerSheetFrame({required this.child, this.heightFactor, super.key});
+  const GainerSheetFrame({
+    required this.child,
+    this.heightFactor,
+    this.surface = GainerSheetSurface.sheet,
+    super.key,
+  });
 
   final Widget child;
   final double? heightFactor;
+  final GainerSheetSurface surface;
 
   @override
   Widget build(BuildContext context) {
     final factor = heightFactor;
+    final layer = switch (surface) {
+      GainerSheetSurface.sheet => GainerDesign.elevated,
+      GainerSheetSurface.window => GainerDesign.window,
+    };
     return GainerKeyboardInset(
       child: SafeArea(
         top: false,
-        child: GainerDesign.elevated(
+        child: layer(
           context: context,
           child: Builder(
             builder: (context) {
@@ -145,8 +170,8 @@ class GainerSheetGrabber extends StatelessWidget {
   }
 }
 
-/// Kopfzeile eines Sheets wie eine iOS-Navigationsleiste: links ein runder
-/// Schließen-Knopf, der Titel mittig, rechts eine kompakte Aktion wie
+/// Kopfzeile eines Sheets wie eine iOS-Navigationsleiste: links die
+/// Werkzeugtaste X, der Titel in `headline` mittig, rechts eine Kopftaste wie
 /// „Sichern“. Passt der Titel nicht in eine Zeile, bricht er an
 /// Leerzeichen in höchstens zwei Zeilen um und der Kopf wird höher; ist ein
 /// Wort zu lang für den Platz, wird der Titel kleiner, statt mitten im Wort
@@ -245,7 +270,7 @@ class _GainerSheetHeaderState extends State<GainerSheetHeader> {
         maxScaleFactor: 1.3,
         child: Builder(
           builder: (context) {
-            final style = GainerTypography.cardTitle.copyWith(
+            final style = GainerTypography.headline.copyWith(
               color: colors.primaryText,
             );
             final fontSize = style.fontSize ?? 17;

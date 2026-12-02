@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 
+import '../real_fonts.dart';
 import 'component_harness.dart';
 
 // Die Testschrift zeichnet jedes Zeichen 1 em breit, also fast doppelt so
@@ -196,5 +198,173 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('header-save')));
     expect(saved, 1);
+  });
+
+  group('Sheet-Fläche', () {
+    Future<void> openSheet(
+      WidgetTester tester, {
+      required Brightness brightness,
+      GainerSheetSurface? surface,
+    }) async {
+      await tester.pumpWidget(
+        componentHarness(
+          brightness: brightness,
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => surface == null
+                  ? showGainerSheet<void>(
+                      context: context,
+                      builder: (_) => const GainerSheetHeader(title: 'Pause'),
+                    )
+                  : showGainerSheet<void>(
+                      context: context,
+                      surface: surface,
+                      builder: (_) => const GainerSheetHeader(title: 'Pause'),
+                    ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+    }
+
+    GainerColors colorsInSheet(WidgetTester tester) =>
+        GainerDesign.colorsOf(tester.element(find.text('Pause')));
+
+    BoxDecoration frameOf(WidgetTester tester) {
+      final frame = find.byType(GainerSheetFrame);
+      final box = tester.widget<Container>(
+        find.descendant(of: frame, matching: find.byType(Container)).first,
+      );
+      return box.decoration! as BoxDecoration;
+    }
+
+    testWidgets('Standard ist das Sheet eine Ebene über der Seite', (
+      tester,
+    ) async {
+      await openSheet(tester, brightness: Brightness.dark);
+      expect(colorsInSheet(tester), GainerColors.darkElevated);
+      expect(
+        GainerDesign.layerOf(tester.element(find.text('Pause'))),
+        GainerLayer.sheet,
+      );
+      final frame = frameOf(tester);
+      expect(frame.color, GainerColors.darkElevated.background);
+      expect(frame.borderRadius, BorderRadius.circular(GainerRadii.sheet));
+    });
+
+    testWidgets('Plattform hell, surface: window ergibt die Fensterpalette', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        brightness: Brightness.light,
+        surface: GainerSheetSurface.window,
+      );
+      final context = tester.element(find.text('Pause'));
+      expect(GainerDesign.colorsOf(context), GainerColors.window);
+      expect(GainerDesign.layerOf(context), GainerLayer.window);
+      expect(MediaQuery.platformBrightnessOf(context), Brightness.dark);
+      final frame = frameOf(tester);
+      expect(frame.color, GainerColors.window.background);
+      expect(frame.borderRadius, BorderRadius.circular(GainerRadii.sheet));
+      final grabber = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(GainerSheetGrabber),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(
+        (grabber.decoration! as BoxDecoration).color,
+        GainerColors.window.separator,
+      );
+      // Der Titel steht in Fenstertext, nicht in Tinte der hellen Seite.
+      expect(
+        tester.widget<Text>(find.text('Pause')).style?.color,
+        GainerColors.window.primaryText,
+      );
+    });
+
+    testWidgets('Fenster-Sheet mit „Kontrast erhöhen“ nimmt die HC-Fassung', (
+      tester,
+    ) async {
+      // Wie in der App gilt „Kontrast erhöhen“ über dem Navigator, also auch
+      // für Sheets.
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.forBrightness(Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              platformBrightness: Brightness.light,
+              highContrast: true,
+            ),
+            child: GainerDesign(child: child!),
+          ),
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => showGainerSheet<void>(
+                context: context,
+                surface: GainerSheetSurface.window,
+                builder: (_) => const GainerSheetHeader(title: 'Pause'),
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+      expect(colorsInSheet(tester), GainerColors.windowHighContrast);
+    });
+
+    testWidgets('Fenster-Sheet behält Griff, Wischen und X', (tester) async {
+      await openSheet(
+        tester,
+        brightness: Brightness.dark,
+        surface: GainerSheetSurface.window,
+      );
+      expect(find.byType(GainerSheetGrabber), findsOneWidget);
+      expect(find.byType(GainerSwipeToDismiss), findsOneWidget);
+      expect(find.byType(GainerKeyboardInset), findsOneWidget);
+      await tester.fling(find.text('Pause'), const Offset(0, 400), 1500);
+      await tester.pumpAndSettle();
+      expect(find.text('Pause'), findsNothing);
+    });
+  });
+
+  group('Kopf im Graphit-Design', () {
+    testWidgets('X ist eine Werkzeugtaste, der Titel steht in headline', (
+      tester,
+    ) async {
+      await _pumpHeader(tester, title: _title);
+      final close = find.bySemanticsLabel('Schließen');
+      expect(tester.getSize(close), const Size.square(GainerSizes.toolKey));
+      expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+      final style = tester.widget<Text>(find.text(_title)).style!;
+      expect(style.fontSize, GainerTypography.headline.fontSize);
+      expect(style.fontWeight, GainerTypography.headline.fontWeight);
+    });
+  });
+
+  group('Überlauf auf 320 pt', () {
+    setUpAll(loadGainerFonts);
+    for (final scale in [1.2, 2.0]) {
+      testWidgets('langer Titel mit Kopftaste, Textgröße $scale', (
+        tester,
+      ) async {
+        await _pumpHeader(
+          tester,
+          title: 'Ernährungsziele als Tagesvorlage',
+          textScale: scale,
+          width: 320,
+        );
+        expect(tester.takeException(), isNull);
+        _expectReadable(tester, 'Ernährungsziele als Tagesvorlage');
+      });
+    }
   });
 }

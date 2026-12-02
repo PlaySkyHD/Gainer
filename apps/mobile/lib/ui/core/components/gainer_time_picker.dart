@@ -4,9 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_choice_chip.dart';
 import 'gainer_haptics.dart';
 import 'gainer_pill_button.dart';
 import 'gainer_segmented_control.dart';
+
+// Bisher lag der Chip hier; Dateien, die nur diese Datei importieren,
+// finden ihn weiter.
+export 'gainer_choice_chip.dart' show GainerChoiceChip;
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
@@ -93,7 +98,9 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
                   ),
                   child: Text(
                     ':',
-                    style: _displayStyle.copyWith(color: colors.secondaryText),
+                    style: GainerTypography.readoutXL.copyWith(
+                      color: colors.secondaryText,
+                    ),
                   ),
                 ),
                 _segment(
@@ -174,14 +181,9 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     );
   }
 
-  static const _displayStyle = TextStyle(
-    inherit: false,
-    fontFamily: 'CupertinoSystemDisplay',
-    fontSize: 44,
-    fontWeight: FontWeight.w600,
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
-
+  /// Stunde oder Minute der großen Anzeige in Geist Mono (`readoutXL`). Der
+  /// gewählte Teil ist eine Umkehrung; ein blasser Vorschlag zeigt ihn
+  /// stattdessen mit 1,5-pt-Rahmen.
   Widget _segment(
     GainerColors colors, {
     required Key key,
@@ -190,11 +192,15 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     required bool active,
     required VoidCallback onTap,
   }) {
+    final inverted = active && !widget.suggestion;
+    final framed = active && widget.suggestion;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Semantics(
       button: true,
       selected: active,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         key: key,
         behavior: HitTestBehavior.opaque,
@@ -203,25 +209,31 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
           onTap();
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(
             horizontal: GainerSpacing.s,
-            vertical: GainerSpacing.xxs,
+            vertical: GainerSpacing.xs,
           ),
           decoration: BoxDecoration(
-            color: active
-                ? colors.accent.withValues(alpha: 0.16)
-                : colors.elevatedSurface,
-            borderRadius: BorderRadius.circular(GainerRadii.field),
+            color: inverted ? colors.accent : colors.elevatedSurface,
+            border: Border.all(
+              color: framed
+                  ? colors.primaryText
+                  : colors.primaryText.withValues(alpha: 0),
+              width: 1.5,
+            ),
+            borderRadius: BorderRadius.circular(GainerRadii.chip),
           ),
           child: Text(
             text,
-            style: _displayStyle.copyWith(
+            style: GainerTypography.readoutXL.copyWith(
               color: widget.suggestion
                   ? colors.placeholderText
-                  : active
-                  ? colors.accent
+                  : inverted
+                  ? colors.onAccent
                   : colors.primaryText,
             ),
           ),
@@ -251,7 +263,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
                     builder: (context) {
                       final index = row * columns + column;
                       if (index >= count) return const SizedBox.shrink();
-                      return GainerChoiceChip(
+                      return _GridCell(
                         key: ValueKey('$keyPrefix-${label(index)}'),
                         label: label(index),
                         selected: selected(index),
@@ -263,6 +275,67 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// Stunde oder Minute im Raster: Feld mit Radius 8, gewählt als Umkehrung.
+/// Ohne Häkchen, weil sechs Spalten auf 320 pt dafür keinen Platz lassen;
+/// die Ziffern stehen unter 17 pt in Geist 600 mit fester Breite.
+class _GridCell extends StatelessWidget {
+  const _GridCell({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(GainerSizes.minHit),
+          onPressed: onTap,
+          child: AnimatedContainer(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            width: double.infinity,
+            height: GainerSizes.chip,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? colors.accent : colors.elevatedSurface,
+              borderRadius: BorderRadius.circular(GainerRadii.chip),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: GainerTypography.buttonCompact.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: selected ? colors.onAccent : colors.primaryText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -356,11 +429,9 @@ class GainerDurationPicker extends StatelessWidget {
                         child: Text(
                           format(value),
                           key: const ValueKey('gainer-duration-value'),
-                          style: GainerTypography.largeTitle.copyWith(
-                            fontFamily: 'CupertinoSystemDisplay',
+                          // Geist Mono springt beim Zählen nicht.
+                          style: GainerTypography.readoutXL.copyWith(
                             fontSize: 52,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: colors.primaryText,
                           ),
                         ),
@@ -457,19 +528,21 @@ class _PresetGrid extends StatelessWidget {
       builder: (context, constraints) {
         if (!constraints.maxWidth.isFinite) return grid;
         final scaler = MediaQuery.textScalerOf(context);
-        // Spaltenbreite abzüglich Chip-Rand (3 pt je Seite) und etwas Luft.
+        // Spaltenbreite abzüglich Chip-Rand (3 pt je Seite), Innenabstand
+        // und Häkchen: Gewählt trägt jeder Chip eines, die Schrift bleibt
+        // trotzdem in allen gleich groß.
         final cell =
             (constraints.maxWidth - (columns - 1) * GainerSpacing.xs) /
                 columns -
             6 -
-            2 * GainerSpacing.xs;
+            2 * gainerChoiceChipPadding -
+            gainerChoiceChipLeadingExtent(context);
         var widest = 0.0;
         for (final preset in presets) {
           final painter = TextPainter(
             text: TextSpan(
               text: GainerDurationPicker.format(preset),
-              style: GainerTypography.body.copyWith(
-                fontWeight: FontWeight.w600,
+              style: GainerTypography.buttonCompact.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -502,7 +575,8 @@ class _PresetGrid extends StatelessWidget {
   );
 }
 
-/// Runder Minus/Plus-Knopf; gedrückt halten wiederholt den Schritt, außer
+/// Minus/Plus als Werkzeugtaste (44 × 44, Radius 12, Feld mit Symbol in
+/// Textfarbe); gedrückt halten wiederholt den Schritt, außer
 /// mit `repeatOnHold: false`.
 class GainerStepperButton extends StatefulWidget {
   const GainerStepperButton({
@@ -554,9 +628,70 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = widget.onStep != null;
-    // Das Symbol wächst mit der Schrift, der Kreis bleibt mindestens 52 pt.
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Das Symbol wächst mit der Schrift, die Taste bleibt mindestens 44 pt.
     final glyph = GainerDesign.glyph(context, 22);
-    final side = glyph * 2.4 > 52 ? glyph * 2.4 : 52.0;
+    final side = glyph * 2 > GainerSizes.toolKey
+        ? glyph * 2
+        : GainerSizes.toolKey;
+    final tint = enabled ? colors.accent : colors.disabledText;
+    final pressed = _pressed && enabled;
+    // Gedrückt dunkelt das Feld zum Druckschatten ab und rückt 1 pt nach
+    // unten; bei reduzierter Bewegung nur die Farbe (Spec 7).
+    final face = AnimatedContainer(
+      duration: pressed
+          ? const Duration(milliseconds: 80)
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      width: side,
+      height: side,
+      transform: pressed && !reduceMotion
+          ? Matrix4.translationValues(0, 1, 0)
+          : Matrix4.identity(),
+      decoration: BoxDecoration(
+        color: pressed
+            ? Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08)
+            : colors.elevatedSurface,
+        borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+      ),
+      // Mit „Kontrast erhöhen“ trägt das Feld seine Kontur.
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: colors.fieldBorder),
+        borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+      ),
+      alignment: Alignment.center,
+      child: switch (widget.text) {
+        final text? => Padding(
+          padding: const EdgeInsets.all(GainerSpacing.xxs),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  text,
+                  style: GainerTypography.footnote.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: tint,
+                    height: 1.1,
+                  ),
+                ),
+                if (widget.unit case final unit?)
+                  Text(
+                    unit,
+                    style: GainerTypography.footnote.copyWith(
+                      color: tint,
+                      height: 1,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        null => Icon(widget.icon, size: glyph, color: tint),
+      },
+    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -583,110 +718,7 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
               }
             : null,
         onLongPressEnd: widget.repeatOnHold ? (_) => _stop() : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
-          width: side,
-          height: side,
-          decoration: BoxDecoration(
-            color: _pressed ? colors.highlight : colors.elevatedSurface,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: switch (widget.text) {
-            final text? => Padding(
-              padding: const EdgeInsets.all(GainerSpacing.xxs),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      text,
-                      style: GainerTypography.body.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: enabled ? colors.accent : colors.disabledText,
-                        height: 1.1,
-                      ),
-                    ),
-                    if (widget.unit case final unit?)
-                      Text(
-                        unit,
-                        style: GainerTypography.caption.copyWith(
-                          color: enabled ? colors.accent : colors.disabledText,
-                          height: 1,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            null => Icon(
-              widget.icon,
-              size: glyph,
-              color: enabled ? colors.accent : colors.disabledText,
-            ),
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// Auswahl-Chip: getönt im Ruhezustand, gefüllt mit Akzent bei Auswahl.
-class GainerChoiceChip extends StatelessWidget {
-  const GainerChoiceChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.expand = true,
-    super.key,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  /// Im Raster füllt der Chip seine Zelle; in einer Reihe passt er sich an.
-  final bool expand;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onTap != null;
-    return Padding(
-      padding: expand ? const EdgeInsets.all(3) : EdgeInsets.zero,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        enabled: enabled,
-        label: label,
-        excludeSemantics: true,
-        child: CupertinoButton(
-          padding: EdgeInsets.symmetric(
-            horizontal: expand ? 0 : GainerSpacing.m,
-          ),
-          minimumSize: const Size(44, 44),
-          color: selected ? colors.accent : colors.elevatedSurface,
-          disabledColor: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.field),
-          onPressed: onTap,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: GainerTypography.body.copyWith(
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: !enabled
-                    ? colors.disabledText
-                    : selected
-                    ? colors.onAccent
-                    : colors.primaryText,
-              ),
-            ),
-          ),
-        ),
+        child: face,
       ),
     );
   }

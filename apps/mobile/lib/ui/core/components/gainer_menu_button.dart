@@ -39,12 +39,12 @@ class GainerMenuSection {
   final List<GainerMenuItem> items;
 }
 
-/// Runder Toolbar-Knopf („…“, „+“), der ein iOS-Pull-down-Menü direkt am
-/// Knopf öffnet, statt eines Sheets. Destruktive Einträge stehen rot am Ende.
+/// Werkzeugtaste („…“, „+“), die ein iOS-Pull-down-Menü direkt am Knopf
+/// öffnet, statt eines Sheets. Destruktive Einträge stehen rot am Ende.
 ///
 /// Mit [sections] stehen die Einträge in Gruppen, jede mit optionaler
-/// Überschrift. [plain] zeigt den Knopf ohne Fläche als Akzentsymbol, etwa
-/// im Kopf einer Karte, wo eine graue Kreisfläche lauter wäre als der Titel.
+/// Überschrift. [plain] zeigt die kompakte Werkzeugtaste (36-pt-Feld in
+/// 44 pt Trefferfläche) für den Kopf eines Panels.
 class GainerMenuButton extends StatelessWidget {
   const GainerMenuButton({
     required this.icon,
@@ -66,7 +66,8 @@ class GainerMenuButton extends StatelessWidget {
   /// entfallen. Stehen zusätzlich [items] da, folgen sie danach.
   final List<GainerMenuSection> sections;
 
-  /// Ohne Fläche: nur das Symbol in Akzentfarbe, Trefferfläche 44 pt.
+  /// Kompakte Werkzeugtaste mit 36-pt-Feld für Panel-Köpfe; die
+  /// Trefferfläche bleibt 44 pt.
   final bool plain;
 
   /// Schlüssel des Knopfs, etwa für Tests.
@@ -117,29 +118,12 @@ class GainerMenuButton extends StatelessWidget {
       builder: (context, controller, _) {
         void toggle() =>
             controller.isOpen ? controller.close() : controller.open();
-        if (!plain) {
-          return GainerToolbarButton(
-            key: buttonKey,
-            icon: icon,
-            semanticLabel: semanticLabel,
-            onPressed: toggle,
-          );
-        }
-        return Semantics(
-          button: true,
-          label: semanticLabel,
-          excludeSemantics: true,
-          child: CupertinoButton(
-            key: buttonKey,
-            padding: EdgeInsets.zero,
-            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-            onPressed: toggle,
-            child: Icon(
-              icon,
-              size: GainerDesign.glyph(context, 22),
-              color: colors.accent,
-            ),
-          ),
+        return GainerToolbarButton(
+          key: buttonKey,
+          icon: icon,
+          semanticLabel: semanticLabel,
+          compact: plain,
+          onPressed: toggle,
         );
       },
     );
