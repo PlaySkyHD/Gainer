@@ -33,7 +33,8 @@ Befunde nach Schweregrad, je mit Datei und Zeile, konkretem Auslöser („bei Ei
 
 ## OpenSpec
 
-- Ein PR trägt genau einen Change, archiviert mit `openspec archive <change> -y`; unter `openspec/changes/` bleibt nichts außerhalb von `archive/`. Danach muss `openspec validate --specs --strict` grün sein (prüft u. a. die Länge von MODIFIED-Anforderungen; die CI tut das ebenfalls).
+- Jeder PR trägt genau einen Change, ohne Ausnahme: auch reine Betriebs-, Deploy-, Backup-, CI-, AppHost-, Skript-, Skill- und Doku-PRs. Betriebsthemen gehören in die Capability `operations`, Agent-Workflows in `agent-workflows`. Ein PR ohne Change ist ein Befund mit Schweregrad **Wichtig**, auch wenn das Issue „Kein OpenSpec-Change“ festhält; eine solche Refinement-Entscheidung ist unzulässig. Automatische Dependabot-PRs fallen nicht unter diese Regel. Andere Regeln verweisen hierher, statt die Regel zu kopieren.
+- Der Change wird archiviert mit `openspec archive <change> -y`; unter `openspec/changes/` bleibt nichts außerhalb von `archive/`. Danach muss `openspec validate --specs --strict` grün sein (prüft u. a. die Länge von MODIFIED-Anforderungen; die CI tut das ebenfalls).
 - Deltas stehen in der passenden fachlichen Spec. `MODIFIED` ersetzt den alten Text vollständig, `REMOVED` löscht ihn.
 - Artefakte sind auf Deutsch. Jede Anforderung hat ein Given/When/Then-Szenario, jede Aufgabe einen prüfenden Test.
 - Specs und Code müssen übereinstimmen; Zahlen in Beispielen nachrechnen.
