@@ -8,10 +8,11 @@ import '../nutrition/nutrition_day_kind.dart';
 import 'calendar_format.dart';
 import 'calendar_view_model.dart';
 
-/// Ernährung eines Tages für den schnellen Blick, in der kompakten Form von
-/// [GainerNutritionSummary]: Ring mit den übrigen Kalorien, darunter gegessen
-/// und Ziel, daneben je Makro der Rest mit Balken. Ohne Ziel gibt es keinen
-/// Ring, nur die gegessene Menge. Die ganze Karte öffnet den Essen-Tab.
+/// Panel „ERNÄHRUNG“ für den schnellen Blick (Spec 9.1) in der Form von
+/// [GainerNutritionSummary]: übrige Kalorien als Leitzahl, daneben gegessen
+/// und Ziel, darunter die Leitskala und die Makros einfarbig. Ohne Ziel
+/// gibt es keine Skala, nur die gegessene Menge. Rechts im Kopf stehen die
+/// Tagesart und ein Chevron; das ganze Panel öffnet den Essen-Tab.
 class CalendarNutritionOverview extends StatelessWidget {
   const CalendarNutritionOverview({
     required this.nutrition,
@@ -27,18 +28,12 @@ class CalendarNutritionOverview extends StatelessWidget {
   final VoidCallback? onDayKind;
 
   /// Ab dieser Textgröße oder unter dieser Breite steht die Tagesart unter
-  /// dem Titel, damit „Ruhetag · manuell“ nicht gekürzt wird.
+  /// der Kennung, damit „Ruhetag · manuell“ nicht gekürzt wird.
   static const _stackScale = 1.2;
   static const _narrowWidth = 360.0;
 
-  /// Kompakter Ring für die Übersicht; bei großer Schrift wächst er mit,
-  /// damit die übrigen Kalorien in der Mitte lesbar bleiben.
-  static const _ringDiameter = 96.0;
-  static const _largeRingDiameter = 128.0;
-
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final narrow = MediaQuery.sizeOf(context).width < _narrowWidth;
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) > _stackScale || narrow;
@@ -53,108 +48,62 @@ class CalendarNutritionOverview extends StatelessWidget {
     };
     return Semantics(
       container: true,
-      button: true,
       label: summary.semanticsLabel(nutrition),
-      onTap: onTap,
       // Kein excludeSemantics: Der Chip ist ein eigener Knoten (siehe
       // NutritionDayKindChip) und muss für VoiceOver erreichbar bleiben. Der
-      // übrige Karteninhalt steht schon in der Beschriftung.
-      child: CupertinoButton(
+      // übrige Panelinhalt steht schon in der Beschriftung.
+      child: GainerPressable(
         key: const ValueKey('calendar-nutrition-card'),
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-        pressedOpacity: .7,
-        onPressed: onTap,
-        child: SizedBox(
-          width: double.infinity,
-          child: GainerCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ExcludeSemantics(
-                        child: Text(
-                          'Ernährung',
-                          style: GainerTypography.cardTitle.copyWith(
-                            color: colors.primaryText,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (chip != null && !stacked) ...[
-                      Flexible(child: chip),
-                      const SizedBox(width: GainerSpacing.xs),
-                    ],
-                    Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 16,
-                      color: colors.placeholderText,
-                    ),
-                  ],
-                ),
-                // Bei großer Schrift steht die Tagesart in eigener Zeile.
-                if (chip != null && stacked) ...[
-                  const SizedBox(height: GainerSpacing.xs),
-                  Align(alignment: Alignment.centerLeft, child: chip),
-                ],
-                const SizedBox(height: GainerSpacing.s),
-                ExcludeSemantics(
-                  child: _summary(
-                    context,
-                    summary,
-                    ringDiameter: stacked && !narrow
-                        ? _largeRingDiameter
-                        : _ringDiameter,
-                  ),
-                ),
+        onTap: onTap,
+        minSize: 0,
+        borderRadius: BorderRadius.circular(GainerRadii.panel),
+        child: GainerCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(chip: stacked ? null : chip),
+              // Bei großer Schrift steht die Tagesart in eigener Zeile.
+              if (chip != null && stacked) ...[
+                const SizedBox(height: GainerSpacing.xs),
+                Align(alignment: Alignment.centerLeft, child: chip),
               ],
-            ),
+              const SizedBox(height: GainerSpacing.s),
+              ExcludeSemantics(child: _summary(summary)),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _summary(
-    BuildContext context,
-    _Summary summary, {
-    required double ringDiameter,
-  }) {
-    final colors = GainerDesign.colorsOf(context);
+  Widget _summary(_Summary summary) {
     final macros = [
       _macro(
         'Protein',
         nutrition.proteinGrams,
         nutrition.targetProteinGrams,
-        colors.protein,
         complete: nutrition.proteinComplete,
       ),
       _macro(
         'Kohlenhydrate',
         nutrition.carbohydrateGrams,
         nutrition.targetCarbohydrateGrams,
-        colors.carbohydrate,
         complete: nutrition.carbohydrateComplete,
       ),
       _macro(
         'Fett',
         nutrition.fatGrams,
         nutrition.targetFatGrams,
-        colors.fat,
         complete: nutrition.fatComplete,
       ),
     ];
     final target = nutrition.targetKilocalories;
-    // Für den schnellen Blick: übrige Kalorien im Ring, je Makro nur der
-    // Rest. Ballaststoffe, Salz und die Einzelwerte stehen im Essen-Tab.
+    // Für den schnellen Blick: übrige Kalorien als Leitzahl, je Makro nur
+    // der Rest. Ballaststoffe, Salz und die Einzelwerte stehen im Essen-Tab.
     return GainerNutritionSummary(
       key: const ValueKey('calendar-nutrition-summary'),
       ringKey: const ValueKey('calendar-nutrition-ring'),
       centreKey: const ValueKey('calendar-nutrition-centre'),
-      compact: true,
-      ringDiameter: ringDiameter,
       eaten: calendarWholeNumber(summary.eaten),
       target: target == null ? null : calendarWholeNumber(target),
       remaining: target == null
@@ -172,12 +121,10 @@ class CalendarNutritionOverview extends StatelessWidget {
   GainerMacroValue _macro(
     String name,
     double? value,
-    double? target,
-    Color color, {
+    double? target, {
     required bool complete,
   }) => GainerMacroValue(
     name: name,
-    color: color,
     value: value == null ? 'nicht erfasst' : calendarGramsOf(value, target),
     target: target == null || target <= 0 ? null : (value ?? 0) / target,
     exceeded: macroOverTarget(consumed: value ?? 0, target: target),
@@ -189,7 +136,34 @@ class CalendarNutritionOverview extends StatelessWidget {
   );
 }
 
-/// Werte für Ring und VoiceOver, aus ganzen Kilokalorien gerechnet, damit
+/// Kopf des Panels: Kennung „ERNÄHRUNG“, rechts die Tagesart und ein
+/// Chevron in `control`. Die Kennung steht schon in der Beschriftung des
+/// Panels.
+class _Header extends StatelessWidget {
+  const _Header({this.chip});
+
+  final Widget? chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final dayKind = chip;
+    return Row(
+      children: [
+        const Expanded(
+          child: ExcludeSemantics(child: GainerKennung('Ernährung')),
+        ),
+        if (dayKind != null) ...[
+          Flexible(child: dayKind),
+          const SizedBox(width: GainerSpacing.xs),
+        ],
+        Icon(CupertinoIcons.chevron_forward, size: 16, color: colors.control),
+      ],
+    );
+  }
+}
+
+/// Werte für Skala und VoiceOver, aus ganzen Kilokalorien gerechnet, damit
 /// „übrig“ zu den angezeigten Zahlen passt.
 class _Summary {
   const _Summary({
@@ -243,7 +217,7 @@ class _Summary {
     return [
       'Ernährung: ${calendarKcal(eaten, null)} gegessen',
       if (target != null) ...[
-        '$left kcal ${exceeded ? 'zu viel' : 'übrig'}',
+        '$left kcal ${exceeded ? 'über Ziel' : 'übrig'}',
         'Ziel ${calendarKcal(target, null)}',
       ],
       macro(

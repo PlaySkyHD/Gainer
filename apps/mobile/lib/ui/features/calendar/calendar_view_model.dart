@@ -275,6 +275,20 @@ class CalendarViewModel extends ChangeNotifier {
   TrainingScheduleProjection? get projection => _projection;
   bool get isLoading => _isLoading;
 
+  /// Übungsnamen eines Plans in Planreihenfolge, ohne Doppelte, für die
+  /// Zeile unter dem Plannamen der Karte „Heute“. Übungen, die der Katalog
+  /// nicht kennt, fehlen; ohne Plan oder Daten eine leere Liste.
+  List<String> exerciseNamesOf(String planId) {
+    final plan = _projection?.plan(planId);
+    final exercises = _history?.exercises;
+    if (plan == null || exercises == null) return const [];
+    final names = {
+      for (final exercise in exercises) exercise.id: exercise.name,
+    };
+    return {for (final entry in plan.entries) ?names[entry.exerciseId]}
+        .toList();
+  }
+
   /// Bereiche, die beim letzten Laden nicht gelesen werden konnten.
   Set<CalendarSource> get failedSources => _failed;
 

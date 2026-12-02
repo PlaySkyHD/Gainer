@@ -29,6 +29,7 @@ import '../training/training_statistics_view_model.dart'
     show readStatisticsWeightUnit;
 import '../training/workout_screen.dart';
 import 'calendar_day_view.dart';
+import 'calendar_format.dart';
 import 'calendar_month_grid.dart';
 import 'calendar_view_model.dart';
 
@@ -486,7 +487,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final model = _viewModel;
         return GainerScaffold(
           title: 'Übersicht',
-          // Eingeklappt steht neben der Tages-Pille kein zweiter Titel.
+          // Wochentag und Datum des gewählten Tages als Kennung über dem
+          // Titel; der Tagesnavigator nennt ihn relativ („Heute“).
+          eyebrow: calendarEyebrow(model.selected, model.today),
+          // Eingeklappt steht neben dem Tagesnavigator kein zweiter Titel.
           collapsedTitle: false,
           onRefresh: _reloadAll,
           leading: GainerDayNavigator(
@@ -556,7 +560,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             model.day(date)?.markersFor(model.today) ?? const [],
         onSelect: _selectFromGrid,
         onChangeMonth: model.changeMonth,
-        // Das Datum steht nur in der Tages-Pille oben. Zurück zu heute führt
+        // Das Datum steht oben im Tagesnavigator. Zurück zu heute führt
         // wie im iOS-Kalender „Heute“ am Kalender; in der Kopfzeile hätte der
         // Knopf den eingeklappten Titel verdrängt.
         onToday: model.selected == model.today && model.isCurrentMonth
@@ -607,5 +611,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     },
     liveSteps: _todaySteps,
     goalWeightKg: _goalWeightKg,
+    exerciseNamesOf: model.exerciseNamesOf,
   );
 }

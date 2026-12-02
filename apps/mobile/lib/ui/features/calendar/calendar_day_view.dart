@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
@@ -17,6 +18,7 @@ import '../training/schedule_day_actions.dart';
 import '../training/training_format.dart';
 import '../training/training_schedule_format.dart';
 import '../training/training_today_card.dart';
+import 'calendar_check_in_tiles.dart';
 import 'calendar_format.dart';
 import 'calendar_nutrition_overview.dart';
 import 'calendar_view_model.dart';
@@ -43,6 +45,7 @@ class CalendarDayView extends StatelessWidget {
     this.overview,
     this.activeWorkout,
     this.onResume,
+    this.exerciseNamesOf,
     required this.weightUnit,
     super.key,
   });
@@ -94,36 +97,46 @@ class CalendarDayView extends StatelessWidget {
   /// Gewichtseinheit des Kontos für das Trainingsvolumen.
   final WeightUnit weightUnit;
 
+  /// Übungen eines Plans für die Karte „Heute“.
+  final List<String> Function(String planId)? exerciseNamesOf;
+
   bool get _isToday => day.date == today;
 
   @override
   Widget build(BuildContext context) {
     final dashboard = overview;
-    if (_isToday && dashboard != null) {
-      return ListenableBuilder(
-        listenable: dashboard,
-        builder: (context, _) => _content(context, dashboard),
-      );
-    }
-    return _content(context, null);
+    if (!_isToday) return _content(context, null);
+    // Heute hängen Gewichtskarte und Signaltaste auch am laufenden Training.
+    return ListenableBuilder(
+      listenable: Listenable.merge([?dashboard, ?activeWorkout]),
+      builder: (context, _) => _content(context, dashboard),
+    );
   }
+
+  /// Ob die Karte „Heute“ eine Signaltaste zeigt; dann bleibt „Check-in
+  /// eintragen“ tonal.
+  bool get _todayHasMainAction => TrainingTodayCard.showsMainAction(
+    projection,
+    running: onResume != null && activeWorkout?.active != null,
+  );
 
   Widget _content(BuildContext context, ProgressViewModel? dashboard) {
     final colors = GainerDesign.colorsOf(context);
-    final sections = _sections(dashboard);
+    final sections = _isToday ? _todaySections(dashboard) : _daySections();
     final emptyText = _emptyText(sections);
 
     return Column(
       key: ValueKey('calendar-day-view-${day.date.toIso()}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      // Kein eigener Datumskopf: Das Datum steht in der Tages-Pille oben.
+      // Kein eigener Datumskopf: Das Datum steht im Tagesnavigator oben.
       children: [
         for (var i = 0; i < sections.length; i++) ...[
-          if (i > 0) const SizedBox(height: GainerSpacing.m),
+          if (i > 0) const SizedBox(height: GainerSpacing.panelGap),
           sections[i],
         ],
         if (emptyText != null) ...[
-          if (sections.isNotEmpty) const SizedBox(height: GainerSpacing.m),
+          if (sections.isNotEmpty)
+            const SizedBox(height: GainerSpacing.panelGap),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: GainerSpacing.xxs,
@@ -142,24 +155,31 @@ class CalendarDayView extends StatelessWidget {
     );
   }
 
-  List<Widget> _sections(ProgressViewModel? dashboard) {
-    final plan = _isToday
-        ? TrainingTodayCard(
-            projection: projection,
-            onStart: onStart,
-            onSetup: onSetup,
-            onActions: onActions,
-            activeWorkout: activeWorkout,
-            onResume: onResume,
-          )
-        : _planSection();
+  /// Heute von oben nach unten (Spec 9.1): Training, Ernährung, Gewicht,
+  /// Kacheln, Trainingsübersicht. Ohne Signaltaste („Ruhetag“, „erledigt“)
+  /// rückt die Ernährung an die erste Stelle.
+  List<Widget> _todaySections(ProgressViewModel? dashboard) {
+    final mainAction = _todayHasMainAction;
+    final card = TrainingTodayCard(
+      projection: projection,
+      onStart: onStart,
+      onSetup: onSetup,
+      onActions: onActions,
+      activeWorkout: activeWorkout,
+      onResume: onResume,
+      layout: TrainingTodayLayout.panel,
+      exerciseNamesOf: exerciseNamesOf,
+    );
+    final compact = !mainAction && projection.schedule != null;
+    final nutrition = _nutritionSection();
+    final data = dashboard?.dashboard;
     return [
-      ?plan,
+      if (compact) ?nutrition,
+      card,
       ?_trainingSection(),
-      // Ernährung zuerst: Sie ändert sich über den Tag am meisten.
-      ?_nutritionSection(),
+      if (!compact) ?nutrition,
       if (dashboard != null &&
-          (dashboard.dashboard != null ||
+          (data != null ||
               dashboard.errorMessage != null ||
               dashboard.isLoading))
         TodayWeightOverview(
@@ -171,16 +191,26 @@ class CalendarDayView extends StatelessWidget {
           goalWeightKg: goalWeightKg,
           weightUnit: weightUnit,
           onTap: onOpenCheckIn,
+          checkInIsMainAction: !mainAction,
         ),
-      if (dashboard != null && dashboard.dashboard != null)
+      ?_checkInSection(dashboard),
+      if (dashboard != null && data != null)
         TodayTrainingOverview(
           viewModel: dashboard,
           weightUnit: weightUnit,
           onTap: onOpenTraining,
         ),
-      ?_checkInSection(dashboard),
     ];
   }
+
+  /// Andere Tage: Plan, Training, Ernährung und Check-in, jeweils nur mit
+  /// Inhalt.
+  List<Widget> _daySections() => [
+    ?_planSection(),
+    ?_trainingSection(),
+    ?_nutritionSection(),
+    ?_checkInSection(null),
+  ];
 
   String? _emptyText(List<Widget> sections) {
     final isPast = day.date.isBefore(today);
@@ -285,36 +315,23 @@ class CalendarDayView extends StatelessWidget {
 
   Widget? _checkInSection(ProgressViewModel? dashboard) {
     final checkIn = day.checkIn;
-    final steps = (_isToday ? liveSteps : null) ?? checkIn?.steps;
-    if (checkIn == null) {
-      // Heute ohne Check-in: die Schritte aus Apple Health trotzdem zeigen.
-      if (!_isToday || steps == null) return null;
-      return GainerGroupedSection(
-        key: const ValueKey('calendar-checkin-card'),
-        header: 'Check-in',
-        children: [
-          _ValueRow(
-            label: 'Schritte',
-            value: formatStepCount(steps),
-            onTap: onOpenCheckIn,
-          ),
-        ],
-      );
+    final live = _isToday ? liveSteps : null;
+    final steps = live ?? checkIn?.steps;
+    // Heute zeigt die Gewichtskarte das lokal erfasste Gewicht samt
+    // Waagenwerten; die übrigen Werte stehen als Kacheln darunter. Ohne
+    // Check-in zeigen sie die Schritte aus Apple Health trotzdem.
+    if (_isToday && (checkIn == null || dashboard?.dashboard != null)) {
+      return _todayTiles(checkIn, steps, fromHealth: live != null);
     }
-    // Heute zeigt die Gewichtskarte das lokal erfasste Gewicht; es steht
-    // dann nicht noch einmal im Check-in.
-    final weightShown = _isToday && dashboard?.dashboard != null;
+    if (checkIn == null) return null;
     final rows = <Widget>[
-      if (!weightShown)
-        _ValueRow(
-          label: 'Gewicht',
-          value: calendarWeight(checkIn.weightKg, weightUnit),
-          onTap: onOpenCheckIn,
-        ),
-      // Wie das Gewicht: Heute stehen die Waagenwerte in der Gewichtskarte.
-      if (!weightShown)
-        for (final line in bodyCompositionLines(checkIn, weightUnit))
-          _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
+      _ValueRow(
+        label: 'Gewicht',
+        value: calendarWeight(checkIn.weightKg, weightUnit),
+        onTap: onOpenCheckIn,
+      ),
+      for (final line in bodyCompositionLines(checkIn, weightUnit))
+        _ValueRow(label: line.label, value: line.value, onTap: onOpenCheckIn),
       if (steps != null)
         _ValueRow(
           label: 'Schritte',
@@ -336,11 +353,38 @@ class CalendarDayView extends StatelessWidget {
       if (checkIn.restingHrvMs case final hrv?)
         _ValueRow(label: 'HRV', value: '$hrv ms', onTap: onOpenCheckIn),
     ];
-    if (rows.isEmpty) return null;
     return GainerGroupedSection(
       key: const ValueKey('calendar-checkin-card'),
       header: 'Check-in',
       children: rows,
+    );
+  }
+
+  /// Schritte, Schlaf, Ruhepuls und HRV von heute als Kacheln im 2er-Raster;
+  /// null ohne Wert.
+  Widget? _todayTiles(
+    DailyCheckIn? checkIn,
+    int? steps, {
+    required bool fromHealth,
+  }) {
+    final tiles = [
+      if (steps != null)
+        CalendarCheckInTile.steps(
+          steps,
+          fromHealth: fromHealth,
+          onTap: onOpenCheckIn,
+        ),
+      if (checkIn?.sleepMinutes case final minutes?)
+        CalendarCheckInTile.sleep(minutes, onTap: onOpenCheckIn),
+      if (checkIn?.restingHeartRateBpm case final rate?)
+        CalendarCheckInTile.restingHeartRate(rate, onTap: onOpenCheckIn),
+      if (checkIn?.restingHrvMs case final hrv?)
+        CalendarCheckInTile.hrv(hrv, onTap: onOpenCheckIn),
+    ];
+    if (tiles.isEmpty) return null;
+    return CalendarCheckInTiles(
+      key: const ValueKey('calendar-checkin-card'),
+      tiles: tiles,
     );
   }
 }
@@ -365,24 +409,26 @@ class _PlanRow extends StatelessWidget {
     final subtitle = training.isMovedIn
         ? '$status · von ${scheduleDayShort(training.originDate, today)}'
         : status;
-    final (IconData? icon, Color color) = switch (training.status) {
-      ScheduledTrainingStatus.done => (
-        CupertinoIcons.checkmark_circle_fill,
-        colors.accent,
+    // Der Stand steht auch im Untertitel; das Zeichen trägt ihn als Form:
+    // Haken-Quadrat ohne Signal, Warndreieck, Pfeil.
+    final Widget? mark = switch (training.status) {
+      ScheduledTrainingStatus.done => const TrainingDoneMark(),
+      ScheduledTrainingStatus.missed => GainerGlyphIcon(
+        GainerGlyph.warning,
+        size: 20,
+        color: colors.warning,
       ),
-      ScheduledTrainingStatus.missed => (
-        CupertinoIcons.exclamationmark_circle,
-        colors.warning,
-      ),
-      ScheduledTrainingStatus.skipped || ScheduledTrainingStatus.moved => (
+      ScheduledTrainingStatus.skipped || ScheduledTrainingStatus.moved => Icon(
         CupertinoIcons.arrow_right_circle,
-        colors.secondaryText,
+        size: 20,
+        color: colors.secondaryText,
       ),
-      ScheduledTrainingStatus.insteadOf => (
+      ScheduledTrainingStatus.insteadOf => Icon(
         CupertinoIcons.arrow_2_squarepath,
-        colors.secondaryText,
+        size: 20,
+        color: colors.secondaryText,
       ),
-      ScheduledTrainingStatus.planned => (null, colors.accent),
+      ScheduledTrainingStatus.planned => null,
     };
     return Semantics(
       hint: actionable ? 'Tippen für Tagesaktionen' : null,
@@ -393,14 +439,10 @@ class _PlanRow extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) Icon(icon, size: 20, color: color),
+            ?mark,
             if (actionable) ...[
-              if (icon != null) const SizedBox(width: GainerSpacing.s),
-              Icon(
-                CupertinoIcons.ellipsis_circle,
-                size: 22,
-                color: colors.accent,
-              ),
+              if (mark != null) const SizedBox(width: GainerSpacing.s),
+              Icon(CupertinoIcons.ellipsis, size: 22, color: colors.accent),
             ],
           ],
         ),

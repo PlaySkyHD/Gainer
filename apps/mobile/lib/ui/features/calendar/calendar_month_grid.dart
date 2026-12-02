@@ -71,7 +71,7 @@ class CalendarMonthGrid extends StatelessWidget {
                   // Wunschgröße mit Untergrenze 28, aber nie breiter als die
                   // Spalte, auch wenn sie schmaler als 30 pt ist.
                   final diameter = math.min(
-                    math.max(32 * scale, 28.0),
+                    math.max(36 * scale, 28.0),
                     math.max(width - 2, 0.0),
                   );
                   return Column(
@@ -130,23 +130,18 @@ class CalendarMonthGrid extends StatelessWidget {
     );
   }
 
-  /// Monatstitel mit Pfeilen; „Heute“ steht daneben, bei großer Schrift in
-  /// eigener Zeile darunter, damit der Monatsname ganz bleibt.
+  /// Monatstitel mit Pfeilen als Werkzeugtasten; „Heute“ steht als tonale
+  /// Kopftaste daneben, bei großer Schrift in eigener Zeile darunter, damit
+  /// der Monatsname ganz bleibt.
   List<Widget> _header(BuildContext context, GainerColors colors) {
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final today = switch (onToday) {
-      final toToday? => CupertinoButton(
-        key: const ValueKey('calendar-today'),
-        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-        minimumSize: const Size(44, 44),
-        onPressed: toToday,
-        child: Text(
-          'Heute',
-          maxLines: 1,
-          style: GainerTypography.body.copyWith(
-            color: colors.accent,
-            fontWeight: FontWeight.w600,
-          ),
+      final toToday? => GainerHeaderActionScope(
+        child: GainerPillButton(
+          key: const ValueKey('calendar-today'),
+          label: 'Heute',
+          variant: GainerPillVariant.tonal,
+          onPressed: toToday,
         ),
       ),
       null => null,
@@ -162,28 +157,36 @@ class CalendarMonthGrid extends StatelessWidget {
                 child: Text(
                   calendarMonthTitle(month),
                   key: const ValueKey('calendar-month-title'),
-                  style: GainerTypography.cardTitle.copyWith(
+                  style: GainerTypography.headline.copyWith(
                     color: colors.primaryText,
                   ),
                 ),
               ),
             ),
           ),
-          if (today != null && !large) today,
-          _MonthButton(
+          if (today != null && !large) ...[
+            today,
+            const SizedBox(width: GainerSpacing.xs),
+          ],
+          GainerToolbarButton(
             icon: CupertinoIcons.chevron_left,
-            label: 'Vorheriger Monat',
+            semanticLabel: 'Vorheriger Monat',
+            compact: true,
             onPressed: () => onChangeMonth(-1),
           ),
-          _MonthButton(
+          const SizedBox(width: GainerSpacing.xxs),
+          GainerToolbarButton(
             icon: CupertinoIcons.chevron_right,
-            label: 'Nächster Monat',
+            semanticLabel: 'Nächster Monat',
+            compact: true,
             onPressed: () => onChangeMonth(1),
           ),
         ],
       ),
-      if (today != null && large)
+      if (today != null && large) ...[
+        const SizedBox(height: GainerSpacing.xxs),
         Align(alignment: Alignment.centerLeft, child: today),
+      ],
     ];
   }
 
@@ -245,33 +248,9 @@ class _MarkerLegend extends StatelessWidget {
   }
 }
 
-class _MonthButton extends StatelessWidget {
-  const _MonthButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(44, 44),
-        onPressed: onPressed,
-        child: Icon(icon, size: 20, color: colors.accent),
-      ),
-    );
-  }
-}
+/// Rahmen der Auswahl und Abstand der Umkehrung darin (Spec 3.4).
+const double _frame = 1.5;
+const double _frameGap = 2;
 
 class _DayCell extends StatelessWidget {
   const _DayCell({
@@ -285,6 +264,8 @@ class _DayCell extends StatelessWidget {
   });
 
   final LocalDay day;
+
+  /// Seitenlänge des quadratischen Felds.
   final double diameter;
   final bool inMonth;
   final bool isToday;
@@ -295,24 +276,57 @@ class _DayCell extends StatelessWidget {
   FontWeight get _weight =>
       isToday || isSelected ? FontWeight.w600 : FontWeight.w400;
 
-  Color? _fillColor(GainerColors colors) {
-    if (!isSelected) return null;
-    return isToday ? colors.accent : colors.primaryText;
+  Color _textColor(GainerColors colors) {
+    if (isToday) return colors.onAccent;
+    if (inMonth) return colors.primaryText;
+    return colors.placeholderText;
+  }
+
+  /// Heute ist eine Umkehrung; gewählt trägt einen Rahmen in Textfarbe.
+  /// Heute und gewählt: Umkehrung im Rahmen, 2 pt Abstand (Spec 3.4).
+  Widget _face(GainerColors colors) {
+    final number = Text(
+      '${day.day}',
+      maxLines: 1,
+      style: GainerTypography.body.copyWith(
+        color: _textColor(colors),
+        fontWeight: _weight,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final radius = BorderRadius.circular(GainerRadii.chip);
+    final inverted = isToday && isSelected
+        ? Container(
+            key: const ValueKey('calendar-today-fill'),
+            margin: const EdgeInsets.all(_frameGap),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accent,
+              borderRadius: BorderRadius.circular(
+                GainerRadii.chip - _frame - _frameGap,
+              ),
+            ),
+            child: number,
+          )
+        : number;
+    return Container(
+      width: diameter,
+      height: diameter,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isToday && !isSelected ? colors.accent : null,
+        borderRadius: radius,
+        border: isSelected
+            ? Border.all(color: colors.primaryText, width: _frame)
+            : null,
+      ),
+      child: inverted,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final Color textColor;
-    if (isSelected) {
-      textColor = colors.onAccent;
-    } else if (isToday) {
-      textColor = colors.accent;
-    } else if (inMonth) {
-      textColor = colors.primaryText;
-    } else {
-      textColor = colors.placeholderText;
-    }
     final label = [
       if (isToday) 'Heute',
       calendarDayLabel(day),
@@ -335,23 +349,7 @@ class _DayCell extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: diameter,
-              height: diameter,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _fillColor(colors),
-              ),
-              child: Text(
-                '${day.day}',
-                maxLines: 1,
-                style: GainerTypography.body.copyWith(
-                  color: isSelected && !isToday ? colors.background : textColor,
-                  fontWeight: _weight,
-                ),
-              ),
-            ),
+            _face(colors),
             const SizedBox(height: 3),
             SizedBox(
               height: _dotSize,
@@ -388,8 +386,18 @@ CalendarMarkerShape calendarMarkerShape(CalendarMarker marker) =>
       CalendarMarker.missed => CalendarMarkerShape.cross,
     };
 
-/// Punkt einer Markierung in Raster und Legende, in Farbe und Form
-/// ([calendarMarkerShape]).
+/// Farbe einer Markierung (Spec 3.4): Die Form trägt die Bedeutung, Farbe
+/// hat nur „verpasst“ (Warnfarbe).
+Color calendarMarkerColor(CalendarMarker marker, GainerColors colors) =>
+    switch (marker) {
+      CalendarMarker.strength || CalendarMarker.cardio => colors.primaryText,
+      CalendarMarker.checkIn => colors.secondaryText,
+      CalendarMarker.planned => colors.control,
+      CalendarMarker.missed => colors.warning,
+    };
+
+/// Punkt einer Markierung in Raster und Legende, in Form
+/// ([calendarMarkerShape]) und Farbe ([calendarMarkerColor]).
 class CalendarMarkerDot extends StatelessWidget {
   const CalendarMarkerDot({required this.marker, super.key});
 
@@ -397,15 +405,7 @@ class CalendarMarkerDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final brightness = CupertinoTheme.brightnessOf(context);
-    final color = switch (marker) {
-      CalendarMarker.strength => colors.accent,
-      CalendarMarker.cardio => GainerStatusColors.cardio(brightness),
-      CalendarMarker.checkIn => colors.secondaryText,
-      CalendarMarker.planned => colors.accent,
-      CalendarMarker.missed => colors.warning,
-    };
+    final color = calendarMarkerColor(marker, GainerDesign.colorsOf(context));
     return SizedBox.square(
       dimension: _dotSize,
       child: CustomPaint(
