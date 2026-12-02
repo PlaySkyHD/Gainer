@@ -186,11 +186,11 @@ Die App MUST die aktuelle Protokollversion verwenden, stabile Mutation-IDs, Reih
 
 ### Requirement: Abgesicherte Geräteübergabe
 
-Das Schreibgerät SHALL seine Schreibrechte an eine andere eigene Installation übergeben können, nachdem es alle offenen Änderungen gesendet hat. Der Server MUST die Übergabe an Konto, Quelle und bestätigte Revision binden, einen Einmalcode ausgeben, sie nach 15 Minuten verfallen lassen und währenddessen Mutationen ablehnen. Das Ziel MUST registriert sein und bis zur gesperrten Revision gelesen haben. Ein ungültiger Code DARF keinen Wechsel auslösen. Lokale Daten bleiben erhalten.
+Das Schreibgerät SHALL seine Schreibrechte an eine andere eigene Installation übergeben, nachdem es alle offenen Änderungen gesendet hat. Der Server MUST die Übergabe an Konto, Quelle und bestätigte Revision binden, einen Einmalcode ausgeben, ihn nach 15 Minuten verfallen lassen und währenddessen Mutationen ablehnen. Das Ziel MUST registriert sein und bis zur gesperrten Revision gelesen haben; ein ungültiger Code löst keinen Wechsel aus.
 
 #### Scenario: Übergabe gelingt
 - **GIVEN** das alte iPhone ist Schreibgerät und hat keine offenen Änderungen
-- **WHEN** der Nutzer dort „Dieses Gerät ablösen“ wählt und auf dem neuen iPhone die Übergabedaten einfügt und den Gerätewechsel bestätigt
+- **WHEN** der Nutzer dort „Dieses Gerät ablösen“ wählt und auf dem neuen iPhone den Wechselcode einfügt und den Gerätewechsel bestätigt
 - **THEN** ist nur noch das neue iPhone Schreibgerät, und beide behalten ihre lokalen Daten
 
 #### Scenario: Server hat sich geändert
@@ -541,3 +541,12 @@ Die Anwendung MUST nach einem erfolgreichen Online-Start die lokal vorhandenen C
 - **GIVEN** das Gerät besitzt keine Netzverbindung
 - **WHEN** der Nutzer eine KI-Schätzung einer Mahlzeit anfordert
 - **THEN** wird die Anfrage nicht vorgetäuscht, sondern als online erforderliche Funktion mit Retry-Möglichkeit angezeigt
+
+### Requirement: Gerätewechsel in der App
+
+In der App SHALL das Schreibgerät „aktives Gerät“ und das Übergabepaket „Wechselcode“ heißen; die technischen Einzelfelder stehen unter „Erweitert“. Lokale Daten bleiben bei der Übergabe auf beiden Geräten erhalten.
+
+#### Scenario: Wechselcode einfügen
+- **GIVEN** das alte iPhone hat „Dieses Gerät ablösen“ gewählt und einen Wechselcode erzeugt
+- **WHEN** der Nutzer auf dem neuen iPhone unter „Sync & Gerät“ „Wechselcode einfügen“ wählt
+- **THEN** übernimmt die App den Code ohne einzelne Felder, und die Felder stehen nur unter „Erweitert“

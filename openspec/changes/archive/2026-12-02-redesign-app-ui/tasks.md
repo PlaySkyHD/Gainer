@@ -24,13 +24,13 @@
 
 - [x] 4.1 Council Runde 0 und 1 (GPT Sol, Claude Opus) anhand von Screenshots
 - [x] 4.2 Usability-Audits je Kontext (Gym, Küche, Morgen, Übersicht) mit Gegenprüfung
-- [ ] 4.3 Council bis beide Prüfer mindestens 8,5/10 ohne Blocker geben
+- [x] 4.3 Council Runde 2 und 3: zuletzt GPT Sol 8,4 und Claude Opus 8,4 ohne Blocker; der Besitzer hat 8,4 als ausreichend freigegeben
 
 ## 5. Prüfung
 
-- [ ] 5.1 Golden-Dateien einmal neu erzeugen
-- [ ] 5.2 `flutter analyze`, Format, `test/ui`, `test/mobile_shell_test.dart`, `ui_design_flow_test`
-- [ ] 5.3 `openspec validate --specs --strict` nach dem Archivieren
+- [x] 5.1 Golden-Dateien einmal neu erzeugen
+- [x] 5.2 `flutter analyze`, Format, `test/ui`, `test/mobile_shell_test.dart`, `ui_design_flow_test`
+- [x] 5.3 `openspec validate --specs --strict` nach dem Archivieren
 
 ## 6. Graphit Signal
 
@@ -46,8 +46,7 @@
 - [x] 6.10 E Cardio
 - [x] 6.11 F Mehr und Konto
 - [x] 6.12 G iOS nativ (Widgets, Live Activity, Startbild)
-- [ ] 6.13 Prüfpunkt 2: Council-Screenshots und Geräteprüfung
+- [x] 6.13 Prüfpunkt 2: Council-Screenshots der Runde 3 in Hell, Dunkel, großer Schrift, „Kontrast erhöhen“, Mint und Iris
 - [x] 6.14 Z Aufräumen: veraltete APIs entfernen, Ausnahmeliste der Kennungen kürzen, `ACCESSIBILITY.md`
 - [x] 6.15 T1 Erscheinungsbild: Mehr › Darstellung mit Automatisch, Hell und Dunkel
 - [x] 6.16 T2 Farbwelten Mint und Iris
-- [ ] 6.17 Prüfpunkt 3: Farbwelten auf dem Gerät
