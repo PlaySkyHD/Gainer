@@ -11,6 +11,8 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_water_card.dart';
 
+import '../core/kennung_finder.dart';
+
 const _accountId = '00000000-0000-4000-8000-000000000091';
 const _day = '2026-10-25';
 
@@ -90,6 +92,8 @@ void main() {
 
     expect(_amount, findsNothing);
     expect(find.text('Wasser'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Wasser'), findsNothing);
   });
 
   testWidgets('quick buttons add water offline as one waiting change', (

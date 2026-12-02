@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_picker_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'contrast_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -669,6 +670,8 @@ void main() {
       );
 
       expect(find.text('Alternativen'), findsNothing);
+      // Auch kein Abschnittskopf (Kennung).
+      expect(findKennung('Alternativen'), findsNothing);
     });
 
     testWidgets('fehlt, wenn die Übung keine Muskeln hat', (tester) async {

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.d
 import 'package:gainer_mobile/ui/features/cardio/hrv_measurement_controller.dart';
 
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
@@ -400,7 +401,7 @@ void main() {
       harness.now = t0.toUtc().add(const Duration(seconds: 160));
       await tester.runAsync(controller.poll);
       await pumpUi(tester);
-      expect(find.text('Ergebnis'), findsOneWidget);
+      expect(findKennung('Ergebnis'), findsOneWidget);
       expect(haptics, [hapticSuccess]);
     });
 
@@ -443,7 +444,7 @@ void main() {
       await tester.runAsync(controller.poll);
       await tester.pump();
 
-      expect(find.text('Ergebnis'), findsOneWidget);
+      expect(findKennung('Ergebnis'), findsOneWidget);
       expect(find.text('58 bpm'), findsOneWidget);
       expect(find.text('20 ms'), findsOneWidget);
       expect(find.text('0 %'), findsOneWidget);

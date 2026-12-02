@@ -1374,7 +1374,8 @@ void main() {
     );
     // Ohne Ziel gibt es keinen Ring.
     expect(find.byKey(const ValueKey('nutrition-kcal-ring')), findsNothing);
-    expect(find.text('kcal gegessen'), findsOneWidget);
+    // Ohne Ziel nur die gegessene Menge (Spec 6.1).
+    expect(find.text('gegessen'), findsOneWidget);
   });
 
   testWidgets('day card with targets shows progress and remaining kcal', (
@@ -1396,7 +1397,7 @@ void main() {
 
     // Ring: übrig in der Mitte, gegessen und Ziel daneben.
     expect(find.text('1.940'), findsOneWidget);
-    expect(find.text('kcal übrig'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
     expect(find.text('2.000'), findsOneWidget);
     expect(find.text('Tagesziele festlegen'), findsNothing);

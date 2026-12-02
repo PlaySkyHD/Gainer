@@ -22,6 +22,7 @@ import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../training/contrast_test_support.dart';
 
@@ -668,7 +669,7 @@ void main() {
       );
       expect(
         tester.getTopLeft(mainAction).dy,
-        lessThan(tester.getTopLeft(find.text('Körperziel')).dy),
+        lessThan(tester.getTopLeft(findKennung('Körperziel')).dy),
       );
       expect(plus, findsOneWidget);
 
@@ -890,7 +891,7 @@ void main() {
       expect(tester.widget<GainerListRow>(startToday).isAction, isTrue);
       final rowTop = tester.getTopLeft(startToday).dy;
       expect(rowTop, greaterThan(tester.getTopLeft(targetField).dy));
-      expect(rowTop, lessThan(tester.getTopLeft(find.text('Zeitraum')).dy));
+      expect(rowTop, lessThan(tester.getTopLeft(findKennung('Zeitraum')).dy));
 
       await tester.tap(startToday);
       await tester.pumpAndSettle();

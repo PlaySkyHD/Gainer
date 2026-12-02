@@ -16,6 +16,8 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
 import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 
+import '../core/kennung_finder.dart';
+
 const _userId = '10000000-0000-4000-8000-000000000001';
 const _chatGptId = '20000000-0000-4000-8000-000000000001';
 const _claudeId = '20000000-0000-4000-8000-000000000002';
@@ -124,7 +126,7 @@ void main() {
     await _pumpScreen(tester, controller);
 
     expect(find.text('ChatGPT'), findsOneWidget);
-    expect(find.text('Assistent hinzufügen'), findsOneWidget);
+    expect(findKennung('Assistent hinzufügen'), findsOneWidget);
     expect(find.text(_mcpUrl), findsOneWidget);
     expect(find.text('KI-Assistent verbinden'), findsOneWidget);
   });
@@ -142,7 +144,7 @@ void main() {
 
     expect(find.text('Anleitung'), findsWidgets);
     expect(find.text(_mcpUrl), findsOneWidget);
-    expect(find.text('ChatGPT'), findsOneWidget);
+    expect(findKennung('ChatGPT'), findsOneWidget);
 
     await tester.tap(find.text(_mcpUrl));
     await tester.pumpAndSettle();
@@ -153,21 +155,20 @@ void main() {
     expect(find.text('Tippen zum Kopieren'), findsOneWidget);
 
     final scrollable = _guideScrollable();
-    for (final text in [
-      'Claude',
-      'Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.',
-      'Lesen',
-      'Eintragen nur mit Freigabe',
-      'Anlegen, ändern und löschen kann er nur, wenn du es beim Verbinden '
-          'auf der Passkey-Seite erlaubst.',
-      'Jederzeit trennen',
+    for (final finder in [
+      // Abschnittskopf: Kennung „CLAUDE“.
+      findKennung('Claude'),
+      find.text('Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.'),
+      find.text('Lesen'),
+      find.text('Eintragen nur mit Freigabe'),
+      find.text(
+        'Anlegen, ändern und löschen kann er nur, wenn du es beim Verbinden '
+        'auf der Passkey-Seite erlaubst.',
+      ),
+      find.text('Jederzeit trennen'),
     ]) {
-      await tester.scrollUntilVisible(
-        find.text(text),
-        100,
-        scrollable: scrollable,
-      );
-      expect(find.text(text), findsOneWidget);
+      await tester.scrollUntilVisible(finder, 100, scrollable: scrollable);
+      expect(finder, findsOneWidget);
     }
     expect(tester.takeException(), isNull);
   });
@@ -250,12 +251,12 @@ void main() {
 
     await _pumpScreen(tester, controller, settle: false);
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
-    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(findKennung('Assistent hinzufügen'), findsNothing);
     expect(find.text(_mcpUrl), findsNothing);
 
     server.releaseList();
     await tester.pumpAndSettle();
-    expect(find.text('Assistent hinzufügen'), findsOneWidget);
+    expect(findKennung('Assistent hinzufügen'), findsOneWidget);
   });
 
   testWidgets('tap and "Trennen" disconnects and reloads the list', (
@@ -393,7 +394,7 @@ void main() {
     );
     expect(find.text('ChatGPT'), findsNothing);
     expect(find.text('Kein Assistent verbunden'), findsNothing);
-    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(findKennung('Assistent hinzufügen'), findsNothing);
     expect(find.text(_mcpUrl), findsNothing);
 
     server.failList = false;
@@ -402,7 +403,7 @@ void main() {
 
     expect(find.text('ChatGPT'), findsOneWidget);
     expect(find.text('Erneut versuchen'), findsNothing);
-    expect(find.text('Assistent hinzufügen'), findsOneWidget);
+    expect(findKennung('Assistent hinzufügen'), findsOneWidget);
   });
 
   testWidgets('reloads by itself once the account is online again', (
@@ -459,7 +460,7 @@ void main() {
     );
     expect(find.text('Erneut versuchen'), findsOneWidget);
     expect(find.text('ChatGPT'), findsNothing);
-    expect(find.text('Assistent hinzufügen'), findsNothing);
+    expect(findKennung('Assistent hinzufügen'), findsNothing);
     expect(find.text('KI-Assistent verbinden'), findsNothing);
     expect(server.listCalls, 0);
   });
@@ -497,21 +498,18 @@ void main() {
       await tester.tap(find.text('KI-Assistent verbinden'));
       await tester.pumpAndSettle();
       final scrollable = _guideScrollable();
-      for (final text in [
-        _mcpUrl,
-        'Bestätige und tippe auf „Verbinden“.',
-        'Claude',
-        'Tippe beim neuen Konnektor auf „Verbinden“.',
-        'Eintragen nur mit Freigabe',
-        'Passkey nötig',
-        'Jederzeit trennen',
+      for (final finder in [
+        find.text(_mcpUrl),
+        find.text('Bestätige und tippe auf „Verbinden“.'),
+        // Abschnittskopf: Kennung „CLAUDE“.
+        findKennung('Claude'),
+        find.text('Tippe beim neuen Konnektor auf „Verbinden“.'),
+        find.text('Eintragen nur mit Freigabe'),
+        find.text('Passkey nötig'),
+        find.text('Jederzeit trennen'),
       ]) {
-        await tester.scrollUntilVisible(
-          find.text(text),
-          100,
-          scrollable: scrollable,
-        );
-        expect(find.text(text), findsOneWidget);
+        await tester.scrollUntilVisible(finder, 100, scrollable: scrollable);
+        expect(finder, findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });

@@ -19,6 +19,7 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
 import '../../support/contract_fixture.dart';
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000007';
 
@@ -277,7 +278,7 @@ void main() {
         find.byKey(const ValueKey('nutrition-targets-rest-switch')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Trainingstag'), findsOneWidget);
+      expect(findKennung('Trainingstag'), findsOneWidget);
       final restCarbs = find.byKey(
         const ValueKey('nutrition-targets-rest-carbs'),
       );

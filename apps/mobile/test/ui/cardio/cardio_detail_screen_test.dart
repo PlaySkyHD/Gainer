@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../strava/strava_test_support.dart';
 import '../training/training_test_support.dart';
@@ -394,12 +395,16 @@ void main() {
     harness.strava = FakeStravaService(stravaStatus());
     await openDetail(tester, session.sessionId);
     expect(find.text('Strava'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Strava'), findsNothing);
 
     await markSynced(tester, session);
     harness.strava = FakeStravaService(stravaStatus(connected: false));
     await openDetail(tester, session.sessionId);
     await pumpUi(tester);
     expect(find.text('Strava'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Strava'), findsNothing);
   });
 
   testWidgets('fehlgeschlagener Export bietet erneutes Senden an', (

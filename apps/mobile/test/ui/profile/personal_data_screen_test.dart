@@ -106,18 +106,18 @@ void main() {
       expect(find.text('Später'), findsNothing);
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<ProfileSex>>(
-              find.byType(CupertinoSlidingSegmentedControl<ProfileSex>),
+            .widget<GainerSegmentedControl<ProfileSex>>(
+              find.byType(GainerSegmentedControl<ProfileSex>),
             )
-            .groupValue,
+            .value,
         ProfileSex.female,
       );
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<WeightUnit>>(
-              find.byType(CupertinoSlidingSegmentedControl<WeightUnit>),
+            .widget<GainerSegmentedControl<WeightUnit>>(
+              find.byType(GainerSegmentedControl<WeightUnit>),
             )
-            .groupValue,
+            .value,
         WeightUnit.lbs,
       );
     });

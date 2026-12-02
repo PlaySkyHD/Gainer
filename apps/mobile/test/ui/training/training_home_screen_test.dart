@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 
 import 'training_test_support.dart';
@@ -66,9 +67,9 @@ void main() {
     });
     await pumpHome(tester);
 
-    expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(findKennung('Oktober 2026'), findsOneWidget);
     expect(find.text('2 Trainings'), findsOneWidget);
-    expect(find.text('September 2026'), findsOneWidget);
+    expect(findKennung('September 2026'), findsOneWidget);
     expect(find.text('1 Training'), findsOneWidget);
     expect(find.text('Do'), findsOneWidget);
     expect(find.text('15'), findsOneWidget);

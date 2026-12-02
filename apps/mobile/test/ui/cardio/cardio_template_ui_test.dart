@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -631,7 +632,7 @@ void main() {
       await openSettings(tester);
       await tester.tap(find.byKey(const ValueKey('cardio-settings-templates')));
       await pumpUi(tester);
-      expect(find.text('Mitgeliefert'), findsOneWidget);
+      expect(findKennung('Mitgeliefert'), findsOneWidget);
       expect(find.text('4×4 (Norwegisch)'), findsOneWidget);
     });
   });

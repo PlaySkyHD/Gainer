@@ -12,6 +12,8 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
+import '../core/kennung_finder.dart';
+
 /// Fester Sonntag als heutiger Tag.
 DateTime _today() => DateTime(2026, 10, 18);
 
@@ -523,6 +525,8 @@ void main() {
 
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
     expect(find.text('Gewicht'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Gewicht'), findsNothing);
 
     gate.complete(_insights());
     await tester.pumpAndSettle();
@@ -552,6 +556,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Gewicht'), findsNothing);
+    // Auch kein Abschnittskopf (Kennung).
+    expect(findKennung('Gewicht'), findsNothing);
 
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pumpAndSettle();

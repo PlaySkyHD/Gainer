@@ -13,6 +13,8 @@ import 'package:gainer_mobile/ui/features/nutrition/nutrition_day_kind.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
+import '../core/kennung_finder.dart';
+
 const _accountId = '00000000-0000-4000-8000-000000000004';
 const _date = '2026-10-12';
 const _entryId = '00000000-0000-4000-8000-000000000201';
@@ -457,7 +459,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
     await tester.pumpAndSettle();
     expect(capture.scans, 1);
-    expect(find.text('Gefunden'), findsOneWidget);
+    expect(findKennung('Gefunden'), findsOneWidget);
 
     // Abgebrochener Scan: kein Feedback aus dem Stand davor.
     haptics.clear();

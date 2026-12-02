@@ -14,6 +14,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
 import '../../support/platform_feedback.dart';
+import '../core/kennung_finder.dart';
 
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
@@ -124,7 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Übergabe abgelaufen'), findsOneWidget);
+    expect(findKennung('Übergabe abgelaufen'), findsOneWidget);
     expect(find.textContaining('Brich die Übergabe ab'), findsOneWidget);
     await tester.ensureVisible(find.text('Wechselcode kopieren'));
     await tester.tap(find.text('Wechselcode kopieren'));
@@ -168,11 +169,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Übergabe bereit'), findsOneWidget);
+    expect(findKennung('Übergabe bereit'), findsOneWidget);
 
     await tester.pump(const Duration(minutes: 5, seconds: 1));
 
-    expect(find.text('Übergabe abgelaufen'), findsOneWidget);
+    expect(findKennung('Übergabe abgelaufen'), findsOneWidget);
     expect(find.textContaining('Brich die Übergabe ab'), findsOneWidget);
   });
 

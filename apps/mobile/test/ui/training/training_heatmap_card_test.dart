@@ -15,6 +15,7 @@ import 'package:gainer_mobile/ui/features/training/training_statistics_section.d
 import 'package:gainer_mobile/ui/features/training/training_statistics_view_model.dart';
 
 import '../calendar/calendar_test_support.dart';
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -100,7 +101,7 @@ void main() {
     await _pumpSection(tester, harness, cardio: harness.cardio);
 
     const summary = '3 Trainingstage in den letzten 12 Monaten';
-    expect(find.text('Trainingstage'), findsOneWidget);
+    expect(findKennung('Trainingstage'), findsOneWidget);
     expect(find.text(summary), findsOneWidget);
     expect(find.bySemanticsLabel(summary), findsOneWidget);
     expect(find.text('Weniger'), findsOneWidget);

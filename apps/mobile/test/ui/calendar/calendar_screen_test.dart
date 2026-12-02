@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
@@ -296,7 +297,7 @@ void main() {
     await tapDay(tester, _oct(23));
 
     expect(shownDay(_oct(23)), findsOneWidget);
-    expect(find.text('Plan'), findsOneWidget);
+    expect(findKennung('Plan'), findsOneWidget);
     expect(find.text('Beine'), findsOneWidget);
     // Die Legende am Kalender nennt „Geplant“ ebenfalls.
     expect(
@@ -307,9 +308,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Starten'), findsNothing);
-    expect(find.text('Training'), findsNothing);
-    expect(find.text('Ernährung'), findsNothing);
-    expect(find.text('Check-in'), findsNothing);
+    expect(findKennung('Training'), findsNothing);
+    expect(findKennung('Ernährung'), findsNothing);
+    expect(findKennung('Check-in'), findsNothing);
 
     await tester.tap(find.text('Beine'));
     await settle(tester);
@@ -349,7 +350,7 @@ void main() {
 
     expect(shownDay(_oct(3)), findsOneWidget);
     expect(find.text('Keine Einträge'), findsOneWidget);
-    expect(find.text('Plan'), findsNothing);
+    expect(findKennung('Plan'), findsNothing);
   });
 
   testWidgets('a past day shows done plan, training and nutrition', (
@@ -394,7 +395,7 @@ void main() {
     expect(find.text('Pull'), findsNWidgets(2));
     expect(find.text('58 min · Volumen 1.200 kg'), findsOneWidget);
     expect(find.textContaining('2.350'), findsOneWidget);
-    expect(find.text('kcal übrig'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
     expect(find.text('noch 38 g'), findsOneWidget);
     expect(find.text('82,4 kg'), findsOneWidget);
     expect(find.text('8.432'), findsOneWidget);
@@ -614,7 +615,8 @@ void main() {
 
     final card = find.byKey(const ValueKey('calendar-nutrition-card'));
     await scrollIntoView(tester, card);
-    expect(find.text('kcal gegessen'), findsOneWidget);
+    // Ohne Ziel nur die gegessene Menge (Spec 6.1).
+    expect(find.text('gegessen'), findsOneWidget);
     await tester.tap(card);
     await settle(tester);
 

@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/training_plans_section.dart';
 import 'package:gainer_mobile/ui/features/training/training_schedule_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -412,6 +413,8 @@ void main() {
       );
       expect(saveEnabled(tester), isFalse);
       expect(find.text('Nächste 14 Tage'), findsNothing);
+      // Auch kein Abschnittskopf (Kennung).
+      expect(findKennung('Nächste 14 Tage'), findsNothing);
     });
 
     testWidgets('Plus Plan und Ruhetag ergänzen den Zyklus', (tester) async {

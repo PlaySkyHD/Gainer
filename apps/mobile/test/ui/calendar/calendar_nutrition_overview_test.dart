@@ -117,9 +117,29 @@ void _expectNoTruncatedText(WidgetTester tester) {
   }
 }
 
+/// Leitzahl der Zusammenfassung (Spec 6.1): eine Anzeige mit „kcal“.
 String _centre(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey('calendar-nutrition-centre')))
-    .data!;
+    .widget<GainerReadout>(
+      find.byKey(const ValueKey('calendar-nutrition-centre')),
+    )
+    .value;
+
+/// Alle Anzeigen der Zusammenfassung in Lesereihenfolge: Leitzahl, gegessen
+/// und Ziel (Spec 6.1: „1.264“ + „kcal gegessen“, „2.400“ + „kcal Ziel“).
+List<String> _figures(WidgetTester tester, {Finder? within}) => [
+  for (final readout in tester.widgetList<GainerReadout>(
+    find.descendant(
+      of: within ?? find.byType(GainerNutritionSummary),
+      matching: find.byType(GainerReadout),
+    ),
+  ))
+    readout.value,
+];
+
+/// Warnhinweis mit genau diesem Text, etwa „über Ziel“ an der Leitzahl.
+Finder _warning(String message) => find.byWidgetPredicate(
+  (widget) => widget is GainerWarningText && widget.message == message,
+);
 
 void main() {
   testWidgets('today without food shows the full target as remaining', (
@@ -128,10 +148,12 @@ void main() {
     await _pumpCard(tester, const CalendarNutrition.empty(_target));
 
     expect(_centre(tester), '2.724');
-    expect(find.text('kcal übrig'), findsOneWidget);
-    // Für den schnellen Blick: gegessen und Ziel als eine Zeile unter dem
-    // Ring, je Makro nur der Rest; Ballaststoffe und Salz im Essen-Tab.
-    expect(find.text('0 / 2.724 kcal'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
+    // Für den schnellen Blick: gegessen und Ziel rechts neben der Leitzahl,
+    // je Makro nur der Rest; Ballaststoffe und Salz im Essen-Tab.
+    expect(_figures(tester), ['2.724', '0', '2.724']);
+    expect(find.text('kcal gegessen'), findsOneWidget);
+    expect(find.text('kcal Ziel'), findsOneWidget);
     expect(find.text('noch 332 g'), findsOneWidget);
     expect(find.text('noch 180 g'), findsOneWidget);
     expect(find.text('noch 80 g'), findsOneWidget);
@@ -152,8 +174,10 @@ void main() {
     await _pumpCard(tester, _underTarget);
 
     expect(_centre(tester), '1.484');
-    expect(find.text('kcal übrig'), findsOneWidget);
-    expect(find.text('1.240 / 2.724 kcal'), findsOneWidget);
+    expect(find.text('übrig'), findsOneWidget);
+    expect(_figures(tester), ['1.484', '1.240', '2.724']);
+    expect(find.text('kcal gegessen'), findsOneWidget);
+    expect(find.text('kcal Ziel'), findsOneWidget);
     expect(find.text('Verbrannt'), findsNothing);
     // Rest aus ganzen Gramm, passend zu „82 von 180 g“ in der Beschriftung.
     expect(find.text('noch 98 g'), findsOneWidget);
@@ -206,9 +230,18 @@ void main() {
     );
 
     expect(_centre(tester), '276');
-    final over = tester.widget<Text>(find.text('kcal zu viel'));
-    expect(over.style!.color, GainerColors.light.warning);
-    expect(find.text('kcal übrig'), findsNothing);
+    // Über dem Ziel: Leitzahl in `warning`, darunter „über Ziel“ mit
+    // Warnsymbol (Spec 6.1).
+    expect(
+      tester
+          .widget<GainerReadout>(
+            find.byKey(const ValueKey('calendar-nutrition-centre')),
+          )
+          .color,
+      GainerColors.light.warning,
+    );
+    expect(_warning('über Ziel'), findsOneWidget);
+    expect(find.text('übrig'), findsNothing);
     expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal zu viel'));
   });
 
@@ -226,9 +259,9 @@ void main() {
 
     // Kein leerer grauer Ring, nur die gegessene Menge als Zahl.
     expect(find.byKey(const ValueKey('calendar-nutrition-ring')), findsNothing);
-    expect(find.text('1.240'), findsOneWidget);
-    expect(find.text('kcal gegessen'), findsOneWidget);
-    expect(find.text('kcal übrig'), findsNothing);
+    expect(_figures(tester), ['1.240']);
+    expect(find.text('gegessen'), findsOneWidget);
+    expect(find.text('übrig'), findsNothing);
     expect(find.text('kcal Ziel'), findsNothing);
     expect(find.text('120 g'), findsOneWidget);
     expect(find.text('82 g'), findsOneWidget);
@@ -370,7 +403,7 @@ void main() {
       final card = find.byKey(const ValueKey('calendar-nutrition-card'));
       await scrollIntoView(tester, card);
       expect(_centre(tester), '2.600');
-      expect(find.text('kcal übrig'), findsOneWidget);
+      expect(find.text('übrig'), findsOneWidget);
 
       await tester.tap(card);
       await settle(tester);
@@ -445,13 +478,8 @@ void main() {
       final chip = find.byKey(const ValueKey('nutrition-day-kind-chip'));
       await scrollIntoView(tester, chip);
       expect(find.text('Trainingstag · manuell'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('calendar-nutrition-summary')),
-          matching: find.textContaining('/ 2.600 kcal'),
-        ),
-        findsOneWidget,
-      );
+      final summary = find.byKey(const ValueKey('calendar-nutrition-summary'));
+      expect(_figures(tester, within: summary).last, '2.600');
 
       await tester.tap(chip);
       await settle(tester);
@@ -459,13 +487,7 @@ void main() {
       await settle(tester);
       await scrollIntoView(tester, chip);
       expect(find.text('Ruhetag'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('calendar-nutrition-summary')),
-          matching: find.textContaining('/ 2.200 kcal'),
-        ),
-        findsOneWidget,
-      );
+      expect(_figures(tester, within: summary).last, '2.200');
     });
 
     testWidgets('past days without food and future days show no overview', (

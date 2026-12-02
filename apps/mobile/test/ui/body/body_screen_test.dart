@@ -29,6 +29,7 @@ import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
@@ -480,7 +481,7 @@ void main() {
       await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Verlauf'),
+        findKennung('Verlauf'),
         180,
         scrollable: find.byType(Scrollable).first,
       );
@@ -711,7 +712,7 @@ void main() {
     expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
     // Der Verlauf ist eine Liste: Wochentag zum Datum („Mi., 14. Okt.“).
     expect(find.text('Mi., 14. Okt.'), findsOneWidget);
-    expect(find.text('Verlauf'), findsOneWidget);
+    expect(findKennung('Verlauf'), findsOneWidget);
   });
 
   testWidgets('goal sheet names today as start date like other date rows', (

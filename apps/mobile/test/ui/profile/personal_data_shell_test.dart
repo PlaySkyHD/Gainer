@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../../integration_test/ui_design_fixture.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 
 /// Ablauf über die Shell (#424): Mit leerem, vom Server bestätigtem Profil
@@ -93,7 +94,7 @@ void main() {
     await settle(tester);
     await openTab(tester, 'Mehr');
 
-    expect(find.text('Über dich'), findsOneWidget);
+    expect(findKennung('Über dich'), findsOneWidget);
     expect(find.text('Angaben fehlen'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('more-personal-data-dot')),

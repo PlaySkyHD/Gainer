@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_running_card.dart';
 
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -233,7 +234,7 @@ void main() {
 
     expect(harness.controller.isRunning, isFalse);
     expect(find.byType(CardioDetailScreen), findsOneWidget);
-    expect(find.text('Kennzahlen'), findsOneWidget);
+    expect(findKennung('Kennzahlen'), findsOneWidget);
   });
 
   testWidgets('ab 60 s verwirft erst eine zweite Bestätigung', (tester) async {
