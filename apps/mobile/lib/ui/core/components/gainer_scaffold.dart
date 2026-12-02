@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
-import 'gainer_kennung.dart';
+import 'gainer_section_header.dart';
 import 'gainer_toolbar_button.dart';
 import 'gainer_toolbar_slots.dart';
 
@@ -187,7 +187,9 @@ class _TitleWithEyebrow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GainerKennung(eyebrow),
+              // Ein zu langer Text fällt wie ein Abschnittskopf auf Geist
+              // zurück, statt im Debug-Build am Assert zu scheitern.
+              gainerSectionTitle(context, eyebrow),
               // Abstand für die Umlautpunkte („Übersicht“) unter der Kennung.
               const SizedBox(height: 4),
               // Ohne die Zeilenhöhe des Titels passen beide in den Platz.
