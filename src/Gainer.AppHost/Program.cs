@@ -53,8 +53,8 @@ var backupStorage = builder
         "-dir=/data",
         "-bucket=gainer-backups",
         "-webdav=false",
-        $"-admin.user={backupStorageAccessKey}")
-    .WithArgs(context => context.Args.Add(ReferenceExpression.Create($"-admin.password={backupStorageSecretKey}")))
+        $"-admin.user={backupStorageAccessKey}",
+        ReferenceExpression.Create($"-admin.password={backupStorageSecretKey}"))
     .WithEnvironment("AWS_ACCESS_KEY_ID", backupStorageAccessKey)
     .WithEnvironment("AWS_SECRET_ACCESS_KEY", backupStorageSecretKey)
     .WithHttpEndpoint(targetPort: 8333, name: "s3")
