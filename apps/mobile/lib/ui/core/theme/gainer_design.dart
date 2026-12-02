@@ -1,23 +1,45 @@
 import 'package:flutter/cupertino.dart';
 
+import 'gainer_color_world.dart';
+import 'gainer_color_worlds.dart';
 import 'gainer_colors.dart';
+import 'gainer_cupertino_theme.dart';
 
-/// Stellt die Farbrollen passend zur aktuellen System-Helligkeit bereit.
-/// Ohne Vorfahr-Widget leitet `colorsOf` die Rollen aus dem `CupertinoTheme` ab.
+/// Ebene, deren Palette gerade gilt (Spec 3.7).
+enum GainerLayer {
+  /// Seite.
+  page,
+
+  /// Sheet über der Seite; dunkel eine Stufe heller.
+  sheet,
+
+  /// Anzeigefenster: in Hell und Dunkel dunkel.
+  window,
+}
+
+/// Stellt die Farbrollen der gewählten Farbwelt passend zur aktuellen
+/// Helligkeit und „Kontrast erhöhen“ bereit. Ohne Vorfahr-Widget leitet
+/// `colorsOf` die Rollen der Standardwelt aus dem `CupertinoTheme` ab.
 class GainerDesign extends StatelessWidget {
-  const GainerDesign({required this.child, super.key});
+  const GainerDesign({
+    required this.child,
+    this.colorWorld = GainerColorWorlds.standard,
+    super.key,
+  });
 
+  final GainerColorWorld colorWorld;
   final Widget child;
 
-  static GainerColors colorsOf(BuildContext context) {
-    final scope = context
-        .dependOnInheritedWidgetOfExactType<_GainerDesignScope>();
-    if (scope != null) return scope.colors;
-    return GainerColors.forBrightness(
-      CupertinoTheme.of(context).brightness ?? Brightness.light,
-      highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
-    );
-  }
+  static GainerColors colorsOf(BuildContext context) =>
+      _scopeOf(context)?.colors ?? _fallback(context).page;
+
+  /// Gewählte Farbwelt; ohne Vorfahr-Widget die Standardwelt.
+  static GainerColorWorld worldOf(BuildContext context) =>
+      _scopeOf(context)?.world ?? GainerColorWorlds.standard;
+
+  /// Ebene, deren Palette gerade gilt.
+  static GainerLayer layerOf(BuildContext context) =>
+      _scopeOf(context)?.layer ?? GainerLayer.page;
 
   /// Symbolgröße im Inhalt, die wie SF Symbols mit der Textgröße wächst
   /// (höchstens um den Faktor 1,75). Leisten und Tableiste bleiben fest.
@@ -27,11 +49,61 @@ class GainerDesign extends StatelessWidget {
   }
 
   /// Gibt [child] die Rollen der nächsthöheren Ebene, etwa im Sheet:
-  /// dunkel sind Fläche und Zeilen dort heller als auf der Seite.
+  /// dunkel sind Fläche und Zeilen dort heller als auf der Seite. Sheets im
+  /// Anzeigefenster laufen nicht hierüber, sondern über den Sheet-Rahmen.
   static Widget elevated({
     required BuildContext context,
     required Widget child,
-  }) => _GainerDesignScope(colors: colorsOf(context).elevated, child: child);
+  }) {
+    final scope = _scopeOf(context);
+    final world = scope?.world ?? GainerColorWorlds.standard;
+    final set = scope?.set ?? _fallback(context);
+    return _GainerDesignScope(
+      world: world,
+      set: set,
+      layer: GainerLayer.sheet,
+      colors: set.sheet,
+      child: child,
+    );
+  }
+
+  /// Gibt [child] die Rollen des Anzeigefensters (Pausenleiste,
+  /// Pausentimer, minimiertes Training, Bestätigung): in Hell und Dunkel
+  /// dieselbe dunkle Palette, mit „Kontrast erhöhen“ die HC-Fassung.
+  ///
+  /// Setzt auch `CupertinoTheme` und `MediaQuery.platformBrightness` auf
+  /// dunkel, damit Statusfarben (`GainerStatusColors`, `cardioZoneColor`)
+  /// im Fenster die dunklen Werte wählen.
+  static Widget window({required BuildContext context, required Widget child}) {
+    final scope = _scopeOf(context);
+    final world = scope?.world ?? GainerColorWorlds.standard;
+    final media = MediaQuery.maybeOf(context) ?? const MediaQueryData();
+    final colors = world.window(highContrast: media.highContrast);
+    return MediaQuery(
+      data: media.copyWith(platformBrightness: Brightness.dark),
+      child: CupertinoTheme(
+        data: gainerCupertinoTheme(colors, Brightness.dark),
+        child: _GainerDesignScope(
+          world: world,
+          set: scope?.set ?? _fallback(context),
+          layer: GainerLayer.window,
+          colors: colors,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  static _GainerDesignScope? _scopeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GainerDesignScope>();
+
+  /// Paletten der Standardwelt nach dem `CupertinoTheme`, wenn kein
+  /// `GainerDesign` darüber liegt (einzelne Bausteine in Tests).
+  static GainerPaletteSet _fallback(BuildContext context) =>
+      GainerColorWorlds.standard.palettes(
+        CupertinoTheme.of(context).brightness ?? Brightness.light,
+        highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -39,33 +111,40 @@ class GainerDesign extends StatelessWidget {
     // „Kontrast erhöhen“ in den iOS-Bedienungshilfen schaltet auf die
     // kontrastreichen Rollen, auch für Cupertino-Bausteine.
     final highContrast = MediaQuery.highContrastOf(context);
-    final colors = GainerColors.forBrightness(
-      brightness,
-      highContrast: highContrast,
+    final set = colorWorld.palettes(brightness, highContrast: highContrast);
+    final scope = _GainerDesignScope(
+      world: colorWorld,
+      set: set,
+      layer: GainerLayer.page,
+      colors: set.page,
+      child: child,
     );
-    final scope = _GainerDesignScope(colors: colors, child: child);
     if (!highContrast) return scope;
     return CupertinoTheme(
-      data: CupertinoTheme.of(context).copyWith(
-        primaryColor: colors.accent,
-        primaryContrastingColor: colors.onAccent,
-        textTheme: CupertinoTheme.of(context).textTheme.copyWith(
-          primaryColor: colors.accent,
-          actionTextStyle: CupertinoTheme.of(context).textTheme.actionTextStyle
-              .copyWith(color: colors.accent),
-        ),
-      ),
+      data: gainerCupertinoTheme(set.page, brightness),
       child: scope,
     );
   }
 }
 
 class _GainerDesignScope extends InheritedWidget {
-  const _GainerDesignScope({required this.colors, required super.child});
+  const _GainerDesignScope({
+    required this.world,
+    required this.set,
+    required this.layer,
+    required this.colors,
+    required super.child,
+  });
 
+  final GainerColorWorld world;
+  final GainerPaletteSet set;
+  final GainerLayer layer;
   final GainerColors colors;
 
   @override
   bool updateShouldNotify(_GainerDesignScope oldWidget) =>
-      colors != oldWidget.colors;
+      colors != oldWidget.colors ||
+      world != oldWidget.world ||
+      layer != oldWidget.layer ||
+      set != oldWidget.set;
 }
