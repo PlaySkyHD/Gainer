@@ -70,7 +70,6 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final zone = _zone;
     final typed = _low.text.isNotEmpty && _high.text.isNotEmpty;
     final formatters = [
@@ -117,31 +116,45 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
             },
           )
         else
-          GainerPressable(
-            key: const ValueKey('cardio-zone-hint-button'),
-            effect: GainerPressEffect.dim,
-            semanticHint: widget.onOpenSettings == null
-                ? null
-                : 'Öffnet Persönliche Daten',
-            onTap: widget.onOpenSettings,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: GainerSpacing.xs,
-                vertical: GainerSpacing.xxs,
-              ),
-              child: Text(
-                'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche '
-                'Daten“ angeben, um Zonen vorzuschlagen',
-                key: const ValueKey('cardio-zone-hint'),
-                style: GainerTypography.label.copyWith(
-                  color: widget.onOpenSettings == null
-                      ? colors.secondaryText
-                      : colors.accent,
-                ),
-              ),
+          _ZoneHint(onOpenSettings: widget.onOpenSettings),
+      ],
+    );
+  }
+}
+
+/// Hinweis ohne Zonen: Erklärung in Sekundärtext und, falls möglich, der
+/// Verweis „Persönliche Daten ›“. Kein tippbarer Text ohne Form (Spec 3.4).
+class _ZoneHint extends StatelessWidget {
+  const _ZoneHint({required this.onOpenSettings});
+
+  final VoidCallback? onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final open = onOpenSettings;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche '
+            'Daten“ angeben, um Zonen vorzuschlagen',
+            key: const ValueKey('cardio-zone-hint'),
+            style: GainerTypography.footnote.copyWith(
+              color: colors.secondaryText,
             ),
           ),
-      ],
+          if (open != null)
+            GainerTextAction(
+              key: const ValueKey('cardio-zone-hint-button'),
+              label: 'Persönliche Daten',
+              chevron: true,
+              onPressed: open,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -207,43 +220,61 @@ class _ZoneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return GainerPressable(
-      key: ValueKey('cardio-zone-chip-${zone.number}'),
-      selected: selected,
-      semanticLabel:
-          'Zone ${zone.number}, ${zone.lowBpm} bis ${zone.highBpm} bpm',
-      effect: GainerPressEffect.dim,
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: fill ? GainerSpacing.xxs : GainerSpacing.s,
-          vertical: GainerSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? colors.accent : colors.surface,
-          borderRadius: BorderRadius.circular(GainerRadii.field),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Zone ${zone.number}',
-                maxLines: 1,
-                style: GainerTypography.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: selected ? colors.onAccent : colors.primaryText,
+    final name = selected ? colors.onAccent : colors.primaryText;
+    final range = selected ? colors.onAccent : colors.secondaryText;
+    final nameStyle = GainerTypography.label.copyWith(
+      fontWeight: FontWeight.w600,
+      color: name,
+    );
+    // Auswahl als Umkehrung mit Häkchen wie ein Chip (Spec 3.4, 6.2), frei
+    // Panelfläche mit 1-px-Kante. Nie Signal: Auswahl ist keine Aktion.
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      child: GainerPressable(
+        key: ValueKey('cardio-zone-chip-${zone.number}'),
+        selected: selected,
+        semanticLabel:
+            'Zone ${zone.number}, ${zone.lowBpm} bis ${zone.highBpm} bpm',
+        effect: GainerPressEffect.press,
+        fill: selected ? colors.accent : colors.surface,
+        border: Border.all(color: selected ? colors.accent : colors.edge),
+        borderRadius: BorderRadius.circular(GainerRadii.chip),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: fill ? GainerSpacing.xxs : GainerSpacing.s,
+            vertical: GainerSpacing.xs,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) ...[
+                      Icon(
+                        CupertinoIcons.checkmark_alt,
+                        key: const ValueKey('cardio-zone-chip-check'),
+                        size: GainerDesign.glyph(context, 13),
+                        color: name,
+                      ),
+                      const SizedBox(width: 2),
+                    ],
+                    Text('Zone ${zone.number}', maxLines: 1, style: nameStyle),
+                  ],
                 ),
-              ),
-              Text(
-                '${zone.lowBpm}–${zone.highBpm}',
-                maxLines: 1,
-                style: GainerTypography.caption.copyWith(
-                  color: selected ? colors.onAccent : colors.secondaryText,
+                Text(
+                  '${zone.lowBpm}–${zone.highBpm}',
+                  maxLines: 1,
+                  style: GainerTypography.caption.copyWith(
+                    color: range,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

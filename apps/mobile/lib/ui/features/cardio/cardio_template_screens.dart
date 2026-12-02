@@ -522,7 +522,6 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
   }
 
   Widget _templatePage(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final draft = _draft;
     final invalid = draft.validate();
     final untouchedName = !_nameEdited && _name.text.trim().isEmpty;
@@ -595,13 +594,20 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                           showChevron: true,
                         ),
                       ),
-                    GainerListRow(
-                      key: const ValueKey('cardio-template-add-phase'),
-                      title: 'Phase hinzufügen',
-                      leadingIcon: CupertinoIcons.add_circled_solid,
-                      onTap: _phases.length >= CardioPhase.maxPhases
-                          ? null
-                          : _addPhase,
+                    // Zeilenaktion mit Aktionssymbol Plus (Spec 3.4).
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GainerSpacing.m,
+                        vertical: GainerSpacing.xxs,
+                      ),
+                      child: GainerTextAction(
+                        key: const ValueKey('cardio-template-add-phase'),
+                        label: 'Phase hinzufügen',
+                        glyph: CupertinoIcons.add,
+                        onPressed: _phases.length >= CardioPhase.maxPhases
+                            ? null
+                            : _addPhase,
+                      ),
                     ),
                   ],
                 ),
@@ -613,14 +619,14 @@ class _CardioTemplateEditorState extends State<CardioTemplateEditor> {
                       'Phase, um eine neue anzulegen.',
                     ),
                   ),
+                // Fehler mit Achteck; er wechselt beim Tippen, deshalb ohne
+                // Haptik, nur angesagt.
                 if (error != null) ...[
                   const SizedBox(height: GainerSpacing.s),
-                  Text(
+                  GainerErrorText(
                     error,
                     key: const ValueKey('cardio-template-error'),
-                    style: GainerTypography.label.copyWith(
-                      color: colors.destructive,
-                    ),
+                    haptic: false,
                   ),
                 ],
               ],
@@ -717,7 +723,6 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final error = _error;
     final digits = [
       FilteringTextInputFormatter.digitsOnly,
@@ -868,12 +873,10 @@ class _CardioPhaseEditorState extends State<CardioPhaseEditor> {
                   ),
                   if (error != null) ...[
                     const SizedBox(height: GainerSpacing.s),
-                    Text(
+                    GainerErrorText(
                       error,
                       key: const ValueKey('cardio-phase-error'),
-                      style: GainerTypography.label.copyWith(
-                        color: colors.destructive,
-                      ),
+                      haptic: false,
                     ),
                   ],
                 ],

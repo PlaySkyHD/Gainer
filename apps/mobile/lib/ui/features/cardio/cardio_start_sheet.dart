@@ -216,7 +216,6 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
 
   Widget _phaseList(CardioTemplate template) {
     final zones = _values.zones;
-    final colors = GainerDesign.colorsOf(context);
     return GainerGroupedSection(
       header: 'Phasen',
       footer: _missingZones ? null : _phasesFooter(template),
@@ -232,7 +231,6 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                 'Daten“ Geburtsdatum oder maximale Herzfrequenz ein, dann '
                 'lässt sie sich starten.',
             leadingIcon: CupertinoIcons.exclamationmark_circle,
-            leadingIconBackground: colors.accent,
             showChevron: true,
             onTap: _openSettings,
           ),

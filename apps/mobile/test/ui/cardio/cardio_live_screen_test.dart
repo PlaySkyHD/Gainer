@@ -74,7 +74,7 @@ void main() {
       await scrollIntoView(tester, stats);
       for (final label in ['Dauer', 'Ø-Puls', 'Max-Puls']) {
         expect(
-          find.descendant(of: stats, matching: find.text(label)),
+          find.descendant(of: stats, matching: findKennung(label)),
           findsOneWidget,
         );
       }
@@ -446,9 +446,9 @@ void main() {
 
       expect(harness.controller.isRecovering, isTrue);
       expect(find.byType(CardioDetailScreen), findsNothing);
-      expect(find.text('Erholung'), findsOneWidget);
+      expect(findKennung('Erholung'), findsOneWidget);
       expect(find.text('1:00'), findsOneWidget);
-      expect(find.text('152 bpm'), findsOneWidget);
+      expect(find.text('152'), findsOneWidget);
       expect(find.text('Überspringen'), findsOneWidget);
 
       harness.now = end.add(const Duration(seconds: 18));
@@ -457,7 +457,7 @@ void main() {
       await tester.runAsync(harness.controller.poll);
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('0:42'), findsOneWidget);
-      expect(find.text('140 bpm'), findsOneWidget);
+      expect(find.text('140'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

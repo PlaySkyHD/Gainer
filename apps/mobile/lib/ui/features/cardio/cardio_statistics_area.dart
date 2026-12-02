@@ -359,12 +359,12 @@ class _WeeksCard extends StatelessWidget {
             goal: progress.weeklyTargetMinutes,
             // Vergangene Wochen ruhiger als die laufende, aber mit 3:1
             // (mit „Kontrast erhöhen“ 4,5:1) gegen die Karte: an den Balken
-            // stehen keine Werte.
+            // stehen keine Werte. Die laufende Woche in Textfarbe (Spec 3.4).
             barColor: toneAtContrast(
-              [colors.surface, colors.accent],
+              [colors.surface, colors.primaryText],
               graphicContrast(highContrast: MediaQuery.highContrastOf(context)),
             ),
-            currentColor: colors.accent,
+            currentColor: colors.primaryText,
             goalColor: colors.secondaryText,
             surfaceColor: colors.surface,
             labelStyle: labelStyle,
@@ -410,16 +410,10 @@ class _FitnessCard extends StatelessWidget {
         : null;
     return GainerCard(
       key: const ValueKey('cardio-stats-fitness'),
+      header: const GainerPanelHeader(kennung: 'Aerobe Form'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Aerobe Form',
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.xxs),
           Text('Effizienzfaktor (Watt ÷ Puls)', style: labelStyle),
           const SizedBox(height: GainerSpacing.s),
           if (hint != null)
@@ -442,7 +436,7 @@ class _FitnessCard extends StatelessWidget {
                           points[i].efficiency,
                         ),
                     ],
-                    color: colors.accent,
+                    color: colors.primaryText,
                   ),
                 ],
                 gridColor: colors.separator,

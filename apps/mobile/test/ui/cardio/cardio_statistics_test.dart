@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../training/contrast_test_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
@@ -245,7 +246,7 @@ void main() {
 
     expect(find.text('bei 150 W: 138 → 131 bpm'), findsOneWidget);
     expect(find.byKey(const ValueKey('cardio-stats-power-hint')), findsNothing);
-    expect(find.text('Aerobe Form'), findsOneWidget);
+    expect(findKennung('Aerobe Form'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

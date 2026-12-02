@@ -90,7 +90,19 @@ String cardioZoneLabel(HeartRateZoneState state, {required bool hasSensor}) =>
       HeartRateZoneState.none => hasSensor ? 'Kein Signal' : 'Kein Gurt',
     };
 
-/// Farbe des Zonenstatus.
+/// Symbol des Zonenstatus, damit er ohne Farbe erkennbar ist (Spec 3.4):
+/// „Im Zielbereich“ mit Haken, „Zu hoch“ mit ↑, „Zu niedrig“ mit ↓. Ohne
+/// Signal steht nur das Wort.
+IconData? cardioZoneSymbol(HeartRateZoneState state) => switch (state) {
+  HeartRateZoneState.inZone => CupertinoIcons.checkmark_alt,
+  HeartRateZoneState.above => CupertinoIcons.arrow_up,
+  HeartRateZoneState.below => CupertinoIcons.arrow_down,
+  HeartRateZoneState.noSignal || HeartRateZoneState.none => null,
+};
+
+/// Farbe des Zonenstatus. Normal ist neutral (Textfarbe), nur Abweichungen
+/// haben Farbe: „Zu hoch“ Rot, „Zu niedrig“ Stahlblau. Die Farbe trägt nie
+/// allein, dazu gehören [cardioZoneSymbol] und [cardioZoneLabel].
 Color cardioZoneColor(
   BuildContext context,
   GainerColors colors,
@@ -110,6 +122,59 @@ Color cardioZoneColor(
     ),
     _ => colors.secondaryText,
   };
+}
+
+/// Zonenstatus als Symbol und Wort in der Statusfarbe, etwa „↑ Zu hoch“.
+/// VoiceOver liest nur das Wort; das Symbol wiederholt es für den Blick.
+class CardioZoneStatus extends StatelessWidget {
+  const CardioZoneStatus({
+    required this.state,
+    required this.hasSensor,
+    this.style,
+    this.textKey,
+    super.key,
+  });
+
+  final HeartRateZoneState state;
+  final bool hasSensor;
+
+  /// Schriftrolle ohne Farbe; Standard `headline`.
+  final TextStyle? style;
+
+  /// Key des Worts, etwa für Tests, die Text und Farbe lesen.
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final color = cardioZoneColor(context, colors, state);
+    final text = (style ?? GainerTypography.headline).copyWith(color: color);
+    final symbol = cardioZoneSymbol(state);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (symbol != null) ...[
+          ExcludeSemantics(
+            child: Icon(
+              symbol,
+              key: const ValueKey('cardio-zone-symbol'),
+              size: GainerDesign.glyph(context, text.fontSize ?? 17),
+              color: color,
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xxs),
+        ],
+        Flexible(
+          child: Text(
+            cardioZoneLabel(state, hasSensor: hasSensor),
+            key: textKey,
+            textAlign: TextAlign.center,
+            style: text,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Text für ein Bluetooth-Problem.

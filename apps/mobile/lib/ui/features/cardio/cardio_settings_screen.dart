@@ -189,7 +189,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
             ),
             GainerListRow(
               title: 'Cardio nach Krafttraining anbieten',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('cardio-settings-offer'),
                 value: values.offerAfterStrength,
                 onChanged: (value) => _update(
@@ -244,7 +244,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           children: [
             GainerListRow(
               title: 'Alarm bei Verlassen des Zielbereichs',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('cardio-settings-alerts'),
                 value: values.alertsEnabled,
                 onChanged: (value) => _update(
@@ -283,7 +283,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           children: [
             GainerListRow(
               title: 'Sprachansagen',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('cardio-settings-voice'),
                 value: values.voiceEnabled,
                 onChanged: (value) =>

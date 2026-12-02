@@ -33,7 +33,9 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Ruhepuls und HRV'), findsOneWidget);
+    // Der Abschnitt ist an Hinweis und Weg zur Messung erkennbar, nicht am
+    // Kopf: Paket B oder Z kann ihn so zur Kennung kürzen.
+    expect(find.byKey(const ValueKey('body-open-hrv')), findsOneWidget);
     expect(
       find.textContaining('Eine HRV-Messung mit Pulsgurt zeigt hier'),
       findsOneWidget,
