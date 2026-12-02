@@ -106,10 +106,11 @@ class GainerPillButton extends StatelessWidget {
       GainerPillVariant.plain => null,
     };
     final header = GainerHeaderActionScope.of(context);
-    Widget key = header
+    final key = header
         ? _headerKey(
             colors,
             enabled: enabled,
+            signal: signal,
             fill: fill,
             content: content,
             contour: contour,
@@ -118,21 +119,26 @@ class GainerPillButton extends StatelessWidget {
             context,
             colors,
             enabled: enabled,
+            signal: signal,
             fill: fill,
             content: content,
             contour: contour,
           );
-    if (signal) {
-      key = GainerSignalSurface(kind: GainerSignalKind.key, child: key);
-    }
     if (!expand || header) return key;
     return SizedBox(width: double.infinity, child: key);
   }
+
+  /// Markiert die Fläche als Signaltaste. Die Markierung sitzt unter der
+  /// Überblendung, damit ein Wechsel tonal → Signal sie nicht neu aufbaut.
+  static Widget _marked(bool signal, Widget key) => signal
+      ? GainerSignalSurface(kind: GainerSignalKind.key, child: key)
+      : key;
 
   Widget _key(
     BuildContext context,
     GainerColors colors, {
     required bool enabled,
+    required bool signal,
     required Color fill,
     required Color content,
     required Color? contour,
@@ -158,39 +164,45 @@ class GainerPillButton extends StatelessWidget {
       label: isLoading ? '$label, lädt' : label,
       child: _PressedFace(
         enabled: enabled && !plain,
+        state: (variant, enabled || isLoading),
         fill: fill,
-        builder: (context, face, offset) => Transform.translate(
-          offset: offset,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              border: contour == null ? null : Border.all(color: contour),
-              borderRadius: radius,
-            ),
-            child: CupertinoButton(
-              minimumSize: Size(
-                GainerSizes.minHit,
-                plain ? GainerSizes.minHit : GainerSizes.key,
+        builder: (context, face, offset) => _marked(
+          signal,
+          Transform.translate(
+            offset: offset,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: contour == null ? null : Border.all(color: contour),
+                borderRadius: radius,
               ),
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? GainerSpacing.s : 20,
-              ),
-              color: face,
-              disabledColor: face,
-              // Tasten mit Fläche dunkeln beim Drücken ab; ohne Fläche
-              // blendet der Text ab wie bei iOS.
-              pressedOpacity: plain ? GainerPressFeedback.pressedOpacity : null,
-              borderRadius: radius,
-              onPressed: enabled ? onPressed : null,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Opacity(
-                    opacity: isLoading ? 0 : 1,
-                    child: ExcludeSemantics(child: caption),
-                  ),
-                  if (isLoading) CupertinoActivityIndicator(color: content),
-                ],
+              child: CupertinoButton(
+                minimumSize: Size(
+                  GainerSizes.minHit,
+                  plain ? GainerSizes.minHit : GainerSizes.key,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? GainerSpacing.s : 20,
+                ),
+                color: face,
+                disabledColor: face,
+                // Tasten mit Fläche dunkeln beim Drücken ab; ohne Fläche
+                // blendet der Text ab wie bei iOS.
+                pressedOpacity: plain
+                    ? GainerPressFeedback.pressedOpacity
+                    : null,
+                borderRadius: radius,
+                onPressed: enabled ? onPressed : null,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: isLoading ? 0 : 1,
+                      child: ExcludeSemantics(child: caption),
+                    ),
+                    if (isLoading) CupertinoActivityIndicator(color: content),
+                  ],
+                ),
               ),
             ),
           ),
@@ -204,6 +216,7 @@ class GainerPillButton extends StatelessWidget {
   Widget _headerKey(
     GainerColors colors, {
     required bool enabled,
+    required bool signal,
     required Color fill,
     required Color content,
     required Color? contour,
@@ -217,44 +230,48 @@ class GainerPillButton extends StatelessWidget {
       excludeSemantics: true,
       child: _PressedFace(
         enabled: enabled && !plain,
+        state: (variant, enabled || isLoading),
         fill: fill,
         builder: (context, face, offset) => CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: const Size.square(GainerSizes.minHit),
           pressedOpacity: plain ? GainerPressFeedback.pressedOpacity : null,
           onPressed: enabled ? onPressed : null,
-          child: Transform.translate(
-            offset: offset,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: face, borderRadius: radius),
+          child: _marked(
+            signal,
+            Transform.translate(
+              offset: offset,
               child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  border: contour == null ? null : Border.all(color: contour),
-                  borderRadius: radius,
-                ),
-                child: SizedBox(
-                  height: GainerSizes.headerKey,
-                  child: Padding(
-                    // Knapp wie ein Chip: Der Titel des Sheet-Kopfs bleibt
-                    // mittig, solange beide Seiten Platz lassen.
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: _headerKeyPadding,
-                    ),
-                    child: Center(
-                      widthFactor: 1,
-                      child: isLoading
-                          ? CupertinoActivityIndicator(
-                              color: content,
-                              radius: 8,
-                            )
-                          : Text(
-                              label,
-                              maxLines: 1,
-                              style: GainerTypography.buttonCompact.copyWith(
+                decoration: BoxDecoration(color: face, borderRadius: radius),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: contour == null ? null : Border.all(color: contour),
+                    borderRadius: radius,
+                  ),
+                  child: SizedBox(
+                    height: GainerSizes.headerKey,
+                    child: Padding(
+                      // Knapp wie ein Chip: Der Titel des Sheet-Kopfs bleibt
+                      // mittig, solange beide Seiten Platz lassen.
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _headerKeyPadding,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        child: isLoading
+                            ? CupertinoActivityIndicator(
                                 color: content,
+                                radius: 8,
+                              )
+                            : Text(
+                                label,
+                                maxLines: 1,
+                                style: GainerTypography.buttonCompact.copyWith(
+                                  color: content,
+                                ),
                               ),
-                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -267,38 +284,74 @@ class GainerPillButton extends StatelessWidget {
   }
 }
 
-/// Fläche einer Taste mit Druck und Überblendung: Ein Wechsel von [fill]
-/// (etwa „Pause starten“ tonal → Signal) blendet in 160 ms über, der Druck
-/// kommt aus [GainerKeyPress]. [builder] bekommt Fläche und Versatz.
-class _PressedFace extends StatelessWidget {
+/// Fläche einer Taste mit Druck und Überblendung: Wechselt die Variante oder
+/// der Zustand (etwa „Pause starten“ tonal → Signal), blendet [fill] in
+/// 160 ms über. Ein Wechsel von Erscheinungsbild oder Farbwelt gilt sofort
+/// (Abschnitt 7). Der Druck kommt aus [GainerKeyPress]; [builder] bekommt
+/// Fläche und Versatz.
+class _PressedFace extends StatefulWidget {
   const _PressedFace({
     required this.enabled,
     required this.fill,
+    required this.state,
     required this.builder,
   });
 
   final bool enabled;
   final Color fill;
+
+  /// Variante und Zustand; nur ihr Wechsel blendet über.
+  final Object state;
   final Widget Function(BuildContext context, Color face, Offset offset)
   builder;
 
   @override
+  State<_PressedFace> createState() => _PressedFaceState();
+}
+
+class _PressedFaceState extends State<_PressedFace>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: GainerPillButton.fade,
+    value: 1,
+  );
+  late ColorTween _tween = ColorTween(begin: widget.fill, end: widget.fill);
+
+  Color get _rest =>
+      _tween.transform(Curves.easeOutCubic.transform(_fade.value)) ??
+      widget.fill;
+
+  @override
+  void didUpdateWidget(_PressedFace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fill == widget.fill) return;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (oldWidget.state == widget.state || reduceMotion) {
+      _tween = ColorTween(begin: widget.fill, end: widget.fill);
+      _fade.value = 1;
+      return;
+    }
+    _tween = ColorTween(begin: _rest, end: widget.fill);
+    _fade.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: fill),
-      duration: reduceMotion ? Duration.zero : GainerPillButton.fade,
-      curve: Curves.easeOutCubic,
-      builder: (context, rest, _) => GainerKeyPress(
-        enabled: enabled,
-        builder: (context, pressed, _) => builder(
+    return AnimatedBuilder(
+      animation: _fade,
+      builder: (context, _) => GainerKeyPress(
+        enabled: widget.enabled,
+        builder: (context, pressed, _) => widget.builder(
           context,
-          GainerPressFeedback.pressedFill(
-            rest ?? fill,
-            colors.pressShade,
-            pressed,
-          ),
+          GainerPressFeedback.pressedFill(_rest, colors.pressShade, pressed),
           GainerPressFeedback.pressedOffset(context, pressed),
         ),
       ),

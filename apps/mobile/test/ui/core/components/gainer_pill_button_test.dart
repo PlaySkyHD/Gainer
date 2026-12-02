@@ -442,6 +442,65 @@ void _graphitKeys() {
     }
   });
 
+  group('Überblendung', () {
+    Widget pause({required bool suggested}) => GainerPillButton(
+      label: 'Pause starten',
+      variant: suggested ? GainerPillVariant.filled : GainerPillVariant.tonal,
+      onPressed: () {},
+    );
+
+    testWidgets('„Pause starten“ tonal → Signal blendet in 160 ms über', (
+      tester,
+    ) async {
+      final colors = GainerColors.light;
+      await _pumpKey(tester, pause(suggested: false));
+      expect(_button(tester).color, colors.elevatedSurface);
+      await _pumpKey(tester, pause(suggested: true));
+      await tester.pump(const Duration(milliseconds: 60));
+      final between = _button(tester).color!;
+      expect(between, isNot(colors.elevatedSurface));
+      expect(between, isNot(colors.signal));
+      await tester.pump(GainerPillButton.fade);
+      expect(_button(tester).color, colors.signal);
+    });
+
+    testWidgets('Hell → Dunkel wechselt sofort, ohne Überblendung', (
+      tester,
+    ) async {
+      await _pumpKey(tester, pause(suggested: false));
+      await _pumpKey(
+        tester,
+        pause(suggested: false),
+        brightness: Brightness.dark,
+      );
+      expect(_button(tester).color, GainerColors.dark.elevatedSurface);
+    });
+
+    testWidgets('bei reduzierter Bewegung sofort', (tester) async {
+      await _pumpKey(tester, pause(suggested: false), disableAnimations: true);
+      await _pumpKey(tester, pause(suggested: true), disableAnimations: true);
+      expect(_button(tester).color, GainerColors.light.signal);
+    });
+  });
+
+  testWidgets('Zahlenleiste bei Textgröße 2,0 auf 320 pt ohne Überlauf', (
+    tester,
+  ) async {
+    await _pumpKey(
+      tester,
+      GainerNumericAccessoryBar(
+        onPrevious: () {},
+        onNext: () {},
+        onDone: () {},
+        onHideKeyboard: () {},
+      ),
+      textScale: 2,
+      width: 320,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Fertig'), findsOneWidget);
+  });
+
   group('Überlauf mit echter Schrift', () {
     setUpAll(loadGainerFonts);
 
