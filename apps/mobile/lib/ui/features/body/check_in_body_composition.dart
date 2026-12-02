@@ -3,7 +3,6 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../core/components/components.dart';
-import '../../core/theme.dart';
 
 /// Kurze Erklärung unter der fettfreien Masse.
 const leanBodyMassFootnote =
@@ -171,39 +170,29 @@ class CheckInBodyComposition {
     required bool open,
     required String unitLabel,
   }) {
-    final colors = GainerDesign.colorsOf(context);
     final summary = [
       if (bodyFat.text.trim().isNotEmpty) '${bodyFat.text.trim()} %',
       if (leanMass.text.trim().isNotEmpty) '${leanMass.text.trim()} $unitLabel',
     ].join(' · ');
-    return Semantics(
+    return GainerListRow(
+      key: const ValueKey('body-checkin-more'),
+      title: 'Weitere Messwerte',
+      // Eingeklappt sagt die Zeile, was darunter liegt, oder zeigt die Werte.
+      subtitle: _collapsedSubtitle(open: open, summary: summary),
       expanded: open,
-      child: GainerListRow(
-        key: const ValueKey('body-checkin-more'),
-        title: 'Weitere Messwerte',
-        // Eingeklappt sagt die Zeile, was darunter liegt, oder zeigt die Werte.
-        subtitle: open
-            ? null
-            : summary.isEmpty
-            ? 'Körperfett, fettfreie Masse'
-            : summary,
-        trailing: AnimatedRotation(
-          turns: open ? .5 : 0,
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          child: Icon(
-            CupertinoIcons.chevron_down,
-            size: 16,
-            color: colors.placeholderText,
-          ),
-        ),
-        onTap: () {
-          GainerHaptics.selection();
-          expanded.value = !open;
-        },
-      ),
+      onTap: () {
+        GainerHaptics.selection();
+        expanded.value = !open;
+      },
     );
+  }
+
+  static String? _collapsedSubtitle({
+    required bool open,
+    required String summary,
+  }) {
+    if (open) return null;
+    return summary.isEmpty ? 'Körperfett, fettfreie Masse' : summary;
   }
 
   static double? _parse(TextEditingController controller) =>

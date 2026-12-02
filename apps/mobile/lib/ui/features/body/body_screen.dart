@@ -27,7 +27,10 @@ import 'body_goal_summary.dart';
 import 'body_view_model.dart';
 import 'body_weight_hero.dart';
 import 'check_in_body_composition.dart';
+import 'check_in_date_chips.dart';
 import 'check_in_format.dart';
+import 'check_in_tiles.dart';
+import 'check_in_weight_panel.dart';
 import 'resting_history_card.dart';
 
 const _checkInTitle = 'Check-in';
@@ -107,7 +110,10 @@ class BodyScreen extends StatefulWidget {
 class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _startWeight = TextEditingController();
   late final TextEditingController _targetWeight = TextEditingController();
-  late final TextEditingController _checkInWeight = TextEditingController();
+
+  /// Gewicht im Check-in; setzt die Eingabe wie eine Anzeige (Kerning).
+  late final TextEditingController _checkInWeight =
+      ReadoutTextEditingController();
 
   /// Gewichtsfeld im Check-in; ein neuer Check-in setzt den Fokus hinein.
   final _checkInWeightFocus = FocusNode();
@@ -132,6 +138,18 @@ class _BodyScreenState extends State<BodyScreen> {
   late DateTime _startDate = _now();
   DateTime? _targetDate;
   late DateTime _checkInDate = _now();
+
+  /// Sind die Zeilen Zu Bett, Aufgestanden und Dauer unter der Kachel
+  /// „Schlaf“ aufgeklappt?
+  bool _sleepOpen = false;
+
+  /// Zählt die Speicherversuche; ein erneutes „Sichern“ ohne Gewicht sagt
+  /// den Feldfehler noch einmal an.
+  int _saveAttempts = 0;
+
+  /// Ausreißer-Rückfrage im Sheet; nach dem Erscheinen holt das Sheet sie
+  /// ins Bild, auch über der Tastatur eines kleinen iPhones.
+  final _outlierKey = GlobalKey();
 
   // Schlaf als Minuten seit Mitternacht; null = nicht gesetzt.
   int? _bedMinutes;
@@ -423,11 +441,16 @@ class _BodyScreenState extends State<BodyScreen> {
         showChevron: true,
         onTap: () => _openGoal(model),
       ),
+      // Ein Wert, keine Aktion: Symbol wie die Nachbarzeilen, damit die Titel
+      // fluchten, und der Wert in Textfarbe mit fester Ziffernbreite.
       if (model.observedExpenditureKcal case final kilocalories?)
         GainerListRow(
           key: const ValueKey('body-observed-expenditure'),
           title: 'Verbrauch (beobachtet)',
+          subtitle: 'aus Gewichtsverlauf und Essen',
+          leadingIcon: CupertinoIcons.gauge,
           value: ObservedExpenditures.roundedKcalText(kilocalories),
+          valueColor: GainerDesign.colorsOf(context).primaryText,
         ),
       if (model.energyCalculator case final feature?)
         _calculatorRow(model, feature),
@@ -510,22 +533,18 @@ class _BodyScreenState extends State<BodyScreen> {
     final waiting = snapshot.pendingResting
         .where((item) => item.localDate == today)
         .firstOrNull;
-    final colors = GainerDesign.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Wie die Überschrift einer gruppierten Liste.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
+        // Wie der Kopf einer gruppierten Liste: Kennung „HEUTE“.
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            GainerSpacing.m - GainerSpacing.xxs,
             0,
-            GainerSpacing.m,
+            GainerSpacing.m - GainerSpacing.xxs,
             GainerSpacing.xs,
           ),
-          child: Text(
-            'Heute',
-            style: GainerTypography.label.copyWith(color: colors.secondaryText),
-          ),
+          child: GainerSectionHeader(title: 'Heute'),
         ),
         GainerPillButton(
           key: const ValueKey('body-today-empty'),
@@ -808,6 +827,7 @@ class _BodyScreenState extends State<BodyScreen> {
     _existingSleepMinutes = existing?.sleepMinutes;
     _sleepFromHealth = false;
     _healthSleep = null;
+    _sleepOpen = false;
   }
 
   /// Formular-Sheet für Ziel oder Check-in; „Sichern“ ist die Abschlussaktion.
@@ -956,66 +976,89 @@ class _BodyScreenState extends State<BodyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        CheckInDateChips(
+          value: _checkInDate,
+          today: _now(),
+          onChanged: model.isSaving
+              ? null
+              : (picked) => rebuild(() {
+                  _autofocusPending = false;
+                  _checkInDate = picked;
+                  _prefillCheckIn(model, _checkInDate);
+                  unawaited(_loadHealth(model, _checkInDate));
+                }),
+        ),
+        const SizedBox(height: GainerSpacing.s),
         ListenableBuilder(
           listenable: _checkInWeight,
-          builder: (context, _) => GainerGroupedSection(
-            footer:
-                _healthWeightText != null &&
-                    _checkInWeight.text == _healthWeightText
-                ? 'Gewicht aus Apple Health'
-                : null,
-            children: [
-              GainerDateRow(
-                key: const ValueKey('body-checkin-date'),
-                title: 'Datum',
-                value: _checkInDate,
-                format: (date) => formatGermanRelativeDate(date, today: _now()),
-                maximum: _now(),
-                onChanged: model.isSaving
-                    ? null
-                    : (picked) => rebuild(() {
-                        _autofocusPending = false;
-                        _checkInDate = DateTime(
-                          picked.year,
-                          picked.month,
-                          picked.day,
-                        );
-                        _prefillCheckIn(model, _checkInDate);
-                        unawaited(_loadHealth(model, _checkInDate));
-                      }),
-              ),
-              // Feld und Ausreißer-Hinweis in einem Eintrag: keine Trennlinie
-              // zwischen der Zahl und dem, was zu ihr gesagt wird.
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _numberRow(
-                    'Gewicht',
-                    _checkInWeight,
-                    unit: unitLabel,
-                    placeholder: switch (_referenceCheckIn(model)) {
-                      final reference? => 'zuletzt ${_plainWeight(reference)}',
-                      null => _emptyPlaceholder,
-                    },
-                    errorText: _weightError(errors['weightKg']),
-                    fieldKey: const ValueKey('body-checkin-weight'),
-                    focusNode: _checkInWeightFocus,
-                  ),
-                  ?_outlierHint(sheetContext, model),
-                ],
-              ),
-            ],
-          ),
+          builder: (context, _) =>
+              _weightPanel(sheetContext, model, errors['weightKg']),
         ),
-        const SizedBox(height: GainerSpacing.m),
+        const SizedBox(height: GainerSpacing.panelGap),
+        CheckInTileRow(
+          start: _sleepTile(rebuild, errors['sleepMinutes']),
+          end: _stepsTile(model, errors['steps']),
+        ),
+        _sleepRows(rebuild, errors['sleepMinutes']),
+        const SizedBox(height: GainerSpacing.panelGap),
         _composition.section(unitLabel: unitLabel, errors: errors),
-        const SizedBox(height: GainerSpacing.l),
-        _sleepSection(rebuild, errors['sleepMinutes']),
-        const SizedBox(height: GainerSpacing.l),
-        _stepsSection(model, errors['steps']),
       ],
     );
+  }
+
+  /// Panel „Gewicht“: Anzeigefeld, Feldfehler, Waagen-Skala und
+  /// Ausreißer-Rückfrage.
+  Widget _weightPanel(
+    BuildContext sheetContext,
+    BodyViewModel model,
+    String? fieldError,
+  ) {
+    final reference = _referenceCheckIn(model);
+    final error = _weightError(fieldError);
+    final outlier = _outlierHint(sheetContext, model);
+    return CheckInWeightPanel(
+      field: CheckInWeightField(
+        controller: _checkInWeight,
+        focusNode: _checkInWeightFocus,
+        unit: _unitLabel(_unit),
+        spokenUnit: _unit == BodyWeightUnit.kilograms ? 'Kilogramm' : 'Pfund',
+        placeholder: reference == null ? null : _plainWeight(reference),
+        fieldKey: const ValueKey('body-checkin-weight'),
+      ),
+      value: _parseEditableDouble(_checkInWeight),
+      reference: reference == null
+          ? null
+          : weightForDisplay(reference.weightKg, _unit),
+      referenceLabel: reference == null ? null : _referenceLabel(reference),
+      error: error == null
+          ? null
+          : GainerErrorText(
+              error,
+              key: const ValueKey('body-checkin-weight-error'),
+              occurrence: _saveAttempts,
+            ),
+      outlier: outlier == null
+          ? null
+          : KeyedSubtree(key: _outlierKey, child: outlier),
+      footer:
+          _healthWeightText != null && _checkInWeight.text == _healthWeightText
+          ? 'Gewicht aus Apple Health'
+          : null,
+    );
+  }
+
+  /// „zuletzt 82,5 kg · gestern“ in der Kopfzeile des Gewichts.
+  String _referenceLabel(DailyCheckIn reference) {
+    final day = switch (DateTime.tryParse(reference.localDate)) {
+      final date? => switch (formatGermanRelativeDate(date, today: _now())) {
+        'Heute' => 'heute',
+        'Gestern' => 'gestern',
+        final text => text,
+      },
+      null => null,
+    };
+    final weight = _formatWeight(reference.weightKg).replaceAll(' ', _nbsp);
+    return ['zuletzt $weight', ?day].join(' · ');
   }
 
   /// Feldfehler am Gewicht, solange die Eingabe der beim Sichern gleicht;
@@ -1071,7 +1114,7 @@ class _BodyScreenState extends State<BodyScreen> {
     // Zahl und Einheit bleiben bei großer Schrift auf einer Zeile.
     String weight(double amount) =>
         '${formatGermanNumber(amount, maxDecimals: 2)}$_nbsp$unitLabel';
-    return _OutlierHint(
+    return CheckInOutlierHint(
       message: message,
       suggestion: shifted == null ? null : '${weight(shifted)} meinen?',
       confirmLabel: '${weight(value)} ist richtig',
@@ -1139,7 +1182,27 @@ class _BodyScreenState extends State<BodyScreen> {
     if (_outlierMessage(model) case final message?) {
       unawaited(gainerAnnounce(context, message, assertive: true));
     }
+    _revealOutlier();
     return false;
+  }
+
+  /// Holt die Rückfrage nach dem Erscheinen ganz ins Bild: Auf einem
+  /// kleinen iPhone mit Tastatur liegt sie sonst unter dem Rand.
+  void _revealOutlier() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _outlierKey.currentContext;
+      if (!mounted || target == null || !target.mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          duration: MediaQuery.disableAnimationsOf(target)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ),
+      );
+    });
   }
 
   /// Körperziel: Zusammenfassung oben, darunter Art, Gewichte und Zeitraum.
@@ -1392,56 +1455,127 @@ class _BodyScreenState extends State<BodyScreen> {
     return value != null && value.isFinite && value > 0 ? value : null;
   }
 
-  String? _sleepFooter() {
-    if (_sleepTimesInvalid) {
-      return 'Diese Uhrzeit gibt es in der Nacht der Zeitumstellung nicht.';
-    }
-    return _sleepFromHealth ? 'Schlaf aus Apple Health' : null;
-  }
+  /// Gespeicherte Dauer ohne neu eingetragene Uhrzeiten.
+  bool get _sleepStoredOnly =>
+      _bedMinutes == null &&
+      _wakeMinutes == null &&
+      _existingSleepMinutes != null;
 
-  /// Zu Bett, Aufgestanden und Dauer in einer Gruppe. Die Dauer folgt aus den
-  /// Uhrzeiten; ohne Uhrzeiten steht dort der gespeicherte Wert.
-  Widget _sleepSection(StateSetter rebuild, String? errorText) {
+  /// Dauer aus den Uhrzeiten, sonst die gespeicherte; `null` ohne Schlaf.
+  int? get _sleepDuration =>
+      _sleepWindow()?.minutes ??
+      (_sleepStoredOnly ? _existingSleepMinutes : null);
+
+  /// Herkunft unter der Dauer: „aus Apple Health“, „ohne Uhrzeiten“ oder die
+  /// eingetragenen Uhrzeiten „23:00–07:00“.
+  String? _sleepNote() {
     final bed = _bedMinutes;
     final wake = _wakeMinutes;
-    final storedOnly =
-        bed == null && wake == null && _existingSleepMinutes != null;
-    final duration =
-        _sleepWindow()?.minutes ?? (storedOnly ? _existingSleepMinutes : null);
-    return GainerGroupedSection(
-      header: 'Schlaf',
-      footer: errorText ?? _sleepFooter(),
-      children: [
-        _timeRow(
-          'Zu Bett',
-          const ValueKey('body-checkin-bedtime'),
-          bed,
-          _defaultBedMinutes,
-          (minutes) => rebuild(() {
-            _bedMinutes = minutes;
-            _sleepFromHealth = false;
-          }),
-        ),
-        _timeRow(
-          'Aufgestanden',
-          const ValueKey('body-checkin-wake'),
-          wake,
-          _defaultWakeMinutes,
-          (minutes) => rebuild(() {
-            _wakeMinutes = minutes;
-            _sleepFromHealth = false;
-          }),
-        ),
-        GainerListRow(
-          key: const ValueKey('body-checkin-sleep-duration'),
-          title: 'Dauer',
-          // Ein Check-in speichert nur die Dauer: Ohne neu eingetragene
-          // Zu-Bett- und Aufstehzeit beschreibt die Zeile den Wert, statt
-          // wie eine Systemmeldung zu klingen.
-          subtitle: storedOnly ? 'ohne Uhrzeiten' : null,
-          value: duration == null ? '–' : formatSleepDuration(duration),
-        ),
-      ],
+    if (_sleepFromHealth) return 'aus Apple Health';
+    if (_sleepStoredOnly) return 'ohne Uhrzeiten';
+    if (bed != null && wake != null) {
+      return '${formatMinuteOfDay(bed)}–${formatMinuteOfDay(wake)}';
+    }
+    return null;
+  }
+
+  /// Die Uhrzeiten stehen offen, solange sie etwas zu sagen haben: nach
+  /// einem Tipp auf die Kachel, bei einem Fehler am Schlaf und bei einer
+  /// Uhrzeit, die es in der Nacht der Zeitumstellung nicht gibt.
+  bool _sleepRowsOpen(String? errorText) =>
+      _sleepOpen || errorText != null || _sleepTimesInvalid;
+
+  /// Kachel „Schlaf“: die Dauer als Anzeige mit Herkunft, ohne Schlaf die
+  /// Zeilenaktion „Eintragen“. Ein Tipp klappt Zu Bett, Aufgestanden und
+  /// Dauer darunter auf.
+  Widget _sleepTile(StateSetter rebuild, String? errorText) {
+    final duration = _sleepDuration;
+    final note = _sleepNote();
+    final open = _sleepRowsOpen(errorText);
+    return CheckInTile(
+      key: const ValueKey('body-checkin-sleep'),
+      kennung: 'Schlaf',
+      value: duration == null
+          ? const CheckInTileAction(label: 'Eintragen')
+          : CheckInDurationReadout(minutes: duration),
+      footnote: note,
+      semanticsLabel: [
+        'Schlaf',
+        if (duration == null) 'Eintragen' else spokenSleepDuration(duration),
+        ?note,
+      ].join(', '),
+      semanticsHint: 'Uhrzeiten bearbeiten',
+      expanded: open,
+      // Mit Fehler bleibt sie offen, damit der Hinweis sichtbar bleibt.
+      onTap: errorText != null || _sleepTimesInvalid
+          ? null
+          : () {
+              GainerHaptics.selection();
+              rebuild(() => _sleepOpen = !_sleepOpen);
+            },
+    );
+  }
+
+  /// Zu Bett, Aufgestanden und Dauer unter der Kachel „Schlaf“, aufgeklappt
+  /// in 220 ms. Die Dauer folgt aus den Uhrzeiten; ohne Uhrzeiten steht dort
+  /// der gespeicherte Wert.
+  Widget _sleepRows(StateSetter rebuild, String? errorText) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final open = _sleepRowsOpen(errorText);
+    final duration = _sleepDuration;
+    return AnimatedSize(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: !open
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
+              child: GainerGroupedSection(
+                key: const ValueKey('body-checkin-sleep-times'),
+                footer:
+                    errorText ??
+                    (_sleepTimesInvalid
+                        ? 'Diese Uhrzeit gibt es in der Nacht der '
+                              'Zeitumstellung nicht.'
+                        : null),
+                children: [
+                  _timeRow(
+                    'Zu Bett',
+                    const ValueKey('body-checkin-bedtime'),
+                    _bedMinutes,
+                    _defaultBedMinutes,
+                    (minutes) => rebuild(() {
+                      _bedMinutes = minutes;
+                      _sleepFromHealth = false;
+                    }),
+                  ),
+                  _timeRow(
+                    'Aufgestanden',
+                    const ValueKey('body-checkin-wake'),
+                    _wakeMinutes,
+                    _defaultWakeMinutes,
+                    (minutes) => rebuild(() {
+                      _wakeMinutes = minutes;
+                      _sleepFromHealth = false;
+                    }),
+                  ),
+                  GainerListRow(
+                    key: const ValueKey('body-checkin-sleep-duration'),
+                    title: 'Dauer',
+                    // Ein Check-in speichert nur die Dauer: Ohne neu
+                    // eingetragene Zu-Bett- und Aufstehzeit beschreibt die
+                    // Zeile den Wert, statt wie eine Systemmeldung zu klingen.
+                    subtitle: _sleepStoredOnly ? 'ohne Uhrzeiten' : null,
+                    value: duration == null
+                        ? '–'
+                        : formatSleepDuration(duration),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -1469,27 +1603,37 @@ class _BodyScreenState extends State<BodyScreen> {
   DateTime _timeOfDay(int minutes) =>
       DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60);
 
-  Widget _stepsSection(BodyViewModel model, String? errorText) {
+  /// Kachel „Schritte“: die Schritte aus Apple Health als Anzeige. Eintragen
+  /// lassen sie sich nicht, deshalb gibt es ohne Wert keine Aktion.
+  Widget _stepsTile(BodyViewModel model, String? errorText) {
     final steps =
         model.checkInHealth?.steps ??
         _checkInFor(model, _dateOnly(_checkInDate))?.steps;
-    // Die Herkunft nennt die Zeile selbst („Keine Daten aus Apple Health“).
-    return GainerGroupedSection(
-      header: 'Schritte',
-      footer: errorText,
-      children: [
-        steps == null
-            ? const GainerListRow(
-                key: ValueKey('body-checkin-steps'),
-                title: 'Schritte',
-                subtitle: 'Keine Daten aus Apple Health',
-              )
-            : GainerListRow(
-                key: const ValueKey('body-checkin-steps'),
-                title: 'Schritte',
-                value: formatStepCount(steps),
+    final note = errorText ?? 'aus Apple Health';
+    return CheckInTile(
+      key: const ValueKey('body-checkin-steps'),
+      kennung: 'Schritte',
+      value: steps == null
+          // Farben aus dem Sheet, nicht aus dem Tab darunter.
+          ? Builder(
+              builder: (context) => Text(
+                'Keine Daten',
+                style: GainerTypography.body.copyWith(
+                  color: GainerDesign.colorsOf(context).secondaryText,
+                ),
               ),
-      ],
+            )
+          : GainerReadout(
+              value: formatStepCount(steps),
+              size: GainerReadoutSize.m,
+              semanticsLabel: '',
+            ),
+      footnote: note,
+      semanticsLabel: [
+        'Schritte',
+        if (steps == null) 'keine Daten' else formatStepCount(steps),
+        note,
+      ].join(', '),
     );
   }
 
@@ -1546,6 +1690,7 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Sichert den Check-in; false, wenn erst der Ausreißer-Hinweis kam und
   /// nichts gesichert wurde.
   Future<bool> _saveCheckIn(BodyViewModel model) async {
+    _saveAttempts++;
     if (!_confirmOutlier(model)) return false;
     _weightAtSave = _checkInWeight.text;
     final sleep = _sleepWindow();
@@ -1624,91 +1769,6 @@ Widget _numberRow(
   fieldKey: fieldKey,
   focusNode: focusNode,
 );
-
-/// Tippfehler-Rückfrage unter dem Gewicht: ruhiger Hinweis in Warnfarbe
-/// (kein Fehlerrot), darunter der Kommavorschlag und die ausdrückliche
-/// Bestätigung als eigene Knöpfe.
-class _OutlierHint extends StatelessWidget {
-  const _OutlierHint({
-    required this.message,
-    required this.suggestion,
-    required this.confirmLabel,
-    required this.onSuggest,
-    required this.onConfirm,
-  });
-
-  final String message;
-
-  /// „82,4 kg meinen?“; null, wenn keine Kommaverschiebung passt.
-  final String? suggestion;
-  final String confirmLabel;
-  final VoidCallback? onSuggest;
-  final VoidCallback? onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        0,
-        GainerSpacing.m,
-        GainerSpacing.s,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: 1,
-                  right: GainerSpacing.xxs,
-                ),
-                child: Icon(
-                  CupertinoIcons.exclamationmark_triangle_fill,
-                  size: MediaQuery.textScalerOf(context).scale(15),
-                  color: colors.warning,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  message,
-                  style: GainerTypography.label.copyWith(
-                    color: colors.warning,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: GainerSpacing.s),
-          // Untereinander und gleich breit: der naheliegende Weg (Komma
-          // korrigieren) als ruhige Fläche, die Bestätigung als Text.
-          if (suggestion case final label?) ...[
-            GainerPillButton(
-              key: const ValueKey('body-checkin-outlier-fix'),
-              label: label,
-              variant: GainerPillVariant.tonal,
-              expand: true,
-              onPressed: onSuggest,
-            ),
-            const SizedBox(height: GainerSpacing.xxs),
-          ],
-          GainerPillButton(
-            key: const ValueKey('body-checkin-outlier-confirm'),
-            label: confirmLabel,
-            variant: GainerPillVariant.plain,
-            expand: true,
-            onPressed: onConfirm,
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.message, super.key});
