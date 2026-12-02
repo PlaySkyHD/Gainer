@@ -101,11 +101,23 @@ class GainerReadout extends StatelessWidget {
       builder: (context) {
         final scaled = MediaQuery.textScalerOf(context)
             .scale(base.fontSize ?? 17);
-        final number = Text.rich(
-          _kerned(value, scaled * separatorKerning),
-          key: ValueKey(value),
+        final spacing = scaled * separatorKerning;
+        final text = Text.rich(
+          _kerned(value, spacing),
           style: numberStyle,
           softWrap: false,
+        );
+        // Beginnt die Zeile mit einem gekernten Zeichen („1:24“), rückt der
+        // Text um die halbe Laufweite vor seinen Anfang; zurückschieben,
+        // damit die Ziffern bündig mit anderen Anzeigen stehen.
+        final number = KeyedSubtree(
+          key: ValueKey(value),
+          child: _isKerned(value, 0)
+              ? Transform.translate(
+                  offset: Offset(-spacing / 2, 0),
+                  child: text,
+                )
+              : text,
         );
         final animated =
             animate && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
@@ -182,14 +194,19 @@ class GainerReadout extends StatelessWidget {
     }
 
     for (var i = 0; i < text.length; i++) {
-      final char = text[i];
-      final next = i + 1 < text.length ? text[i + 1] : '';
-      final kerned = _separators.contains(char) || _separators.contains(next);
+      final kerned = _isKerned(text, i);
       if (current != null && current != kerned) flush();
       current = kerned;
-      buffer.write(char);
+      buffer.write(text[i]);
     }
     flush();
     return TextSpan(children: spans);
+  }
+
+  /// Ob das Zeichen an [index] ein Trennzeichen ist oder davor steht.
+  static bool _isKerned(String text, int index) {
+    if (index >= text.length) return false;
+    final next = index + 1 < text.length ? text[index + 1] : '';
+    return _separators.contains(text[index]) || _separators.contains(next);
   }
 }

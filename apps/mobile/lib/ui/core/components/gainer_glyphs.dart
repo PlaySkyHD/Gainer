@@ -153,7 +153,7 @@ class _GlyphPainter extends CustomPainter {
           12 + radius * math.sin(math.pi / 8 + i * math.pi / 4),
         ),
     ];
-    return _exclaim(_rounded(corners, 1.4), top: 6.2, bottom: 13.2, dot: 16.8);
+    return _exclaim(_rounded(corners, 0.6), top: 6.2, bottom: 13.2, dot: 16.8);
   }
 
   /// Spart ein Ausrufezeichen (Strich und Punkt) aus [shape] aus.

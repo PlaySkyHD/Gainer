@@ -91,6 +91,46 @@ void main() {
     });
   }
 
+  testWidgets('beginnt die Zahl gekernt, steht sie trotzdem bündig', (
+    tester,
+  ) async {
+    // Flutter rückt eine Zeile, deren erstes Zeichen gesperrt ist, um die
+    // halbe Laufweite vor; die Anzeige schiebt sie zurück.
+    double shift(String value) {
+      final transform = find.ancestor(
+        of: find.text(value),
+        matching: find.byType(Transform),
+      );
+      if (transform.evaluate().isEmpty) return 0;
+      return tester
+          .widget<Transform>(transform.first)
+          .transform
+          .getTranslation()
+          .x;
+    }
+
+    await _pump(
+      tester,
+      const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GainerReadout(
+            value: '1:24',
+            size: GainerReadoutSize.xl,
+            semanticsLabel: '1 Minute 24 Sekunden',
+          ),
+          GainerReadout(
+            value: '82,4',
+            size: GainerReadoutSize.xl,
+            semanticsLabel: '82,4',
+          ),
+        ],
+      ),
+    );
+    expect(shift('1:24'), moreOrLessEquals(3.52));
+    expect(shift('82,4'), 0);
+  });
+
   testWidgets('Kerning folgt der gekappten Textgröße', (tester) async {
     await _pump(
       tester,

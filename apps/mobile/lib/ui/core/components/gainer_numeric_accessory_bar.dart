@@ -36,40 +36,45 @@ class GainerNumericAccessoryBar extends StatelessWidget {
       ),
       child: SizedBox(
         height: height,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.xs,
-            vertical: GainerSpacing.xxs,
-          ),
-          child: Row(
-            children: [
-              GainerToolbarButton(
-                icon: CupertinoIcons.chevron_up,
-                semanticLabel: 'Zurück',
-                onPressed: onPrevious,
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              GainerToolbarButton(
-                icon: CupertinoIcons.chevron_down,
-                semanticLabel: 'Weiter',
-                onPressed: onNext,
-              ),
-              const Spacer(),
-              GainerToolbarButton(
-                icon: CupertinoIcons.keyboard_chevron_compact_down,
-                semanticLabel: 'Tastatur ausblenden',
-                onPressed: onHideKeyboard,
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              // Kompakt wie eine Kopftaste: 36 hoch in 44 Trefferfläche.
-              GainerHeaderActionScope(
-                child: GainerPillButton(
-                  label: 'Fertig',
-                  variant: GainerPillVariant.tonal,
-                  onPressed: onDone,
+        // Wie der Sheet-Kopf wächst die Leiste nur begrenzt mit der Schrift,
+        // damit „Fertig“ neben den Werkzeugtasten Platz behält.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.xs,
+              vertical: GainerSpacing.xxs,
+            ),
+            child: Row(
+              children: [
+                GainerToolbarButton(
+                  icon: CupertinoIcons.chevron_up,
+                  semanticLabel: 'Zurück',
+                  onPressed: onPrevious,
                 ),
-              ),
-            ],
+                const SizedBox(width: GainerSpacing.xs),
+                GainerToolbarButton(
+                  icon: CupertinoIcons.chevron_down,
+                  semanticLabel: 'Weiter',
+                  onPressed: onNext,
+                ),
+                const Spacer(),
+                GainerToolbarButton(
+                  icon: CupertinoIcons.keyboard_chevron_compact_down,
+                  semanticLabel: 'Tastatur ausblenden',
+                  onPressed: onHideKeyboard,
+                ),
+                const SizedBox(width: GainerSpacing.xs),
+                // Kompakt wie eine Kopftaste: 36 hoch in 44 Trefferfläche.
+                GainerHeaderActionScope(
+                  child: GainerPillButton(
+                    label: 'Fertig',
+                    variant: GainerPillVariant.tonal,
+                    onPressed: onDone,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

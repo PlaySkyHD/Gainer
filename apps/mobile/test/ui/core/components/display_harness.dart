@@ -73,10 +73,12 @@ const displayVariants =
 
 /// Ein Golden je Variante unter `goldens/display_<name>_<variante>.png`.
 /// [after] läuft nach dem Vergleich, etwa um Timer auslaufen zu lassen.
+/// Ohne [settle] wird nur ein Bild gepumpt (endlose Spinner).
 void expectDisplayGoldens(
   String name,
   Widget Function() build, {
   Size size = const Size(390, 640),
+  bool settle = true,
   Future<void> Function(WidgetTester tester)? before,
   Future<void> Function(WidgetTester tester)? after,
 }) {
@@ -98,7 +100,11 @@ void expectDisplayGoldens(
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+      }
       if (before != null) await before(tester);
       await expectLater(
         find.byKey(boundary),
