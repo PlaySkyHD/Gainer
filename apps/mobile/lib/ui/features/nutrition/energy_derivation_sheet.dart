@@ -52,9 +52,8 @@ class EnergyDerivationSheet extends StatelessWidget {
               const SizedBox(height: GainerSpacing.m),
               _ChangeSection(
                 key: const ValueKey('energy-derivation-limit'),
-                header:
-                    'Begrenzung ±${formatGermanNumber(limit.maxChangeKcal)} '
-                    'kcal',
+                header: 'Begrenzung',
+                headerValue: '±${formatGermanNumber(limit.maxChangeKcal)} kcal',
                 footer:
                     'Berechnet → begrenzt; bisheriges Ziel '
                     '${_kcal(limit.previousKcal)}.',
@@ -79,8 +78,8 @@ class EnergyDerivationSheet extends StatelessWidget {
               const SizedBox(height: GainerSpacing.m),
               _ChangeSection(
                 key: const ValueKey('energy-derivation-observed-adjustment'),
-                header:
-                    'Nach Verlauf '
+                header: 'Nach Verlauf',
+                headerValue:
                     '${EnergyDerivationRecord.signedKcal(record.observedAdjustmentKcal)} kcal',
                 footer: _observedFooter(record),
                 before: record.baseTargets,
@@ -159,24 +158,27 @@ class _AdoptedSection extends StatelessWidget {
 }
 
 /// Werte vor und nach einer Änderung (Begrenzung oder Anpassung), wo sie sich
-/// unterscheiden.
+/// unterscheiden. Der Kopf ist eine Kennung („NACH VERLAUF“), die Größe der
+/// Änderung steht rechts daneben als Wert („+160 kcal“).
 class _ChangeSection extends StatelessWidget {
   const _ChangeSection({
     required this.header,
     required this.footer,
     required this.before,
     required this.after,
+    this.headerValue,
     super.key,
   });
 
   final String header, footer;
+  final String? headerValue;
   final EnergyAdoptedTargets before, after;
 
   @override
   Widget build(BuildContext context) {
     final rest = before.restDay;
-    return GainerGroupedSection(
-      header: header,
+    final section = GainerGroupedSection(
+      header: headerValue == null ? header : null,
       footer: footer,
       children: [
         _row(
@@ -186,6 +188,25 @@ class _ChangeSection extends StatelessWidget {
         ),
         if (rest != null && after.restDay != null)
           _row('Ruhetag', rest, after.restDay!),
+      ],
+    );
+    final value = headerValue;
+    if (value == null) return section;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          // Wie der Kopf einer gruppierten Liste: Kennung auf der Flucht der
+          // Zeilentitel.
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m - GainerSpacing.xxs,
+            0,
+            GainerSpacing.m - GainerSpacing.xxs,
+            GainerSpacing.xs,
+          ),
+          child: GainerSectionHeader(title: header, trailing: value),
+        ),
+        section,
       ],
     );
   }

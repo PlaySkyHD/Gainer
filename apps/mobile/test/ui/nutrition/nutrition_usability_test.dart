@@ -245,14 +245,14 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('nutrition-amount-kcal')),
-          matching: find.text('158 kcal'),
+          matching: find.text('158'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('nutrition-amount-protein')),
-          matching: find.text('27,5 g'),
+          matching: find.text('27,5'),
         ),
         findsOneWidget,
       );
@@ -488,9 +488,8 @@ void main() {
         },
       );
 
-      final caption = find.byKey(
-        const ValueKey('nutrition-macro-remaining-Protein'),
-      );
+      // Ab Textgröße 1,15 stehen die Makros als Zeilen (Spec 4.4).
+      final caption = find.text('noch 60 g');
       await tester.scrollUntilVisible(
         caption,
         100,

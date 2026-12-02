@@ -240,7 +240,7 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                   GainerListRow(
                     title: 'Eigenes Ziel für Ruhetage',
                     leadingIcon: CupertinoIcons.moon,
-                    trailing: CupertinoSwitch(
+                    trailing: GainerSwitch(
                       key: const ValueKey('nutrition-targets-rest-switch'),
                       value: _restEnabled,
                       onChanged: (value) =>

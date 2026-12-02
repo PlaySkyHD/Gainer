@@ -104,41 +104,39 @@ class _NutritionAveragesEntryState extends State<NutritionAveragesEntry> {
               '${_kcal(shown.averageKilocalories!)} Kilokalorien'
               '${shown.averageProteinGrams == null ? '' : ', Protein ${_grams(shown.averageProteinGrams)}'}'
         : 'Durchschnitt, noch keine Einträge';
-    final card = GainerCard(
-      child: Row(
-        children: [
-          Icon(CupertinoIcons.chart_bar_alt_fill, color: colors.accent),
-          const SizedBox(width: GainerSpacing.s),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Durchschnitt',
-                  style: GainerTypography.body.copyWith(
-                    color: colors.primaryText,
-                  ),
+    // Ruhige Verweiszeile unter dem Panel (Spec 9.4): Wert in `meta`, ein
+    // Chevron in Steuerfarbe zeigt den Weg zur Durchschnittsseite.
+    final card = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GainerSpacing.xxs,
+          vertical: GainerSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(
+                summary,
+                style: GainerTypography.meta.copyWith(
+                  color: hasData ? colors.primaryText : colors.secondaryText,
                 ),
-                Text(
-                  summary,
-                  style: GainerTypography.label.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          if (hasData)
-            Icon(
-              CupertinoIcons.chevron_forward,
-              size: 16,
-              color: colors.secondaryText,
-            ),
-        ],
+            if (hasData) ...[
+              const SizedBox(width: GainerSpacing.xxs),
+              Icon(
+                CupertinoIcons.chevron_forward,
+                size: GainerDesign.glyph(context, 15),
+                color: colors.control,
+              ),
+            ],
+          ],
+        ),
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(top: GainerSpacing.s),
+      padding: const EdgeInsets.only(top: GainerSpacing.xxs),
       child: hasData
           ? GainerPressable(
               key: const ValueKey('nutrition-averages-entry'),
@@ -148,7 +146,7 @@ class _NutritionAveragesEntryState extends State<NutritionAveragesEntry> {
                 initialDays: shown.windowDays,
               ),
               semanticLabel: spoken,
-              effect: GainerPressEffect.scale,
+              borderRadius: BorderRadius.circular(GainerRadii.field),
               minSize: 0,
               child: card,
             )
@@ -222,8 +220,11 @@ class _NutritionAveragesSheetState extends State<NutritionAveragesSheet> {
               else ...[
                 _FigureCard(averages: averages),
                 const SizedBox(height: GainerSpacing.m),
+                // Kopf als Kennung; „Ø“ liest VoiceOver nicht verständlich,
+                // deshalb steht der Bezug ausgeschrieben in der Fußnote.
                 GainerGroupedSection(
-                  header: 'Ø pro erfasstem Tag',
+                  header: 'Nährstoffe',
+                  footer: 'Durchschnitt pro erfasstem Tag.',
                   children: [
                     _MacroRow(
                       label: 'Protein',
@@ -341,27 +342,14 @@ class _FigureCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            label: 'Durchschnitt $kcal Kilokalorien pro erfasstem Tag',
-            excludeSemantics: true,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Ø $kcal',
-                    style: GainerTypography.largeTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' kcal',
-                    style: GainerTypography.body.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          // Leitzahl als Anzeige (Spec 4.3): Zahl mit Einheit in Mono, das
+          // Wort darunter in Geist.
+          GainerReadout(
+            key: const ValueKey('nutrition-averages-kcal'),
+            value: 'Ø $kcal',
+            unit: 'kcal',
+            size: GainerReadoutSize.xl,
+            semanticsLabel: 'Durchschnitt $kcal Kilokalorien pro erfasstem Tag',
           ),
           Text('pro erfasstem Tag', style: secondary),
           const SizedBox(height: GainerSpacing.xs),
@@ -402,21 +390,21 @@ class _ChartCard extends StatelessWidget {
     final empty = averages.windowDays - averages.loggedDays;
     // Tage ohne Eintrag: ruhig, aber mit 3:1 (mit „Kontrast erhöhen“
     // 4,5:1) zu sehen, im Diagramm wie in der Legende.
-    final emptyColor = quietGraphic(
-      colors,
-      highContrast: MediaQuery.highContrastOf(context),
+    final highContrast = MediaQuery.highContrastOf(context);
+    final emptyColor = quietGraphic(colors, highContrast: highContrast);
+    // Balken (Spec 3.4): ruhiger Ton mit Grafikkontrast zum Panel, der Balken
+    // des jüngsten Tags in Textfarbe.
+    final barColor = toneAtContrast(
+      [colors.surface, colors.primaryText],
+      graphicContrast(highContrast: highContrast),
+      against: [colors.background, colors.surface],
     );
     return GainerCard(
+      header: const GainerPanelHeader(kennung: 'Tageskalorien'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Kalorien pro Tag',
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.s),
+          const SizedBox(height: GainerSpacing.xxs),
           Semantics(
             label:
                 'Kalorien pro Tag, ${averages.loggedDays} von '
@@ -429,7 +417,8 @@ class _ChartCard extends StatelessWidget {
                 key: const ValueKey('nutrition-averages-chart'),
                 painter: NutritionDailyBarsPainter(
                   days: averages.days,
-                  barColor: colors.accent,
+                  barColor: barColor,
+                  currentColor: colors.primaryText,
                   emptyColor: emptyColor,
                   targetColor: colors.secondaryText,
                   surfaceColor: colors.surface,
@@ -450,7 +439,7 @@ class _ChartCard extends StatelessWidget {
             spacing: GainerSpacing.m,
             runSpacing: GainerSpacing.xxs,
             children: [
-              _LegendItem(color: colors.accent, label: 'Kalorien'),
+              _LegendItem(color: barColor, label: 'Kalorien'),
               if (averages.hasTarget)
                 _LegendItem(
                   color: colors.secondaryText,
@@ -523,10 +512,14 @@ class NutritionDailyBarsPainter extends CustomPainter {
     required this.emptyColor,
     required this.targetColor,
     required this.surfaceColor,
+    this.currentColor,
   });
 
   final List<NutritionAverageDay> days;
   final Color barColor;
+
+  /// Balken des jüngsten Tags im Zeitraum; ohne Angabe wie [barColor].
+  final Color? currentColor;
   final Color emptyColor;
   final Color targetColor;
   final Color surfaceColor;
@@ -549,6 +542,7 @@ class NutritionDailyBarsPainter extends CustomPainter {
     final maxValue = maxOf(days);
     double yOf(double value) => size.height - size.height * value / maxValue;
     final bar = Paint()..color = barColor;
+    final current = Paint()..color = currentColor ?? barColor;
     final empty = Paint()..color = emptyColor;
     final target = Paint()
       ..color = targetColor
@@ -575,7 +569,7 @@ class NutritionDailyBarsPainter extends CustomPainter {
             topLeft: const Radius.circular(3),
             topRight: const Radius.circular(3),
           ),
-          bar,
+          i == days.length - 1 ? current : bar,
         );
       }
       if (days[i].targetKilocalories case final goal?) {
@@ -598,6 +592,7 @@ class NutritionDailyBarsPainter extends CustomPainter {
   bool shouldRepaint(covariant NutritionDailyBarsPainter old) =>
       old.days != days ||
       old.barColor != barColor ||
+      old.currentColor != currentColor ||
       old.emptyColor != emptyColor ||
       old.targetColor != targetColor ||
       old.surfaceColor != surfaceColor;

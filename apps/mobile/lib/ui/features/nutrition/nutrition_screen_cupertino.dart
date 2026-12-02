@@ -397,10 +397,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
               GainerHaptics.confirm();
               _offerMultipleAdd(null);
             },
-            child: GainerToolbarButton(
+            // Die eine Signaltaste des Tages (Spec 9.4): Signal mit
+            // Tinten-Plus, hell mit Kontur.
+            child: _ToolKey(
               key: const ValueKey('nutrition-add-food'),
               icon: CupertinoIcons.add,
               semanticLabel: 'Lebensmittel hinzufügen',
+              tone: _ToolKeyTone.signal,
               onPressed: () {
                 // Heute nach Tageszeit, damit das Abendessen nicht im
                 // Frühstück vom Morgen landet.
@@ -1373,7 +1376,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               leadingIcon: CupertinoIcons.square_stack,
               title: _addSeveralLabel,
               subtitle: _addingMultiple ? _addSeveralHint : null,
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 value: _addingMultiple,
                 onChanged: onMultiple,
               ),
@@ -1611,8 +1614,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
       showChevron: quickMeal == null,
       trailing: quickMeal == null
           ? null
-          : _QuickAddButton(
+          // Tonale Werkzeugtaste: trägt die gewohnte Menge ohne
+          // Mengenschritt ein (Spec 9.5).
+          : _ToolKey(
               key: ValueKey('nutrition-recent-add-${choice.name}'),
+              icon: CupertinoIcons.add,
               semanticLabel:
                   '${choice.name}, ${choice.presetAmountSpoken}, '
                   '${_toMealPhrase(quickMeal)} hinzufügen',
@@ -1652,7 +1658,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
       for (final meal in vm.snapshot?.meals ?? const [])
         if (meal.value.status == 'Active') meal,
     ];
-    final colors = GainerDesign.colorsOf(context);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return [
       GainerGroupedSection(
@@ -1662,35 +1667,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
               key: ValueKey('reusable-meal-${meal.value.name}'),
               title: meal.value.name,
               subtitle: _reusableMealSummary(meal.value),
-              trailing: CupertinoButton(
+              trailing: _EditMealKey(
                 key: ValueKey('reusable-meal-edit-${meal.value.name}'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GainerSpacing.xs,
-                ),
-                minimumSize: const Size(44, 44),
-                onPressed: () =>
-                    _editReusableMeal(id: meal.id, existing: meal.value),
                 // Bei großer Schrift ein Stift statt des Worts, damit der
                 // Name des Gerichts die Breite behält.
-                child: largeText
-                    ? Icon(
-                        CupertinoIcons.pencil,
-                        // Wächst mit der Schrift, damit der Stift neben
-                        // großem Text nicht verschwindet.
-                        size:
-                            22 *
-                            MediaQuery.textScalerOf(context)
-                                .scale(1)
-                                .clamp(1.0, 1.6),
-                        color: colors.accent,
-                        semanticLabel: 'Bearbeiten',
-                      )
-                    : Text(
-                        'Bearbeiten',
-                        style: GainerTypography.body.copyWith(
-                          color: colors.accent,
-                        ),
-                      ),
+                compact: largeText,
+                onPressed: () =>
+                    _editReusableMeal(id: meal.id, existing: meal.value),
               ),
               onTap: () => _addReusableMeal(meal.id, meal.value),
             ),
@@ -2411,7 +2394,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             vm.errorMessage!,
             padding: const EdgeInsets.symmetric(vertical: 6),
           ),
-        const GainerSectionHeader(title: 'Gespeicherte Gerichte'),
+        const GainerSectionHeader(title: 'Gerichte'),
         const SizedBox(height: GainerSpacing.xs),
         GainerGroupedSection(
           children: [
@@ -3732,10 +3715,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
               recipeName: recipeName.text,
             )),
       children: [
+        // Kopf als Kennung; die erkannte Portion steht in der Fußnote.
         GainerGroupedSection(
-          header:
-              'Erkannt${draft.servingMassGrams == null ? '' : ' · ${_fmtGrams(draft.servingMassGrams!)} g pro Portion'}',
-          footer: 'Werte pro 100 g. Der Scan allein speichert nichts.',
+          header: 'Erkannt',
+          footer: _labelDraftFooter(draft.servingMassGrams),
           children: [
             GainerListRow(title: 'Gelesen', value: _labelBasis(draft.basis)),
             GainerListRow(
@@ -3881,7 +3864,7 @@ Widget _notice(BuildContext context, String text) {
     margin: const EdgeInsets.symmetric(vertical: 6),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: colors.accent.withValues(alpha: .12),
+      color: colors.elevatedSurface,
       borderRadius: BorderRadius.circular(GainerRadii.field),
     ),
     child: Text(
@@ -3889,6 +3872,15 @@ Widget _notice(BuildContext context, String text) {
       style: GainerTypography.body.copyWith(color: colors.primaryText),
     ),
   );
+}
+
+/// Fußnote der Etikett-Prüfung: Bezug der Werte und, falls erkannt, die
+/// Portion („Werte pro 100 g · 30 g pro Portion.“).
+String _labelDraftFooter(double? servingGrams) {
+  final portion = servingGrams == null
+      ? ''
+      : ' · ${_fmtGrams(servingGrams)} g pro Portion';
+  return 'Werte pro 100 g$portion. Der Scan allein speichert nichts.';
 }
 
 /// Felder eines Lebensmittels als zwei gruppierte Karten (Stammdaten und
@@ -3967,7 +3959,7 @@ List<Widget> _foodFormGroups(
     ),
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      header: 'Nährwerte pro 100 g',
+      header: 'Pro 100 g',
       children: [
         GainerTextFieldRow(
           label: 'Kalorien',
@@ -4223,7 +4215,9 @@ class _AddGlyph extends StatelessWidget {
   );
 }
 
-/// Zeile „+ Beschriftung“ in Akzentfarbe am Ende einer Karte.
+/// Zeilenaktion „Hinzufügen“ am Ende einer Mahlzeit (Spec 3.4, 9.4):
+/// Aktionssymbol Plus im Rahmen, dahinter die Beschriftung in Geist 600 und
+/// Textfarbe. Langes Drücken bietet „Mehrere hinzufügen“.
 class _AddRow extends StatelessWidget {
   const _AddRow({
     required this.label,
@@ -4240,22 +4234,22 @@ class _AddRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final color = onPressed == null ? colors.disabledText : colors.accent;
-    // Das „+“ steht im Text: Es wächst mit der Schrift und bleibt bei großer
-    // Schrift vor dem ersten Wort, statt allein in einer eigenen Zeile.
+    // Das Aktionssymbol steht im Text: Es wächst mit der Schrift und bleibt
+    // bei großer Schrift vor dem ersten Wort, statt allein in einer Zeile.
     final text = Text.rich(
       TextSpan(
         children: [
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: GainerSpacing.xxs),
-              child: Icon(CupertinoIcons.add, size: 18, color: color),
+              padding: const EdgeInsetsDirectional.only(end: GainerSpacing.xs),
+              child: GainerActionGlyph(CupertinoIcons.add, color: color),
             ),
           ),
           TextSpan(text: label),
         ],
       ),
-      style: GainerTypography.label.copyWith(
+      style: GainerTypography.body.copyWith(
         color: color,
         fontWeight: FontWeight.w600,
       ),
@@ -4323,7 +4317,7 @@ class _CopyMealRow extends StatelessWidget {
     final kcal =
         '${_fmtKcal(entries.fold<double>(0, (sum, e) => sum + e.totals.kilocalories))} kcal';
     final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final subtitleStyle = GainerTypography.label.copyWith(
+    final subtitleStyle = GainerTypography.meta.copyWith(
       color: colors.secondaryText,
     );
     final texts = ExcludeSemantics(
@@ -4333,7 +4327,9 @@ class _CopyMealRow extends StatelessWidget {
         children: [
           Text(
             title,
-            style: GainerTypography.body.copyWith(color: colors.primaryText),
+            style: GainerTypography.headline.copyWith(
+              color: colors.primaryText,
+            ),
           ),
           // Nur die Namen kürzen, die Kalorien bleiben immer lesbar; ist
           // daneben kein Platz, stehen sie in eigener Zeile.
@@ -4385,44 +4381,88 @@ class _CopyMealRow extends StatelessWidget {
       size: 22,
       color: colors.accent,
     );
+    // Gestrichelte Vorschlagskarte (Spec 9.4): Was hier steht, ist noch
+    // nicht eingetragen; erst „Übernehmen“ macht Einträge daraus.
     return Semantics(
       container: true,
       label: '$title: $names, $kcal',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.m,
-            vertical: 11,
-          ),
-          // Bei großer Schrift oder schmaler Karte steht die Pille unter dem
-          // Text, damit Namen und Kalorien Platz behalten.
-          child: LayoutBuilder(
-            builder: (context, constraints) =>
-                largeText || constraints.maxWidth < _copyRowInlineWidth
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      texts,
-                      const SizedBox(height: GainerSpacing.xs),
-                      pill,
-                    ],
-                  )
-                : Row(
-                    children: [
-                      ExcludeSemantics(child: icon),
-                      const SizedBox(width: GainerSpacing.s),
-                      Expanded(child: texts),
-                      const SizedBox(width: GainerSpacing.xs),
-                      pill,
-                    ],
-                  ),
+      child: CustomPaint(
+        foregroundPainter: _DashedOutlinePainter(color: colors.control),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.m,
+              vertical: GainerSpacing.s,
+            ),
+            // Bei großer Schrift oder schmaler Karte steht die Taste unter
+            // dem Text, damit Namen und Kalorien Platz behalten.
+            child: LayoutBuilder(
+              builder: (context, constraints) =>
+                  largeText || constraints.maxWidth < _copyRowInlineWidth
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        texts,
+                        const SizedBox(height: GainerSpacing.xs),
+                        pill,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        ExcludeSemantics(child: icon),
+                        const SizedBox(width: GainerSpacing.s),
+                        Expanded(child: texts),
+                        const SizedBox(width: GainerSpacing.xs),
+                        pill,
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Gestrichelte 1-px-Kontur einer Vorschlagskarte: Strich 4, Lücke 3,
+/// Radius 12 (Spec 9.4). Die Farbe ist `control` (≥ 3:1 zum Grund).
+class _DashedOutlinePainter extends CustomPainter {
+  const _DashedOutlinePainter({required this.color});
+
+  final Color color;
+
+  static const _dash = 4.0;
+  static const _gap = 3.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    // Die Linie liegt innen an der Kante wie die 1-px-Kante eines Panels.
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.5),
+          const Radius.circular(GainerRadii.panel),
+        ),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += _dash + _gap) {
+        canvas.drawPath(
+          metric.extractPath(start, math.min(start + _dash, metric.length)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutlinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Zustand und Rückrufe eines geöffneten Gericht-Editors.
@@ -4758,9 +4798,106 @@ class _TargetsSummary extends StatelessWidget {
   }
 }
 
-/// Hinweis zur Neuberechnung unter der Ziel-Karte: Antippen öffnet den
-/// Rechner, „Ausblenden“ schiebt ihn auf. Zwei Zeilen statt eines Knopfs in
-/// der Zeile, damit bei großer Schrift nichts gequetscht wird.
+/// Hinweis unter dem Panel Tagesziel in Graphit: ein eigenes Panel mit
+/// Kennung, die Frage in `headline` und der Grund in `meta`, darunter die
+/// Aktionen als tonale Taste bzw. Zeilenaktion. Kein Signal: Die Signale
+/// des Tages bleiben „+“ und die Kalorienskala.
+///
+/// Mit [onOpen] ist der Textblock ein Verweis mit Chevron.
+class _HintPanel extends StatelessWidget {
+  const _HintPanel({
+    required this.kennung,
+    required this.question,
+    required this.reason,
+    required this.actions,
+    this.panelKey,
+    this.openKey,
+    this.onOpen,
+  });
+
+  final String kennung;
+  final String question;
+  final String reason;
+  final List<Widget> actions;
+  final Key? panelKey;
+  final Key? openKey;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          question,
+          style: GainerTypography.headline.copyWith(color: colors.primaryText),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          reason,
+          style: GainerTypography.meta.copyWith(color: colors.secondaryText),
+        ),
+      ],
+    );
+    final open = onOpen;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
+      child: GainerCard(
+        key: panelKey,
+        header: GainerPanelHeader(kennung: kennung),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (open == null)
+              texts
+            else
+              _HintLink(key: openKey, onTap: open, child: texts),
+            const SizedBox(height: GainerSpacing.s),
+            ...actions,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Textblock eines Hinweises als Verweis: Chevron in Steuerfarbe rechts,
+/// gedrückt hervorgehoben.
+class _HintLink extends StatelessWidget {
+  const _HintLink({required this.onTap, required this.child, super.key});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GainerPressable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(GainerRadii.field),
+    child: Row(
+      children: [
+        Expanded(child: child),
+        const SizedBox(width: GainerSpacing.xs),
+        Icon(
+          CupertinoIcons.chevron_forward,
+          size: GainerDesign.glyph(context, 15),
+          color: GainerDesign.colorsOf(context).control,
+        ),
+      ],
+    ),
+  );
+}
+
+/// „Für 14 Tage ausblenden“ als Zeilenaktion mit Aktionssymbol.
+Widget _dismissHintAction(VoidCallback onDismiss) => GainerTextAction(
+  key: const ValueKey('nutrition-recalculation-dismiss'),
+  label: 'Für ${RecalculationHints.snoozeDays} Tage ausblenden',
+  glyph: CupertinoIcons.eye_slash,
+  onPressed: onDismiss,
+);
+
+/// Hinweis zur Neuberechnung unter dem Panel Tagesziel: Antippen des Texts
+/// öffnet den Rechner, „Ausblenden“ schiebt ihn auf.
 class _RecalculationHintSection extends StatelessWidget {
   const _RecalculationHintSection({
     required this.hint,
@@ -4773,33 +4910,19 @@ class _RecalculationHintSection extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: GainerSpacing.s),
-    child: GainerGroupedSection(
-      children: [
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-hint'),
-          title: EnergyLabels.recalculationQuestion,
-          subtitle: EnergyLabels.recalculationReason(hint),
-          leadingIcon: CupertinoIcons.arrow_2_circlepath,
-          showChevron: true,
-          onTap: onOpen,
-        ),
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-dismiss'),
-          title: 'Ausblenden',
-          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
-          leadingIcon: CupertinoIcons.eye_slash,
-          onTap: onDismiss,
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => _HintPanel(
+    kennung: 'Kalorienrechner',
+    openKey: const ValueKey('nutrition-recalculation-hint'),
+    question: EnergyLabels.recalculationQuestion,
+    reason: EnergyLabels.recalculationReason(hint),
+    onOpen: onOpen,
+    actions: [_dismissHintAction(onDismiss)],
   );
 }
 
-/// Hinweis „Rate verfehlt“ unter der Ziel-Karte: Grund und Frage, darunter
-/// „Anpassen“ (neue Zielphase ab heute) und „Ausblenden“. Eigene Zeilen statt
-/// Knöpfen in einer Zeile, damit bei großer Schrift nichts gequetscht wird.
+/// Hinweis „Rate verfehlt“ unter dem Panel Tagesziel: Frage und Grund,
+/// darunter die Änderung je Tag als Anzeige mit der tonalen Taste
+/// „Anpassen“ (neue Zielphase ab heute) und „Ausblenden“.
 class _RateMissHintSection extends StatelessWidget {
   const _RateMissHintSection({
     required this.hint,
@@ -4812,35 +4935,69 @@ class _RateMissHintSection extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: GainerSpacing.s),
-    child: GainerGroupedSection(
+  Widget build(BuildContext context) => _HintPanel(
+    kennung: 'Gewichtsverlauf',
+    panelKey: const ValueKey('nutrition-rate-miss-hint'),
+    question: RateMissHints.question(hint),
+    reason: RateMissHints.reason(hint),
+    actions: [
+      _RateMissProposal(deltaKcal: hint.deltaKcal, onApply: onApply),
+      const SizedBox(height: GainerSpacing.xs),
+      _dismissHintAction(onDismiss),
+    ],
+  );
+}
+
+/// Vorschlag „+160 kcal je Tag ab heute“ als Anzeige, rechts daneben
+/// „Anpassen“; reicht die Breite nicht, rückt die Taste darunter.
+class _RateMissProposal extends StatelessWidget {
+  const _RateMissProposal({required this.deltaKcal, required this.onApply});
+
+  final int deltaKcal;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final signed = EnergyDerivationRecord.signedKcal(deltaKcal);
+    final spoken = signed.replaceFirst('−', 'minus ');
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: GainerSpacing.m,
+      runSpacing: GainerSpacing.s,
       children: [
-        GainerListRow(
-          key: const ValueKey('nutrition-rate-miss-hint'),
-          title: RateMissHints.question(hint),
-          subtitle: RateMissHints.reason(hint),
-          leadingIcon: CupertinoIcons.graph_square,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GainerReadout(
+              key: const ValueKey('nutrition-rate-miss-delta'),
+              value: signed,
+              unit: 'kcal',
+              size: GainerReadoutSize.m,
+              semanticsLabel: '$spoken Kilokalorien je Tag ab heute',
+            ),
+            ExcludeSemantics(
+              child: Text(
+                'je Tag ab heute',
+                style: GainerTypography.footnote.copyWith(
+                  color: colors.secondaryText,
+                ),
+              ),
+            ),
+          ],
         ),
-        GainerListRow(
+        GainerPillButton(
           key: const ValueKey('nutrition-rate-miss-apply'),
-          title: 'Anpassen',
-          subtitle:
-              'Ab heute '
-              '${EnergyDerivationRecord.signedKcal(hint.deltaKcal)} kcal je Tag',
-          leadingIcon: CupertinoIcons.checkmark_circle,
-          onTap: onApply,
-        ),
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-dismiss'),
-          title: 'Ausblenden',
-          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
-          leadingIcon: CupertinoIcons.eye_slash,
-          onTap: onDismiss,
+          label: 'Anpassen',
+          variant: GainerPillVariant.tonal,
+          compact: true,
+          onPressed: onApply,
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 enum _EntryAction { move, remove }
@@ -4905,16 +5062,20 @@ class _MealSection extends StatelessWidget {
           trailing: '${_fmtKcal(calories)} kcal',
         ),
         const SizedBox(height: GainerSpacing.xs),
+        // Vorschlag einer leeren Mahlzeit als eigene, gestrichelte Karte über
+        // dem Panel: Er ist noch kein Eintrag.
+        if (entries.isEmpty && previous != null && today != null) ...[
+          _CopyMealRow(
+            key: ValueKey('meal-copy-${meal.name}'),
+            title: _previousTitle(previous!.localDate, today!),
+            entries: previous!.entries,
+            onCopy: onCopyPrevious,
+          ),
+          const SizedBox(height: GainerSpacing.panelGap),
+        ],
         GainerGroupedSection(
           children: [
             for (final entry in ordered) _entryRow(context, ordered, entry),
-            if (entries.isEmpty && previous != null && today != null)
-              _CopyMealRow(
-                key: ValueKey('meal-copy-${meal.name}'),
-                title: _previousTitle(previous!.localDate, today!),
-                entries: previous!.entries,
-                onCopy: onCopyPrevious,
-              ),
             _AddRow(
               key: ValueKey('meal-add-${meal.name}'),
               label: _addLabel,
@@ -5443,13 +5604,14 @@ class _MealDescriptionInput extends StatelessWidget {
           if (dictation != null)
             Align(
               alignment: Alignment.centerRight,
-              child: _RoundIconButton(
+              child: _ToolKey(
                 key: const ValueKey('nutrition-dictation'),
                 icon: listening
                     ? CupertinoIcons.stop_fill
                     : CupertinoIcons.mic_fill,
                 semanticLabel: listening ? 'Diktat beenden' : 'Diktieren',
-                prominent: listening,
+                // Ein laufendes Diktat ist Laufendes, keine Hauptaktion.
+                tone: listening ? _ToolKeyTone.running : _ToolKeyTone.tonal,
                 onPressed: dictation.isStarting || !dictationEnabled
                     ? null
                     : dictation.toggle,
@@ -5463,46 +5625,121 @@ class _MealDescriptionInput extends StatelessWidget {
   }
 }
 
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
+/// „Bearbeiten“ an einem gespeicherten Gericht: tonale Kopftaste (Spec 3.4),
+/// bei großer Schrift ein Stift als Werkzeugtaste.
+class _EditMealKey extends StatelessWidget {
+  const _EditMealKey({
+    required this.compact,
+    required this.onPressed,
+    super.key,
+  });
+
+  final bool compact;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return _ToolKey(
+        icon: CupertinoIcons.pencil,
+        semanticLabel: 'Bearbeiten',
+        onPressed: onPressed,
+      );
+    }
+    return GainerHeaderActionScope(
+      child: GainerPillButton(
+        label: 'Bearbeiten',
+        variant: GainerPillVariant.tonal,
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// Fläche einer Werkzeugtaste im Essen (Spec 3.4, 9.4).
+enum _ToolKeyTone {
+  /// Feld mit Symbol in Textfarbe, etwa „+“ in „Zuletzt verwendet“.
+  tonal,
+
+  /// Signalfläche mit Tinten-Symbol: „+“ im Kopf, die eine Hauptaktion.
+  signal,
+
+  /// Signalfläche für das, was gerade läuft, etwa ein laufendes Diktat.
+  running,
+}
+
+/// Werkzeugtaste 44 × 44 mit Radius 12 statt eines runden Knopfs.
+///
+/// - [_ToolKeyTone.tonal]: Feld (`elevatedSurface`), Symbol in `accent`, mit
+///   „Kontrast erhöhen“ die Feldkontur.
+/// - [_ToolKeyTone.signal] und [_ToolKeyTone.running]: Signal mit Symbol in
+///   `onSignal` und 1-px-Kontur in `signalEdge` (hell und HC sichtbar). Die
+///   Fläche zählt im Signal-Budget.
+///
+/// Gedrückt geht die Fläche 8 % zum Druckschatten und rückt 1 pt nach unten.
+/// Deaktiviert bleibt nur das Feld mit blassem Symbol, nie Signal.
+class _ToolKey extends StatelessWidget {
+  const _ToolKey({
     required this.icon,
     required this.semanticLabel,
     required this.onPressed,
-    this.prominent = false,
+    this.tone = _ToolKeyTone.tonal,
     super.key,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onPressed;
-
-  /// Gefüllt in Akzentfarbe, z. B. während einer laufenden Aufnahme.
-  final bool prominent;
+  final _ToolKeyTone tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null;
-    final background = prominent
-        ? colors.accent
-        : colors.accent.withValues(alpha: 0.14);
-    final foreground = !enabled
-        ? colors.disabledText
-        : prominent
-        ? colors.onAccent
-        : colors.accent;
-    return Semantics(
+    final signal = enabled && tone != _ToolKeyTone.tonal;
+    final Color foreground;
+    if (!enabled) {
+      foreground = colors.disabledText;
+    } else if (signal) {
+      foreground = colors.onSignal;
+    } else {
+      foreground = colors.accent;
+    }
+    final radius = BorderRadius.circular(GainerRadii.toolKey);
+    final key = Semantics(
       button: true,
+      enabled: enabled,
       label: semanticLabel,
-      child: CupertinoButton(
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        padding: EdgeInsets.zero,
-        borderRadius: GainerRadii.pill,
-        color: background,
-        disabledColor: colors.accent.withValues(alpha: 0.06),
-        onPressed: onPressed,
-        child: ExcludeSemantics(child: Icon(icon, size: 20, color: foreground)),
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: GainerKeyPress(
+        enabled: enabled,
+        builder: (context, pressed, _) => CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(GainerSizes.minHit),
+          pressedOpacity: null,
+          onPressed: onPressed,
+          child: GainerKeyFace(
+            pressed: pressed,
+            fill: signal ? colors.signal : colors.elevatedSurface,
+            border: Border.all(
+              color: signal ? colors.signalEdge : colors.fieldBorder,
+            ),
+            borderRadius: radius,
+            child: SizedBox.square(
+              dimension: GainerSizes.toolKey,
+              child: Icon(icon, size: 22, color: foreground),
+            ),
+          ),
+        ),
       ),
+    );
+    if (!signal) return key;
+    return GainerSignalSurface(
+      kind: tone == _ToolKeyTone.running
+          ? GainerSignalKind.running
+          : GainerSignalKind.key,
+      child: key,
     );
   }
 }
@@ -5545,7 +5782,7 @@ class _PieceCountRow extends StatelessWidget {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoundIconButton(
+        _ToolKey(
           key: const ValueKey('piece-minus'),
           icon: CupertinoIcons.minus,
           semanticLabel: 'Ein Stück weniger',
@@ -5583,7 +5820,7 @@ class _PieceCountRow extends StatelessWidget {
             ),
           ),
         ),
-        _RoundIconButton(
+        _ToolKey(
           key: const ValueKey('piece-plus'),
           icon: CupertinoIcons.plus,
           semanticLabel: 'Ein Stück mehr',

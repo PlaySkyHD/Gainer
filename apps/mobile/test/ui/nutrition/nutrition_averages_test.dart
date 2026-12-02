@@ -120,7 +120,8 @@ void main() {
     await tester.pumpWidget(app(NutritionScreen(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Durchschnitt'), findsOneWidget);
+    // Ruhige Verweiszeile ohne eigenen Titel; das Sheet heißt „Durchschnitt“.
+    expect(find.text('Durchschnitt'), findsNothing);
     expect(find.text('Ø 7 Tage 2.160 kcal · Protein 140 g'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nutrition-averages-entry')));
@@ -167,8 +168,8 @@ void main() {
     expect(find.text('Noch keine Einträge'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('nutrition-averages-entry')));
     await tester.pumpAndSettle();
-    // Ohne Daten öffnet die Zeile kein Sheet (nur die Zeile selbst heißt so).
-    expect(find.text('Durchschnitt'), findsOneWidget);
+    // Ohne Daten öffnet die Zeile kein Sheet.
+    expect(find.text('Durchschnitt'), findsNothing);
     expect(find.text('7 Tage'), findsNothing);
   });
 

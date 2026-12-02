@@ -57,49 +57,12 @@ const List<KennungException> kennungExceptions = [
     line: 28,
     text: 'Produkte (Open Food Facts)',
   ),
-  // Dynamisch: ab „Begrenzung ±1.000 kcal“ 21 Zeichen.
-  (
-    file: 'lib/ui/features/nutrition/energy_derivation_sheet.dart',
-    line: 56,
-    text: r'Begrenzung ±${formatGermanNumber(limit.maxChangeKcal)} kcal',
-  ),
-  // Dynamisch (#420): „Nach Verlauf +160 kcal“ hat drei Wörter.
-  (
-    file: 'lib/ui/features/nutrition/energy_derivation_sheet.dart',
-    line: 83,
-    text: r'Nach Verlauf ${EnergyDerivationRecord.signedKcal(record.observedAdjustmentKcal)} kcal',
-  ),
-  (
-    file: 'lib/ui/features/nutrition/energy_result_section.dart',
-    line: 34,
-    text: 'Makros pro Tag',
-  ),
-  (
-    file: 'lib/ui/features/nutrition/nutrition_averages_view.dart',
-    line: 226,
-    text: 'Ø pro erfasstem Tag',
-  ),
-  // Dynamisch: mit Portionsgröße „Erkannt · 100 g pro Portion“.
-  (
-    file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
-    line: 3718,
-    text: r"Erkannt${draft.servingMassGrams == null ? '' : ' · ${_fmtGrams(draft.servingMassGrams!)} g pro Portion'}",
-  ),
-  (
-    file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
-    line: 3951,
-    text: 'Nährwerte pro 100 g',
-  ),
-  // Dynamisch: Anbieter als Eigenname, etwa „Open Food Facts“.
+  // Dynamisch: Anbieter als Eigenname, etwa „Open Food Facts“; bleibt
+  // begründet (Paket C).
   (
     file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
     line: 2156,
     text: r'Vorschlag prüfen · ${estimate.provider}',
-  ),
-  (
-    file: 'lib/ui/features/nutrition/nutrition_screen_cupertino.dart',
-    line: 2395,
-    text: 'Gespeicherte Gerichte',
   ),
   (
     file: 'lib/ui/features/sync/sync_screen.dart',
