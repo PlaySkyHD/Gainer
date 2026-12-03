@@ -736,3 +736,15 @@ Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Is
 - **GIVEN** ein Retro-Vorschlag ändert eine Golden-Regel in `dart_test.yaml` und `mobile.instructions.md`
 - **WHEN** retro den Vorschlag prüft
 - **THEN** findet `git grep -n -- --update-goldens origin/main -- . ':!openspec/changes/archive'` auch `apps/mobile/README.md`, und der Vorschlag gleicht es an.
+### Requirement: Mobile-Instructions für Widget-Tests mit Anmeldung
+Die Mobile-Instructions SHALL im Abschnitt „Prüfen“ verlangen, dass Widget-Tests gegen `GainerMobileApp` mit `configuration` über `authControllerFactory` einen `MobileAuthController` mit In-Memory-Datenbanken und Ersatz für `SecureSessionPlatform` einsetzen. Sie SHALL beschreiben, dass ein Test `MobileAuthController.logout()` mit einer begrenzten `tester.runAsync`-Schleife bis `MobileAuthState.signedOut` abwartet.
+
+#### Scenario: Widget-Test gegen die echte App
+- **GIVEN** ein Agent schreibt einen Widget-Test gegen `GainerMobileApp` mit `configuration`
+- **WHEN** er die Mobile-Instructions liest
+- **THEN** setzt er `authControllerFactory` mit `LocalDatabase(NativeDatabase.memory())`, statt in den `pumpAndSettle`-Timeout zu laufen.
+
+#### Scenario: Abmelden im Widget-Test
+- **GIVEN** ein Widget-Test löst „Abmelden“ aus
+- **WHEN** er den Zustand danach prüft
+- **THEN** wartet er per `tester.runAsync` und `pump()` in einer begrenzten Schleife, bis `state == MobileAuthState.signedOut`.
