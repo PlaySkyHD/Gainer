@@ -6,7 +6,7 @@ Zwei Retro-Vorschläge widersprachen Regeln an anderer Stelle, und erst das Code
 
 ## What Changes
 
-- `.agents/skills/retro/SKILL.md`, Schritt 4, nach dem Punkt „Read the section the Vorschlag goes into …“: Ändert ein Vorschlag ein Skript, einen Befehl, einen Workflow-Schritt oder eine Konvention, findet retro jede andere Stelle, die sie beschreibt (`git grep -n <script-command-or-term> origin/main`), und gleicht den Vorschlag mit ihr ab; widersprechende Stellen kommen in denselben Vorschlag.
+- `.agents/skills/retro/SKILL.md`, Schritt 4, nach dem Punkt „Read the section the Vorschlag goes into …“: Ändert ein Vorschlag ein Skript, einen Befehl, einen Workflow-Schritt oder eine Konvention, findet retro jede andere Stelle, die sie beschreibt (`git grep -n <script-command-or-term> origin/main -- . ':!openspec/changes/archive'`), und gleicht den Vorschlag mit ihr ab; widersprechende Stellen kommen in denselben Vorschlag; archivierte OpenSpec-Changes bleiben als Verlauf unverändert.
 
 Non-Goals: dieselbe Regel in `refine-issue` aufnehmen, automatische Prüfung. Keine Security-Auswirkung, kein Breaking Change, keine API, kein Datenmodell, kein Backend; Agent-Regel außerhalb der Produkt-Journey.
 
