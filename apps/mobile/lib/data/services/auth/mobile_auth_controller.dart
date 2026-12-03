@@ -27,6 +27,7 @@ import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
 import '../../repositories/profile/personal_data.dart';
 import '../../repositories/profile/profile_repository.dart';
+import '../../repositories/release_notes/release_notes_repository.dart';
 import '../../repositories/sync/local_sync_store.dart';
 import '../../repositories/sync/sync_repository.dart';
 import '../../repositories/sync/sync_status.dart';
@@ -155,6 +156,23 @@ class MobileAuthController extends ChangeNotifier
   ApiClient? _api;
   LocalDatabase? _installationDatabase;
   bool _disposed = false;
+
+  /// True, wenn [initialize] ein gespeichertes Konto geöffnet hat (online oder
+  /// offline), die App also schon eingerichtet war. Jede spätere Anmeldung
+  /// setzt es zurück. Entscheidet, ob „Was ist neu“ ohne gespeicherte Version
+  /// erscheint (Update) oder still gespeichert wird (Neuinstallation).
+  bool get restoredAccountAtStartup => _restoredAccountAtStartup;
+  bool _restoredAccountAtStartup = false;
+
+  /// Installationsweiter Merker der gesehenen Release Notes; null, solange
+  /// die Installationsdatenbank nicht offen ist.
+  ReleaseNotesSeenStore? get releaseNotesSeen {
+    final database = _installationDatabase;
+    return database == null
+        ? null
+        : InstallationReleaseNotesSeenStore(database);
+  }
+
   int _sessionGeneration = 0;
 
   @override
@@ -175,7 +193,7 @@ class MobileAuthController extends ChangeNotifier
       try {
         final session = await sessions.restore();
         if (session != null) {
-          await _openAccount(session, online: true);
+          await _openAccount(session, online: true, restored: true);
           if (!_disposed) notifyListeners();
           return;
         }
@@ -193,6 +211,7 @@ class MobileAuthController extends ChangeNotifier
             isAccountOperator: false,
           ),
           online: false,
+          restored: true,
         );
         if (!_disposed) notifyListeners();
         return;
@@ -574,7 +593,12 @@ class MobileAuthController extends ChangeNotifier
         )
       : null;
 
-  Future<void> _openAccount(ApiSession session, {required bool online}) async {
+  Future<void> _openAccount(
+    ApiSession session, {
+    required bool online,
+    bool restored = false,
+  }) async {
+    _restoredAccountAtStartup = restored;
     final api = _api;
     final installDb = _installationDatabase;
     if (api == null || installDb == null) {

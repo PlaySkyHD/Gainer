@@ -24,6 +24,26 @@ void main() {
 
   group('invitation links and admin role', _invitationAndRoleTests);
 
+  test(
+    'a sign-in without a stored session is not restored at startup',
+    () async {
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        expect(controller.state, MobileAuthState.signedIn);
+        expect(controller.restoredAccountAtStartup, isFalse);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    },
+  );
+
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
     final databases = <String, LocalDatabase>{};
@@ -588,6 +608,45 @@ void main() {
         }
       });
     }
+
+    test('a restored account counts as restored at startup until the next '
+        'sign-in', () async {
+      final secure = _MemorySecureSession();
+      final apiFactory = _FakeApiFactory();
+      final controller = await start(secure, apiFactory);
+      try {
+        expect(controller.restoredAccountAtStartup, isFalse);
+        await controller.initialize();
+        expect(controller.state, MobileAuthState.signedIn);
+        expect(controller.restoredAccountAtStartup, isTrue);
+        expect(controller.releaseNotesSeen, isNotNull);
+
+        await controller.login('a@example.test', 'password');
+        expect(controller.restoredAccountAtStartup, isFalse);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
+    test('an offline restore also counts as restored at startup', () async {
+      final secure = _MemorySecureSession();
+      final apiFactory = _FakeApiFactory();
+      final controller = await start(secure, apiFactory);
+      apiFactory.sessionError = const ApiException(
+        statusCode: 503,
+        code: 'http_503',
+        message: 'unavailable',
+      );
+      try {
+        await controller.initialize();
+        expect(controller.state, MobileAuthState.offlineKnownUser);
+        expect(controller.restoredAccountAtStartup, isTrue);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
 
     for (final status in [400, 401, 403]) {
       test('a rejected session ($status) still signs out', () async {

@@ -2,7 +2,8 @@ name: Release
 
 # Started by the agent skill `release` after the user approved version and notes. Deploys the
 # backend and uploads the app to TestFlight from the same commit; only then the tag is created
-# and the draft release is published. See deploy/RUNBOOK.md, section "Release".
+# and the draft release is published. The user-facing notes are bundled into the app and set as
+# TestFlight "What to Test". See deploy/RUNBOOK.md, section "Release".
 on:
   workflow_dispatch:
     inputs:
@@ -34,6 +35,8 @@ jobs:
       sha: ${{ steps.revision.outputs.sha }}
       marketing_version: ${{ steps.guard.outputs.marketing_version }}
       release_id: ${{ steps.guard.outputs.release_id }}
+      app_notes: ${{ steps.guard.outputs.app_notes }}
+      has_app_notes: ${{ steps.guard.outputs.has_app_notes }}
     steps:
       - name: Check out trusted main history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,7 +99,38 @@ jobs:
       upload_testflight: true
       marketing_version: ${{ needs.validate.outputs.marketing_version }}
       ref: ${{ needs.validate.outputs.sha }}
+      release_notes: ${{ needs.validate.outputs.app_notes }}
     secrets: inherit
+
+  # Not a dependency of publish: the upload is done, a failure here leaves the run red but the
+  # release is still published. The text is then entered by hand (deploy/RUNBOOK.md, "Release").
+  testflight-notes:
+    name: Set TestFlight What to Test
+    needs: [validate, ios]
+    if: ${{ needs.validate.outputs.has_app_notes == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ios-beta
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Wait for the processed build and set What to Test
+        shell: bash
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          APP_MARKETING_VERSION: ${{ needs.validate.outputs.marketing_version }}
+          APP_BUILD_NUMBER: ${{ needs.ios.outputs.build_number }}
+          APP_NOTES: ${{ needs.validate.outputs.app_notes }}
+        run: python3 scripts/testflight_whats_new.py
 
   publish:
     name: Tag and publish release

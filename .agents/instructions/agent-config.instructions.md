@@ -19,3 +19,7 @@ paths:
 - Sonar (`playskyhd_gainer_backend`) analysiert auch `scripts/**`, `.agents/skills/*/scripts/*.py` und `tests/skills/*.py`, lokal meldet nichts diese Befunde:
   - S3776: kognitive Komplexität je Funktion höchstens 15. Lange Parser-Schleifen und `main` in Handler-Funktionen aufteilen.
   - `python:S5778`: genau ein möglicherweise werfender Aufruf je `assertRaises`-Block. Fixtures und Argumente vor dem `with` in Variablen bauen.
+  - `pythonsecurity:S8705`: Werte aus CLI-Argumenten nicht in die argv von `subprocess` geben. Refs über stdin auflösen (`git cat-file --batch-check='%(objectname) %(objecttype)'` mit `<ref>^{commit}`), danach nur die geprüfte SHA verwenden. Vorbild `resolve_commit` in `.agents/skills/release/scripts/collect_release_changes.py`.
+  - `python:S6353`: in Regex `\d` statt `[0-9]`.
+  - `python:S1192`: ein String-Literal, das dreimal oder öfter vorkommt, als Konstante anlegen.
+  - `python:S8786`/`python:S6019`: in Regex keine benachbarten Quantoren, die dieselben Zeichen fressen (`\s+(.*)`, `\s*#*\s*`), und kein `.*?` vor einem optionalen Rest. Stattdessen disjunkte Klassen (`\s+(\S.*)`) und Nachbearbeitung per `strip`/`rstrip`. Vorbild `_HEADING` und `_BULLET` in `scripts/release_app_notes.py`.

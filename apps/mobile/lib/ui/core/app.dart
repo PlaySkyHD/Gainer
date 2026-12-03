@@ -11,6 +11,7 @@ import '../../data/services/platform/pigeon_native_route_dispatcher.dart';
 import '../features/access/auth_screen.dart';
 import '../features/access/invitation_link_prompt.dart';
 import '../features/appearance/appearance_scope.dart';
+import '../features/release_notes/release_notes_prompt.dart';
 import 'navigation/close_root_routes.dart';
 import 'shell/mobile_shell.dart';
 import 'theme.dart';
@@ -198,10 +199,13 @@ class _GainerMobileAppState extends State<GainerMobileApp>
         if (account == null) return AuthScreen(controller: auth);
         return InvitationLinkPrompt(
           controller: auth,
-          child: MobileShell(
-            key: ValueKey('${account.session.userId}:${account.generation}'),
+          child: ReleaseNotesPrompt(
             controller: auth,
-            account: account,
+            child: MobileShell(
+              key: ValueKey('${account.session.userId}:${account.generation}'),
+              controller: auth,
+              account: account,
+            ),
           ),
         );
       },

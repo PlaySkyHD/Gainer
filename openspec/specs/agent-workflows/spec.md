@@ -793,3 +793,90 @@ Der Skill `release` SHALL Version, Ziel-Commit und deutschsprachige Notes mit de
 - **GIVEN** der genannte CI-Job schlägt am PR-Head fehl und die Korrektur ändert Tasks oder Spec-Deltas
 - **WHEN** der Agent den Fehler behebt
 - **THEN** nimmt er den Archiv-Commit per `git revert` zurück, ändert den aktiven Change und archiviert ihn vor dem nächsten Review erneut
+
+### Requirement: Nicht belegbares Fremdverhalten und GitHub-Doku-Quelle im Refinement
+Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHALL es eine offene Frage bleiben: Das Issue SHALL nicht `ready` sein und den Beleg nicht an den Implementierer delegieren. GitHub-Doku SHALL das Refinement zuerst aus der Quelle `github/docs` über `gh api` lesen, weil gerenderte docs.github.com-Seiten beim Abruf oft abgeschnitten sind.
+
+#### Scenario: Doku-Abruf bleibt abgeschnitten
+- **GIVEN** ein Akzeptanzkriterium hängt von GitHub-Actions-Verhalten ab und der Abruf von docs.github.com liefert nur eine abgeschnittene Seite
+- **WHEN** das Refinement den Beleg sucht
+- **THEN** sucht es die Stelle per `gh api -X GET search/code` in `repo:github/docs`, liest die Datei per `gh api repos/github/docs/contents/<pfad>` und zitiert sie im Issue
+
+#### Scenario: Verhalten bleibt unbelegt
+- **GIVEN** das Fremdverhalten lässt sich weder per Lauf noch per Doku-Stelle belegen
+- **WHEN** das Refinement das Issue abschließen will
+- **THEN** bleibt die Frage offen, das Issue erhält nicht `ready` und enthält keinen Vermerk „vom Implementierer zu belegen“
+
+### Requirement: Python-Sonar-Regeln für Agent-Skripte
+Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neben S3776 und `python:S5778` die in Agent-Skripten beobachteten Regeln `pythonsecurity:S8705`, `python:S6353`, `python:S1192` und `python:S8786`/`python:S6019` je mit konkreter Abhilfe nennen. Verweise auf Vorbilder SHALL auf Code zeigen, der auf `main` existiert.
+
+#### Scenario: Agent schreibt ein Python-Skript mit Git-Aufruf und Regex
+- **GIVEN** ein Agent bearbeitet eine Datei unter `scripts/**` oder `.agents/skills/*/scripts/*.py`
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihre Sonar-Liste S8705 (Refs über stdin, Vorbild `resolve_commit`), S6353 (`\d` statt `[0-9]`), S1192 (Literal ab drei Vorkommen als Konstante) und S8786/S6019 (disjunkte Regex-Klassen, Vorbild `_HEADING`/`_BULLET`)
+
+### Requirement: Skriptgestütztes Veröffentlichen des Issue-Bodys im Refinement
+Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish_issue_body.py` mit `--body-file` und `--base-body-file` speichern. Das Skript SHALL vor dem Schreiben den aktuellen Body nach `rstrip()` mit dem Basis-Body vergleichen, bei Abweichung ohne PATCH mit Exit 2 (`conflict`) abbrechen, sonst schreiben, unabhängig zurücklesen und `updated` oder `mismatch` (Exit 1) melden. `refinement` SHALL das Skript in `direct_scripts` deklarieren.
+
+#### Scenario: Fremdänderung am Body
+- **GIVEN** der aktuelle Body weicht nach `rstrip()` vom Basis-Body ab und gleicht nicht dem Entwurf
+- **WHEN** der Agent das Skript ausführt
+- **THEN** sendet es keinen PATCH, meldet `conflict` mit Unified Diff und endet mit Exit 2
+
+#### Scenario: Nur abschließender Zeilenumbruch verschieden
+- **GIVEN** aktueller Body und Basis-Body unterscheiden sich nur im abschließenden Zeilenumbruch, ebenso der zurückgelesene Body und die Datei
+- **WHEN** der Agent das Skript ausführt
+- **THEN** schreibt es den Entwurf und meldet `updated` mit Exit 0
+
+#### Scenario: Rücklesen weicht ab
+- **GIVEN** der nach dem PATCH zurückgelesene Body gleicht nach `rstrip()` nicht der Datei
+- **WHEN** das Skript vergleicht
+- **THEN** meldet es `mismatch` und endet mit Exit 1
+
+### Requirement: Erlaubte Dateipfade für das Body-Skript
+`publish_issue_body.py` SHALL `--body-file` und `--base-body-file` nur lesen, wenn sie nach `realpath` im Arbeitsverzeichnis oder im System-Temp-Verzeichnis liegen, damit ein Agent darüber keine beliebigen Dateien veröffentlicht.
+
+#### Scenario: Entwurfsdatei außerhalb erlaubter Verzeichnisse
+- **GIVEN** `--body-file` zeigt nach `realpath` weder ins Arbeitsverzeichnis noch ins Temp-Verzeichnis
+- **WHEN** der Agent das Skript ausführt
+- **THEN** liest es die Datei nicht, sendet keine Anfrage und endet mit Exit 1
+
+### Requirement: Retro belegt Fremdwerkzeug-Verhalten im Vorschlag
+Hängt ein Retro-Vorschlag vom Verhalten eines Fremdwerkzeugs oder einer Action ab, etwa `actions/upload-artifact`, `gh run download` oder `flutter test --update-goldens`, SHALL `retro` in Schritt 4 dieses Verhalten wie in `refinement-readiness.md` belegen: kurzer Lauf mit Befehl, Version und Ausgabe oder Doku-Stelle mit Version. Fehlt der Beleg, SHALL das Issue diesen Teil ausdrücklich als Hypothese kennzeichnen.
+
+#### Scenario: Vorschlag mit belegtem Werkzeugverhalten
+- **GIVEN** ein Retro-Vorschlag nennt `gh run download <run-id> -n goldens -D apps/mobile` und erwartet die Dateien an einem bestimmten Pfad
+- **WHEN** retro den Vorschlag in Schritt 4 prüft
+- **THEN** enthält das Issue einen kurzen Lauf mit Befehl, Version und Ausgabe oder die Doku-Stelle mit Version, die den Zielpfad belegt
+
+#### Scenario: Werkzeugverhalten nicht belegbar
+- **GIVEN** retro kann das angenommene Verhalten eines Fremdwerkzeugs weder per Lauf noch per Doku-Stelle belegen
+- **WHEN** retro das Issue anlegt
+- **THEN** kennzeichnet das Issue diesen Teil des Vorschlags ausdrücklich als Hypothese, statt ihn als unmittelbar anwendbar festzuschreiben
+
+### Requirement: Review-Fallback bei parent_not_active
+Lehnt `delegate_task` einen code-review-Auftrag mit `parent_not_active` ab, weil der Aufrufer keinen aktiven Thread-Lauf besitzt, SHALL der Workflow einen nativen Claude-Subagent mit demselben Brief als unabhängigen Reviewer starten und die abweichende Methode samt Subagent-ID ausweisen. Jede weitere Runde SHALL dann ein neuer nativer Subagent mit Originalbrief sein. Die Katalogangabe `canRunChildTask` SHALL nicht als Verfügbarkeitsbeleg gelten.
+
+#### Scenario: delegate_task aus nativem Subagent
+- **GIVEN** ein Delivery-Lauf läuft als nativer Claude-Subagent eines T3-Threads und `orchestrator_capabilities` meldet `canRunChildTask: true`
+- **WHEN** code-review den Review-Task über `delegate_task` anlegt und die Antwort `parent_not_active` lautet
+- **THEN** startet der Workflow einen nativen Claude-Subagent mit demselben Brief, weist Methode und Subagent-ID aus und gibt kein Eigenreview als unabhängige Prüfung aus
+
+#### Scenario: Folgerunde im Fallback
+- **GIVEN** die erste Review-Runde lief über den nativen Subagent-Fallback
+- **WHEN** nach Überarbeitung eine weitere Runde startet
+- **THEN** startet ein neuer nativer Subagent mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden; der vorherige Subagent wird nicht fortgesetzt
+
+### Requirement: Retro prüft neue Regel gegen den geregelten Bestand
+Fügt ein Retro-Vorschlag eine Regel für Code oder Konfiguration hinzu, SHALL `retro` in Schritt 4 die Regel gegen jede bestehende Stelle auf `origin/main` prüfen, die sie regelt, etwa alle Workflows für eine Workflow-Regel. Bricht bestehender Code die Regel, SHALL der Vorschlag die Regel enger fassen oder die Änderung dieser Stelle selbst enthalten.
+
+#### Scenario: Bestehender Workflow bricht die vorgeschlagene Regel
+- **GIVEN** ein Retro-Vorschlag will festschreiben, dass Jobs keinen Ref aus einem `workflow_dispatch`-Input auschecken
+- **AND** `.github/workflows/deploy.yml` übernimmt `ref` aus `workflow_dispatch` und checkt ihn im Job `build` aus
+- **WHEN** retro den Vorschlag in Schritt 4 prüft, etwa mit `git grep -n 'ref:' origin/main -- .github/workflows`
+- **THEN** fasst das Issue die Regel enger, sodass der manuelle Deploy zulässig bleibt, oder nimmt die Änderung an `deploy.yml` in denselben Vorschlag auf
+
+#### Scenario: Kein bestehender Verstoß
+- **GIVEN** ein Retro-Vorschlag fügt eine Regel für Code oder Konfiguration hinzu
+- **WHEN** die Prüfung aller geregelten Stellen keinen Verstoß findet
+- **THEN** übernimmt das Issue die Regel unverändert
