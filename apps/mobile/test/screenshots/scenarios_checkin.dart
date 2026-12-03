@@ -10,14 +10,25 @@ import 'screenshot_harness.dart';
 
 /// Szenarien für den Bereich Check-in.
 final checkinScenarios = <ScreenshotScenario>[
-  ScreenshotScenario('checkin', 'Tab Check-in oben: Ziel und heute', (d) async {
-    await d.tab('Check-in');
-  }),
+  ScreenshotScenario(
+    'checkin',
+    'Tab Check-in oben: Panel „Heute erfasst“ mit Haken-Quadrat, Gewicht und '
+        '„Bearbeiten“, darunter der Gewichtsverlauf',
+    (d) async {
+      await d.tab('Check-in');
+      expect(
+        find.text('Heute erfasst'),
+        findsOneWidget,
+        reason: 'Das Panel „Heute erfasst“ fehlt.',
+      );
+    },
+  ),
   ScreenshotScenario(
     'checkin-today-empty',
-    'Tab Check-in morgens vor dem Wiegen: „Check-in eintragen“ als '
-        'Hauptaktion unter „Heute“ (heutiger Check-in für das Bild '
-        'ausgeblendet)',
+    'Tab Check-in morgens vor dem Wiegen: Panel „Heute noch nicht gewogen“ '
+        'mit dem letzten Gewicht und der Signaltaste „Check-in eintragen“ '
+        'ganz oben, erst darunter der Verlauf (heutiger Check-in für das '
+        'Bild ausgeblendet)',
     (d) async {
       await d.tab('Check-in');
       await _hideTodaysCheckIn(d);
@@ -53,11 +64,29 @@ final checkinScenarios = <ScreenshotScenario>[
       );
     },
   ),
+  ScreenshotScenario(
+    'checkin-goal-progress',
+    'Tab Check-in, Körperziel: Zielzeile, darunter Ziel-Fortschritt „noch '
+        '4,4 kg bis 78 kg“, Nebenskala mit „26 % geschafft“, „auf Kurs“ und '
+        'die Erklärung mit Trend seit Zielbeginn und nötiger Rate',
+    (d) async {
+      await d.tab('Check-in');
+      await d.scrollToKey('body-goal-progress');
+      // Die Zielzeile darüber mit ins Bild.
+      await d.scrollBy(-120);
+      expect(
+        find.text('auf Kurs'),
+        findsOneWidget,
+        reason: 'Der Ziel-Fortschritt zeigt keine Bewertung.',
+      );
+    },
+  ),
   ScreenshotScenario('checkin-history', 'Check-in weiter unten: Verlauf', (
     d,
   ) async {
     await d.tab('Check-in');
-    // Der Kopf „Verlauf“ steht als Kennung in Versalien.
+    // Der Kopf „Verlauf“ steht seit R5 als Sans-Titel (findKennung findet
+    // auch ihn).
     await d.scrollTo(findKennung('Verlauf'));
     await d.scrollBy(200);
   }),
