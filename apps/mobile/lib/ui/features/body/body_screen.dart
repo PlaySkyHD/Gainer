@@ -1204,7 +1204,6 @@ class _BodyScreenState extends State<BodyScreen> {
     final unitLabel = _unitLabel(_unit);
     final target = _targetDate;
     final today = _dayOf(_now());
-    final earliestTarget = _dayOf(_startDate).add(const Duration(days: 1));
     final maintain = _kind == BodyGoalKind.maintain;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1282,57 +1281,64 @@ class _BodyScreenState extends State<BodyScreen> {
           ),
         ),
         const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          header: 'Zeitraum',
-          children: [
-            GainerDateRow(
-              key: const ValueKey('body-start-date'),
-              title: 'Startdatum',
-              value: _startDate,
-              format: (date) => formatGermanRelativeDate(date, today: _now()),
-              // Der Start liegt vor einem gesetzten Zieldatum.
-              maximum: target?.subtract(const Duration(days: 1)),
-              onChanged: (picked) => rebuild(() {
-                _startDate = picked;
-                // Ein Zieldatum vor dem Start ergibt keinen Zeitraum.
-                if (_targetDate case final end? when !end.isAfter(picked)) {
-                  _targetDate = null;
-                }
-              }),
-            ),
-            // Ohne Zieldatum zeigt die Zeile „Optional“; der Kalender öffnet
-            // beim Vorschlag „In 12 Wochen“ und übernimmt erst den Tipp.
-            GainerDateRow(
-              key: const ValueKey('body-target-date'),
-              title: 'Zieldatum',
-              value: target,
-              placeholder: 'Optional',
-              anchor: _suggestedTargetDate(today),
-              format: (date) => formatGermanRelativeDate(date, today: _now()),
-              minimum: earliestTarget,
-              shortcuts: [
-                for (final weeks in _targetDateWeeks)
-                  if (today.add(Duration(days: weeks * 7)) case final day
-                      when !day.isBefore(earliestTarget))
-                    (label: 'In $weeks Wochen', value: day),
-              ],
-              onChanged: (picked) =>
-                  rebuild(() => _targetDate = _dayOf(picked)),
-            ),
-            // Das Zieldatum ist optional: sichtbar entfernbar statt nur
-            // über langes Drücken.
-            if (target != null)
-              GainerListRow(
-                key: const ValueKey('body-target-date-remove'),
-                title: 'Zieldatum entfernen',
-                isDestructive: true,
-                onTap: () {
-                  GainerHaptics.selection();
-                  rebuild(() => _targetDate = null);
-                },
-              ),
-          ],
+        _goalPeriod(rebuild, today),
+      ],
+    );
+  }
+
+  /// Zeitraum des Körperziels: Start, optionales Zieldatum und dessen
+  /// Entfernen.
+  Widget _goalPeriod(StateSetter rebuild, DateTime today) {
+    final target = _targetDate;
+    final earliestTarget = _dayOf(_startDate).add(const Duration(days: 1));
+    return GainerGroupedSection(
+      header: 'Zeitraum',
+      children: [
+        GainerDateRow(
+          key: const ValueKey('body-start-date'),
+          title: 'Startdatum',
+          value: _startDate,
+          format: (date) => formatGermanRelativeDate(date, today: _now()),
+          // Der Start liegt vor einem gesetzten Zieldatum.
+          maximum: target?.subtract(const Duration(days: 1)),
+          onChanged: (picked) => rebuild(() {
+            _startDate = picked;
+            // Ein Zieldatum vor dem Start ergibt keinen Zeitraum.
+            if (_targetDate case final end? when !end.isAfter(picked)) {
+              _targetDate = null;
+            }
+          }),
         ),
+        // Ohne Zieldatum zeigt die Zeile „Optional“; der Kalender öffnet
+        // beim Vorschlag „In 12 Wochen“ und übernimmt erst den Tipp.
+        GainerDateRow(
+          key: const ValueKey('body-target-date'),
+          title: 'Zieldatum',
+          value: target,
+          placeholder: 'Optional',
+          anchor: _suggestedTargetDate(today),
+          format: (date) => formatGermanRelativeDate(date, today: _now()),
+          minimum: earliestTarget,
+          shortcuts: [
+            for (final weeks in _targetDateWeeks)
+              if (today.add(Duration(days: weeks * 7)) case final day
+                  when !day.isBefore(earliestTarget))
+                (label: 'In $weeks Wochen', value: day),
+          ],
+          onChanged: (picked) => rebuild(() => _targetDate = _dayOf(picked)),
+        ),
+        // Das Zieldatum ist optional: sichtbar entfernbar statt nur
+        // über langes Drücken.
+        if (target != null)
+          GainerListRow(
+            key: const ValueKey('body-target-date-remove'),
+            title: 'Zieldatum entfernen',
+            isDestructive: true,
+            onTap: () {
+              GainerHaptics.selection();
+              rebuild(() => _targetDate = null);
+            },
+          ),
       ],
     );
   }
