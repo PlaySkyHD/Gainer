@@ -515,8 +515,9 @@ private struct GainerFooter: View {
   }
 }
 
-/// Satzquadrate: erledigte gefüllt in Signal, der aktuelle mit Rahmen in Fenstertext,
-/// offene gefüllt in der Steuerfarbe des Fensters. Haken sind in Graphit Quadrate.
+/// Satzquadrate: erledigte gefüllt in Signal (Limette, Welt Graphit), der aktuelle mit
+/// Rahmen in Fenstertext, offene gefüllt in der Steuerfarbe des Fensters. Haken sind in
+/// Graphit Quadrate.
 private struct GainerSetDots: View {
   static let maxCount = 8
 
@@ -546,8 +547,8 @@ private struct GainerSetDots: View {
   }
 }
 
-/// Fortschrittsbalken der Pause. Läuft die Pause, zählt das System den Balken
-/// selbst; pausiert ist er statisch, nach Ablauf leer.
+/// Fortschrittsbalken der Pause in Signal (Limette, Welt Graphit). Läuft die Pause,
+/// zählt das System den Balken selbst; pausiert ist er statisch, nach Ablauf leer.
 private struct GainerRestProgress: View {
   let state: GainerWorkoutActivityAttributes.ContentState
 
@@ -658,8 +659,9 @@ private struct GainerTimeReadout: View {
   }
 }
 
-/// Linke Seite der kompakten und minimalen Dynamic Island: Pausenring oder Icon.
-/// Ausnahme von „Skala statt Ring“: Im kompakten Bereich hat ein gerades Band keinen Platz.
+/// Linke Seite der kompakten und minimalen Dynamic Island: Pausenring in Signal (Limette,
+/// Welt Graphit) oder Icon. Ausnahme von „Skala statt Ring“: Im kompakten Bereich hat ein
+/// gerades Band keinen Platz.
 private struct GainerIslandLeading: View {
   let state: GainerWorkoutActivityAttributes.ContentState
 
