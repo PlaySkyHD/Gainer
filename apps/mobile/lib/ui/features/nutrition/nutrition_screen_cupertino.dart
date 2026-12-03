@@ -4243,20 +4243,60 @@ class _AddGlyph extends StatelessWidget {
   );
 }
 
-/// Zeilenaktion „Hinzufügen“ am Ende einer Mahlzeit (Spec 3.4, 9.4):
-/// Aktionssymbol Plus im Rahmen, dahinter die Beschriftung in Geist 600 und
-/// Textfarbe. Langes Drücken bietet „Mehrere hinzufügen“.
-class _AddRow extends StatelessWidget {
-  const _AddRow({
-    required this.label,
+/// „+“ im Kopf einer Mahlzeit (R5 E #6): tonale Werkzeugtaste 44 × 44 mit
+/// Radius 12, Feld `elevatedSurface`, Plus in Textfarbe, mit „Kontrast
+/// erhöhen“ die Feldkontur. Keine Signalfläche: Die eine Signaltaste des
+/// Tages bleibt das „+“ in der Leiste.
+///
+/// Tippen öffnet das Hinzufügen-Sheet mit dieser Mahlzeit; langes Drücken
+/// bietet „Mehrere hinzufügen“, für VoiceOver als eigene Aktion. VoiceOver
+/// liest „Zum Frühstück hinzufügen“.
+class _MealAddKey extends StatelessWidget {
+  const _MealAddKey({
+    required this.semanticLabel,
     required this.onPressed,
-    this.onLongPress,
+    required this.onLongPress,
     super.key,
   });
 
+  final String semanticLabel;
+  final VoidCallback onPressed;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    // Eigener Knoten: Sonst fasst VoiceOver Titel, Kalorien und Taste zu
+    // einer Überschrift zusammen, die zugleich Taste wäre.
+    return Semantics(
+      container: true,
+      child: GainerPressable(
+        onTap: onPressed,
+        onLongPress: onLongPress,
+        semanticLabel: semanticLabel,
+        longPressLabel: _addSeveralLabel,
+        effect: GainerPressEffect.press,
+        fill: colors.elevatedSurface,
+        border: Border.all(color: colors.fieldBorder),
+        borderRadius: BorderRadius.circular(GainerRadii.toolKey),
+        child: SizedBox.square(
+          dimension: GainerSizes.toolKey,
+          child: Icon(CupertinoIcons.add, size: 22, color: colors.accent),
+        ),
+      ),
+    );
+  }
+}
+
+/// Zeilenaktion „Hinzufügen“ am Ende einer Liste, etwa einer Mahlzeit in
+/// der Tagesvorlage oder der Bestandteile eines Gerichts (Spec 3.4):
+/// Aktionssymbol Plus im Rahmen, dahinter die Beschriftung in Geist 500 und
+/// Textfarbe, leiser als die Einträge in 600 (R5 E #6).
+class _AddRow extends StatelessWidget {
+  const _AddRow({required this.label, required this.onPressed, super.key});
+
   final String label;
   final VoidCallback? onPressed;
-  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -4279,18 +4319,16 @@ class _AddRow extends StatelessWidget {
       ),
       style: GainerTypography.body.copyWith(
         color: color,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
     );
     // Eigener Knoten, damit VoiceOver die Zeile nicht mit der Karte
-    // zusammenfasst und die Aktion „Mehrere hinzufügen“ an ihr findet.
+    // zusammenfasst.
     return Semantics(
       container: true,
       child: GainerPressable(
         onTap: onPressed,
-        onLongPress: onPressed == null ? null : onLongPress,
         semanticLabel: label,
-        longPressLabel: _addSeveralLabel,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
@@ -5032,10 +5070,11 @@ class _RateMissProposal extends StatelessWidget {
 
 enum _EntryAction { move, remove }
 
-/// Mahlzeit: Abschnittsüberschrift mit kcal rechts, darunter eine gruppierte
-/// Karte mit einer Zeile je Eintrag. Wischen nach links löscht nach
-/// Bestätigung, langes Drücken öffnet das Kontext-Sheet. Ohne Einträge zeigt
-/// die Karte nur „+ Hinzufügen“.
+/// Mahlzeit (R5 E #1, E #6): Kopf mit dem Namen als Sans-Titel, rechts die
+/// Kalorien und die tonale Werkzeugtaste „+“ ([_MealAddKey]); darunter eine
+/// gruppierte Karte mit einer Zeile je Eintrag. Wischen nach links löscht
+/// nach Bestätigung, langes Drücken öffnet das Kontext-Sheet. Eine leere
+/// Mahlzeit zeigt nur den Kopf, mit Vorschlag zusätzlich „Wie gestern“.
 class _MealSection extends StatelessWidget {
   const _MealSection({
     super.key,
@@ -5065,7 +5104,7 @@ class _MealSection extends StatelessWidget {
   /// nichts gespeichert werden kann.
   final ValueChanged<String>? onCopyPrevious;
 
-  /// Langes Drücken auf „Hinzufügen“.
+  /// Langes Drücken auf „+“ im Kopf.
   final VoidCallback onAddMultiple;
   final ValueChanged<NutritionEntry> onEdit;
   final Future<bool> Function(NutritionEntry entry) onRemove;
@@ -5090,30 +5129,32 @@ class _MealSection extends StatelessWidget {
         GainerSectionHeader(
           title: _mealName(meal),
           trailing: '${_fmtKcal(calories)} kcal',
+          action: _MealAddKey(
+            key: ValueKey('meal-add-${meal.name}'),
+            semanticLabel: _addToMealLabel(meal),
+            onPressed: onAdd,
+            onLongPress: onAddMultiple,
+          ),
         ),
-        const SizedBox(height: GainerSpacing.xs),
-        // Vorschlag einer leeren Mahlzeit als eigene, gestrichelte Karte über
-        // dem Panel: Er ist noch kein Eintrag.
+        // Vorschlag einer leeren Mahlzeit als eigene, gestrichelte Karte: Er
+        // ist noch kein Eintrag.
         if (entries.isEmpty && previous != null && today != null) ...[
+          const SizedBox(height: GainerSpacing.xs),
           _CopyMealRow(
             key: ValueKey('meal-copy-${meal.name}'),
             title: _previousTitle(previous!.localDate, today!),
             entries: previous!.entries,
             onCopy: onCopyPrevious,
           ),
-          const SizedBox(height: GainerSpacing.panelGap),
         ],
-        GainerGroupedSection(
-          children: [
-            for (final entry in ordered) _entryRow(context, ordered, entry),
-            _AddRow(
-              key: ValueKey('meal-add-${meal.name}'),
-              label: _addLabel,
-              onPressed: onAdd,
-              onLongPress: onAddMultiple,
-            ),
-          ],
-        ),
+        if (ordered.isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.xs),
+          GainerGroupedSection(
+            children: [
+              for (final entry in ordered) _entryRow(context, ordered, entry),
+            ],
+          ),
+        ],
       ],
     );
   }

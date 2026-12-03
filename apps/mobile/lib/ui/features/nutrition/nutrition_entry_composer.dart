@@ -136,9 +136,10 @@ List<RecentFood> _recentForMeal(List<RecentFood> foods, NutritionMeal? meal) {
 bool _largeText(BuildContext context, [double threshold = 1.15]) =>
     MediaQuery.textScalerOf(context).scale(1) > threshold;
 
-/// Tagebuchzeile: Name, darunter Menge (und Marke), kcal rechts in eigener
-/// Spalte. Bei sehr großer Schrift wandert kcal in den Untertitel, damit der
-/// Name nicht mitten im Wort bricht.
+/// Tagebuchzeile: Name als Inhaltszeile in 600 (R5 E #6), darunter Menge
+/// (und Marke), kcal rechts in eigener Spalte. Bei sehr großer Schrift
+/// wandert kcal in den Untertitel, damit der Name nicht mitten im Wort
+/// bricht.
 GainerListRow _entryListRow(
   BuildContext context, {
   required String title,
@@ -151,9 +152,20 @@ GainerListRow _entryListRow(
   final kcal = '${_fmtKcal(kilocalories)} kcal';
   final subtitle = _entrySubtitle(amountGrams, pieceCount, brand);
   if (_largeText(context, 1.5)) {
-    return GainerListRow(key: key, title: title, subtitle: '$subtitle · $kcal');
+    return GainerListRow(
+      key: key,
+      title: title,
+      subtitle: '$subtitle · $kcal',
+      prominent: true,
+    );
   }
-  return GainerListRow(key: key, title: title, subtitle: subtitle, value: kcal);
+  return GainerListRow(
+    key: key,
+    title: title,
+    subtitle: subtitle,
+    value: kcal,
+    prominent: true,
+  );
 }
 
 /// Filter der Suche: Segment, bei großer Schrift Auswahl-Chips, die
