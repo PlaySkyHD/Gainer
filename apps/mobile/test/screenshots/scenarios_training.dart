@@ -13,6 +13,11 @@ Future<void> _startPlanWorkout(ScreenshotDriver d) async {
   await d.tapKey('training-today-start');
 }
 
+/// Semantik-Element mit diesem Label, etwa ein Haken.
+Finder _semantics(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == label,
+);
+
 /// Szenarien für den Bereich Training und Cardio.
 final trainingScenarios = <ScreenshotScenario>[
   ScreenshotScenario('training', 'Tab Training: Tagebuch', (d) async {
@@ -69,16 +74,20 @@ final trainingScenarios = <ScreenshotScenario>[
     'Laufendes Training: Sätze übernommen und Notiz',
     (d) async {
       await _startPlanWorkout(d);
-      await d.tapSemantics('Satz 1, Vorwert übernehmen');
-      await d.tapSemantics('Satz 2, Vorwert übernehmen');
-      // Notiz zu Satz 3 der letzten Übung über das Satzmenü.
+      // Satz 1 und 2 der ersten Übung per Haken: Sie stehen erledigt auf
+      // der Tönung, Satz 3 zeigt den Entwurf (R5 E #4).
+      await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
+      await d.tap(_semantics('Satz 2, Vorwert übernehmen').first);
+      // Notiz zu Satz 3 der ersten Übung über das Satzmenü.
       await d.tap(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics &&
-              widget.properties.label == 'Satzmenü' &&
-              widget.properties.hint == 'Satz 3',
-        ),
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == 'Satzmenü' &&
+                  widget.properties.hint == 'Satz 3',
+            )
+            .first,
       );
       await d.tapText('Notiz hinzufügen');
       await d.enterText(
@@ -86,6 +95,8 @@ final trainingScenarios = <ScreenshotScenario>[
         'Letzte Wdh. mit Hilfe',
       );
       await d.tapText('Fertig');
+      // Die Jetzt-Karte ganz ins Bild: Kicker, erledigte Sätze und Entwurf.
+      await d.ensureVisible(find.text('SATZ 3 VON 3').first);
     },
   ),
   ScreenshotScenario('training-active-menu', 'Laufendes Training: Menü', (
@@ -208,8 +219,9 @@ final trainingScenarios = <ScreenshotScenario>[
     'Startzeit des Trainings ändern',
     (d) async {
       await _startPlanWorkout(d);
-      // Start, Ende und Notiz stehen als Chips unter dem Titel.
-      await d.tapKey('workout-meta-start');
+      // Im laufenden Training steht „Startzeit ändern“ im Menü „…“.
+      await d.tapSemantics('Weitere Aktionen');
+      await d.tapKey('workout-menu-start-time');
       await d.tapKey('workout-time-clock');
     },
   ),

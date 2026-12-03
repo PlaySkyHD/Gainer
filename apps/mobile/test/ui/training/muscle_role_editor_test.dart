@@ -9,7 +9,6 @@ import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 
 import 'contrast_test_support.dart';
 import 'muscle_map_test_support.dart';
-import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
 const _hintKey = ValueKey('muscle-limit-hint');
@@ -285,14 +284,18 @@ void main() {
     expect(saved.secondaryMuscles, [Muscle.triceps]);
   });
 
-  for (final scale in const [1.5, 2.0]) {
+  // Auf 320 pt (iPhone SE), auch mit Haken vor dem primären Muskel (R5 D.7).
+  for (final scale in const [1.4, 1.5, 2.0]) {
     testWidgets('Chips laufen bei Textgröße $scale nicht über', (tester) async {
       final exercise = await custom(
         tester,
         primary: const [Muscle.rotatorCuff],
         secondary: const [Muscle.obliques],
       );
-      usePhoneSize(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         trainingTestApp(
           textScale: scale,

@@ -258,7 +258,7 @@ void main() {
   });
 
   testWidgets(
-    'Platzhalter zeigen Vorwerte blass und werden nicht gespeichert',
+    'Platzhalter zeigen Vorwerte blass, den Entwurf voll, und werden nicht gespeichert',
     (tester) async {
       await tester.runAsync(
         () => harness.seedWorkout(
@@ -290,11 +290,15 @@ void main() {
       expect(find.text('7'), findsOneWidget);
       // Vorwerte stehen in Platzhalterfarbe (gilt als Text, ≥ 4,5:1) und in
       // Geist Mono Regular; eingetragene Werte halbfett (Spec 9.3). Der
-      // Unterschied liegt nicht nur in der Farbe.
-      final placeholder = tester.widget<Text>(find.text('100').first);
+      // Unterschied liegt nicht nur in der Farbe. Nur der aktuelle Satz
+      // zeigt sie voll als Entwurf (R5 E #4).
+      final placeholder = tester.widget<Text>(find.text('100').last);
       expect(placeholder.style?.color, colors.placeholderText);
       expect(placeholder.style?.fontWeight, FontWeight.w400);
       expect(placeholder.style?.fontFamily, GainerFonts.mono);
+      final draft = tester.widget<Text>(find.text('100').first);
+      expect(draft.style?.color, colors.primaryText);
+      expect(draft.style?.fontWeight, FontWeight.w600);
       final set = (await stored(tester, id))!.exercises.single.sets.first;
       expect(set.weightKg, isNull);
       expect(set.repetitions, isNull);

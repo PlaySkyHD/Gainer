@@ -28,12 +28,14 @@ String formatWorkoutEnd(
       : formatGermanDateTime(endLocal, today: now);
 }
 
-/// Meta-Chips oberhalb der Übungen (Spec 9.3, Punkt 3): „Start 18:53“ mit
-/// Uhr, nach dem Beenden „Ende 19:40“, und „Notiz“ mit Sprechblase. Sie sind
-/// Tasten mit Symbol, nicht wählbar, und öffnen die vorhandenen Editoren.
-/// Eine vorhandene Notiz steht gekürzt darunter. Titel und Laufzeit stehen
-/// im Kopf des Screens. Die Zeiten werden nur über den Zeitwähler geändert;
-/// ungültige Werte lehnt das Sheet ab und lassen den bisherigen Stand stehen.
+/// Meta-Chips oberhalb der Übungen eines beendeten Trainings (Spec 9.3,
+/// Punkt 3): „Start 18:53“ und „Ende 19:40“ mit Uhr und „Notiz“ mit
+/// Sprechblase. Sie sind Tasten mit Symbol, nicht wählbar, und öffnen die
+/// vorhandenen Editoren. Im laufenden Training stehen Startzeit und Notiz im
+/// Menü „…“ des Kopfs (R5 E #4); hier bleibt nur die Notiz als Zeile.
+/// Eine vorhandene Notiz steht gekürzt darunter; ein Tipp darauf bearbeitet
+/// sie. Die Zeiten werden nur über den Zeitwähler geändert; ungültige Werte
+/// lehnt das Sheet ab und lassen den bisherigen Stand stehen.
 class WorkoutMetadataCard extends StatelessWidget {
   const WorkoutMetadataCard({
     required this.viewModel,
@@ -46,9 +48,15 @@ class WorkoutMetadataCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final endedAt = workout.endedAtUtc;
     final notes = _preview(workout.notes);
+    final preview = notes == null
+        ? null
+        : _NotesPreview(
+            notes: notes,
+            onTap: () => editWorkoutNotes(context, viewModel, workout),
+          );
+    if (endedAt == null) return preview ?? const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -63,52 +71,33 @@ class WorkoutMetadataCard extends StatelessWidget {
               selected: null,
               expand: false,
               leadingIcon: CupertinoIcons.clock,
-              onTap: () => _editStart(context),
+              onTap: () => editWorkoutStart(context, viewModel, workout),
             ),
-            // Solange das Training läuft, zeigt der Kopf die Laufzeit; eine
-            // Endzeit gibt es erst nach dem Beenden.
-            if (endedAt != null)
-              GainerChoiceChip(
-                key: const ValueKey('workout-meta-end'),
-                label: 'Ende ${formatGermanTime(endedAt.toLocal())}',
-                selected: null,
-                expand: false,
-                leadingIcon: CupertinoIcons.clock,
-                onTap: () => _editEnd(context),
-              ),
+            GainerChoiceChip(
+              key: const ValueKey('workout-meta-end'),
+              label: 'Ende ${formatGermanTime(endedAt.toLocal())}',
+              selected: null,
+              expand: false,
+              leadingIcon: CupertinoIcons.clock,
+              onTap: () => _editEnd(context),
+            ),
             GainerChoiceChip(
               key: const ValueKey('workout-meta-notes'),
               label: 'Notiz',
               selected: null,
               expand: false,
               leadingIcon: CupertinoIcons.text_bubble,
-              onTap: () => _editNotes(context),
+              onTap: () => editWorkoutNotes(context, viewModel, workout),
             ),
           ],
         ),
-        if (notes != null)
+        if (preview != null)
           Padding(
             padding: const EdgeInsets.only(top: GainerSpacing.xs),
-            child: Text(
-              notes,
-              key: const ValueKey('workout-meta-notes-preview'),
-              style: GainerTypography.meta.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
+            child: preview,
           ),
       ],
     );
-  }
-
-  Future<void> _editStart(BuildContext context) async {
-    final value = await showWorkoutTimeSheet(
-      context: context,
-      title: 'Startzeit',
-      initial: workout.startedAtUtc,
-      validate: viewModel.validateStartedAt,
-    );
-    if (value != null) await viewModel.setStartedAt(value);
   }
 
   Future<void> _editEnd(BuildContext context) async {
@@ -122,16 +111,81 @@ class WorkoutMetadataCard extends StatelessWidget {
     );
     if (value != null) await viewModel.setEndedAt(value);
   }
+}
 
-  Future<void> _editNotes(BuildContext context) async {
-    final text = await showWorkoutTextSheet(
-      context: context,
-      title: 'Notizen',
-      initialText: workout.notes ?? '',
-      placeholder: 'Notiz zum Training',
-      multiline: true,
+/// Öffnet den Zeitwähler für die Startzeit; aus den Meta-Chips und aus dem
+/// Menü „…“ des laufenden Trainings („Startzeit ändern“).
+Future<void> editWorkoutStart(
+  BuildContext context,
+  WorkoutViewModel viewModel,
+  Workout workout,
+) async {
+  final value = await showWorkoutTimeSheet(
+    context: context,
+    title: 'Startzeit',
+    initial: workout.startedAtUtc,
+    validate: viewModel.validateStartedAt,
+  );
+  if (value != null) await viewModel.setStartedAt(value);
+}
+
+/// Öffnet den Editor der Trainingsnotiz; aus den Meta-Chips, der Notizzeile
+/// und dem Menü „…“ des laufenden Trainings („Notiz“).
+Future<void> editWorkoutNotes(
+  BuildContext context,
+  WorkoutViewModel viewModel,
+  Workout workout,
+) async {
+  final text = await showWorkoutTextSheet(
+    context: context,
+    title: 'Notizen',
+    initialText: workout.notes ?? '',
+    placeholder: 'Notiz zum Training',
+    multiline: true,
+  );
+  if (text != null) await viewModel.setNotes(text);
+}
+
+/// Erste Zeile der Trainingsnotiz in `meta`; ein Tipp bearbeitet sie.
+class _NotesPreview extends StatelessWidget {
+  const _NotesPreview({required this.notes, required this.onTap});
+
+  final String notes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return GainerPressable(
+      onTap: onTap,
+      semanticLabel: 'Notiz: $notes',
+      semanticHint: 'Bearbeiten',
+      effect: GainerPressEffect.dim,
+      minSize: 32,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              CupertinoIcons.text_bubble,
+              size: GainerDesign.glyph(context, 15),
+              color: colors.secondaryText,
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xxs),
+          Flexible(
+            child: Text(
+              notes,
+              key: const ValueKey('workout-meta-notes-preview'),
+              style: GainerTypography.meta.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
-    if (text != null) await viewModel.setNotes(text);
   }
 }
 

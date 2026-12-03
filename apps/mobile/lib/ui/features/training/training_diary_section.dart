@@ -68,6 +68,7 @@ class TrainingDiarySection extends StatelessWidget {
                 onStart: startPlan,
                 onSetup: () {},
                 onActions: onTodayActions ?? (_, {choice}) {},
+                exerciseNamesOf: viewModel.exerciseNamesOf,
               ),
               const SizedBox(height: GainerSpacing.l),
             ],

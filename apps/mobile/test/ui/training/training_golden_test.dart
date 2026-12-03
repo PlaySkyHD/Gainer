@@ -176,6 +176,8 @@ void main() {
       );
     }, tags: ['golden']);
 
+    // Meta-Chips eines beendeten Trainings; im laufenden stehen Startzeit
+    // und Notiz im Menü „…“ (R5 E #4).
     testWidgets('Metadatenkarte $name', (tester) async {
       _phoneSize(tester);
       final harness = await tester.runAsync(TrainingHarness.create);
@@ -183,9 +185,14 @@ void main() {
       addTearDown(() => tester.runAsync(harness.dispose));
       final active = ActiveWorkoutController(harness.repository);
       addTearDown(active.dispose);
-      final workoutId = await tester.runAsync(
-        () => _seedPlanningWorkout(harness, active),
-      );
+      final workoutId = await tester.runAsync(() async {
+        final workout = await harness.seedWorkout(
+          title: 'Push B',
+          start: DateTime.utc(2026, 10, 16, 18),
+          end: DateTime.utc(2026, 10, 16, 19, 4),
+        );
+        return workout.workoutId;
+      });
 
       await tester.pumpWidget(
         trainingTestApp(

@@ -258,7 +258,8 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
   }
 
   /// Schnellwahl in gleich breiten Spalten (drei je Reihe); die gewählte
-  /// Dauer steht als Umkehrung. Die Werkzeugtaste „+“ legt eine neue an.
+  /// Dauer trägt die Auswahlform (R5 D.7). Die Werkzeugtaste „+“ legt eine
+  /// neue an.
   Widget _shortcuts(RestTimerController controller) {
     final seconds = controller.shortcuts.seconds;
     final selected = controller.state.baseDurationSeconds;
@@ -308,7 +309,7 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
 const _shortcutColumns = 3;
 
 /// Taste der Schnellwahl (52 hoch, Radius 14): Feld mit der Dauer in Geist
-/// 600; die gewählte Dauer als Umkehrung.
+/// 600; die gewählte Dauer mit Auswahlfläche und 1,5-pt-Rahmen (R5 D.7).
 class _ShortcutKey extends StatelessWidget {
   const _ShortcutKey({
     required this.seconds,
@@ -324,8 +325,7 @@ class _ShortcutKey extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final text = formatRestTimerCountdown(seconds);
-    final fill = selected ? colors.accent : colors.elevatedSurface;
-    final content = selected ? colors.onAccent : colors.primaryText;
+    final fill = selected ? colors.selectionFill : colors.elevatedSurface;
     final radius = BorderRadius.circular(GainerRadii.windowKey);
     return Semantics(
       button: true,
@@ -356,12 +356,18 @@ class _ShortcutKey extends StatelessWidget {
                     ? Border.all(color: colors.fieldBorder)
                     : null,
               ),
+              // Der Rahmen liegt innen: Die Taste behält ihre Größe.
+              foregroundDecoration: GainerSelection.frame(
+                colors,
+                selected: selected,
+                radius: radius,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   text,
                   style: GainerTypography.button.copyWith(
-                    color: content,
+                    color: colors.primaryText,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

@@ -135,9 +135,13 @@ class SetGridHeader extends StatelessWidget {
 /// Satzmenü, der Status rechts übernimmt den Vorwert. Eine Satznotiz steht
 /// nur dann unter der Zeile, wenn es eine gibt.
 ///
-/// - Erfasst: Werte ohne Feldfläche, der Haken ist ein Signalquadrat.
+/// - Erfasst: Werte ohne Feldfläche auf der Tönung `doneTint` (R5 D.6), der
+///   Haken ist ein Signalquadrat.
 /// - [current] (erster offener Satz des Trainings): Zeilenkontur in
-///   Textfarbe, Satznummer auf Signal, Haken als Rahmen in Textfarbe.
+///   Textfarbe, Satznummer als Feld mit Rahmen in Textfarbe, Haken als
+///   Rahmen in Textfarbe. Die Vorwerte stehen voll als Entwurf in den Feldern
+///   (R5 E #4), darunter „zuletzt 95 × 8“; gespeichert wird erst mit dem
+///   Haken.
 /// - Sonst offen: Felder mit Vorwerten als Platzhalter, Haken als Rahmen in
 ///   Steuerfarbe.
 class SetRow extends StatelessWidget {
@@ -173,7 +177,8 @@ class SetRow extends StatelessWidget {
   final WeightUnit unit;
   final bool showRir;
 
-  /// Vorwert an derselben Position; zeigt sich nur in leeren Feldern.
+  /// Vorwert an derselben Position; zeigt sich nur in leeren Feldern, im
+  /// aktuellen Satz voll als Entwurf, sonst blass.
   final LoggedSet? previous;
   final FocusNode weightFocus;
   final FocusNode repetitionsFocus;
@@ -199,8 +204,8 @@ class SetRow extends StatelessWidget {
   /// Satz hat alle Pflichtwerte; der Status zeigt dann einen gefüllten Haken.
   final bool recorded;
 
-  /// Erster offener Satz des laufenden Trainings: Satznummer auf Signal und
-  /// Zeilenkontur in Textfarbe.
+  /// Erster offener Satz des laufenden Trainings: Satznummer mit Rahmen,
+  /// Zeilenkontur in Textfarbe und die Vorwerte als Entwurf.
   final bool current;
 
   /// Signalgruppe der erledigten Haken einer Übung (`sets-<blockId>`): Sie
@@ -219,6 +224,10 @@ class SetRow extends StatelessWidget {
         : formatWeight(previous!.weightKg!, unit);
     final repetitionsPlaceholder = previous?.repetitions?.toString();
     final notes = set.notes?.trim() ?? '';
+    // Der aktuelle Satz zeigt die Vorwerte voll als Entwurf; gespeichert
+    // wird erst mit dem Haken, „Beenden“ verwirft ihn.
+    final draft = current && !recorded;
+    final lastTime = draft ? previousSetText(previous, kind, unit) : null;
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,6 +246,7 @@ class SetRow extends StatelessWidget {
               label: setWeightLabel(kind, unit),
               text: _weightText(set.weightKg),
               placeholder: weightPlaceholder,
+              draft: draft,
               recorded: recorded,
               maxChars: 5,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
@@ -256,6 +266,7 @@ class SetRow extends StatelessWidget {
             label: 'Wdh.',
             text: set.repetitions?.toString() ?? '',
             placeholder: repetitionsPlaceholder,
+            draft: draft,
             recorded: recorded,
             keyboard: TextInputType.number,
             focusNode: repetitionsFocus,
@@ -294,24 +305,30 @@ class SetRow extends StatelessWidget {
       ],
     );
 
-    final radius = BorderRadius.circular(GainerRadii.field + 2);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: SetGrid.maxTextScale,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Der aktuelle Satz trägt eine Kontur in Textfarbe; sie liegt über
-          // der Zeile, damit nichts verrutscht. Erfasste Sätze haben keine
-          // Tönung mehr, ihr Signalquadrat zeigt den Zustand.
+          // der Zeile, damit nichts verrutscht. Eine erledigte Zeile steht
+          // auf der Tönung `doneTint` (in Graphit und Iris gleich der
+          // Panelfläche, also unsichtbar); auch ihre Fehlerzeile liegt darauf.
           AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 160),
             curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: recorded
+                  ? colors.doneTint
+                  : colors.doneTint.withValues(alpha: 0),
+              borderRadius: _doneRadius,
+            ),
             foregroundDecoration: BoxDecoration(
-              borderRadius: radius,
+              borderRadius: _currentRadius,
               border: Border.all(
-                color: current && !recorded
+                color: draft
                     ? colors.primaryText
                     : colors.primaryText.withValues(alpha: 0),
                 width: 1.5,
@@ -319,6 +336,7 @@ class SetRow extends StatelessWidget {
             ),
             child: row,
           ),
+          if (lastTime != null) _LastTimeLine(text: lastTime),
           if (notes.isNotEmpty) _SetNote(notes: notes, onTap: onNotesTap),
         ],
       ),
@@ -343,6 +361,31 @@ String setWeightLabel(ExerciseKind kind, WeightUnit unit) {
     _ => base,
   };
 }
+
+/// Werte vom letzten Mal für „zuletzt 95 × 8“: Gewicht ohne Einheit und
+/// Wiederholungen wie die Felder; ohne Gewicht „8 Wdh.“, ohne
+/// Wiederholungen „95 kg“. Ohne Vorwert null.
+String? previousSetText(
+  LoggedSet? previous,
+  ExerciseKind kind,
+  WeightUnit unit,
+) {
+  if (previous == null) return null;
+  final weight = kind == ExerciseKind.bodyweightOnly ? null : previous.weightKg;
+  final repetitions = previous.repetitions;
+  return switch ((weight, repetitions)) {
+    (final kg?, final reps?) => '${formatWeight(kg, unit)} × $reps',
+    (null, final reps?) => '$reps Wdh.',
+    (final kg?, null) => '${formatWeight(kg, unit)} ${unit.label}',
+    (null, null) => null,
+  };
+}
+
+/// Rundung der getönten erledigten Zeile (R5 D.6).
+const _doneRadius = BorderRadius.all(Radius.circular(GainerRadii.field));
+
+/// Rundung der Kontur des aktuellen Satzes.
+const _currentRadius = BorderRadius.all(Radius.circular(GainerRadii.field + 2));
 
 /// Ergebnis einer Feldeingabe. `pending` bedeutet: noch unvollständig (etwa
 /// „102,“), also weder gültig noch fehlerhaft.
@@ -390,9 +433,11 @@ _Parsed<double> _parseRir(String text) {
 const _rowHeight = GainerSizes.setRow;
 
 /// Satznummer („1“, „W“, „D“) als Quadrat 26 × 26 (Radius 6) mit 44 pt
-/// Trefferfläche. Der aktuelle Satz trägt sie auf Signal mit Tintenziffer.
-/// Ein Tipp öffnet das Satzmenü als Pull-down direkt an der Nummer, mit
-/// Satzart, Notiz, Duplizieren, Verschieben und Entfernen.
+/// Trefferfläche, auf dem Feld. Der aktuelle Satz trägt einen 1,5-pt-Rahmen
+/// und die Ziffer in Textfarbe, kein Signal (R5 E #4): Signal bleibt für die
+/// Haken und die Pause. Ein Tipp öffnet das Satzmenü als Pull-down direkt
+/// an der Nummer, mit Satzart, Notiz, Duplizieren, Verschieben und
+/// Entfernen.
 class _SetNumber extends StatelessWidget {
   const _SetNumber({
     required this.label,
@@ -440,16 +485,15 @@ class _SetNumber extends StatelessWidget {
   }
 
   Widget _face() {
-    final contour = current && colors.signalEdge != colors.signal
-        ? Border.all(color: colors.signalEdge)
-        : null;
-    final face = Container(
+    return Container(
       width: GainerSizes.setLabel,
       height: GainerSizes.setLabel,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: current ? colors.signal : colors.elevatedSurface,
-        border: contour,
+        color: colors.elevatedSurface,
+        border: current
+            ? Border.all(color: colors.primaryText, width: 1.5)
+            : null,
         borderRadius: BorderRadius.circular(GainerRadii.setLabel),
       ),
       child: FittedBox(
@@ -457,16 +501,13 @@ class _SetNumber extends StatelessWidget {
         child: Text(
           label,
           style: GainerTypography.label.copyWith(
-            color: current ? colors.onSignal : colors.secondaryText,
+            color: current ? colors.primaryText : colors.secondaryText,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
     );
-    return current
-        ? GainerSignalSurface(kind: GainerSignalKind.running, child: face)
-        : face;
   }
 
   Widget _menuEntry(GainerMenuItem item) {
@@ -651,6 +692,37 @@ class _SetStatusState extends State<_SetStatus>
   }
 }
 
+/// „zuletzt 95 × 8“ unter den Feldern des aktuellen Satzes (R5 E #4) in
+/// `footnote` Sekundärtext. Die Felder sagen ihre Vorwerte selbst an
+/// („Vorwert 95“), deshalb ist die Zeile nur Optik.
+class _LastTimeLine extends StatelessWidget {
+  const _LastTimeLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SetGrid.sideWidth + SetGrid.gap,
+          GainerSpacing.xxs,
+          SetGrid.sideWidth + SetGrid.gap,
+          0,
+        ),
+        child: Text(
+          'zuletzt $text',
+          style: GainerTypography.footnote.copyWith(
+            color: colors.secondaryText,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Satznotiz unter der Zeile; erscheint nur, wenn es eine gibt. Antippen
 /// öffnet den Notizeditor.
 class _SetNote extends StatelessWidget {
@@ -706,6 +778,9 @@ class _SetNote extends StatelessWidget {
 /// Zahlenfeld als Eingabebox. Der Wert wird beim Verlassen des Feldes
 /// übernommen; ungültige Eingaben bleiben stehen und werden rot. Ein Vorwert
 /// steht als Platzhalter in normaler Schrift, ein eingetragener Wert halbfett.
+/// Im aktuellen Satz ([draft]) steht der Vorwert voll wie ein eingetragener
+/// Wert, bleibt aber ein Platzhalter: Gespeichert wird er erst mit dem
+/// Haken, eine Ziffer ersetzt ihn.
 class _NumberInput<T> extends StatefulWidget {
   const _NumberInput({
     required this.label,
@@ -717,6 +792,7 @@ class _NumberInput<T> extends StatefulWidget {
     required this.onCommit,
     required this.onFocusChanged,
     this.placeholder,
+    this.draft = false,
     this.recorded = false,
     this.maxChars = 3,
   });
@@ -727,6 +803,9 @@ class _NumberInput<T> extends StatefulWidget {
   /// Gespeicherter Wert als Anzeigetext.
   final String text;
   final String? placeholder;
+
+  /// Aktueller Satz: Der Vorwert steht voll als ungespeicherter Entwurf.
+  final bool draft;
 
   /// Satz ist erfasst: Die Feldfläche tritt zurück.
   final bool recorded;
@@ -879,9 +958,10 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   }
 
   /// Zahl in Geist Mono (`readoutM`, Spec 4.2): eingetragen halbfett, ein
-  /// Vorwert als Platzhalter in Regular und Platzhalterfarbe. Die Schrift
-  /// wächst bis 1,3-fach und schrumpft in schmalen Spalten, damit fünf
-  /// Zeichen („102,5“) ins Feld passen.
+  /// Vorwert als Platzhalter in Regular und Platzhalterfarbe, im aktuellen
+  /// Satz als Entwurf halbfett in Textfarbe (R5 E #4). Die Schrift wächst
+  /// bis 1,3-fach und schrumpft in schmalen Spalten, damit fünf Zeichen
+  /// („102,5“) ins Feld passen.
   Widget _field(
     BuildContext context,
     GainerColors colors,
@@ -909,11 +989,10 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
             placeholder: widget.placeholder,
             textAlign: TextAlign.center,
             // Vorwert: Regular in Platzhalterfarbe; eigener Wert: halbfett in
-            // Textfarbe. Der Unterschied liegt nicht nur in der Farbe.
-            placeholderStyle: GainerTypography.readoutMPlaceholder.copyWith(
-              fontSize: fontSize,
-              color: colors.placeholderText,
-            ),
+            // Textfarbe. Der Unterschied liegt nicht nur in der Farbe. Der
+            // Entwurf des aktuellen Satzes steht voll; „zuletzt …“ darunter
+            // und der offene Haken sagen, dass er noch nicht gespeichert ist.
+            placeholderStyle: _placeholderStyle(colors, fontSize),
             style: GainerTypography.readoutM.copyWith(
               fontSize: fontSize,
               color: colors.primaryText,
@@ -928,6 +1007,17 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       ),
     );
   }
+
+  TextStyle _placeholderStyle(GainerColors colors, double fontSize) =>
+      widget.draft
+      ? GainerTypography.readoutM.copyWith(
+          fontSize: fontSize,
+          color: colors.primaryText,
+        )
+      : GainerTypography.readoutMPlaceholder.copyWith(
+          fontSize: fontSize,
+          color: colors.placeholderText,
+        );
 
   /// Offene Felder sind Feldflächen (Radius 8, 42 hoch); in einem erfassten
   /// Satz stehen die Werte ohne Fläche. Fokus zeigt ein 2-pt-Rand in

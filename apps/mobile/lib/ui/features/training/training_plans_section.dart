@@ -342,6 +342,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           onActions: _openDayActions,
           activeWorkout: widget.activeWorkout,
           onResume: _resume,
+          exerciseNamesOf: _viewModel.exerciseNamesOf,
         ),
         const SizedBox(height: GainerSpacing.m),
       ],
@@ -349,9 +350,9 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
         _buildScheduleRow(),
         const SizedBox(height: GainerSpacing.l),
       ],
-      _buildPlansHeader(colors),
-      const SizedBox(height: GainerSpacing.xxs),
-      if (_editing) _buildEditableList(plans) else _buildList(plans, colors),
+      const GainerSectionHeader(title: 'Pläne'),
+      const SizedBox(height: GainerSpacing.xs),
+      if (_editing) _buildEditableList(plans) else _buildList(plans),
       if (plans.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -414,57 +415,24 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
-  /// Überschrift „Pläne“. „Bearbeiten“ steht in der Leiste des Tabs.
-  Widget _buildPlansHeader(GainerColors colors) {
+  /// „Neuer Plan“ als Zeilenaktion 500 am Ende der Planliste (R5 E #6).
+  Widget _newPlanRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        GainerSpacing.xs,
-        GainerSpacing.m,
-        GainerSpacing.xxs,
-      ),
-      child: Text(
-        'Pläne',
-        style: GainerTypography.label.copyWith(color: colors.secondaryText),
-      ),
-    );
-  }
-
-  /// „Neuer Plan“ als letzte Zeile der Planliste, wie „Hinzufügen“ in iOS.
-  Widget _newPlanRow(GainerColors colors) {
-    return GainerPressable(
       key: const ValueKey('training-plans-new'),
-      onTap: () => _openEditor(null),
-      semanticLabel: 'Neuer Plan',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GainerSpacing.m,
-            vertical: 11,
-          ),
-          // Zeilenaktion (Spec 3.4): Aktionssymbol und Beschriftung 600.
-          child: Row(
-            children: [
-              GainerActionGlyph(CupertinoIcons.add, color: colors.accent),
-              const SizedBox(width: GainerSpacing.s),
-              Expanded(
-                child: Text(
-                  'Neuer Plan',
-                  style: GainerTypography.body.copyWith(
-                    color: colors.accent,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+      child: GainerTextAction(
+        label: 'Neuer Plan',
+        glyph: CupertinoIcons.add,
+        onPressed: () => _openEditor(null),
       ),
     );
   }
 
-  Widget _buildList(List<TrainingPlanModel> plans, GainerColors colors) {
+  Widget _buildList(List<TrainingPlanModel> plans) {
+    final next = _viewModel.nextPlanId;
+    // Bei sehr großer Schrift steht „Als Nächstes“ im Untertitel statt
+    // rechts, sonst bliebe dem Plannamen kein Platz.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return GainerGroupedSection(
       children: [
         for (final plan in plans)
@@ -474,16 +442,25 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
             label: 'Archivieren',
             confirm: () => _confirmArchive(plan),
             onDeleted: () => _archiveConfirmed(plan, viaSwipe: true),
+            // Planname als Inhaltszeile in 600 (R5 E #6); der Plan, der als
+            // Nächstes dran ist, trägt die Kennung „ALS NÄCHSTES“.
             child: GainerListRow(
               title: plan.name,
-              subtitle: _subtitle(plan),
+              subtitle: [
+                if (plan.planId == next && stacked) _nextLabel,
+                _subtitle(plan),
+              ].join(' · '),
+              prominent: true,
+              trailing: plan.planId == next && !stacked
+                  ? const _NextPlanTag()
+                  : null,
               showChevron: true,
               onTap: () => _openEditor(plan.planId),
               onLongPress: () => _showPlanActions(plan),
               longPressLabel: 'Aktionen',
             ),
           ),
-        _newPlanRow(colors),
+        _newPlanRow(),
       ],
     );
   }
@@ -508,6 +485,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
                 child: GainerListRow(
                   title: plan.name,
                   subtitle: _subtitle(plan),
+                  prominent: true,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -564,5 +542,30 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     final exercises = count == 1 ? '1 Übung' : '$count Übungen';
     final scheduled = _viewModel.scheduledPlanIds.contains(plan.planId);
     return [exercises, if (scheduled) 'Im Rhythmus'].join(' · ');
+  }
+}
+
+/// Kennzeichen des Plans, der laut Rhythmus als Nächstes dran ist.
+const _nextLabel = 'Als Nächstes';
+
+/// Kennung „ALS NÄCHSTES“ im 1-px-Rahmen (Panel-Chip, kein Signal) am Plan,
+/// der laut Rhythmus als Nächstes dran ist (R5 E #8).
+class _NextPlanTag extends StatelessWidget {
+  const _NextPlanTag();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.xs - 2,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.control),
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
+      child: const GainerKennung(_nextLabel),
+    );
   }
 }

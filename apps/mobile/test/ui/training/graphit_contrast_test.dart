@@ -35,8 +35,18 @@ void main() {
   group('Satzzeile und Übungskarte', () {
     for (final MapEntry(key: name, value: c) in _pagePalettes.entries) {
       test('Satznummer, Felder und Haken ($name)', () {
-        // Aktuelle Satznummer: Tintenziffer auf Signal.
-        expect(_contrast(c.onSignal, c.signal), greaterThanOrEqualTo(4.5));
+        // Aktuelle Satznummer: Ziffer in Textfarbe auf dem Feld, Rahmen in
+        // Textfarbe (R5 E #4).
+        expect(
+          _contrast(c.primaryText, c.elevatedSurface),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(_contrast(c.primaryText, c.surface), greaterThanOrEqualTo(3));
+        // Entwurf im aktuellen Satz: Textfarbe auf dem Feld.
+        expect(
+          _contrast(c.primaryText, c.elevatedSurface),
+          greaterThanOrEqualTo(7),
+        );
         // Offene Satznummer: Sekundärtext auf Feld.
         expect(
           _contrast(c.secondaryText, c.elevatedSurface),
@@ -58,9 +68,14 @@ void main() {
       });
 
       test('Auswahl und Rahmen-Chips ($name)', () {
-        // Gewähltes Auswahlquadrat, primärer Muskel-Chip und
-        // Superset-Buchstabe: Umkehrung.
+        // Gewähltes Auswahlquadrat und Superset-Buchstabe: Umkehrung.
         expect(_contrast(c.onAccent, c.accent), greaterThanOrEqualTo(4.5));
+        // Primärer Muskel-Chip: Auswahlfläche mit Rahmen (R5 D.7).
+        expect(
+          _contrast(c.primaryText, c.selectionFill),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(_contrast(c.selectionFrame, c.surface), greaterThanOrEqualTo(3));
         // Sekundärer Muskel-Chip: Text und Rahmen in Textfarbe auf Panel.
         expect(_contrast(c.accent, c.surface), greaterThanOrEqualTo(4.5));
       });
@@ -87,8 +102,20 @@ void main() {
           _contrast(c.secondaryText, c.background),
           greaterThanOrEqualTo(4.5),
         );
-        // Gewählte Schnellwahl als Umkehrung.
-        expect(_contrast(c.onAccent, c.accent), greaterThanOrEqualTo(4.5));
+        // Gewählte Schnellwahl mit Auswahlfläche und Rahmen (R5 D.7): Text
+        // auf der Fläche, Rahmen gegen Fläche und Fenster-Feld.
+        expect(
+          _contrast(c.primaryText, c.selectionFill),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrast(c.selectionFrame, c.selectionFill),
+          greaterThanOrEqualTo(3),
+        );
+        expect(
+          _contrast(c.selectionFrame, c.elevatedSurface),
+          greaterThanOrEqualTo(3),
+        );
         // Haarlinie über „Als Nächstes“ ist dekorativ; das Fenster selbst
         // grenzt sich über seine Kante ab.
         expect(c.separator, isNot(c.background));

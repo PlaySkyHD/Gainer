@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import 'active_workout_controller.dart';
 import 'training_format.dart';
+import 'training_plans_view_model.dart';
 
 /// Tagebuch und Start-/Löschaktionen des Trainings-Tabs.
 class TrainingHomeViewModel extends ChangeNotifier {
@@ -37,6 +39,14 @@ class TrainingHomeViewModel extends ChangeNotifier {
 
   /// Rhythmus-Vorschau für heute; null, solange sie nicht geladen ist.
   TrainingScheduleProjection? projection;
+
+  /// Übungen des Katalogs für die Übungszeile der Karte „Heute“.
+  List<CatalogExercise> exercises = const [];
+
+  /// Übungen eines Plans für die Karte „Heute“ (R5 E #8), nach derselben
+  /// Regel wie in der Übersicht.
+  List<String> exerciseNamesOf(String planId) =>
+      planExerciseNames(projection?.plan(planId), exercises);
 
   /// Vorschau für die Karte „Heute“ im Tagebuch, nur wenn heute ein Training
   /// geplant und noch offen ist und keines läuft. Erledigt, Ruhetag, ohne
@@ -98,8 +108,10 @@ class TrainingHomeViewModel extends ChangeNotifier {
   Future<void> refreshToday() async {
     try {
       final loaded = await repository.schedule.readProjection();
+      final loadedExercises = await readExercisesForToday(repository);
       if (_disposed) return;
       projection = loaded;
+      exercises = loadedExercises;
     } catch (_) {
       if (_disposed) return;
       projection = null;

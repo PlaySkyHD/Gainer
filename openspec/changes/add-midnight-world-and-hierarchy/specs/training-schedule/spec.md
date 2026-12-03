@@ -1,0 +1,35 @@
+## MODIFIED Requirements
+
+### Requirement: Heutiges Training im Trainings-Tab
+
+Der Trainings-Tab (Pläne) und die Übersicht SHALL eine Karte für heute zeigen:
+- Offenes Training: im Trainings-Tab das Jetzt-Panel mit Kicker „HEUTE“, Plannamen, bis zu drei Übungen des Plans und „Starten“.
+- Erledigt: „Heute erledigt: <Plan>“.
+- Ruhetag oder pausiert: „Ruhetag“ mit dem nächsten Training und dessen Tag.
+- Ohne Rhythmus: „Rhythmus einrichten“.
+
+Die Übungen MUST wie in der Übersicht ermittelt werden; „Starten“ MUST wie aus der Planliste starten.
+
+#### Scenario: Ruhetag
+- **GIVEN** heute ist Ruhetag und Donnerstag ist Pull geplant
+- **WHEN** der Nutzer den Trainings-Tab öffnet
+- **THEN** zeigt die Karte „Ruhetag · Nächstes: Pull am Do“
+
+#### Scenario: Übungen in der Heute-Karte
+- **GIVEN** heute ist Push mit Kniebeuge, Bankdrücken, noch einmal Kniebeuge und einer gelöschten Übung geplant
+- **WHEN** der Nutzer im Trainings-Tab die Pläne oder das Tagebuch öffnet
+- **THEN** nennt die Karte „Kniebeuge · Bankdrücken“ in Planreihenfolge, ohne Doppelte und ohne die unbekannte Übung
+
+### Requirement: Heute-Karte der Übersicht als Panel
+
+In der Übersicht SHALL die Karte für heute bei offenem Training das Jetzt-Panel sein: Kicker „HEUTE · TRAINING“, Planname groß, bis zu drei Übungen des Plans („Kniebeuge · Bankdrücken · Rudern“) und als einzige Taste die Signaltaste „Training starten“; in Mitternacht dunkel trägt es den Glow. Ruhetag und erledigtes Training („Push · erledigt“ mit Haken-Quadrat) stehen als kompakte Zeile ohne Taste und ohne Glow. Ohne Rhythmus steht die tonale Taste „Rhythmus einrichten“.
+
+#### Scenario: Training starten in der Übersicht
+- **GIVEN** heute ist Ganzkörper A mit Kniebeuge, Bankdrücken und Rudern geplant und noch offen
+- **WHEN** der Nutzer die Übersicht öffnet
+- **THEN** zeigt das Jetzt-Panel den Kicker „HEUTE · TRAINING“, darunter „Ganzkörper A“, „Kniebeuge · Bankdrücken · Rudern“ und die Signaltaste „Training starten“
+
+#### Scenario: Erledigt in der Übersicht
+- **GIVEN** heute wurde Push aus dem Plan beendet
+- **WHEN** der Nutzer die Übersicht öffnet
+- **THEN** zeigt das Panel die kompakte Zeile „Push · erledigt“ mit Haken-Quadrat, keine Taste und keinen Glow
