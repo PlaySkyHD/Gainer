@@ -5,6 +5,7 @@ import difflib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
@@ -77,7 +78,7 @@ def main():
     except Mismatch as error:
         print(error.args[0])
         return 1
-    except (ValueError, KeyError, TypeError, AttributeError, OSError) as error:
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as error:
         print(f"Publishing the issue body failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False))

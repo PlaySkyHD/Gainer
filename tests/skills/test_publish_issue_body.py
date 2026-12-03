@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -89,6 +90,16 @@ class PublishIssueBodyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "owner/name"):
                 helper.publish_issue_body("acme/demo/x", 7, DRAFT, BASE)
         api.assert_not_called()
+
+    def test_api_error_exits_one_with_message(self):
+        code, out, err, _ = main_exit([OSError("GitHub API GET failed")])
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("GitHub API GET failed", err)
+
+    def test_api_timeout_after_patch_exits_one_with_message(self):
+        code, _, err, _ = main_exit([issue(BASE), None, subprocess.TimeoutExpired("gh", 60)])
+        self.assertEqual(code, 1)
+        self.assertIn("Publishing the issue body failed", err)
 
     def test_successful_main_prints_json_and_exits_zero(self):
         code, out, _, _ = main_exit([issue(BASE), None, issue(DRAFT)])
