@@ -44,11 +44,16 @@ Mit aktivem Körperziel SHALL die App den Ziel-Fortschritt nach `body-goal-progr
 - **WHEN** VoiceOver den Fortschritt liest
 - **THEN** hört der Nutzer ein Element „Körperziel: noch 9,7 Pfund bis 172 Pfund, 26 Prozent geschafft, auf Kurs“
 
+#### Scenario: Einheit bricht nicht allein um
+- **GIVEN** die Textgröße ist 200 % und das Ziel ist auf Kurs
+- **WHEN** „noch 4,4 kg bis 78 kg“ über zwei Zeilen läuft
+- **THEN** stehen „4,4 kg“, „78 kg“ und „26 % geschafft“ jeweils mit ihrer Einheit in einer Zeile
+
 ## MODIFIED Requirements
 
 ### Requirement: Check-in eintragen als Hauptaktion
 
-Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst darunter den Gewichtsverlauf. Ohne Check-in von heute: „Heute noch nicht gewogen“, „zuletzt 82,5 kg · gestern“ und die Signaltaste „Check-in eintragen“ (Formular von heute, Fokus im Gewicht); ein heute gemessener Ruhewert steht darunter als „wartet auf Check-in“. Mit Check-in von heute MUST die Signaltaste entfallen: „Heute erfasst“ mit Haken-Quadrat, Gewicht und tonaler Taste „Bearbeiten“. Das „+“ oben bleibt.
+Der Check-in-Tab SHALL ganz oben den Zustand von heute zeigen, erst darunter den Verlauf. Ohne Check-in von heute: Panel „Heute noch nicht gewogen“, „zuletzt 82,5 kg · gestern“ und Signaltaste „Check-in eintragen“; ein heute gemessener Ruhewert steht darunter als „wartet auf Check-in“. Mit Check-in MUST die Signaltaste entfallen: Das Gewichtspanel trägt als Kopfzeile „Heute erfasst“ mit Haken-Quadrat und tonaler Taste „Bearbeiten“, das Gewicht steht nur einmal. Das „+“ oben bleibt.
 
 #### Scenario: Morgens ohne Check-in
 - **GIVEN** der letzte Check-in ist von gestern mit 82,5 kg
@@ -58,7 +63,7 @@ Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst da
 #### Scenario: Nach dem heutigen Check-in
 - **GIVEN** oben steht „Heute noch nicht gewogen“
 - **WHEN** der Nutzer den heutigen Check-in mit 82,4 kg sichert
-- **THEN** entfällt die Signaltaste, das Panel zeigt „Heute erfasst“ mit 82,4 kg und „Bearbeiten“, und „Heute“ darunter zeigt Schritte und Schlaf
+- **THEN** entfällt die Signaltaste und das Panel darüber, das Gewichtspanel zeigt oben „Heute erfasst“ mit „Bearbeiten“, darunter 82,4 kg ein einziges Mal, und „Heute“ darunter zeigt Schritte und Schlaf
 
 #### Scenario: Wartender Ruhewert
 - **GIVEN** heute wurde vor dem Check-in Ruhepuls und HRV gemessen
@@ -67,8 +72,8 @@ Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst da
 
 #### Scenario: VoiceOver nach dem Check-in
 - **GIVEN** der Check-in von heute mit 82,4 kg ist gesichert
-- **WHEN** VoiceOver das Panel liest
-- **THEN** hört der Nutzer „Heute erfasst, 82,4 Kilogramm“ und danach die Taste „Bearbeiten“
+- **WHEN** VoiceOver das Gewichtspanel liest
+- **THEN** hört der Nutzer „Heute erfasst, 82,4 Kilogramm“ und danach die Taste „Bearbeiten“, das Gewicht aber nicht noch einmal
 
 ### Requirement: Körperziel-Editor mit Zusammenfassung
 

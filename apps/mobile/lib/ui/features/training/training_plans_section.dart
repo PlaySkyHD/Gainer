@@ -16,9 +16,10 @@ import 'training_schedule_sheet.dart';
 import 'training_today_card.dart';
 import 'workout_screen.dart';
 
-/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus (mit „Fortsetzen“, solange
-/// ein Training läuft), Zeile „Rhythmus“, Planliste mit „Neuer Plan“,
-/// Umordnen, Duplizieren und Archivieren sowie der Katalog.
+/// Pläne-Segment: Karte „Heute“ aus dem Rhythmus (solange ein Training
+/// läuft, nur die kurze Zeile „Läuft: Push“; die Zeit zeigt die Leiste über
+/// der Tableiste), Zeile „Rhythmus“, Planliste mit „Neuer Plan“, Umordnen,
+/// Duplizieren und Archivieren sowie der Katalog.
 enum _PlanAction { start, duplicate, archive }
 
 class TrainingPlansSection extends StatefulWidget {

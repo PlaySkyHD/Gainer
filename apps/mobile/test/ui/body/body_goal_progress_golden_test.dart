@@ -99,19 +99,19 @@ void main() {
               padding: const EdgeInsets.all(16),
               children: [
                 CheckInTodayPanel(
-                  todayWeightKg: null,
                   latest: (date: '2026-12-02', weightKg: 82.5),
                   now: DateTime(2026, 12, 3),
                   unit: WeightUnit.kg,
                   onOpen: () {},
                 ),
                 const SizedBox(height: 12),
-                CheckInTodayPanel(
-                  todayWeightKg: 82.4,
-                  latest: null,
-                  now: DateTime(2026, 12, 3),
-                  unit: WeightUnit.kg,
-                  onOpen: () {},
+                // Mit Eintrag die Kopfzeile des Gewichtspanels.
+                GainerCard(
+                  child: CheckInRecordedHeader(
+                    weightKg: 82.4,
+                    unit: WeightUnit.kg,
+                    onEdit: () {},
+                  ),
                 ),
                 for (final (goal, progress) in _states) ...[
                   const SizedBox(height: 12),

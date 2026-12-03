@@ -14,8 +14,9 @@ const _reachedLabel = 'Ziel erreicht';
 const _noWeightLabel = 'Kein Gewicht in den letzten 30 Tagen';
 const _trendLabel = 'Trend seit Zielbeginn';
 
-/// Geschütztes Leerzeichen und Wortverbinder: Rate und Einheit brechen bei
-/// großer Schrift nicht auseinander („kg/“ und „Woche“).
+/// Geschütztes Leerzeichen und Wortverbinder: Wert und Einheit („78 kg“,
+/// „26 %“) sowie Rate und Einheit („kg/“ und „Woche“) brechen bei großer
+/// Schrift nicht auseinander.
 const _keep = '\u00A0';
 const _join = '\u2060';
 
@@ -98,7 +99,10 @@ class BodyGoalProgressView extends StatelessWidget {
     );
   }
 
-  String _written(double kg) => formatBodyWeight(kg, unit);
+  /// „78 kg“ mit geschütztem Leerzeichen: Bei großer Schrift bricht die
+  /// Einheit nicht allein in die nächste Zeile (Council R4 Nit 8).
+  String _written(double kg) =>
+      formatBodyWeight(kg, unit).replaceAll(' ', _keep);
 }
 
 /// Texte des Fortschritts, einmal für die Anzeige und einmal gesprochen.
@@ -203,7 +207,7 @@ class _AchievedScale extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final label = Text(
-      '$percent % geschafft',
+      '$percent$_keep% geschafft',
       style: GainerTypography.footnote.copyWith(
         color: colors.secondaryText,
         fontFeatures: const [FontFeature.tabularFigures()],

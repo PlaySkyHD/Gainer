@@ -146,7 +146,7 @@ void main() {
       expect(state.top, greaterThanOrEqualTo(rect.bottom));
       // So breit wie das Panel innen, mittig.
       final card = tester.getRect(
-        find.ancestor(of: bar(), matching: find.byType(GainerCard)).first,
+        find.byKey(const ValueKey('cardio-live-panel')),
       );
       expect(rect.width, greaterThan(card.width * 0.8));
       expect(rect.left - card.left, closeTo(card.right - rect.right, 0.5));
@@ -197,6 +197,87 @@ void main() {
         tester.widget<CardioZoneBar>(bar()).zone,
         const CardioTargetZone(lowBpm: 140, highBpm: 160),
       );
+    });
+  });
+
+  // Council R4 N3/S6: Die Live-Ansicht war die am wenigsten lebendige. Das
+  // Zielband steht in Signalfarbe; außerhalb der Zone tragen Pulszahl und
+  // Panelkante die Warnfarbe, Symbol und Wort bleiben wie bisher.
+  group('Live-Panel', () {
+    Finder panel() => find.byKey(const ValueKey('cardio-live-panel'));
+
+    Color? bpmColor(WidgetTester tester) => tester
+        .widget<GainerReadout>(find.byKey(const ValueKey('cardio-live-bpm')))
+        .color;
+
+    Border edge(WidgetTester tester) {
+      final container = tester.widget<Container>(panel());
+      final decoration = container.foregroundDecoration! as BoxDecoration;
+      return decoration.border! as Border;
+    }
+
+    testWidgets('im Zielbereich: Zahl in Textfarbe, ruhige Kante', (
+      tester,
+    ) async {
+      await startRunning(tester, bpm: 130);
+      await openLive(tester);
+      final colors = GainerDesign.colorsOf(tester.element(panel()));
+
+      expect(bpmColor(tester), isNull);
+      expect(edge(tester).top.color, colors.edge);
+      expect(edge(tester).top.width, 1);
+      expect(
+        find.descendant(of: panel(), matching: find.byType(CardioZoneBar)),
+        findsOneWidget,
+      );
+    });
+
+    for (final (bpm, word, symbol) in [
+      (150, 'Zu hoch', CupertinoIcons.arrow_up),
+      (100, 'Zu niedrig', CupertinoIcons.arrow_down),
+    ]) {
+      testWidgets('$bpm bpm: Zahl und Kante in Warnfarbe, „$word“ mit '
+          'Symbol wie bisher', (tester) async {
+        await startRunning(tester, bpm: bpm);
+        await openLive(tester);
+        final colors = GainerDesign.colorsOf(tester.element(panel()));
+
+        expect(bpmColor(tester), colors.warning);
+        expect(edge(tester).top.color, colors.warning);
+        expect(edge(tester).top.width, 2);
+        expect(stateLabel(tester), word);
+        expect(
+          find.descendant(of: panel(), matching: find.byIcon(symbol)),
+          findsOneWidget,
+        );
+        // Die Kante liegt innen: Das Panel wird nicht größer.
+        expect(
+          tester.widget<Container>(panel()).foregroundDecoration,
+          isA<BoxDecoration>(),
+        );
+      });
+    }
+
+    testWidgets('ohne Puls keine Warnfarbe', (tester) async {
+      await startRunning(tester);
+      await openLive(tester);
+      final colors = GainerDesign.colorsOf(tester.element(panel()));
+
+      expect(bpmColor(tester), isNull);
+      expect(edge(tester).top.color, colors.edge);
+    });
+
+    testWidgets('der Kopf „PULS“ ist der Kicker der Jetzt-Karte', (
+      tester,
+    ) async {
+      await startRunning(tester, bpm: 130);
+      await openLive(tester);
+
+      final kennung = tester.widget<GainerKennung>(
+        find.descendant(of: panel(), matching: find.byType(GainerKennung)),
+      );
+      expect(kennung.text, 'Puls');
+      expect(kennung.kicker, isTrue);
     });
   });
 

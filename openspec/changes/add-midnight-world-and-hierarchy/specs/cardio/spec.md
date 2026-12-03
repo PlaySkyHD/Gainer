@@ -40,3 +40,24 @@ Der Zonenstatus in der Live-Ansicht und in der Live Activity MUST ohne Farbe erk
 - **GIVEN** die Farbwelt Mitternacht und der Dunkelmodus sind aktiv
 - **WHEN** der Puls im Zielbereich liegt
 - **THEN** steht „Im Zielbereich“ in der Textfarbe von Mitternacht, und die laufende Dauer steht als Live-Wert in Mint
+
+## ADDED Requirements
+
+### Requirement: Lebendiges Puls-Panel
+
+Das Puls-Panel der Live-Ansicht SHALL ihre Jetzt-Karte sein: Kicker „PULS“ über der Pulszahl, das Zielband im Zonenbalken in Signalfarbe (hell und mit „Kontrast erhöhen“ mit Tintenkontur) und in Mitternacht dunkel der eine Glow des Screens. Liegt der Puls außerhalb des Zielbereichs, MUST die Pulszahl und die Panelkante in Warnfarbe stehen; Symbol und Wort des Zonenstatus bleiben wie bisher, damit der Zustand ohne Farbe erkennbar ist. Das Panel hat keine Signaltaste.
+
+#### Scenario: Puls über dem Zielbereich
+- **GIVEN** eine laufende Einheit mit Zielbereich 125–140
+- **WHEN** der Puls auf 150 steigt
+- **THEN** stehen „150“ und die Kante des Puls-Panels in Warnfarbe, und darunter steht weiter „Zu hoch“ mit ↑ in Rot
+
+#### Scenario: Puls im Zielbereich
+- **GIVEN** eine laufende Einheit mit Zielbereich 125–140
+- **WHEN** der Puls bei 130 liegt
+- **THEN** steht die Pulszahl in Textfarbe, das Panel trägt seine ruhige Kante, und das Zielband ist in Signalfarbe gefüllt
+
+#### Scenario: Glow in Mitternacht
+- **GIVEN** die Farbwelt Mitternacht im Dunkelmodus und eine laufende Einheit
+- **WHEN** die Live-Ansicht erscheint
+- **THEN** trägt nur das Puls-Panel einen Glow, mit „Kontrast erhöhen“ keiner

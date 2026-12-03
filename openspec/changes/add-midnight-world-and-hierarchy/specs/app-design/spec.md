@@ -81,6 +81,11 @@ Die App SHALL unter „Mehr › Darstellung“ die Farbwelten „Graphit“ (Lim
 - **WHEN** die App startet
 - **THEN** erscheint sie in Mitternacht, „Mitternacht“ ist unter „Darstellung“ ausgewählt und das nächste Speichern schreibt die neue Kennung
 
+#### Scenario: Farbwelt als Einzelauswahl
+- **GIVEN** die Farbwelt Graphit ist gewählt
+- **WHEN** der Nutzer „Mehr › Darstellung“ öffnet
+- **THEN** trägt nur das Panel „Graphit“ rechts das Auswahlquadrat mit Haken und die Kante in Textfarbe, und „Mitternacht“ und „Iris“ zeigen dort kein leeres Kästchen
+
 ### Requirement: Kontrast erhöhen
 
 Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext, Akzenttext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien, Kanten von Panels, Konturen von Feldern und Signaltasten sowie die Auswahl 3:1 und Schrift auf gefüllten Tasten 7:1. Glow und Verläufe entfallen; Mitternacht hell zeigt dann keinen Akzenttext und ist ganz flach, Graphit dunkel behält den Akzenttext und verliert die Tönung erledigter Sätze.

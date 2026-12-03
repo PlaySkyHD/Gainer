@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_goal_progress.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -6,6 +7,7 @@ import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
 
+import '../core/real_fonts.dart';
 import '../training/training_test_support.dart';
 import 'plain_text_finder.dart';
 
@@ -64,9 +66,11 @@ Future<void> _pump(
   BodyGoalProgress progress, {
   BodyGoalTarget goal = _cut,
   WeightUnit unit = WeightUnit.kg,
+  double textScale = 1,
 }) async {
   await tester.pumpWidget(
     trainingTestApp(
+      textScale: textScale,
       home: CupertinoPageScaffold(
         child: SafeArea(
           child: Padding(
@@ -99,8 +103,8 @@ void main() {
     ) async {
       await _pump(tester, _open(BodyGoalPace.onTrack));
 
-      expect(find.text('noch 4,4 kg bis 78 kg'), findsOneWidget);
-      expect(find.text('26 % geschafft'), findsOneWidget);
+      expect(findPlainText('noch 4,4 kg bis 78 kg'), findsOneWidget);
+      expect(findPlainText('26 % geschafft'), findsOneWidget);
       expect(find.text('auf Kurs'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
       expect(
@@ -205,7 +209,7 @@ void main() {
         find.text('Bewertung ab 3 Messungen seit Zielbeginn'),
         findsOneWidget,
       );
-      expect(find.text('noch 4,4 kg bis 78 kg'), findsOneWidget);
+      expect(findPlainText('noch 4,4 kg bis 78 kg'), findsOneWidget);
     });
   });
 
@@ -224,8 +228,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Ziel 78 kg erreicht'), findsOneWidget);
-    expect(find.text('100 % geschafft'), findsOneWidget);
+    expect(findPlainText('Ziel 78 kg erreicht'), findsOneWidget);
+    expect(findPlainText('100 % geschafft'), findsOneWidget);
     expect(find.text('Ziel erreicht'), findsOneWidget);
     expect(find.byKey(BodyGoalProgressView.doneMarkKey), findsOneWidget);
     final scale = tester.widget<GainerScale>(find.byType(GainerScale));
@@ -243,7 +247,7 @@ void main() {
         goal: _maintain,
       );
 
-      expect(find.text('0,4 kg über 82 kg'), findsOneWidget);
+      expect(findPlainText('0,4 kg über 82 kg'), findsOneWidget);
       expect(find.text('stabil'), findsOneWidget);
       expect(find.byType(GainerScale), findsNothing);
       expect(find.textContaining('geschafft'), findsNothing);
@@ -264,7 +268,7 @@ void main() {
         goal: _maintain,
       );
 
-      expect(find.text('0,3 kg unter 82 kg'), findsOneWidget);
+      expect(findPlainText('0,3 kg unter 82 kg'), findsOneWidget);
     });
 
     testWidgets('genau beim Ziel', (tester) async {
@@ -274,7 +278,7 @@ void main() {
         goal: _maintain,
       );
 
-      expect(find.text('genau bei 82 kg'), findsOneWidget);
+      expect(findPlainText('genau bei 82 kg'), findsOneWidget);
     });
 
     testWidgets('entfernt sich: Warndreieck', (tester) async {
@@ -319,10 +323,58 @@ void main() {
     expect(_spoken(tester), 'Körperziel: Kein Gewicht in den letzten 30 Tagen');
   });
 
+  // Council R4 Nit 8: Bei großer Schrift stand „kg“ allein in der Zeile.
+  group('Einheit bricht nicht vom Wert ab', () {
+    setUpAll(loadGainerFonts);
+
+    testWidgets('geschütztes Leerzeichen vor jeder Einheit', (tester) async {
+      await _pump(tester, _open(BodyGoalPace.onTrack));
+
+      expect(find.text('noch 4,4\u00A0kg bis 78\u00A0kg'), findsOneWidget);
+      expect(find.text('26\u00A0% geschafft'), findsOneWidget);
+    });
+
+    // Breite des Gewichtspanels: 320 bis 393 pt abzüglich Seitenrand und
+    // Panelabstand; jede Breite, an der sonst eine Zeile umbrechen könnte.
+    testWidgets('Textgröße 2,0: Wert und „kg“ stehen in einer Zeile', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      for (var width = 240.0; width <= 393; width += 3) {
+        tester.view.physicalSize = Size(width, 844);
+        await _pump(tester, _open(BodyGoalPace.onTrack), textScale: 2);
+
+        final headline = findPlainText('noch 4,4 kg bis 78 kg');
+        expect(headline, findsOneWidget);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: headline, matching: find.byType(RichText)),
+        );
+        final text = paragraph.text.toPlainText();
+        for (final value in ['4,4', '78']) {
+          final start = text.indexOf(value);
+          final end = start + value.length;
+          final number = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: end),
+          );
+          final unit = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: end + 1, extentOffset: end + 3),
+          );
+          expect(
+            unit.single.top,
+            number.last.top,
+            reason: '„$value kg“ bei $width pt',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  });
+
   testWidgets('Kontoeinheit lbs: Rest, Ziel und Rate in Pfund', (tester) async {
     await _pump(tester, _open(BodyGoalPace.onTrack), unit: WeightUnit.lbs);
 
-    expect(find.text('noch 9,7 lbs bis 172 lbs'), findsOneWidget);
+    expect(findPlainText('noch 9,7 lbs bis 172 lbs'), findsOneWidget);
     expect(
       findPlainText(
         'Trend seit Zielbeginn −0,64 lbs/Woche · nötig −1,12 lbs/Woche',

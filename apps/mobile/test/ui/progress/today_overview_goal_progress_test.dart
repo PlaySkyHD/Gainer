@@ -98,7 +98,7 @@ Future<void> _pump(
   ApiDashboardInsights insights, {
   double? todayWeightKg,
   double? goalWeightKg,
-  bool showGoalProgress = true,
+  WeightPanelInCheckIn? checkIn,
   WeightUnit unit = WeightUnit.kg,
 }) async {
   tester.view.physicalSize = const Size(393, 1400);
@@ -121,7 +121,7 @@ Future<void> _pump(
             todayWeightKg: todayWeightKg,
             goalWeightKg: goalWeightKg,
             weightUnit: unit,
-            showGoalProgress: showGoalProgress,
+            checkIn: checkIn,
           ),
         ),
       ),
@@ -136,8 +136,8 @@ void main() {
   testWidgets('steht unter Anzeige und Alter, vor dem Verlauf', (tester) async {
     await _pump(tester, _insights());
 
-    expect(find.text('noch 4,4 kg bis 78 kg'), findsOneWidget);
-    expect(find.text('26 % geschafft'), findsOneWidget);
+    expect(findPlainText('noch 4,4 kg bis 78 kg'), findsOneWidget);
+    expect(findPlainText('26 % geschafft'), findsOneWidget);
     expect(find.text('auf Kurs'), findsOneWidget);
     expect(
       findPlainText('Trend seit Zielbeginn −0,29 kg/Woche'),
@@ -161,8 +161,8 @@ void main() {
       'Dashboards, auch wenn es niedriger ist', (tester) async {
     await _pump(tester, _insights(), todayWeightKg: 82);
 
-    expect(find.text('noch 4 kg bis 78 kg'), findsOneWidget);
-    expect(find.text('33 % geschafft'), findsOneWidget);
+    expect(findPlainText('noch 4 kg bis 78 kg'), findsOneWidget);
+    expect(findPlainText('33 % geschafft'), findsOneWidget);
   });
 
   testWidgets('ein lokal geändertes Ziel blendet den Fortschritt bis zum '
@@ -181,7 +181,7 @@ void main() {
   testWidgets('im Check-in steht er im Abschnitt „Körperziel“, nicht hier', (
     tester,
   ) async {
-    await _pump(tester, _insights(), showGoalProgress: false);
+    await _pump(tester, _insights(), checkIn: const WeightPanelInCheckIn());
 
     expect(_progress, findsNothing);
   });
@@ -207,7 +207,7 @@ void main() {
       ),
     );
 
-    expect(find.text('0,4 kg über 82 kg'), findsOneWidget);
+    expect(findPlainText('0,4 kg über 82 kg'), findsOneWidget);
     // Über dem Haltegewicht und fallend: zurück zum Ziel.
     expect(find.text('stabil'), findsOneWidget);
   });
@@ -215,6 +215,6 @@ void main() {
   testWidgets('Kontoeinheit lbs', (tester) async {
     await _pump(tester, _insights(), unit: WeightUnit.lbs);
 
-    expect(find.text('noch 9,7 lbs bis 172 lbs'), findsOneWidget);
+    expect(findPlainText('noch 9,7 lbs bis 172 lbs'), findsOneWidget);
   });
 }

@@ -10,6 +10,10 @@ import '../../core/theme.dart';
 /// Kopf des Check-in-Tabs ohne Dashboard: Panel mit Kennung „GEWICHT“, das
 /// zuletzt eingetragene Gewicht als Anzeige, sein Tag und das Zielgewicht.
 /// Zeigt nur gespeicherte Werte.
+///
+/// Ist heute gewogen, ersetzt [header] („Heute erfasst“ mit „Bearbeiten“)
+/// die Kennung und den Tag; die Kopfzeile liest das Gewicht vor, die
+/// Anzeige schweigt (Council R4 N4).
 class BodyWeightHero extends StatelessWidget {
   const BodyWeightHero({
     required this.latestWeightKg,
@@ -17,6 +21,7 @@ class BodyWeightHero extends StatelessWidget {
     required this.today,
     required this.unit,
     this.targetWeightKg,
+    this.header,
     super.key,
   });
 
@@ -29,54 +34,74 @@ class BodyWeightHero extends StatelessWidget {
   final WeightUnit unit;
   final double? targetWeightKg;
 
+  /// Kopfzeile statt der Kennung, wenn heute gewogen ist.
+  final Widget? header;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final weight = latestWeightKg;
-    final date = latestDate;
-    final dateText = date == null
-        ? null
-        : switch (formatGermanRelativeDate(date, today: today)) {
-            final relative when relative == 'Heute' || relative == 'Gestern' =>
-              relative,
-            final relative => 'Zuletzt $relative',
-          };
+    final head = header;
     final details = [
-      ?dateText,
+      ?_dateText(),
       if (targetWeightKg case final target?)
         'Ziel ${formatBodyWeight(target, unit)}',
     ].join(' · ');
+    final Widget figure = switch (weight) {
+      null => Text(
+        'Noch kein Gewicht',
+        style: GainerTypography.body.copyWith(color: colors.secondaryText),
+      ),
+      // Unter der Kopfzeile liest diese das Gewicht vor.
+      final kg when head != null => ExcludeSemantics(child: _figure(kg)),
+      final kg => _figure(kg),
+    };
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        figure,
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.xxs),
+          Text(
+            details,
+            style: GainerTypography.meta.copyWith(color: colors.secondaryText),
+          ),
+        ],
+      ],
+    );
     return SizedBox(
       width: double.infinity,
       child: GainerCard(
         key: const ValueKey('body-weight-hero'),
-        header: const GainerPanelHeader(kennung: 'Gewicht'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (weight == null)
-              Text(
-                'Noch kein Gewicht',
-                style: GainerTypography.body.copyWith(
-                  color: colors.secondaryText,
-                ),
-              )
-            else
-              _figure(weight),
-            if (details.isNotEmpty) ...[
-              const SizedBox(height: GainerSpacing.xxs),
-              Text(
-                details,
-                style: GainerTypography.meta.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-            ],
-          ],
-        ),
+        header: head == null
+            ? const GainerPanelHeader(kennung: 'Gewicht')
+            : null,
+        child: head == null ? content : _withHeader(head, content),
       ),
     );
   }
+
+  /// „Heute“, „Gestern“ bzw. „Zuletzt …“; unter der Kopfzeile „Heute
+  /// erfasst“ nichts.
+  String? _dateText() {
+    final date = latestDate;
+    if (date == null || header != null) return null;
+    final relative = formatGermanRelativeDate(date, today: today);
+    return relative == 'Heute' || relative == 'Gestern'
+        ? relative
+        : 'Zuletzt $relative';
+  }
+
+  /// Kopfzeile „Heute erfasst“ über dem Inhalt. Der Inhalt ist ein eigener
+  /// Knoten, damit VoiceOver die Kopfzeile zuerst liest.
+  static Widget _withHeader(Widget head, Widget content) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      head,
+      const SizedBox(height: GainerSpacing.s),
+      Semantics(container: true, child: content),
+    ],
+  );
 
   /// „82,4 kg“ als Anzeige (Spec 4.2, `readoutXL`), gelesen als „82,4
   /// Kilogramm“.

@@ -349,14 +349,17 @@ class _BodyScreenState extends State<BodyScreen> {
           key: const ValueKey('body-error'),
           message: model.errorMessage!,
         ),
-      // Zuerst der Zustand von heute, erst darunter der Gewichtsverlauf.
+      // Zuerst der Zustand von heute, erst darunter der Gewichtsverlauf. Mit
+      // Eintrag steht „Heute erfasst“ als Kopfzeile im Gewichtspanel.
       if (model.snapshot != null) ...[
-        _todayPanel(model),
-        if (_waitingResting(model) case final waiting?) ...[
-          const SizedBox(height: GainerSpacing.s),
-          waiting,
+        if (_todayPanel(model) case final panel?) ...[
+          panel,
+          if (_waitingResting(model) case final waiting?) ...[
+            const SizedBox(height: GainerSpacing.s),
+            waiting,
+          ],
+          const SizedBox(height: GainerSpacing.l),
         ],
-        const SizedBox(height: GainerSpacing.l),
         _hero(model),
         const SizedBox(height: GainerSpacing.l),
       ],
@@ -384,10 +387,22 @@ class _BodyScreenState extends State<BodyScreen> {
   bool get _showsOverview => widget.overview?.dashboard != null;
 
   /// Gewicht als Held: die Dashboard-Karte mit Verlauf, sonst das zuletzt
-  /// eingetragene Gewicht.
+  /// eingetragene Gewicht. Mit Check-in von heute trägt sie die Kopfzeile
+  /// „Heute erfasst“ mit „Bearbeiten“ (Council R4 N4).
   Widget _hero(BodyViewModel model) {
     final today = _todayEntry(model);
     final unit = model.weightUnit.value;
+    // Öffnet den Check-in von heute zum Bearbeiten; beim Sichern gesperrt.
+    final VoidCallback? edit = model.isSaving
+        ? null
+        : () => _openCheckIn(model);
+    final recorded = today == null
+        ? null
+        : CheckInRecordedHeader(
+            weightKg: today.weightKg,
+            unit: unit,
+            onEdit: edit,
+          );
     if (widget.overview case final overview? when overview.dashboard != null) {
       return TodayWeightOverview(
         viewModel: overview,
@@ -400,7 +415,7 @@ class _BodyScreenState extends State<BodyScreen> {
         goalWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
         weightUnit: unit,
         // Der Fortschritt steht hier unter „Körperziel“.
-        showGoalProgress: false,
+        checkIn: WeightPanelInCheckIn(recordedHeader: recorded),
       );
     }
     final latest = model.snapshot?.checkIns.firstOrNull?.value;
@@ -410,6 +425,7 @@ class _BodyScreenState extends State<BodyScreen> {
       today: _now(),
       unit: unit,
       targetWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
+      header: recorded,
     );
   }
 
@@ -527,23 +543,23 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   /// Zustand von heute ganz oben (R5 E #9): ohne Check-in „Heute noch nicht
-  /// gewogen“ mit der Signaltaste „Check-in eintragen“, mit Check-in „Heute
-  /// erfasst“ mit dem Gewicht und „Bearbeiten“. Das „+“ oben bleibt immer.
-  Widget _todayPanel(BodyViewModel model) {
+  /// gewogen“ mit der Signaltaste „Check-in eintragen“. Mit Check-in null:
+  /// Dann steht „Heute erfasst“ mit „Bearbeiten“ als Kopfzeile im
+  /// Gewichtspanel ([_hero]). Das „+“ oben bleibt immer.
+  Widget? _todayPanel(BodyViewModel model) {
+    if (_todayEntry(model) != null) return null;
     final today = _dateOnly(_now());
-    final entry = _todayEntry(model);
     final latest = model.snapshot?.checkIns
         .map((item) => item.value)
         .where((value) => value.localDate.compareTo(today) < 0)
         .firstOrNull;
     return CheckInTodayPanel(
-      todayWeightKg: entry?.weightKg,
       latest: latest == null
           ? null
           : (date: latest.localDate, weightKg: latest.weightKg),
       now: _now(),
       unit: model.weightUnit.value,
-      // Öffnet den Check-in von heute: neu oder zum Bearbeiten.
+      // Öffnet den neuen Check-in von heute.
       onOpen: model.isSaving ? null : () => _openCheckIn(model),
     );
   }

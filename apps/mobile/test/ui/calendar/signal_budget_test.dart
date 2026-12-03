@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 
 import '../core/signal_budget.dart';
 import '../training/training_test_support.dart';
@@ -92,6 +94,42 @@ void main() {
         GainerDesign.styleOf(context).glow,
         world == GainerColorWorlds.mitternacht,
       );
+    });
+
+    // Council R4 S5: Läuft ein Training, trägt die minimierte Leiste es mit
+    // Zeit. Die Übersicht nennt es nur als kurze Zeile ohne zweite
+    // Zeitanzeige, ohne Taste und ohne Glow; „Check-in eintragen“ bleibt
+    // tonal, das laufende Training ist die Hauptsache.
+    testWidgets('$name: laufendes Training als kurze Zeile ohne Glow', (
+      tester,
+    ) async {
+      usePhone(tester);
+      final harness = await seed(tester, training: true, checkedIn: false);
+      final active = ActiveWorkoutController(harness.repository);
+      addTearDown(active.dispose);
+      await tester.runAsync(() async {
+        final push = (await harness.repository.readPlans()).single;
+        await harness.repository.startFromPlan(push.planId);
+        await active.load();
+      });
+      await pumpCalendar(
+        tester,
+        harness,
+        overview: fakeOverview(FakeDashboardApi(calendarDashboardWithoutToday)),
+        brightness: brightness,
+        activeWorkout: active,
+        onOpenCheckInDay: (_) {},
+        wrap: (calendar) => GainerDesign(colorWorld: world, child: calendar),
+      );
+
+      expect(find.text('Push · läuft'), findsOneWidget);
+      expect(find.byType(GainerNowPanel), findsNothing);
+      expect(find.byType(WorkoutElapsedText), findsNothing);
+      expect(find.text('Fortsetzen'), findsNothing);
+      expect(countGlows(tester), 0);
+      expect(keysInTree(), 0);
+      expect(checkIn(tester).variant, GainerPillVariant.tonal);
+      expectSignalBudget(tester);
     });
 
     testWidgets('$name: Ruhetag ohne Jetzt-Panel und ohne Glow', (

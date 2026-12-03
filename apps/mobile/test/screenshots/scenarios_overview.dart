@@ -68,8 +68,9 @@ final overviewScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'overview-running',
-    'Training läuft minimiert: Jetzt-Panel „Läuft · Training“ mit '
-        'Trainingszeit und „Fortsetzen“',
+    'Training läuft minimiert: Die Leiste über der Tableiste zeigt es mit '
+        'Zeit; die Übersicht nennt es nur als kurze Zeile „Ganzkörper A · '
+        'läuft“ ohne zweite Zeitanzeige, ohne Taste und ohne Glow',
     (d) async {
       await d.tab('Übersicht');
       await d.tapKey('training-today-start');

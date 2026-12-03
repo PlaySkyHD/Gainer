@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../core/components/components.dart';
 import '../../core/theme.dart';
 
 /// Wo der Puls die Spur des Zonenbalkens verlässt.
@@ -113,15 +114,16 @@ final class CardioZoneBarGeometry {
 }
 
 /// Zonenbalken unter dem Puls im Cardio-Live (R5 E #10): Spur 8 pt in
-/// `track` über Zielbereich ± 20 bpm, das Zielband als Füllung in
-/// `secondaryText`, der Zeiger 2 × 16 in `needle` am aktuellen Puls. Verlässt
-/// der Puls die Spur, steht der Zeiger am Rand mit einem Pfeil nach außen;
-/// ohne Puls gibt es keinen Zeiger. Darunter stehen die Grenzen („120“,
-/// „140“) in `scaleLabel` an den Bandkanten.
+/// `track` über Zielbereich ± 20 bpm, das Zielband als Füllung in `signal`
+/// (Council R4 N3; hell und HC mit 1-px-Tintenkontur `signalEdge` wie jede
+/// Signalfläche, ohne Verlauf), der Zeiger 2 × 16 in `needle` am aktuellen
+/// Puls. Verlässt der Puls die Spur, steht der Zeiger am Rand mit einem
+/// Pfeil nach außen; ohne Puls gibt es keinen Zeiger. Darunter stehen die
+/// Grenzen („120“, „140“) in `scaleLabel` an den Bandkanten.
 ///
 /// Rein visuell: Puls und Zonenstatus („Zu hoch“ mit ↑) stehen als Zahl und
-/// Wort darüber bzw. darunter, VoiceOver liest sie dort. Kein Signal: Der
-/// Balken ist Ablesehilfe, keine Aktion und kein Fortschritt.
+/// Wort darüber bzw. darunter, VoiceOver liest sie dort. Das Band zählt als
+/// Signalfläche (`progress`), die Grenzzahlen nicht.
 class CardioZoneBar extends StatelessWidget {
   const CardioZoneBar({required this.zone, required this.bpm, super.key});
 
@@ -154,15 +156,22 @@ class CardioZoneBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: GainerSizes.needleHeight,
-                child: CustomPaint(
-                  painter: _ZoneBarPainter(
-                    geometry: geometry,
-                    track: colors.track,
-                    band: colors.secondaryText,
-                    needle: colors.needle,
-                    panel: colors.surface,
+              GainerSignalSurface(
+                kind: GainerSignalKind.progress,
+                child: SizedBox(
+                  height: GainerSizes.needleHeight,
+                  child: CustomPaint(
+                    painter: _ZoneBarPainter(
+                      geometry: geometry,
+                      track: colors.track,
+                      band: colors.signal,
+                      // Dunkel ist die Kontur gleich dem Signal, also aus.
+                      bandEdge: colors.signalEdge == colors.signal
+                          ? null
+                          : colors.signalEdge,
+                      needle: colors.needle,
+                      panel: colors.surface,
+                    ),
                   ),
                 ),
               ),
@@ -234,6 +243,7 @@ class _ZoneBarPainter extends CustomPainter {
     required this.geometry,
     required this.track,
     required this.band,
+    required this.bandEdge,
     required this.needle,
     required this.panel,
   });
@@ -241,6 +251,9 @@ class _ZoneBarPainter extends CustomPainter {
   final CardioZoneBarGeometry geometry;
   final Color track;
   final Color band;
+
+  /// 1-px-Kontur des Bands (hell und HC); null ohne.
+  final Color? bandEdge;
   final Color needle;
 
   /// Fläche des Panels: je 1 pt Aussparung neben dem Zeiger auf der Spur,
@@ -267,23 +280,42 @@ class _ZoneBarPainter extends CustomPainter {
       const Radius.circular(GainerRadii.scale),
     );
     canvas.drawRRect(spur, Paint()..color = track);
-    canvas
-      ..save()
-      ..clipRRect(spur)
-      ..drawRect(
-        Rect.fromLTRB(
-          geometry.bandStart * size.width,
-          top,
-          geometry.bandEnd * size.width,
-          bottom,
-        ),
-        Paint()..color = band,
-      )
-      ..restore();
+    _paintBand(canvas, spur, size.width, top: top, bottom: bottom);
     final at = geometry.needle;
     if (at == null) return;
     _paintNeedle(canvas, size, at, top: top, bottom: bottom);
     _paintArrow(canvas, size);
+  }
+
+  /// Zielband in `signal`, auf die Spur geschnitten; hell und HC mit
+  /// Tintenkontur innen.
+  void _paintBand(
+    Canvas canvas,
+    RRect spur,
+    double width, {
+    required double top,
+    required double bottom,
+  }) {
+    final rect = Rect.fromLTRB(
+      geometry.bandStart * width,
+      top,
+      geometry.bandEnd * width,
+      bottom,
+    );
+    canvas
+      ..save()
+      ..clipRRect(spur)
+      ..drawRect(rect, Paint()..color = band);
+    if (bandEdge case final edge?) {
+      canvas.drawRect(
+        rect.deflate(0.5),
+        Paint()
+          ..color = edge
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    }
+    canvas.restore();
   }
 
   void _paintNeedle(
@@ -337,6 +369,7 @@ class _ZoneBarPainter extends CustomPainter {
       old.geometry != geometry ||
       old.track != track ||
       old.band != band ||
+      old.bandEdge != bandEdge ||
       old.needle != needle ||
       old.panel != panel;
 }
