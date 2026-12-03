@@ -15,4 +15,4 @@ Non-Goals: Compose-Defaults in `deploy/compose.yaml`, andere Skripte oder Workfl
 ## Capabilities
 
 ### Modified Capabilities
-- operations: Der lokale Restore-Drill nutzt je Lauf eigene Image-Tags und entfernt sie danach.
+- operations: Neue Anforderung „Drill-Images je Lauf“: der lokale Restore-Drill nutzt je Lauf eigene Image-Tags und entfernt sie danach.
