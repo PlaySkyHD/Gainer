@@ -5,4 +5,4 @@
 ## 2. Validierung
 - [x] 2.1 Prüfen: Schritt 1 enthält „with `/` replaced by `-`“ nicht mehr und den Ersatztext wörtlich (`grep`); der nach der Regel gebildete Slug des aktuellen T3-Worktrees existiert unter `~/.claude/projects`.
 - [x] 2.2 `python3 scripts/check_skill_layers.py` und `python3 -m unittest discover -s tests/skills -p 'test_*.py'` grün.
-- [ ] 2.3 Change vor dem Review vor dem Push archivieren und `openspec validate --specs --strict` grün.
+- [x] 2.3 Change vor dem Review vor dem Push archivieren und `openspec validate --specs --strict` grün.
