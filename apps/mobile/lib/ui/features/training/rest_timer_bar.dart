@@ -46,8 +46,8 @@ final class RestTimerNextSet {
 ///   (angehalten „ANGEHALTEN“, abgelaufen „PAUSE VORBEI“) über der Restzeit
 ///   als Anzeige ohne Animation, rechts „ALS NÄCHSTES“ über Übung und Satz
 ///   ([next]) in `headline` und „95 kg × 8“ in `readoutS`
-/// - unten Anhalten/Fortsetzen als neutrale Fenstertaste, „+15 s“ und ✕
-///   „Pause beenden“
+/// - unten Anhalten/Fortsetzen als neutrale Fenstertaste, „−15 s“, „+15 s“
+///   und ✕ „Pause beenden“
 ///
 /// Ab Textgröße 1,3 steht „Als Nächstes · Kniebeuge · Satz 2“ als Zeile
 /// unter der Restzeit, ohne Gewicht und Wiederholungen.
@@ -278,7 +278,7 @@ class _RestTimerBarState extends State<RestTimerBar>
     );
   }
 
-  /// Anhalten/Fortsetzen links, „+15 s“ und ✕ rechts.
+  /// Anhalten/Fortsetzen links, „−15 s“, „+15 s“ und ✕ rechts.
   Widget _controls(BuildContext context) {
     final controller = widget.controller;
     final phase = controller.phase;
@@ -295,8 +295,8 @@ class _RestTimerBarState extends State<RestTimerBar>
       semanticLabel: 'Pause beenden',
       onPressed: () => controller.close(),
     );
-    // Verlängern mit einem Tipp, ohne das Training zu verlassen. Abgelaufen
-    // wirkt es nicht mehr.
+    // Kürzen und verlängern mit einem Tipp, ohne das Training zu verlassen.
+    // Abgelaufen wirkt beides nicht mehr.
     final canAdjust =
         phase == RestTimerPhase.running || phase == RestTimerPhase.paused;
     final left = widget.trainingTimeSide == RestTimerTrainingTimeSide.left;
@@ -312,24 +312,39 @@ class _RestTimerBarState extends State<RestTimerBar>
           trainingTime,
           const SizedBox(width: GainerSpacing.xs),
         ],
-        if (canAdjust) ...[
-          TrainingWindowKey(
-            key: const ValueKey('rest-timer-bar-extend'),
-            label: '+15 s',
-            width: _extendWidth,
-            semanticLabel: '15 Sekunden mehr',
-            onPressed: () {
-              unawaited(GainerHaptics.selection());
-              unawaited(controller.adjust(restTimerAdjustStepSeconds));
-            },
-          ),
-          // Abstand, damit sich die Tap-Flächen von „+15 s“ und X nicht
-          // berühren.
-          const SizedBox(width: GainerSpacing.xs),
-        ],
+        if (canAdjust) ..._adjustKeys(controller),
         close,
       ],
     );
+  }
+
+  /// „−15 s“ und „+15 s“ wie im Pausentimer-Sheet, gleiche Tastenform und
+  /// feste Breite, damit die Restzeit auch auf 320 pt Platz hat. Unter 0
+  /// geht die Pause nicht: Der Controller lässt sie dann ablaufen.
+  List<Widget> _adjustKeys(RestTimerController controller) {
+    TrainingWindowKey key(String id, String label, String spoken, int delta) =>
+        TrainingWindowKey(
+          key: ValueKey('rest-timer-bar-$id'),
+          label: label,
+          width: _adjustWidth,
+          semanticLabel: spoken,
+          onPressed: () {
+            unawaited(GainerHaptics.selection());
+            unawaited(controller.adjust(delta));
+          },
+        );
+    // Abstände, damit sich die Tap-Flächen nebeneinander nicht berühren.
+    return [
+      key(
+        'shorten',
+        '−15 s',
+        '15 Sekunden weniger',
+        -restTimerAdjustStepSeconds,
+      ),
+      const SizedBox(width: GainerSpacing.xs),
+      key('extend', '+15 s', '15 Sekunden mehr', restTimerAdjustStepSeconds),
+      const SizedBox(width: GainerSpacing.xs),
+    ];
   }
 
   Widget? _trainingTime(BuildContext context, RestTimerPhase phase) {
@@ -396,8 +411,9 @@ class _RestTimerBarState extends State<RestTimerBar>
 
 const _windowRadius = BorderRadius.all(Radius.circular(GainerRadii.window));
 
-/// Breite von „+15 s“: fest, damit die Restzeit auch auf 320 pt Platz hat.
-const _extendWidth = 64.0;
+/// Breite von „−15 s“ und „+15 s“: fest, damit die Restzeit auch auf 320 pt
+/// Platz hat.
+const _adjustWidth = 64.0;
 
 /// Einmalige Umkehrung beim Ablauf: Signal deckt die Leiste und blendet
 /// zurück.
