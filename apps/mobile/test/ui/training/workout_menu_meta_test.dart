@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import 'training_plans_test_support.dart';
@@ -151,5 +153,43 @@ void main() {
       expect(find.text(row), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Trainingszeit im Kopf in Akzenttext (Mitternacht dunkel)', (
+    tester,
+  ) async {
+    final id = await startActiveWorkout(tester, harness, active);
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        brightness: Brightness.dark,
+        world: GainerColorWorlds.mitternacht,
+        home: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () => openWorkoutScreen(
+              context,
+              repository: harness.repository,
+              activeWorkout: active,
+              workoutId: id,
+            ),
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Öffnen'));
+    await settle(tester);
+
+    final time = find.descendant(
+      of: find.byType(WorkoutElapsedText),
+      matching: find.byType(Text),
+    );
+    final colors = GainerDesign.colorsOf(tester.element(time));
+    expect(colors.accentText, isNot(colors.primaryText));
+    expect(
+      DefaultTextStyle.of(tester.element(time)).style.color,
+      colors.accentText,
+    );
   });
 }
