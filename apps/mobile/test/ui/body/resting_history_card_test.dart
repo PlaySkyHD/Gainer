@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/resting_history_card.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_progress_charts.dart';
 
@@ -86,4 +87,45 @@ void main() {
     expect(find.byKey(const ValueKey('resting-legend-dashed')), findsOneWidget);
     expect(find.byKey(const ValueKey('resting-legend-solid')), findsOneWidget);
   });
+
+  // R5 B.5: Status aus der Palette im Kontext, nicht fest aus der
+  // Standardwelt.
+  for (final brightness in Brightness.values) {
+    testWidgets('Ruhepuls in `info` der Palette (${brightness.name})', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: GainerDesign(
+            colorWorld: GainerColorWorlds.mitternacht,
+            child: SingleChildScrollView(
+              child: RestingHistoryCard(
+                today: DateTime(2026, 10, 20),
+                entries: const [
+                  RestingEntry(
+                    localDate: '2026-10-10',
+                    restingHeartRateBpm: 61,
+                    restingHrvMs: 44,
+                  ),
+                  RestingEntry(
+                    localDate: '2026-10-20',
+                    restingHeartRateBpm: 57,
+                    restingHrvMs: 55,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final chart = find.byType(CardioLineChart);
+      final colors = GainerDesign.colorsOf(tester.element(chart));
+      final series = tester.widget<CardioLineChart>(chart).series;
+      expect(series.last.color, colors.info);
+      expect(series.first.color, colors.primaryText);
+    });
+  }
 }

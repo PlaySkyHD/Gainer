@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/schedule_day_actions.dart';
 import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
 
@@ -83,6 +84,16 @@ void main() {
       expect(findKennung('Heute · Training'), findsOneWidget);
       expect(find.text('Ganzkörper A'), findsOneWidget);
       expect(find.text('Kniebeuge · Bankdrücken · Rudern'), findsOneWidget);
+      // Jetzt-Panel (R5 D.5): Kicker, großer Titel als Überschrift, genau
+      // eine Glow-Fläche.
+      final panel = find.byType(GainerNowPanel);
+      expect(panel, findsOneWidget);
+      expect(tester.widget<GainerNowPanel>(panel).kicker, 'Heute · Training');
+      expect(
+        tester.widget<GainerKennung>(find.byType(GainerKennung)).kicker,
+        isTrue,
+      );
+      expect(countGlows(tester), 1);
       final start = tester.widget<GainerPillButton>(
         find.byKey(const ValueKey('training-today-start')),
       );
@@ -135,6 +146,9 @@ void main() {
       expect(find.textContaining('Nächstes: Pull am'), findsOneWidget);
       expect(find.byType(GainerPillButton), findsNothing);
       expect(countSignalSurfaces(tester).groups, 0);
+      // Ruhetag: kein Jetzt-Panel, kein Glow.
+      expect(find.byType(GainerNowPanel), findsNothing);
+      expect(countGlows(tester), 0);
     });
 
     testWidgets('erledigt: Haken-Quadrat in Textfarbe statt Signal', (
@@ -156,6 +170,7 @@ void main() {
       expect(find.byType(TrainingDoneMark), findsOneWidget);
       expect(find.byType(GainerPillButton), findsNothing);
       expect(countSignalSurfaces(tester).groups, 0);
+      expect(countGlows(tester), 0);
     });
   });
 
@@ -178,18 +193,103 @@ void main() {
     expect(TrainingTodayCard.showsMainAction(rest, running: false), isFalse);
   });
 
-  testWidgets('der Trainings-Tab behält „Heute: Push“ mit „Starten“', (
+  testWidgets('der Trainings-Tab zeigt ein Jetzt-Panel mit Kicker „Heute“, '
+      'Übungen und „Starten“ (R5 E #8)', (tester) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Ganzkörper A');
+      await saveCycle([push.planId, null]);
+    });
+    await pumpCard(
+      tester,
+      exercises: const ['Kniebeuge', 'Bankdrücken', 'Rudern', 'Dips', 'Plank'],
+    );
+
+    final panel = tester.widget<GainerNowPanel>(find.byType(GainerNowPanel));
+    expect(panel.kicker, 'Heute');
+    expect(panel.title, 'Ganzkörper A');
+    expect(findKennung('Heute'), findsOneWidget);
+    expect(
+      find.text('Kniebeuge · Bankdrücken · Rudern · 2 weitere'),
+      findsOneWidget,
+    );
+    final start = tester.widget<GainerPillButton>(
+      find.byKey(const ValueKey('training-today-start')),
+    );
+    expect(start.label, 'Starten');
+    expect(start.variant, GainerPillVariant.filled);
+    expect(find.text('Heute: Ganzkörper A'), findsNothing);
+    expect(findKennung('Heute · Training'), findsNothing);
+    expect(countSignalSurfaces(tester).keys, 1);
+    expect(countGlows(tester), 1);
+    // Der Titel ist eine Überschrift.
+    expect(
+      tester.getSemantics(find.text('Ganzkörper A')).flagsCollection.isHeader,
+      isTrue,
+    );
+  });
+
+  testWidgets('Ruhetag im Trainings-Tab: Karte ohne Jetzt-Panel und Glow', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final pull = await seedPlan(harness, name: 'Pull');
+      await saveCycle([null, pull.planId]);
+    });
+    await pumpCard(tester);
+
+    expect(find.byType(GainerNowPanel), findsNothing);
+    expect(countGlows(tester), 0);
+    expect(find.textContaining('Ruhetag'), findsOneWidget);
+  });
+
+  testWidgets('Mitternacht dunkel: Kicker in Akzenttext, ein Glow', (
     tester,
   ) async {
     await tester.runAsync(() async {
       final push = await seedPlan(harness, name: 'Push');
       await saveCycle([push.planId, null]);
     });
-    await pumpCard(tester);
+    final projection = await tester.runAsync(
+      harness.repository.schedule.readProjection,
+    );
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        brightness: Brightness.dark,
+        home: GainerDesign(
+          colorWorld: GainerColorWorlds.mitternacht,
+          child: CupertinoPageScaffold(
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TrainingTodayCard(
+                  projection: projection!,
+                  onStart: (_) {},
+                  onSetup: () {},
+                  onActions: (_, {choice}) {},
+                  layout: TrainingTodayLayout.panel,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
 
-    expect(find.text('Heute: Push'), findsOneWidget);
-    expect(find.text('Starten'), findsOneWidget);
-    expect(findKennung('Heute · Training'), findsNothing);
+    final context = tester.element(find.byType(GainerNowPanel));
+    final colors = GainerDesign.colorsOf(context);
+    expect(colors.style.glow, isTrue);
+    expect(countGlows(tester), 1);
+    final kicker = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(GainerKennung),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(kicker.style?.color, colors.kicker);
+    expect(colors.kicker, isNot(colors.secondaryText));
+    expect(countSignalSurfaces(tester).keys, 1);
   });
 
   testWidgets('das Pull-down meldet Training und gewählte Aktion', (

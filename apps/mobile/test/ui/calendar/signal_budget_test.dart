@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../core/signal_budget.dart';
 import '../training/training_test_support.dart';
@@ -49,20 +50,62 @@ void main() {
     return harness;
   }
 
-  testWidgets('Übersicht: „Training starten“ und die Kalorienskala', (
-    tester,
-  ) async {
-    usePhone(tester);
-    final harness = await seed(tester, training: true, checkedIn: true);
-    await pumpCalendar(tester, harness, overview: fakeOverview());
+  // R5 H.1 Punkt 4: in Graphit und in Mitternacht dunkel (Stil „Tiefe“
+  // mit Glow) dasselbe Budget, höchstens ein Glow.
+  for (final (name, world, brightness) in [
+    ('Graphit', GainerColorWorlds.standard, Brightness.light),
+    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
+  ]) {
+    Future<void> pumpIn(WidgetTester tester, CalendarHarness harness) =>
+        pumpCalendar(
+          tester,
+          harness,
+          overview: fakeOverview(),
+          brightness: brightness,
+          wrap: (calendar) => GainerDesign(colorWorld: world, child: calendar),
+        );
 
-    final budget = countSignalSurfaces(tester);
-    expect(budget.keys, 1, reason: '$budget');
-    expect(budget.progress, 1, reason: '$budget');
-    expect(budget.groups, 2, reason: '$budget');
-    expect(keysInTree(), 1);
-    expectSignalBudget(tester);
-  });
+    testWidgets('$name: „Training starten“, Kalorienbogen und ein Glow', (
+      tester,
+    ) async {
+      usePhone(tester);
+      final harness = await seed(tester, training: true, checkedIn: true);
+      await pumpIn(tester, harness);
+
+      final budget = countSignalSurfaces(tester);
+      expect(budget.keys, 1, reason: '$budget');
+      expect(budget.progress, 1, reason: '$budget');
+      expect(budget.groups, 2, reason: '$budget');
+      expect(keysInTree(), 1);
+      expectSignalBudget(tester);
+      // Der Glow liegt auf dem Jetzt-Panel „Heute · Training“.
+      expect(countGlows(tester), 1);
+      expect(
+        find.descendant(
+          of: find.byType(GainerNowPanel),
+          matching: find.byType(GainerGlow),
+        ),
+        findsOneWidget,
+      );
+      final context = tester.element(find.byType(GainerNowPanel));
+      expect(
+        GainerDesign.styleOf(context).glow,
+        world == GainerColorWorlds.mitternacht,
+      );
+    });
+
+    testWidgets('$name: Ruhetag ohne Jetzt-Panel und ohne Glow', (
+      tester,
+    ) async {
+      usePhone(tester);
+      final harness = await seed(tester, training: false, checkedIn: true);
+      await pumpIn(tester, harness);
+
+      expect(find.byType(GainerNowPanel), findsNothing);
+      expect(countGlows(tester), 0);
+      expectSignalBudget(tester);
+    });
+  }
 
   testWidgets('Ruhetag mit Check-in: nur die Kalorienskala, keine Taste', (
     tester,

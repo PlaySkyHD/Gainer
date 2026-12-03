@@ -192,6 +192,26 @@ void main() {
     );
   });
 
+  testWidgets('die Makros nennen ihre Domänenfarbe ausdrücklich (R5 D.2)', (
+    tester,
+  ) async {
+    await _pumpCard(tester, _underTarget);
+
+    final summary = tester.widget<GainerNutritionSummary>(
+      find.byType(GainerNutritionSummary),
+    );
+    expect(
+      [for (final value in summary.macros) (value.name, value.macro)],
+      [
+        ('Protein', GainerMacro.protein),
+        ('Kohlenhydrate', GainerMacro.carbohydrate),
+        ('Fett', GainerMacro.fat),
+      ],
+    );
+    final bars = tester.widgetList<GainerMacroBar>(find.byType(GainerMacroBar));
+    expect(bars.map((bar) => bar.macro), GainerMacro.values);
+  });
+
   testWidgets('a macro over target says how much, a macro with a missing '
       'value says no remainder', (tester) async {
     await _pumpCard(

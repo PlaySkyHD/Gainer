@@ -9,10 +9,11 @@ import 'calendar_format.dart';
 import 'calendar_view_model.dart';
 
 /// Panel „ERNÄHRUNG“ für den schnellen Blick (Spec 9.1) in der Form von
-/// [GainerNutritionSummary]: übrige Kalorien als Leitzahl, daneben gegessen
-/// und Ziel, darunter die Leitskala und die Makros einfarbig. Ohne Ziel
-/// gibt es keine Skala, nur die gegessene Menge. Rechts im Kopf stehen die
-/// Tagesart und ein Chevron; das ganze Panel öffnet den Essen-Tab.
+/// [GainerNutritionSummary]: Kalorienbogen mit „kcal übrig“ in der Mitte,
+/// daneben gegessen und Ziel (ab Textgröße 1,3 Leitzahl und Leitskala),
+/// darunter die Makros mit ihren Domänenfarben (R5 D.1, D.2). Ohne Ziel
+/// gibt es keine Grafik, nur die gegessene Menge. Rechts im Kopf stehen
+/// die Tagesart und ein Chevron; das ganze Panel öffnet den Essen-Tab.
 class CalendarNutritionOverview extends StatelessWidget {
   const CalendarNutritionOverview({
     required this.nutrition,
@@ -79,18 +80,21 @@ class CalendarNutritionOverview extends StatelessWidget {
   Widget _summary(_Summary summary) {
     final macros = [
       _macro(
+        GainerMacro.protein,
         'Protein',
         nutrition.proteinGrams,
         nutrition.targetProteinGrams,
         complete: nutrition.proteinComplete,
       ),
       _macro(
+        GainerMacro.carbohydrate,
         'Kohlenhydrate',
         nutrition.carbohydrateGrams,
         nutrition.targetCarbohydrateGrams,
         complete: nutrition.carbohydrateComplete,
       ),
       _macro(
+        GainerMacro.fat,
         'Fett',
         nutrition.fatGrams,
         nutrition.targetFatGrams,
@@ -117,13 +121,16 @@ class CalendarNutritionOverview extends StatelessWidget {
 
   /// „161 / 260 g“ in ganzen Gramm mit Balken zum Ziel und dem Rest
   /// („noch 99 g“), wenn alle Einträge das Makro kennen; ohne Ziel „161 g“
-  /// ohne Balken, ohne erfassten Wert „nicht erfasst“.
+  /// ohne Balken, ohne erfassten Wert „nicht erfasst“. [macro] wählt die
+  /// Domänenfarbe ausdrücklich, nicht über die Position.
   GainerMacroValue _macro(
+    GainerMacro macro,
     String name,
     double? value,
     double? target, {
     required bool complete,
   }) => GainerMacroValue(
+    macro: macro,
     name: name,
     value: value == null ? 'nicht erfasst' : calendarGramsOf(value, target),
     target: target == null || target <= 0 ? null : (value ?? 0) / target,

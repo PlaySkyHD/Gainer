@@ -62,14 +62,11 @@ class RestingHistoryCard extends StatelessWidget {
     List<({DateTime date, RestingEntry entry})> visible,
   ) {
     final colors = GainerDesign.colorsOf(context);
-    final brightness = MediaQuery.platformBrightnessOf(context);
     // HRV in Textfarbe, die zweite Reihe (Ruhepuls) in Stahlblau und
     // gestrichelt: Die Reihen unterscheiden sich auch ohne Farbe (Spec 3.4).
+    // Stahlblau aus der Palette im Kontext (R5 B.5).
     final hrvColor = colors.primaryText;
-    final rateColor = GainerStatusColors.info(
-      brightness,
-      highContrast: MediaQuery.highContrastOf(context),
-    );
+    final rateColor = colors.info;
     double x(DateTime date) =>
         date.difference(from).inDays.clamp(0, days - 1) / (days - 1);
     final hrv = [
