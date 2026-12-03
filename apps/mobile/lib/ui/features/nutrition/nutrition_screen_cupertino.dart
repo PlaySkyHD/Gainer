@@ -768,6 +768,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Speicher ab, steht der Fehler über dem Tagebuch.
   Future<void> _toggleWater() async {
     final vm = widget.viewModel;
+    vm.dismissActionError();
     final enabled = !vm.preferences.waterEnabled;
     try {
       await vm.repository.preferences.update(

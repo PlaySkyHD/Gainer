@@ -404,6 +404,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(_amount, findsNothing);
     expect((await harness.repository.preferences.read()).waterEnabled, isFalse);
+
+    // Ein zweiter Versuch gelingt; die alte Fehlerzeile verschwindet.
+    harness.store.failPreferences = false;
+    await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuWater);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ließ sich nicht umstellen'), findsNothing);
+    expect(_amount, findsOneWidget);
   });
 
   testWidgets('the card fits at text size 2', (tester) async {
