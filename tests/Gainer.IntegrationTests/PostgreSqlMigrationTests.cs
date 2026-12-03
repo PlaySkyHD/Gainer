@@ -784,6 +784,58 @@ public sealed class PostgreSqlMigrationTests
         }
     }
 
+    [TestMethod]
+    public async Task AddAccountOwnerRoleMakesTheExistingOperatorTheOwnerAndNobodyElse()
+    {
+        const string previousMigration = "20261201162113_AddWorkoutMobilityEntries";
+        Guid operatorId = Guid.NewGuid();
+        Guid memberId = Guid.NewGuid();
+        Guid operatorRoleId = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@operator, 'operator@example.test', 'OPERATOR@EXAMPLE.TEST', 'operator@example.test', 'OPERATOR@EXAMPLE.TEST', TRUE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp'),
+                       (@member, 'member@example.test', 'MEMBER@EXAMPLE.TEST', 'member@example.test', 'MEMBER@EXAMPLE.TEST', TRUE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO "identity".roles ("Id", "Name", "NormalizedName", "ConcurrencyStamp")
+                VALUES (@role, 'AccountOperator', 'ACCOUNTOPERATOR', 'stamp');
+                INSERT INTO "identity".user_roles ("UserId", "RoleId") VALUES (@operator, @role);
+                """, ("operator", operatorId), ("member", memberId), ("role", operatorRoleId));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await using var owners = new NpgsqlCommand("""
+                SELECT member."UserId" FROM "identity".user_roles AS member
+                JOIN "identity".roles AS role ON role."Id" = member."RoleId"
+                WHERE role."NormalizedName" = 'ACCOUNTOWNER'
+                """, connection);
+            Assert.AreEqual(operatorId, (Guid)(await owners.ExecuteScalarAsync(TestContext.CancellationToken))!);
+            Assert.AreEqual(1L, await ScalarAsync(connection, """
+                SELECT count(*) FROM "identity".user_roles AS member
+                JOIN "identity".roles AS role ON role."Id" = member."RoleId"
+                WHERE role."NormalizedName" = 'ACCOUNTOWNER'
+                """));
+            Assert.AreEqual(1L, await ScalarAsync(connection, """
+                SELECT count(*) FROM "identity".user_roles AS member
+                JOIN "identity".roles AS role ON role."Id" = member."RoleId"
+                WHERE role."NormalizedName" = 'ACCOUNTOPERATOR'
+                """));
+            Assert.AreEqual(1L, await ScalarAsync(connection, """SELECT count(*) FROM "identity".roles WHERE "NormalizedName" = 'ACCOUNTOWNER'"""));
+        }
+    }
+
     private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, params (string Name, Guid Value)[] parameters)
     {
         await using var command = new NpgsqlCommand(sql, connection);

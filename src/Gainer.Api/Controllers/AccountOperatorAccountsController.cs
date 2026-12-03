@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Gainer.Api.Controllers;
 
-/// <summary>Manages account availability without exposing fitness data.</summary>
+/// <summary>Manages account availability and the admin role without exposing fitness data.</summary>
 [ApiController]
 [Authorize(Policy = AccountOperatorAuthorization.PolicyName)]
 [Route(ApiConstants.Version1Route + "/account-operator/accounts")]
@@ -28,7 +28,9 @@ public sealed class AccountOperatorAccountsController(
         return Ok(items.Select(item => new AccountSummaryResponse(
             item.AccountId,
             item.Email,
-            item.IsActive)));
+            item.IsActive,
+            item.IsAccountOperator,
+            StatusName(item.Status))));
     }
 
     /// <summary>Activates or deactivates an account and revokes its existing sessions.</summary>
@@ -41,7 +43,7 @@ public sealed class AccountOperatorAccountsController(
         SetAccountStatusRequest request,
         CancellationToken cancellationToken)
     {
-        // An operator who deactivates their own account would lock out the only operator.
+        // An admin who deactivates their own account would lock themselves out.
         if (!request.IsActive && userContext.UserId == accountId)
         {
             return SyncProblemResults.Create(
@@ -51,7 +53,49 @@ public sealed class AccountOperatorAccountsController(
                 "An operator cannot deactivate their own account.");
         }
 
-        bool found = await accounts.SetActiveAsync(accountId, request.IsActive, cancellationToken);
-        return found ? NoContent() : NotFound();
+        AccountChangeResult result = await accounts.SetActiveAsync(accountId, request.IsActive, cancellationToken);
+        return ToResult(result);
     }
+
+    /// <summary>Grants or revokes the admin role of an active account.</summary>
+    [HttpPut("{accountId:guid}/role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> SetRole(
+        Guid accountId,
+        SetAccountRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        AccountChangeResult result = await accounts.SetAccountOperatorAsync(
+            accountId,
+            request.IsAccountOperator,
+            cancellationToken);
+        return ToResult(result);
+    }
+
+    private IActionResult ToResult(AccountChangeResult result) => result switch
+    {
+        AccountChangeResult.Changed => NoContent(),
+        AccountChangeResult.NotFound => NotFound(),
+        AccountChangeResult.AccountNotActive => SyncProblemResults.Create(
+            HttpContext,
+            StatusCodes.Status409Conflict,
+            "account_not_active",
+            "Only active accounts can become or stop being an admin."),
+        AccountChangeResult.LastAccountOperator => SyncProblemResults.Create(
+            HttpContext,
+            StatusCodes.Status409Conflict,
+            "last_account_operator",
+            "At least one active admin must remain."),
+        _ => throw new InvalidOperationException("Unknown account change result."),
+    };
+
+    private static string StatusName(AccountLifecycleStatus status) => status switch
+    {
+        AccountLifecycleStatus.Active => "active",
+        AccountLifecycleStatus.Pending => "pending",
+        AccountLifecycleStatus.Deactivated => "deactivated",
+        _ => throw new InvalidOperationException("Unknown account status."),
+    };
 }

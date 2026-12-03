@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Security;
+using Gainer.Core.Access;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -36,24 +37,32 @@ public sealed class AccountOperatorProvisioningTests
     }
 
     [TestMethod]
-    public async Task AccountOperatorPolicyAcceptsOnlyTheDedicatedRole()
+    public async Task AccountOperatorPolicyChecksTheRoleInTheDatabaseNotTheToken()
     {
         await using WebApplication app = await CreateApplicationAsync();
-        IAuthorizationService authorization = app.Services.GetRequiredService<IAuthorizationService>();
-        var operatorPrincipal = CreatePrincipal(AccountOperatorAuthorization.RoleName);
-        var ordinaryPrincipal = CreatePrincipal(role: null);
+        Guid adminId;
+        Guid memberId;
+        await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
+        {
+            UserManager<AppUser> users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            RoleManager<IdentityRole<Guid>> roles = scope.ServiceProvider
+                .GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            Assert.IsTrue((await roles.CreateAsync(new IdentityRole<Guid>(AccountRoles.Operator))).Succeeded);
+            adminId = await CreateAccountAsync(users, "admin@example.test");
+            memberId = await CreateAccountAsync(users, "member@example.test");
+            AppUser admin = await users.FindByIdAsync(adminId.ToString()) ?? throw new AssertFailedException();
+            Assert.IsTrue((await users.AddToRoleAsync(admin, AccountRoles.Operator)).Succeeded);
+        }
 
-        AuthorizationResult operatorResult = await authorization.AuthorizeAsync(
-            operatorPrincipal,
-            resource: null,
-            AccountOperatorAuthorization.PolicyName);
-        AuthorizationResult ordinaryResult = await authorization.AuthorizeAsync(
-            ordinaryPrincipal,
-            resource: null,
-            AccountOperatorAuthorization.PolicyName);
-
-        Assert.IsTrue(operatorResult.Succeeded);
-        Assert.IsFalse(ordinaryResult.Succeeded);
+        await using AsyncServiceScope authorizationScope = app.Services.CreateAsyncScope();
+        IAuthorizationService authorization = authorizationScope.ServiceProvider
+            .GetRequiredService<IAuthorizationService>();
+        Assert.IsTrue(await IsAuthorizedAsync(authorization, CreatePrincipal(adminId, role: null)));
+        // A role claim alone, as an older access token still carries it, is not enough.
+        Assert.IsFalse(await IsAuthorizedAsync(
+            authorization,
+            CreatePrincipal(memberId, AccountOperatorAuthorization.RoleName)));
+        Assert.IsFalse(await IsAuthorizedAsync(authorization, CreatePrincipal(memberId, role: null)));
     }
 
     [TestMethod]
@@ -78,7 +87,8 @@ public sealed class AccountOperatorProvisioningTests
         UserManager<AppUser> users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         AppUser? account = await users.FindByEmailAsync(email);
         Assert.IsNotNull(account);
-        Assert.IsTrue(await users.IsInRoleAsync(account, AccountOperatorAuthorization.RoleName));
+        Assert.IsTrue(await users.IsInRoleAsync(account, AccountRoles.Owner));
+        Assert.IsTrue(await users.IsInRoleAsync(account, AccountRoles.Operator));
         Assert.IsTrue(await users.CheckPasswordAsync(account, password));
         Assert.AreEqual(1, await users.Users.CountAsync(TestContext.CancellationToken));
     }
@@ -122,9 +132,25 @@ public sealed class AccountOperatorProvisioningTests
         return app;
     }
 
-    private static ClaimsPrincipal CreatePrincipal(string? role)
+    private static async Task<bool> IsAuthorizedAsync(IAuthorizationService authorization, ClaimsPrincipal principal)
     {
-        List<Claim> claims = [new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())];
+        AuthorizationResult result = await authorization.AuthorizeAsync(
+            principal,
+            resource: null,
+            AccountOperatorAuthorization.PolicyName);
+        return result.Succeeded;
+    }
+
+    private static async Task<Guid> CreateAccountAsync(UserManager<AppUser> users, string email)
+    {
+        var user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email, EmailConfirmed = true };
+        Assert.IsTrue((await users.CreateAsync(user)).Succeeded);
+        return user.Id;
+    }
+
+    private static ClaimsPrincipal CreatePrincipal(Guid accountId, string? role)
+    {
+        List<Claim> claims = [new(ClaimTypes.NameIdentifier, accountId.ToString())];
         if (role is not null)
         {
             claims.Add(new Claim(ClaimTypes.Role, role));

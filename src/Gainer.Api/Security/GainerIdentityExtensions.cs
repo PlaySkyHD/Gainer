@@ -71,8 +71,9 @@ public static class GainerIdentityExtensions
             .SetFallbackPolicy(appTokens)
             .AddPolicy(
                 AccountOperatorAuthorization.PolicyName,
-                policy => policy.RequireAppToken().RequireRole(AccountOperatorAuthorization.RoleName))
+                policy => policy.RequireAppToken().AddRequirements(new AccountOperatorRequirement()))
             .AddPolicy(ConnectorAuthorization.PolicyName, policy => policy.RequireConnectorToken());
+        builder.Services.AddScoped<IAuthorizationHandler, AccountOperatorAuthorizationHandler>();
         builder.Services.AddScoped<AccessTokenIssuer>();
         builder.Services.AddScoped<DeviceSignIn>();
         builder.Services.AddScoped<IInitialAccountOperatorProvisioner, InitialAccountOperatorProvisioner>();

@@ -574,7 +574,9 @@ public sealed class AuthenticationApiTests
         await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
         {
             IAccountStatusService status = scope.ServiceProvider.GetRequiredService<IAccountStatusService>();
-            Assert.IsTrue(await status.SetActiveAsync(userId, isActive: false, TestContext.CancellationToken));
+            Assert.AreEqual(
+                AccountChangeResult.Changed,
+                await status.SetActiveAsync(userId, isActive: false, TestContext.CancellationToken));
         }
 
         using HttpResponseMessage session = await client.GetAsync("/api/v1/auth/session", TestContext.CancellationToken);
@@ -585,7 +587,9 @@ public sealed class AuthenticationApiTests
         await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
         {
             IAccountStatusService status = scope.ServiceProvider.GetRequiredService<IAccountStatusService>();
-            Assert.IsTrue(await status.SetActiveAsync(userId, isActive: true, TestContext.CancellationToken));
+            Assert.AreEqual(
+                AccountChangeResult.Changed,
+                await status.SetActiveAsync(userId, isActive: true, TestContext.CancellationToken));
         }
 
         using HttpResponseMessage afterReactivation = await BearerTestClient.RefreshAsync(client, tokens.RefreshToken);
