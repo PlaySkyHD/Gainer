@@ -237,6 +237,40 @@ void main() {
       find.byType(TrainingTodayCard),
     );
     expect(card.exerciseNamesOf!(plans!.planId), ['Kniebeuge']);
+    // Die Zeile steht sichtbar im Jetzt-Panel unter dem Plannamen.
+    expect(
+      find.descendant(
+        of: findTodayPanel('Push'),
+        matching: find.text('Kniebeuge'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Jetzt-Panel der Pläne zeigt die Übungszeile des Plans', (
+    tester,
+  ) async {
+    final plans = await seedRhythm(tester);
+    // Push ist heute dran.
+    await tester.runAsync(
+      () => harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: [
+          TrainingScheduleSlot(planId: plans.pull.planId),
+          TrainingScheduleSlot(planId: plans.push.planId),
+        ],
+        todaySlotIndex: 1,
+      ),
+    );
+    await pumpPlans(tester);
+
+    expect(
+      find.descendant(
+        of: findTodayPanel('Push'),
+        matching: find.text('Kniebeuge · Bankdrücken'),
+      ),
+      findsOneWidget,
+    );
   });
 
   for (final (name, world, brightness) in [

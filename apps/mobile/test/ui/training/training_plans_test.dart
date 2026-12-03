@@ -119,7 +119,7 @@ void main() {
     });
     await pumpSection(tester);
 
-    expect(find.text('Heute: Push'), findsOneWidget);
+    expect(findTodayPanel('Push'), findsOneWidget);
     expect(find.text('0 Übungen · Im Rhythmus'), findsOneWidget);
     expect(find.text('0 Übungen'), findsOneWidget);
     expect(find.text('Rhythmus'), findsOneWidget);

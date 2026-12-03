@@ -502,18 +502,11 @@ class _SpecimenState extends State<_Specimen> {
           unit: WeightUnit.kg,
           showRir: false,
         ),
-        Builder(
-          builder: (context) => DecoratedBox(
-            decoration: BoxDecoration(
-              color: GainerDesign.colorsOf(context).doneTint,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: row(
-              0,
-              set: const LoggedSet(setId: 'a', weightKg: 95, repetitions: 8),
-              recorded: true,
-            ),
-          ),
+        // Die erledigte Zeile tönt sich selbst in `doneTint` (R5 D.6).
+        row(
+          0,
+          set: const LoggedSet(setId: 'a', weightKg: 95, repetitions: 8),
+          recorded: true,
         ),
         const SizedBox(height: GainerSpacing.xs),
         row(1, set: const LoggedSet(setId: 'b'), current: true),
