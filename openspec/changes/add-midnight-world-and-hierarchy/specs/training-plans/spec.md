@@ -28,3 +28,36 @@ Der Nutzer SHALL eigene Pläne mit Name, Notiz, Vorwertquelle und geordneten Ein
 - **GIVEN** Textgröße 2 auf einem 320 pt breiten Gerät
 - **WHEN** die Planliste mit einem langen Plannamen angezeigt wird
 - **THEN** steht „Als Nächstes“ im Untertitel der Zeile, kein Name wird abgeschnitten und nichts läuft über
+
+### Requirement: Übungsmenü im Planeditor
+
+Jeder Eintrag im Planeditor SHALL ein Übungsmenü mit Verschieben, Ersetzen, Löschen und „Sätze bearbeiten“ bieten, erreichbar über den „…“-Knopf und langes Drücken. Bei nur einem Eintrag MUST „Verschieben“ fehlen. Änderungen MUST erst mit „Sichern“ gespeichert werden.
+
+#### Scenario: Verschieben
+- **GIVEN** ein Plan mit Latzug, TBar und HighRow
+- **WHEN** der Nutzer HighRow im Neuordnen-Sheet an den Anfang zieht, „Fertig“ und dann „Sichern“ tippt
+- **THEN** ist die gespeicherte Reihenfolge HighRow, Latzug, TBar
+
+#### Scenario: Ersetzen
+- **GIVEN** ein Eintrag „Latzug“ mit 3 Arbeitssätzen
+- **WHEN** der Nutzer „Ersetzen“ wählt, „Klimmzug“ auswählt und sichert
+- **THEN** steht an derselben Stelle „Klimmzug“ mit 3 Arbeitssätzen und derselben Eintrags-ID
+
+#### Scenario: Nur ein Eintrag
+- **GIVEN** ein Plan mit genau einem Eintrag
+- **WHEN** der Nutzer das Übungsmenü öffnet
+- **THEN** fehlt „Verschieben“, „Ersetzen“ wird angeboten
+
+### Requirement: Speichern im Planeditor bestätigen
+
+Im Planeditor SHALL rechts im Kopf die Kopftaste „Sichern“ stehen: mit Änderungen als Signaltaste, sonst (auch beim Laden, nach Ladefehler) gesperrt ohne Fläche in gesperrter Textfarbe. Beim Sichern zeigt sie einen Ladezustand; Erfolg bestätigt kurz „Plan gespeichert“, Fehler stehen oben nahe der Taste und werden angesagt. Auch beim Verlassen heißt die Wahl „Sichern“. Planeinträge zeigen Druckrückmeldung, lesen für VoiceOver Name und Sätze und bieten ihr Übungsmenü als Aktion.
+
+#### Scenario: Plan speichern
+- **GIVEN** ein geänderter Plan im Planeditor
+- **WHEN** der Nutzer „Sichern“ tippt und das Speichern gelingt
+- **THEN** erscheint kurz „Plan gespeichert“ mit Haptik und Ansage, ohne bleibenden Hinweis unter den Übungen
+
+#### Scenario: Gesperrt ohne Änderung
+- **GIVEN** ein gespeicherter Plan ist im Planeditor geöffnet und unverändert
+- **WHEN** der Nutzer den Kopf betrachtet
+- **THEN** steht „Sichern“ ohne Fläche in gesperrter Textfarbe und ist für VoiceOver deaktiviert; nach einer Namensänderung wird es die Signaltaste

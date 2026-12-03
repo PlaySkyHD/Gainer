@@ -18,6 +18,7 @@ import 'plan_entry_editor_sheet.dart';
 import 'plan_start.dart';
 import 'reorder_blocks_sheet.dart';
 import 'training_plans_view_model.dart';
+import 'training_save_action.dart';
 
 /// Planeditor. Ohne [planId] entsteht ein neuer Plan; die ID ist ab dem Öffnen stabil.
 class PlanEditorScreen extends StatefulWidget {
@@ -138,7 +139,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     });
   }
 
-  /// Laufendes Speichern. Ein zweiter Tipp (oder „Speichern“ beim Verlassen)
+  /// Laufendes Speichern. Ein zweiter Tipp (oder „Sichern“ beim Verlassen)
   /// bekommt dasselbe Ergebnis, statt bei einem neuen Plan zwei
   /// `create`-Mutationen mit derselben ID zu erzeugen. Wurde der Entwurf seit
   /// dem Start des laufenden Speicherns geändert, speichert der zweite Aufruf
@@ -395,9 +396,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     final choice = await showGainerStackedDialog<_LeaveChoice>(
       context: context,
       title: 'Ungespeicherte Änderungen',
-      message: 'Willst du den Plan speichern, bevor du ihn verlässt?',
+      message: 'Willst du den Plan sichern, bevor du ihn verlässt?',
       actions: const [
-        GainerDialogAction(label: 'Speichern', value: _LeaveChoice.save),
+        GainerDialogAction(label: trainingSaveLabel, value: _LeaveChoice.save),
         GainerDialogAction(
           label: 'Verwerfen',
           value: _LeaveChoice.discard,
@@ -457,8 +458,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       child: GainerScaffold(
         title: name.isEmpty ? 'Neuer Plan' : name,
         trailing: [
-          GainerPillButton(
-            label: 'Speichern',
+          TrainingSaveAction(
             isLoading: _saving != null,
             onPressed: canSave ? _save : null,
           ),
@@ -539,7 +539,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   }
 
   /// „Training beginnen“ als ruhige Pille: Bearbeiten ist die Hauptaufgabe
-  /// des Screens, „Speichern“ oben die einzige gefüllte Aktion. Der Hinweis
+  /// des Screens, „Sichern“ oben die einzige gefüllte Aktion. Der Hinweis
   /// erscheint nur, solange der Start nicht geht.
   Widget _buildStartCard(bool canStart) {
     final colors = GainerDesign.colorsOf(context);
