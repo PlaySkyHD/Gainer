@@ -1,9 +1,15 @@
+import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_goal_progress.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
+import 'package:gainer_mobile/ui/features/body/body_screen.dart';
+import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/check_in_today_panel.dart';
 
 import '../core/real_fonts.dart';
@@ -102,6 +108,77 @@ void main() {
           );
         });
       }
+    }
+  });
+
+  group('Tab Check-in mit Ziel und Check-in von heute', () {
+    final now = DateTime(2026, 12, 3, 7, 30);
+    String day(int back) {
+      final date = DateTime(now.year, now.month, now.day - back);
+      return '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+          '${date.day.toString().padLeft(2, '0')}';
+    }
+
+    for (final scale in _scales) {
+      testWidgets('Textgröße $scale auf 320 pt: kein Überlauf', (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final database = LocalDatabase(NativeDatabase.memory());
+        addTearDown(database.close);
+        var id = 700;
+        final repository = BodyRepository(
+          store: LocalSyncStore(
+            database: database,
+            accountId: '00000000-0000-4000-8000-000000000534',
+          ),
+          clock: () => now,
+          ids: () =>
+              '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
+        );
+        await tester.runAsync(() async {
+          for (final (back, kg) in [(8, 82.8), (4, 82.6), (0, 82.4)]) {
+            await repository.saveCheckIn(
+              DailyCheckInInput(
+                localDate: day(back),
+                weightKg: kg,
+                steps: 8460,
+              ),
+            );
+          }
+          await repository.activateGoal(
+            kind: BodyGoalKind.cut,
+            startWeightKg: 84,
+            targetWeightKg: 78,
+            startDate: '2026-10-01',
+            targetDate: '2027-02-01',
+          );
+        });
+        final model = BodyViewModel(repository);
+        addTearDown(model.dispose);
+        await tester.pumpWidget(
+          trainingTestApp(
+            textScale: scale,
+            home: BodyScreen(viewModel: model, clock: () => now),
+          ),
+        );
+        await tester.runAsync(model.load);
+        await tester.pumpAndSettle();
+
+        final scroll = find.byType(Scrollable).first;
+        for (final target in [
+          find.byKey(const ValueKey('body-today-edit')),
+          find.byKey(const ValueKey('body-open-goal')),
+          find.byKey(BodyGoalProgressView.panelKey),
+          find.text('auf Kurs'),
+        ]) {
+          await tester.scrollUntilVisible(target, 80, scrollable: scroll);
+          expect(target, findsOneWidget);
+          final error = tester.takeException();
+          expect(error, isNull, reason: error?.toString());
+        }
+      });
     }
   });
 }
