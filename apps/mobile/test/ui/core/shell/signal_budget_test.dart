@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/licenses/font_license_screen.dart';
 import 'package:gainer_mobile/ui/features/licenses/licenses_screen.dart';
@@ -119,4 +121,56 @@ void main() {
     expect(find.text('Fehlt'), findsWidgets);
     expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
   });
+
+  // R5 H.1 Punkt 4: Mehr in Graphit und Mitternacht dunkel ohne Signal und
+  // ohne Glow; die Zeile „Darstellung“ nennt die gewählte Welt.
+  for (final world in [
+    GainerColorWorlds.signal,
+    GainerColorWorlds.mitternacht,
+  ]) {
+    testWidgets('Mehr in ${world.name} dunkel: kein Signal, kein Glow', (
+      tester,
+    ) async {
+      phoneSize(tester);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final fixture = await tester.runAsync(createUiDesignFixture);
+      if (fixture == null) throw StateError('Fixture fehlt.');
+      addTearDown(() => tester.runAsync(fixture.dispose));
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.forWorld(world, Brightness.dark),
+          supportedLocales: const [Locale('de')],
+          localizationsDelegates: const [
+            GlobalWidgetsLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) =>
+              GainerDesign(colorWorld: world, child: child!),
+          home: MobileShell(
+            controller: fixture.controller,
+            account: fixture.account,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mehr').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        GainerDesign.colorsOf(tester.element(find.text('Mehr').first)),
+        same(world.palettes(Brightness.dark).page),
+      );
+      expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
+      expect(countGlows(tester), 0);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('account-logout-everywhere')),
+        200,
+        scrollable: verticalList(),
+      );
+      expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
+      expect(countGlows(tester), 0);
+    });
+  }
 }
