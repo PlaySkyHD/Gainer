@@ -206,7 +206,7 @@ void main() {
         label: tester.getRect(find.text(label)),
     };
 
-    for (final scale in [1.0, 1.3, 2.0]) {
+    for (final scale in [1.3, 2.0]) {
       testWidgets('Textgröße $scale auf 320 pt: Beschriftungen wachsen ohne '
           'Wortbruch', (tester) async {
         await pump(tester, segments(), textScale: scale);
@@ -217,6 +217,33 @@ void main() {
         }
       });
     }
+
+    testWidgets('Standardgröße auf 320 pt: nebeneinander wie bei iOS, eine '
+        'zu lange Beschriftung verkleinert sich leicht', (tester) async {
+      await pump(tester, segments(), textScale: 1);
+      expect(tester.takeException(), isNull);
+      final all = rects(tester);
+      expect(
+        all.values.map((rect) => rect.center.dy.round()).toSet(),
+        hasLength(1),
+      );
+      expect(
+        tester.getSize(find.byType(GainerSegmentedControl<String>)).height,
+        44,
+      );
+      for (final label in options.values) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+        // Höchstens leicht kleiner, nie unleserlich.
+        expect(
+          tester.getRect(find.text(label)).width / paragraph.size.width,
+          greaterThan(0.9),
+          reason: label,
+        );
+      }
+    });
 
     testWidgets('knapp unter der Stapelschwelle: eine Zeile, gleiche Höhe', (
       tester,

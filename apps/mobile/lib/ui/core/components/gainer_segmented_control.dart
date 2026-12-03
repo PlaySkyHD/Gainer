@@ -19,6 +19,11 @@ const double _labelInset = GainerSpacing.xxs;
 /// Wechsel der Auswahl die Anordnung nie umwirft.
 final TextStyle _labelStyle = GainerTypography.label.copyWith(fontSize: 14);
 
+/// Ob die Textgröße über der Standardgröße liegt: Dann wachsen die
+/// Beschriftungen und schrumpfen nie.
+bool _enlarged(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1;
+
 /// Segment-Steuerung (Spec 6.2), etwa „Tagebuch | Pläne | Statistik“.
 ///
 /// - Spur `segmentTrack` mit Radius 10, mindestens 40 pt hoch,
@@ -34,10 +39,12 @@ final TextStyle _labelStyle = GainerTypography.label.copyWith(fontSize: 14);
 ///   jedem Segment („Erscheinungsbild, Automatisch, ausgewählt“).
 /// - Beim Aufsetzen liegt der Druckschatten auf dem Segment unter dem
 ///   Finger; gewählt wird erst beim Loslassen.
-/// - Große Schrift (Council R4 S1): Beschriftungen wachsen mit der
-///   Textgröße und schrumpfen nie. Sie brechen nur zwischen Wörtern um, die
-///   Spur wird dann höher. Passt ein Wort nicht mehr in sein Segment, stehen
-///   die Segmente untereinander.
+/// - Große Schrift (Council R4 S1): Ab vergrößerter Textgröße wachsen die
+///   Beschriftungen mit und schrumpfen nie. Sie brechen nur zwischen Wörtern
+///   um, die Spur wird dann höher. Passt ein Wort nicht mehr in sein
+///   Segment, stehen die Segmente untereinander. In Standardgröße verkleinert
+///   sich eine zu lange Beschriftung wie bei iOS leicht, damit etwa vier
+///   Mahlzeiten auf dem iPhone SE nebeneinander bleiben.
 class GainerSegmentedControl<T extends Object> extends StatefulWidget {
   const GainerSegmentedControl({
     required this.options,
@@ -126,7 +133,7 @@ class _GainerSegmentedControlState<T extends Object>
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) =>
-          _wordsFit(context, constraints.maxWidth)
+          !_enlarged(context) || _wordsFit(context, constraints.maxWidth)
           ? _row(context, constraints)
           : _stacked(context),
     );
@@ -283,19 +290,34 @@ class _Segment extends StatelessWidget {
           selected: selected,
           radius: _radius,
         ),
-        // Mittig; die Beschriftung wächst mit der Textgröße und bricht nur
-        // zwischen Wörtern um (die Spur prüft, dass jedes Wort passt).
         child: Center(
           heightFactor: 1,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: _labelStyle.copyWith(
+          child: _label(
+            context,
+            _labelStyle.copyWith(
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: selected ? colors.primaryText : free,
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Vergrößert wächst die Beschriftung und bricht nur zwischen Wörtern um
+  /// (die Spur prüft, dass jedes Wort passt); in Standardgröße bleibt sie
+  /// einzeilig und verkleinert sich bei Bedarf.
+  Widget _label(BuildContext context, TextStyle style) {
+    if (_enlarged(context)) {
+      return Text(label, textAlign: TextAlign.center, style: style);
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: style,
       ),
     );
   }

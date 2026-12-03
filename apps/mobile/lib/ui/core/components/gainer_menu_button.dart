@@ -203,19 +203,22 @@ class _GainerMenuMaterial extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return ColoredBox(
-      color: colors.elevatedSurface,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hairline)
-            SizedBox(
-              height: 1 / MediaQuery.devicePixelRatioOf(context),
-              child: ColoredBox(color: colors.separator),
-            ),
-          child,
-        ],
+    return SizedBox(
+      width: double.infinity,
+      child: ColoredBox(
+        color: colors.elevatedSurface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hairline)
+              SizedBox(
+                height: 1 / MediaQuery.devicePixelRatioOf(context),
+                child: ColoredBox(color: colors.separator),
+              ),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -263,25 +266,29 @@ class _GainerMenuSectionTitle extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return ColoredBox(
-      color: colors.elevatedSurface,
-      child: Semantics(
-        header: true,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
-            GainerSpacing.s,
-            GainerSpacing.m,
-            GainerSpacing.xxs,
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              height: 18 / 13,
-              letterSpacing: -0.08,
-              fontWeight: FontWeight.w600,
-              color: colors.secondaryText,
+    // Volle Menübreite, sonst bliebe neben der Überschrift Platz frei.
+    return SizedBox(
+      width: double.infinity,
+      child: ColoredBox(
+        color: colors.elevatedSurface,
+        child: Semantics(
+          header: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.s,
+              GainerSpacing.m,
+              GainerSpacing.xxs,
+            ),
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                letterSpacing: -0.08,
+                fontWeight: FontWeight.w600,
+                color: colors.secondaryText,
+              ),
             ),
           ),
         ),

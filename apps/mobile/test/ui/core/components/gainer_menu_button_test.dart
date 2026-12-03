@@ -369,6 +369,36 @@ void main() {
           findsNothing,
         );
         expect(find.byType(CupertinoMenuDivider), findsNothing);
+        // Die deckenden Teile füllen die Menüfläche lückenlos.
+        final surface = tester.getRect(find.byType(CupertinoPopupSurface));
+        final parts = find.byWidgetPredicate(
+          (widget) => const {
+            '_GainerMenuMaterial',
+            '_GainerMenuGroupGap',
+            '_GainerMenuSectionTitle',
+          }.contains(widget.runtimeType.toString()),
+        );
+        final rects = [
+          for (final element in parts.evaluate())
+            if (element.renderObject case final RenderBox box)
+              box.localToGlobal(Offset.zero) & box.size,
+        ]..sort((a, b) => a.top.compareTo(b.top));
+        expect(rects, hasLength(7));
+        expect(rects.first.top, moreOrLessEquals(surface.top, epsilon: 0.5));
+        expect(
+          rects.last.bottom,
+          moreOrLessEquals(surface.bottom, epsilon: 0.5),
+        );
+        for (final (index, rect) in rects.indexed) {
+          expect(rect.width, moreOrLessEquals(surface.width, epsilon: 0.5));
+          if (index > 0) {
+            expect(
+              rect.top,
+              moreOrLessEquals(rects[index - 1].bottom, epsilon: 0.01),
+              reason: 'Lücke über Teil $index',
+            );
+          }
+        }
         // Untertitel, auch der Grund eines deaktivierten Eintrags.
         for (final text in [
           'Noch keine Vorlage gespeichert.',

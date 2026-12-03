@@ -538,8 +538,9 @@ class GainerDurationPicker extends StatelessWidget {
 }
 
 /// Vorschläge einer Dauerwahl in gleich breiten Spalten. Passt die längste
-/// Beschriftung nicht in ihre Spalte, verkleinern sich alle gleich, wie bei
-/// `GainerDateShortcuts`; „10:00“ steht so nie kleiner als „1:00“.
+/// Beschriftung nicht in ihre Spalte, verkleinern sich alle gleich; „10:00“
+/// steht so nie kleiner als „1:00“. (Die Datums-Schnellwahl bricht dagegen
+/// seit Council R4 in Zeilen um.)
 class _PresetGrid extends StatelessWidget {
   const _PresetGrid({
     required this.presets,

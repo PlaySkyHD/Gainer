@@ -226,7 +226,7 @@ Die Standardwelt Graphit SHALL im Dunkeln auf Seite und Sheet Akzenttext und Kic
 
 ### Requirement: Schnellwahl und Segmente bei großer Schrift
 
-Schnellwahl-Chips im Datums-Kalender und Segment-Beschriftungen SHALL mit der Textgröße wachsen und MUST nie schrumpfen. Die Schnellwahl hat dieselbe Schrift und Höhe wie „Heute“ und „Gestern“; passen drei Vorschläge nicht in gleich breite Spalten, brechen die Chips in Zeilen um. Segment-Beschriftungen brechen nur zwischen Wörtern um, die Spur wächst mit; passt ein Wort nicht in sein Segment, stehen die Segmente untereinander und bleiben einzeln antippbar.
+Schnellwahl-Chips im Datums-Kalender SHALL mit der Textgröße wachsen und MUST nie schrumpfen; sie haben Schrift und Höhe von „Heute“ und „Gestern“ und brechen in Zeilen um, wenn drei Vorschläge nicht in gleich breite Spalten passen. Segment-Beschriftungen wachsen ab vergrößerter Textgröße mit, schrumpfen dann nie und brechen nur zwischen Wörtern um; passt ein Wort nicht in sein Segment, stehen die Segmente untereinander und bleiben einzeln antippbar.
 
 #### Scenario: Zieldatum bei Textgröße 2
 - **GIVEN** Textgröße 2 auf einem 320 pt breiten iPhone
