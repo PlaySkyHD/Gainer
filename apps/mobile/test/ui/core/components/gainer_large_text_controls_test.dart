@@ -247,7 +247,7 @@ void main() {
       // VoiceOver: weiter je Segment eine Taste in exklusiver Gruppe.
       expect(
         tester.getSemantics(find.bySemanticsLabel('Abnehmen')),
-        containsSemantics(
+        isSemantics(
           label: 'Abnehmen',
           isButton: true,
           isSelected: true,
