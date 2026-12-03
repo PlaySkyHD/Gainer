@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
+import '../body/plain_text_finder.dart';
 import '../training/training_test_support.dart';
 
 /// Ziel-Fortschritt im Gewichtspanel der Übersicht (R5 F.2, `overview`):
@@ -138,7 +139,10 @@ void main() {
     expect(find.text('noch 4,4 kg bis 78 kg'), findsOneWidget);
     expect(find.text('26 % geschafft'), findsOneWidget);
     expect(find.text('auf Kurs'), findsOneWidget);
-    expect(find.text('Trend seit Zielbeginn −0,29 kg/Woche'), findsOneWidget);
+    expect(
+      findPlainText('Trend seit Zielbeginn −0,29 kg/Woche'),
+      findsOneWidget,
+    );
 
     final readout = tester.getRect(
       find.byKey(const ValueKey('overview-weight')),

@@ -14,6 +14,11 @@ const _reachedLabel = 'Ziel erreicht';
 const _noWeightLabel = 'Kein Gewicht in den letzten 30 Tagen';
 const _trendLabel = 'Trend seit Zielbeginn';
 
+/// Geschütztes Leerzeichen und Wortverbinder: Rate und Einheit brechen bei
+/// großer Schrift nicht auseinander („kg/“ und „Woche“).
+const _keep = '\u00A0';
+const _join = '\u2060';
+
 /// Zeichen vor dem Statuswort; die Form trägt die Bewertung auch ohne Farbe.
 enum _Mark { check, warning, done, none }
 
@@ -157,14 +162,19 @@ final class _ProgressTexts {
             'seit Zielbeginn',
       BodyGoalPace.onTrack || BodyGoalPace.tooSlow when trend != null => [
         '$_trendLabel ${_rate(trend)}',
-        if (required != null) 'nötig ${_rate(required)}',
+        if (required != null) 'nötig$_keep${_rate(required)}',
       ].join(' · '),
       _ => null,
     };
   }
 
-  String _rate(double kgPerWeek) =>
-      formatBodyWeightTrend(kgPerWeek, unit, maxDecimals: 2);
+  /// „−0,29 kg/Woche“ als Einheit, die nie umbricht: geschütztes
+  /// Leerzeichen vor der Einheit, Wortverbinder nach dem Schrägstrich.
+  String _rate(double kgPerWeek) => formatBodyWeightTrend(
+    kgPerWeek,
+    unit,
+    maxDecimals: 2,
+  ).replaceAll(' ', _keep).replaceAll('/', '/$_join');
 
   /// Ein Element für VoiceOver: „Körperziel: noch 4,4 Kilogramm bis 78
   /// Kilogramm, 26 Prozent geschafft, auf Kurs“.

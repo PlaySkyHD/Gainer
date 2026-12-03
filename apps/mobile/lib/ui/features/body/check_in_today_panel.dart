@@ -167,6 +167,7 @@ class _Done extends StatelessWidget {
       key: const ValueKey('body-today-edit'),
       label: 'Bearbeiten',
       variant: GainerPillVariant.tonal,
+      compact: true,
       onPressed: onOpen,
     );
     if (MediaQuery.textScalerOf(context).scale(1) >= _stackFrom) {

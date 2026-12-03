@@ -16,6 +16,7 @@ import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 
 import '../training/training_test_support.dart';
+import 'plain_text_finder.dart';
 
 /// Check-in-Tab nach R5: oben der Zustand von heute (E #9), unter
 /// „Körperziel“ der Fortschritt (F.2), Abschnittsköpfe als Sans-Titel
@@ -269,7 +270,7 @@ void main() {
       expect(find.text('26 % geschafft'), findsOneWidget);
       expect(find.text('auf Kurs'), findsOneWidget);
       expect(
-        find.text(
+        findPlainText(
           'Trend seit Zielbeginn −0,29 kg/Woche · nötig −0,51 kg/Woche',
         ),
         findsOneWidget,

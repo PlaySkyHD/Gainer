@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
 
 import '../training/training_test_support.dart';
+import 'plain_text_finder.dart';
 
 /// Ziel-Fortschritt im Check-in und in der Übersicht (R5 F.2).
 const BodyGoalTarget _cut = (
@@ -103,7 +104,7 @@ void main() {
       expect(find.text('auf Kurs'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.checkmark_alt), findsOneWidget);
       expect(
-        find.text(
+        findPlainText(
           'Trend seit Zielbeginn −0,29 kg/Woche · nötig −0,51 kg/Woche',
         ),
         findsOneWidget,
@@ -130,7 +131,7 @@ void main() {
       expect(find.text('zu langsam'), findsOneWidget);
       expect(_warning, findsOneWidget);
       expect(
-        find.text(
+        findPlainText(
           'Trend seit Zielbeginn −0,06 kg/Woche · nötig −0,55 kg/Woche',
         ),
         findsOneWidget,
@@ -149,7 +150,10 @@ void main() {
       expect(find.text('kaum Bewegung'), findsOneWidget);
       expect(find.text('zu langsam'), findsNothing);
       expect(_warning, findsOneWidget);
-      expect(find.text('Trend seit Zielbeginn −0,02 kg/Woche'), findsOneWidget);
+      expect(
+        findPlainText('Trend seit Zielbeginn −0,02 kg/Woche'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('ohne Zieldatum auf Kurs: Erklärung nur mit Trend', (
@@ -162,7 +166,10 @@ void main() {
       );
 
       expect(find.text('auf Kurs'), findsOneWidget);
-      expect(find.text('Trend seit Zielbeginn −0,29 kg/Woche'), findsOneWidget);
+      expect(
+        findPlainText('Trend seit Zielbeginn −0,29 kg/Woche'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('falsche Richtung: Warndreieck, keine Erklärung', (
@@ -240,7 +247,10 @@ void main() {
       expect(find.text('stabil'), findsOneWidget);
       expect(find.byType(GainerScale), findsNothing);
       expect(find.textContaining('geschafft'), findsNothing);
-      expect(find.text('Trend seit Zielbeginn +0,04 kg/Woche'), findsOneWidget);
+      expect(
+        findPlainText('Trend seit Zielbeginn +0,04 kg/Woche'),
+        findsOneWidget,
+      );
       expect(
         _spoken(tester),
         'Körperziel: 0,4 Kilogramm über 82 Kilogramm, stabil',
@@ -314,7 +324,7 @@ void main() {
 
     expect(find.text('noch 9,7 lbs bis 172 lbs'), findsOneWidget);
     expect(
-      find.text(
+      findPlainText(
         'Trend seit Zielbeginn −0,64 lbs/Woche · nötig −1,12 lbs/Woche',
       ),
       findsOneWidget,
