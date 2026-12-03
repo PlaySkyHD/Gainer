@@ -71,8 +71,9 @@ class _AppearanceMoreSectionState extends State<AppearanceMoreSection> {
 
 const _title = 'Darstellung';
 
-/// Ob „Darstellung“ und der Wert („Signal · Automatisch“) nebeneinander in
-/// eine Zeile der Breite [width] passen. Sonst steht der Wert als
+/// Ob „Darstellung“ und der Wert („Graphit · Automatisch“) nebeneinander
+/// in eine Zeile der Breite [width] passen. „Mitternacht · Automatisch“
+/// passt auf 393 pt schon bei Textgröße 1,0 nicht und steht dann darunter. Sonst steht der Wert als
 /// Untertitel, statt den Titel mitten im Wort umzubrechen: `GainerListRow`
 /// stapelt selbst erst ab Textgröße 1,5, auf 320 pt oder ab etwa 1,2 bräche
 /// der Titel schon vorher.
