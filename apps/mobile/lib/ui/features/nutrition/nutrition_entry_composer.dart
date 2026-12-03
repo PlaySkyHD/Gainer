@@ -877,13 +877,15 @@ class _PieceDisclosureState extends State<_PieceDisclosure> {
   late bool _open = widget.pieceCount.text.trim().isNotEmpty;
 
   /// Zuletzt gesehene Menge; eine Änderung nur der Auswahl ist kein Tippen.
-  late String _amountText = widget.amount.text;
+  /// In [initState] gesetzt, damit schon die erste Änderung zählt.
+  late String _amountText;
 
   bool get _weightValid => (_parse(widget.pieceGrams.text) ?? 0) > 0;
 
   @override
   void initState() {
     super.initState();
+    _amountText = widget.amount.text;
     widget.amount.addListener(_amountChanged);
   }
 
