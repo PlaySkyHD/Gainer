@@ -1,10 +1,11 @@
 part of 'nutrition_screen_cupertino.dart';
 
 /// Panel Tagesziel in derselben Darstellung wie die Übersicht
-/// ([GainerNutritionSummary], Spec 9.4): übrige Kalorien als Anzeige,
-/// gegessen und Ziel daneben, darunter die Leitskala und Protein,
-/// Kohlenhydrate und Fett einfarbig in ganzen Gramm, zuletzt eine Nebenzeile
-/// für Ballaststoffe und Salz. Ab Textgröße 1,15 oder wenn drei Spalten nicht
+/// ([GainerNutritionSummary], Spec 9.4, R5 D.1, D.2): Kalorienbogen mit den
+/// übrigen Kalorien in der Mitte, gegessen und Ziel daneben (ab Textgröße
+/// 1,3 die Leitskala), darunter Protein, Kohlenhydrate und Fett als
+/// farbige Makrobalken in ganzen Gramm, zuletzt eine Nebenzeile für
+/// Ballaststoffe und Salz. Ab Textgröße 1,15 oder wenn drei Spalten nicht
 /// passen, stehen die Makros als Zeilen. Ohne Ziele nur die Ist-Werte und
 /// der Weg zu den Zielen.
 class _DayCard extends StatelessWidget {
@@ -103,19 +104,28 @@ class _DayCard extends StatelessWidget {
         : '${grams(consumed)} / ${grams(goal)} g';
   }
 
-  /// Makros einfarbig in fester Reihenfolge (Spec 3.4).
+  /// Makros in fester Reihenfolge, jedes ausdrücklich mit seiner
+  /// Domänenfarbe (R5 D.2), nicht nur über die Position.
   List<GainerMacroValue> _macros(NutritionDayTarget? goal) => [
-    for (final (name, consumed, target, known) in [
-      ('Protein', totals.proteinGrams, goal?.proteinGrams, complete.protein),
+    for (final (macro, name, consumed, target, known) in [
       (
+        GainerMacro.protein,
+        'Protein',
+        totals.proteinGrams,
+        goal?.proteinGrams,
+        complete.protein,
+      ),
+      (
+        GainerMacro.carbohydrate,
         'Kohlenhydrate',
         totals.carbohydrateGrams,
         goal?.carbohydrateGrams,
         complete.carbohydrate,
       ),
-      ('Fett', totals.fatGrams, goal?.fatGrams, complete.fat),
+      (GainerMacro.fat, 'Fett', totals.fatGrams, goal?.fatGrams, complete.fat),
     ])
       GainerMacroValue(
+        macro: macro,
         name: name,
         value: _value(consumed, target),
         target: consumed == null || target == null || target <= 0
@@ -139,8 +149,8 @@ class _DayCard extends StatelessWidget {
 }
 
 /// „Tagesziele festlegen“ im Panel ohne Ziel: Aktionssymbol und Beschriftung
-/// wie eine Zeilenaktion (Spec 3.4). Tippen nimmt das ganze Panel an, deshalb
-/// ist der Hinweis selbst kein zweiter Knopf.
+/// in 500 wie eine Zeilenaktion (Spec 3.4, R5 E #6). Tippen nimmt das ganze
+/// Panel an, deshalb ist der Hinweis selbst kein zweiter Knopf.
 class _SetTargetsCue extends StatelessWidget {
   const _SetTargetsCue();
 
@@ -157,7 +167,7 @@ class _SetTargetsCue extends StatelessWidget {
               'Tagesziele festlegen',
               style: GainerTypography.body.copyWith(
                 color: colors.accent,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
