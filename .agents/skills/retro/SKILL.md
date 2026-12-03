@@ -70,6 +70,8 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Beobachtung**: what happened in this domain step, with its issue/PR URL or completion ID when no PR exists.
   - **Ursache**: the file or missing piece that caused it.
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
+  - **Akzeptanzkriterien**: one to three observable checks that show the Vorschlag is applied.
+  - **Ziel-Capability**: the OpenSpec capability of the later change (`agent-workflows` for skills and rules, `operations` for operations topics; rule in `.agents/instructions/code-review.instructions.md`, section "OpenSpec").
   - **Kategorie**: one of the categories above.
   - **Abhängigkeit** (optional): the open PR and its issue the Vorschlag depends on, as in step 4.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
