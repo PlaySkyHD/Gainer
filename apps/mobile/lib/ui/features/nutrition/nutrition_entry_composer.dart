@@ -745,11 +745,13 @@ class _AmountFigures extends StatelessWidget {
   );
 }
 
-/// Makros der gewählten Menge (R5 D.2): „■ Protein 25 g · ■ Kohlenhydrate
-/// 50 g · ■ Fett 12,5 g“ in `meta` Sekundärtext, vor jedem Namen die
-/// Farbmarke ([GainerMacroDot]). Feste Reihenfolge, nur Makros, die das
-/// Lebensmittel kennt; ohne gültige Menge steht „–“. Bei großer Schrift
-/// bricht die Zeile zwischen den Makros um, die Marke bleibt beim Namen.
+/// Makros der gewählten Menge (R5 D.2): „■ Protein 25 g  ■ Kohlenhydrate
+/// 50 g  ■ Fett 12,5 g“ in `meta` Sekundärtext, vor jedem Namen die
+/// Farbmarke ([GainerMacroDot]). Die Marken trennen die Makros; ein „·“
+/// dazwischen stünde beim Umbruch am Zeilenende. Feste Reihenfolge, nur
+/// Makros, die das Lebensmittel kennt; ohne gültige Menge steht „–“. Reicht
+/// die Breite nicht, bricht die Zeile zwischen den Makros um, die Marke
+/// bleibt beim Namen.
 ///
 /// VoiceOver liest die Zeile als ein Element ohne die Marken: „Makros dieser
 /// Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“.
@@ -809,26 +811,17 @@ class _PortionMacros extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
         child: Wrap(
-          spacing: GainerSpacing.xs,
+          spacing: GainerSpacing.m,
           runSpacing: GainerSpacing.xxs,
-          children: [
-            for (final macro in macros)
-              _item(context, macro, style, last: macro == macros.last),
-          ],
+          children: [for (final macro in macros) _item(context, macro, style)],
         ),
       ),
     );
   }
 
-  /// Marke und „Protein 25 g ·“; der Trenner hängt am Makro davor, damit
-  /// keine Zeile mit ihm beginnt. Bricht der Text um, steht die Marke mittig
+  /// Marke und „Protein 25 g“. Bricht der Text um, steht die Marke mittig
   /// zur ersten Zeile.
-  Widget _item(
-    BuildContext context,
-    GainerMacro macro,
-    TextStyle style, {
-    required bool last,
-  }) {
+  Widget _item(BuildContext context, GainerMacro macro, TextStyle style) {
     final grams = _portionGrams(macro);
     final value = grams == null ? '–' : '${_fmtGrams(grams)} g';
     final line =
@@ -842,12 +835,7 @@ class _PortionMacros extends StatelessWidget {
           child: GainerMacroDot(macro),
         ),
         const SizedBox(width: GainerMacroDot.gap),
-        Flexible(
-          child: Text(
-            '${_names[macro]} $value${last ? '' : ' ·'}',
-            style: style,
-          ),
-        ),
+        Flexible(child: Text('${_names[macro]} $value', style: style)),
       ],
     );
   }

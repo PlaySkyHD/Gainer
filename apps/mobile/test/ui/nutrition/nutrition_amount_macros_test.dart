@@ -1,5 +1,5 @@
 // Makros der Portion im Mengenschritt (R5 D.2, E #3): Zeile
-// „■ Protein 25 g · ■ Kohlenhydrate 50 g · ■ Fett 12,5 g“ mit Farbmarke vor
+// „■ Protein 25 g  ■ Kohlenhydrate 50 g  ■ Fett 12,5 g“ mit Farbmarke vor
 // jedem Namen, in fester Reihenfolge, nur bekannte Makros. VoiceOver liest
 // die Zeile als ein Element ohne die Marken.
 import 'package:drift/native.dart';
