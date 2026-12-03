@@ -361,6 +361,34 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('nur das Tagesziel geändert: keine Sync-Mutation für die '
+      'Menge', (tester) async {
+    final harness = await _pump(tester);
+    final before = await harness.store.readOutbox(
+      aggregateType: waterIntakeAggregateType,
+    );
+
+    await tester.tap(_amount);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-goal')),
+      '3000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Tagesziel gesichert.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(WaterAmountSheet), findsNothing);
+    expect(_valueText(tester), '0 / 3.000 ml');
+    expect(
+      await harness.store.readOutbox(aggregateType: waterIntakeAggregateType),
+      hasLength(before.length),
+    );
+  });
+
   testWidgets('das Wasser-Sheet setzt das Tagesziel', (tester) async {
     final harness = await _pump(tester, waterMl: 200);
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -200,13 +202,19 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
       _saving = true;
       _saveError = null;
     });
-    // Das Ziel ist gerätelokal und gilt sofort; die Menge geht danach wie
-    // bisher über den Sync.
+    // Das Ziel ist gerätelokal und gilt sofort, ohne Sync. Bleibt die Menge
+    // gleich, wird sie nicht erneut gespeichert: Sonst entstünde eine
+    // Sync-Mutation nur für das Ziel.
     final goal = _goalValue;
     final saveGoal = widget.onGoalSave;
     if (_showsGoal && goal != widget.goalMl && goal != null) {
       await saveGoal?.call(goal);
       if (!mounted) return;
+      if (value == widget.currentMl) {
+        Navigator.of(context).pop();
+        unawaited(showGainerConfirmation(context, 'Tagesziel gesichert.'));
+        return;
+      }
     }
     final error = await widget.onSave(value);
     if (!mounted) return;

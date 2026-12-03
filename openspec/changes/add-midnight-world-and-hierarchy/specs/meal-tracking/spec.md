@@ -45,7 +45,7 @@ Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswah
 
 ### Requirement: Direkte Aktionen bei Gerichten und Vorlagen
 
-Gespeicherte Gerichte SHALL im Hinzufügen-Sheet je eine tonale Werkzeugtaste „+“ (44 × 44 pt) zeigen, die das Gericht in Standardportion zur gewählten Mahlzeit hinzufügt; ein Tipp auf die Zeile öffnet die Portion, langes Drücken „Bearbeiten“. Darunter steht „Neues Gericht anlegen“. „Gerichte und Vorlagen“ SHALL „Heute als Vorlage speichern“ (an anderen Tagen mit Datum) anbieten, ohne Einträge deaktiviert mit Grund. Anleitungen, die auf das Menü „…“ verweisen, MUST entfallen.
+Gespeicherte Gerichte SHALL im Hinzufügen-Sheet je eine tonale Werkzeugtaste „+“ (44 × 44 pt) zeigen, die das Gericht in Standardportion zur gewählten Mahlzeit hinzufügt; ein Tipp öffnet die Portion, langes Drücken „Bearbeiten“. Darunter steht „Neues Gericht anlegen“. „Gerichte und Vorlagen“ SHALL „Heute als Vorlage speichern“ (sonst mit Datum) anbieten, ohne Einträge deaktiviert mit Grund. Verweise auf das Menü „…“ MUST entfallen; es ist ein Pull-down am Knopf.
 
 #### Scenario: Gericht bearbeiten
 - **GIVEN** das gespeicherte Gericht „Overnight Oats“
@@ -78,6 +78,12 @@ Das Menü (…) der Ernährung SHALL den Eintrag „Wasser erfassen“ anbieten,
 - **GIVEN** Nutzer A hat auf dem Gerät „Wasser erfassen“ eingeschaltet
 - **WHEN** sich Nutzer B auf demselben Gerät anmeldet
 - **THEN** ist für Nutzer B die Wasser-Karte ausgeblendet
+
+#### Scenario: Nur das Ziel ändern
+
+- **GIVEN** das Sheet „Wasser“ ist offen und die Menge bleibt unverändert
+- **WHEN** der Nutzer nur das Tagesziel auf 3000 ändert und sichert
+- **THEN** schließt das Sheet mit „Tagesziel gesichert.“, die Karte zeigt „/ 3.000 ml“, und es entsteht keine Sync-Mutation
 
 ### Requirement: Wasser-Karte im Ernährungstag
 
