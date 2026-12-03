@@ -675,6 +675,15 @@ void main() {
       await tester.binding.handlePopRoute();
       await settle(tester);
       expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
+      // Wie die Kopftaste und der Planeditor: „Sichern“, nicht „Speichern“.
+      Finder inLeaveDialog(String label) => find.descendant(
+        of: find.byWidgetPredicate((w) => w is GainerStackedDialog),
+        matching: find.text(label),
+      );
+      for (final label in ['Sichern', 'Verwerfen', 'Abbrechen']) {
+        expect(inLeaveDialog(label), findsOneWidget, reason: label);
+      }
+      expect(inLeaveDialog('Speichern'), findsNothing);
       await tester.tap(find.text('Abbrechen').last);
       await settle(tester);
       expect(find.byType(ExerciseEditorScreen), findsOneWidget);

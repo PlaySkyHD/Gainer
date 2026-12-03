@@ -130,15 +130,15 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   /// „Sichern“ noch Zurück ein zweites; das laufende schließt den Screen.
   bool _saving = false;
 
-  /// Zurück mit ungespeicherten Änderungen: speichern, verwerfen oder bleiben.
+  /// Zurück mit ungespeicherten Änderungen: sichern, verwerfen oder bleiben.
   Future<void> _requestLeave() async {
     if (_saving) return;
     final choice = await showGainerStackedDialog<_LeaveChoice>(
       context: context,
       title: 'Ungespeicherte Änderungen',
-      message: 'Willst du die Übung speichern, bevor du sie verlässt?',
+      message: 'Willst du die Übung sichern, bevor du sie verlässt?',
       actions: const [
-        GainerDialogAction(label: 'Speichern', value: _LeaveChoice.save),
+        GainerDialogAction(label: trainingSaveLabel, value: _LeaveChoice.save),
         GainerDialogAction(
           label: 'Verwerfen',
           value: _LeaveChoice.discard,

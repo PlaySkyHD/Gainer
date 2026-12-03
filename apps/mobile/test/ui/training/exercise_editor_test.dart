@@ -100,7 +100,7 @@ void main() {
     await tester.pump();
     expect(slow.createCalls, 1);
 
-    // Zurück während des Speicherns: keine Rückfrage, deren „Speichern“ ein
+    // Zurück während des Speicherns: keine Rückfrage, deren „Sichern“ ein
     // zweites Anlegen starten würde.
     await tester.binding.handlePopRoute();
     await tester.pump();

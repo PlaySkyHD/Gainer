@@ -46,7 +46,7 @@ Ein aktives Training SHALL oben links die Werkzeugtaste Minimieren (⌄), danebe
 #### Scenario: Laufzeit in Mitternacht
 - **GIVEN** die Farbwelt Mitternacht im Dunkelmodus und ein laufendes Training
 - **WHEN** der Trainingsscreen erscheint
-- **THEN** steht die Laufzeit im Kopf in Akzenttext (Mint), in Graphit in Textfarbe
+- **THEN** steht die Laufzeit im Kopf in Akzenttext (Mint), in Graphit hell in Textfarbe
 
 ### Requirement: Metadatenkarte
 

@@ -35,7 +35,8 @@ final trainingScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'training-plans-active',
-    'Pläne mit laufendem Training: Fortsetzen',
+    'Pläne mit laufendem Training: kurze Zeile „Läuft: Ganzkörper A“ ohne '
+        'Zeit',
     (d) async {
       await _startPlanWorkout(d);
       await d.tapSemantics('Minimieren');

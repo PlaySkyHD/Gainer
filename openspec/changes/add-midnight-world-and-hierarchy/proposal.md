@@ -13,10 +13,10 @@ Der Besitzer hat am 3. Dezember 2026 entschieden (verbindlich):
 
 ## What Changes
 
-- **Farbwelten mit Familie und Stil:** `GainerColors` trägt zusätzlich `info`, die drei Makrofarben, die Tiefe-Rollen (Akzenttext, Kicker, erledigte Tönung, Auswahlfläche und -rahmen, Verlaufsanfang) und einen `GainerWorldStyle`. Widgets lesen nur Rollen, ausgeschaltete Merkmale tragen ihre neutrale Rückfallfarbe. Welten: Graphit (Limette, flach), Mitternacht (Mint, Tiefe, eigene Flächen), Iris (Lavendel, flach). Bedeutungs-, Status- und Makrofarben sind in allen Welten gleich; Status kommt aus der Palette im Kontext.
+- **Farbwelten mit Familie und Stil:** `GainerColors` trägt zusätzlich `info`, die drei Makrofarben, die Tiefe-Rollen (Akzenttext, Kicker, erledigte Tönung, Auswahlfläche und -rahmen, Verlaufsanfang) und einen `GainerWorldStyle`. Widgets lesen nur Rollen, ausgeschaltete Merkmale tragen ihre neutrale Rückfallfarbe. Welten: Graphit (Limette, dunkel mit Akzenttext und getönten erledigten Sätzen, sonst flach), Mitternacht (Mint, Tiefe, eigene Flächen), Iris (Lavendel, flach). Bedeutungs-, Status- und Makrofarben sind in allen Welten gleich; Status kommt aus der Palette im Kontext.
 - **Ernährung:** `GainerCalorieArc` in `GainerNutritionSummary` (ab Textgröße 1,3 die bisherige Leitskala), `GainerMacroBar` mit Farbmarke und Domänenfarbe, `GainerMacroDot` für Portionen.
 - **Hierarchie:** Abschnittstitel in Geist statt Mono-Kennungen, Kennungen nur noch für Panelköpfe, Kicker und Anzeigefenster; `GainerNowPanel` mit Glow; leisere Aktionen in 500 und prominente Inhaltszeilen in 600; Auswahl als Fläche mit Rahmen statt Umkehrung.
-- **Bereiche:** Satzzeile mit Vorwerten als Entwurf, „Als Nächstes“ im Pausenfenster, Check-in-Zustand oben, „+“ je Mahlzeit, Zonenbalken im Cardio, Ziel-Fortschritt in Übersicht, Check-in und Ziel-Sheet.
+- **Bereiche:** Übungseditor fragt beim Verlassen „Sichern“ wie die Kopftaste, Satzzeile mit Vorwerten als Entwurf, „Als Nächstes“ im Pausenfenster, Check-in-Zustand oben, „+“ je Mahlzeit, Zonenbalken im Cardio, Ziel-Fortschritt in Übersicht, Check-in und Ziel-Sheet.
 - **Ziel-Fortschritt:** „noch X kg bis Y kg“, geschaffter Anteil und Bewertung (auf Kurs, zu langsam, falsche Richtung, erreicht, zu wenig Messungen) in App und MCP (`get_body_goals`, `get_overview`) nach derselben Rechnung über `contracts/fixtures/body-goal-progress.json`; kein neuer öffentlicher Endpunkt.
 - **Native und Doku:** Widget-Farbe Limette, Widgets und Live Activity bleiben in Graphit; `ACCESSIBILITY.md` und `README.md` nennen die drei Welten.
 
@@ -38,6 +38,7 @@ Details: verbindliche Umsetzungs-Spec R5, in `design.md` zusammengefasst.
 - `training-plans`
 - `training-schedule`
 - `cardio`
+- `exercise-catalog`
 
 ## Impact
 
