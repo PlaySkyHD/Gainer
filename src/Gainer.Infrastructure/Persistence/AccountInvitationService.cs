@@ -81,14 +81,14 @@ internal sealed class AccountInvitationService(
         return new IssuedAccountInvitation(token, expiresAt);
     }
 
-    public async Task<AccountInvitationAcceptanceResult> AcceptAsync(
+    public async Task<AccountInvitationAcceptance> AcceptAsync(
         string token,
         string password,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
-            return AccountInvitationAcceptanceResult.InvalidInvitation;
+            return AccountInvitationAcceptance.Invalid;
         }
 
         byte[] tokenHash = HashToken(token.Trim());
@@ -99,7 +99,7 @@ internal sealed class AccountInvitationService(
         DateTimeOffset now = timeProvider.GetUtcNow();
         if (invitation is null || invitation.UsedAt is not null || invitation.ExpiresAt <= now)
         {
-            return AccountInvitationAcceptanceResult.InvalidInvitation;
+            return AccountInvitationAcceptance.Invalid;
         }
 
         invitation.UsedAt = now;
@@ -111,21 +111,21 @@ internal sealed class AccountInvitationService(
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return AccountInvitationAcceptanceResult.InvalidInvitation;
+            return AccountInvitationAcceptance.Invalid;
         }
 
         AppUser? user = await userManager.FindByIdAsync(invitation.UserId.ToString());
         if (user is null || user.EmailConfirmed || await userManager.HasPasswordAsync(user))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return AccountInvitationAcceptanceResult.InvalidInvitation;
+            return AccountInvitationAcceptance.Invalid;
         }
 
         IdentityResult passwordResult = await userManager.AddPasswordAsync(user, password);
         if (!passwordResult.Succeeded)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return AccountInvitationAcceptanceResult.InvalidPassword;
+            return new AccountInvitationAcceptance(AccountInvitationAcceptanceResult.InvalidPassword);
         }
 
         user.EmailConfirmed = true;
@@ -134,11 +134,11 @@ internal sealed class AccountInvitationService(
         if (!activationResult.Succeeded)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return AccountInvitationAcceptanceResult.InvalidInvitation;
+            return AccountInvitationAcceptance.Invalid;
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return AccountInvitationAcceptanceResult.Accepted;
+        return new AccountInvitationAcceptance(AccountInvitationAcceptanceResult.Accepted, user.Id);
     }
 
     private static string CreateToken() =>

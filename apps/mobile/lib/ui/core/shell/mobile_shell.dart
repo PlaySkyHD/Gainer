@@ -425,27 +425,33 @@ class _MoreScreen extends StatelessWidget {
       ],
     ),
     const SizedBox(height: GainerSpacing.l),
-    GainerGroupedSection(
-      header: 'Konto',
-      children: [
-        GainerListRow(
-          title: 'Passkeys',
-          leadingIcon: CupertinoIcons.lock_shield,
-          showChevron: true,
-          onTap: () =>
-              _push(context, (_) => PasskeysScreen(controller: controller)),
-        ),
-        if (account.session.isAccountOperator)
+    // Die Rolle kann sich ändern, während das Konto offen ist; „Mehr“ folgt
+    // ihr ohne neue Anmeldung.
+    ValueListenableBuilder<bool>(
+      valueListenable: account.accountOperator,
+      builder: (context, isAccountOperator, _) => GainerGroupedSection(
+        header: 'Konto',
+        children: [
           GainerListRow(
-            title: 'Kontoverwaltung',
-            leadingIcon: CupertinoIcons.person_2,
+            title: 'Passkeys',
+            leadingIcon: CupertinoIcons.lock_shield,
             showChevron: true,
-            onTap: () => _push(
-              context,
-              (_) => AccountOperatorScreen(controller: controller),
-            ),
+            onTap: () =>
+                _push(context, (_) => PasskeysScreen(controller: controller)),
           ),
-      ],
+          if (isAccountOperator)
+            GainerListRow(
+              key: const ValueKey('account-operator-row'),
+              title: 'Kontoverwaltung',
+              leadingIcon: CupertinoIcons.person_2,
+              showChevron: true,
+              onTap: () => _push(
+                context,
+                (_) => AccountOperatorScreen(controller: controller),
+              ),
+            ),
+        ],
+      ),
     ),
     const SizedBox(height: GainerSpacing.l),
     const AppearanceMoreSection(),

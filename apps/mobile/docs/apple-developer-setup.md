@@ -52,9 +52,11 @@ Modes und Keychain Sharing bleiben beim Widget aus. Für Kamera/Fotoauswahl,
 lokale Mitteilungen und App Intents ist keine zusätzliche Portal-Capability nötig.
 
 **Associated Domains** muss auf der Haupt-App-ID aktiv sein, nicht auf der
-Widget-ID. Die App nutzt es für Passkeys (`webcredentials:gainer.markfort.xyz`).
-Der Edge-Container liefert dazu `/.well-known/apple-app-site-association` mit
-`Q7GTYQ282F.xyz.markfort.gainer` aus. Nach dem Aktivieren muss das
+Widget-ID. Die App nutzt es für Passkeys (`webcredentials:gainer.markfort.xyz`)
+und für Einladungslinks als Universal Link (`applinks:gainer.markfort.xyz`,
+Pfad `/accept-invitation`). Der Edge-Container liefert dazu
+`/.well-known/apple-app-site-association` mit `Q7GTYQ282F.xyz.markfort.gainer`
+aus. Apple cacht die Datei: erst den Edge ausrollen, dann den Build verteilen. Nach dem Aktivieren muss das
 App-Provisioning-Profil neu erzeugt und als `IOS_PROVISIONING_PROFILE_BASE64`
 hinterlegt werden; der Workflow bricht sonst vor dem Archivieren ab.
 

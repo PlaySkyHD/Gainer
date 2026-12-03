@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../data/models/api/api_models.dart';
+import '../../../data/services/api/api_client.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -16,6 +18,8 @@ class AccountOperatorScreen extends StatefulWidget {
   @override
   State<AccountOperatorScreen> createState() => _AccountOperatorScreenState();
 }
+
+enum _RoleAction { grant, revoke }
 
 class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   final _email = TextEditingController();
@@ -33,8 +37,13 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   /// angesagt wird.
   int _errorCount = 0;
 
+  /// Die Rolle des eigenen Kontos; verliert es sie, schließt sich die Seite.
+  ValueListenable<bool>? _ownRole;
+
   static const _loadError =
       'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.';
+  static const _lastAdminMessage =
+      'Es muss mindestens ein aktiver Admin bleiben.';
 
   void _fail(String message) => setState(() {
     _error = message;
@@ -46,13 +55,30 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   @override
   void initState() {
     super.initState();
+    _ownRole = widget.controller.account?.accountOperator
+      ?..addListener(_onOwnRoleChanged);
     _load();
   }
 
   @override
   void dispose() {
+    _ownRole?.removeListener(_onOwnRoleChanged);
     _email.dispose();
     super.dispose();
+  }
+
+  /// Verliert das eigene Konto die Rolle, schließen sich offene Sheets und
+  /// Rückfragen und danach die Seite selbst, egal was darüber lag.
+  void _onOwnRoleChanged() {
+    if (_ownRole?.value != false || !mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route is! PopupRoute);
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive && !route.isFirst) {
+      Navigator.of(context).removeRoute(route);
+    }
   }
 
   Future<void> _load() async {
@@ -125,24 +151,118 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       );
       if (!confirmed || !mounted || _busy) return;
     }
+    await _change(
+      () =>
+          widget.controller.setOperatorAccountStatus(account.accountId, active),
+      failure: 'Der Kontostatus konnte nicht geändert werden.',
+    );
+  }
+
+  Future<void> _showRoleActions(ApiAccountSummary account) async {
+    if (_busy) return;
+    final own = _isOwnAccount(account);
+    final action = await showGainerActionSheet<_RoleAction>(
+      context: context,
+      title: account.email,
+      groups: [
+        [_roleSheetAction(account, own: own)],
+      ],
+    );
+    if (action == null || !mounted || _busy) return;
+    if (action == _RoleAction.revoke && !await _confirmRevoke(account, own)) {
+      return;
+    }
+    final grant = action == _RoleAction.grant;
+    final changed = await _change(
+      () => widget.controller.setOperatorAccountRole(account.accountId, grant),
+      failure: 'Die Rolle konnte nicht geändert werden.',
+    );
+    if (changed && mounted) {
+      unawaited(
+        showGainerConfirmation(
+          context,
+          grant ? 'Adminrechte vergeben' : 'Adminrechte entzogen',
+        ),
+      );
+    }
+  }
+
+  /// Vergeben für Konten ohne Rolle, sonst Entziehen; das eigene Konto gibt
+  /// die Rechte nur ab, solange ein anderer aktiver Admin bleibt.
+  GainerSheetAction<_RoleAction> _roleSheetAction(
+    ApiAccountSummary account, {
+    required bool own,
+  }) {
+    if (!account.isAccountOperator) {
+      return const GainerSheetAction(
+        label: 'Zum Admin machen',
+        icon: CupertinoIcons.person_badge_plus,
+        value: _RoleAction.grant,
+        hint: 'Darf danach Konten einladen und verwalten',
+      );
+    }
+    final lastAdmin = own && !_hasOtherActiveAdmin(account);
+    return GainerSheetAction(
+      label: own ? 'Adminrechte abgeben' : 'Adminrechte entziehen',
+      icon: CupertinoIcons.person_badge_minus,
+      value: _RoleAction.revoke,
+      destructive: true,
+      enabled: !lastAdmin,
+      hint: lastAdmin ? _lastAdminMessage : null,
+    );
+  }
+
+  Future<bool> _confirmRevoke(ApiAccountSummary account, bool own) async {
+    final confirmed = await confirmGainerDelete(
+      context,
+      title: own
+          ? 'Adminrechte abgeben?'
+          : 'Adminrechte von ${account.email} entziehen?',
+      message: own
+          ? 'Du kannst danach keine Konten mehr verwalten. Ein anderer Admin kann dir die Rechte wieder geben.'
+          : 'Das Konto kann danach keine Konten mehr einladen oder verwalten. Seine Einträge bleiben unverändert.',
+      deleteLabel: own ? 'Abgeben' : 'Entziehen',
+    );
+    return confirmed && mounted && !_busy;
+  }
+
+  /// Führt eine Änderung aus, lädt die Liste neu und zeigt Fehler. Liefert,
+  /// ob die Änderung gelang.
+  Future<bool> _change(
+    Future<void> Function() action, {
+    required String failure,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.controller.setOperatorAccountStatus(
-        account.accountId,
-        active,
-      );
-      await _load();
-    } catch (_) {
-      if (mounted) {
-        _fail('Der Kontostatus konnte nicht geändert werden.');
-      }
+      await action();
+      if (mounted && _ownRole?.value != false) await _load();
+      return true;
+    } catch (error) {
+      if (mounted) _fail(_messageFor(error, failure));
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  static String _messageFor(Object error, String fallback) {
+    if (error is! ApiException) return fallback;
+    return switch (error.code) {
+      'last_account_operator' => _lastAdminMessage,
+      'account_not_active' => 'Nur aktive Konten können Admin werden.',
+      _ => fallback,
+    };
+  }
+
+  bool _hasOtherActiveAdmin(ApiAccountSummary account) => _accounts.any(
+    (other) =>
+        other.accountId != account.accountId &&
+        other.isAccountOperator &&
+        other.status == ApiAccountStatus.active,
+  );
 
   List<Widget> _invitationChildren(Uri link, GainerColors colors) => [
     Padding(
@@ -177,7 +297,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     ),
   ];
 
-  List<Widget> _accountChildren(GainerColors colors) {
+  List<Widget> _accountChildren() {
     if (_loading) {
       return const [
         Padding(
@@ -186,20 +306,41 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         ),
       ];
     }
-    return [for (final account in _accounts) _accountRow(account, colors)];
+    return [for (final account in _accounts) _accountRow(account)];
   }
 
-  Widget _accountRow(ApiAccountSummary account, GainerColors colors) =>
-      GainerListRow(
-        title: account.email,
-        subtitle: account.isActive ? 'Aktiv' : 'Deaktiviert',
-        trailing: GainerSwitch(
-          value: account.isActive,
-          onChanged: _isOwnAccount(account) || _busy
-              ? null
-              : (value) => _setStatus(account, value),
-        ),
-      );
+  Widget _accountRow(ApiAccountSummary account) {
+    final active = account.status == ApiAccountStatus.active;
+    return GainerListRow(
+      key: ValueKey('account-${account.accountId}'),
+      title: account.email,
+      subtitle: _describe(account),
+      // Rollen gibt es nur für aktive Konten; ausstehende haben noch kein
+      // Passwort, Aktivieren bewirkt bei ihnen nichts.
+      onTap: active && !_busy ? () => _showRoleActions(account) : null,
+      trailing: _statusSwitch(account),
+    );
+  }
+
+  /// Ausstehende Konten haben keinen Schalter; das eigene lässt sich nicht
+  /// deaktivieren.
+  Widget? _statusSwitch(ApiAccountSummary account) {
+    if (account.status == ApiAccountStatus.pending) return null;
+    final locked = _isOwnAccount(account) || _busy;
+    return GainerSwitch(
+      value: account.isActive,
+      onChanged: locked ? null : (value) => _setStatus(account, value),
+    );
+  }
+
+  static String _describe(ApiAccountSummary account) {
+    final status = switch (account.status) {
+      ApiAccountStatus.active => 'Aktiv',
+      ApiAccountStatus.pending => 'Ausstehend',
+      ApiAccountStatus.deactivated => 'Deaktiviert',
+    };
+    return account.isAccountOperator ? 'Admin · $status' : status;
+  }
 
   bool _isOwnAccount(ApiAccountSummary account) =>
       account.accountId.toLowerCase() ==
@@ -248,15 +389,16 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           const SizedBox(height: GainerSpacing.l),
           GainerGroupedSection(
             header: 'Einladungslink',
-            footer: 'Diesen Link einmalig sicher an die Person weitergeben.',
+            footer: 'Diesen Link einmalig sicher an die Person weitergeben. Auf dem iPhone öffnet er Gainer direkt.',
             children: _invitationChildren(link, colors),
           ),
         ],
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
           header: 'Konten',
+          footer: 'Tippe auf ein aktives Konto, um Adminrechte zu vergeben oder zu entziehen.',
           children: [
-            ..._accountChildren(colors),
+            ..._accountChildren(),
             GainerListRow(
               title: 'Liste aktualisieren',
               leadingIcon: CupertinoIcons.arrow_clockwise,

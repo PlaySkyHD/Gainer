@@ -26,7 +26,8 @@ public sealed class AccountOperatorInvitationsController(IAccountInvitationServi
         try
         {
             IssuedAccountInvitation issued = await invitations.IssueAsync(request.Email, cancellationToken);
-            string path = $"/accept-invitation?token={Uri.EscapeDataString(issued.Token)}";
+            // The token goes in the fragment: browsers never send it, so it reaches no server log.
+            string path = $"/accept-invitation#token={Uri.EscapeDataString(issued.Token)}";
             return StatusCode(StatusCodes.Status201Created, new InvitationResponse(path, issued.ExpiresAt));
         }
         catch (AccountInvitationCannotBeIssuedException)

@@ -170,6 +170,74 @@
         ]
       }
     },
+    "/api/v1/account-operator/accounts/{accountId}/role": {
+      "put": {
+        "tags": [
+          "AccountOperatorAccounts"
+        ],
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAccountRoleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAccountRoleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAccountRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/account-operator/invitations": {
       "post": {
         "tags": [
@@ -1148,6 +1216,26 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
           "204": {
             "description": "No Content"
           },
@@ -3275,6 +3363,16 @@
           },
           "password": {
             "type": "string"
+          },
+          "startSession": {
+            "type": "boolean",
+            "default": false
+          },
+          "deviceName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3383,6 +3481,18 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "isAccountOperator": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6401,6 +6511,17 @@
           "email": {
             "type": "string"
           },
+          "isAccountOperator": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetAccountRoleRequest": {
+        "required": [
+          "isAccountOperator"
+        ],
+        "type": "object",
+        "properties": {
           "isAccountOperator": {
             "type": "boolean"
           }

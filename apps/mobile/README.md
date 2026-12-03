@@ -122,11 +122,15 @@ the artifact, and do not request an IPA-artifact build until its audience and
 distribution method are intended. TestFlight mode does not attach the IPA;
 Apple processing and manual tester assignment still follow the upload.
 
-The app currently handles its private `gainer://` routes. Universal links are
-not configured yet. They require the final signed app identifier, an
-Associated Domains entitlement, a matching `apple-app-site-association` file
-on the existing HTTPS host, and a verified device install/open test before
-they can be claimed as supported.
+The app handles its private `gainer://` routes and one universal link:
+invitation links `https://gainer.markfort.xyz/accept-invitation#token=…`
+(entitlement `applinks:gainer.markfort.xyz`, `applinks` in the edge's
+`apple-app-site-association`). Flutter's built-in deep linking
+(`FlutterDeepLinkingEnabled`) delivers them; `GainerMobileApp` answers them
+before the navigator sees them, so no navigation error logs the token. Only a
+signed build on a physical iPhone can prove the link opens the app; deploy the
+edge before distributing such a build, because Apple caches the association
+file.
 
 ## Golden tests
 
