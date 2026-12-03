@@ -23,4 +23,4 @@
 ## 5. Dokumentation und Abschluss
 
 - [x] 5.1 `deploy/RUNBOOK.md` (Abschnitt „Release“) und `.agents/skills/release/SKILL.md` ergänzen; Prüfung: `python3 scripts/check_skill_layers.py` und Skill-Tests.
-- [ ] 5.2 Lokale Prüfungen: `python3 -m unittest discover -s tests/skills -p 'test_*.py'`, `flutter analyze`, `dart format --set-exit-if-changed lib test`, betroffene Flutter-Tests (`test/ui`, `test/mobile_shell_test.dart`, `test/data/services/mobile_auth_controller_test.dart` ohne Goldens). Die grünen PR-Checks einschließlich Goldens belegt die PR-Delivery.
+- [x] 5.2 Lokale Prüfungen: `python3 -m unittest discover -s tests/skills -p 'test_*.py'`, `flutter analyze`, `dart format --set-exit-if-changed lib test`, betroffene Flutter-Tests (`test/ui`, `test/mobile_shell_test.dart`, `test/data/services/mobile_auth_controller_test.dart` ohne Goldens; Beleg: 3138 Tests grün, 1 übersprungen). Die grünen PR-Checks einschließlich Goldens belegt die PR-Delivery.
