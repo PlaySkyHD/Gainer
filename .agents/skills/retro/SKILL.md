@@ -3,7 +3,7 @@ name: retro
 description: Retrospective after a completed domain skill or final abort, reporting evidenced agent-environment improvements as GitHub issues. Also use when explicitly requested.
 metadata:
   layer: "3"
-  direct_skills: ["create-issue", "read-issue", "search-issue", "set-issue-status"]
+  direct_skills: ["create-issue", "link-issue-relations", "read-issue", "search-issue", "set-issue-status"]
   direct_scripts: ["scripts/agent-usage.py"]
 ---
 
@@ -41,6 +41,7 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
 3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about Swift compiler behaviour (Swift on Linux cannot build the iOS code, only `swiftc -parse`) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
 4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; refinement checks it again before implementation, but do not rely on that.
    - Check every number, threshold, path, command and API name in it against the code (`graphify update .` if `graphify-out/graph.json` is missing, `graphify query`, then grep). Grep every type and member name and write members as `Type.Member` exactly as in the code (PR #232: `NutritionLabelScan.Create` does not exist, it is `NutritionLabelScanDraft.Create`).
+   - Check names and paths against `origin/main` (`git fetch origin`, `git grep <name> origin/main`). If they come from a still open PR, add a section **Abhängigkeit** to the body naming that PR and its issue, and after filing set the native `blocked-by` dependency on that issue through [link-issue-relations](../link-issue-relations/SKILL.md). If the PR has no issue, name only the PR.
    - Read the section the Vorschlag goes into. The new text must not contradict a neighbouring rule; if it overrides one, change that rule in the same Vorschlag (PR #232: new `sonnet` routing vs. existing `haiku` routing).
    - Put a rule in one file and point to it from others (see Steering hygiene). If it must stand in two files, both get the same wording and scope.
    - A value that holds for one widget, endpoint or job only is written with that scope.
@@ -70,6 +71,7 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Ursache**: the file or missing piece that caused it.
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
   - **Kategorie**: one of the categories above.
+  - **Abhängigkeit** (optional): the open PR and its issue the Vorschlag depends on, as in step 4.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
 - Do not fix findings inside the pull request you just opened. Each fix is its own pull request with a plain `Issue: #<n>` reference and a verified manual closing Development link through create-pull-request; do not preempt it with a closing body keyword. This is a later workflow recommendation, not a call from retro.
 

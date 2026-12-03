@@ -13,7 +13,7 @@ Lies [die Architektur](../architecture.md). Eingabe: Repository, gepushter Featu
 
 Prüfe Remote-Branch/Head-SHA und den zugehörigen vollständigen Diff. Suche zuerst einen bestehenden PR für diesen Branch und dieses Ziel; verwende ihn bei Wiederaufnahme. Erzeuge einen PR pro Thema. Titel und Body beschreiben Problem und Ergebnis, OpenSpec-Change, relevante Prüfungen und materielle Einschränkungen. Verwende `Issue: #<n>` als normalen Verweis und stelle die schließende Zuordnung anschließend manuell unter Development her. Keine erfundenen Testbelege.
 
-Nutze GitHub-Tools oder `gh pr create --repo <repo> --base main --head <branch> --title <titel> --body-file <datei>`. Bei unklarer Antwort vor Wiederholung nach existierendem PR suchen. Mehrzeiligen Body über Datei/strukturierte Argumente, niemals Shell-Interpolation. `gh pr edit` ist hier defekt; Aktualisierungen per REST PATCH auf `repos/<repo>/pulls/<n>`.
+Nutze GitHub-Tools oder `gh pr create --repo <repo> --base main --head <branch> --title <titel> --body-file <datei>`. Ausnahme gestapelter PR: nur gemäß deliver-issues. Bei unklarer Antwort vor Wiederholung nach existierendem PR suchen. Mehrzeiligen Body über Datei/strukturierte Argumente, niemals Shell-Interpolation. `gh pr edit` ist hier defekt; Aktualisierungen per REST PATCH auf `repos/<repo>/pulls/<n>`.
 
 Sofort `link_pull_request` mit voller URL aufrufen, falls T3 es anbietet; Fehler ausdrücklich berichten. In einem delegierten Lauf ohne eigenen Thread stattdessen die URL an den Aufrufer zurückgeben; dieser verknüpft (siehe deliver-issues). Bei mehreren PRs eines Issues jeden verknüpfen beziehungsweise melden. Liefere URL, Nummer, Head/Basis und ob neu oder wiederverwendet. Dieser Skill führt keinen Review, Watch oder Merge aus.
 
