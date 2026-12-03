@@ -7,6 +7,14 @@ on:
         description: Commit to deploy (must be reachable from main)
         required: true
         default: main
+  # Called by release.yml. The github context stays the caller's dispatch on main, so the
+  # job conditions and the main check in resolve-ref apply unchanged.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to deploy (must be reachable from main)
+        type: string
+        required: true
 
 permissions:
   contents: read
