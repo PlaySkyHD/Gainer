@@ -152,6 +152,12 @@ void main() {
       expect(track.top - needle.top, 4);
       expect(needle.bottom - track.bottom, 4);
       expect(drawing.paths, isEmpty);
+      // Je 1 pt Aussparung in der Panelfarbe trennt den Zeiger vom Band.
+      final cutout = drawing.filled(colors.surface).single;
+      expect(cutout.width, needle.width + 2);
+      expect(cutout.center.dx, closeTo(needle.center.dx, 0.01));
+      expect(cutout.top, track.top);
+      expect(cutout.bottom, track.bottom);
     });
 
     testWidgets('ohne Puls nur Spur und Band', (tester) async {

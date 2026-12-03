@@ -162,6 +162,7 @@ class CardioZoneBar extends StatelessWidget {
                     track: colors.track,
                     band: colors.secondaryText,
                     needle: colors.needle,
+                    panel: colors.surface,
                   ),
                 ),
               ),
@@ -234,6 +235,7 @@ class _ZoneBarPainter extends CustomPainter {
     required this.track,
     required this.band,
     required this.needle,
+    required this.panel,
   });
 
   final CardioZoneBarGeometry geometry;
@@ -241,10 +243,17 @@ class _ZoneBarPainter extends CustomPainter {
   final Color band;
   final Color needle;
 
+  /// Fläche des Panels: je 1 pt Aussparung neben dem Zeiger auf der Spur,
+  /// damit er sich auch im Band abhebt.
+  final Color panel;
+
   /// Pfeil nach außen neben dem Zeiger am Rand: 6 × 12 pt, mittig auf der
   /// Spur (höher als sie, kürzer als der Zeiger), 1 pt Luft zum Zeiger.
   static const _arrow = Size(6, 12);
   static const _arrowGap = 1.0;
+
+  /// Aussparung je Seite des Zeigers.
+  static const _cutout = 1.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -273,17 +282,31 @@ class _ZoneBarPainter extends CustomPainter {
       ..restore();
     final at = geometry.needle;
     if (at == null) return;
-    _paintNeedle(canvas, size, at);
+    _paintNeedle(canvas, size, at, top: top, bottom: bottom);
     _paintArrow(canvas, size);
   }
 
-  void _paintNeedle(Canvas canvas, Size size, double at) {
+  void _paintNeedle(
+    Canvas canvas,
+    Size size,
+    double at, {
+    required double top,
+    required double bottom,
+  }) {
     const width = GainerSizes.needleWidth;
     final left = (at * size.width - width / 2).clamp(0.0, size.width - width);
-    canvas.drawRect(
-      Rect.fromLTWH(left, 0, width, size.height),
-      Paint()..color = needle,
-    );
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..drawRect(
+        Rect.fromLTRB(left - _cutout, top, left + width + _cutout, bottom),
+        Paint()..color = panel,
+      )
+      ..restore()
+      ..drawRect(
+        Rect.fromLTWH(left, 0, width, size.height),
+        Paint()..color = needle,
+      );
   }
 
   void _paintArrow(Canvas canvas, Size size) {
@@ -314,5 +337,6 @@ class _ZoneBarPainter extends CustomPainter {
       old.geometry != geometry ||
       old.track != track ||
       old.band != band ||
-      old.needle != needle;
+      old.needle != needle ||
+      old.panel != panel;
 }
