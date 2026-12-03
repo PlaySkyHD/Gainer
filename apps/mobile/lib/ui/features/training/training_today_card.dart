@@ -52,6 +52,7 @@ class TrainingTodayCard extends StatelessWidget {
     required this.onActions,
     this.activeWorkout,
     this.onResume,
+    this.clock,
     this.layout = TrainingTodayLayout.inline,
     this.exerciseNamesOf,
     this.onSequenceAction,
@@ -63,6 +64,11 @@ class TrainingTodayCard extends StatelessWidget {
 
   /// Öffnet das laufende Training; ohne Wert zeigt die Karte es nicht.
   final VoidCallback? onResume;
+
+  /// Uhr für eine Laufzeit. Seit die Karte ein laufendes Training ohne Zeit
+  /// zeigt (die Zeit steht nur in der Leiste), ist sie ungenutzt; sie
+  /// bleibt, damit die geteilte API stabil ist.
+  final DateTime Function()? clock;
 
   final TrainingScheduleProjection projection;
 
@@ -445,6 +451,10 @@ const _todayLabel = 'Heute';
 /// Titel am Ruhetag.
 const _restLabel = 'Ruhetag';
 
+/// Ab dieser Textgröße steht die Beschriftung („Heute“, „Läuft“) über dem
+/// Plannamen, damit der Name nicht mitten im Wort umbricht.
+const _titleStackFrom = 1.5;
+
 /// Schlüssel der ganzen Karte, unabhängig von Zustand und Aufbau.
 const _todayCardKey = ValueKey('training-today-card');
 
@@ -661,11 +671,6 @@ class _Running extends StatelessWidget {
       size: 16,
       color: colors.control,
     );
-    final line = _RunningLine(
-      text: panel ? '$title · läuft' : 'Läuft: $title',
-      style: panel ? GainerTypography.headline : GainerTypography.cardTitle,
-      trailing: panel ? null : chevron,
-    );
     return GainerPressable(
       key: const ValueKey('training-today-running'),
       onTap: onOpen,
@@ -677,26 +682,62 @@ class _Running extends StatelessWidget {
         header: panel
             ? GainerPanelHeader(kennung: _todayKennung, trailing: chevron)
             : null,
-        child: line,
+        child: _line(context, chevron),
       ),
+    );
+  }
+
+  /// Übersicht: „Push · läuft“ (der Chevron steht im Kopf). Trainings-Tab:
+  /// „Läuft: Push“ mit Chevron; ab Textgröße [_titleStackFrom] steht der
+  /// Planname in eigener Zeile in voller Breite, damit er nicht mitten im
+  /// Wort umbricht.
+  Widget _line(BuildContext context, Widget chevron) {
+    if (panel) {
+      return _RunningLine(
+        text: '$title · läuft',
+        style: GainerTypography.headline,
+      );
+    }
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _titleStackFrom;
+    if (!stacked) {
+      return _RunningLine(
+        text: 'Läuft: $title',
+        style: GainerTypography.cardTitle,
+        trailing: chevron,
+      );
+    }
+    return _RunningLine(
+      text: 'Läuft',
+      style: GainerTypography.cardTitle,
+      trailing: chevron,
+      below: title,
     );
   }
 }
 
 /// Zeitzeichen der Leiste vor dem Text, im Trainings-Tab rechts der
-/// Chevron.
+/// Chevron; [below] steht in voller Breite darunter.
 class _RunningLine extends StatelessWidget {
-  const _RunningLine({required this.text, required this.style, this.trailing});
+  const _RunningLine({
+    required this.text,
+    required this.style,
+    this.trailing,
+    this.below,
+  });
 
   final String text;
   final TextStyle style;
   final Widget? trailing;
+  final String? below;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final textStyle = style.copyWith(color: colors.primaryText);
     final end = trailing;
-    return Row(
+    final name = below;
+    final row = Row(
       children: [
         Icon(
           CupertinoIcons.timer,
@@ -707,11 +748,19 @@ class _RunningLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            key: _todayTitleKey,
-            style: style.copyWith(color: colors.primaryText),
+            key: name == null ? _todayTitleKey : null,
+            style: textStyle,
           ),
         ),
         if (end != null) ...[const SizedBox(width: GainerSpacing.xs), end],
+      ],
+    );
+    if (name == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Text(name, key: _todayTitleKey, style: textStyle),
       ],
     );
   }
@@ -760,7 +809,8 @@ class _Title extends StatelessWidget {
       color: colors.primaryText,
     );
     if (name.isEmpty) return Text(eyebrow, style: style);
-    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _titleStackFrom;
     if (!stacked) {
       // Der Ruhetag nennt den nächsten Tag mit Mittelpunkt statt Doppelpunkt.
       final separator = eyebrow == _restLabel ? ' · ' : ': ';

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -9,6 +10,7 @@ import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 
 import '../core/kennung_finder.dart';
+import '../core/real_fonts.dart';
 import '../core/signal_budget.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -309,6 +311,8 @@ void main() {
       required TrainingTodayLayout layout,
       GainerColorWorld world = GainerColorWorlds.standard,
       Brightness brightness = Brightness.light,
+      double textScale = 1,
+      Size? size,
     }) async {
       await tester.runAsync(() async {
         final push = await seedPlan(harness, name: 'Ganzkörper A');
@@ -325,10 +329,12 @@ void main() {
       );
       var resumed = 0;
       usePhoneSize(tester);
+      if (size != null) tester.view.physicalSize = size;
       await tester.pumpWidget(
         trainingTestApp(
           brightness: brightness,
           world: world,
+          textScale: textScale,
           home: CupertinoPageScaffold(
             child: SafeArea(
               child: Padding(
@@ -454,6 +460,48 @@ void main() {
         TrainingTodayCard.showsMainAction(projection!, running: true),
         isTrue,
       );
+    });
+
+    // Mit echten Schriften auf 320 pt: bei Textgröße 2,0 und knapp unter
+    // der Stapelschwelle (1,49) läuft nichts über, und der Planname bricht
+    // nicht mitten im Wort um. Am Dateiende, weil die Schriften danach für
+    // die ganze Datei gelten.
+    group('echte Schriften auf 320 pt', () {
+      setUpAll(loadGainerFonts);
+
+      for (final layout in TrainingTodayLayout.values) {
+        for (final scale in [1.49, 2.0]) {
+          testWidgets('${layout.name}, Textgröße $scale: kein Überlauf, '
+              '„Ganzkörper“ in einer Zeile', (tester) async {
+            await pumpRunning(
+              tester,
+              layout: layout,
+              textScale: scale,
+              size: const Size(320, 700),
+            );
+
+            expect(tester.takeException(), isNull);
+            final paragraph = tester
+                .renderObjectList<RenderParagraph>(find.byType(RichText))
+                .firstWhere(
+                  (box) => box.text.toPlainText().contains('Ganzkörper'),
+                );
+            final text = paragraph.text.toPlainText();
+            final start = text.indexOf('Ganzkörper');
+            final boxes = paragraph.getBoxesForSelection(
+              TextSelection(
+                baseOffset: start,
+                extentOffset: start + 'Ganzkörper'.length,
+              ),
+            );
+            expect(
+              boxes.map((box) => box.top).toSet(),
+              hasLength(1),
+              reason: text,
+            );
+          });
+        }
+      }
     });
   });
 

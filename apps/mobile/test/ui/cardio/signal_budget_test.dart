@@ -263,6 +263,9 @@ void main() {
         // Sichtbar nur in Mitternacht dunkel; Graphit bleibt flach.
         final colors = GainerDesign.colorsOf(tester.element(glow));
         expect(colors.style.glow, world == GainerColorWorlds.mitternacht);
+        // Vollbild auf der Seitenpalette, nicht im Sheet: Nur dort hält
+        // Rot („Zu hoch“) auf dem Glow-Hellpunkt 4,5:1 (R5 C.6 Regel 8).
+        expect(colors, same(world.palettes(Brightness.dark).page));
       });
 
       testWidgets('${world.name}: Start-Sheet mit einer Signaltaste, ohne '
