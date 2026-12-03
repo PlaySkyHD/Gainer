@@ -9,6 +9,7 @@ Im Refinement von #598 ließ sich das zentrale Akzeptanzkriterium, ein Live-Lauf
 - `.agents/skills/merge-pull-request/SKILL.md`: Der Satz „Kein Deployment auslösen …“ erhält den Zusatz, dass ein im Issue festgehaltener Nachweis nach Merge kein Deployment ist und pr-delivery ihn ausführt.
 - `.agents/skills/issue-lifecycle.md`, Zeile „Gemergt, sämtliche Akzeptanzkriterien erfüllt“: Hinweis, dass ein Nachweis nach Merge nach der Schließung folgt; den Fehlschlag regelt pr-delivery Schritt 9 (das geschlossene Issue bleibt unverändert, Fehlschlag im Kommentar und Laufdatensatz).
 - `.agents/skills/deliver-issue/SKILL.md`, Schritt 5: Der Nachweis gehört zum Auftrag; sein Ergebnis mit Run-URL steht im Bericht, bei Fehlschlag `merged` und `blocked` getrennt und kein `delivered`.
+- Der Nachweis prüft nur: deployt, veröffentlicht oder ändert er Daten, braucht er weiterhin einen gesonderten Auftrag (`merge-pull-request`, `pr-delivery` Schritt 9, `refinement-readiness.md`). Nach einem Fehlschlag entfällt die Parent-Prüfung in Schritt 10.
 - Die Verweise sind Dokumentverweise, keine neuen Skill-Kanten; `layers.json` und `docs/skill-graph.html` bleiben unverändert.
 
 Non-Goals: kein Reopen-Automatismus, keine neue GitHub Action, keine Änderung an Deployment-Regeln. Keine Breaking Changes, keine Security-Auswirkung, keine APIs, Datenmodelle oder Backend-Komponenten betroffen. Agent-Umgebung, keine Phase der Produkt-Kernjourney.
