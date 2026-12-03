@@ -191,11 +191,7 @@ public sealed class GainerScheduleWriteTools(
             TrainingWrites.RunScheduleAsync(writer, async (session, token) =>
             {
                 TrainingScheduleSnapshot live = await LiveAsync(token);
-                if (live.Mode == TrainingScheduleModes.Sequence) throw new McpException(SequenceHasNoDates);
-                if (live.Mode != TrainingScheduleModes.Cycle)
-                {
-                    throw new McpException("Only a cycle can be shifted; a weekly rhythm has fixed days.");
-                }
+                EnsureCycle(live);
 
                 if (fromDate < live.ValidFrom)
                 {
@@ -430,16 +426,25 @@ public sealed class GainerScheduleWriteTools(
             : choosesNext;
     }
 
+    /// <summary>Only a cycle can be shifted: a sequence has no dates and a weekly rhythm fixed days.</summary>
+    private static void EnsureCycle(TrainingScheduleSnapshot live)
+    {
+        if (live.Mode == TrainingScheduleModes.Sequence) throw new McpException(SequenceHasNoDates);
+        if (live.Mode != TrainingScheduleModes.Cycle)
+        {
+            throw new McpException("Only a cycle can be shifted; a weekly rhythm has fixed days.");
+        }
+    }
+
     /// <summary>
     /// Weekly goal a sequence gets: an omitted goal keeps the stored one (so choosing the next plan keeps it), 0 removes it.
     /// </summary>
-    private static int? WeeklyGoal(TrainingScheduleMode mode, int? weeklyGoal, TrainingScheduleSnapshot? live) =>
-        mode != TrainingScheduleMode.Sequence ? null : weeklyGoal switch
-        {
-            null => live is { Mode: TrainingScheduleModes.Sequence } ? live.WeeklyGoal : null,
-            0 => null,
-            _ => weeklyGoal,
-        };
+    private static int? WeeklyGoal(TrainingScheduleMode mode, int? weeklyGoal, TrainingScheduleSnapshot? live)
+    {
+        if (mode != TrainingScheduleMode.Sequence || weeklyGoal == 0) return null;
+        if (weeklyGoal is not null) return weeklyGoal;
+        return live is { Mode: TrainingScheduleModes.Sequence } ? live.WeeklyGoal : null;
+    }
 
     /// <summary>
     /// Binds the confirmation of a replacement to the stored version and the new rhythm. The time of a chosen next plan
@@ -535,9 +540,12 @@ public sealed class GainerScheduleWriteTools(
     {
         if (values.Mode != TrainingScheduleModes.Sequence) return string.Empty;
         string next = values.NextPlanId is { } id ? $", als Nächstes {SlotName(id, plans)}" : string.Empty;
-        string goal = values.WeeklyGoal is { } days
-            ? $", Wochenziel {days} {(days == 1 ? "Trainingstag" : "Trainingstage")}"
-            : ", ohne Wochenziel";
+        string goal = ", ohne Wochenziel";
+        if (values.WeeklyGoal is { } days)
+        {
+            string unit = days == 1 ? "Trainingstag" : "Trainingstage";
+            goal = $", Wochenziel {days} {unit}";
+        }
         return next + goal;
     }
 

@@ -137,7 +137,7 @@ public sealed class TrainingScheduleProjection
 
     private readonly Dictionary<Guid, SchedulePlanInput> plans;
     private readonly Dictionary<DateOnly, List<ScheduleWorkoutInput>> finishedByDay;
-    private readonly List<ScheduleWorkoutInput> finished;
+    private readonly List<ScheduleWorkoutInput> allFinished;
 
     public TrainingScheduleProjection(
         ScheduleProjectionInput? schedule,
@@ -154,11 +154,11 @@ public sealed class TrainingScheduleProjection
         this.plans = new Dictionary<Guid, SchedulePlanInput>();
         foreach (SchedulePlanInput plan in plans) this.plans[plan.PlanId] = plan;
         finishedByDay = [];
-        finished = [];
+        allFinished = [];
         foreach (ScheduleWorkoutInput workout in workouts)
         {
             if (workout.EndedAtUtc is null || workout.DeletedAtUtc is not null) continue;
-            finished.Add(workout);
+            allFinished.Add(workout);
             DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, timeZone);
             if (!finishedByDay.TryGetValue(day, out List<ScheduleWorkoutInput>? list))
             {
@@ -340,7 +340,7 @@ public sealed class TrainingScheduleProjection
     {
         HashSet<Guid> listed = active.SlotPlanIds.OfType<Guid>().ToHashSet();
         ScheduleWorkoutInput? last = null;
-        foreach (ScheduleWorkoutInput workout in finished)
+        foreach (ScheduleWorkoutInput workout in allFinished)
         {
             if (workout.SourcePlanId is not { } planId || !listed.Contains(planId)) continue;
             if (last is null || IsLater(workout, last)) last = workout;

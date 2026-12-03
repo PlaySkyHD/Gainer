@@ -82,10 +82,7 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
             cancellationToken);
         HashSet<Guid> known = workouts.Select(item => item.WorkoutId).ToHashSet();
         List<ScheduleWorkoutInput> merged = [.. workouts];
-        foreach (ScheduleWorkoutInput workout in latest.Concat(week))
-        {
-            if (known.Add(workout.WorkoutId)) merged.Add(workout);
-        }
+        merged.AddRange(latest.Concat(week).Where(workout => known.Add(workout.WorkoutId)));
         return merged;
     }
 
