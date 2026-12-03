@@ -30,7 +30,6 @@ import 'nutrition_averages_view.dart';
 import 'nutrition_day_kind.dart';
 import 'nutrition_day_templates.dart';
 import 'nutrition_number_input.dart';
-import 'nutrition_settings_screen.dart';
 import 'nutrition_targets_editor.dart';
 import 'nutrition_view_model.dart';
 import 'nutrition_water_card.dart';
@@ -52,6 +51,7 @@ const _addSeveralHint = 'Das Fenster bleibt nach jedem Eintrag offen.';
 const _addSaltLabel = 'Salz hinzufügen';
 const _recentLabel = 'Zuletzt verwendet';
 const _undoLabel = 'Rückgängig';
+const _trackWaterLabel = 'Wasser erfassen';
 
 /// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
 const _returnToTodayAfter = Duration(minutes: 30);
@@ -599,6 +599,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
         context,
         currentMl: vm.waterMl,
         onSave: (amountMl) => _saveWater(context, vm, amountMl),
+        goalMl: vm.preferences.waterGoalMl,
+        onGoalSave: (goalMl) => vm.repository.preferences.update(
+          (current) => current.copyWith(waterGoalMl: goalMl),
+        ),
       ),
     ),
   );
@@ -746,18 +750,35 @@ class _NutritionScreenState extends State<NutritionScreen> {
         icon: CupertinoIcons.slider_horizontal_3,
         onPressed: () => unawaited(_openPlanning()),
       ),
+      // Der einzige Schalter der Ernährung steht direkt im Menü, mit Haken
+      // wie in iOS-Auswahlmenüs; das Tagesziel setzt das Wasser-Sheet.
       GainerMenuItem(
-        label: 'Einstellungen',
-        icon: CupertinoIcons.gear,
-        subtitle: 'Wasser erfassen',
-        onPressed: () => unawaited(
-          openNutritionSettings(
-            context,
-            preferences: widget.viewModel.repository.preferences,
-          ),
-        ),
+        key: const ValueKey('nutrition-menu-water'),
+        label: _trackWaterLabel,
+        icon: CupertinoIcons.drop,
+        checked: widget.viewModel.preferences.waterEnabled,
+        onPressed: () => unawaited(_toggleWater()),
       ),
     ];
+  }
+
+  /// Schaltet „Wasser erfassen“ um. Ausschalten blendet nur die Karte aus;
+  /// die Bestätigung sagt, dass die Mengen bleiben.
+  Future<void> _toggleWater() async {
+    final preferences = widget.viewModel.repository.preferences;
+    final enabled = !widget.viewModel.preferences.waterEnabled;
+    await preferences.update(
+      (current) => current.copyWith(waterEnabled: enabled),
+    );
+    if (!mounted) return;
+    unawaited(
+      showGainerConfirmation(
+        context,
+        enabled
+            ? 'Wasser wird erfasst.'
+            : 'Wasser ausgeblendet. Erfasste Mengen bleiben.',
+      ),
+    );
   }
 
   /// Öffnet den Ziel-Editor; gespeichert wird mit Wirkung ab heute.

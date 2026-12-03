@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: Wasser in den Ernährungs-Einstellungen`
+- TO: `### Requirement: Wasser im Menü der Ernährung`
+
 ## MODIFIED Requirements
 
 ### Requirement: Mehrere hinzufügen
@@ -51,6 +56,62 @@ Gespeicherte Gerichte SHALL im Hinzufügen-Sheet je eine tonale Werkzeugtaste �
 - **GIVEN** das Hinzufügen-Sheet für das Frühstück zeigt „Gespeicherte Gerichte“ mit „Overnight Oats“ (Portion 1×)
 - **WHEN** der Nutzer auf „+“ neben „Overnight Oats“ tippt
 - **THEN** stehen seine Bestandteile in Standardportion im Frühstück, das Sheet schließt, und die Bestätigung bietet „Rückgängig“ an; VoiceOver nennt die Taste „Overnight Oats, 1 Portion, zum Frühstück hinzufügen“
+
+### Requirement: Wasser im Menü der Ernährung
+
+Das Menü (…) der Ernährung SHALL den Eintrag „Wasser erfassen“ anbieten, eingeschaltet mit Haken (VoiceOver: ausgewählt), standardmäßig aus; ein Tipp schaltet um und bestätigt es. Eine eigene Einstellungsseite MUST entfallen. Das Tagesziel (250 bis 10.000 ml, standardmäßig 2.500 ml) SHALL im Sheet „Wasser“ der Karte stehen. Die Werte MUST gerätelokal und an das angemeldete Konto gebunden gespeichert werden, ohne Sync-Mutation. Ausschalten SHALL nur die Karte ausblenden und Mengen erhalten.
+
+#### Scenario: Standard
+
+- **GIVEN** ein Nutzer hat „Wasser erfassen“ nie eingeschaltet
+- **WHEN** er den Ernährungstag öffnet
+- **THEN** ist keine Wasser-Karte zu sehen, und im Menü (…) steht „Wasser erfassen“ ohne Haken
+
+#### Scenario: Einschalten mit eigenem Ziel
+
+- **GIVEN** „Wasser erfassen“ ist aus
+- **WHEN** der Nutzer im Menü (…) „Wasser erfassen“ tippt, dann die Menge der Karte antippt, als Tagesziel 3000 eingibt und sichert
+- **THEN** zeigt der Ernährungstag die Karte mit „0 / 3.000 ml“, und im Menü trägt „Wasser erfassen“ einen Haken
+
+#### Scenario: Anderes Konto
+
+- **GIVEN** Nutzer A hat auf dem Gerät „Wasser erfassen“ eingeschaltet
+- **WHEN** sich Nutzer B auf demselben Gerät anmeldet
+- **THEN** ist für Nutzer B die Wasser-Karte ausgeblendet
+
+### Requirement: Wasser-Karte im Ernährungstag
+
+Ist „Wasser erfassen“ an, SHALL der Ernährungstag unter der Tageskarte eine Karte „Wasser“ zeigen: „Menge / Ziel ml“ deutsch formatiert, ein Fortschrittsbalken und die Schnellknöpfe „+200 ml“, „+300 ml“ und „+500 ml“; einer über der Obergrenze MUST deaktiviert sein. Antippen der Menge SHALL das Sheet „Wasser“ öffnen: Menge korrigieren, Tagesziel setzen, auf 0 ml zurücksetzen. Fehler beim Speichern MUST in der Karte bzw. im offenen Sheet stehen. Bei Textgröße 2 DARF nichts überlaufen.
+
+#### Scenario: Schnellknopf
+
+- **GIVEN** „Wasser erfassen“ ist an, das Ziel ist 2.500 ml und heute sind 750 ml erfasst
+- **WHEN** der Nutzer „+500 ml“ tippt
+- **THEN** zeigt die Karte „1.250 / 2.500 ml“
+
+#### Scenario: Korrigieren
+
+- **GIVEN** die Karte zeigt „1.300 / 2.500 ml“
+- **WHEN** der Nutzer die Menge antippt, 800 eingibt und sichert
+- **THEN** schließt das Sheet und die Karte zeigt „800 / 2.500 ml“
+
+#### Scenario: Ungültige Eingabe
+
+- **GIVEN** das Sheet „Wasser“ ist offen
+- **WHEN** der Nutzer als Menge 12000 oder als Tagesziel 100 eingibt
+- **THEN** zeigt das Feld „Erlaubt sind 0 bis 10.000 ml.“ bzw. „Erlaubt sind 250 bis 10.000 ml.“, „Sichern“ ist gesperrt und nichts wird gespeichert
+
+#### Scenario: Speichern scheitert
+
+- **GIVEN** das Sheet „Wasser“ ist offen und der lokale Speicher lehnt die Änderung ab
+- **WHEN** der Nutzer sichert
+- **THEN** bleibt das Sheet offen, zeigt den Fehler und die Menge bleibt unverändert
+
+#### Scenario: Grenze erreicht
+
+- **GIVEN** heute sind 9.800 ml erfasst
+- **WHEN** der Nutzer die Karte ansieht
+- **THEN** sind „+300 ml“ und „+500 ml“ deaktiviert und „+200 ml“ ist verfügbar, weil es genau 10.000 ml ergibt
 
 ## ADDED Requirements
 

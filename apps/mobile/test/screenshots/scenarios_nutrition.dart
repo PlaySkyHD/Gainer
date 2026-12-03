@@ -158,13 +158,28 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.tapKey('nutrition-more-menu');
     await d.tapText('Gerichte und Vorlagen verwalten');
   }),
-  ScreenshotScenario('nutrition-settings', 'Einstellungen Ernährung', (
-    d,
-  ) async {
-    await d.tab('Essen');
-    await d.tapKey('nutrition-more-menu');
-    await d.tapText('Einstellungen');
-  }),
+  ScreenshotScenario(
+    'nutrition-water-menu',
+    'Menü im Essen-Tab nach dem Einschalten: „Wasser erfassen“ mit Haken '
+        '(keine Einstellungsseite mehr)',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapKey('nutrition-menu-water');
+      await d.tapKey('nutrition-more-menu');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-water-sheet',
+    'Sheet „Wasser“: Tagesmenge korrigieren und Tagesziel setzen',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapKey('nutrition-menu-water');
+      await d.scrollToKey('nutrition-water-amount');
+      await d.tapKey('nutrition-water-amount');
+    },
+  ),
   ScreenshotScenario('nutrition-averages', 'Durchschnitte', (d) async {
     await d.tab('Essen');
     await d.scrollToKey('nutrition-averages-entry');

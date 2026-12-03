@@ -177,7 +177,7 @@ Ausgewählte Zustände SHALL als Auswahlform erscheinen: Auswahlfläche mit 1,5-
 
 ### Requirement: Bestätigung, Fehler und Haptik
 
-Das Ergebnis einer Aktion SHALL kurz bestätigt werden (dunkle Bestätigung im Anzeigefenster oben, Haptik, VoiceOver-Ansage), Fehler MUST sichtbar und angesagt werden. Haptik SHALL nur für bedeutsame Momente erfolgen: Auswahl, Bestätigen, Löschen, Erfolg, Warnung und Fehler. Eine Bestätigung DARF eine Aktion wie „Rückgängig“ tragen: tonale Text-Taste mit mindestens 44 pt, mindestens 5 Sekunden sichtbar, löst höchstens einmal aus, und die Ansage nennt sie. Ohne Aktion bleibt die Bestätigung nicht antippbar.
+Das Ergebnis einer Aktion SHALL kurz bestätigt werden (dunkle Bestätigung im Anzeigefenster oben, Haptik, VoiceOver-Ansage), Fehler MUST sichtbar und angesagt werden. Haptik SHALL nur für bedeutsame Momente erfolgen: Auswahl, Bestätigen, Löschen, Erfolg, Warnung und Fehler. Eine Bestätigung DARF eine Aktion wie „Rückgängig“ tragen: tonale Text-Taste ab 44 pt, mindestens 5 Sekunden sichtbar, löst höchstens einmal aus und wird angesagt; nur sie ist antippbar.
 
 #### Scenario: Bestätigung einer Aktion
 - **GIVEN** eine Aktion ist erfolgreich abgeschlossen
