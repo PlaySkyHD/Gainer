@@ -430,6 +430,9 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
 
   Widget _buildList(List<TrainingPlanModel> plans) {
     final next = _viewModel.nextPlanId;
+    // Bei sehr großer Schrift steht „Als Nächstes“ im Untertitel statt
+    // rechts, sonst bliebe dem Plannamen kein Platz.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return GainerGroupedSection(
       children: [
         for (final plan in plans)
@@ -443,9 +446,14 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
             // Nächstes dran ist, trägt die Kennung „ALS NÄCHSTES“.
             child: GainerListRow(
               title: plan.name,
-              subtitle: _subtitle(plan),
+              subtitle: [
+                if (plan.planId == next && stacked) _nextLabel,
+                _subtitle(plan),
+              ].join(' · '),
               prominent: true,
-              trailing: plan.planId == next ? const _NextPlanTag() : null,
+              trailing: plan.planId == next && !stacked
+                  ? const _NextPlanTag()
+                  : null,
               showChevron: true,
               onTap: () => _openEditor(plan.planId),
               onLongPress: () => _showPlanActions(plan),
@@ -537,6 +545,9 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   }
 }
 
+/// Kennzeichen des Plans, der laut Rhythmus als Nächstes dran ist.
+const _nextLabel = 'Als Nächstes';
+
 /// Kennung „ALS NÄCHSTES“ im 1-px-Rahmen (Panel-Chip, kein Signal) am Plan,
 /// der laut Rhythmus als Nächstes dran ist (R5 E #8).
 class _NextPlanTag extends StatelessWidget {
@@ -554,7 +565,7 @@ class _NextPlanTag extends StatelessWidget {
         border: Border.all(color: colors.control),
         borderRadius: BorderRadius.circular(GainerRadii.setLabel),
       ),
-      child: const GainerKennung('Als Nächstes'),
+      child: const GainerKennung(_nextLabel),
     );
   }
 }

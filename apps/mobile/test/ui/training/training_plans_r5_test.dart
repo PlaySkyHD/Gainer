@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/features/training/training_plans_section.dart';
 import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
 
 import '../core/kennung_finder.dart';
+import '../core/real_fonts.dart';
 import '../core/signal_budget.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -250,4 +251,65 @@ void main() {
       expect(countGlows(tester), lessThanOrEqualTo(1));
     });
   }
+
+  group('Überlauf auf 320 pt mit echten Schriften', () {
+    setUpAll(loadGainerFonts);
+
+    for (final scale in [1.4, 2.0]) {
+      testWidgets('Planliste mit „Als Nächstes“ bei $scale', (tester) async {
+        await tester.runAsync(() async {
+          final long = await seedPlan(
+            harness,
+            name: 'Oberkörper schwer mit Zusatz',
+          );
+          await seedPlan(harness, name: 'Unterkörper');
+          await harness.repository.schedule.saveRhythm(
+            mode: TrainingScheduleMode.cycle,
+            slots: [TrainingScheduleSlot(planId: long.planId)],
+          );
+        });
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          trainingTestApp(
+            textScale: scale,
+            home: GainerScaffold(
+              title: 'Training',
+              children: [
+                TrainingPlansSection(
+                  repository: harness.repository,
+                  activeWorkout: activeWorkout,
+                ),
+              ],
+            ),
+          ),
+        );
+        await settle(tester);
+
+        final list = find
+            .descendant(
+              of: find.byType(GainerScaffold),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        for (final target in [
+          find.text('Oberkörper schwer mit Zusatz').last,
+          find.text('Unterkörper'),
+          find.byKey(const ValueKey('training-plans-new')),
+        ]) {
+          await tester.scrollUntilVisible(target, 80, scrollable: list);
+          expect(target, findsOneWidget);
+        }
+        // Unter 1,5 als Kennung rechts, ab 1,5 im Untertitel.
+        if (scale < 1.5) {
+          expect(findKennung('Als Nächstes'), findsWidgets);
+        } else {
+          expect(find.textContaining('Als Nächstes · '), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }
