@@ -171,7 +171,9 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
   }
 }
 
-/// Reihe von Schnellwahl-Chips über einem Kalender.
+/// Reihe von Schnellwahl-Chips über einem Kalender. Die Chips haben
+/// dieselbe Schrift und Höhe wie „Heute“/„Gestern“, wachsen mit der
+/// Textgröße und brechen in Zeilen um, statt zu schrumpfen (Council R4 S1).
 class GainerDateShortcuts extends StatelessWidget {
   const GainerDateShortcuts({
     required this.shortcuts,
@@ -187,17 +189,19 @@ class GainerDateShortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Drei Vorschläge wie „In 8 / 12 / 16 Wochen“ stehen in gleich breiten
-    // Spalten, statt 2 + 1 umzubrechen; bei großer Schrift verkleinert der
-    // Chip seine Beschriftung.
+    // Spalten, wenn die längste Beschriftung in voller Größe hineinpasst.
     if (shortcuts.length == 3) return _equalColumns();
-    return Wrap(
-      spacing: GainerSpacing.xs,
-      runSpacing: GainerSpacing.xs,
-      children: [
-        for (final shortcut in shortcuts) _chip(shortcut, expand: false),
-      ],
-    );
+    return _wrap();
   }
+
+  /// Chips in ihrer Breite, die in Zeilen umbrechen.
+  Widget _wrap() => Wrap(
+    spacing: GainerSpacing.xs,
+    runSpacing: GainerSpacing.xs,
+    children: [
+      for (final shortcut in shortcuts) _chip(shortcut, expand: false),
+    ],
+  );
 
   Widget _chip(GainerDateShortcut shortcut, {required bool expand}) {
     final current = selected;
@@ -217,28 +221,20 @@ class GainerDateShortcuts extends StatelessWidget {
     );
   }
 
-  /// Drei gleich breite Spalten in derselben Schriftgröße.
+  /// Drei gleich breite Spalten, solange die längste Beschriftung samt
+  /// Häkchen in voller Größe in ihre Spalte passt; sonst brechen die Chips
+  /// wie „Heute“/„Gestern“ in Zeilen um.
   Widget _equalColumns() => LayoutBuilder(
     builder: (context, constraints) {
-      final row = _row();
-      if (!constraints.maxWidth.isFinite) return row;
-      // Alle drei in derselben Größe: Passt die längste Beschriftung nicht
-      // mit etwas Luft in ihre Spalte, verkleinern sich alle gleich.
-      final scaler = MediaQuery.textScalerOf(context);
+      if (!constraints.maxWidth.isFinite) return _row();
       // Spalte abzüglich Chip-Rand, Innenabstand und Häkchen.
       final column =
           (constraints.maxWidth - 2 * GainerSpacing.xs) / 3 -
           6 -
           2 * gainerChoiceChipPadding -
           gainerChoiceChipLeadingExtent(context);
-      final widest = _widestLabel(context, scaler);
-      if (widest <= column || column <= 0) return row;
-      return MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(scaler.scale(1) * column / widest),
-        ),
-        child: row,
-      );
+      final widest = _widestLabel(context, MediaQuery.textScalerOf(context));
+      return widest <= column ? _row() : _wrap();
     },
   );
 

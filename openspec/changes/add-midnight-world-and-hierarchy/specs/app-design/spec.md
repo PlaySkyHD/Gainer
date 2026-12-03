@@ -224,6 +224,20 @@ Die Standardwelt Graphit SHALL im Dunkeln auf Seite und Sheet Akzenttext und Kic
 - **WHEN** ein Training mit erledigtem Satz erscheint
 - **THEN** ist die erledigte Zeile ungetönt, und der Kicker steht in Limette mit mindestens 7:1
 
+### Requirement: Schnellwahl und Segmente bei großer Schrift
+
+Schnellwahl-Chips im Datums-Kalender und Segment-Beschriftungen SHALL mit der Textgröße wachsen und MUST nie schrumpfen. Die Schnellwahl hat dieselbe Schrift und Höhe wie „Heute“ und „Gestern“; passen drei Vorschläge nicht in gleich breite Spalten, brechen die Chips in Zeilen um. Segment-Beschriftungen brechen nur zwischen Wörtern um, die Spur wächst mit; passt ein Wort nicht in sein Segment, stehen die Segmente untereinander und bleiben einzeln antippbar.
+
+#### Scenario: Zieldatum bei Textgröße 2
+- **GIVEN** Textgröße 2 auf einem 320 pt breiten iPhone
+- **WHEN** der Nutzer im Körperziel das Zieldatum aufklappt
+- **THEN** stehen „In 8 Wochen“, „In 12 Wochen“ und „In 16 Wochen“ so groß wie „Heute“ in mehreren Zeilen, und nichts ist gekürzt
+
+#### Scenario: Ziel-Art bei großer Schrift
+- **GIVEN** eine Textgröße, bei der „Abnehmen“ nicht mehr in ein Drittel der Breite passt
+- **WHEN** das Körperziel die Segmente „Aufbau“, „Halten“ und „Abnehmen“ zeigt
+- **THEN** stehen sie in voller Größe untereinander, kein Wort ist getrennt, und ein Tipp auf „Abnehmen“ wählt es
+
 ### Requirement: Farbige Makros
 
 Protein (blau), Kohlenhydrate (gelb bzw. amber) und Fett (pink) SHALL in allen Welten als Domänenfarben erscheinen: als 8-pt-Farbmarke vor dem Namen und als Füllung ihres Balkens, nur in Ernährungsansichten, in fester Reihenfolge. Farbe MUST nie allein Information tragen: Name, Wert und über dem Ziel Warnsymbol und Text stehen daneben. Makrofarben sind nie Aktion, Auswahl, Status oder Text. VoiceOver liest „Protein, 105 / 165 g, noch 60 g“.

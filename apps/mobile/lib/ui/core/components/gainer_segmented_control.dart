@@ -12,9 +12,17 @@ const double _hitMargin = (GainerSizes.minHit - 40) / 2;
 /// Innenabstand der Spur um den Daumen.
 const double _trackInset = 2;
 
+/// Innenabstand der Beschriftung links und rechts im Segment.
+const double _labelInset = GainerSpacing.xxs;
+
+/// Schrift der Beschriftung; gemessen wird in 600 wie gewählt, damit ein
+/// Wechsel der Auswahl die Anordnung nie umwirft.
+final TextStyle _labelStyle = GainerTypography.label.copyWith(fontSize: 14);
+
 /// Segment-Steuerung (Spec 6.2), etwa „Tagebuch | Pläne | Statistik“.
 ///
-/// - Spur `segmentTrack` mit Radius 10, 40 pt hoch, Trefferfläche 44 pt.
+/// - Spur `segmentTrack` mit Radius 10, mindestens 40 pt hoch,
+///   Trefferfläche 44 pt.
 /// - Daumen als Auswahlform (R5 D.7): mit Tönung `selectionFill`, sonst
 ///   `segmentThumb`, Radius 8 und 1,5-pt-Rahmen `selectionFrame`; er blendet
 ///   beim Wechsel in 120 ms über, statt zu gleiten.
@@ -26,6 +34,10 @@ const double _trackInset = 2;
 ///   jedem Segment („Erscheinungsbild, Automatisch, ausgewählt“).
 /// - Beim Aufsetzen liegt der Druckschatten auf dem Segment unter dem
 ///   Finger; gewählt wird erst beim Loslassen.
+/// - Große Schrift (Council R4 S1): Beschriftungen wachsen mit der
+///   Textgröße und schrumpfen nie. Sie brechen nur zwischen Wörtern um, die
+///   Spur wird dann höher. Passt ein Wort nicht mehr in sein Segment, stehen
+///   die Segmente untereinander.
 class GainerSegmentedControl<T extends Object> extends StatefulWidget {
   const GainerSegmentedControl({
     required this.options,
@@ -64,6 +76,32 @@ class _GainerSegmentedControlState<T extends Object>
     widget.onChanged(option);
   }
 
+  /// Ob jedes Wort jeder Beschriftung in 600 in sein Segment passt; sonst
+  /// stehen die Segmente untereinander.
+  bool _wordsFit(BuildContext context, double width) {
+    final options = widget.options;
+    if (options.isEmpty || !width.isFinite) return true;
+    final inner = (width - 2 * _trackInset) / options.length - 2 * _labelInset;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      return options.values.expand((label) => label.split(' ')).every((word) {
+        painter
+          ..text = TextSpan(
+            text: word,
+            style: _labelStyle.copyWith(fontWeight: FontWeight.w600),
+          )
+          ..layout();
+        return painter.width <= inner;
+      });
+    } finally {
+      painter.dispose();
+    }
+  }
+
   /// Segment unter [position]; der Tipp zählt auf der ganzen Breite und im
   /// Rand über und unter der Spur.
   T? _optionAt(
@@ -86,56 +124,99 @@ class _GainerSegmentedControlState<T extends Object>
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final options = widget.options;
     return LayoutBuilder(
-      builder: (context, constraints) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        // Die Segmente melden sich einzeln bei VoiceOver.
-        excludeFromSemantics: true,
-        onTapDown: (details) => setState(
-          () =>
-              _pressed = _optionAt(context, constraints, details.localPosition),
-        ),
-        onTapCancel: () => setState(() => _pressed = null),
-        onTapUp: (details) {
-          setState(() => _pressed = null);
-          final option = _optionAt(context, constraints, details.localPosition);
-          if (option != null) _select(option);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: _hitMargin),
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.all(_trackInset),
-            decoration: BoxDecoration(
-              color: colors.segmentTrack,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                for (final option in options.keys)
-                  Expanded(
-                    child: _Segment(
-                      label: options[option]!,
-                      semanticsGroupLabel: widget.semanticsGroupLabel,
-                      selected: option == widget.value,
-                      pressed: option == _pressed,
-                      highContrast: highContrast,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 120),
-                      onTap: () => _select(option),
-                    ),
-                  ),
-              ],
-            ),
+      builder: (context, constraints) =>
+          _wordsFit(context, constraints.maxWidth)
+          ? _row(context, constraints)
+          : _stacked(context),
+    );
+  }
+
+  /// Segmente nebeneinander; der Tipp zählt auf der ganzen Breite und im
+  /// Rand über und unter der Spur.
+  Widget _row(BuildContext context, BoxConstraints constraints) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // Die Segmente melden sich einzeln bei VoiceOver.
+      excludeFromSemantics: true,
+      onTapDown: (details) => setState(
+        () => _pressed = _optionAt(context, constraints, details.localPosition),
+      ),
+      onTapCancel: () => setState(() => _pressed = null),
+      onTapUp: (details) {
+        setState(() => _pressed = null);
+        final option = _optionAt(context, constraints, details.localPosition);
+        if (option != null) _select(option);
+      },
+      child: _track(
+        context,
+        // Bricht eine Beschriftung um, wachsen alle Segmente mit.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final option in widget.options.keys)
+                Expanded(child: _segment(context, option)),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Segmente untereinander, jedes mit eigener Trefferfläche.
+  Widget _stacked(BuildContext context) {
+    return _track(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final option in widget.options.keys)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTapDown: (_) => setState(() => _pressed = option),
+              onTapCancel: () => setState(() => _pressed = null),
+              onTapUp: (_) {
+                setState(() => _pressed = null);
+                _select(option);
+              },
+              child: _segment(context, option),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Spur mit Rand für die Trefferfläche.
+  Widget _track(BuildContext context, Widget child) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: _hitMargin),
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.all(_trackInset),
+        decoration: BoxDecoration(
+          color: GainerDesign.colorsOf(context).segmentTrack,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _segment(BuildContext context, T option) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return _Segment(
+      label: widget.options[option]!,
+      semanticsGroupLabel: widget.semanticsGroupLabel,
+      selected: option == widget.value,
+      pressed: option == _pressed,
+      highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      onTap: () => _select(option),
     );
   }
 }
@@ -182,7 +263,7 @@ class _Segment extends StatelessWidget {
         curve: Curves.easeOut,
         constraints: const BoxConstraints(minHeight: 40 - 2 * _trackInset),
         padding: const EdgeInsets.symmetric(
-          horizontal: GainerSpacing.xs,
+          horizontal: _labelInset,
           vertical: GainerSpacing.xxs,
         ),
         // Nicht gewählt bleibt derselbe Daumen, nur durchsichtig: so blendet
@@ -202,20 +283,16 @@ class _Segment extends StatelessWidget {
           selected: selected,
           radius: _radius,
         ),
-        // Mittig, ohne in der Höhe zu wachsen.
+        // Mittig; die Beschriftung wächst mit der Textgröße und bricht nur
+        // zwischen Wörtern um (die Spur prüft, dass jedes Wort passt).
         child: Center(
           heightFactor: 1,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: GainerTypography.label.copyWith(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? colors.primaryText : free,
-              ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: _labelStyle.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? colors.primaryText : free,
             ),
           ),
         ),
