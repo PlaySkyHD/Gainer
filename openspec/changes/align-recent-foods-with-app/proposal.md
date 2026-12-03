@@ -5,7 +5,7 @@
 ## What Changes
 
 - Neue reine Regel `RecentFoods` in `Gainer.Core`: Reihenfolge Tag absteigend, Mahlzeit Snacks → Frühstück, Position absteigend; Entdopplung ohne Groß-/Kleinschreibung über Name | Marke | Barcode; Werte vom neuesten Eintrag; letzte Portion und jüngste Portion je Mahlzeit (Gramm, Stück); genau `limit` verschiedene Lebensmittel.
-- `INutritionQueries.GetRecentEntriesAsync` wird durch `GetRecentFoodsAsync(limit)` ersetzt; es liest die volle Historie (nur nötige Spalten) und nutzt die Regel.
+- `INutritionQueries.GetRecentEntriesAsync` wird durch `GetRecentFoodsAsync(limit)` ersetzt; es liest die volle Historie und nutzt die Regel.
 - `list_recent_foods` liefert zusätzlich Stückzahl der letzten Portion und Portionen je Mahlzeit, mit passender Beschreibung.
 - `log_food` mit `recentEntryId` ohne Menge trägt die gewohnte Menge der Zielmahlzeit ein, sonst die letzte Portion; Stück-Portionen ergeben Stückzahl × Stückgewicht. `save_saved_meal` nimmt die letzte Portion.
 - `GET /api/v1/nutrition/recent` übernimmt Reihenfolge, Entdopplung und Anzahl bei unveränderter Form.
