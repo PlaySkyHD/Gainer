@@ -194,16 +194,15 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     return CupertinoPageScaffold(
       backgroundColor: colors.background,
       child: SafeArea(
-        child: data == null
-            ? Center(
-                child: _failed
-                    ? _failure(colors)
-                    : const CupertinoActivityIndicator(),
-              )
-            : _content(context, data),
+        child: data == null ? _loading(colors) : _content(context, data),
       ),
     );
   }
+
+  /// Noch ohne Daten: Ladeanzeige oder Ladefehler.
+  Widget _loading(GainerColors colors) => Center(
+    child: _failed ? _failure(colors) : const CupertinoActivityIndicator(),
+  );
 
   /// Ladefehler: erneut versuchen oder schließen. Das Vollbild hat keine
   /// Zurück-Geste, ohne „Fertig“ käme man hier nicht mehr heraus.

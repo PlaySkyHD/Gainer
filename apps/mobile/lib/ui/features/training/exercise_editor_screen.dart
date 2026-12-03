@@ -244,11 +244,14 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     final override = _viewModel.warmupOverride;
     final unit = _viewModel.settings.weightUnit;
     final global = _viewModel.settings.warmup;
-    final mode = override?.enabled == false
-        ? _WarmupMode.off
-        : override?.steps != null
-        ? _WarmupMode.custom
-        : _WarmupMode.standard;
+    final _WarmupMode mode;
+    if (override?.enabled == false) {
+      mode = _WarmupMode.off;
+    } else if (override?.steps != null) {
+      mode = _WarmupMode.custom;
+    } else {
+      mode = _WarmupMode.standard;
+    }
     final rounding = resolveWarmup(global, override, unit).rounding;
     return [
       _Section(

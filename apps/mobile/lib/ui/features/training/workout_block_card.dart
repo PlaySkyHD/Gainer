@@ -209,6 +209,7 @@ class WorkoutBlockCard extends StatelessWidget {
     List<String> labels,
     List<LoggedSet?> previous,
   ) {
+    final before = index < previous.length ? previous[index] : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
       child: SetRow(
@@ -224,7 +225,7 @@ class WorkoutBlockCard extends StatelessWidget {
           SetField.repetitions,
         ),
         rirFocus: fieldFocus.node(block.sets[index].setId, SetField.rir),
-        previous: index < previous.length ? previous[index] : null,
+        previous: before,
         onWeightChanged: (kg) => viewModel.setWeight(
           block.workoutExerciseId,
           block.sets[index].setId,
@@ -241,19 +242,11 @@ class WorkoutBlockCard extends StatelessWidget {
           rir,
         ),
         recorded: isSetRecorded(block.sets[index], block.exerciseTypeSnapshot),
-        onLabelTap:
-            _canApplyPrevious(
-              block.sets[index],
-              index < previous.length ? previous[index] : null,
-            )
+        onLabelTap: _canApplyPrevious(block.sets[index], before)
             ? () => _applyPrevious(context, block.sets[index].setId)
             : null,
         onReopen:
-            _canReopen(
-              block.sets[index],
-              index < previous.length ? previous[index] : null,
-              block.exerciseTypeSnapshot,
-            )
+            _canReopen(block.sets[index], before, block.exerciseTypeSnapshot)
             ? () => _reopen(context, block.sets[index].setId)
             : null,
         onNotesTap: () => _editSetNotes(context, block.sets[index]),

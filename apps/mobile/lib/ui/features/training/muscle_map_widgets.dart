@@ -227,9 +227,7 @@ Future<void> showMuscleDetailSheet(
                         for (final contribution in contributions)
                           GainerListRow(
                             title: contribution.exerciseName,
-                            subtitle: contribution.role == MuscleRole.primary
-                                ? 'Hauptmuskel'
-                                : 'Hilfsmuskel',
+                            subtitle: _roleLabel(contribution.role),
                             value: formatMuscleSets(contribution.sets),
                           ),
                       ],
@@ -241,3 +239,7 @@ Future<void> showMuscleDetailSheet(
     },
   );
 }
+
+/// Rolle des Muskels in einer Übung.
+String _roleLabel(MuscleRole role) =>
+    role == MuscleRole.primary ? 'Hauptmuskel' : 'Hilfsmuskel';
