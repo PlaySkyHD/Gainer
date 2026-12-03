@@ -153,6 +153,25 @@ void main() {
     }
   });
 
+  testWidgets('gespeichertes „mint“ zeigt „Mitternacht · Automatisch“ (R5 '
+      'B.6)', (tester) async {
+    for (final settings in [
+      const AppearanceSettings(colorWorldId: 'mint'),
+      AppearanceSettings.fromJson(const {
+        'mode': 'system',
+        'colorWorldId': 'mint',
+      }),
+    ]) {
+      final controller = AppearanceController.inMemory(settings);
+      addTearDown(controller.dispose);
+
+      await pumpSection(tester, controller: controller);
+
+      final listRow = tester.widget<GainerListRow>(row());
+      expect(listRow.value ?? listRow.subtitle, 'Mitternacht · Automatisch');
+    }
+  });
+
   testWidgets('eine unbekannte Welt zeigt Graphit', (tester) async {
     final controller = AppearanceController.inMemory(
       const AppearanceSettings(colorWorldId: 'volt'),

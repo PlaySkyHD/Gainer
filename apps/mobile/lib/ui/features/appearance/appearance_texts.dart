@@ -9,15 +9,16 @@ String appearanceModeLabel(AppearanceMode mode) => switch (mode) {
 };
 
 /// Wert der Zeile „Darstellung“ in Mehr: Farbwelt und Erscheinungsbild,
-/// etwa „Signal · Automatisch“. Eine unbekannte Welt zeigt „Signal“, wie
-/// die App sie auch darstellt.
+/// etwa „Graphit · Automatisch“. Eine alte Id („mint“) zeigt ihre
+/// Nachfolgerin, eine unbekannte Welt „Graphit“, wie die App sie auch
+/// darstellt.
 String appearanceSummary(AppearanceSettings settings) =>
     '${GainerColorWorlds.byId(settings.colorWorldId).name} · '
     '${appearanceModeLabel(settings.mode)}';
 
 /// VoiceOver-Label eines Farbwelt-Panels: Name, dann die Kurzbeschreibung
-/// ohne den wiederholten Namen und mit Komma statt „·“, etwa „Mint, wie das
-/// App-Symbol“ oder „Signal, Signalgelb, Standard“.
+/// ohne den wiederholten Namen und mit Komma statt „·“, etwa „Mitternacht,
+/// Mint auf Blau wie das App-Symbol“ oder „Graphit, Limette, Standard“.
 String colorWorldSemanticsLabel(GainerColorWorld world) {
   final prefix = '${world.name} ';
   final summary = world.summary.startsWith(prefix)
@@ -35,6 +36,7 @@ const appearanceAccessibilityNote =
     '‚Kontrast erhöhen‘ und Textgröße folgen den iOS-Bedienungshilfen.';
 
 /// Fußnote am Ende der Seite: Widgets und Live Activity folgen der
-/// Farbwelt nicht (Entscheidung des Besitzers).
+/// Farbwelt nicht und zeigen immer die Standardwelt (Entscheidung des
+/// Besitzers, R5 G).
 const appearanceWidgetsNote =
-    'Widgets und Live Activity zeigen immer die Farbwelt Signal.';
+    'Widgets und Live Activity zeigen immer die Farbwelt Graphit.';

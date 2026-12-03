@@ -14,6 +14,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_zone_fields.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
 import '../core/kennung_finder.dart';
+import '../core/theme/palette_cases.dart';
 import '../training/contrast_test_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
@@ -142,6 +143,68 @@ void main() {
         );
       }
     });
+
+    // R5 B.5: Erfolg ist die Textfarbe, „Zu niedrig“ die Infofarbe der
+    // Palette im Kontext, also auch die der gewählten Welt (Mitternacht hat
+    // eigene Textfarben).
+    for (final world in GainerColorWorlds.all) {
+      for (final MapEntry(key: name, value: (brightness, highContrast))
+          in pagePalettes.entries) {
+        testWidgets('Statusfarben aus der Palette: ${world.id} $name', (
+          tester,
+        ) async {
+          late GainerColors colors;
+          final shown = <HeartRateZoneState, Color>{};
+          await tester.pumpWidget(
+            inPalette(
+              Builder(
+                builder: (context) {
+                  colors = GainerDesign.colorsOf(context);
+                  for (final state in HeartRateZoneState.values) {
+                    shown[state] = cardioZoneColor(context, colors, state);
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+              brightness: brightness,
+              highContrast: highContrast,
+              world: world,
+            ),
+          );
+
+          expect(shown[HeartRateZoneState.inZone], colors.primaryText);
+          expect(shown[HeartRateZoneState.below], colors.info);
+          expect(shown[HeartRateZoneState.above], colors.destructive);
+          expect(shown[HeartRateZoneState.noSignal], colors.secondaryText);
+        });
+      }
+    }
+
+    testWidgets('Mitternacht dunkel: „Im Zielbereich“ in ihrer Textfarbe', (
+      tester,
+    ) async {
+      late Color inZone;
+      await tester.pumpWidget(
+        inPalette(
+          Builder(
+            builder: (context) {
+              inZone = cardioZoneColor(
+                context,
+                GainerDesign.colorsOf(context),
+                HeartRateZoneState.inZone,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+          brightness: Brightness.dark,
+          highContrast: false,
+          world: GainerColorWorlds.mitternacht,
+        ),
+      );
+
+      // Nicht Graphit #F2F0EA.
+      expect(inZone, const Color(0xFFF2F5FA));
+    });
   });
 
   group('Live-Ansicht', () {
@@ -257,10 +320,15 @@ void main() {
       CardioZone(number: 2, lowBpm: 115, highBpm: 130),
     ];
 
-    Future<void> pumpChips(WidgetTester tester, Brightness brightness) async {
+    Future<void> pumpChips(
+      WidgetTester tester,
+      Brightness brightness, {
+      GainerColorWorld world = GainerColorWorlds.standard,
+    }) async {
       phoneSize(tester);
       await tester.pumpWidget(
-        trainingTestApp(
+        cardioWorldApp(
+          world: world,
           brightness: brightness,
           home: CupertinoPageScaffold(
             child: SafeArea(
@@ -294,17 +362,24 @@ void main() {
       );
     }
 
-    for (final brightness in Brightness.values) {
-      testWidgets('gewählt als Umkehrung mit Häkchen (${brightness.name})', (
-        tester,
-      ) async {
-        await pumpChips(tester, brightness);
-        final colors = brightness == Brightness.light
-            ? GainerColors.light
-            : GainerColors.dark;
+    // R5 D.7: Auswahl heißt Fläche + Rahmen, nicht mehr Umkehrung.
+    for (final (world, brightness) in [
+      (GainerColorWorlds.signal, Brightness.light),
+      (GainerColorWorlds.signal, Brightness.dark),
+      (GainerColorWorlds.mitternacht, Brightness.dark),
+    ]) {
+      testWidgets('gewählt mit Auswahlfläche, Rahmen und Häkchen '
+          '(${world.name} ${brightness.name})', (tester) async {
+        await pumpChips(tester, brightness, world: world);
+        final colors = GainerDesign.colorsOf(
+          tester.element(find.byKey(const ValueKey('cardio-zone-chip-2'))),
+        );
         final chosen = faceOf(tester, 2);
         final free = faceOf(tester, 1);
-        expect(chosen.fill.color, colors.accent);
+        expect(chosen.fill.color, colors.selectionFill);
+        final frame = chosen.edge.border! as Border;
+        expect(frame.top.color, colors.selectionFrame);
+        expect(frame.top.width, GainerSelection.frameWidth);
         expect(free.fill.color, colors.surface);
         // Frei mit 1-px-Kante, Radius des Chips statt einer Pille.
         expect((free.edge.border! as Border).top.color, colors.edge);
@@ -321,8 +396,20 @@ void main() {
           find.byKey(const ValueKey('cardio-zone-chip-check')),
           findsOneWidget,
         );
+        final check = tester.widget<Icon>(
+          find.byKey(const ValueKey('cardio-zone-chip-check')),
+        );
+        expect(check.color, colors.primaryText);
         final label = tester.widget<Text>(find.text('Zone 2'));
-        expect(label.style!.color, colors.onAccent);
+        expect(label.style!.color, colors.primaryText);
+        expect(label.style!.fontWeight, FontWeight.w600);
+        expect(
+          tester.widget<Text>(find.text('115–130')).style!.color,
+          colors.secondaryText,
+        );
+        if (world == GainerColorWorlds.mitternacht) {
+          expect(colors.selectionFrame, const Color(0xFF3DF2A0));
+        }
         // Keine Signalfläche: Auswahl ist keine Aktion.
         expect(find.byType(GainerSignalSurface), findsNothing);
       });
@@ -342,22 +429,36 @@ void main() {
       semantics.dispose();
     });
 
-    test('Inhalt auf der Umkehrung bleibt lesbar', () {
-      for (final MapEntry(key: name, value: (colors, highContrast))
-          in allPalettes.entries) {
+    test('Inhalt auf der Auswahl bleibt lesbar, der Rahmen hält 3:1', () {
+      for (final (world, palette) in allPaletteCases()) {
+        final colors = palette.colors;
+        final hc = palette.highContrast;
+        final reason = '${world.id} $palette';
         expect(
-          contrastRatio(colors.onAccent, colors.accent),
-          greaterThanOrEqualTo(highContrast ? 7 : 4.5),
-          reason: name,
+          contrastRatio(colors.primaryText, colors.selectionFill),
+          greaterThanOrEqualTo(7),
+          reason: reason,
         );
+        expect(
+          contrastRatio(colors.secondaryText, colors.selectionFill),
+          greaterThanOrEqualTo(hc ? 7 : 4.5),
+          reason: reason,
+        );
+        for (final under in [colors.selectionFill, colors.surface]) {
+          expect(
+            contrastRatio(colors.selectionFrame, under),
+            greaterThanOrEqualTo(3),
+            reason: reason,
+          );
+        }
         // Bereich unter der Zone auf dem freien Chip.
         expect(
           contrastRatio(colors.secondaryText, colors.surface),
-          greaterThanOrEqualTo(highContrast ? 7 : 4.5),
-          reason: name,
+          greaterThanOrEqualTo(hc ? 7 : 4.5),
+          reason: reason,
         );
         // Kante des freien Chips: dekorativ, der Text trägt die Grenze.
-        expect(colors.edge, isNot(colors.surface), reason: name);
+        expect(colors.edge, isNot(colors.surface), reason: reason);
       }
     });
   });
