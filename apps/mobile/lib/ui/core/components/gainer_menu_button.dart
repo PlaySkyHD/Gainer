@@ -47,6 +47,12 @@ class GainerMenuSection {
 /// Werkzeugtaste („…“, „+“), die ein iOS-Pull-down-Menü direkt am Knopf
 /// öffnet, statt eines Sheets. Destruktive Einträge stehen rot am Ende.
 ///
+/// Material (Council R4 Nit 7): Jeder Eintrag, jede Überschrift und jeder
+/// Gruppenabstand liegt auf deckendem Feld (`elevatedSurface`) mit eigenen
+/// Haarlinien, damit eine farbige Fläche darunter (etwa die Limette-Taste)
+/// nicht durch die Unschärfe des Menüs scheint. Titel stehen in Textfarbe
+/// bzw. `destructive`, Untertitel in Sekundärtext, beides ≥ 4,5:1.
+///
 /// Mit [sections] stehen die Einträge in Gruppen, jede mit optionaler
 /// Überschrift. [plain] zeigt die kompakte Werkzeugtaste (36-pt-Feld in
 /// 44 pt Trefferfläche) für den Kopf eines Panels.
@@ -95,19 +101,36 @@ class GainerMenuButton extends StatelessWidget {
     ),
   ].where((section) => section.items.isNotEmpty).toList();
 
-  /// Eintrag im Menü: destruktiv mit rotem Symbol.
+  /// Farbe des Titels: Rot für Destruktives, gedämpft ohne Aktion, sonst
+  /// Textfarbe. Cupertinos `systemRed` hielte auf hellem Feld nur 2,8:1.
+  static Color _titleColor(GainerMenuItem item, GainerColors colors) {
+    if (item.onPressed == null) return colors.disabledText;
+    if (item.destructive) return colors.destructive;
+    return colors.primaryText;
+  }
+
+  /// Eintrag im Menü: Symbol in der Farbe des Titels, destruktiv also rot.
+  /// Der Untertitel nutzt eine eigene Farbe ohne Mischmodus; eine `color`
+  /// ginge gegen Cupertinos `foreground` verloren.
   Widget _entry(GainerMenuItem item, GainerColors colors) {
-    final iconColor = item.destructive ? colors.destructive : null;
+    final iconColor = _titleColor(item, colors);
+    final title = Text(item.label, style: TextStyle(color: iconColor));
+    final subtitle = item.subtitle;
     return CupertinoMenuItem(
       key: item.key,
       onPressed: item.onPressed,
       isDestructiveAction: item.destructive,
-      subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: TextStyle(
+                foreground: Paint()..color = colors.secondaryText,
+              ),
+            ),
       leading: item.checked ? const Icon(CupertinoIcons.checkmark) : null,
       trailing: item.icon == null ? null : Icon(item.icon, color: iconColor),
-      child: item.checked
-          ? Semantics(selected: true, child: Text(item.label))
-          : Text(item.label),
+      child: item.checked ? Semantics(selected: true, child: title) : title,
     );
   }
 
@@ -118,9 +141,14 @@ class GainerMenuButton extends StatelessWidget {
     return CupertinoMenuAnchor(
       menuChildren: [
         for (final (index, group) in groups.indexed) ...[
-          if (index > 0) const CupertinoMenuDivider(),
+          if (index > 0) const _GainerMenuGroupGap(),
           if (group.title case final title?) _GainerMenuSectionTitle(title),
-          for (final item in group.items) _entry(item, colors),
+          for (final (row, item) in group.items.indexed)
+            _GainerMenuMaterial(
+              leading: item.checked,
+              hairline: row > 0,
+              child: _entry(item, colors),
+            ),
         ],
       ],
       builder: (context, controller, _) {
@@ -134,6 +162,76 @@ class GainerMenuButton extends StatelessWidget {
           onPressed: toggle,
         );
       },
+    );
+  }
+}
+
+/// Deckendes Material unter einem Eintrag, mit Haarlinie zum Eintrag
+/// davor. Meldet sich als Trenner, damit Cupertino keine eigenen,
+/// durchscheinenden Linien zwischen die Einträge setzt.
+class _GainerMenuMaterial extends StatelessWidget
+    implements CupertinoMenuEntry {
+  const _GainerMenuMaterial({
+    required this.leading,
+    required this.hairline,
+    required this.child,
+  });
+
+  /// Ob der Eintrag ein führendes Symbol (Haken) trägt.
+  final bool leading;
+
+  /// Haarlinie über dem Eintrag (nicht beim ersten einer Gruppe).
+  final bool hairline;
+  final Widget child;
+
+  @override
+  bool get isDivider => true;
+
+  @override
+  bool hasLeading(BuildContext context) => leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ColoredBox(
+      color: colors.elevatedSurface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hairline)
+            SizedBox(
+              height: 1 / MediaQuery.devicePixelRatioOf(context),
+              child: ColoredBox(color: colors.separator),
+            ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Abstand zwischen Gruppen: 8 pt deckend, eine Stufe dunkler als das
+/// Material (wie der Gruppentrenner von iOS).
+class _GainerMenuGroupGap extends StatelessWidget
+    implements CupertinoMenuEntry {
+  const _GainerMenuGroupGap();
+
+  @override
+  bool get isDivider => true;
+
+  @override
+  bool hasLeading(BuildContext context) => false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ColoredBox(
+      color: Color.alphaBlend(
+        colors.pressShade.withValues(alpha: 0.12),
+        colors.elevatedSurface,
+      ),
+      child: const SizedBox(height: GainerSpacing.xs, width: double.infinity),
     );
   }
 }
@@ -154,23 +252,27 @@ class _GainerMenuSectionTitle extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.m,
-          GainerSpacing.s,
-          GainerSpacing.m,
-          GainerSpacing.xxs,
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 13,
-            height: 18 / 13,
-            letterSpacing: -0.08,
-            fontWeight: FontWeight.w600,
-            color: CupertinoColors.secondaryLabel.resolveFrom(context),
+    final colors = GainerDesign.colorsOf(context);
+    return ColoredBox(
+      color: colors.elevatedSurface,
+      child: Semantics(
+        header: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.s,
+            GainerSpacing.m,
+            GainerSpacing.xxs,
+          ),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13,
+              height: 18 / 13,
+              letterSpacing: -0.08,
+              fontWeight: FontWeight.w600,
+              color: colors.secondaryText,
+            ),
           ),
         ),
       ),

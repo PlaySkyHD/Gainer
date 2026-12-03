@@ -1,9 +1,12 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
+import '../theme/color_math.dart';
 import 'component_harness.dart';
+import 'display_harness.dart';
 
 Widget _harness(List<String> taps) => CupertinoApp(
   home: CupertinoPageScaffold(
@@ -255,5 +258,154 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('Material deckt farbige Flächen ab (Council R4 Nit 7)', () {
+    /// Menü unter einer Limette-Fläche: Ohne deckendes Material schiene sie
+    /// durch die Unschärfe des Menüs.
+    Widget overSignal(Brightness brightness, {bool highContrast = false}) =>
+        displayHarness(
+          brightness: brightness,
+          highContrast: highContrast,
+          child: Builder(
+            builder: (context) => ColoredBox(
+              color: GainerDesign.colorsOf(context).signal,
+              child: Align(
+                alignment: Alignment.topRight,
+                child: GainerMenuButton(
+                  icon: CupertinoIcons.ellipsis,
+                  semanticLabel: 'Mehr',
+                  sections: [
+                    GainerMenuSection(
+                      title: 'Vorlagen',
+                      items: [
+                        GainerMenuItem(
+                          label: 'Tag als Vorlage speichern',
+                          onPressed: () {},
+                        ),
+                        const GainerMenuItem(
+                          label: 'Aus Vorlage befüllen',
+                          subtitle: 'Noch keine Vorlage gespeichert.',
+                          onPressed: null,
+                        ),
+                      ],
+                    ),
+                  ],
+                  items: [
+                    GainerMenuItem(
+                      label: 'Einstellungen',
+                      subtitle: 'Wasser erfassen',
+                      onPressed: () {},
+                    ),
+                    GainerMenuItem(
+                      label: 'Tag leeren',
+                      destructive: true,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+    /// Nächste Fläche unter [finder] innerhalb des Menüs.
+    Color fillBehind(WidgetTester tester, Finder finder) {
+      final box = tester
+          .widgetList<ColoredBox>(
+            find.ancestor(of: finder, matching: find.byType(ColoredBox)),
+          )
+          .first;
+      return box.color;
+    }
+
+    Color subtitleColor(WidgetTester tester, String text) {
+      final style = tester
+          .renderObject<RenderParagraph>(find.text(text))
+          .text
+          .style!;
+      expect(
+        style.foreground?.blendMode ?? BlendMode.srcOver,
+        BlendMode.srcOver,
+      );
+      return style.foreground?.color ?? style.color!;
+    }
+
+    for (final (name, brightness, highContrast) in [
+      ('hell', Brightness.light, false),
+      ('dunkel', Brightness.dark, false),
+      ('hell HC', Brightness.light, true),
+      ('dunkel HC', Brightness.dark, true),
+    ]) {
+      testWidgets('$name: jeder Eintrag liegt auf deckendem Material, '
+          'Untertitel ≥ 4,5:1', (tester) async {
+        await tester.pumpWidget(
+          overSignal(brightness, highContrast: highContrast),
+        );
+        await tester.tap(find.bySemanticsLabel('Mehr'));
+        await tester.pumpAndSettle();
+        final colors = GainerDesign.colorsOf(
+          tester.element(find.text('Einstellungen')),
+        );
+        final material = colors.elevatedSurface;
+        for (final text in [
+          'Vorlagen',
+          'Tag als Vorlage speichern',
+          'Aus Vorlage befüllen',
+          'Einstellungen',
+          'Tag leeren',
+        ]) {
+          final fill = fillBehind(tester, find.text(text));
+          expect(fill.a, 1, reason: '$text liegt auf durchscheinender Fläche');
+          expect(fill, material, reason: text);
+        }
+        // Keine durchscheinenden Trenner von Cupertino zwischen Einträgen.
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget.runtimeType.toString() ==
+                '_CupertinoMenuImplicitDivider',
+          ),
+          findsNothing,
+        );
+        expect(find.byType(CupertinoMenuDivider), findsNothing);
+        // Untertitel, auch der Grund eines deaktivierten Eintrags.
+        for (final text in [
+          'Noch keine Vorlage gespeichert.',
+          'Wasser erfassen',
+        ]) {
+          final color = subtitleColor(tester, text);
+          expect(
+            color.toARGB32(),
+            colors.secondaryText.toARGB32(),
+            reason: text,
+          );
+          expect(
+            contrast(color, material),
+            greaterThanOrEqualTo(highContrast ? 7 : 4.5),
+            reason: text,
+          );
+        }
+        // Rot aus der Palette, nicht systemRed (hell nur 2,8:1).
+        final red = tester
+            .renderObject<RenderParagraph>(find.text('Tag leeren'))
+            .text
+            .style!
+            .color!;
+        expect(red, colors.destructive);
+        expect(contrast(red, material), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(
+            tester
+                .renderObject<RenderParagraph>(find.text('Einstellungen'))
+                .text
+                .style!
+                .color!,
+            material,
+          ),
+          greaterThanOrEqualTo(7),
+        );
+      });
+    }
   });
 }

@@ -238,6 +238,15 @@ Schnellwahl-Chips im Datums-Kalender und Segment-Beschriftungen SHALL mit der Te
 - **WHEN** das Körperziel die Segmente „Aufbau“, „Halten“ und „Abnehmen“ zeigt
 - **THEN** stehen sie in voller Größe untereinander, kein Wort ist getrennt, und ein Tipp auf „Abnehmen“ wählt es
 
+### Requirement: Deckendes Pull-down-Menü
+
+Einträge, Überschriften und Gruppenabstände eines Pull-down-Menüs SHALL auf deckendem Feld der Farbwelt liegen, mit eigenen Haarlinien zwischen den Einträgen. Eine farbige Fläche unter dem Menü, etwa die Signaltaste, MUST nicht durchscheinen. Titel stehen in Textfarbe, destruktive in Rot der Palette, Untertitel in Sekundärtext, jeweils mindestens 4,5:1 auf dem Feld.
+
+#### Scenario: Menü über der Signaltaste
+- **GIVEN** der Essen-Tab mit der Signaltaste „+“ neben „…“
+- **WHEN** der Nutzer „…“ tippt und das Menü über der Taste aufgeht
+- **THEN** scheint die Limette nicht durch das Menü, und „Noch keine Vorlage gespeichert.“ unter dem deaktivierten Eintrag bleibt mit mindestens 4,5:1 lesbar
+
 ### Requirement: Farbige Makros
 
 Protein (blau), Kohlenhydrate (gelb bzw. amber) und Fett (pink) SHALL in allen Welten als Domänenfarben erscheinen: als 8-pt-Farbmarke vor dem Namen und als Füllung ihres Balkens, nur in Ernährungsansichten, in fester Reihenfolge. Farbe MUST nie allein Information tragen: Name, Wert und über dem Ziel Warnsymbol und Text stehen daneben. Makrofarben sind nie Aktion, Auswahl, Status oder Text. VoiceOver liest „Protein, 105 / 165 g, noch 60 g“.
