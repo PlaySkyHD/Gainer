@@ -47,6 +47,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
   - `test/ui/training` (49 Dateien) läuft länger als 10 Minuten: die betroffenen Testdateien einzeln angeben (`flutter test --reporter failures-only test/ui/training/<datei>_test.dart …`); den ganzen Ordner nur mit `run_in_background` (#274, PR #295).
   - Betroffen sind die Ordner aller Nutzer eines geänderten Bausteins, nicht nur seiner eigenen Tests. Die Nutzer listet `grep -rl <Baustein> lib test`.
   - Änderungen in `lib/ui/core/` wirken auf alle Screens: `test/ui`, `test/mobile_shell_test.dart` und `test/data/services/mobile_auth_controller_test.dart` testen. Das dauert länger als 10 Minuten, also mit `run_in_background` starten.
+- Goldens passen zu x86-64-Linux (`ubuntu-latest`, wie in der CI). Auf macOS oder ARM-Linux scheitern sie um Bruchteile eines Prozents; dort `flutter test --exclude-tags golden <ordner>`, die CI prüft die Goldens. `--update-goldens` nur auf x86-64-Linux, sonst die Referenz-PNGs nicht anfassen.
 - Ausgaben nicht ungefiltert zurückgeben: Sie bleiben für alle folgenden Turns im Kontext.
 - Goldens zeigen Blockschrift. Lesbare Vorschau: `tool/preview_goldens.sh test/ui/<bereich>`, danach `rm -rf test/zz_preview`. Nach `--update-goldens` prüfen, dass nur echte Goldens im Diff sind.
 - Swift, Xcode-Projekt und Pigeon: `ios.instructions.md`.
