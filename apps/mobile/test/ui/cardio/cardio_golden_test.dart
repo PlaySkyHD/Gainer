@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_zone_fields.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 
@@ -67,6 +69,42 @@ void main() {
       await expectLater(
         find.byType(CardioLiveScreen),
         matchesGoldenFile('goldens/cardio_live_$name.png'),
+      );
+    }, tags: ['golden']);
+
+    // Gewählter Zonen-Chip als Auswahlform (R5 D.7): Fläche, Rahmen und
+    // Häkchen statt Umkehrung.
+    testWidgets('Zonen-Chips mit gewählter Zone $name', (tester) async {
+      phoneSize(tester, height: 400);
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: const CupertinoPageScaffold(
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CardioZoneFields(
+                  initial: CardioTargetZone(lowBpm: 115, highBpm: 130),
+                  zones: [
+                    CardioZone(number: 1, lowBpm: 100, highBpm: 115),
+                    CardioZone(number: 2, lowBpm: 115, highBpm: 130),
+                    CardioZone(number: 3, lowBpm: 130, highBpm: 145),
+                    CardioZone(number: 4, lowBpm: 145, highBpm: 160),
+                    CardioZone(number: 5, lowBpm: 160, highBpm: 175),
+                  ],
+                  onChanged: _ignore,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CardioZoneFields),
+        matchesGoldenFile('goldens/cardio_zone_chips_$name.png'),
       );
     }, tags: ['golden']);
 
@@ -297,3 +335,5 @@ void main() {
     );
   }, tags: ['golden']);
 }
+
+void _ignore(CardioTargetZone? _) {}

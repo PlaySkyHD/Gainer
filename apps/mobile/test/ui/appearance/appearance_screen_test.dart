@@ -312,9 +312,8 @@ void main() {
       }
     });
 
-    // R5 D.7: Auswahl mit Rahmen in `selectionFrame`, wie Segment und
-    // Tableiste derselben Seite. In Graphit und Iris ist das die Textfarbe,
-    // in Mitternacht dunkel Mint, hell #08705D, hell HC die Textfarbe.
+    // Spec 8.3 gilt weiter: R5 D.7 nennt das Farbwelt-Panel nicht, seine
+    // Kante bleibt in jeder Welt die Textfarbe.
     for (final (brightness, highContrast) in [
       (Brightness.dark, false),
       (Brightness.light, false),
@@ -322,8 +321,8 @@ void main() {
       (Brightness.light, true),
     ]) {
       testWidgets('Mitternacht ${brightness.name}'
-          '${highContrast ? ' HC' : ''}: Kante des gewählten Panels im '
-          'Auswahlrahmen der Welt', (tester) async {
+          '${highContrast ? ' HC' : ''}: Kante des gewählten Panels in '
+          'Textfarbe', (tester) async {
         await pumpScreen(
           tester,
           brightness: brightness,
@@ -337,18 +336,15 @@ void main() {
 
         expect(
           _selectionBorder(tester, panel('mitternacht'))?.top.color,
-          colors.selectionFrame,
+          colors.primaryText,
         );
-        if (brightness == Brightness.dark && !highContrast) {
-          expect(colors.selectionFrame, const Color(0xFF3DF2A0));
-        }
-        // Der Rahmen hält 3:1 gegen das Panel und die Seite (R5 C.6).
+        // Die Kante hält 3:1 gegen das Panel und die Seite.
         expect(
-          contrastRatio(colors.selectionFrame, colors.surface),
+          contrastRatio(colors.primaryText, colors.surface),
           greaterThanOrEqualTo(3),
         );
         expect(
-          contrastRatio(colors.selectionFrame, colors.background),
+          contrastRatio(colors.primaryText, colors.background),
           greaterThanOrEqualTo(3),
         );
       });
