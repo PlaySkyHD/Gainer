@@ -170,7 +170,7 @@ void main() {
     await tester.tap(find.text('Beenden'));
     await settle(tester);
     // Der Entwurf zählt nicht als Wert.
-    expect(find.text('1 Satz ohne Werte'), findsOneWidget);
+    expect(find.text('1 Satz ist noch offen.'), findsOneWidget);
     await tester.tap(find.text('Ohne Werte beenden'));
     await settle(tester);
 

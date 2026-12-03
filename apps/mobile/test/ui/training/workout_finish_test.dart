@@ -32,10 +32,9 @@ GainerStackedDialog<dynamic> _dialog(WidgetTester tester) =>
     tester.widget(find.byWidgetPredicate((w) => w is GainerStackedDialog))
         as GainerStackedDialog<dynamic>;
 
-/// Nachricht des Fehlwerte-Dialogs: nur die Liste je Übung. Geschützte
-/// Leerzeichen (für den Umbruch bei großer Schrift) als normale.
-String _dialogMessage(WidgetTester tester) =>
-    _dialog(tester).message.replaceAll('\u00A0', ' ');
+/// Nachricht des Fehlwerte-Dialogs: ein kurzer Satz mit der Zahl der
+/// offenen Sätze.
+String _dialogMessage(WidgetTester tester) => _dialog(tester).message;
 
 /// Variante des Dialogknopfs mit [label].
 GainerPillVariant _variantOf(WidgetTester tester, String label) => tester
@@ -105,16 +104,28 @@ void main() {
 
     await tapFinish(tester);
 
-    // Kurzer Titel mit der Zahl, darunter nur die Liste.
-    expect(find.text('1 Satz ohne Werte'), findsOneWidget);
-    expect(_dialogMessage(tester), 'Kniebeuge: Satz 1');
-    // Rollen wie in einem iOS-Alert: Standard, destruktiv, Abbrechen.
-    expect(_variantOf(tester, 'Vorwerte übernehmen'), GainerPillVariant.filled);
+    // Kurze Frage, darunter ein Satz mit der Zahl der offenen Sätze.
+    expect(find.text('Training beenden?'), findsOneWidget);
+    expect(_dialogMessage(tester), '1 Satz ist noch offen.');
+    // Die Aktionen nennen ihre Folge. Keine ist Signal: „Mit Vorwerten
+    // beenden“ ist tonal, „Ohne Werte beenden“ destruktiv,
+    // „Weitertrainieren“ bricht ab.
+    expect(
+      _variantOf(tester, 'Mit Vorwerten beenden'),
+      GainerPillVariant.tonal,
+    );
     expect(
       _variantOf(tester, 'Ohne Werte beenden'),
       GainerPillVariant.destructive,
     );
     expect(_variantOf(tester, 'Weitertrainieren'), GainerPillVariant.plain);
+    expect(
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is GainerStackedDialog),
+        matching: find.byType(GainerSignalSurface),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('„Beenden“ im Kopf ist eine ruhige Kapsel', (tester) async {
@@ -142,7 +153,7 @@ void main() {
     expect(hit.height, greaterThanOrEqualTo(44));
   });
 
-  testWidgets('Vorwerte übernehmen füllt nur leere Felder und beendet', (
+  testWidgets('Mit Vorwerten beenden füllt nur leere Felder und beendet', (
     tester,
   ) async {
     await _seedPrevious(tester, harness);
@@ -160,7 +171,7 @@ void main() {
     await pumpWorkoutFromHost(tester, harness, active, id);
 
     await tapFinish(tester);
-    await tester.tap(find.text('Vorwerte übernehmen'));
+    await tester.tap(find.text('Mit Vorwerten beenden'));
     await settle(tester);
 
     final stored = (await storedWorkout(tester, harness, id))!;
@@ -244,37 +255,7 @@ void main() {
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
   });
 
-  testWidgets('Dialog nennt teils und ganz offene Übungen', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [
-          LoggedSet(setId: 's1', weightKg: 100, repetitions: 5),
-          LoggedSet(setId: 's2', weightKg: 100, repetitions: 5),
-          LoggedSet(setId: 's3', weightKg: 100),
-        ]),
-        _untouched('Rudern', 3),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-
-    expect(find.text('4 Sätze ohne Werte'), findsOneWidget);
-    // Keine erklärende Absatzzeile, nur die Liste je Übung.
-    expect(
-      _dialogMessage(tester),
-      'Kniebeuge: Satz 3\n'
-      'Rudern: alle 3 Sätze',
-    );
-    expect(find.text('Vorwerte übernehmen'), findsOneWidget);
-  });
-
-  testWidgets('Dialog nennt Aufwärmsätze mit W und einen Einzelsatz', (
-    tester,
-  ) async {
+  testWidgets('Dialog nennt nur die Zahl der offenen Sätze', (tester) async {
     final id = await startActiveWorkout(
       tester,
       harness,
@@ -283,55 +264,21 @@ void main() {
         _squat(const [
           LoggedSet(setId: 'w', setType: SetType.warmup),
           LoggedSet(setId: 's1', weightKg: 100, repetitions: 5),
-          LoggedSet(setId: 's2', repetitions: 5),
+          LoggedSet(setId: 's2', weightKg: 100),
         ]),
-        _untouched('Dips', 1),
+        _untouched('Rudern', 3),
       ],
     );
     await pumpWorkoutFromHost(tester, harness, active, id);
 
     await tapFinish(tester);
 
-    expect(find.text('3 Sätze ohne Werte'), findsOneWidget);
-    expect(_dialogMessage(tester), 'Kniebeuge: Satz W, 2\nDips: Satz 1');
-  });
-
-  testWidgets('Dialog kürzt nach vier Übungen mit „weitere“', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        for (final name in ['A', 'B', 'C', 'D', 'E', 'F']) _untouched(name, 2),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-
-    final message = _dialogMessage(tester);
-    expect(message, endsWith('\nD: alle 2 Sätze\nund 2 weitere Übungen'));
-    expect(message, isNot(contains('E: alle')));
-  });
-
-  testWidgets('Dialog nennt eine einzelne weitere Übung im Singular', (
-    tester,
-  ) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        for (final name in ['A', 'B', 'C', 'D', 'E']) _untouched(name, 1),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-
-    final message = _dialogMessage(tester);
-    expect(find.text('5 Sätze ohne Werte'), findsOneWidget);
-    expect(message, endsWith('\nund 1 weitere Übung'));
+    // Aufwärmsatz, Satz 2 der Kniebeuge und die drei Rudersätze.
+    expect(find.text('Training beenden?'), findsOneWidget);
+    expect(_dialogMessage(tester), '5 Sätze sind noch offen.');
+    // Keine Liste je Übung mehr: Der Dialog bleibt kurz.
+    expect(find.textContaining('Rudern:'), findsNothing);
+    expect(find.text('Mit Vorwerten beenden'), findsOneWidget);
   });
 
   testWidgets('Dialog mit langen Namen läuft bei Textgröße 2 nicht über', (
@@ -368,23 +315,15 @@ void main() {
     await tapFinish(tester);
 
     expect(tester.takeException(), isNull);
-    // Die Angabe je Übung bleibt beim Umbruch zusammen.
-    expect(
-      _dialog(tester).message,
-      contains('Rudern sitzend eng (Kabelzug): alle\u00A03\u00A0Sätze'),
-    );
-    expect(find.text('Weitertrainieren'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Weitertrainieren'),
-      120,
-      scrollable: find
-          .descendant(
-            of: find.byWidgetPredicate((w) => w is GainerStackedDialog),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(find.text('Weitertrainieren').hitTestable(), findsOneWidget);
+    expect(_dialogMessage(tester), '15 Sätze sind noch offen.');
+    // Kurz genug, dass alle drei Aktionen ohne Scrollen im Bild sind.
+    for (final label in [
+      'Mit Vorwerten beenden',
+      'Ohne Werte beenden',
+      'Weitertrainieren',
+    ]) {
+      expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+    }
     expect(tester.takeException(), isNull);
   });
 }

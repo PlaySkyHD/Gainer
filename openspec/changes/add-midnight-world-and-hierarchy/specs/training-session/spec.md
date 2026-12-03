@@ -22,7 +22,7 @@ Leere Satzfelder SHALL den positionsgleichen Satz desselben Satztyps der Vorwert
 #### Scenario: Beenden verwirft den Entwurf
 - **GIVEN** der einzige offene Satz zeigt den Entwurf 95 × 8 und nichts ist eingetragen
 - **WHEN** der Nutzer „Beenden“ und im Fehlwerte-Dialog „Ohne Werte beenden“ tippt
-- **THEN** zählt der Dialog den Satz als „1 Satz ohne Werte“, und nach dem Beenden bleiben Gewicht und Wiederholungen des Satzes leer
+- **THEN** zählt der Dialog den Satz mit „1 Satz ist noch offen.“, und nach dem Beenden bleiben Gewicht und Wiederholungen des Satzes leer
 
 ### Requirement: Kopf des Trainingsscreens
 
@@ -118,6 +118,64 @@ Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben
 - **GIVEN** die Farbwelt Mitternacht im Dunkelmodus, auch mit „Kontrast erhöhen“, und ein erfasster Satz
 - **WHEN** der Nutzer in sein Gewichtsfeld „abc“ eingibt
 - **THEN** steht „Kein gültiges Gewicht“ mit Fehlersymbol auf der Tönung der Zeile und erreicht mindestens 4,5:1
+
+### Requirement: Training beenden mit Fehlwerte-Dialog
+
+Beim Beenden MUST das System prüfen, ob Sätze fehlende Pflichtwerte haben. Gibt es solche Sätze, SHALL ein Dialog „Training beenden?“ mit dem kurzen Text „n Sätze sind noch offen.“ (bzw. „1 Satz ist noch offen.“) erscheinen, ohne Liste je Übung. Er bietet „Mit Vorwerten beenden“ (tonal, kein Signal), „Ohne Werte beenden“ (destruktiv) und „Weitertrainieren“ zum Abbrechen an. Ohne fehlende Werte wird direkt beendet.
+
+#### Scenario: Vorwerte übernehmen
+- **GIVEN** ein Satz ohne Wiederholungen und mit vorhandenem Vorwert 100 kg × 8
+- **WHEN** der Nutzer beendet und „Mit Vorwerten beenden“ wählt
+- **THEN** werden nur die leeren Felder mit 100 kg beziehungsweise 8 gefüllt, bereits eingetragene Werte bleiben unverändert und die Endzeit wird gesetzt
+
+#### Scenario: Vorwert fehlt bei Übernahme
+- **GIVEN** ein leerer Satz ohne passenden Vorwert
+- **WHEN** der Nutzer „Mit Vorwerten beenden“ wählt
+- **THEN** bleiben dessen Felder leer und es wird weder 0 noch ein geschätzter Wert eingesetzt
+
+#### Scenario: Trotzdem beenden
+- **GIVEN** Sätze mit fehlenden Werten
+- **WHEN** der Nutzer „Ohne Werte beenden“ wählt
+- **THEN** wird die Endzeit gesetzt und die fehlenden Werte bleiben leer
+
+#### Scenario: Weitertrainieren
+- **GIVEN** der Fehlwerte-Dialog ist offen
+- **WHEN** der Nutzer „Weitertrainieren“ wählt
+- **THEN** bleibt das Training ohne Endzeit aktiv und unverändert
+
+#### Scenario: Offene Sätze je Übung
+- **GIVEN** Kniebeuge mit offenem Satz 3 und Rudern mit drei leeren Sätzen
+- **WHEN** der Nutzer „Beenden“ tippt
+- **THEN** zeigt der Dialog „Training beenden?“ und „4 Sätze sind noch offen.“ ohne Liste je Übung und die Aktionen „Mit Vorwerten beenden“ (tonal), „Ohne Werte beenden“ (destruktiv) und „Weitertrainieren“ (Abbrechen)
+
+#### Scenario: Fehlwerte-Dialog bei großer Schrift
+- **GIVEN** Textgröße 2 und fünf Übungen mit langen Namen und je drei offenen Sätzen
+- **WHEN** der Fehlwerte-Dialog erscheint
+- **THEN** sind Frage, Text und alle drei Aktionen ohne Scrollen vollständig lesbar, und keine Knopfbeschriftung bricht mitten im Wort um
+
+### Requirement: Fehlwerte-Dialog und Zusammenfassung
+
+Der Fehlwerte-Dialog SHALL wie in „Training beenden mit Fehlwerte-Dialog“ aufgebaut sein: Frage, ein Satz mit der Zahl der offenen Sätze, keine Liste. Die Zusammenfassung zeigt Illustration, motivierenden Titel, „Dein n. Training · m. diese Woche“, Volumen, Sätze und Wiederholungen als Kennung mit Anzeige, den besten Satz je Übung und „Noch nicht fertig? Training fortsetzen“. „Fertig“ MUST fest unten stehen und ohne Scrollen erreichbar sein, auch bei großer Schrift.
+
+#### Scenario: Zusammenfassung
+- **GIVEN** das 248. Training des Nutzers, das 4. in dieser Woche, wurde gerade beendet
+- **WHEN** die Zusammenfassung erscheint
+- **THEN** zeigt sie „Dein 248. Training · 4. diese Woche“ und über „Noch nicht fertig? Training fortsetzen“ kann das Training wieder geöffnet werden, wobei die Endzeit entfernt wird
+
+#### Scenario: Kennzahlen als Anzeigen
+- **GIVEN** ein beendetes Training mit zwei Sätzen à 40 kg × 10
+- **WHEN** die Zusammenfassung erscheint
+- **THEN** steht „800“ mit „kg“ als Anzeige unter der Kennung „VOLUMEN“, und VoiceOver liest „Volumen, 800 Kilogramm“ als ein Element
+
+#### Scenario: Ein Satz ohne Werte
+- **GIVEN** ein aktives Training, in dem nur bei einem Satz die Wiederholungen fehlen
+- **WHEN** der Nutzer „Beenden“ tippt
+- **THEN** fragt der Dialog „Training beenden?“, darunter steht nur „1 Satz ist noch offen.“
+
+#### Scenario: Fertig fest unten
+- **GIVEN** eine Zusammenfassung mit zwei Übungen auf 320 pt bei Textgröße 2
+- **WHEN** sie erscheint und der Nutzer den Inhalt nach oben schiebt
+- **THEN** ist „Fertig“ ohne Scrollen vollständig sichtbar, bleibt beim Scrollen fest unten stehen und schließt die Zusammenfassung
 
 ## ADDED Requirements
 

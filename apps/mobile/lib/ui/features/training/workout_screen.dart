@@ -429,20 +429,18 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
-      // Wie ein iOS-Alert: Vorwerte übernehmen ist der Standard, ohne Werte
-      // zu beenden verwirft Eingaben und ist destruktiv, Weitertrainieren
-      // bricht ab.
+      // Wie ein iOS-Alert mit kurzer Frage: Die Aktionen nennen ihre Folge.
+      // Keine ist Signal (die Signalfläche gehört „Pause starten“): Mit
+      // Vorwerten zu beenden ist tonal, ohne Werte zu beenden verwirft
+      // Eingaben und ist destruktiv, Weitertrainieren bricht ab.
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
-        title: missing.count == 1
-            ? '1 Satz ohne Werte'
-            : '${missing.count} Sätze ohne Werte',
-        message: _missingValuesMessage(missing),
+        title: 'Training beenden?',
+        message: _missingValuesMessage(missing.count),
         actions: const [
           GainerDialogAction(
-            label: 'Vorwerte übernehmen',
+            label: 'Mit Vorwerten beenden',
             value: _FinishChoice.previousValues,
-            isDefault: true,
           ),
           GainerDialogAction(
             label: 'Ohne Werte beenden',
@@ -1161,30 +1159,11 @@ class _RestWindowBuilderState extends State<_RestWindowBuilder> {
   );
 }
 
-/// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
-const _missingExerciseLines = 4;
-
-/// Nachricht des Fehlwerte-Dialogs: nur je Übung die offenen Sätze. Die Zahl
-/// steht im Titel. Wer eine ganze Übung übersprungen hat, sieht so, dass
-/// Vorwerte sie erfinden würden.
-String _missingValuesMessage(MissingValueSummary missing) {
-  final blocks = missing.blocks;
-  final shown = blocks.take(_missingExerciseLines);
-  final hidden = blocks.length - shown.length;
-  // Geschützte Leerzeichen halten „alle 3 Sätze“ und „Satz 2, 3“ zusammen:
-  // Bei großer Schrift bricht die Zeile nach dem Doppelpunkt um, nicht
-  // mitten in der Angabe.
-  const nbsp = '\u00A0';
-  return [
-    for (final block in shown)
-      if (block.allMissing && block.setCount >= 2)
-        '${block.exerciseName}: alle$nbsp${block.setCount}${nbsp}Sätze'
-      else
-        '${block.exerciseName}: '
-            'Satz$nbsp${block.setLabels.join(',$nbsp')}',
-    if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
-  ].join('\n');
-}
+/// Nachricht des Fehlwerte-Dialogs: ein kurzer Satz mit der Zahl der
+/// offenen Sätze, etwa „3 Sätze sind noch offen.“ Die Sätze selbst stehen
+/// im Training; der Dialog bleibt auch bei großer Schrift kurz.
+String _missingValuesMessage(int count) =>
+    count == 1 ? '1 Satz ist noch offen.' : '$count Sätze sind noch offen.';
 
 /// Kopfzeile: Titel und Untertitel liegen zwischen den Seitenaktionen und
 /// werden bei Platzmangel gekürzt. Ein Tipp auf den Titel ändert ihn.
