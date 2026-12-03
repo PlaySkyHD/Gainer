@@ -4,7 +4,7 @@ Seit #556 archiviert `implement-issue` den Change samt Spec-Sync vor dem Review 
 
 ## What Changes
 
-- `pr-delivery` Schritt 3: Nach dem ersten Satz folgt die Regel, dass ein abgeschlossenes `code-review` vor dem Push aus `implement-issue` über den vollständigen Diff an genau der PR-Head-SHA gegen dieselbe Merge-Basis (`git merge-base origin/main <head>`) als PR-Review gilt und dessen Beleg übernommen wird. Eine neue Runde ist erst bei neuem Head oder geänderter Merge-Basis nötig.
+- `pr-delivery` Schritt 3: Nach dem ersten Satz folgt die Regel, dass ein abgeschlossenes `code-review` vor dem Push aus `implement-issue` an genau der PR-Head-SHA als PR-Review gilt, wenn es den vollständigen Diff gegen `git merge-base origin/main <head>` abdeckte, und dessen Beleg übernommen wird. Die Merge-Basis ist durch den Head festgelegt, daher braucht der Beleg keine eigene Basis-SHA. Eine neue Runde ist erst bei neuem Head nötig.
 
 Non-Goals: keine Änderung an `code-review`, an den Merge-Kriterien (`pr-delivery/references/merge-gate.md`), an `implement-issue` oder an den Schichtmetadaten.
 
