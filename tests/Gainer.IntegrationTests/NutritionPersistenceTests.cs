@@ -9,6 +9,8 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class NutritionPersistenceTests
 {
+    private static readonly string[] ExpectedRecentNames = ["Skyr", "Lachs", "Reis", "Haferflocken", "apfel"];
+
     [TestMethod]
     public async Task SaveReadReplaceAndDeleteAreVersionedAndAtomic()
     {
@@ -52,7 +54,7 @@ public sealed class NutritionPersistenceTests
             Assert.AreEqual(2, stored.Version);
             Assert.HasCount(2, stored.Entries);
             Assert.DoesNotContain(item => item.EntryId == breakfastId, stored.Entries);
-            Assert.HasCount(2, await queries.GetRecentEntriesAsync(10, TestContext.CancellationToken));
+            Assert.HasCount(2, await queries.GetRecentFoodsAsync(10, TestContext.CancellationToken));
         }
 
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
@@ -64,6 +66,38 @@ public sealed class NutritionPersistenceTests
             Assert.AreEqual(0, await context.NutritionDays.CountAsync(TestContext.CancellationToken));
             Assert.AreEqual(0, await context.NutritionEntries.CountAsync(TestContext.CancellationToken));
         }
+    }
+
+    [TestMethod]
+    public async Task RecentFoodsFollowTheAppOrderAndNotTheMealString()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 19, 20, 0, 0, TimeSpan.Zero));
+        // IDs rise in the expected order, so neither the ID nor the alphabetic meal string gives it.
+        await SaveDayAsync(connectionString, firstUser, time, new DateOnly(2026, 8, 19),
+            Entry(OrderedId(4), MealType.Breakfast, 0, "Haferflocken", 60m, 370m, null),
+            Entry(OrderedId(3), MealType.Lunch, 0, "Reis", 80m, 350m, null),
+            Entry(OrderedId(2), MealType.Dinner, 0, "Lachs", 150m, 200m, null),
+            Entry(OrderedId(1), MealType.Snacks, 0, "Skyr", 150m, 63m, null));
+        // The older day changes last; it must not move ahead.
+        time.UtcNow = time.UtcNow.AddHours(1);
+        await SaveDayAsync(connectionString, firstUser, time, new DateOnly(2026, 8, 18),
+            Entry(OrderedId(5), MealType.Snacks, 0, "apfel", 120m, 52m, null),
+            Entry(OrderedId(6), MealType.Lunch, 0, "SKYR", 250m, 63m, null));
+        await SaveDayAsync(connectionString, secondUser, time, new DateOnly(2026, 8, 20),
+            Entry(Guid.NewGuid(), MealType.Snacks, 0, "Fremdprodukt", 100m, 100m, null));
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        IReadOnlyList<RecentFoodSnapshot> recent = await new NutritionQueries(context).GetRecentFoodsAsync(10, TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(
+            ExpectedRecentNames,
+            recent.Select(food => food.Newest.ProductName).ToArray());
+        RecentFoodSnapshot skyr = recent[0];
+        Assert.AreEqual(OrderedId(1), skyr.Newest.EntryId);
+        Assert.AreEqual(150m, skyr.PortionFor(MealType.Snacks).Grams);
+        Assert.AreEqual(250m, skyr.PortionFor(MealType.Lunch).Grams);
+        Assert.HasCount(2, await new NutritionQueries(context).GetRecentFoodsAsync(2, TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -149,6 +183,16 @@ public sealed class NutritionPersistenceTests
         var handler = new NutritionDayMutationHandler(context, new TestUserContext(userId), TimeProvider.System);
         await handler.SaveAsync(Save(dayId, 0, Entry(Guid.NewGuid(), MealType.Breakfast, 0, productName, 100m, 100m, 10m)));
     }
+
+    private static async Task SaveDayAsync(
+        string connectionString, Guid userId, TimeProvider time, DateOnly date, params NutritionEntryInput[] entries)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        await new NutritionDayMutationHandler(context, new TestUserContext(userId), time)
+            .SaveAsync(SaveNutritionDayMutation.Create(Metadata(), Guid.NewGuid(), date, 0, entries), CancellationToken.None);
+    }
+
+    private static Guid OrderedId(int order) => Guid.Parse($"00000000-0000-4000-8000-{order:D12}");
 
     private static SaveNutritionDayMutation Save(Guid dayId, long version, params NutritionEntryInput[] entries) =>
         SaveNutritionDayMutation.Create(Metadata(), dayId, new DateOnly(2026, 8, 19), version, entries);

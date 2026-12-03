@@ -46,6 +46,7 @@ public sealed partial class ConnectorFlowTests
     private static readonly decimal[] ScaledMealGrams = [75m, 300m];
     private static readonly string[] PhoneAndAssistantEntries = ["Banane", "Skyr"];
     private static readonly string[] MergedEntries = ["Apfel", "Banane", "Skyr"];
+    private static readonly string[] RecentFoodNames = ["skyr", "Ei"];
 
     private static readonly JsonSerializerOptions SyncJson = new(JsonSerializerDefaults.Web);
 
@@ -308,6 +309,79 @@ public sealed partial class ConnectorFlowTests
         // The other user's data stays untouched.
         Assert.AreEqual(0, await CountAsync<NutritionTargetSchedule>(other));
         Assert.AreEqual(1, await CountAsync<ReusableMeal>(other));
+    }
+
+    [TestMethod]
+    public async Task AssistantLogsRecentFoodsWithTheHabitualPortionOfTheMeal()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedRecentDayAsync(owner, Today.AddDays(-2),
+            RecentEntry(MealType.Breakfast, 0, "Skyr", 150m),
+            RecentEntry(MealType.Breakfast, 1, "Ei", 120m, pieceGrams: 60m, pieces: 2m));
+        await SeedRecentDayAsync(owner, Today.AddDays(-1), RecentEntry(MealType.Snacks, 0, "skyr", 250m));
+        await SeedRecentDayAsync(other, Today.AddDays(-1), RecentEntry(MealType.Snacks, 0, "Fremdskyr", 300m));
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // Skyr and skyr are one food with the newest name; the habitual portion per meal comes from older days.
+        Guid skyr;
+        Guid egg;
+        using (JsonDocument recent = await JsonAsync(mcp, "list_recent_foods", new() { ["limit"] = 10 }))
+        {
+            JsonElement[] foods = recent.RootElement.GetProperty("foods").EnumerateArray().ToArray();
+            Assert.AreSequenceEqual(RecentFoodNames, foods.Select(food => food.GetProperty("name").GetString()!).ToArray());
+            Assert.AreEqual(250m, foods[0].GetProperty("lastGrams").GetDecimal());
+            Assert.AreEqual(
+                "Breakfast:150|Snacks:250",
+                string.Join('|', foods[0].GetProperty("byMeal").EnumerateArray()
+                    .Select(item => $"{item.GetProperty("meal").GetString()}:{decimal.ToInt32(item.GetProperty("grams").GetDecimal())}")));
+            Assert.AreEqual(2m, foods[1].GetProperty("lastPieces").GetDecimal());
+            Assert.AreEqual(60m, foods[1].GetProperty("pieceGrams").GetDecimal());
+            skyr = foods[0].GetProperty("entryId").GetGuid();
+            egg = foods[1].GetProperty("entryId").GetGuid();
+            Assert.DoesNotContain("Fremdskyr", recent.RootElement.GetRawText());
+        }
+
+        // Without an amount: a portion in pieces stays pieces; a meal without a habitual portion takes the last one.
+        (await WriteAsync(mcp, "log_food", new() { ["meal"] = "Lunch", ["recentEntryId"] = egg })).Dispose();
+        using (JsonDocument logged = await WriteAsync(mcp, "log_food", new() { ["meal"] = "Lunch", ["recentEntryId"] = skyr }))
+        {
+            Assert.Contains("skyr (250 g)", logged.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        NutritionEntrySnapshot loggedEgg = (await DayAsync(owner, Today)).Entries.Single(entry => entry.ProductName == "Ei");
+        Assert.AreEqual(120m, loggedEgg.AmountGrams);
+        Assert.AreEqual(new NutritionPortion(60m, 2m), loggedEgg.Portion);
+
+        // The breakfast portion is the habitual one of that meal, from two days ago.
+        using (JsonDocument recent = await JsonAsync(mcp, "list_recent_foods", new() { ["limit"] = 1 }))
+        {
+            skyr = recent.RootElement.GetProperty("foods")[0].GetProperty("entryId").GetGuid();
+        }
+
+        using (JsonDocument logged = await WriteAsync(mcp, "log_food", new() { ["meal"] = "Breakfast", ["recentEntryId"] = skyr }))
+        {
+            Assert.Contains("skyr (150 g)", logged.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        // The other user's entry is no recent food of the owner, and the other user's data stays untouched.
+        Guid foreign;
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            foreign = (await context.NutritionEntries.SingleAsync(TestContext.CancellationToken)).Id;
+        }
+
+        CallToolResult foreignResult = await CallAsync(mcp, "log_food", new() { ["meal"] = "Snacks", ["recentEntryId"] = foreign });
+        Assert.IsTrue(foreignResult.IsError);
+        Assert.DoesNotContain("Fremdskyr", Text(foreignResult));
+        Assert.IsNull(await DayOrNullAsync(other, Today));
     }
 
     [TestMethod]
@@ -778,6 +852,35 @@ public sealed partial class ConnectorFlowTests
             TestContext.CancellationToken);
         return mealId;
     }
+
+    private async Task SeedRecentDayAsync(Guid userId, DateOnly date, params NutritionEntry[] entries)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        DateTime now = DateTime.UtcNow;
+        var day = new NutritionDay { Id = Guid.NewGuid(), LocalDate = date, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 };
+        foreach (NutritionEntry entry in entries)
+        {
+            day.Entries.Add(entry);
+        }
+
+        context.NutritionDays.Add(day);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
+
+    private static NutritionEntry RecentEntry(
+        MealType meal, int position, string name, decimal grams, decimal? pieceGrams = null, decimal? pieces = null) => new()
+        {
+            Id = Guid.NewGuid(),
+            Meal = meal,
+            Position = position,
+            ProductName = name,
+            AmountGrams = grams,
+            PieceGrams = pieceGrams,
+            PieceCount = pieces,
+            Kilocalories = grams,
+            BasisGrams = 100m,
+            KilocaloriesPerBasis = 100m,
+        };
 
     private async Task<NutritionDaySnapshot> DayAsync(Guid userId, DateOnly date) =>
         await DayOrNullAsync(userId, date) ?? throw new AssertFailedException($"No nutrition day on {date}.");

@@ -468,7 +468,7 @@ void main() {
       expect(averages.week.loggedDays, 1);
       expect(averages.week.averageKilocalories, 300);
 
-      final foods = await repository.recentFoods();
+      final foods = await repository.recentFoodUses();
       expect(foods.map((f) => f.name), ['Server']);
     });
   }

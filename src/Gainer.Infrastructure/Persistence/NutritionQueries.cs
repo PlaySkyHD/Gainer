@@ -31,34 +31,20 @@ public sealed class NutritionQueries(AppDbContext context) : INutritionQueries
         return days.Select(day => NutritionSnapshots.Day(day)).ToList();
     }
 
-    public async Task<IReadOnlyList<NutritionEntrySnapshot>> GetRecentEntriesAsync(
+    public async Task<IReadOnlyList<RecentFoodSnapshot>> GetRecentFoodsAsync(
         int limit,
         CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 50) throw new ArgumentOutOfRangeException(nameof(limit));
-        NutritionEntry[] entries = await context.NutritionEntries
+        if (limit is < 1 or > RecentFoods.MaxLimit) throw new ArgumentOutOfRangeException(nameof(limit));
+        // The whole history, as the app reads all local days: the portion per meal and the number of distinct foods
+        // depend on it. Meal and position are sorted in memory by the enum value, not by the stored meal string.
+        var entries = await context.NutritionEntries
             .AsNoTracking()
-            .OrderByDescending(item => item.NutritionDay.LocalDate)
-            .ThenByDescending(item => item.NutritionDay.UpdatedAtUtc)
-            .ThenByDescending(item => item.Id)
-            .Take(limit * 4)
+            .Select(item => new { item.NutritionDay.LocalDate, Entry = item })
+            .OrderByDescending(item => item.LocalDate)
             .ToArrayAsync(cancellationToken);
-        return entries
-            .DistinctBy(item => new
-            {
-                item.ProductName,
-                item.Brand,
-                item.Barcode,
-                item.KilocaloriesPerBasis,
-                item.ProteinGramsPerBasis,
-                item.CarbohydrateGramsPerBasis,
-                item.FatGramsPerBasis,
-                item.SaltGramsPerBasis,
-                item.FiberGramsPerBasis,
-                item.PieceGrams,
-            })
-            .Take(limit)
-            .Select(NutritionSnapshots.Entry)
-            .ToArray();
+        return RecentFoods.Compute(
+            entries.Select(item => new RecentFoodUse(item.LocalDate, NutritionSnapshots.Entry(item.Entry))),
+            limit);
     }
 }

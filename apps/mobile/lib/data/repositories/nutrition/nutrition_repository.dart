@@ -8,6 +8,7 @@ import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
+import '../../../domain/models/nutrition/recent_foods.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
@@ -20,6 +21,9 @@ import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
 import 'nutrition_preferences.dart';
 import 'water_intake_repository.dart';
+
+export '../../../domain/models/nutrition/recent_foods.dart'
+    show RecentFood, RecentPortion;
 
 typedef NutritionIdFactory = String Function();
 
@@ -77,53 +81,6 @@ class NutritionFood {
   /// Gewicht eines Stücks, z. B. aus der Portionsgröße oder einem früheren
   /// Eintrag; null, wenn nur Gramm sinnvoll sind.
   final double? pieceGrams;
-}
-
-/// Zuletzt gegessene Menge eines Lebensmittels: Gramm und, wenn in Stück
-/// erfasst, die Stückzahl. [recency] ordnet Portionen über alle Lebensmittel:
-/// kleiner ist neuer.
-class RecentPortion {
-  const RecentPortion({
-    required this.grams,
-    required this.recency,
-    this.pieces,
-  });
-
-  final double grams;
-  final double? pieces;
-  final int recency;
-}
-
-/// Ein Lebensmittel aus „Zuletzt verwendet“ mit der gewohnten Menge, auch
-/// manuell erfasste (ohne [source]). Nährwerte und Stückgewicht stammen vom
-/// jüngsten Eintrag.
-class RecentFood {
-  const RecentFood({
-    required this.name,
-    required this.brand,
-    required this.per100Grams,
-    required this.source,
-    required this.last,
-    required this.lastByMeal,
-    this.pieceGrams,
-  });
-
-  final String name;
-  final String? brand;
-  final NutritionTotals per100Grams;
-
-  /// Null für manuell erfasste Lebensmittel.
-  final NutritionSource? source;
-  final double? pieceGrams;
-
-  /// Jüngste Portion über alle Mahlzeiten.
-  final RecentPortion last;
-
-  /// Jüngste Portion je Mahlzeit, in der das Lebensmittel vorkam.
-  final Map<NutritionMeal, RecentPortion> lastByMeal;
-
-  /// Gewohnte Menge in [meal], sonst die jüngste überhaupt.
-  RecentPortion portionFor(NutritionMeal meal) => lastByMeal[meal] ?? last;
 }
 
 /// Einträge einer Mahlzeit an einem früheren Tag, Quelle für „Wie gestern“.
@@ -473,7 +430,7 @@ class NutritionRepository {
       day: day,
       meals: List.unmodifiable(meals),
       targetSchedule: schedule,
-      recentFoods: _recentFoodUses(history, limit: 20),
+      recentFoods: recentFoodsFrom(history, limit: 20),
       previousMeals: localDate == _dateString(clock())
           ? _previousMeals(history, localDate)
           : const {},
@@ -561,47 +518,13 @@ class NutritionRepository {
     return days;
   }
 
-  Future<List<NutritionFood>> recentFoods({int limit = 20}) async {
-    if (limit < 1 || limit > 50) throw RangeError.range(limit, 1, 50, 'limit');
-    final rows = onePerLocalDate(await store.readAggregates(_nutritionDayType));
-    final candidates = <({NutritionFood food, String stamp})>[];
-    for (final row in rows) {
-      final body = _map(row.workingCopy);
-      final entries = _list(body['entries']).map(NutritionEntry.fromJson);
-      final stamp = (body['updatedAtUtc'] as String?) ?? '';
-      for (final entry in entries) {
-        if (entry.source == null) continue;
-        candidates.add((
-          food: NutritionFood(
-            name: entry.productName,
-            brand: entry.brand,
-            per100Grams: entry.per100Grams,
-            source: entry.source!,
-            pieceGrams: entry.pieceGrams,
-          ),
-          stamp: stamp,
-        ));
-      }
-    }
-    candidates.sort((a, b) => b.stamp.compareTo(a.stamp));
-    final seen = <String>{};
-    final result = <NutritionFood>[];
-    for (final item in candidates) {
-      final key =
-          '${item.food.name.toLowerCase()}|${item.food.brand?.toLowerCase() ?? ''}|${item.food.source.barcode ?? ''}';
-      if (seen.add(key)) result.add(item.food);
-      if (result.length == limit) break;
-    }
-    return List.unmodifiable(result);
-  }
-
   /// Zuletzt verwendete Lebensmittel mit gewohnter Menge, auch manuell
   /// erfasste. Neueste zuerst nach dem Kalendertag des Eintrags (nicht nach
   /// der letzten Änderung des Tages), innerhalb eines Tages die spätere
   /// Mahlzeit und Position zuerst. Gleich sind Name, Marke und Barcode.
   Future<List<RecentFood>> recentFoodUses({int limit = 20}) async {
     if (limit < 1 || limit > 50) throw RangeError.range(limit, 1, 50, 'limit');
-    return _recentFoodUses(await _allDays(), limit: limit);
+    return recentFoodsFrom(await _allDays(), limit: limit);
   }
 
   /// Alle lokalen Tage, jede Zeile einmal dekodiert.
@@ -611,65 +534,6 @@ class NutritionRepository {
     ))
       NutritionDay.fromJson(_map(row.workingCopy)),
   ];
-
-  static List<RecentFood> _recentFoodUses(
-    List<NutritionDay> days, {
-    required int limit,
-  }) {
-    final uses =
-        [
-          for (final day in days)
-            for (final entry in day.entries)
-              (date: day.localDate, entry: entry),
-        ]..sort((a, b) {
-          final byDate = b.date.compareTo(a.date);
-          if (byDate != 0) return byDate;
-          final byMeal = b.entry.meal.index.compareTo(a.entry.meal.index);
-          if (byMeal != 0) return byMeal;
-          return b.entry.position.compareTo(a.entry.position);
-        });
-    final foods =
-        <
-          String,
-          ({
-            NutritionEntry newest,
-            RecentPortion last,
-            Map<NutritionMeal, RecentPortion> byMeal,
-          })
-        >{};
-    for (final (index, use) in uses.indexed) {
-      final entry = use.entry;
-      final key =
-          '${entry.productName.toLowerCase()}|${entry.brand?.toLowerCase() ?? ''}|${entry.source?.barcode ?? ''}';
-      final portion = RecentPortion(
-        grams: entry.amountGrams,
-        pieces: entry.pieceCount,
-        recency: index,
-      );
-      final known = foods[key];
-      if (known != null) {
-        known.byMeal.putIfAbsent(entry.meal, () => portion);
-      } else if (foods.length < limit) {
-        foods[key] = (
-          newest: entry,
-          last: portion,
-          byMeal: {entry.meal: portion},
-        );
-      }
-    }
-    return List.unmodifiable([
-      for (final food in foods.values)
-        RecentFood(
-          name: food.newest.productName,
-          brand: food.newest.brand,
-          per100Grams: food.newest.per100Grams,
-          source: food.newest.source,
-          pieceGrams: food.newest.pieceGrams,
-          last: food.last,
-          lastByMeal: Map.unmodifiable(food.byMeal),
-        ),
-    ]);
-  }
 
   /// Je Mahlzeit der jüngste Tag von [localDate] − 6 bis − 1 mit Einträgen
   /// in ihr; sechs Tage, damit der Wochentag eindeutig bleibt.
