@@ -815,6 +815,19 @@ Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neb
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihre Sonar-Liste S8705 (Refs über stdin, Vorbild `resolve_commit`), S6353 (`\d` statt `[0-9]`), S1192 (Literal ab drei Vorkommen als Konstante) und S8786/S6019 (disjunkte Regex-Klassen, Vorbild `_HEADING`/`_BULLET`)
 
+### Requirement: Retro belegt Fremdwerkzeug-Verhalten im Vorschlag
+Hängt ein Retro-Vorschlag vom Verhalten eines Fremdwerkzeugs oder einer Action ab, etwa `actions/upload-artifact`, `gh run download` oder `flutter test --update-goldens`, SHALL `retro` in Schritt 4 dieses Verhalten wie in `refinement-readiness.md` belegen: kurzer Lauf mit Befehl, Version und Ausgabe oder Doku-Stelle mit Version. Fehlt der Beleg, SHALL das Issue diesen Teil ausdrücklich als Hypothese kennzeichnen.
+
+#### Scenario: Vorschlag mit belegtem Werkzeugverhalten
+- **GIVEN** ein Retro-Vorschlag nennt `gh run download <run-id> -n goldens -D apps/mobile` und erwartet die Dateien an einem bestimmten Pfad
+- **WHEN** retro den Vorschlag in Schritt 4 prüft
+- **THEN** enthält das Issue einen kurzen Lauf mit Befehl, Version und Ausgabe oder die Doku-Stelle mit Version, die den Zielpfad belegt
+
+#### Scenario: Werkzeugverhalten nicht belegbar
+- **GIVEN** retro kann das angenommene Verhalten eines Fremdwerkzeugs weder per Lauf noch per Doku-Stelle belegen
+- **WHEN** retro das Issue anlegt
+- **THEN** kennzeichnet das Issue diesen Teil des Vorschlags ausdrücklich als Hypothese, statt ihn als unmittelbar anwendbar festzuschreiben
+
 ### Requirement: Review-Fallback bei parent_not_active
 Lehnt `delegate_task` einen code-review-Auftrag mit `parent_not_active` ab, weil der Aufrufer keinen aktiven Thread-Lauf besitzt, SHALL der Workflow einen nativen Claude-Subagent mit demselben Brief als unabhängigen Reviewer starten und die abweichende Methode samt Subagent-ID ausweisen. Jede weitere Runde SHALL dann ein neuer nativer Subagent mit Originalbrief sein. Die Katalogangabe `canRunChildTask` SHALL nicht als Verfügbarkeitsbeleg gelten.
 
