@@ -112,16 +112,15 @@ python3 .agents/skills/create-pull-request/scripts/issue_linkage.py link --repo 
 The link closes the issue on merge, so a partial change links a matching
 sub-issue, never an unfinished parent. The check may have run before the link.
 Find its run with `gh run list --repo <owner/repo> --workflow issue-linkage.yml
---event pull_request_target --commit <head> --limit 1 --json databaseId,status,conclusion`,
+--event pull_request --commit <head> --limit 1 --json databaseId,status,conclusion`,
 wait with `gh run watch <id> --repo <owner/repo>`, and rerun it with
 `gh run rerun <id> --repo <owner/repo>` unless it ended in `success`.
 If the run ended in `startup_failure` or GitHub refuses the rerun, it started
 no job and left no check at the head; dispatch the check instead with
 `gh workflow run issue-linkage.yml --repo <owner/repo> --ref main -f pr_number=<pr>`.
-Only dispatch then or when the head has no `pull_request_target` run at all,
+Only dispatch then or when the head has no `pull_request` run at all,
 because a dispatch cancels a running PR run. The check belongs to one head:
-repeat these steps after every push, so each push needs its own dispatch while
-the PR runs keep ending in `startup_failure`.
+repeat these steps after every push.
 
 Open a real PR rather than a draft so review bots run. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
