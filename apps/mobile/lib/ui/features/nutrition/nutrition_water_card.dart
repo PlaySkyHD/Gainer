@@ -197,7 +197,9 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
       : 'Erlaubt sind ${formatWaterMl(WaterIntakeLimits.minGoalMl)} bis '
             '${formatWaterMl(WaterIntakeLimits.maxGoalMl)} ml.';
 
-  Future<void> _save(int value) async {
+  /// Speichert die Tagesmenge [value] und mit [withGoal] ein geändertes,
+  /// gültiges Tagesziel.
+  Future<void> _save(int value, {bool withGoal = true}) async {
     setState(() {
       _saving = true;
       _saveError = null;
@@ -207,7 +209,11 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
     // Sync-Mutation nur für das Ziel.
     final goal = _goalValue;
     final saveGoal = widget.onGoalSave;
-    if (_showsGoal && goal != widget.goalMl && goal != null) {
+    if (withGoal &&
+        _showsGoal &&
+        _goalValid &&
+        goal != widget.goalMl &&
+        goal != null) {
       await saveGoal?.call(goal);
       if (!mounted) return;
       if (value == widget.currentMl) {
@@ -228,7 +234,8 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
     }
   }
 
-  /// Zurücksetzen verwirft die ganze Tagesmenge; deshalb fragt es nach.
+  /// Zurücksetzen verwirft die ganze Tagesmenge; deshalb fragt es nach. Es
+  /// ändert nur die Menge, ein eingetipptes Tagesziel bleibt ungespeichert.
   Future<void> _confirmReset() async {
     final confirmed = await confirmGainerDelete(
       context,
@@ -238,7 +245,7 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
       deleteLabel: 'Zurücksetzen',
     );
     if (!confirmed || !mounted) return;
-    await _save(0);
+    await _save(0, withGoal: false);
   }
 
   /// Tagesziel in ml (250 bis 10.000), gilt nur auf diesem Gerät.

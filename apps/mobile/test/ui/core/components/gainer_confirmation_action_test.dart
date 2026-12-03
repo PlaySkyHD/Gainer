@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -9,8 +11,9 @@ import '../real_fonts.dart';
 import '../theme/color_math.dart';
 
 /// Bestätigung mit Aktion, etwa „Rückgängig“ nach schnellem Hinzufügen:
-/// Text-Taste mit Fläche (≥ 44 pt), mindestens 5 s sichtbar, löst höchstens
-/// einmal aus, VoiceOver nennt sie. Ohne Aktion bleibt alles wie bisher.
+/// Text-Taste mit Fläche (≥ 44 pt), mindestens 5 s sichtbar, greift höchstens
+/// einmal und bleibt nach einem Fehlschlag für einen weiteren Versuch,
+/// VoiceOver nennt sie. Ohne Aktion bleibt alles wie bisher.
 void main() {
   setUpAll(loadGainerFonts);
 
@@ -60,7 +63,10 @@ void main() {
       showGainerConfirmation(
         context,
         message,
-        action: GainerConfirmationAction(label: 'Rückgängig', onPressed: () {}),
+        action: GainerConfirmationAction(
+          label: 'Rückgängig',
+          onPressed: () async => true,
+        ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -103,7 +109,10 @@ void main() {
         context,
         message,
         duration: const Duration(seconds: 8),
-        action: GainerConfirmationAction(label: 'Rückgängig', onPressed: () {}),
+        action: GainerConfirmationAction(
+          label: 'Rückgängig',
+          onPressed: () async => true,
+        ),
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 7));
@@ -123,7 +132,10 @@ void main() {
         message,
         action: GainerConfirmationAction(
           label: 'Rückgängig',
-          onPressed: () => calls++,
+          onPressed: () async {
+            calls++;
+            return true;
+          },
         ),
       );
       await tester.pump();
@@ -139,6 +151,72 @@ void main() {
       expect(find.text(message), findsNothing);
     });
 
+    testWidgets('greift die Aktion nicht, bleibt die Taste für einen '
+        'weiteren Versuch und die Wartezeit beginnt neu', (tester) async {
+      final context = await _pumpPage(tester);
+      var calls = 0;
+      var result = false;
+      showGainerConfirmation(
+        context,
+        message,
+        action: GainerConfirmationAction(
+          label: 'Rückgängig',
+          onPressed: () async {
+            calls++;
+            return result;
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+
+      await tester.tap(undoKey);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(calls, 1);
+      expect(undoKey.hitTestable(), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+
+      result = true;
+      await tester.tap(undoKey);
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.text(message), findsNothing);
+    });
+
+    testWidgets('ein Tipp, während die Aktion läuft, löst sie nicht erneut '
+        'aus', (tester) async {
+      final context = await _pumpPage(tester);
+      var calls = 0;
+      final pending = Completer<bool>();
+      showGainerConfirmation(
+        context,
+        message,
+        action: GainerConfirmationAction(
+          label: 'Rückgängig',
+          onPressed: () {
+            calls++;
+            return pending.future;
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      await tester.tap(undoKey);
+      await tester.pump();
+      await tester.tap(undoKey);
+      await tester.pump();
+      expect(calls, 1);
+
+      pending.complete(false);
+      await tester.pump();
+      await tester.tap(undoKey);
+      await tester.pump();
+      expect(calls, 2, reason: 'Nach dem Fehlschlag ist ein Versuch frei.');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('VoiceOver nennt die Aktion und findet die Taste', (
       tester,
     ) async {
@@ -150,7 +228,10 @@ void main() {
         message,
         action: GainerConfirmationAction(
           label: 'Rückgängig',
-          onPressed: () => calls++,
+          onPressed: () async {
+            calls++;
+            return true;
+          },
         ),
       );
       await tester.pump();
@@ -203,7 +284,10 @@ void main() {
         message,
         action: GainerConfirmationAction(
           label: 'Rückgängig',
-          onPressed: () => calls++,
+          onPressed: () async {
+            calls++;
+            return true;
+          },
         ),
       );
       await tester.pump();
@@ -240,7 +324,7 @@ void main() {
           message,
           action: GainerConfirmationAction(
             label: 'Rückgängig',
-            onPressed: () {},
+            onPressed: () async => true,
           ),
         );
         await tester.pump();

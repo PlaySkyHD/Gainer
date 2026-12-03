@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -100,6 +101,35 @@ void main() {
       expect(vm.statusId, status + 1, reason: 'Nur eine Löschmeldung.');
       expect(vm.errorMessage, isNull);
       expect(find.byType(GainerErrorText), findsNothing);
+    });
+
+    testWidgets('abgewiesen, weil gerade gespeichert wird: Rückgängig bleibt '
+        'verfügbar, das Tagebuch nennt den Grund', (tester) async {
+      final vm = await _pump(tester, seed: _seedHistory);
+      await tester.tap(find.byKey(const ValueKey('meal-add-snacks')));
+      await tester.pumpAndSettle();
+      await tester.tap(_quickAdd('Skyr natur'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(undo, findsOneWidget);
+
+      // Ein anderer Vorgang speichert noch (etwa ein weiteres Hinzufügen).
+      vm.isSaving = true;
+      await tester.tap(undo);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(namesIn(vm, NutritionMeal.snacks), ['Skyr natur']);
+      expect(undo.hitTestable(), findsOneWidget);
+      expect(find.text(NutritionViewModel.rejectedMessage), findsOneWidget);
+
+      vm.isSaving = false;
+      await tester.tap(undo);
+      await tester.pumpAndSettle();
+
+      expect(namesIn(vm, NutritionMeal.snacks), isEmpty);
+      expect(vm.statusMessage, 'Eintrag entfernt.');
+      expect(vm.errorMessage, isNull);
     });
 
     testWidgets('VoiceOver hört die Aktion in der Ansage', (tester) async {
@@ -255,6 +285,92 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('Rückgängig nach „Wie gestern“ lässt einen Eintrag stehen, '
+        'den währenddessen der Sync brachte', (tester) async {
+      final vm = await _pump(tester, seed: _seedHistory);
+      final synced = _entry(
+        'Banane',
+        NutritionMeal.breakfast,
+        grams: 120,
+        kcal: 107,
+      );
+      _syncDuringNextCommit(vm.repository, synced);
+
+      expect(
+        await vm.copyPreviousMeal(
+          NutritionMeal.breakfast,
+          successMessage: 'Frühstück wie gestern übernommen.',
+          emptyMessage: 'Leer.',
+        ),
+        isTrue,
+      );
+      expect(
+        namesIn(vm, NutritionMeal.breakfast),
+        unorderedEquals(['Banane', 'Hühnerei', 'Haferflocken mit Joghurt']),
+      );
+      final token = vm.statusUndo!;
+      expect(token.entryIds, isNot(contains(synced.entryId)));
+
+      expect(await vm.undoAdded(token), isTrue);
+      expect(namesIn(vm, NutritionMeal.breakfast), ['Banane']);
+      expect(vm.statusMessage, '2 Einträge entfernt.');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Rückgängig nach einem gespeicherten Gericht lässt einen '
+        'Sync-Eintrag derselben Mahlzeit stehen', (tester) async {
+      late String mealId;
+      final vm = await _pump(
+        tester,
+        seed: (repository) async {
+          await _seedHistory(repository);
+          mealId = await repository.saveReusableMeal(
+            ReusableMeal(
+              name: 'Bowl',
+              description: null,
+              standardPortion: 1,
+              components: [
+                ReusableMealComponent(
+                  componentId: '00000000-0000-4000-8000-000000000700',
+                  position: 0,
+                  name: 'Reis',
+                  brand: null,
+                  amountGrams: 150,
+                  per100Grams: const NutritionTotals(kilocalories: 130),
+                  source: null,
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      final synced = _entry(
+        'Banane',
+        NutritionMeal.dinner,
+        grams: 120,
+        kcal: 107,
+      );
+      _syncDuringNextCommit(vm.repository, synced);
+
+      expect(
+        await vm.addReusableMeal(
+          mealId,
+          NutritionMeal.dinner,
+          feedback: const NutritionAddFeedback(undoable: true),
+        ),
+        isTrue,
+      );
+      expect(
+        namesIn(vm, NutritionMeal.dinner),
+        unorderedEquals(['Banane', 'Reis']),
+      );
+
+      expect(await vm.undoAdded(vm.statusUndo!), isTrue);
+      expect(namesIn(vm, NutritionMeal.dinner), ['Banane']);
+      expect(vm.statusMessage, 'Eintrag entfernt.');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('ohne Wunsch nach Rückgängig trägt die Meldung keins', (
       tester,
     ) async {
@@ -310,6 +426,41 @@ Future<void> _seedHistory(NutritionRepository repository) async {
     _today,
     _entry('Nudeln', NutritionMeal.lunch, grams: 200, kcal: 150),
   );
+}
+
+/// Stellt einmalig einen Pull nach, der zwischen Lesen und Schreiben des
+/// heutigen Tages [entry] von einem anderen Gerät bringt. Ein Aufruf des
+/// Repositorys ginge hier nicht: Es hält die Tagessperre.
+void _syncDuringNextCommit(
+  NutritionRepository repository,
+  NutritionEntry entry,
+) {
+  var pulled = false;
+  repository.beforeDayCommitForTesting = () async {
+    if (pulled) return;
+    pulled = true;
+    final store = repository.store;
+    final row = (await store.readAggregates('nutrition-day'))
+        .singleWhere((row) => (row.workingCopy! as Map)['localDate'] == _today);
+    final day = Map<String, Object?>.from(row.workingCopy! as Map);
+    day['entries'] = [...(day['entries']! as List), entry.toJson()];
+    final database = store.database;
+    await database
+        .into(database.localResources)
+        .insertOnConflictUpdate(
+          LocalResourcesCompanion.insert(
+            aggregateType: 'nutrition-day',
+            aggregateId: row.aggregateId,
+            envelopeJson: serverEnvelope(
+              aggregateId: row.aggregateId,
+              snapshot: day,
+              version: 1,
+            ).encode(),
+            updatedAtEpochMs: 0,
+          ),
+        );
+    await database.delete(database.localOutbox).go();
+  };
 }
 
 var _nextId = 400;

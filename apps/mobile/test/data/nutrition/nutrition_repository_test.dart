@@ -148,12 +148,13 @@ void main() {
           ],
         ),
       );
-      await repository.copyReusableMealToDay(
+      final created = await repository.copyReusableMealToDay(
         mealId: mealId,
         localDate: '2026-10-12',
         meal: NutritionMeal.lunch,
       );
       final copied = (await repository.read('2026-10-12')).day.entries.single;
+      expect(created, [copied.entryId]);
       expect(copied.entryId, isNot(testId(60)));
       expect(copied.productName, 'Hafer');
       expect(copied.amountGrams, 60);
@@ -624,7 +625,6 @@ void main() {
         meal: NutritionMeal.breakfast,
       );
 
-      expect(copied, 2);
       final entries =
           (await repository.read('2026-10-12')).day.entries
               .where((e) => e.meal == NutritionMeal.breakfast)
@@ -635,6 +635,8 @@ void main() {
         'Haferflocken mit Joghurt',
         'Hühnerei',
       ]);
+      // Genau die IDs der Kopien, in ihrer Reihenfolge.
+      expect(copied, [entries[1].entryId, entries[2].entryId]);
       expect(
         entries.map((e) => e.position).toList(),
         orderedEquals([

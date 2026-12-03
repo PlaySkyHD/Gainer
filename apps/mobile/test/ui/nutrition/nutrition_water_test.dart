@@ -389,6 +389,31 @@ void main() {
     );
   });
 
+  testWidgets('Zurücksetzen ändert nur die Tagesmenge und speichert kein '
+      'ungültiges Tagesziel', (tester) async {
+    final harness = await _pump(tester, waterMl: 600);
+
+    await tester.tap(_amount);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-goal')),
+      '100',
+    );
+    await tester.pump();
+    expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsOneWidget);
+    final reset = find.byKey(const ValueKey('nutrition-water-reset'));
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zurücksetzen'));
+    await tester.pumpAndSettle();
+
+    expect(await harness.repository.water.read(_day), 0);
+    expect(harness.repository.preferences.values.value.waterGoalMl, 2500);
+    expect(_valueText(tester), '0 / 2.500 ml');
+  });
+
   testWidgets('das Wasser-Sheet setzt das Tagesziel', (tester) async {
     final harness = await _pump(tester, waterMl: 200);
 

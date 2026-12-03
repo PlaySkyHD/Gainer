@@ -249,18 +249,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ? null
           : GainerConfirmationAction(
               label: _undoLabel,
-              onPressed: () => unawaited(_undoAdded(undo)),
+              onPressed: () => _undoAdded(undo),
             ),
     );
   }
 
   /// „Rückgängig“ in der Bestätigung: entfernt genau die eben angelegten
-  /// Einträge. Ein abgewiesener Versuch steht im Tagebuch.
-  Future<void> _undoAdded(NutritionUndo undo) async {
+  /// Einträge. Ein abgewiesener oder fehlgeschlagener Versuch nennt seinen
+  /// Grund im Tagebuch; „Rückgängig“ bleibt dann für einen weiteren Versuch.
+  Future<bool> _undoAdded(NutritionUndo undo) async {
     final vm = widget.viewModel;
-    if (!await vm.undoAdded(undo)) {
-      vm.reportRejected(NutritionErrorOperation.diary);
-    }
+    if (await vm.undoAdded(undo)) return true;
+    vm.reportRejected(NutritionErrorOperation.diary);
+    return false;
   }
 
   void _onVisibility() {

@@ -271,14 +271,15 @@ class NutritionViewModel extends ChangeNotifier {
     () async {
       final date = localDate;
       final previous = snapshot?.previousMeals[meal];
-      final added = await _addedBy(date, meal, () async {
-        if (previous == null) return;
-        await repository.copyMealFromDay(
-          fromDate: previous.localDate,
-          toDate: date,
-          meal: meal,
-        );
-      });
+      final added = previous == null
+          ? const <String>[]
+          : await repository.copyMealFromDay(
+              fromDate: previous.localDate,
+              toDate: date,
+              meal: meal,
+            );
+      // Auch ohne Kopie: Der veraltete Vorschlag verschwindet.
+      await _refresh();
       if (added.isEmpty) {
         throw NutritionValidationException({'meal': emptyMessage});
       }
@@ -347,42 +348,23 @@ class NutritionViewModel extends ChangeNotifier {
     );
   }, saving: true);
 
-  /// Führt [change] aus und liefert die IDs der Einträge, die dabei in
-  /// [meal] an [date] neu hinzukamen. Die Kopien legt das Repository mit
-  /// eigenen IDs an; der Vergleich mit dem frisch gelesenen Stand davor
-  /// findet genau sie.
-  Future<List<String>> _addedBy(
-    String date,
-    NutritionMeal meal,
-    Future<void> Function() change,
-  ) async {
-    final before = {
-      for (final entry in (await repository.read(date)).day.entries)
-        entry.entryId,
-    };
-    await change();
-    await _refresh();
-    final shown = snapshot;
-    final day = shown != null && shown.day.localDate == date
-        ? shown.day
-        : (await repository.read(date)).day;
-    return [
-      for (final entry in day.entries)
-        if (entry.meal == meal && !before.contains(entry.entryId))
-          entry.entryId,
-    ];
-  }
-
   /// Macht ein Hinzufügen rückgängig: entfernt genau die Einträge aus [undo]
   /// an ihrem Tag über den gewohnten Lösch-Pfad, in einem Vorgang mit einer
   /// Meldung. Ein zweites Einlösen bleibt ohne Wirkung und ohne Meldung.
+  /// Abgewiesen oder fehlgeschlagen liefert es false und lässt sich erneut
+  /// einlösen; schon entfernte Einträge überspringt der Lösch-Pfad dann.
   Future<bool> undoAdded(NutritionUndo undo) async {
     if (undo._redeemed) return true;
     return _run(
       () async {
         undo._redeemed = true;
-        for (final entryId in undo.entryIds) {
-          await repository.removeEntry(undo.localDate, entryId);
+        try {
+          for (final entryId in undo.entryIds) {
+            await repository.removeEntry(undo.localDate, entryId);
+          }
+        } catch (_) {
+          undo._redeemed = false;
+          rethrow;
         }
         await _refresh();
         final count = undo.entryIds.length;
@@ -438,26 +420,19 @@ class NutritionViewModel extends ChangeNotifier {
     NutritionAddFeedback feedback = const NutritionAddFeedback(),
   }) => _run(() async {
     final date = localDate;
-    Future<void> copy() => repository.copyReusableMealToDay(
+    final added = await repository.copyReusableMealToDay(
       mealId: id,
       localDate: date,
       meal: meal,
       portionScale: portionScale,
     );
-    NutritionUndo? undo;
-    if (feedback.undoable) {
-      undo = NutritionUndo(
-        localDate: date,
-        entryIds: await _addedBy(date, meal, copy),
-      );
-    } else {
-      await copy();
-      await _refresh();
-    }
+    await _refresh();
     _status(
       feedback.message ?? 'Gericht übernommen.',
       NutritionStatusKind.success,
-      undo,
+      feedback.undoable
+          ? NutritionUndo(localDate: date, entryIds: added)
+          : null,
     );
   }, saving: true);
 

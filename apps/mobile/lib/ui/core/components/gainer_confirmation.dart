@@ -58,7 +58,8 @@ const gainerConfirmationActionKey = ValueKey<String>(
 );
 
 /// Aktion in einer Bestätigung, etwa „Rückgängig“ nach schnellem
-/// Hinzufügen. [onPressed] läuft höchstens einmal.
+/// Hinzufügen. [onPressed] liefert true, wenn die Aktion gegriffen hat; sie
+/// greift höchstens einmal und läuft nie zweimal gleichzeitig.
 @immutable
 class GainerConfirmationAction {
   const GainerConfirmationAction({
@@ -68,7 +69,11 @@ class GainerConfirmationAction {
 
   /// Beschriftung der Text-Taste, etwa „Rückgängig“.
   final String label;
-  final VoidCallback onPressed;
+
+  /// Führt die Aktion aus. Bei false (abgewiesen oder fehlgeschlagen) bleibt
+  /// die Taste für einen weiteren Versuch stehen; den Grund meldet der
+  /// Aufrufer.
+  final Future<bool> Function() onPressed;
 }
 
 _GainerHudHandle? _activeHud;
@@ -91,10 +96,11 @@ _GainerHudHandle? _activeHud;
 /// Mit [action] trägt die Kapsel rechts (ab Textgröße
 /// [gainerConfirmationActionStackFrom] darunter) eine tonale Text-Taste mit
 /// mindestens 44 pt Trefferfläche, steht mindestens
-/// [gainerConfirmationActionDuration] und blendet nach dem Tipp aus; die
-/// Aktion löst höchstens einmal aus. Nur die Taste nimmt Tipps an, der Rest
-/// der Kapsel bleibt durchlässig. VoiceOver hört „… Rückgängig möglich.“ und
-/// findet die Taste.
+/// [gainerConfirmationActionDuration] und blendet aus, sobald die Aktion
+/// gegriffen hat; die Aktion greift höchstens einmal. Schlägt sie fehl, bleibt
+/// die Taste für einen weiteren Versuch stehen, die Wartezeit beginnt neu.
+/// Nur die Taste nimmt Tipps an, der Rest der Kapsel bleibt durchlässig.
+/// VoiceOver hört „… Rückgängig möglich.“ und findet die Taste.
 Future<void> showGainerConfirmation(
   BuildContext context,
   String message, {
@@ -234,7 +240,10 @@ class _GainerHudState extends State<_GainerHud>
   );
   Timer? _hold;
 
-  /// Die Aktion hat ausgelöst; ein zweiter Tipp bleibt ohne Wirkung.
+  /// Die Aktion läuft; ein weiterer Tipp bleibt so lange ohne Wirkung.
+  bool _running = false;
+
+  /// Die Aktion hat gegriffen; ein weiterer Tipp bleibt ohne Wirkung.
   bool _used = false;
 
   @override
@@ -258,13 +267,28 @@ class _GainerHudState extends State<_GainerHud>
     });
   }
 
-  /// Löst die Aktion genau einmal aus und blendet die Kapsel aus.
-  void _trigger() {
+  /// Führt die Aktion aus, nie zweimal gleichzeitig. Greift sie, blendet die
+  /// Kapsel aus; sonst bleibt die Taste und die Wartezeit beginnt neu.
+  Future<void> _trigger() async {
     final action = widget.action;
-    if (_used || action == null) return;
-    setState(() => _used = true);
+    if (_used || _running || action == null) return;
+    _running = true;
     _hold?.cancel();
-    action.onPressed();
+    var done = false;
+    try {
+      done = await action.onPressed();
+    } finally {
+      _running = false;
+      if (mounted) _settle(done: done);
+    }
+  }
+
+  void _settle({required bool done}) {
+    if (!done) {
+      _hold = Timer(widget.duration, _dismiss);
+      return;
+    }
+    setState(() => _used = true);
     _dismiss();
   }
 
@@ -336,7 +360,7 @@ class _GainerHudState extends State<_GainerHud>
     if (action == null) return line;
     final key = _ActionKey(
       label: action.label,
-      onPressed: _used ? null : _trigger,
+      onPressed: _used ? null : () => unawaited(_trigger()),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
