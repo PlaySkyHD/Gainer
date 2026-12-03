@@ -19,6 +19,16 @@ def bootstrap_command():
     return "\n".join(line[10:] for line in block.splitlines() if line.strip())
 
 
+class WorkflowTriggerTests(unittest.TestCase):
+    def test_pull_request_trigger_and_no_pr_checkout(self):
+        text = (ROOT / ".github/workflows/issue-linkage.yml").read_text()
+        triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        active = [line for line in triggers.splitlines() if not line.lstrip().startswith("#")]
+        self.assertIn("  pull_request:", active)
+        self.assertNotIn("pull_request_target", "\n".join(active))
+        self.assertNotIn("actions/checkout", text)
+
+
 class WorkflowBootstrapTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

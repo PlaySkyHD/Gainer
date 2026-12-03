@@ -12,7 +12,8 @@ See the repository [README](../../README.md) for the feature overview.
 archive SHA-256 values, iOS deployment target and pinned macOS/Xcode runner. The
 Windows SDK is cached under the repository's ignored `artifacts/flutter-sdk`
 directory and is deliberately separate from any preinstalled Flutter SDK.
-CI runs on GitHub's `macos-15` runner, currently an Apple Silicon ARM64 image,
+CI runs on GitHub's `xcode-27` runner with pinned Xcode 27.1 (iOS 27 SDK, as App
+Store Connect requires from April 2027), an Apple Silicon ARM64 image,
 and downloads the official ARM64 archive for the same Flutter 3.47.7 revision
 and Dart 3.13.5 used by the Windows SDK. It verifies the archive SHA-256 and
 checks the runner architecture before use, avoiding Rosetta translation. The
@@ -68,9 +69,9 @@ document a possible first-boot failure after a macOS upgrade and recommend
 generating the dyld shared cache before boot. For a single selected runtime,
 the CI mitigation uses the targeted update form also used by
 [Chromium's iOS simulator setup](https://chromium.googlesource.com/chromium/src/+/93b31d4424cb0fddb7cb5a901f21eb9859270658/ios/build/bots/scripts/iossim_util.py).
-It runs on pinned Xcode 26.3; applicability to this run is not confirmed. The
-change retains the full XCTest suite and uploads its result bundle when one is
-produced.
+That run used the then-pinned Xcode 26.3 on `macos-15`; applicability is not
+confirmed. The change retains the full XCTest suite and uploads its result
+bundle when one is produced.
 
 The iOS simulator gate captures the five fixture-backed tabs and exercise trend
 chart in light and dark appearance. It also captures check-in and nutrition editors in
@@ -121,20 +122,26 @@ the artifact, and do not request an IPA-artifact build until its audience and
 distribution method are intended. TestFlight mode does not attach the IPA;
 Apple processing and manual tester assignment still follow the upload.
 
-The app currently handles its private `gainer://` routes. Universal links are
-not configured yet. They require the final signed app identifier, an
-Associated Domains entitlement, a matching `apple-app-site-association` file
-on the existing HTTPS host, and a verified device install/open test before
-they can be claimed as supported.
+The app handles its private `gainer://` routes and one universal link:
+invitation links `https://gainer.markfort.xyz/accept-invitation#token=…`
+(entitlement `applinks:gainer.markfort.xyz`, `applinks` in the edge's
+`apple-app-site-association`). Flutter's built-in deep linking
+(`FlutterDeepLinkingEnabled`) delivers them; `GainerMobileApp` answers them
+before the navigator sees them, so no navigation error logs the token. Only a
+signed build on a physical iPhone can prove the link opens the app; deploy the
+edge before distributing such a build, because Apple caches the association
+file.
 
 ## Golden tests
 
 Golden tests (`matchesGoldenFile`, tagged `golden` in `dart_test.yaml`) compare
-widget renders against PNGs in `test/**/goldens/` that were generated on Linux;
-macOS rasterizes differently, so the macOS CI job excludes them with
-`flutter test --exclude-tags golden`. They are checked in the Sonar app pipeline
-(`sonar-app.yml`, Ubuntu), and locally on Linux with `flutter test --tags golden`.
-Regenerate references only on Linux with `flutter test --update-goldens --tags golden`.
+widget renders against PNGs in `test/**/goldens/` that match x86-64 Linux
+(`ubuntu-latest`, as in CI). macOS and ARM Linux rasterize slightly differently,
+so run tests there with `flutter test --exclude-tags golden`, as the macOS CI job
+does. The goldens are checked in the Sonar app pipeline (`sonar-app.yml`,
+`ubuntu-latest`), and locally on x86-64 Linux with `flutter test --tags golden`.
+Regenerate references only on x86-64 Linux with
+`flutter test --update-goldens --tags golden`.
 
 ## Architecture boundary
 

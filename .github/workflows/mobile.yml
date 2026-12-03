@@ -119,8 +119,8 @@ jobs:
   # The phase stays in the script so it can come back as its own job.
   ios-simulator:
     name: iOS Simulator build and XCTest
-    runs-on: macos-15
-    timeout-minutes: 45
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -239,7 +239,7 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
 
       - name: iOS Simulator app build
-        timeout-minutes: 12
+        timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -254,7 +254,7 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
       - name: Run complete native XCTest suite
-        timeout-minutes: 12
+        timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -353,7 +353,7 @@ jobs:
     name: Manually requested signed IPA / TestFlight upload
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
     needs: [ios-simulator, flutter-checks, flutter-tests]
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: ios-beta
     steps:
@@ -726,7 +726,7 @@ jobs:
           check(widget, widget_id, "Widget")
           if app.get("Entitlements", {}).get("com.apple.developer.healthkit") is not True:
               raise SystemExit("App provisioning profile does not enable HealthKit.")
-          # Passkeys need webcredentials; profiles grant Associated Domains as "*".
+          # Passkeys (webcredentials) and invitation links (applinks) need Associated Domains; profiles grant it as "*".
           if "com.apple.developer.associated-domains" not in app.get("Entitlements", {}):
               raise SystemExit("App provisioning profile does not enable Associated Domains; enable it for the App ID and regenerate the profile.")
           PY

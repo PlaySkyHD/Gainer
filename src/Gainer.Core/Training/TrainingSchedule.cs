@@ -16,13 +16,22 @@ public sealed class TrainingSchedule : UserOwnedEntity
 
     /// <summary>Day of the last change to mode or slots; nothing is planned before it.</summary>
     public DateOnly ValidFrom { get; set; }
+
+    /// <summary>Sequence only: plan chosen as next ("Überspringen", "Als Nächstes festlegen"); set with <see cref="NextSetAtUtc"/>.</summary>
+    public Guid? NextPlanId { get; set; }
+
+    /// <summary>Sequence only: when <see cref="NextPlanId"/> was chosen; a later finished workout from the list replaces it.</summary>
+    public DateTime? NextSetAtUtc { get; set; }
+
+    /// <summary>Sequence only: training days per week, 1 to 7; null without a goal.</summary>
+    public int? WeeklyGoal { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
 }
 
-/// <summary>One day of the rhythm; a missing plan is a rest day. Weekly position 0 is Monday.</summary>
+/// <summary>One day of the rhythm; a missing plan is a rest day. Weekly position 0 is Monday; in a sequence the order.</summary>
 public sealed class TrainingScheduleSlot : UserOwnedEntity
 {
     public Guid Id { get; init; }
@@ -56,6 +65,9 @@ public enum TrainingScheduleMode
 {
     Cycle,
     Weekly,
+
+    /// <summary>Ordered plans without dates: only the plan due next is derived.</summary>
+    Sequence,
 }
 
 /// <summary>Maps schedule modes to their wire and storage values.</summary>
@@ -63,11 +75,13 @@ public static class TrainingScheduleModes
 {
     public const string Cycle = "cycle";
     public const string Weekly = "weekly";
+    public const string Sequence = "sequence";
 
     public static string ToWireValue(TrainingScheduleMode mode) => mode switch
     {
         TrainingScheduleMode.Cycle => Cycle,
         TrainingScheduleMode.Weekly => Weekly,
+        TrainingScheduleMode.Sequence => Sequence,
         _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
 
@@ -80,6 +94,9 @@ public static class TrainingScheduleModes
                 return true;
             case Weekly:
                 mode = TrainingScheduleMode.Weekly;
+                return true;
+            case Sequence:
+                mode = TrainingScheduleMode.Sequence;
                 return true;
             default:
                 mode = default;

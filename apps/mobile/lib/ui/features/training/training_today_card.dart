@@ -35,6 +35,15 @@ enum TrainingTodayLayout {
 /// und öffnen so das Kontext-Sheet. Läuft ein Training, zeigt die Karte es
 /// mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
 /// und [onResume] gesetzt sind.
+///
+/// In der Reihenfolge (Spec „Heute-Karte in der Reihenfolge“) zeigt die
+/// Karte statt eines Tagesplans den Plan „als Nächstes“ mit „Starten“, nach
+/// einem heute beendeten Training „Heute erledigt: B · Als Nächstes: C“ ohne
+/// Taste und ohne aktiven Plan „Rhythmus bearbeiten“; mit Wochenziel
+/// zusätzlich den Wochenfortschritt. Das Menü „…“ bietet dort nur
+/// „Überspringen“ und „Als Nächstes festlegen“ und meldet die Wahl über
+/// [onSequenceAction]; langes Drücken und die VoiceOver-Aktion
+/// „Tagesaktionen“ bieten dieselben Aktionen im Kontext-Sheet an.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,
@@ -46,6 +55,7 @@ class TrainingTodayCard extends StatelessWidget {
     this.clock,
     this.layout = TrainingTodayLayout.inline,
     this.exerciseNamesOf,
+    this.onSequenceAction,
     super.key,
   });
 
@@ -75,6 +85,10 @@ class TrainingTodayCard extends StatelessWidget {
   /// Plannamen, in beiden Aufbauten. Ohne Wert entfällt die Zeile.
   final List<String> Function(String planId)? exerciseNamesOf;
 
+  /// Tagesaktion der Reihenfolge aus dem Menü „…“; ohne Wert hat die Karte
+  /// dort kein Menü.
+  final ValueChanged<SequenceAction>? onSequenceAction;
+
   /// So viele Übungen nennt die Zeile unter dem Plannamen, danach „N
   /// weitere“.
   static const shownExercises = 3;
@@ -89,7 +103,12 @@ class TrainingTodayCard extends StatelessWidget {
     required bool running,
   }) {
     if (running) return true;
-    if (projection.schedule == null) return false;
+    final schedule = projection.schedule;
+    if (schedule == null) return false;
+    if (schedule.isSequence) {
+      return projection.nextInSequence() != null &&
+          projection.finishedOn(projection.today).isEmpty;
+    }
     return projection.day(projection.today).trainings.any((t) => t.isOpen);
   }
 
@@ -119,8 +138,22 @@ class TrainingTodayCard extends StatelessWidget {
         ),
       );
     }
-    if (projection.schedule == null) {
+    final schedule = projection.schedule;
+    if (schedule == null) {
       return _panel ? _PanelSetup(onSetup: onSetup) : _setup(colors);
+    }
+    if (schedule.isSequence) {
+      return KeyedSubtree(
+        key: _todayCardKey,
+        child: _SequenceToday(
+          projection: projection,
+          panel: _panel,
+          onStart: onStart,
+          onEdit: onSetup,
+          onAction: onSequenceAction,
+          exerciseLine: _exerciseLine,
+        ),
+      );
     }
 
     final trainings = projection.day(projection.today).trainings;
@@ -431,6 +464,12 @@ const _todayCardKey = ValueKey('training-today-card');
 /// Schlüssel des Titels (Planname bzw. laufendes Training).
 const _todayTitleKey = ValueKey('training-today-title');
 
+/// Schlüssel der Start-Schaltfläche der Karte „Heute“, auf den Tests zugreifen.
+const _todayStartKey = ValueKey('training-today-start');
+
+/// Kicker des nächsten Plans in der Reihenfolge.
+const _nextKicker = 'Als Nächstes';
+
 class _SetupButton extends StatelessWidget {
   const _SetupButton({required this.onSetup});
 
@@ -503,6 +542,7 @@ class _OpenToday extends StatelessWidget {
     required this.menu,
     required this.start,
     required this.onStart,
+    this.progress,
   });
 
   final String kicker;
@@ -512,6 +552,9 @@ class _OpenToday extends StatelessWidget {
   final Widget? menu;
   final String start;
   final VoidCallback onStart;
+
+  /// Wochenfortschritt der Reihenfolge, falls ein Ziel gesetzt ist.
+  final WeekProgress? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -523,23 +566,33 @@ class _OpenToday extends StatelessWidget {
       meta: exercises,
       trailing: menu,
       action: GainerPillButton(
-        key: const ValueKey('training-today-start'),
+        key: _todayStartKey,
         label: start,
         icon: CupertinoIcons.play_fill,
         expand: true,
         onPressed: onStart,
       ),
-      child: lines.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, line) in lines.indexed) ...[
-                  if (index > 0) const SizedBox(height: GainerSpacing.xxs),
-                  Text(line, style: meta),
-                ],
-              ],
-            ),
+      child: _details(meta),
+    );
+  }
+
+  /// Weitere Trainings von heute und der Wochenfortschritt der Reihenfolge;
+  /// ohne beides kein Inhalt unter der Übungszeile.
+  Widget? _details(TextStyle meta) {
+    final week = progress;
+    if (lines.isEmpty && week == null) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, line) in lines.indexed) ...[
+          if (index > 0) const SizedBox(height: GainerSpacing.xxs),
+          Text(line, style: meta),
+        ],
+        if (week != null) ...[
+          if (lines.isNotEmpty) const SizedBox(height: GainerSpacing.xxs),
+          WeekProgressLine(progress: week),
+        ],
+      ],
     );
   }
 }
@@ -698,6 +751,232 @@ class _Title extends StatelessWidget {
         ),
         Text(name, style: style),
       ],
+    );
+  }
+}
+
+/// Karte „Heute“ in der Reihenfolge, als Zeile im Trainings-Tab oder als
+/// Panel der Übersicht.
+class _SequenceToday extends StatelessWidget {
+  const _SequenceToday({
+    required this.projection,
+    required this.panel,
+    required this.onStart,
+    required this.onEdit,
+    required this.onAction,
+    required this.exerciseLine,
+  });
+
+  final TrainingScheduleProjection projection;
+  final bool panel;
+  final ValueChanged<String> onStart;
+  final VoidCallback onEdit;
+  final ValueChanged<SequenceAction>? onAction;
+  final String? Function(String planId) exerciseLine;
+
+  /// Name des heute zuletzt beendeten Trainings: der Plan, sonst der Titel.
+  String? _doneToday() {
+    final finished = projection.finishedOn(projection.today);
+    if (finished.isEmpty) return null;
+    final last = finished.reduce(
+      (a, b) => b.endedAtUtc!.isAfter(a.endedAtUtc!) ? b : a,
+    );
+    final planId = last.sourcePlanId;
+    return planId == null ? last.title : projection.planName(planId);
+  }
+
+  Widget? _menu() {
+    final handler = onAction;
+    if (handler == null) return null;
+    final sections = sequenceMenuSections(projection, handler);
+    if (sections.isEmpty) return null;
+    return GainerMenuButton(
+      buttonKey: const ValueKey('training-today-actions'),
+      icon: CupertinoIcons.ellipsis,
+      semanticLabel: 'Tagesaktionen',
+      plain: true,
+      sections: sections,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final next = projection.nextInSequence();
+    final progress = projection.weekProgress();
+    final menu = _menu();
+    final Widget body;
+    if (next == null) {
+      body = _SequenceNoPlan(onEdit: onEdit, progress: progress);
+    } else if (_doneToday() case final done?) {
+      body = _SequenceDone(
+        title:
+            'Heute erledigt: $done · '
+            'Als Nächstes: ${projection.planName(next)}',
+        progress: progress,
+        trailing: panel ? null : menu,
+      );
+    } else {
+      // Der nächste Plan ist wie ein offenes Training ein Jetzt-Panel
+      // (R5 E #8), mit dem Wochenfortschritt unter der Übungszeile.
+      body = _OpenToday(
+        kicker: _nextKicker,
+        name: projection.planName(next),
+        exercises: exerciseLine(next),
+        lines: const [],
+        menu: menu,
+        start: panel ? 'Training starten' : 'Starten',
+        progress: progress,
+        onStart: () => onStart(next),
+      );
+    }
+    final Widget card = switch (body) {
+      _OpenToday() => body,
+      _ when panel => _PanelToday(menu: menu, child: body),
+      _ => GainerCard(child: body),
+    };
+    final handler = onAction;
+    if (menu == null || handler == null) return card;
+    return _withDayActions(context, card, handler);
+  }
+
+  /// Langes Drücken und die VoiceOver-Aktion „Tagesaktionen“ öffnen wie bei
+  /// der Karte im Wochenplan das Kontext-Sheet, hier mit den Aktionen der
+  /// Reihenfolge.
+  Widget _withDayActions(
+    BuildContext context,
+    Widget card,
+    ValueChanged<SequenceAction> handler,
+  ) {
+    Future<void> openActions() async {
+      GainerHaptics.confirm();
+      final action = await chooseSequenceAction(context, projection);
+      if (action != null) handler(action);
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onLongPress: openActions,
+        child: card,
+      ),
+    );
+  }
+}
+
+/// „Heute erledigt: B · Als Nächstes: C“ mit Haken, ohne Taste.
+class _SequenceDone extends StatelessWidget {
+  const _SequenceDone({
+    required this.title,
+    required this.progress,
+    this.trailing,
+  });
+
+  final String title;
+  final WeekProgress? progress;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const TrainingDoneMark(),
+            const SizedBox(width: GainerSpacing.xs),
+            Expanded(
+              child: Text(
+                title,
+                key: _todayTitleKey,
+                style: GainerTypography.headline.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        if (progress case final value?) ...[
+          const SizedBox(height: GainerSpacing.xxs),
+          WeekProgressLine(progress: value),
+        ],
+      ],
+    );
+  }
+}
+
+/// Alle Pläne der Reihenfolge archiviert: Hinweis und „Rhythmus bearbeiten“.
+class _SequenceNoPlan extends StatelessWidget {
+  const _SequenceNoPlan({required this.onEdit, required this.progress});
+
+  final VoidCallback onEdit;
+  final WeekProgress? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Kein aktiver Plan im Rhythmus',
+          key: _todayTitleKey,
+          style: GainerTypography.headline.copyWith(color: colors.primaryText),
+        ),
+        if (progress case final value?) ...[
+          const SizedBox(height: GainerSpacing.xxs),
+          WeekProgressLine(progress: value),
+        ],
+        const SizedBox(height: GainerSpacing.s),
+        GainerPillButton(
+          key: const ValueKey('training-today-edit-schedule'),
+          label: 'Rhythmus bearbeiten',
+          icon: CupertinoIcons.calendar,
+          variant: GainerPillVariant.tonal,
+          expand: true,
+          onPressed: onEdit,
+        ),
+      ],
+    );
+  }
+}
+
+/// „Diese Woche: 2 von 3 Trainingstagen“, ab Erreichen mit Haken. VoiceOver
+/// liest denselben Text.
+class WeekProgressLine extends StatelessWidget {
+  const WeekProgressLine({required this.progress, super.key});
+
+  final WeekProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.label.copyWith(color: colors.secondaryText);
+    return Semantics(
+      key: const ValueKey('training-week-progress'),
+      container: true,
+      label: progress.label,
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          if (progress.reached) ...[
+            Icon(
+              CupertinoIcons.checkmark,
+              size: GainerDesign.glyph(context, 14),
+              color: colors.secondaryText,
+            ),
+            const SizedBox(width: GainerSpacing.xxs),
+          ],
+          Flexible(child: Text(progress.label, style: style)),
+        ],
+      ),
     );
   }
 }

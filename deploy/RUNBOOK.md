@@ -101,7 +101,19 @@ Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 Do not use `preload` until every subdomain is permanently HTTPS-only.
 
-Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. Invite colleagues through the operator endpoints; this role never grants access to fitness data.
+Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. The account gets two Identity roles: `AccountOwner` (the operator of server and infrastructure; only this command grants it) and `AccountOperator` (admin of the account management). Invite colleagues in the app; an admin can make other active accounts admins there. Neither role grants access to fitness data. The migration `AddAccountOwnerRole` gives every account that was `AccountOperator` before it also `AccountOwner`, so an existing operator keeps the server command below.
+
+### Invitation links (universal links)
+
+Invitation links have the form `https://gainer.markfort.xyz/accept-invitation#token=…`. The token sits in the fragment, which browsers never send, so it reaches neither host Caddy nor the edge. With the app installed, iOS opens the link in Gainer; without it the edge answers `/accept-invitation` with a static hint page.
+
+Apple fetches `/.well-known/apple-app-site-association` through its CDN and caches it. Roll out edge and backend first, check that the file lists `applinks` for `/accept-invitation`, and only then distribute an app build with the `applinks:` entitlement:
+
+```sh
+curl -fsS https://gainer.markfort.xyz/.well-known/apple-app-site-association
+```
+
+Verify a new link on a physical iPhone with the TestFlight build, once with Gainer closed and once with it running. Apple may serve the new file only after some time.
 
 ### Pre-migration backup
 
@@ -127,7 +139,7 @@ docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f de
 
 The operator can correct the primary and secondary muscles of their own custom exercises without database access. Never use a raw SQL `UPDATE`: it bypasses the sync change feed, so devices never receive the change and can overwrite it. The API image's `--apply-exercise-muscles` command updates each exercise through the regular custom-exercise update, raises its version and writes one change-feed batch.
 
-Scope (documented exception in `.agents/instructions/security.instructions.md`): only the operator's own account (Identity role `AccountOperator`), only the muscle assignment of its own exercises. Any other account is rejected.
+Scope (documented exception in `.agents/instructions/security.instructions.md`): only the operator's own account (Identity role `AccountOwner`), only the muscle assignment of its own exercises. Any other account is rejected, including admins promoted in the app, who have `AccountOperator` only.
 
 The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command still exists in the API image and reads its payload from standard input or `GAINER_EXERCISE_MUSCLE_FIX`. Run it only manually on the server, never while a deployment is queued or running, and only after all devices have synced: a pending local edit of the same exercise becomes a conflict. Delete any leftover repository secret `EXERCISE_MUSCLE_FIX` (it holds an email address and exercise names). An automated path needs a decision and its own documentation here.
 

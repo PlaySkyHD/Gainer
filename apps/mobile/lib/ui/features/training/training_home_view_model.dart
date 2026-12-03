@@ -50,13 +50,20 @@ class TrainingHomeViewModel extends ChangeNotifier {
 
   /// Vorschau für die Karte „Heute“ im Tagebuch, nur wenn heute ein Training
   /// geplant und noch offen ist und keines läuft. Erledigt, Ruhetag, ohne
-  /// Rhythmus und „Fortsetzen“ bleiben den Plänen und der Minileiste.
+  /// Rhythmus und „Fortsetzen“ bleiben den Plänen und der Minileiste. In der
+  /// Reihenfolge gilt der Plan „als Nächstes“ als offen, solange heute noch
+  /// kein Training beendet wurde.
   TrainingScheduleProjection? get openToday {
     final current = projection;
-    if (current == null ||
-        current.schedule == null ||
-        activeWorkout.active != null) {
+    final schedule = current?.schedule;
+    if (current == null || schedule == null || activeWorkout.active != null) {
       return null;
+    }
+    if (schedule.isSequence) {
+      final open =
+          current.nextInSequence() != null &&
+          current.finishedOn(current.today).isEmpty;
+      return open ? current : null;
     }
     final today = current.day(current.today).trainings;
     return today.any((training) => training.isOpen) ? current : null;

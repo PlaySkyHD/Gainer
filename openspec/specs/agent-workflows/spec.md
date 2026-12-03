@@ -220,14 +220,29 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
 
 #### Scenario: Nachprüfung nach der Verknüpfung
-- **GIVEN** der `pull_request_target`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
+- **GIVEN** der `pull_request`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
 - **WHEN** create-pull-request den Metadaten-Check nach der Link-Änderung neu auswertet
-- **THEN** wartet es diesen Lauf ab und startet ihn bei einem anderen Ergebnis als `success` neu; ein Dispatch, der den PR-Lauf über die gemeinsame Concurrency-Gruppe abbrechen würde, kommt nur ohne PR-Lauf für den Head zum Einsatz.
+- **THEN** wartet es diesen Lauf ab und startet ihn bei einem anderen Ergebnis als `success` neu; ein Dispatch, der den PR-Lauf über die gemeinsame Concurrency-Gruppe abbrechen würde, kommt nur zum Einsatz, wenn für den Head kein PR-Lauf existiert oder keiner einen Job gestartet hat.
+
+#### Scenario: PR-Lauf mit Startfehler
+- **GIVEN** der `pull_request`-Lauf des aktuellen Heads endet mit `startup_failure`, ohne Job und ohne Check-Run am Head, und GitHub lehnt einen Rerun ab
+- **WHEN** create-pull-request oder file-pr den Check nachprüft
+- **THEN** stößt es den Check per `gh workflow run issue-linkage.yml --ref main -f pr_number=<pr>` an, statt einen Rerun oder Body-Edit zu versuchen, und wiederholt das nach jedem weiteren Push am neuen Head, solange der PR-Lauf so endet.
 
 #### Scenario: Unvertrauenswürdiger PR-Code
-- **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
+- **GIVEN** ein PR verändert Skripte, etwa `issue_linkage.py` oder `github_api.py`
 - **WHEN** der Metadaten-Workflow läuft
-- **THEN** führt er ausschließlich Code aus dem vertrauenswürdigen Default-Branch aus.
+- **THEN** lädt er diese Helfer ausschließlich vom vertrauenswürdigen Default-Branch und checkt den PR-Head nie aus. Die Workflow-Datei selbst kommt bei `pull_request` aus dem PR-Branch; das ist akzeptiert, weil nur Collaborators mit Schreibrecht Branches im Repository anlegen.
+
+#### Scenario: Trigger in einem öffentlichen Repository
+- **GIVEN** GitHub blockiert `pull_request_target` in öffentlichen Repositories standardmäßig
+- **WHEN** ein PR aus einem Branch des Repositorys geöffnet oder aktualisiert wird
+- **THEN** startet `issue-linkage.yml` über `pull_request` ohne `startup_failure` und veröffentlicht den Check „Issue linkage“ am Head, ohne Dispatch.
+
+#### Scenario: PR aus einem Fork
+- **GIVEN** ein PR kommt aus einem Fork und der `pull_request`-Lauf erhält nur einen Lesetoken
+- **WHEN** der Metadaten-Workflow den Check veröffentlichen will
+- **THEN** scheitert der Lauf sichtbar, statt einen grünen Check zu erzeugen.
 
 ### Requirement: Designphase und belegte Refinement-Bereitschaft
 Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung, Entscheidungen, Verträgen und Umsetzungs-/Prüfplan veröffentlichen. Delivery und direkte Issue-Implementierung SHALL diese aktuelle Evidenz in beiden Modi vor Umsetzung prüfen. Status oder Label allein SHALL nicht genügen. Fehlende materielle Planung SHALL zurück ins Refinement führen, ohne Exploration innerhalb von Delivery.
@@ -387,12 +402,17 @@ Das Repository SHALL ein Skript `scripts/regenerate_migration.py` bereitstellen,
 - **THEN** bricht es mit einer Meldung ab, ohne Dateien zu ändern.
 
 ### Requirement: Von Sonar importierte CA-Regeln lokal melden
-Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1861 ausgeschaltet bleiben.
+Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869 sowie die MSTest-Analyzer-Regeln MSTEST0037, MSTEST0049 und MSTEST0068, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1861 ausgeschaltet bleiben.
 
 #### Scenario: Verletzung in einem Testprojekt
 - **GIVEN** eine Testmethode übergibt `new JsonSerializerOptions(JsonSerializerDefaults.Web)` direkt an `JsonSerializer.SerializeToElement`
 - **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
 - **THEN** bricht der Build mit CA1869 ab, bevor Sonar die Verletzung meldet.
+
+#### Scenario: MSTest-Assertion in einem Integrationstest
+- **GIVEN** ein neuer Test prüft `Assert.AreEqual(1, values.Count(value => value == 1))`
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** bricht der Build mit MSTEST0037 ab, bevor Sonar die Verletzung meldet.
 
 #### Scenario: Generierte Migration
 - **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }`
@@ -538,3 +558,193 @@ Jeder von Agenten oder Menschen erstellte PR SHALL genau einen archivierten Open
 - **GIVEN** ein Agent sucht die Regel zum OpenSpec-Change
 - **WHEN** er `implement-issue`, `refine-issue` oder `refinement-readiness.md` liest
 - **THEN** verweisen diese für die vollständige Regel auf `code-review.instructions.md` und nennen nur die Folge für ihren eigenen Schritt.
+
+### Requirement: AppHost-Callbacks als Coverage-Falle nennen
+Die Backend-Instructions SHALL im Punkt zum Sonar-Gate festhalten, dass `AppHostTopologyTests` keine Callbacks in `src/Gainer.AppHost/Program.cs` ausführt, Lambdas in `WithArgs`/`WithEnvironment` deshalb als nie ausgeführte Zeilen zählen und Werte direkt an `WithArgs(params object[])` bzw. `WithEnvironment(name, value)` zu übergeben sind.
+
+#### Scenario: Neues Argument mit Secret im AppHost
+- **GIVEN** ein Agent ergänzt im AppHost ein Container-Argument, das einen geheimen Parameter enthält
+- **WHEN** er `src/Gainer.AppHost/Program.cs` bearbeitet und die dafür geladenen Backend-Instructions befolgt
+- **THEN** übergibt er einen `ReferenceExpression` direkt an `WithArgs` statt eines Callbacks, und die neue Zeile zählt in Sonar als abgedeckt.
+
+### Requirement: Beleg für erwartetes Fremdwerkzeug-Verhalten im Refinement
+Hängt ein erwartetes Ergebnis oder Akzeptanzkriterium vom Verhalten eines Fremdwerkzeugs ab, etwa restic, pg_restore oder Docker Compose, SHALL das Refinement es mit einem kurzen Lauf in einem Container (Befehl, Version, Ausgabe) oder mit der zitierten Doku-Stelle samt Version belegen. Das gilt für jedes Issue, nicht nur für Bugs. Fehlt der Beleg, SHALL der Delivery-Preflight `blocked-needs-refinement` liefern, ohne selbst nachzustellen.
+
+#### Scenario: Akzeptanzkriterium aus angenommener Werkzeugsemantik
+- **GIVEN** ein Issue erwartet nach zwei Backups genau einen Snapshot und leitet das nur aus der angenommenen Semantik von `restic forget` ab
+- **WHEN** das Refinement das Kriterium festschreibt
+- **THEN** führt es vorher einen kurzen Lauf in einem Container aus oder zitiert die Doku-Stelle mit Version und hält Befehl, Version und Ausgabe beziehungsweise die Fundstelle im Issue fest
+
+#### Scenario: Preflight ohne Beleg
+- **GIVEN** ein Issue enthält ein vom Fremdwerkzeug abhängiges Akzeptanzkriterium ohne Lauf- oder Doku-Beleg
+- **WHEN** der Delivery-Preflight die Bereitschaft prüft
+- **THEN** liefert er `blocked-needs-refinement` mit dem fehlenden Beleg als Lücke
+
+### Requirement: Pfad der gepinnten OpenSpec-CLI nennen
+Der Abschnitt „OpenSpec“ in `.agents/instructions/code-review.instructions.md` SHALL die gepinnte OpenSpec-CLI nennen: einmal pro Worktree `npm ci --ignore-scripts --prefix tools/openspec`, dann `tools/openspec/node_modules/.bin/openspec` statt `openspec`. `implement-issue`, `pr-delivery` und `code-review` SHALL dafür auf diesen Abschnitt verweisen, statt die Regel zu wiederholen.
+
+#### Scenario: Erster OpenSpec-Befehl in einem neuen Worktree
+- **GIVEN** ein Agent setzt ein Issue in einem frischen Worktree ohne global installierte OpenSpec-CLI um
+- **WHEN** er `implement-issue` Schritt 1 vor dem Proposal liest
+- **THEN** installiert er die gepinnte CLI unter `tools/openspec/` und ruft sie über `tools/openspec/node_modules/.bin/openspec` auf, ohne die Workflow-Datei zu durchsuchen
+
+#### Scenario: Delegierter Reviewer prüft Specs
+- **GIVEN** ein Reviewer erhält über `code-review` die Review-Instructions für einen PR mit OpenSpec-Change
+- **WHEN** er `openspec validate --specs --strict` ausführen will
+- **THEN** findet er im Abschnitt „OpenSpec“ den Pfad der gepinnten CLI und lässt die Spec-Prüfung nicht als „nicht verfügbar“ aus
+
+### Requirement: Archivierung vor dem Review vor dem Push
+`implement-issue` SHALL nach dem Implementierungs-Commit den Change mit Sync in die Hauptspecs als eigenen Commit archivieren und `openspec validate --specs --strict` bestehen, bevor das Review vor dem Push läuft. Ändert eine Nacharbeit Proposal, Design, Spec-Deltas oder Tasks, SHALL es den Archiv-Commit per `git revert` zurücknehmen, den Change ändern und vor dem nächsten Review neu archivieren. Reine Codekorrekturen SHALL das Archiv belassen. `pr-delivery` SHALL nur Fehlendes nachholen.
+
+#### Scenario: Review vor dem Push
+- **GIVEN** ein Agent hat einen Change über `implement-issue` vollständig umgesetzt
+- **WHEN** er das Review vor dem Push über `code-review` startet
+- **THEN** liegt der Change bereits unter `openspec/changes/archive/`, die Hauptspecs sind synchronisiert und strikt validiert, und der Reviewer meldet keine fehlende Archivierung
+
+#### Scenario: Befund betrifft die Spec
+- **GIVEN** ein Review verlangt eine Änderung an einer Anforderung des bereits archivierten Changes
+- **WHEN** der Agent den Befund behebt
+- **THEN** nimmt er Archivierung und Sync per `git revert` des Archiv-Commits zurück, ändert den aktiven Change und archiviert ihn vor dem nächsten Review erneut
+
+#### Scenario: Reine Codekorrektur
+- **GIVEN** ein Review-Befund betrifft nur Code innerhalb bestehender Tasks
+- **WHEN** der Agent ihn behebt
+- **THEN** bleiben archivierter Change und Hauptspecs unverändert
+
+### Requirement: Zielskill-Aufruf in run-with-retro
+`run-with-retro` SHALL den beauftragten Zielskill über den Skill-Mechanismus der Laufzeit mit dem Originalauftrag aufrufen. Das bloße Lesen der SKILL.md des Zielskills und das Nachbauen seiner Schritte SHALL nicht als Aufruf gelten. Die Regel SHALL ohne laufzeitspezifische Toolnamen formuliert sein.
+
+#### Scenario: Ideenaufnahme über run-with-retro
+- **GIVEN** ein Agent führt `run-with-retro` mit dem Zielskill `create-idea` aus
+- **WHEN** er Schritt 2 ausführt
+- **THEN** ruft er `create-idea` über den Skill-Mechanismus seiner Laufzeit mit dem Originalauftrag auf, statt nur dessen SKILL.md zu lesen und das Issue selbst anzulegen
+
+### Requirement: Längengrenze von MODIFIED-Anforderungen vor der Implementierung
+`implement-issue` SHALL in Schritt 2 darauf hinweisen, dass `openspec validate <change> --strict` die Länge von MODIFIED-Anforderungen nicht prüft. Der Anforderungstext ohne Szenarien SHALL unter 500 Zeichen bleiben. Eine neue Pflicht SHALL als eigene ADDED-Anforderung angelegt werden, statt eine bestehende Anforderung zu verlängern.
+
+#### Scenario: Neue Pflicht zu einer bestehenden Anforderung
+- **GIVEN** ein Change soll einer bestehenden Anforderung eine weitere Pflicht hinzufügen
+- **WHEN** der Agent in `implement-issue` Schritt 2 Scope und Change-Validierung prüft
+- **THEN** legt er die Pflicht als eigene ADDED-Anforderung an oder hält den MODIFIED-Text unter 500 Zeichen, sodass `openspec validate --specs --strict` nach dem Archivieren keine zu lange Anforderung meldet
+
+### Requirement: Review vor dem Push als PR-Review
+`pr-delivery` SHALL ein abgeschlossenes `code-review` vor dem Push aus `implement-issue` als PR-Review übernehmen, wenn es an genau der PR-Head-SHA den vollständigen Diff gegen `git merge-base origin/main <head>` geprüft hat. Der Head legt diese Merge-Basis fest; `pr-delivery` SHALL sie selbst ermitteln und keine Basis-SHA im Beleg verlangen. Bei neuem Head SHALL `pr-delivery` eine neue Review-Runde starten.
+
+#### Scenario: PR am unverändert geprüften Head
+- **GIVEN** `implement-issue` hat den vollständigen Diff vor dem Push an Head-SHA H gegen `git merge-base origin/main H` über `code-review` geprüft
+- **WHEN** `pr-delivery` den PR mit Head H erstellt
+- **THEN** gilt dieses Review als PR-Review und `pr-delivery` startet keine zweite Runde am selben Head
+
+#### Scenario: Neuer Head nach PR-Erstellung
+- **GIVEN** ein Review vor dem Push liegt für Head H vor
+- **WHEN** ein Fix oder Main-Merge den PR-Head auf H2 ändert
+- **THEN** startet `pr-delivery` eine neue `code-review`-Runde am aktuellen Head
+
+### Requirement: Retro prüft Namen gegen origin/main
+`retro` SHALL in einem Befund genannte Namen und Pfade gegen `origin/main` prüfen. Stammen sie aus einem noch offenen PR, SHALL der Issue-Body einen Abschnitt **Abhängigkeit** mit dem PR und dessen Issue enthalten, und retro SHALL nach dem Anlegen über `link-issue-relations` die native Abhängigkeit `blocked-by` auf dieses Issue setzen. Hat der PR kein Issue, SHALL nur der PR genannt werden.
+
+#### Scenario: Befund zu Code aus offenem PR
+- **GIVEN** ein Retro-Befund nennt eine Testnaht, die nur im offenen PR #552 zu Issue #551 existiert
+- **WHEN** retro das Issue anlegt
+- **THEN** nennt der Body unter **Abhängigkeit** PR #552 und Issue #551, und das neue Issue ist nativ `blocked-by` #551
+
+### Requirement: Readiness weist Namen auf origin/main nach
+`refine-issue` SHALL im Issue genannte Typen, Member und Pfade auf `origin/main` nachweisen. Fehlen sie, weil sie aus einem offenen PR stammen, SHALL das Ergebnis `blocked-by-dependency` statt `ready` sein; im schreibenden Refinement SHALL die native Abhängigkeit über `link-issue-relations` auf das Issue des PRs gesetzt werden.
+
+#### Scenario: Preflight mit Code aus offenem PR
+- **GIVEN** ein Issue beschreibt eine Naht, die auf `origin/main` fehlt und nur im offenen PR #552 existiert
+- **WHEN** der Readiness-Preflight läuft
+- **THEN** lautet das Ergebnis `blocked-by-dependency`, nicht `ready`
+
+### Requirement: Ausnahme für gestapelte PRs
+`deliver-issues` SHALL gestapelte PRs standardmäßig verbieten. Eine Ausnahme SHALL nur in hybrid mit ausdrücklicher Nutzerfreigabe für den konkreten PR und nur per `gh stack link` gelten, nie per bloßem `gh pr create --base <feature-branch>`. Gemergt SHALL erst nach dem Basis-PR werden, wenn die Basis `main` ist. In agentic SHALL es keine Ausnahme geben. `create-pull-request` SHALL nur auf diese Regel verweisen.
+
+#### Scenario: Stapel in agentic
+- **GIVEN** ein Issue braucht Code aus einem offenen PR und der Lauf ist agentic
+- **WHEN** deliver-issues den PR anlegen würde
+- **THEN** legt es keinen gestapelten PR an und das Issue bleibt `blocked-by-dependency`
+
+#### Scenario: Freigegebener Stapel in hybrid
+- **GIVEN** der Nutzer gibt in hybrid einen konkreten PR als Stapel frei und `gh stack` ist installiert
+- **WHEN** der PR angelegt wird
+- **THEN** geschieht das per `gh stack link <basis-pr> <branch>`, und gemergt wird erst nach dem Basis-PR mit Basis `main`
+
+### Requirement: Retro-Issues nennen Akzeptanzkriterien und Ziel-Capability
+Die Body-Vorlage für `agent-retro`-Issues in `retro` SHALL neben Beobachtung, Ursache, Vorschlag und Kategorie die Abschnitte **Akzeptanzkriterien** (ein bis drei beobachtbare Prüfungen) und **Ziel-Capability** (OpenSpec-Capability des späteren Changes) vorgeben. `create-issue` SHALL für `agent-retro` dieselben Teile nennen. Die Zuordnung der Capability SHALL auf den Abschnitt „OpenSpec“ in `code-review.instructions.md` verweisen, statt sie zu kopieren.
+
+#### Scenario: Retro legt ein Issue für eine Skill-Regel an
+- **GIVEN** ein Retro-Befund schlägt eine Änderung an einer Skill-Datei unter `.agents/skills/` vor
+- **WHEN** retro das Issue über create-issue anlegt
+- **THEN** enthält der Body **Akzeptanzkriterien** mit beobachtbaren Prüfungen und **Ziel-Capability** `agent-workflows`, sodass der Readiness-Preflight beides nicht ableiten muss
+
+### Requirement: Ideenpfad in run-with-retro
+Soll `refinement` in `run-with-retro` eine rohe Idee bearbeiten, SHALL der Agent `create-idea`, danach dessen Retro und anschließend `refinement` mit der bestätigten Issue-URL jeweils über den Skill-Mechanismus der Laufzeit aufrufen. Das bloße Lesen einer SKILL.md SHALL auch hier nicht als Aufruf gelten. Die Regel SHALL ohne laufzeitspezifische Toolnamen formuliert sein.
+
+#### Scenario: Rohe Idee vor refinement
+- **GIVEN** ein Agent führt `run-with-retro` mit dem Zielskill `refinement` für eine rohe Idee aus
+- **WHEN** er Schritt 2 ausführt
+- **THEN** ruft er zuerst `create-idea`, danach `retro` und anschließend `refinement` mit der bestätigten Issue-URL jeweils über den Skill-Mechanismus seiner Laufzeit auf, statt deren SKILL.md nur zu lesen und die Schritte nachzubauen
+
+### Requirement: Transkript-Slug in der Retro
+Retro Schritt 1 und der Docstring von `scripts/agent-usage.py` SHALL den Slug unter `~/.claude/projects/` als Arbeitsverzeichnis der Session beschreiben, in dem jedes `/` und jedes `.` durch `-` ersetzt ist. Retro Schritt 1 SHALL zusätzlich nennen, wie der Ordner über `ls ~/.claude/projects | grep <letztes Pfadsegment>` gefunden wird.
+
+#### Scenario: Retro in einem T3-Worktree
+- **GIVEN** eine Session lief im Arbeitsverzeichnis `/home/<user>/.t3/worktrees/Gainer/<id>`
+- **WHEN** der Agent nach Retro Schritt 1 den Slug für `agent-usage.py` bildet
+- **THEN** verwendet er `-home-<user>--t3-worktrees-Gainer-<id>` und findet das Transkript
+
+### Requirement: PR-Wartehelfer meldet fehlende Issue-Verknüpfungsprüfung
+Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Issue linkage“, SHALL `scripts/pr_wait.py` den PR als `pending` melden und die Reparatur nennen: bei einem unfertigen Lauf Warten ohne Dispatch, bei einem gestarteten Lauf `gh run rerun <id>` des jüngsten, nur wenn alle Läufe `startup_failure` haben den Dispatch `gh workflow run issue-linkage.yml --ref main -f pr_number=<n>`. Ein unfertiger Dispatch-Lauf des Workflows gilt als unfertiger Lauf.
+
+#### Scenario: Startfehler ohne Check
+- **GIVEN** alle Checks am Head sind grün, jeder Lauf von `issue-linkage.yml` endete mit `startup_failure` und es gibt keinen Check „Issue linkage“
+- **WHEN** ein Agent `python3 scripts/pr_wait.py <pr> --once` ausführt
+- **THEN** lautet das Ergebnis `pending` statt `ready`, und die Meldung nennt den Dispatch-Befehl mit dem Zusatz `(PR run did not start)`.
+
+#### Scenario: Gestarteter oder laufender PR-Lauf
+- **GIVEN** am Head endete ein Lauf von `issue-linkage.yml` mit `failure` oder `cancelled`, oder ein Lauf am Head oder ein Dispatch-Lauf des Workflows ist noch nicht abgeschlossen, und es gibt keinen Check „Issue linkage“
+- **WHEN** der Agent die Prüfung ausführt
+- **THEN** lautet das Ergebnis `pending`, und die Meldung nennt `gh run rerun <id>` des jüngsten gestarteten Laufs beziehungsweise Warten auf den laufenden, aber keinen Dispatch.
+
+#### Scenario: Check nach Reparatur vorhanden
+- **GIVEN** derselbe Head trägt zusätzlich einen erfolgreichen Check „Issue linkage“
+- **WHEN** der Agent die Prüfung wiederholt
+- **THEN** lautet das Ergebnis `ready`.
+
+### Requirement: Referenzplattform der Mobile-Goldens
+`apps/mobile/dart_test.yaml` (Tag `golden`), `.agents/instructions/mobile.instructions.md` (Abschnitt „Prüfen“) und `apps/mobile/README.md` (Abschnitt „Golden tests“) SHALL gleichlautend x86-64-Linux (`ubuntu-latest`) als Referenzplattform der Goldens nennen, für macOS und ARM-Linux lokal `flutter test --exclude-tags golden <ordner>` vorgeben und `--update-goldens` nur auf x86-64-Linux erlauben; die Goldens prüft die CI.
+
+#### Scenario: Lokaler Test auf ARM-Linux
+- **GIVEN** ein Agent testet `apps/mobile/test/ui/nutrition` auf einem aarch64-Linux-Rechner
+- **WHEN** er der Regel folgt und `flutter test --exclude-tags golden test/ui/nutrition` ausführt
+- **THEN** scheitert kein Golden an Plattformabweichungen, und die Goldens bleiben der CI überlassen.
+
+#### Scenario: Goldens auf anderer Plattform neu erzeugen
+- **GIVEN** ein Agent ändert auf macOS oder ARM-Linux bewusst eine Darstellung mit Golden-Test
+- **WHEN** er die Regel liest
+- **THEN** erzeugt er die Referenz-PNGs dort nicht neu, sondern überlässt das x86-64-Linux.
+
+### Requirement: Retro prüft Vorschläge gegen andere Beschreibungen desselben Ablaufs
+Ändert ein Retro-Vorschlag ein Skript, einen Befehl, einen Workflow-Schritt oder eine Konvention, SHALL `retro` jede andere Stelle im Repository finden, die sie beschreibt (`git grep -n <begriff> origin/main -- . ':!openspec/changes/archive'`), den Vorschlag mit ihr abgleichen und widersprechende Stellen in denselben Vorschlag aufnehmen; archivierte OpenSpec-Changes bleiben unverändert.
+
+#### Scenario: Vorschlag zu einem Skript, das ein Skill steuert
+- **GIVEN** ein Retro-Vorschlag ändert die Reparaturhinweise von `scripts/pr_wait.py`, und `create-pull-request` beschreibt dieselbe Reparatur
+- **WHEN** retro den Vorschlag prüft
+- **THEN** findet `git grep -n pr_wait origin/main -- . ':!openspec/changes/archive'` den Skill, und der Vorschlag widerspricht dessen Schritten nicht.
+
+#### Scenario: Regel, die auch ein README beschreibt
+- **GIVEN** ein Retro-Vorschlag ändert eine Golden-Regel in `dart_test.yaml` und `mobile.instructions.md`
+- **WHEN** retro den Vorschlag prüft
+- **THEN** findet `git grep -n -- --update-goldens origin/main -- . ':!openspec/changes/archive'` auch `apps/mobile/README.md`, und der Vorschlag gleicht es an.
+### Requirement: Mobile-Instructions für Widget-Tests mit Anmeldung
+Die Mobile-Instructions SHALL im Abschnitt „Prüfen“ verlangen, dass Widget-Tests gegen `GainerMobileApp` mit `configuration` über `authControllerFactory` einen `MobileAuthController` mit In-Memory-Datenbanken und Ersatz für `SecureSessionPlatform` einsetzen. Sie SHALL beschreiben, dass ein Test `MobileAuthController.logout()` mit einer begrenzten `tester.runAsync`-Schleife bis `MobileAuthState.signedOut` abwartet.
+
+#### Scenario: Widget-Test gegen die echte App
+- **GIVEN** ein Agent schreibt einen Widget-Test gegen `GainerMobileApp` mit `configuration`
+- **WHEN** er die Mobile-Instructions liest
+- **THEN** setzt er `authControllerFactory` mit `LocalDatabase(NativeDatabase.memory())`, statt in den `pumpAndSettle`-Timeout zu laufen.
+
+#### Scenario: Abmelden im Widget-Test
+- **GIVEN** ein Widget-Test löst „Abmelden“ aus
+- **WHEN** er den Zustand danach prüft
+- **THEN** wartet er per `tester.runAsync` und `pump()` in einer begrenzten Schleife, bis `state == MobileAuthState.signedOut`.

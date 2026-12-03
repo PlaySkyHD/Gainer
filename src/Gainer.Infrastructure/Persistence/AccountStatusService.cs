@@ -1,21 +1,45 @@
 using Gainer.Core.Access;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using IdentityStore = Microsoft.AspNetCore.Identity.EntityFrameworkCore.IdentityDbContext<
+    Gainer.Infrastructure.Persistence.AppUser,
+    Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>,
+    System.Guid>;
 
 namespace Gainer.Infrastructure.Persistence;
 
-/// <summary>Identity-only account status management.</summary>
+/// <summary>
+/// Identity-only account status and admin-role management. Every change that can lower the number of active admins
+/// runs in one transaction that first locks the admin role row, so concurrent changes are checked one after another.
+/// It sees the Identity tables only, never fitness data.
+/// </summary>
 public sealed class AccountStatusService(
+    IdentityStore database,
     UserManager<AppUser> userManager,
     IDeviceSessionService deviceSessions) : IAccountStatusService
 {
+    // Serializes every change that can lower the number of active admins. Under READ COMMITTED the waiting transaction
+    // then counts with the other one's committed state.
+    private const string LockOperatorRoleSql =
+        """SELECT "Id" FROM identity.roles WHERE "NormalizedName" = {0} FOR UPDATE""";
+
     /// <inheritdoc />
-    public async Task<bool> SetActiveAsync(Guid accountId, bool isActive, CancellationToken cancellationToken = default)
+    public async Task<AccountChangeResult> SetActiveAsync(
+        Guid accountId,
+        bool isActive,
+        CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        AppUser? user = await userManager.FindByIdAsync(accountId.ToString());
+        await using IDbContextTransaction transaction = await BeginLockedAsync(cancellationToken);
+        AppUser? user = await FindFreshAsync(accountId, cancellationToken);
         if (user is null)
         {
-            return false;
+            return AccountChangeResult.NotFound;
+        }
+
+        if (!isActive && await WouldLeaveNoActiveOperatorAsync(user.Id, cancellationToken))
+        {
+            return AccountChangeResult.LastAccountOperator;
         }
 
         user.IsActive = isActive;
@@ -27,10 +51,83 @@ public sealed class AccountStatusService(
 
         if (!isActive)
         {
-            // Not cancellable: the account is already deactivated, its sessions must not outlive that.
+            // Same transaction: a deactivated account never keeps a session.
             await deviceSessions.RevokeAllAsync(accountId, CancellationToken.None);
         }
 
-        return true;
+        await transaction.CommitAsync(CancellationToken.None);
+        return AccountChangeResult.Changed;
+    }
+
+    /// <inheritdoc />
+    public async Task<AccountChangeResult> SetAccountOperatorAsync(
+        Guid accountId,
+        bool isAccountOperator,
+        CancellationToken cancellationToken = default)
+    {
+        await using IDbContextTransaction transaction = await BeginLockedAsync(cancellationToken);
+        AppUser? user = await FindFreshAsync(accountId, cancellationToken);
+        if (user is null)
+        {
+            return AccountChangeResult.NotFound;
+        }
+
+        if (!user.IsActive || !user.EmailConfirmed)
+        {
+            return AccountChangeResult.AccountNotActive;
+        }
+
+        bool hasRole = await AccountOperatorQueries.OperatorIds(database)
+            .AnyAsync(id => id == user.Id, cancellationToken);
+        if (hasRole == isAccountOperator)
+        {
+            return AccountChangeResult.Changed;
+        }
+
+        if (!isAccountOperator && await WouldLeaveNoActiveOperatorAsync(user.Id, cancellationToken))
+        {
+            return AccountChangeResult.LastAccountOperator;
+        }
+
+        IdentityResult result = isAccountOperator
+            ? await userManager.AddToRoleAsync(user, AccountRoles.Operator)
+            : await userManager.RemoveFromRoleAsync(user, AccountRoles.Operator);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException("The admin role could not be changed.");
+        }
+
+        await transaction.CommitAsync(CancellationToken.None);
+        return AccountChangeResult.Changed;
+    }
+
+    private async Task<IDbContextTransaction> BeginLockedAsync(CancellationToken cancellationToken)
+    {
+        IDbContextTransaction transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlRawAsync(
+            LockOperatorRoleSql,
+            [AccountOperatorQueries.NormalizedOperatorRole],
+            cancellationToken);
+        return transaction;
+    }
+
+    /// <summary>Reads the account after the lock, also when this scope already tracks an older copy.</summary>
+    private async Task<AppUser?> FindFreshAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        AppUser? user = await database.Users.FindAsync([accountId], cancellationToken);
+        if (user is not null)
+        {
+            await database.Entry(user).ReloadAsync(cancellationToken);
+        }
+
+        return user;
+    }
+
+    /// <summary>True when the account is an active admin and no other active admin exists.</summary>
+    private async Task<bool> WouldLeaveNoActiveOperatorAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        IQueryable<AppUser> activeOperators = AccountOperatorQueries.ActiveOperators(database);
+        return await activeOperators.AnyAsync(user => user.Id == accountId, cancellationToken)
+            && !await activeOperators.AnyAsync(user => user.Id != accountId, cancellationToken);
     }
 }

@@ -10,7 +10,10 @@ public interface INutritionQueries
         DateOnly through,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<NutritionEntrySnapshot>> GetRecentEntriesAsync(
+    /// <summary>
+    /// Up to <paramref name="limit"/> (1 to 50) distinct foods under „Zuletzt verwendet“ by the app's rule, newest first.
+    /// </summary>
+    Task<IReadOnlyList<RecentFoodSnapshot>> GetRecentFoodsAsync(
         int limit,
         CancellationToken cancellationToken = default);
 }

@@ -59,7 +59,8 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - „Persönliche Daten“ unter Mehr an einer Stelle: Geburtsdatum, Größe, Geschlecht, Herzdaten für die Cardio-Zonen und Gewichtseinheit, synchronisiert auf alle Geräte
 - Erscheinungsbild unter „Mehr › Darstellung“: Automatisch, Hell oder Dunkel und die Farbwelt Graphit, Mitternacht oder Iris, nur auf dem Gerät gespeichert; der Modus gilt auch für Tastatur und Systemdialoge
-- Einladungen statt öffentlicher Registrierung, Anmeldung mit Passwort oder Passkey, Kontoverwaltung für den Betreiber
+- Einladungen statt öffentlicher Registrierung: Der Einladungslink öffnet die App, die Person legt nur ihr Passwort fest und ist angemeldet; Anmeldung mit Passwort oder Passkey
+- Kontoverwaltung für mehrere Admins: einladen, deaktivieren, Adminrechte vergeben und entziehen; mindestens ein aktiver Admin bleibt
 - Offline-first mit lokaler Datenbank (Drift) und Outbox; der Server ist führend
 - Ein Gerät pro Konto schreibt; der Gerätewechsel ist eine geführte Übergabe
 - Homescreen-Widget und App-Kurzbefehle
@@ -131,7 +132,7 @@ $env:Provisioning__AccountOperatorSecretPath = "C:\secure\gainer-operator.json"
 dotnet run --project src/Gainer.Api -- --provision-account-operator
 ```
 
-- Das Betreiberkonto verwaltet nur Konten und Einladungen. Es hat keinen Zugriff auf Fitnessdaten anderer Nutzer.
+- Das Betreiberkonto erhält die Rollen `AccountOwner` (Betreiber, nur per Server-Befehl) und `AccountOperator` (Admin). Admins verwalten nur Konten, Einladungen und Adminrechte und haben keinen Zugriff auf Fitnessdaten anderer Nutzer. Weitere Admins vergibt ein Admin in der App.
 - Die Provisionierung verweigert eine nicht leere Identity-Datenbank.
 
 ## Prüfen

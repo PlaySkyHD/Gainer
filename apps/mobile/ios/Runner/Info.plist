@@ -42,6 +42,9 @@
 	<true/>
 	<key>GainerAppGroupIdentifier</key>
 	<string>$(IOS_APP_GROUP_ID)</string>
+	<!-- Universal Links (Einladungslinks) erreichen Flutter als pushRouteInformation. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

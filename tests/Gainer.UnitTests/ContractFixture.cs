@@ -148,7 +148,8 @@ internal sealed class FixtureNames
     {
         if (!byName.TryGetValue(name, out Guid id))
         {
-            id = Guid.NewGuid();
+            // A name that is a GUID keeps it, so fixtures can pin an order of IDs (e.g. a tie-break).
+            id = Guid.TryParse(name, out Guid given) ? given : Guid.NewGuid();
             byName[name] = id;
             byId[id] = name;
         }

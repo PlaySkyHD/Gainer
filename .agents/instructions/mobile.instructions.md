@@ -40,6 +40,8 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.
 - Überlauf-Tests in Listen scrollen jede geprüfte Zeile mit `scrollUntilVisible` ins Bild, dann `findsOneWidget`; Lazy-Listen bauen Zeilen außerhalb des Bildes nicht. Bei mehreren Scrollables einen vertikalen `scrollable:`-Finder übergeben. Neben 2,0 einen Wert knapp unter der Stapel-Schwelle des Widgets testen (bei `> 1.5` etwa 1,3 und 1,5).
 - Code mit `AppLifecycleListener` braucht in reinen `test()`-Tests `TestWidgetsFlutterBinding.ensureInitialized()`.
+- Widget-Tests gegen `GainerMobileApp` mit `configuration` setzen `authControllerFactory` auf einen `MobileAuthController` mit `LocalDatabase(NativeDatabase.memory())` für Konto- und Installationsdatenbank und einem Ersatz für `SecureSessionPlatform`. Sonst öffnet die App die echte lokale Datenbank, und `pumpAndSettle` läuft unter der Fake-Uhr in den Timeout (Beispiel `test/ui/core/invitation_deep_link_test.dart`).
+- `MobileAuthController.logout()` schließt die lokalen Datenbanken außerhalb der Fake-Uhr und endet in `testWidgets` erst mit echter Zeit. In einer begrenzten Schleife `tester.runAsync(() => Future<void>.delayed(…))` und `pump()` aufrufen, bis `state == MobileAuthState.signedOut` (Beispiel `_settleLogout` in `test/ui/access/invitation_link_prompt_test.dart`).
 - Sonar (`playskyhd_gainer_app`) meldet Regeln, die `flutter analyze` nicht kennt, erst in der CI (PRs #454, #463):
   - S3776: kognitive Komplexität je Methode höchstens 15, auch in `build` und `ListenableBuilder`-Buildern. Zweige mit eigenem Inhalt (Fehler, leer, Inhalt) in eigene Methoden oder Widgets auslagern; eine Methode an der Grenze kippt schon durch ein zusätzliches `?:`.
   - S3358: keine verschachtelten Bedingungsausdrücke (`a ? b : c ? d : e`), stattdessen `switch` oder `if`.
@@ -47,6 +49,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
   - `test/ui/training` (49 Dateien) läuft länger als 10 Minuten: die betroffenen Testdateien einzeln angeben (`flutter test --reporter failures-only test/ui/training/<datei>_test.dart …`); den ganzen Ordner nur mit `run_in_background` (#274, PR #295).
   - Betroffen sind die Ordner aller Nutzer eines geänderten Bausteins, nicht nur seiner eigenen Tests. Die Nutzer listet `grep -rl <Baustein> lib test`.
   - Änderungen in `lib/ui/core/` wirken auf alle Screens: `test/ui`, `test/mobile_shell_test.dart` und `test/data/services/mobile_auth_controller_test.dart` testen. Das dauert länger als 10 Minuten, also mit `run_in_background` starten.
+- Goldens passen zu x86-64-Linux (`ubuntu-latest`, wie in der CI). Auf macOS oder ARM-Linux scheitern sie um Bruchteile eines Prozents; dort `flutter test --exclude-tags golden <ordner>`, die CI prüft die Goldens. `--update-goldens` nur auf x86-64-Linux, sonst die Referenz-PNGs nicht anfassen.
 - Ausgaben nicht ungefiltert zurückgeben: Sie bleiben für alle folgenden Turns im Kontext.
 - Goldens zeigen Blockschrift. Lesbare Vorschau: `tool/preview_goldens.sh test/ui/<bereich>`, danach `rm -rf test/zz_preview`. Nach `--update-goldens` prüfen, dass nur echte Goldens im Diff sind.
 - Swift, Xcode-Projekt und Pigeon: `ios.instructions.md`.

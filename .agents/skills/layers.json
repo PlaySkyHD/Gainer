@@ -365,6 +365,7 @@
       "layer": 3,
       "calls": [
         "create-issue",
+        "link-issue-relations",
         "read-issue",
         "search-issue",
         "set-issue-status"

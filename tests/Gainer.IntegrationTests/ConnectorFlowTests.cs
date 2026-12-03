@@ -1369,7 +1369,10 @@ public sealed partial class ConnectorFlowTests
                         new TrainingScheduleSlotValues(seed.PullPlanId),
                     ],
                     [],
-                    [new TrainingScheduleExceptionValues(Today.AddDays(2), seed.PullPlanId, Today.AddDays(4))])),
+                    [new TrainingScheduleExceptionValues(Today.AddDays(2), seed.PullPlanId, Today.AddDays(4))],
+                    null,
+                    null,
+                    null)),
             TestContext.CancellationToken);
         return seed;
     }

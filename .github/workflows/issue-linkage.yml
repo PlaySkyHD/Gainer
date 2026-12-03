@@ -1,7 +1,10 @@
 name: PR issue linkage
 
 on:
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target on public
+  # repositories by default since 2026-12-02. Same-repo branches still get checks: write;
+  # fork PRs get a read-only token and fail visibly instead of passing.
+  pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:

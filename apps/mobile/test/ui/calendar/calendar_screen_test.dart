@@ -343,6 +343,55 @@ void main() {
     expect(dayLabel(tester, _oct(23)), isNot(contains('Training geplant')));
   });
 
+  testWidgets('sequence: today shows the next plan, skip updates it, no '
+      'planned or missed days', (tester) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final plans = [
+        for (final name in ['A', 'B', 'C']) await harness.plan(name),
+      ];
+      harness.training.now = DateTime.utc(2026, 10, 1, 10);
+      await harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: [
+          for (final plan in plans) TrainingScheduleSlot(planId: plan.planId),
+        ],
+      );
+      harness.resetClock();
+      await harness.finishedFromPlan(plans[0], _oct(21));
+    });
+    await pumpCalendar(tester, harness);
+
+    final title = find.byKey(const ValueKey('training-today-title'));
+    expect(tester.widget<Text>(title).data, 'B');
+    expect(find.text('Training starten'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+    await settle(tester);
+    expect(find.text('Danach: C'), findsOneWidget);
+    await tester.tap(find.text('Überspringen'));
+    await settle(tester);
+    expect(tester.widget<Text>(title).data, 'C');
+
+    await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
+    await settle(tester);
+    final legend = find.byKey(const ValueKey('calendar-legend'));
+    await scrollIntoView(tester, legend);
+    expect(
+      find.descendant(of: legend, matching: find.text('Geplant')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: legend, matching: find.text('Verpasst')),
+      findsNothing,
+    );
+    expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
+
+    await tapDay(tester, _oct(23));
+    expect(find.text('Nichts geplant'), findsOneWidget);
+  });
+
   testWidgets('an empty past day reads "Keine Einträge"', (tester) async {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);

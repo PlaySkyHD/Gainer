@@ -450,7 +450,7 @@ public sealed partial class ConnectorFlowTests
 
         // Rhythm: mode, slot counts, rest days only, ambiguous plan names, actions without a rhythm.
         await AssertRefusedAsync(mcp, "reschedule_workout", "no training rhythm", new() { ["action"] = "Skip", ["date"] = today });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "Cycle or Weekly", new() { ["mode"] = "Daily", ["slots"] = Json(restOnly) });
+        await AssertRefusedAsync(mcp, "save_training_schedule", "Cycle, Weekly or Sequence", new() { ["mode"] = "Daily", ["slots"] = Json(restOnly) });
         await AssertRefusedAsync(mcp, "save_training_schedule", "seven slots", new() { ["mode"] = "Weekly", ["slots"] = Json(restOnly) });
         await AssertRefusedAsync(mcp, "save_training_schedule", "active plan", new() { ["mode"] = "Cycle", ["slots"] = Json(restOnly) });
         await AssertRefusedAsync(mcp, "save_training_schedule", "Several plans", new()

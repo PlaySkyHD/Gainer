@@ -1,20 +1,78 @@
 using Gainer.Core.Access;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using IdentityStore = Microsoft.AspNetCore.Identity.EntityFrameworkCore.IdentityDbContext<
+    Gainer.Infrastructure.Persistence.AppUser,
+    Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>,
+    System.Guid>;
 
 namespace Gainer.Infrastructure.Persistence;
 
-/// <summary>Reads only the Identity fields needed by account operators.</summary>
-public sealed class AccountDirectoryService(UserManager<AppUser> userManager) : IAccountDirectoryService
+/// <summary>
+/// Reads only the Identity fields needed by account operators. It sees the Identity tables only, never fitness data.
+/// </summary>
+public sealed class AccountDirectoryService(IdentityStore database) : IAccountDirectoryService
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<AccountIdentitySummary>> ListAsync(
-        CancellationToken cancellationToken = default) =>
-        await userManager.Users
+        CancellationToken cancellationToken = default)
+    {
+        IQueryable<Guid> operatorIds = AccountOperatorQueries.OperatorIds(database);
+        var rows = await database.Users
+            .AsNoTracking()
             .OrderBy(user => user.NormalizedEmail)
-            .Select(user => new AccountIdentitySummary(
+            .Select(user => new
+            {
                 user.Id,
-                user.Email ?? user.UserName ?? string.Empty,
-                user.IsActive))
+                Email = user.Email ?? user.UserName ?? string.Empty,
+                user.IsActive,
+                user.EmailConfirmed,
+                IsAccountOperator = operatorIds.Contains(user.Id),
+            })
             .ToListAsync(cancellationToken);
+        return rows
+            .Select(row => new AccountIdentitySummary(
+                row.Id,
+                row.Email,
+                row.IsActive,
+                row.IsAccountOperator,
+                AccountOperatorQueries.StatusOf(row.EmailConfirmed, row.IsActive)))
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsActiveAccountOperatorAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        AccountOperatorQueries.ActiveOperators(database)
+            .AnyAsync(user => user.Id == accountId, cancellationToken);
+}
+
+/// <summary>Shared queries over the admin role, always read fresh from the database.</summary>
+internal static class AccountOperatorQueries
+{
+    internal static readonly string NormalizedOperatorRole = AccountRoles.Operator.ToUpperInvariant();
+
+    /// <summary>IDs of every account with the admin role, active or not.</summary>
+    internal static IQueryable<Guid> OperatorIds(IdentityStore database) =>
+        from userRole in database.UserRoles.AsNoTracking()
+        join role in database.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+        where role.NormalizedName == NormalizedOperatorRole
+        select userRole.UserId;
+
+    /// <summary>Accounts that accepted their invitation, are active and have the admin role.</summary>
+    internal static IQueryable<AppUser> ActiveOperators(IdentityStore database)
+    {
+        IQueryable<Guid> operatorIds = OperatorIds(database);
+        return database.Users
+            .AsNoTracking()
+            .Where(user => user.IsActive && user.EmailConfirmed && operatorIds.Contains(user.Id));
+    }
+
+    internal static AccountLifecycleStatus StatusOf(bool emailConfirmed, bool isActive)
+    {
+        if (!emailConfirmed)
+        {
+            return AccountLifecycleStatus.Pending;
+        }
+
+        return isActive ? AccountLifecycleStatus.Active : AccountLifecycleStatus.Deactivated;
+    }
 }

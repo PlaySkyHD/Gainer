@@ -88,7 +88,11 @@ enum TrainingScheduleMode {
   cycle('cycle'),
 
   /// Sieben Slots von Montag bis Sonntag.
-  weekly('weekly');
+  weekly('weekly'),
+
+  /// Geordnete Liste von 1 bis 28 Plänen ohne Datum und ohne Ruhetage.
+  /// Gainer zeigt nur, welcher Plan als Nächstes dran ist.
+  sequence('sequence');
 
   const TrainingScheduleMode(this.wireName);
 
@@ -198,6 +202,13 @@ class TrainingScheduleException {
 /// Höchstzahl der Slots im Zyklus.
 const maxCycleSlots = 28;
 
+/// Höchstzahl der Pläne in der Reihenfolge (wie im Zyklus).
+const maxSequencePlans = 28;
+
+/// Spanne des Wochenziels in Trainingstagen.
+const minWeeklyGoal = 1;
+const maxWeeklyGoal = 7;
+
 /// Höchstzahl an Tagen einer einzelnen Rhythmus-Verschiebung (Vertrag).
 const maxShiftDays = 31;
 
@@ -219,7 +230,13 @@ class TrainingSchedule {
     List<TrainingScheduleException> exceptions = const [],
     this.updatedAtUtc,
     this.deletedAtUtc,
+    this.nextPlanId,
+    DateTime? nextSetAtUtc,
+    this.weeklyGoal,
   }) : slots = List.unmodifiable(slots),
+       nextSetAtUtc = nextSetAtUtc == null
+           ? null
+           : _roundToSecondUtc(nextSetAtUtc),
        shifts = List.unmodifiable(shifts),
        exceptions = List.unmodifiable(exceptions);
 
@@ -227,6 +244,7 @@ class TrainingSchedule {
     final anchor = json['anchorDate'] as String?;
     final updated = json['updatedAtUtc'] as String?;
     final deleted = json['deletedAtUtc'] as String?;
+    final nextSet = json['nextSetAtUtc'] as String?;
     List<Map<String, Object?>> list(String key) => [
       for (final entry in (json[key] as List<Object?>? ?? const []))
         (entry! as Map).cast<String, Object?>(),
@@ -249,25 +267,40 @@ class TrainingSchedule {
       ],
       updatedAtUtc: updated == null ? null : DateTime.parse(updated),
       deletedAtUtc: deleted == null ? null : DateTime.parse(deleted),
+      nextPlanId: json['nextPlanId'] as String?,
+      nextSetAtUtc: nextSet == null ? null : DateTime.parse(nextSet),
+      weeklyGoal: (json['weeklyGoal'] as num?)?.toInt(),
     );
   }
 
   /// Neuer Rhythmus ab [today]. Im Zyklus liegt [todaySlotIndex] auf heute.
+  /// [nextPlanId], [nextSetAtUtc] und [weeklyGoal] gelten nur in der
+  /// Reihenfolge und entfallen in anderen Modi.
   factory TrainingSchedule.create({
     required String scheduleId,
     required TrainingScheduleMode mode,
     required List<TrainingScheduleSlot> slots,
     required LocalDay today,
     int todaySlotIndex = 0,
-  }) => TrainingSchedule(
-    scheduleId: scheduleId,
-    mode: mode,
-    validFrom: today,
-    slots: slots,
-    anchorDate: mode == TrainingScheduleMode.cycle
-        ? today.addDays(-todaySlotIndex)
-        : null,
-  );
+    String? nextPlanId,
+    DateTime? nextSetAtUtc,
+    int? weeklyGoal,
+  }) {
+    final sequence = mode == TrainingScheduleMode.sequence;
+    final pointer = sequence && nextPlanId != null && nextSetAtUtc != null;
+    return TrainingSchedule(
+      scheduleId: scheduleId,
+      mode: mode,
+      validFrom: today,
+      slots: slots,
+      anchorDate: mode == TrainingScheduleMode.cycle
+          ? today.addDays(-todaySlotIndex)
+          : null,
+      nextPlanId: pointer ? nextPlanId : null,
+      nextSetAtUtc: pointer ? nextSetAtUtc : null,
+      weeklyGoal: sequence ? weeklyGoal : null,
+    );
+  }
 
   final String scheduleId;
   final TrainingScheduleMode mode;
@@ -283,7 +316,22 @@ class TrainingSchedule {
   final DateTime? updatedAtUtc;
   final DateTime? deletedAtUtc;
 
+  /// Nur in der Reihenfolge: manuell festgelegter Plan „als Nächstes“
+  /// („Überspringen“, „Als Nächstes festlegen“). Gilt, bis danach ein
+  /// Training aus einem Plan der Liste beendet wird.
+  final String? nextPlanId;
+
+  /// Zeitpunkt der Festlegung von [nextPlanId] (UTC, sekundengenau); nur
+  /// gemeinsam mit [nextPlanId] gesetzt.
+  final DateTime? nextSetAtUtc;
+
+  /// Nur in der Reihenfolge: Ziel an Trainingstagen je Woche (1 bis 7);
+  /// null heißt aus.
+  final int? weeklyGoal;
+
   bool get isCycle => mode == TrainingScheduleMode.cycle;
+
+  bool get isSequence => mode == TrainingScheduleMode.sequence;
 
   Map<String, Object?> toJson() => {
     'scheduleId': scheduleId,
@@ -293,6 +341,9 @@ class TrainingSchedule {
     'slots': [for (final slot in slots) slot.toJson()],
     'shifts': [for (final shift in shifts) shift.toJson()],
     'exceptions': [for (final exception in exceptions) exception.toJson()],
+    'nextPlanId': isSequence ? nextPlanId : null,
+    'nextSetAtUtc': isSequence ? nextSetAtUtc?.toIso8601String() : null,
+    'weeklyGoal': isSequence ? weeklyGoal : null,
     if (updatedAtUtc case final updated?)
       'updatedAtUtc': updated.toUtc().toIso8601String(),
     if (deletedAtUtc case final deleted?)
@@ -307,6 +358,8 @@ class TrainingSchedule {
     List<TrainingScheduleShift>? shifts,
     List<TrainingScheduleException>? exceptions,
     DateTime? Function()? deletedAtUtc,
+    ({String? planId, DateTime? setAtUtc})? nextPlan,
+    int? Function()? weeklyGoal,
   }) => TrainingSchedule(
     scheduleId: scheduleId,
     mode: mode ?? this.mode,
@@ -317,27 +370,52 @@ class TrainingSchedule {
     exceptions: exceptions ?? this.exceptions,
     updatedAtUtc: updatedAtUtc,
     deletedAtUtc: deletedAtUtc == null ? this.deletedAtUtc : deletedAtUtc(),
+    nextPlanId: nextPlan == null ? nextPlanId : nextPlan.planId,
+    nextSetAtUtc: nextPlan == null ? nextSetAtUtc : nextPlan.setAtUtc,
+    weeklyGoal: weeklyGoal == null ? this.weeklyGoal : weeklyGoal(),
   );
 
   // Rhythmus ändern
 
   /// Neuer Modus bzw. neue Slots ab [today]. Verschiebungen und Ausnahmen
-  /// beziehen sich auf den alten Rhythmus und entfallen.
+  /// beziehen sich auf den alten Rhythmus und entfallen. Plan „als Nächstes“
+  /// und Wochenziel gelten nur in der Reihenfolge; ein Plan „als Nächstes“,
+  /// der nicht mehr in der Liste steht, entfällt.
   TrainingSchedule withRhythm({
     required TrainingScheduleMode mode,
     required List<TrainingScheduleSlot> slots,
     required LocalDay today,
     int todaySlotIndex = 0,
-  }) => TrainingSchedule(
-    scheduleId: scheduleId,
-    mode: mode,
-    validFrom: today,
-    slots: slots,
-    anchorDate: mode == TrainingScheduleMode.cycle
-        ? today.addDays(-todaySlotIndex)
-        : null,
-    updatedAtUtc: updatedAtUtc,
-  );
+  }) {
+    final sequence = mode == TrainingScheduleMode.sequence;
+    final keepsPointer =
+        sequence && slots.any((slot) => slot.planId == nextPlanId);
+    return TrainingSchedule(
+      scheduleId: scheduleId,
+      mode: mode,
+      validFrom: today,
+      slots: slots,
+      anchorDate: mode == TrainingScheduleMode.cycle
+          ? today.addDays(-todaySlotIndex)
+          : null,
+      updatedAtUtc: updatedAtUtc,
+      nextPlanId: keepsPointer ? nextPlanId : null,
+      nextSetAtUtc: keepsPointer ? nextSetAtUtc : null,
+      weeklyGoal: sequence ? weeklyGoal : null,
+    );
+  }
+
+  /// Nur Reihenfolge: legt [planId] als Nächstes fest, Zeitpunkt [nowUtc].
+  /// Gültig-ab bleibt, weil sich weder Modus noch Slots ändern.
+  TrainingSchedule withNextPlan(String planId, DateTime nowUtc) {
+    if (!isSequence) {
+      throw StateError('Nur eine Reihenfolge hat einen Plan als Nächstes.');
+    }
+    if (!slots.any((slot) => slot.planId == planId)) {
+      throw StateError('Der Plan steht nicht in der Reihenfolge.');
+    }
+    return copyWith(nextPlan: (planId: planId, setAtUtc: nowUtc.toUtc()));
+  }
 
   /// Index des Slots, der im Zyklus heute gilt; null bei festen Tagen,
   /// pausierten Tagen oder vor dem Gültig-ab-Datum.
@@ -434,6 +512,9 @@ class TrainingSchedule {
       exceptions: kept,
       updatedAtUtc: updatedAtUtc,
       deletedAtUtc: deletedAtUtc,
+      nextPlanId: nextPlanId,
+      nextSetAtUtc: nextSetAtUtc,
+      weeklyGoal: weeklyGoal,
     );
   }
 
@@ -508,6 +589,8 @@ class TrainingSchedule {
   // Vorschau
 
   _RawSlot _rawSlot(LocalDay date) {
+    // Die Reihenfolge plant keinen Tag: jeder Tag ist wie ohne Rhythmus.
+    if (isSequence) return const _NoSlot();
     if (date.isBefore(validFrom) || slots.isEmpty) return const _NoSlot();
     if (!isCycle) {
       if (slots.length != 7) return const _NoSlot();
@@ -524,6 +607,18 @@ class TrainingSchedule {
     // `%` ist in Dart bei positivem Divisor nie negativ, auch vor dem Anker.
     return _SlotAt((anchor.daysUntil(date) - shifted) % slots.length);
   }
+}
+
+DateTime _roundToSecondUtc(DateTime moment) {
+  final utc = moment.toUtc();
+  return DateTime.utc(
+    utc.year,
+    utc.month,
+    utc.day,
+    utc.hour,
+    utc.minute,
+    utc.second,
+  );
 }
 
 sealed class _RawSlot {
@@ -692,6 +787,127 @@ class TrainingScheduleProjection {
   /// beendet? Gilt auch ohne Rhythmus.
   bool hasFinishedOn(LocalDay date) =>
       _finishedByDay[date]?.isNotEmpty ?? false;
+
+  /// Beendete, nicht gelöschte Krafttrainings, die an [date] begonnen haben.
+  List<Workout> finishedOn(LocalDay date) =>
+      _finishedByDay[date] ?? const <Workout>[];
+
+  // Reihenfolge
+
+  /// Aktive Pläne der Reihenfolge in gespeicherter Ordnung; leer außerhalb
+  /// der Reihenfolge.
+  List<String> get sequencePlans {
+    final active = schedule;
+    if (active == null || !active.isSequence) return const [];
+    return [
+      for (final slot in active.slots)
+        if (_isActivePlan(slot.planId)) slot.planId!,
+    ];
+  }
+
+  /// Das maßgebliche Training W: beendet, nicht gelöscht, aus einem Plan der
+  /// Liste (auch archiviert), mit dem spätesten Ende; bei Gleichstand die
+  /// größte ID. `validFrom` begrenzt nicht.
+  Workout? _lastSequenceWorkout(TrainingSchedule active) {
+    final listed = {
+      for (final slot in active.slots)
+        if (slot.planId != null) slot.planId!,
+    };
+    Workout? last;
+    for (final workouts in _finishedByDay.values) {
+      for (final workout in workouts) {
+        if (!listed.contains(workout.sourcePlanId)) continue;
+        if (last == null || _endsLater(workout, last)) last = workout;
+      }
+    }
+    return last;
+  }
+
+  static bool _endsLater(Workout candidate, Workout current) {
+    final order = candidate.endedAtUtc!.compareTo(current.endedAtUtc!);
+    if (order != 0) return order > 0;
+    return candidate.workoutId.compareTo(current.workoutId) > 0;
+  }
+
+  /// Plan, der in der Reihenfolge als Nächstes dran ist (Regeln 1–5 in
+  /// `training-schedule`, „Als Nächstes dran“); null außerhalb der
+  /// Reihenfolge oder ohne aktiven Plan.
+  String? nextInSequence() {
+    final active = schedule;
+    if (active == null || !active.isSequence) return null;
+    if (sequencePlans.isEmpty) return null;
+    final last = _lastSequenceWorkout(active);
+    final pointer = active.nextPlanId;
+    final setAt = active.nextSetAtUtc;
+    if (_isActivePlan(pointer) &&
+        active.slots.any((slot) => slot.planId == pointer) &&
+        (last == null ||
+            (setAt != null && setAt.isAfter(last.endedAtUtc!.toUtc())))) {
+      return pointer;
+    }
+    if (last == null) return sequencePlans.first;
+    return _activeAfterSlot(
+      active,
+      active.slots.indexWhere((slot) => slot.planId == last.sourcePlanId),
+    );
+  }
+
+  /// Erster aktiver Plan nach dem Slot [index], zyklisch.
+  String? _activeAfterSlot(TrainingSchedule active, int index) {
+    final count = active.slots.length;
+    for (var step = 1; step <= count; step++) {
+      final planId = active.slots[(index + step) % count].planId;
+      if (_isActivePlan(planId)) return planId;
+    }
+    return null;
+  }
+
+  /// Plan, den „Überspringen“ als Nächstes festlegt: der nächste aktive
+  /// nach dem aktuell fälligen. Null, wenn es keinen anderen gibt.
+  String? sequenceSkipTarget() {
+    final active = schedule;
+    final current = nextInSequence();
+    if (active == null || current == null) return null;
+    final target = _activeAfterSlot(
+      active,
+      active.slots.indexWhere((slot) => slot.planId == current),
+    );
+    return target == current ? null : target;
+  }
+
+  /// „Überspringen“ in der Reihenfolge: liefert den neuen Stand.
+  TrainingSchedule skipInSequence(DateTime nowUtc) {
+    final target = sequenceSkipTarget();
+    final active = schedule;
+    if (active == null || target == null) {
+      throw StateError('Hier lässt sich nichts überspringen.');
+    }
+    return active.withNextPlan(target, nowUtc);
+  }
+
+  /// „Als Nächstes festlegen“: [planId] muss ein aktiver Plan der Liste sein.
+  TrainingSchedule setNextInSequence(String planId, DateTime nowUtc) {
+    final active = schedule;
+    if (active == null || !sequencePlans.contains(planId)) {
+      throw StateError('Dieser Plan lässt sich nicht festlegen.');
+    }
+    return active.withNextPlan(planId, nowUtc);
+  }
+
+  /// Fortschritt zum Wochenziel (Spec „Wochenziel“): Tage von Montag dieser
+  /// Woche bis heute mit beendetem Krafttraining. Null ohne Ziel oder
+  /// außerhalb der Reihenfolge.
+  WeekProgress? weekProgress() {
+    final active = schedule;
+    final goal = active?.weeklyGoal;
+    if (active == null || !active.isSequence || goal == null) return null;
+    final weekStart = today.addDays(1 - today.weekday);
+    var done = 0;
+    for (var date = weekStart; !date.isAfter(today); date = date.addDays(1)) {
+      if (hasFinishedOn(date)) done++;
+    }
+    return WeekProgress(done: done, goal: goal, weekStart: weekStart);
+  }
 
   String planName(String planId) => _plans[planId]?.name ?? 'Plan';
 
@@ -985,6 +1201,62 @@ class TrainingScheduleProjection {
       _finishedByDay = source._finishedByDay;
 }
 
+/// Tagesaktion der Reihenfolge („Überspringen“, „Als Nächstes festlegen“).
+class SequenceAction {
+  /// Überspringt [expectedNext], den Plan, der beim Öffnen des Menüs dran war.
+  const SequenceAction.skip(String this.expectedNext) : planId = null;
+
+  /// Legt [planId] als Nächstes fest.
+  const SequenceAction.setNext(String this.planId) : expectedNext = null;
+
+  final String? expectedNext;
+  final String? planId;
+
+  bool get isSkip => expectedNext != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SequenceAction &&
+      other.expectedNext == expectedNext &&
+      other.planId == planId;
+
+  @override
+  int get hashCode => Object.hash(expectedNext, planId);
+}
+
+/// Fortschritt der laufenden Woche zum Wochenziel der Reihenfolge.
+class WeekProgress {
+  const WeekProgress({
+    required this.done,
+    required this.goal,
+    required this.weekStart,
+  });
+
+  /// Trainingstage dieser Woche bis heute.
+  final int done;
+  final int goal;
+
+  /// Montag der Woche.
+  final LocalDay weekStart;
+
+  bool get reached => done >= goal;
+
+  /// „Diese Woche: 2 von 3 Trainingstagen“; VoiceOver liest denselben Text.
+  String get label =>
+      'Diese Woche: $done von $goal '
+      '${goal == 1 ? 'Trainingstag' : 'Trainingstagen'}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is WeekProgress &&
+      other.done == done &&
+      other.goal == goal &&
+      other.weekStart == weekStart;
+
+  @override
+  int get hashCode => Object.hash(done, goal, weekStart);
+}
+
 enum ScheduleActionKind {
   /// Nur Zyklus: dieses und alle folgenden Trainings um [ScheduleAction.days].
   shiftRhythm,
@@ -1059,6 +1331,9 @@ String? validateScheduleSlots(
   List<TrainingScheduleSlot> slots,
   Set<String> activePlanIds,
 ) {
+  if (mode == TrainingScheduleMode.sequence) {
+    return _validateSequenceSlots(slots, activePlanIds);
+  }
   if (mode == TrainingScheduleMode.weekly && slots.length != 7) {
     return 'Feste Tage brauchen genau sieben Tage.';
   }
@@ -1068,6 +1343,42 @@ String? validateScheduleSlots(
   }
   if (!slots.any((slot) => activePlanIds.contains(slot.planId))) {
     return 'Mindestens ein Tag braucht einen Plan.';
+  }
+  return null;
+}
+
+String? _validateSequenceSlots(
+  List<TrainingScheduleSlot> slots,
+  Set<String> activePlanIds,
+) {
+  if (slots.isEmpty || slots.length > maxSequencePlans) {
+    return 'Eine Reihenfolge hat 1 bis $maxSequencePlans Pläne.';
+  }
+  if (slots.any((slot) => slot.isRest)) {
+    return 'Eine Reihenfolge hat keine Ruhetage.';
+  }
+  if ({for (final slot in slots) slot.planId}.length != slots.length) {
+    return 'Jeder Plan steht höchstens einmal in der Reihenfolge.';
+  }
+  if (!slots.any((slot) => activePlanIds.contains(slot.planId))) {
+    return 'Die Reihenfolge braucht mindestens einen aktiven Plan.';
+  }
+  return null;
+}
+
+/// Prüft Wochenziel und Plan „als Nächstes“ einer Reihenfolge; liefert eine
+/// Nutzermeldung oder null.
+String? validateSequenceExtras({
+  required List<TrainingScheduleSlot> slots,
+  String? nextPlanId,
+  int? weeklyGoal,
+}) {
+  if (weeklyGoal != null &&
+      (weeklyGoal < minWeeklyGoal || weeklyGoal > maxWeeklyGoal)) {
+    return 'Das Wochenziel liegt zwischen $minWeeklyGoal und $maxWeeklyGoal Tagen.';
+  }
+  if (nextPlanId != null && !slots.any((slot) => slot.planId == nextPlanId)) {
+    return 'Der Plan „als Nächstes“ steht nicht in der Reihenfolge.';
   }
   return null;
 }

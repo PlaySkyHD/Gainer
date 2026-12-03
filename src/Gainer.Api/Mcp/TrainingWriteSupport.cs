@@ -32,12 +32,25 @@ internal static class TrainingWrites
 
     private const string Changed = "The data changed at the same moment, for example on the phone. Read it again and retry.";
 
+    /// <summary>
+    /// An active writer below this protocol cannot read a training schedule (mode sequence, next plan, weekly goal);
+    /// every schedule write needs it, whatever the mode.
+    /// </summary>
+    public const int ScheduleProtocol = SyncResourceProtocol.ProtocolEleven;
+
     /// <summary>Runs a training write on protocol 7 and turns rejections into tool errors without echoing stored values.</summary>
     public static Task<T> RunAsync<T>(
         IConnectorWriter writer,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken) =>
         McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(Protocol, write, cancellationToken)));
+
+    /// <summary>Runs a write of the training schedule on <see cref="ScheduleProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
+    public static Task<T> RunScheduleAsync<T>(
+        IConnectorWriter writer,
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken) =>
+        McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(ScheduleProtocol, write, cancellationToken)));
 
     private static async Task<T> TranslateAsync<T>(Func<Task<T>> write)
     {

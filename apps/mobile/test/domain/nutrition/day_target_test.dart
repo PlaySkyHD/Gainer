@@ -162,6 +162,66 @@ void main() {
     });
   });
 
+  group('Reihenfolge', () {
+    final sequence = TrainingSchedule.create(
+      scheduleId: 'schedule',
+      mode: TrainingScheduleMode.sequence,
+      slots: const [
+        TrainingScheduleSlot(planId: 'Push'),
+        TrainingScheduleSlot(planId: 'Pull'),
+        TrainingScheduleSlot(planId: 'Beine'),
+      ],
+      today: LocalDay(2026, 10, 1),
+    );
+
+    test('a day without a finished workout is a rest day', () {
+      final projection = _project(
+        sequence,
+        workouts: [_workout(_today.addDays(-1), planId: 'Push')],
+      );
+      expect(projection.nextInSequence(), 'Pull');
+      expect(automaticDayKind(_today, projection), NutritionDayKind.rest);
+      final result = _target(_today.toIso(), projection)!;
+      expect(result.kind, NutritionDayKind.rest);
+      expect(result.target.kilocalories, 2200);
+    });
+
+    test('a finished workout makes a training day', () {
+      final projection = _project(
+        sequence,
+        workouts: [_workout(_today, planId: 'Pull')],
+      );
+      expect(automaticDayKind(_today, projection), NutritionDayKind.training);
+      expect(_target(_today.toIso(), projection)!.target.kilocalories, 2600);
+    });
+
+    test('a running workout does not count', () {
+      final start = DateTime(_today.year, _today.month, _today.day, 9).toUtc();
+      final running = Workout(
+        workoutId: 'running',
+        title: 'Pull',
+        startedAtUtc: start,
+        previousValueSource: PreviousValueSource.exercise,
+        sourcePlanId: 'Pull',
+      );
+      expect(
+        automaticDayKind(_today, _project(sequence, workouts: [running])),
+        NutritionDayKind.rest,
+      );
+    });
+
+    test('a manual training day wins', () {
+      final result = _target(
+        _today.toIso(),
+        _project(sequence),
+        manual: NutritionDayKind.training,
+      )!;
+      expect(result.kind, NutritionDayKind.training);
+      expect(result.manual, isTrue);
+      expect(result.target.kilocalories, 2600);
+    });
+  });
+
   group('dayTarget', () {
     test('uses the rest day target on rest days', () {
       final result = _target('2026-10-24', _project(week))!;

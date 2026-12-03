@@ -31,6 +31,10 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
 ///   Ersetzt nur eine Seite den Rhythmus und ändert die andere Verschiebungen
 ///   oder Ausnahmen, ist es ein Konflikt.
+/// - Plan „als Nächstes“ der Reihenfolge (`nextPlanId` mit `nextSetAtUtc`)
+///   gilt wie die Slots als ein Wert, ebenso das Wochenziel: Legen beide
+///   Seiten verschieden fest, ist es ein Konflikt. Ersetzt nur eine Seite den
+///   Rhythmus und legt die andere fest, ebenfalls.
 /// - Die Herleitung eines berechneten Ziels (`derivation`) ist undurchsichtig
 ///   und gilt wie diese Listen als ein Wert: Ändern beide Seiten sie
 ///   verschieden, ist es ein Konflikt. Ihr Inhalt bleibt unverändert, auch
@@ -292,8 +296,17 @@ Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
   return plan.toJson();
 }
 
-Map<String, Object?> _normalizedSchedule(Map<String, dynamic> json) =>
-    TrainingSchedule.fromJson(json).toJson();
+Map<String, Object?> _normalizedSchedule(Map<String, dynamic> json) {
+  final schedule = TrainingSchedule.fromJson(json);
+  // Ein zusammengeführter Stand mit Zeiger ohne Zeitpunkt (oder umgekehrt)
+  // oder mit Zeiger in einem anderen Modus passt zu keiner Seite.
+  if ((schedule.nextPlanId == null) != (schedule.nextSetAtUtc == null) ||
+      (!schedule.isSequence &&
+          (json['nextPlanId'] != null || json['weeklyGoal'] != null))) {
+    throw const FormatException('Inconsistent next plan of the schedule.');
+  }
+  return schedule.toJson();
+}
 
 Map<String, Object?> _normalizedWorkout(Map<String, dynamic> json) {
   final workout = Workout.fromJson(json);
@@ -321,8 +334,17 @@ bool _keepsRhythmAndDayChangesApart(
 ) {
   bool changed(Map<String, dynamic> side, String key) =>
       !_same(side[key], base[key]);
+  bool pointer(Map<String, dynamic> side) =>
+      changed(side, 'nextPlanId') || changed(side, 'nextSetAtUtc');
+  // Plan „als Nächstes“ samt Zeitpunkt ist ein Wert.
+  if (pointer(ours) &&
+      pointer(theirs) &&
+      !(_same(ours['nextPlanId'], theirs['nextPlanId']) &&
+          _same(ours['nextSetAtUtc'], theirs['nextSetAtUtc']))) {
+    return false;
+  }
   bool days(Map<String, dynamic> side) =>
-      changed(side, 'shifts') || changed(side, 'exceptions');
+      changed(side, 'shifts') || changed(side, 'exceptions') || pointer(side);
   bool cleared(Map<String, dynamic> side) =>
       _isEmptyList(side['shifts']) && _isEmptyList(side['exceptions']);
   bool rhythm(Map<String, dynamic> side) =>

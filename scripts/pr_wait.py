@@ -40,6 +40,8 @@ SONAR_WORKFLOWS = {
     "playskyhd_gainer_app": ".github/workflows/sonar-app.yml",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
+ISSUE_LINKAGE_CHECK = "Issue linkage"
 FAILED = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
 COMPLETED = "completed"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
@@ -93,6 +95,7 @@ class Snapshot:
     viewer: str = ""
     since: str = ""
     sonar: dict = field(default_factory=dict)
+    runs: list = field(default_factory=list)
     behind: int | None = None
     overlap: list = field(default_factory=list)
 
@@ -194,6 +197,17 @@ def read_base_drift(repo, number, head, base):
     return behind, sorted(moved & own)
 
 
+def read_runs(base, head):
+    """Workflow runs of the head, plus unfinished Issue linkage dispatches: those run on main, not on the head."""
+    fields = "{id, path, status, conclusion} | tojson"
+    runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", f".workflow_runs[] | {fields}")
+    if any(run.get("path") == ISSUE_LINKAGE_WORKFLOW for run in runs):
+        for status in ("queued", "in_progress"):
+            runs += gh_items(f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
+                             f"?event=workflow_dispatch&status={status}&per_page=20", f".workflow_runs[] | {fields}")
+    return runs
+
+
 def fetch_snapshot(repo, number, since=None):
     snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0])
     if not is_open(snapshot.pr):
@@ -207,7 +221,8 @@ def fetch_snapshot(repo, number, since=None):
                          + gh_items(f"{base}/pulls/{number}/comments?{PER_PAGE}"))
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
-    workflows = set(gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", ".workflow_runs[] | .path | tojson"))
+    snapshot.runs = read_runs(base, head)
+    workflows = {run["path"] for run in snapshot.runs}
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
     return snapshot
@@ -245,6 +260,31 @@ def check_lines(snapshot, report):
     starting = sum(map(is_unfinished_suite, snapshot.suites))
     if starting and not running:
         report.pending.append(f"{starting} check suite(s) not started or not finished")
+    issue_linkage_line(snapshot, checks, report)
+
+
+def newest_id(runs):
+    return max(run.get("id") or 0 for run in runs)
+
+
+def issue_linkage_line(snapshot, checks, report):
+    """A missing Issue linkage check names its repair: wait, rerun the PR run, or dispatch (create-pull-request)."""
+    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW]
+    if not runs or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
+        return
+    match = PR_URL.match(url_of(snapshot.pr))
+    repo = match.group(1) if match else DEFAULT_REPO
+    missing = f"{ISSUE_LINKAGE_CHECK} missing on the head"
+    unfinished = [run for run in runs if status_of(run) != COMPLETED]
+    started = [run for run in runs if run.get("conclusion") != "startup_failure"]
+    if unfinished:
+        report.pending.append(f"{missing}; issue-linkage.yml run {newest_id(unfinished)} still running,"
+                              " wait for it, do not dispatch")
+    elif started:
+        report.pending.append(f"{missing}; run gh run rerun {newest_id(started)} --repo {repo}")
+    else:
+        report.pending.append(f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
+                              f" -f pr_number={snapshot.number} (PR run did not start)")
 
 
 def location(finding):

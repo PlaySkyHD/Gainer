@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/services/auth/invitation_link.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
@@ -15,7 +16,11 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _invitation = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _busy = false;
+
+  /// Das Token kam aus einem Einladungslink; die Fußnote sagt das.
+  bool _fromLink = false;
 
   /// Welcher Knopf gerade lädt; den Spinner zeigt nur der gedrückte.
   bool _passkeyPending = false;
@@ -23,11 +28,59 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _localError;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+    // Ohne `clearError`: Die Meldung an den Controller fiele mitten in den
+    // Aufbau des Elternteils. Nach dem Abmelden ist sie ohnehin leer.
+    _adoptInvitationLink(clearControllerError: false);
+  }
+
+  @override
+  void didUpdateWidget(AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _email.dispose();
     _password.dispose();
     _invitation.dispose();
+    _passwordFocus.dispose();
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted ||
+        _busy ||
+        widget.controller.account != null ||
+        widget.controller.pendingInvitationToken == null) {
+      return;
+    }
+    setState(() => _adoptInvitationLink(clearControllerError: true));
+  }
+
+  /// Öffnet „Einladung annehmen“ mit dem Token aus dem Link. Angenommen wird
+  /// erst mit dem Passwort, das die Person selbst festlegt.
+  void _adoptInvitationLink({required bool clearControllerError}) {
+    // Gelang die Anmeldung, fragt die Shell nach dem Link, nicht diese Seite.
+    if (_busy || widget.controller.account != null) return;
+    final token = widget.controller.takePendingInvitation();
+    if (token == null) return;
+    _invitation.text = token;
+    _password.clear();
+    _acceptingInvitation = true;
+    _fromLink = true;
+    _localError = null;
+    if (clearControllerError) widget.controller.clearError();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _passwordFocus.requestFocus();
+    });
   }
 
   Future<void> _login() async {
@@ -35,7 +88,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _localError = null);
     setState(() => _busy = true);
     if (_acceptingInvitation) {
-      final token = _extractInvitationToken(_invitation.text);
+      final token = extractInvitationToken(_invitation.text);
       if (token.isEmpty) {
         _localError =
             'Gib einen gültigen Einladungscode oder Einladungslink ein.';
@@ -48,7 +101,11 @@ class _AuthScreenState extends State<AuthScreen> {
     } else {
       await widget.controller.login(_email.text, _password.text);
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() => _busy = false);
+      // Ein Link, der während der Anmeldung kam, wartet bis hierher.
+      _onControllerChanged();
+    }
   }
 
   /// Nach angenommener Einladung ist das Token verbraucht: zurück zur Anmeldung.
@@ -56,6 +113,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _invitation.clear();
     _password.clear();
     _acceptingInvitation = false;
+    _fromLink = false;
   }
 
   Future<void> _loginWithPasskey() async {
@@ -71,6 +129,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _busy = false;
         _passkeyPending = false;
       });
+      _onControllerChanged();
     }
   }
 
@@ -114,15 +173,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     widget.controller.clearError();
                     setState(() {
                       _acceptingInvitation = value;
+                      _fromLink = false;
                       _localError = null;
                     });
                   },
                 ),
                 const SizedBox(height: 18),
                 GainerGroupedSection(
-                  footer: _acceptingInvitation
-                      ? 'Gib deinen Einladungscode oder -link ein und lege ein Passwort fest.'
-                      : 'Melde dich mit deinem bestehenden Konto an.',
+                  footer: _footer(),
                   children: [
                     if (_acceptingInvitation)
                       _AuthField(
@@ -141,6 +199,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     _AuthField(
                       controller: _password,
+                      focusNode: _passwordFocus,
                       obscureText: true,
                       autofillHints: [
                         _acceptingInvitation
@@ -208,15 +267,13 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  String _extractInvitationToken(String value) {
-    final input = value.trim();
-    final uri = Uri.tryParse(input);
-    if (uri == null ||
-        uri.path != '/accept-invitation' ||
-        (!uri.hasScheme && !input.startsWith('/accept-invitation'))) {
-      return input;
+  String _footer() {
+    if (!_acceptingInvitation) {
+      return 'Melde dich mit deinem bestehenden Konto an.';
     }
-    return uri.queryParameters['token']?.trim() ?? '';
+    return _fromLink
+        ? 'Einladungslink erkannt. Lege dein Passwort fest.'
+        : 'Gib deinen Einladungscode oder -link ein und lege ein Passwort fest.';
   }
 }
 
@@ -224,6 +281,7 @@ class _AuthField extends StatelessWidget {
   const _AuthField({
     required this.controller,
     required this.placeholder,
+    this.focusNode,
     this.keyboardType,
     this.autofillHints,
     this.obscureText = false,
@@ -233,6 +291,7 @@ class _AuthField extends StatelessWidget {
 
   final TextEditingController controller;
   final String placeholder;
+  final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final Iterable<String>? autofillHints;
   final bool obscureText;
@@ -244,6 +303,7 @@ class _AuthField extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     return CupertinoTextField(
       controller: controller,
+      focusNode: focusNode,
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       placeholder: placeholder,

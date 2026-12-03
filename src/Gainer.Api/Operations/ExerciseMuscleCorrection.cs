@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Gainer.Api.Security;
+using Gainer.Core.Access;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Integrations;
@@ -77,8 +77,9 @@ public sealed class ExerciseMuscleCorrectionRunner(
             await output.WriteLineAsync("No account has the given email.");
             return Failure;
         }
-        // Security exception, see security.instructions.md: only the operator's own account.
-        if (!await userManager.IsInRoleAsync(user, AccountOperatorAuthorization.RoleName))
+        // Security exception, see security.instructions.md: only the operator's own account. Admins promoted in the app
+        // have AccountOperator only; the operator role AccountOwner comes from server-side provisioning alone.
+        if (!await userManager.IsInRoleAsync(user, AccountRoles.Owner))
         {
             await output.WriteLineAsync("Not applied: the account is not the operator account; only the operator's own exercises can be corrected.");
             return Failure;

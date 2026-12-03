@@ -12,6 +12,7 @@ class GainerMenuItem {
     this.icon,
     this.subtitle,
     this.destructive = false,
+    this.checked = false,
     this.key,
   });
 
@@ -24,6 +25,10 @@ class GainerMenuItem {
 
   /// Rot und immer am Ende, durch einen Trenner abgesetzt.
   final bool destructive;
+
+  /// Haken vor dem Eintrag wie bei iOS-Auswahlmenüs, etwa für die aktuelle
+  /// Wahl; VoiceOver meldet ihn als ausgewählt.
+  final bool checked;
   final Key? key;
 }
 
@@ -98,8 +103,11 @@ class GainerMenuButton extends StatelessWidget {
       onPressed: item.onPressed,
       isDestructiveAction: item.destructive,
       subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+      leading: item.checked ? const Icon(CupertinoIcons.checkmark) : null,
       trailing: item.icon == null ? null : Icon(item.icon, color: iconColor),
-      child: Text(item.label),
+      child: item.checked
+          ? Semantics(selected: true, child: Text(item.label))
+          : Text(item.label),
     );
   }
 

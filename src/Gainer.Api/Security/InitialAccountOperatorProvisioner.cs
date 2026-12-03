@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using Gainer.Core.Access;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,10 @@ public enum InitialAccountOperatorProvisioningResult
     AlreadyProvisioned,
 }
 
-/// <summary>Creates the first operator account from an external secret.</summary>
+/// <summary>
+/// Creates the first operator account from an external secret. It gets both the operator role
+/// (<see cref="AccountRoles.Owner"/>) and the admin role (<see cref="AccountRoles.Operator"/>).
+/// </summary>
 public interface IInitialAccountOperatorProvisioner
 {
     /// <summary>Provisions the account once or reports that it already exists.</summary>
@@ -56,7 +60,7 @@ public sealed class InitialAccountOperatorProvisioner(
     public async Task<InitialAccountOperatorProvisioningResult> ProvisionAsync(
         CancellationToken cancellationToken = default)
     {
-        if (await HasOperatorAsync())
+        if (await HasOwnerAsync())
         {
             return InitialAccountOperatorProvisioningResult.AlreadyProvisioned;
         }
@@ -68,7 +72,8 @@ public sealed class InitialAccountOperatorProvisioner(
         }
 
         ProvisioningSecret secret = await ReadSecretAsync(cancellationToken);
-        await EnsureRoleAsync();
+        await EnsureRoleAsync(AccountRoles.Owner);
+        await EnsureRoleAsync(AccountRoles.Operator);
 
         var user = new AppUser
         {
@@ -81,9 +86,9 @@ public sealed class InitialAccountOperatorProvisioner(
         IdentityResult creation = await userManager.CreateAsync(user, secret.Password);
         EnsureSucceeded(creation, "The initial account-operator account could not be created.");
 
-        IdentityResult roleAssignment = await userManager.AddToRoleAsync(
+        IdentityResult roleAssignment = await userManager.AddToRolesAsync(
             user,
-            AccountOperatorAuthorization.RoleName);
+            [AccountRoles.Owner, AccountRoles.Operator]);
         if (!roleAssignment.Succeeded)
         {
             await userManager.DeleteAsync(user);
@@ -93,28 +98,26 @@ public sealed class InitialAccountOperatorProvisioner(
         return InitialAccountOperatorProvisioningResult.Created;
     }
 
-    private async Task<bool> HasOperatorAsync()
+    private async Task<bool> HasOwnerAsync()
     {
-        if (!await roleManager.RoleExistsAsync(AccountOperatorAuthorization.RoleName))
+        if (!await roleManager.RoleExistsAsync(AccountRoles.Owner))
         {
             return false;
         }
 
-        IList<AppUser> operators = await userManager.GetUsersInRoleAsync(
-            AccountOperatorAuthorization.RoleName);
-        return operators.Count > 0;
+        IList<AppUser> owners = await userManager.GetUsersInRoleAsync(AccountRoles.Owner);
+        return owners.Count > 0;
     }
 
-    private async Task EnsureRoleAsync()
+    private async Task EnsureRoleAsync(string roleName)
     {
-        if (await roleManager.RoleExistsAsync(AccountOperatorAuthorization.RoleName))
+        if (await roleManager.RoleExistsAsync(roleName))
         {
             return;
         }
 
-        IdentityResult result = await roleManager.CreateAsync(
-            new IdentityRole<Guid>(AccountOperatorAuthorization.RoleName));
-        EnsureSucceeded(result, "The account-operator role could not be created.");
+        IdentityResult result = await roleManager.CreateAsync(new IdentityRole<Guid>(roleName));
+        EnsureSucceeded(result, "An account role could not be created.");
     }
 
     private async Task<ProvisioningSecret> ReadSecretAsync(CancellationToken cancellationToken)

@@ -9,7 +9,10 @@
     "Mit Ausnahme: status skipped (ohne movedToDate) oder moved (movedToDate gesetzt). Sonst: done, wenn an dem Tag ein Training aus diesem Plan beendet wurde (completedBy); sonst planned ab today; sonst insteadOf, wenn ein anderes Training beendet wurde (instead), sonst missed. Trainings aus Plänen, die an dem Tag ohne Ausnahme anstehen (auch hierher verschobene), zählen nicht als anders.",
     "isFree: keine Trainings außer moved und skipped. automaticDayKind: training, wenn an dem Tag ein Training beendet wurde oder nicht isFree; sonst rest (auch ohne Rhythmus).",
     "nextPlanned: erstes Training mit status planned an einem der 60 Tage nach today. effectiveCycleIndex: nur Zyklus; Slot von today, an einem pausierten Tag (Slot des nächsten nicht pausierten Tags − Abstand) modulo Slotzahl.",
-    "Pläne heißen wie ihre planId; Plan-, Trainings- und Ausnahme-IDs sind lesbare Namen, die die Tests auf IDs abbilden."
+    "Pläne heißen wie ihre planId; Plan-, Trainings- und Ausnahme-IDs sind lesbare Namen, die die Tests auf IDs abbilden.",
+    "Reihenfolge (sequence): plant keinen Tag; jeder Tag ist wie ohne Rhythmus none ohne Trainings, nextPlanned und effectiveCycleIndex sind null, automaticDayKind folgt nur beendeten Trainings.",
+    "nextInSequence (nur sequence, sonst null): W = beendetes, nicht gelöschtes Training mit dem spätesten endedAtUtc (bei Gleichstand die größte workoutId, verglichen als kleingeschriebene GUID-Zeichenkette), dessen sourcePlanId in den Slots steht (auch archiviert); vor validFrom zählt mit. Ist nextPlanId aktiv und (kein W oder nextSetAtUtc > W.endedAtUtc), gilt nextPlanId. Sonst ab dem Slot nach W zyklisch der erste aktive Plan; ohne W der erste aktive Slot; ohne aktiven Plan null.",
+    "weekProgress (nur sequence mit weeklyGoal, sonst null): weekStart = Montag der Woche von today; done = Anzahl lokaler Tage von weekStart bis today mit mindestens einem beendeten, nicht gelöschten Training (mit oder ohne Plan); goal = weeklyGoal."
   ],
   "cases": [
     {
@@ -77,7 +80,9 @@
             "automaticDayKind": "rest",
             "trainings": []
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     },
     {
@@ -371,7 +376,9 @@
               }
             ]
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     },
     {
@@ -609,7 +616,9 @@
             "automaticDayKind": "rest",
             "trainings": []
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     },
     {
@@ -999,7 +1008,9 @@
             "automaticDayKind": "rest",
             "trainings": []
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     },
     {
@@ -1063,7 +1074,9 @@
             "automaticDayKind": "rest",
             "trainings": []
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     },
     {
@@ -1179,7 +1192,619 @@
               }
             ]
           }
-        ]
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-anderer-plan",
+      "description": "Reihenfolge A, B, C: A beendet, danach C statt B -> als Nächstes A. Ein Training ohne Plan und ein unbeendetes aus B zählen nicht. Wochenziel 3: Mo, Di (zwei Trainings) und Mi (ohne Plan) = 3 Trainingstage. Kein Tag ist geplant oder verpasst.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": false
+        },
+        {
+          "planId": "B",
+          "name": "B",
+          "isArchived": false
+        },
+        {
+          "planId": "C",
+          "name": "C",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "A",
+          "B",
+          "C"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": 3
+      },
+      "workouts": [
+        {
+          "workoutId": "a1",
+          "startedAtUtc": "2026-10-19T16:00:00Z",
+          "endedAtUtc": "2026-10-19T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "A"
+        },
+        {
+          "workoutId": "c1",
+          "startedAtUtc": "2026-10-20T06:00:00Z",
+          "endedAtUtc": "2026-10-20T07:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "C"
+        },
+        {
+          "workoutId": "c2",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "C"
+        },
+        {
+          "workoutId": "frei",
+          "startedAtUtc": "2026-10-21T06:00:00Z",
+          "endedAtUtc": "2026-10-21T07:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": null
+        },
+        {
+          "workoutId": "b-offen",
+          "startedAtUtc": "2026-10-21T08:00:00Z",
+          "endedAtUtc": null,
+          "deletedAtUtc": null,
+          "sourcePlanId": "B"
+        }
+      ],
+      "from": "2026-10-19",
+      "through": "2026-10-22",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-19",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-22",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "A",
+        "weekProgress": {
+          "done": 3,
+          "goal": 3,
+          "weekStart": "2026-10-19"
+        }
+      }
+    },
+    {
+      "name": "reihenfolge-uebersprungen",
+      "description": "Reihenfolge A, B, C: A beendet, danach C als Nächstes festgelegt (Überspringen von B) -> C. Ohne Wochenziel kein Fortschritt.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": false
+        },
+        {
+          "planId": "B",
+          "name": "B",
+          "isArchived": false
+        },
+        {
+          "planId": "C",
+          "name": "C",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "A",
+          "B",
+          "C"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": "C",
+        "nextSetAtUtc": "2026-10-20T08:00:00Z",
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "a1",
+          "startedAtUtc": "2026-10-19T16:00:00Z",
+          "endedAtUtc": "2026-10-19T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "A"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "C",
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-festlegung-abgeloest",
+      "description": "Reihenfolge A, B, C: A als Nächstes festgelegt, danach B beendet -> die Festlegung gilt nicht mehr, als Nächstes C. Wochenziel 2: ein Trainingstag am Sonntag der Vorwoche zählt nicht.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": false
+        },
+        {
+          "planId": "B",
+          "name": "B",
+          "isArchived": false
+        },
+        {
+          "planId": "C",
+          "name": "C",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "A",
+          "B",
+          "C"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": "A",
+        "nextSetAtUtc": "2026-10-20T08:00:00Z",
+        "weeklyGoal": 2
+      },
+      "workouts": [
+        {
+          "workoutId": "so",
+          "startedAtUtc": "2026-10-18T09:00:00Z",
+          "endedAtUtc": "2026-10-18T10:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "A"
+        },
+        {
+          "workoutId": "b1",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "B"
+        }
+      ],
+      "from": "2026-10-18",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-18",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-19",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "C",
+        "weekProgress": {
+          "done": 1,
+          "goal": 2,
+          "weekStart": "2026-10-19"
+        }
+      }
+    },
+    {
+      "name": "reihenfolge-archiviert-lange-pause",
+      "description": "Reihenfolge A, B, C mit archiviertem B: das letzte Training aus A liegt 90 Tage zurück, B ist (archiviert) als Nächstes festgelegt und wird übersprungen -> C. Ein jüngeres gelöschtes Training aus C zählt nicht. Ein Training vor validFrom zählt.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": false
+        },
+        {
+          "planId": "B",
+          "name": "B",
+          "isArchived": true
+        },
+        {
+          "planId": "C",
+          "name": "C",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-10",
+        "slots": [
+          "A",
+          "B",
+          "C"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": "B",
+        "nextSetAtUtc": "2026-08-01T08:00:00Z",
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "a-alt",
+          "startedAtUtc": "2026-07-23T16:00:00Z",
+          "endedAtUtc": "2026-07-23T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "A"
+        },
+        {
+          "workoutId": "c-geloescht",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": "2026-10-20T18:00:00Z",
+          "sourcePlanId": "C"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "C",
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-ohne-training-und-ohne-aktiven-plan",
+      "description": "Reihenfolge nur aus archiviertem A und unbekanntem Plan X: nichts ist als Nächstes dran; Wochenziel 1 ohne Training -> 0 von 1.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-25",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": true
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "A",
+          "X"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": 1
+      },
+      "workouts": [],
+      "from": "2026-10-25",
+      "through": "2026-10-26",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-25",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-26",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": {
+          "done": 0,
+          "goal": 1,
+          "weekStart": "2026-10-19"
+        }
+      }
+    },
+    {
+      "name": "reihenfolge-erster-plan",
+      "description": "Reihenfolge B, A ohne Training aus der Liste: als Nächstes der erste aktive Plan B; ein Training aus einem Plan außerhalb der Liste zählt nicht.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "A",
+          "name": "A",
+          "isArchived": false
+        },
+        {
+          "planId": "B",
+          "name": "B",
+          "isArchived": false
+        },
+        {
+          "planId": "Z",
+          "name": "Z",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "B",
+          "A"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "z1",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Z"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "B",
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-gleichstand-endzeit",
+      "description": "Reihenfolge Push, Pull, Legs: zwei Trainings enden gleichzeitig; die größere workoutId (Pull) gilt als letztes -> als Nächstes Legs. IDs sind GUIDs, damit beide Implementierungen dieselbe Ordnung vergleichen.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        },
+        {
+          "planId": "Pull",
+          "name": "Pull",
+          "isArchived": false
+        },
+        {
+          "planId": "Legs",
+          "name": "Legs",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "Push",
+          "Pull",
+          "Legs"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "f0000000-0000-0000-0000-000000000000",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Pull"
+        },
+        {
+          "workoutId": "00000000-0000-0000-0000-00000000000a",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Push"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-20",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "Legs",
+        "weekProgress": null
       }
     }
   ]

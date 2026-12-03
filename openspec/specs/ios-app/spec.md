@@ -116,7 +116,7 @@ Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einz
 
 ### Requirement: Edge leitet nur API und Health weiter
 
-Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API weiterleiten und `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`). Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST die Header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
+Der Edge-Container SHALL `/api/v1/*` und `/health/*` an die API weiterleiten, `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`) und unter `/accept-invitation` eine statische Hinweisseite ohne Script liefern. Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
 
 #### Scenario: Startseite
 - **GIVEN** der Edge-Container läuft
@@ -132,6 +132,11 @@ Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API wei
 - **GIVEN** Edge und API laufen
 - **WHEN** der Betreiber `GET /health/ready` über den Edge aufruft
 - **THEN** liefert der Edge die Antwort der API
+
+#### Scenario: Einladungsseite ohne App
+- **GIVEN** der Edge-Container läuft
+- **WHEN** ein Browser `GET /accept-invitation?token=geheim` aufruft
+- **THEN** antwortet der Edge mit 200, `text/html` und der CSP `default-src 'none'; frame-ancestors 'none'`, die Seite nennt die Gainer-App und enthält `geheim` nicht
 
 ### Requirement: Private Kernreise in der iOS-App
 
@@ -160,3 +165,22 @@ Die App MUST Zugang, Einladungsannahme, berechtigte Kontooperator-Funktionen, K�
 - **GIVEN** heute ist bereits ein Check-in gesichert
 - **WHEN** der Nutzer den Kurzbefehl „Check-in öffnen“ ausführt
 - **THEN** öffnet sich nur der Check-in-Tab
+
+### Requirement: Xcode-Version für App Store Connect
+
+Simulator-Build, signierter Build und TestFlight-Upload MUST mit einer festgelegten Xcode-Version laufen, deren iOS-SDK App Store Connect für Uploads verlangt; derzeit Xcode 27.1 mit iOS-27-SDK auf dem GitHub-Runner `xcode-27`. Alle macOS-Jobs MUST dasselbe Runner-Image nutzen.
+
+#### Scenario: Pull Request baut mit iOS-27-SDK
+- **GIVEN** ein Pull Request mit Änderungen unter `apps/mobile`
+- **WHEN** der Job „iOS Simulator build and XCTest“ läuft
+- **THEN** wählt er die in `toolchain.json` festgelegte Xcode-Version 27.1 auf dem Runner `xcode-27` und listet das SDK `iphoneos27.1`
+
+#### Scenario: Festgelegtes Xcode fehlt
+- **GIVEN** das Runner-Image enthält die festgelegte Xcode-Version nicht
+- **WHEN** ein macOS-Job Xcode auswählt
+- **THEN** bricht der Job mit einem Fehler ab, statt mit einer anderen Xcode-Version zu bauen
+
+#### Scenario: TestFlight-Upload ohne SDK-Warnung
+- **GIVEN** ein manueller TestFlight-Lauf von `main`
+- **WHEN** der Build hochgeladen wird
+- **THEN** ist er mit dem iOS-27-SDK gebaut und App Store Connect meldet kein ITMS-90725

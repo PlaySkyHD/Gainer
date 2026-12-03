@@ -439,7 +439,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         var resolved = new List<FoodAmount>();
         foreach (SavedMealComponentInput component in components)
         {
-            resolved.Add(await foods.ResolveAsync(component.Food(), component.Grams, component.Pieces, cancellationToken));
+            resolved.Add(await foods.ResolveAsync(component.Food(), component.Grams, component.Pieces, null, cancellationToken));
         }
 
         return resolved;

@@ -16,8 +16,8 @@
     "manifest": "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json"
   },
   "xcode": {
-    "version": "26.3",
-    "runner": "macos-15"
+    "version": "27.1",
+    "runner": "xcode-27"
   },
   "minimumIos": "17.0",
   "dependenciesVerifiedAgainst": "pub.dev",
