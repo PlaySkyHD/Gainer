@@ -39,11 +39,6 @@ on:
         type: string
         required: false
         default: ''
-      ref:
-        description: Optional commit to check out (default is the workflow commit)
-        type: string
-        required: false
-        default: ''
   # Called by release.yml with the same input names. The github context stays the caller's
   # dispatch on main, so the job conditions below apply unchanged.
   workflow_call:
@@ -64,6 +59,8 @@ on:
         type: string
         required: false
         default: ''
+      # Commit to build; release.yml passes its validated SHA. Each job checks it is on main
+      # before checking it out, so no other code runs with access to the main branch cache.
       ref:
         type: string
         required: false
@@ -107,6 +104,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,6 +149,24 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,6 +195,24 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -400,6 +451,24 @@ jobs:
     timeout-minutes: 60
     environment: ios-beta
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

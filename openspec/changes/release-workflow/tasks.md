@@ -3,7 +3,7 @@
 ## 1. Wiederverwendbare Workflows
 
 - [x] 1.1 `deploy.yml`: `workflow_call` mit Input `ref` (required) ergänzen; geprüft durch `tests/skills/test_release_workflow.py`.
-- [x] 1.2 `mobile.yml`: `workflow_call` mit `build_signed_ipa`, `upload_testflight`, `build_number`, `marketing_version`, `ref`; `marketing_version` und `ref` auch als Dispatch-Inputs; Checkout `inputs.ref` (leer = bisheriger Standard) in Gate-Jobs und `signed-ipa`; main-Prüfung auf `HEAD`; Concurrency mit `github.workflow`; geprüft durch `test_release_workflow.py`.
+- [x] 1.2 `mobile.yml`: `workflow_call` mit `build_signed_ipa`, `upload_testflight`, `build_number`, `marketing_version`, `ref`; `marketing_version` auch als Dispatch-Input, `ref` nur für `workflow_call`; vor dem Checkout `inputs.ref` (leer = bisheriger Standard) in Gate-Jobs und `signed-ipa` prüfen, dass `ref` auf `main` liegt; main-Prüfung auf `HEAD`; Concurrency mit `github.workflow`; geprüft durch `test_release_workflow.py`.
 - [x] 1.3 `mobile.yml`: Marketing-Version aus Input, sonst höchstem `v*`-Tag, sonst pubspec; geprüft durch einen Test, der den Schritt-Code mit gestubbtem `git` ausführt.
 
 ## 2. Release-Workflow und Guard

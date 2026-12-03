@@ -8,7 +8,7 @@ Backend-Deploy (`Deploy production`) und TestFlight-Upload (`Mobile CI`) werden 
 
 - Neuer Workflow `Release` (`.github/workflows/release.yml`), nur manuell von `main`: prüft Version, SHA und vorbereitete Notes (`validate`), deployt das Backend (`backend`), lädt die App mit der Release-Version zu TestFlight hoch (`ios`) und legt erst danach Tag `vX.Y.Z` an und veröffentlicht das Draft-Release (`publish`).
 - `deploy.yml` und `mobile.yml` bekommen zusätzlich einen `workflow_call`-Trigger mit denselben Input-Namen; die manuellen Einstiege bleiben.
-- `mobile.yml`: neue optionale Inputs `marketing_version` und `ref`; die Marketing-Version kommt aus dem Input, sonst aus dem höchsten `v*`-Tag, sonst aus `pubspec.yaml`. Die Gate-Jobs und `signed-ipa` checken `ref` aus. Die Concurrency-Gruppe enthält den Workflow-Namen.
+- `mobile.yml`: neuer optionaler Input `marketing_version`; die Marketing-Version kommt aus dem Input, sonst aus dem höchsten `v*`-Tag, sonst aus `pubspec.yaml`. Nur beim Aufruf aus `Release` checken die Gate-Jobs und `signed-ipa` die übergebene SHA aus, nachdem sie geprüft haben, dass sie auf `main` liegt. Die Concurrency-Gruppe enthält den Workflow-Namen.
 - Neues Guard-Skript `scripts/release_guard.py` (Notes-Guard, Versions- und Tag-Prüfung, fail closed).
 - Neuer L1-Skill `release` mit Sammelskript `collect_release_changes.py`, das archivierte OpenSpec-Changes und gemergte PRs ohne Change seit dem letzten Tag liefert. Der Agent formuliert daraus die Notes; der Nutzer bestätigt sie vor Draft und Dispatch.
 - RUNBOOK-Abschnitt „Release“.

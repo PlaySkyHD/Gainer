@@ -104,21 +104,58 @@ class ReusableWorkflowTests(unittest.TestCase):
         triggers = section(text("mobile.yml"), "\non:\n", "\npermissions:")
         dispatch = section(triggers, "  workflow_dispatch:\n", "  workflow_call:\n")
         call = triggers.split("  workflow_call:\n", 1)[1]
-        for name in ("build_signed_ipa", "upload_testflight", "build_number", "marketing_version", "ref"):
+        for name in ("build_signed_ipa", "upload_testflight", "build_number", "marketing_version"):
             self.assertIn(f"      {name}:\n", dispatch)
             self.assertIn(f"      {name}:\n", call)
+        # A manual run cannot name a commit: only the release call passes its validated SHA.
+        self.assertIn("      ref:\n", call)
+        self.assertNotIn("      ref:\n", dispatch)
 
     def test_mobile_concurrency_separates_callers(self):
         self.assertRegex(text("mobile.yml"), r"\nconcurrency:\n  group: mobile-\$\{\{ github\.workflow \}\}-")
 
-    def test_gate_jobs_and_signed_ipa_check_out_requested_ref(self):
+    def test_gate_jobs_and_signed_ipa_check_out_requested_ref_after_main_guard(self):
         mobile = jobs(text("mobile.yml"))
         for name in ("flutter-checks", "flutter-tests", "ios-simulator", "signed-ipa"):
             checkout = mobile[name].split("uses: actions/checkout@", 1)[1].split("\n      - name:", 1)[0]
             self.assertIn("ref: ${{ inputs.ref }}", checkout, name)
+            steps = re.findall(r"(?m)^      - name: (.+)$", mobile[name])
+            self.assertEqual(["Require the requested commit on main", "Check out repository"], steps[:2], name)
         self.assertEqual(["ios-simulator", "flutter-checks", "flutter-tests"],
                          re.search(r"needs: \[([^\]]+)\]", mobile["signed-ipa"]).group(1).split(", "))
         self.assertIn('--is-ancestor "$(git rev-parse HEAD)" FETCH_HEAD', mobile["signed-ipa"])
+
+
+class RefGuardStepTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        gh = root / "gh"
+        gh.write_text(f"#!{sys.executable}\nimport os, sys\n"
+                      "assert sys.argv[1:3] == ['api', 'repos/PlaySkyHD/Gainer/compare/main...' + os.environ['REQUESTED_REF']], sys.argv\n"
+                      "print(os.environ['STATUS'])\nsys.exit(int(os.environ.get('GH_EXIT', '0')))\n")
+        gh.chmod(0o700)
+        self.env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], GITHUB_REPOSITORY="PlaySkyHD/Gainer")
+        self.script = step_run(jobs(text("mobile.yml"))["flutter-checks"], "Require the requested commit on main")
+
+    def guard(self, ref, status="behind", gh_exit="0"):
+        return subprocess.run(["bash", "--noprofile", "--norc", "-c", self.script], text=True, capture_output=True,
+                              env=dict(self.env, REQUESTED_REF=ref, STATUS=status, GH_EXIT=gh_exit)).returncode
+
+    def test_commit_on_main_passes(self):
+        self.assertEqual(0, self.guard("a" * 40, "behind"))
+        self.assertEqual(0, self.guard("a" * 40, "identical"))
+
+    def test_commit_off_main_fails(self):
+        self.assertEqual(1, self.guard("a" * 40, "diverged"))
+        self.assertEqual(1, self.guard("a" * 40, "ahead"))
+
+    def test_branch_name_fails(self):
+        self.assertEqual(1, self.guard("refs/pull/1/head"))
+
+    def test_api_failure_fails(self):
+        self.assertNotEqual(0, self.guard("a" * 40, "behind", gh_exit="1"))
 
 
 class MarketingVersionStepTests(unittest.TestCase):
