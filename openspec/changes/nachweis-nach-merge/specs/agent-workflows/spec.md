@@ -19,9 +19,17 @@ Ist ein Akzeptanzkriterium erst nach dem Merge prüfbar, SHALL das Refinement es
 #### Scenario: Fehlgeschlagener Nachweis
 - **GIVEN** der Nachweis nach Merge schlägt fehl
 - **WHEN** `pr-delivery` das Ergebnis auswertet
-- **THEN** öffnet es das Issue ohne Auftrag nicht wieder und gibt den Befund als Blocker an den Aufrufer
+- **THEN** öffnet es das beim Merge geschlossene Issue ohne Auftrag nicht wieder, hält den Fehlschlag im Issue-Kommentar und im Laufdatensatz fest und gibt den Befund als Blocker an den Aufrufer
 
 #### Scenario: Merge ohne Deployment-Auftrag
 - **GIVEN** `merge-pull-request` löst ohne gesonderten Auftrag kein Deployment aus
 - **WHEN** das Issue einen Nachweis nach Merge enthält
 - **THEN** gilt dieser nicht als Deployment, und `pr-delivery` führt ihn aus
+
+### Requirement: Nachweis nach Merge im Delivery-Abschluss
+Ein im Issue festgehaltener Nachweis nach Merge SHALL zum Auftrag von `deliver-issue` gehören. `deliver-issue` SHALL dessen Ergebnis mit Run-URL im Bericht nennen. Schlägt der Nachweis fehl, SHALL es `merged` und `blocked` getrennt ausweisen und kein `delivered` melden.
+
+#### Scenario: Bericht mit fehlgeschlagenem Nachweis
+- **GIVEN** `pr-delivery` meldet nach dem Merge einen fehlgeschlagenen Nachweis nach Merge als Blocker
+- **WHEN** `deliver-issue` seinen Abschluss berichtet
+- **THEN** nennt der Bericht das Ergebnis mit Run-URL, weist `merged` und `blocked` getrennt aus und meldet kein `delivered`

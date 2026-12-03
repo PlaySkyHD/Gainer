@@ -8,7 +8,7 @@ Alle Skills mit Issue-Kontext beachten GitHubs native Issue-Statuses (Public Pre
 | Refinement | Backlog bei offenen Fragen erhalten; nach vollständig gespeichertem Refinement Todo. Laufende Implementierung/Review nicht zurückstufen. Reine Readiness-Prüfung verändert nichts. |
 | Tatsächliche Implementierung | In progress. Delivery übernimmt zusätzlich Selbstzuweisung; eigenständige Umsetzung prüft Besitz, weist aber nicht automatisch zu. |
 | Offener, bereiter PR | In review. Draft bleibt In progress. Rückstufung nur, wenn kein anderer bereiter PR verknüpft ist. |
-| Gemergt, sämtliche Akzeptanzkriterien erfüllt | Done und geschlossen als completed nachprüfen; manuelle schließende Development-Verknüpfung verwenden. Kein Done nur wegen abgeschlossener Planung/Review oder eines einzelnen Sub-Issues. |
+| Gemergt, sämtliche Akzeptanzkriterien erfüllt | Done und geschlossen als completed nachprüfen; manuelle schließende Development-Verknüpfung verwenden. Kein Done nur wegen abgeschlossener Planung/Review oder eines einzelnen Sub-Issues. Ein **Nachweis nach Merge** folgt nach der Schließung; Fehlschlag regelt pr-delivery Schritt 9. |
 | Lesen, Audit, Planung, technische Helfer, CI-Warten | Status erhalten. Kein eigener Fortschrittsübergang. |
 | Blockade/Abbruch | Letzten belegten Status erhalten und Blocker im Laufdatensatz ausweisen. Kein erfundener Blocked-Status, kein Done und kein automatisches Freigeben fremder Arbeit. |
 
