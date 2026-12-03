@@ -14,6 +14,7 @@ public sealed class GainerBodyTools(
     IBodyTrackingQueries body,
     IDailyActivityQueries activity,
     IUserProfileQueries profiles,
+    BodyGoalProgressReader progress,
     TimeProvider timeProvider)
 {
     private const int MaximumCheckInDays = 366;
@@ -30,10 +31,13 @@ public sealed class GainerBodyTools(
     [McpServerTool(Name = "get_body_goals", Title = "Ziele", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("The active body goal (bulk, maintain or cut with start and target weight in kg and target date) " +
-        "and all earlier, ended goals, newest first.")]
+        "and all earlier, ended goals, newest first. progress: how far the active goal is as of today (current " +
+        "weight from the last 30 days, remaining kg, achieved percent, weekly trend since the goal start and the " +
+        "verdict OnTrack, TooSlow, WrongDirection, Reached or InsufficientData; computed like the app).")]
     public async Task<BodyGoalsResult> GetBodyGoals(CancellationToken cancellationToken = default) => new(
         await body.GetActiveGoalAsync(cancellationToken) is { } active ? Goal(active) : null,
-        (await body.GetGoalHistoryAsync(cancellationToken)).Select(Goal).ToList());
+        (await body.GetGoalHistoryAsync(cancellationToken)).Select(Goal).ToList(),
+        await progress.ReadAsync(cancellationToken));
 
     private static BodyGoalResult Goal(BodyGoalSnapshot goal) => new(
         goal.Kind, goal.StartWeightKg, goal.TargetWeightKg, goal.StartDate, goal.TargetDate, goal.EndedAtUtc);
@@ -116,7 +120,11 @@ public sealed record ProfileResult(
     }
 }
 
-public sealed record BodyGoalsResult(BodyGoalResult? Active, IReadOnlyList<BodyGoalResult> History);
+/// <summary>The active goal, the ended goals and the progress of the active goal as of today (null without one).</summary>
+public sealed record BodyGoalsResult(
+    BodyGoalResult? Active,
+    IReadOnlyList<BodyGoalResult> History,
+    BodyGoalProgressResult? Progress);
 
 public sealed record BodyGoalResult(
     BodyGoalKind Kind,
