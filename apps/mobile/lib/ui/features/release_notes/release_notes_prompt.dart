@@ -87,7 +87,17 @@ class _ReleaseNotesPromptState extends State<ReleaseNotesPrompt> {
     _sheetRoute = null;
     if (_checking || _handled) return;
     _checking = true;
-    unawaited(_check().whenComplete(() => _checking = false));
+    unawaited(_checkSafely().whenComplete(() => _checking = false));
+  }
+
+  /// Ein Fehler beim Lesen (etwa eine schon geschlossene Datenbank) zeigt
+  /// still nichts; beim nächsten Start wird erneut geprüft.
+  Future<void> _checkSafely() async {
+    try {
+      await _check();
+    } on Object {
+      _handled = true;
+    }
   }
 
   Future<void> _check() async {

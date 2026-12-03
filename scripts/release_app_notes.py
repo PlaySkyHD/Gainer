@@ -12,7 +12,8 @@ WHATS_NEW_LIMIT = 4000
 ELLIPSIS = "…"
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
-_HEADING = re.compile(r"#{1,6}\s+(.*?)\s*#*\s*")
+# Only level-1/2 headings switch sections; "###" lines inside a section are ignored.
+_HEADING = re.compile(r"#{1,2}\s+(.*?)\s*#*\s*")
 _BULLET = re.compile(r"[-*]\s+(.*)")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _EMPHASIS = re.compile(r"\*\*|__|`")

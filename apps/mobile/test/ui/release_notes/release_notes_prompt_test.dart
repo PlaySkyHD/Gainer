@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/repositories/release_notes/release_notes_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -78,6 +79,23 @@ void main() {
 
       expect(find.text(_title), findsNothing);
       expect(await controller.releaseNotesSeen!.read(), isNull);
+    });
+
+    testWidgets('an unreadable store shows nothing and stops checking', (
+      tester,
+    ) async {
+      final controller = await _signedIn(tester, restored: true);
+      final store = _BrokenStore();
+      controller.storeOverride = store;
+      await _pumpHome(tester, controller);
+      controller.receiveInvitation('link-token');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_title), findsNothing);
+      expect(store.reads, 1);
+      expect(tester.takeException(), isNull);
     });
 
     for (final stored in ['0.3.0', '0.10.0']) {
@@ -336,9 +354,14 @@ class _Controller extends MobileAuthController {
       );
 
   bool restored;
+  ReleaseNotesSeenStore? storeOverride;
 
   @override
   bool get restoredAccountAtStartup => restored;
+
+  @override
+  ReleaseNotesSeenStore? get releaseNotesSeen =>
+      storeOverride ?? super.releaseNotesSeen;
 
   @override
   Future<void> login(String email, String password) async {
@@ -346,6 +369,19 @@ class _Controller extends MobileAuthController {
     // A later sign-in in the same session is never a restored start.
     if (email != 'member@example.test') restored = false;
   }
+}
+
+class _BrokenStore implements ReleaseNotesSeenStore {
+  int reads = 0;
+
+  @override
+  Future<String?> read() async {
+    reads++;
+    throw StateError('database closed');
+  }
+
+  @override
+  Future<void> markSeen(String version) async {}
 }
 
 class _SignInApi extends ApiClient {

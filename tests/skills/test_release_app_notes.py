@@ -58,6 +58,11 @@ class AppNotesTests(unittest.TestCase):
         notes = release_app_notes.app_notes(body, "v0.3.0")
         self.assertEqual(["Neu und verbessert"], [s["title"] for s in notes["sections"]])
 
+    def test_sub_heading_keeps_section(self):
+        body = f"{MARKER}\n\n## Neu und verbessert\n\n### Training\n\n- Neu.\n\n## Intern\n\n- Weg.\n"
+        self.assertEqual([{"title": "Neu und verbessert", "items": ["Neu."]}],
+                         release_app_notes.app_notes(body, "v0.3.0")["sections"])
+
     def test_empty_body(self):
         self.assertEqual({"version": "0.3.0", "sections": []}, release_app_notes.app_notes(None, "v0.3.0"))
         self.assertEqual({"version": "0.3.0", "sections": []}, release_app_notes.app_notes("", "v0.3.0"))
