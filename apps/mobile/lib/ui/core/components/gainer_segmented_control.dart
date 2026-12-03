@@ -12,6 +12,10 @@ const double _hitMargin = (GainerSizes.minHit - 40) / 2;
 /// Innenabstand der Spur um den Daumen.
 const double _trackInset = 2;
 
+/// Mindesthöhe eines Segments nebeneinander: Spur 40 pt ohne Innenabstand;
+/// der Rand über und unter der Spur ergänzt die Trefferfläche auf 44 pt.
+const double _rowSegmentMinHeight = 40 - 2 * _trackInset;
+
 /// Innenabstand der Beschriftung links und rechts im Segment.
 const double _labelInset = GainerSpacing.xxs;
 
@@ -171,7 +175,9 @@ class _GainerSegmentedControlState<T extends Object>
     );
   }
 
-  /// Segmente untereinander, jedes mit eigener Trefferfläche.
+  /// Segmente untereinander, jedes mit eigener Trefferfläche von
+  /// mindestens 44 pt; der Rand um die Spur hilft hier nur dem ersten und
+  /// letzten Segment.
   Widget _stacked(BuildContext context) {
     return _track(
       context,
@@ -188,7 +194,7 @@ class _GainerSegmentedControlState<T extends Object>
                 setState(() => _pressed = null);
                 _select(option);
               },
-              child: _segment(context, option),
+              child: _segment(context, option, minHeight: GainerSizes.minHit),
             ),
         ],
       ),
@@ -212,10 +218,15 @@ class _GainerSegmentedControlState<T extends Object>
     );
   }
 
-  Widget _segment(BuildContext context, T option) {
+  Widget _segment(
+    BuildContext context,
+    T option, {
+    double minHeight = _rowSegmentMinHeight,
+  }) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return _Segment(
       label: widget.options[option]!,
+      minHeight: minHeight,
       semanticsGroupLabel: widget.semanticsGroupLabel,
       selected: option == widget.value,
       pressed: option == _pressed,
@@ -231,6 +242,7 @@ class _GainerSegmentedControlState<T extends Object>
 class _Segment extends StatelessWidget {
   const _Segment({
     required this.label,
+    required this.minHeight,
     required this.semanticsGroupLabel,
     required this.selected,
     required this.pressed,
@@ -240,6 +252,9 @@ class _Segment extends StatelessWidget {
   });
 
   final String label;
+
+  /// Mindesthöhe des Segments samt Daumen.
+  final double minHeight;
   final String? semanticsGroupLabel;
   final bool selected;
   final bool pressed;
@@ -268,7 +283,7 @@ class _Segment extends StatelessWidget {
       child: AnimatedContainer(
         duration: duration,
         curve: Curves.easeOut,
-        constraints: const BoxConstraints(minHeight: 40 - 2 * _trackInset),
+        constraints: BoxConstraints(minHeight: minHeight),
         padding: const EdgeInsets.symmetric(
           horizontal: _labelInset,
           vertical: GainerSpacing.xxs,

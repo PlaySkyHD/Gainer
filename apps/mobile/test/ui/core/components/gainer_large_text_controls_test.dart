@@ -290,6 +290,36 @@ void main() {
       }
     });
 
+    testWidgets('untereinander hat jedes Segment 44 pt Trefferfläche', (
+      tester,
+    ) async {
+      final threshold = stackFrom();
+      await pump(tester, segments(), textScale: threshold + 0.02);
+      for (final (label, value) in [
+        ('Aufbau', 'build'),
+        ('Halten', 'hold'),
+        ('Abnehmen', 'lose'),
+      ]) {
+        final target = find
+            .ancestor(
+              of: find.text(label),
+              matching: find.byType(GestureDetector),
+            )
+            .first;
+        final rect = tester.getRect(target);
+        expect(
+          rect.height,
+          greaterThanOrEqualTo(GainerSizes.minHit),
+          reason: label,
+        );
+        // Auch ein Tipp knapp unter der Oberkante trifft das Segment.
+        picked = null;
+        await tester.tapAt(Offset(rect.center.dx, rect.top + 1));
+        await tester.pumpAndSettle();
+        expect(picked ?? 'build', value, reason: label);
+      }
+    });
+
     testWidgets('nebeneinander trifft ein Tipp weiter das Segment', (
       tester,
     ) async {
