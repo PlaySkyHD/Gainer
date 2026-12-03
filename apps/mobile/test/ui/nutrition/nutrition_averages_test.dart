@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_averages_view.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
@@ -394,5 +395,41 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nährstoffe: Makros mit Farbmarke, VoiceOver ohne Marke '
+      '(R5 D.2)', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(390, 1480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = await seededRepository();
+    final overview = await repository.readAverages(today);
+    await tester.pumpWidget(
+      app(
+        CupertinoPageScaffold(
+          child: NutritionAveragesSheet(overview: overview),
+        ),
+      ),
+    );
+
+    expect([
+      for (final dot in tester.widgetList<GainerMacroDot>(
+        find.byType(GainerMacroDot),
+      ))
+        dot.macro,
+    ], GainerMacro.values);
+    // Die Marke steht vor dem Namen; Ballaststoffe und Salz haben keine.
+    expect(
+      tester.getRect(find.byType(GainerMacroDot).first).right,
+      lessThan(tester.getRect(find.text('Protein')).left),
+    );
+    // Jede Zeile ist ein eigenes Element, keine Überschrift.
+    expect(
+      tester.getSemantics(find.text('Protein')),
+      isSemantics(label: 'Protein, 140 g', isHeader: false),
+    );
+    handle.dispose();
   });
 }

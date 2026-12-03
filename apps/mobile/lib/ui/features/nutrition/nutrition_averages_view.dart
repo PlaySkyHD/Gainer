@@ -222,8 +222,9 @@ class _NutritionAveragesSheetState extends State<NutritionAveragesSheet> {
               else ...[
                 _FigureCard(averages: averages),
                 const SizedBox(height: GainerSpacing.m),
-                // Kopf als Kennung; „Ø“ liest VoiceOver nicht verständlich,
-                // deshalb steht der Bezug ausgeschrieben in der Fußnote.
+                // „Ø“ liest VoiceOver nicht verständlich, deshalb steht der
+                // Bezug ausgeschrieben in der Fußnote. Die Makros tragen ihre
+                // Farbmarke wie im Panel Tagesziel (R5 D.2).
                 GainerGroupedSection(
                   header: 'Nährstoffe',
                   footer: 'Durchschnitt pro erfasstem Tag.',
@@ -231,14 +232,17 @@ class _NutritionAveragesSheetState extends State<NutritionAveragesSheet> {
                     _MacroRow(
                       label: 'Protein',
                       value: _grams(averages.averageProteinGrams),
+                      macro: GainerMacro.protein,
                     ),
                     _MacroRow(
                       label: 'Kohlenhydrate',
                       value: _grams(averages.averageCarbohydrateGrams),
+                      macro: GainerMacro.carbohydrate,
                     ),
                     _MacroRow(
                       label: 'Fett',
                       value: _grams(averages.averageFatGrams),
+                      macro: GainerMacro.fat,
                     ),
                     _MacroRow(
                       label: 'Ballaststoffe',
@@ -262,27 +266,45 @@ class _NutritionAveragesSheetState extends State<NutritionAveragesSheet> {
 }
 
 /// Beschriftung links, Wert rechts. Bei großer Schrift steht der Wert unter
-/// der Beschriftung, damit kein Wort mitten im Wort umbricht.
+/// der Beschriftung, damit kein Wort mitten im Wort umbricht. Mit [macro]
+/// steht die Farbmarke vor der Beschriftung (R5 D.2); VoiceOver liest sie
+/// nicht.
 class _MacroRow extends StatelessWidget {
-  const _MacroRow({required this.label, required this.value});
+  const _MacroRow({required this.label, required this.value, this.macro});
 
   final String label;
   final String value;
+  final GainerMacro? macro;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final labelText = Text(
+    final text = Text(
       label,
       style: GainerTypography.body.copyWith(color: colors.primaryText),
     );
+    final mark = macro;
+    // Die Namen sind einzelne Wörter: Die Marke steht mittig zur Zeile.
+    final labelText = mark == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GainerMacroDot(mark),
+              const SizedBox(width: GainerMacroDot.gap),
+              Flexible(child: text),
+            ],
+          );
     final valueText = Text(
       value,
       textAlign: TextAlign.right,
       style: GainerTypography.value.copyWith(color: colors.secondaryText),
     );
+    // Eigener Knoten je Zeile: Sonst fasst VoiceOver alle Nährstoffe mit dem
+    // Abschnittstitel zu einer einzigen Überschrift zusammen.
     return Semantics(
+      container: true,
       label: '$label, $value',
       excludeSemantics: true,
       child: ConstrainedBox(

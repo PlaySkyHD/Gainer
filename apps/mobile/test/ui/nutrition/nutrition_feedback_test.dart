@@ -188,7 +188,7 @@ void main() {
     expect(find.byKey(const ValueKey('nutrition-entry-done')), findsNothing);
   });
 
-  testWidgets('„+ Hinzufügen“ bietet „Mehrere hinzufügen“ auch für '
+  testWidgets('„+“ der Mahlzeit bietet „Mehrere hinzufügen“ auch für '
       'VoiceOver an', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);
@@ -200,7 +200,7 @@ void main() {
       tester.getSemantics(add),
       isSemantics(
         isButton: true,
-        label: 'Hinzufügen',
+        label: 'Zum Frühstück hinzufügen',
         customActions: [
           const CustomSemanticsAction(label: 'Mehrere hinzufügen'),
         ],

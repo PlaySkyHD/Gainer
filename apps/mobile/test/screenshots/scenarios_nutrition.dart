@@ -168,7 +168,7 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Mengenschritt für das Mittagessen: der Knopf nennt die Mahlzeit',
     (d) async {
       await d.tab('Essen');
-      // „Hinzufügen“ unter dem Mittagessen wählt die Mahlzeit vor.
+      // „+“ im Kopf des Mittagessens wählt die Mahlzeit vor.
       await d.scrollToKey('meal-add-lunch');
       await d.tapKey('meal-add-lunch');
       await d.tapKey('nutrition-recent-Brokkoli');
@@ -217,7 +217,7 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Leeres Abendessen heute mit „Wie gestern“ (Lachsfilet)',
     (d) async {
       await d.tab('Essen');
-      await d.scrollToKey('meal-add-dinner');
+      await d.scrollToKey('meal-copy-dinner');
     },
   ),
   ScreenshotScenario(
@@ -225,7 +225,7 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Abendessen nach „Übernehmen“: Einträge in der Karte, Bestätigung',
     (d) async {
       await d.tab('Essen');
-      await d.scrollToKey('meal-add-dinner');
+      await d.scrollToKey('meal-copy-dinner');
       await d.tapKey('nutrition-copy-meal');
     },
   ),
@@ -284,6 +284,18 @@ final nutritionScenarios = <ScreenshotScenario>[
         find.byKey(const ValueKey('nutrition-recent-add-Banane')),
       );
       await d.settle();
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-r5-empty-day',
+    'Tag ohne Einträge: Mahlzeitköpfe mit „+“, ohne Zeile „Hinzufügen“ '
+        'und ohne leere Karten',
+    (d) async {
+      await d.tab('Essen');
+      for (var day = 0; day < 4; day++) {
+        await d.tapSemantics('Vorheriger Tag');
+      }
+      await d.scrollToKey('meal-add-snacks');
     },
   ),
   ScreenshotScenario(

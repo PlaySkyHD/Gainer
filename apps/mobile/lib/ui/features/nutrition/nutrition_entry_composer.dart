@@ -136,9 +136,10 @@ List<RecentFood> _recentForMeal(List<RecentFood> foods, NutritionMeal? meal) {
 bool _largeText(BuildContext context, [double threshold = 1.15]) =>
     MediaQuery.textScalerOf(context).scale(1) > threshold;
 
-/// Tagebuchzeile: Name, darunter Menge (und Marke), kcal rechts in eigener
-/// Spalte. Bei sehr großer Schrift wandert kcal in den Untertitel, damit der
-/// Name nicht mitten im Wort bricht.
+/// Tagebuchzeile: Name als Inhaltszeile in 600 (R5 E #6), darunter Menge
+/// (und Marke), kcal rechts in eigener Spalte. Bei sehr großer Schrift
+/// wandert kcal in den Untertitel, damit der Name nicht mitten im Wort
+/// bricht.
 GainerListRow _entryListRow(
   BuildContext context, {
   required String title,
@@ -151,9 +152,20 @@ GainerListRow _entryListRow(
   final kcal = '${_fmtKcal(kilocalories)} kcal';
   final subtitle = _entrySubtitle(amountGrams, pieceCount, brand);
   if (_largeText(context, 1.5)) {
-    return GainerListRow(key: key, title: title, subtitle: '$subtitle · $kcal');
+    return GainerListRow(
+      key: key,
+      title: title,
+      subtitle: '$subtitle · $kcal',
+      prominent: true,
+    );
   }
-  return GainerListRow(key: key, title: title, subtitle: subtitle, value: kcal);
+  return GainerListRow(
+    key: key,
+    title: title,
+    subtitle: subtitle,
+    value: kcal,
+    prominent: true,
+  );
 }
 
 /// Filter der Suche: Segment, bei großer Schrift Auswahl-Chips, die
@@ -405,8 +417,9 @@ class _QuickActionTile extends StatelessWidget {
   }
 }
 
-/// Abschnittsüberschrift als Kennung mit optionalem Verweis rechts, z. B.
-/// „ZULETZT VERWENDET · Alle anzeigen ›“ (Spec 9.5).
+/// Abschnittstitel in Geist mit optionalem Verweis rechts, z. B.
+/// „Zuletzt verwendet · Alle anzeigen ›“ (Spec 9.5, R5 D.3, E #6): Titel als
+/// Überschrift, Verweis in 500 und Akzenttext mit Chevron.
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
@@ -423,17 +436,22 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = actionLabel;
+    // Titel und Verweis sind eigene Knoten; sonst läse VoiceOver eine
+    // Überschrift, die zugleich Taste ist.
     final heading = Semantics(
-      header: true,
-      child: gainerSectionTitle(context, title),
+      container: true,
+      child: GainerSectionTitle(title),
     );
     final action = label == null
         ? null
-        : GainerTextAction(
-            key: actionKey,
-            label: label,
-            chevron: true,
-            onPressed: onAction,
+        : Semantics(
+            container: true,
+            child: GainerTextAction(
+              key: actionKey,
+              label: label,
+              chevron: true,
+              onPressed: onAction,
+            ),
           );
     // Bei großer Schrift steht der Verweis unter dem Titel, damit keiner
     // mitten im Wort bricht.
@@ -577,6 +595,11 @@ class _AmountStep extends StatelessWidget {
           protein: !knowsProtein || protein == null ? null : _fmtGrams(protein),
           showProtein: knowsProtein,
         ),
+        // Makros dieser Menge mit Farbmarken (R5 D.2), nur bekannte.
+        if (_PortionMacros.knownIn(food.per100Grams).isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.s),
+          _PortionMacros(per100Grams: food.per100Grams, portion: portion),
+        ],
         const SizedBox(height: GainerSpacing.m),
         if (pieceGrams != null) ...[
           GainerSegmentedControl<bool>(
@@ -720,6 +743,102 @@ class _AmountFigures extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Makros der gewählten Menge (R5 D.2): „■ Protein 25 g  ■ Kohlenhydrate
+/// 50 g  ■ Fett 12,5 g“ in `meta` Sekundärtext, vor jedem Namen die
+/// Farbmarke ([GainerMacroDot]). Die Marken trennen die Makros; ein „·“
+/// dazwischen stünde beim Umbruch am Zeilenende. Feste Reihenfolge, nur
+/// Makros, die das Lebensmittel kennt; ohne gültige Menge steht „–“. Reicht
+/// die Breite nicht, bricht die Zeile zwischen den Makros um, die Marke
+/// bleibt beim Namen.
+///
+/// VoiceOver liest die Zeile als ein Element ohne die Marken: „Makros dieser
+/// Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“.
+class _PortionMacros extends StatelessWidget {
+  const _PortionMacros({required this.per100Grams, required this.portion});
+
+  final NutritionTotals per100Grams;
+
+  /// Nährwerte der gewählten Menge; null ohne gültige Menge.
+  final NutritionTotals? portion;
+
+  static const _names = {
+    GainerMacro.protein: 'Protein',
+    GainerMacro.carbohydrate: 'Kohlenhydrate',
+    GainerMacro.fat: 'Fett',
+  };
+
+  /// Gramm eines Makros in [totals]; null, wenn unbekannt.
+  static double? _grams(NutritionTotals totals, GainerMacro macro) =>
+      switch (macro) {
+        GainerMacro.protein => totals.proteinGrams,
+        GainerMacro.carbohydrate => totals.carbohydrateGrams,
+        GainerMacro.fat => totals.fatGrams,
+      };
+
+  /// Makros, die [per100Grams] kennt, in fester Reihenfolge.
+  static List<GainerMacro> knownIn(NutritionTotals per100Grams) => [
+    for (final macro in GainerMacro.values)
+      if (_grams(per100Grams, macro) != null) macro,
+  ];
+
+  /// Gramm von [macro] in der gewählten Menge; null ohne gültige Menge.
+  double? _portionGrams(GainerMacro macro) => switch (portion) {
+    final totals? => _grams(totals, macro),
+    null => null,
+  };
+
+  /// „Protein 25 Gramm“ bzw. „Protein keine gültige Menge“ für VoiceOver.
+  String _spoken(GainerMacro macro) => switch (_portionGrams(macro)) {
+    final grams? => '${_names[macro]} ${_fmtGrams(grams)} Gramm',
+    null => '${_names[macro]} keine gültige Menge',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.meta.copyWith(
+      color: colors.secondaryText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final macros = knownIn(per100Grams);
+    return Semantics(
+      key: const ValueKey('nutrition-amount-macros'),
+      container: true,
+      label: 'Makros dieser Menge: ${macros.map(_spoken).join(', ')}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+        child: Wrap(
+          spacing: GainerSpacing.m,
+          runSpacing: GainerSpacing.xxs,
+          children: [for (final macro in macros) _item(context, macro, style)],
+        ),
+      ),
+    );
+  }
+
+  /// Marke und „Protein 25 g“. Bricht der Text um, steht die Marke mittig
+  /// zur ersten Zeile.
+  Widget _item(BuildContext context, GainerMacro macro, TextStyle style) {
+    final grams = _portionGrams(macro);
+    final value = grams == null ? '–' : '${_fmtGrams(grams)} g';
+    final line =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: (line - GainerMacroDot.size) / 2),
+          child: GainerMacroDot(macro),
+        ),
+        const SizedBox(width: GainerMacroDot.gap),
+        Flexible(child: Text('${_names[macro]} $value', style: style)),
+      ],
+    );
+  }
 }
 
 class _AmountFigure extends StatelessWidget {
