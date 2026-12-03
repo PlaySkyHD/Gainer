@@ -230,3 +230,22 @@ Unter dem aktuellen Satz SHALL neben „zuletzt 95 × 8“ die leise Zeilenaktio
 - **GIVEN** ein laufendes Training auf 320 pt bei Textgröße 1,3 oder 2,0
 - **WHEN** der aktuelle Satz erscheint
 - **THEN** ist „Notiz zum Satz“ vollständig im Bild, und nichts läuft über
+
+### Requirement: Erster Satz früh im Bild bei großer Schrift
+
+Ab Textgröße 1,3 SHALL das laufende Training den ersten Satz nach oben rücken: Der Aufwärmhinweis steht einzeilig, wächst höchstens 1,5-fach und wird gekürzt, zuerst um die wiederholte Einheit („Aufwärmen 47,5 · 75 kg“), dann um das Wort („47,5 · 75 kg“), erst danach mit Auslassungszeichen; VoiceOver hört den ganzen Hinweis. Titel und Übungsname wachsen höchstens 1,5-fach, die Abstände über den Übungen werden knapper.
+
+#### Scenario: Aufwärmhinweis bei großer Schrift
+- **GIVEN** Kniebeuge mit Vorwert 95 kg und den Standardstufen, Textgröße 2,0 auf 320 pt
+- **WHEN** das Training angezeigt wird
+- **THEN** steht neben der Flamme einzeilig „47,5 · 75 kg“, und VoiceOver liest „Aufwärmhinweis: Aufwärmen 47,5 kg · 75 kg“
+
+#### Scenario: Aktueller Satz im ersten Bild
+- **GIVEN** ein laufendes Training mit Kniebeuge und drei offenen Sätzen auf 320 × 568 pt bei Textgröße 2,0
+- **WHEN** das Training erscheint
+- **THEN** stehen die Felder des aktuellen Satzes und „Notiz zum Satz“ ohne Scrollen im Bild, und nichts läuft über
+
+#### Scenario: Normale Schrift unverändert
+- **GIVEN** dieselbe Übung bei Textgröße 1
+- **WHEN** das Training angezeigt wird
+- **THEN** steht der Hinweis vollständig als „Aufwärmen 47,5 kg · 75 kg“

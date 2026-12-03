@@ -923,6 +923,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   List<Widget> _content(Workout workout) {
+    // Bei großer Schrift rückt der erste Satz näher: knappere Abstände.
+    final compact =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        WorkoutBlockCard.compactTextScale;
+    final gap = compact ? GainerSpacing.xs : GainerSpacing.s;
     return [
       if (workout.isActive)
         ValueListenableBuilder<bool>(
@@ -938,7 +943,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         ),
       if (_titleInContent(workout))
         Padding(
-          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          padding: EdgeInsets.only(bottom: gap),
           child: GainerPressable(
             onTap: () => _editTitle(workout),
             semanticLabel: 'Titel bearbeiten: ${workout.title}',
@@ -959,7 +964,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       // Beendet: Meta-Chips für Start, Ende und Notiz. Laufend stehen
       // Startzeit und Notiz im Menü „…“; eine Notiz bleibt als Zeile.
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
-      const SizedBox(height: GainerSpacing.m),
+      SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
