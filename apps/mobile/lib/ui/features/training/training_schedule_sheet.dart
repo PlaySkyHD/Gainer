@@ -382,26 +382,9 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
         GainerSpacing.l,
       ),
       children: [
-        GainerSegmentedControl<TrainingScheduleMode>(
-          options: const {
-            TrainingScheduleMode.cycle: 'Zyklus',
-            TrainingScheduleMode.weekly: 'Feste Tage',
-          },
-          value: _mode,
-          onChanged: (mode) {
-            if (mode != _mode) _edit(() => _mode = mode);
-          },
-        ),
+        _modeControl(),
         const SizedBox(height: GainerSpacing.m),
-        if (_activePlanIds.isEmpty)
-          _Hint(
-            text: 'Lege zuerst einen Plan an, z. B. „Push“.',
-            color: colors.secondaryText,
-          )
-        else if (_mode == TrainingScheduleMode.cycle)
-          ..._cycleEditor(colors)
-        else
-          _weeklyEditor(),
+        ..._planEditor(colors),
         if (validation != null && _activePlanIds.isNotEmpty)
           _Hint(
             key: const ValueKey('schedule-validation'),
@@ -421,22 +404,54 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
         ],
         if (existing != null) ...[
           const SizedBox(height: GainerSpacing.l),
-          GainerGroupedSection(
-            children: [
-              GainerListRow(
-                key: const ValueKey('schedule-delete'),
-                title: 'Rhythmus löschen',
-                isDestructive: true,
-                trailing: Icon(
-                  CupertinoIcons.trash,
-                  size: 20,
-                  color: colors.destructive,
-                ),
-                onTap: _saving ? null : _delete,
-              ),
-            ],
-          ),
+          _deleteSection(colors),
         ],
+      ],
+    );
+  }
+
+  Widget _modeControl() {
+    return GainerSegmentedControl<TrainingScheduleMode>(
+      options: const {
+        TrainingScheduleMode.cycle: 'Zyklus',
+        TrainingScheduleMode.weekly: 'Feste Tage',
+      },
+      value: _mode,
+      onChanged: (mode) {
+        if (mode != _mode) _edit(() => _mode = mode);
+      },
+    );
+  }
+
+  /// Ohne aktiven Plan ein Hinweis, sonst der Editor der gewählten Art.
+  List<Widget> _planEditor(GainerColors colors) {
+    if (_activePlanIds.isEmpty) {
+      return [
+        _Hint(
+          text: 'Lege zuerst einen Plan an, z. B. „Push“.',
+          color: colors.secondaryText,
+        ),
+      ];
+    }
+    if (_mode == TrainingScheduleMode.cycle) return _cycleEditor(colors);
+    return [_weeklyEditor()];
+  }
+
+  /// „Rhythmus löschen“ für einen gespeicherten Rhythmus.
+  Widget _deleteSection(GainerColors colors) {
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('schedule-delete'),
+          title: 'Rhythmus löschen',
+          isDestructive: true,
+          trailing: Icon(
+            CupertinoIcons.trash,
+            size: 20,
+            color: colors.destructive,
+          ),
+          onTap: _saving ? null : _delete,
+        ),
       ],
     );
   }

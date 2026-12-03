@@ -107,7 +107,7 @@ class TrainingTodayCard extends StatelessWidget {
     final running = onResume == null ? null : activeWorkout?.active;
     if (running != null) {
       return KeyedSubtree(
-        key: const ValueKey('training-today-card'),
+        key: _todayCardKey,
         child: _panel
             ? _PanelResume(running: running, onResume: onResume, clock: clock)
             : _resume(colors, running),
@@ -156,16 +156,13 @@ class TrainingTodayCard extends StatelessWidget {
       );
     }
     if (actionable.isEmpty) {
-      return KeyedSubtree(
-        key: const ValueKey('training-today-card'),
-        child: card,
-      );
+      return KeyedSubtree(key: _todayCardKey, child: card);
     }
     // Langes Drücken öffnet die Tagesaktionen ebenfalls, für VoiceOver auch als
     // Aktion „Tagesaktionen“. Die Karte selbst hat keine Tippaktion, ist also
     // kein Button und zeigt beim Scrollen keine Hervorhebung.
     return Semantics(
-      key: const ValueKey('training-today-card'),
+      key: _todayCardKey,
       container: true,
       // „Starten“ bleibt ein eigener Button, statt in die Karte zu verschmelzen.
       explicitChildNodes: true,
@@ -439,6 +436,12 @@ const _setupHint = 'Lege fest, an welchen Tagen du welchen Plan trainierst.';
 /// Kennung der Karte im Panel.
 const _todayKennung = 'Heute · Training';
 
+/// Schlüssel der ganzen Karte, unabhängig von Zustand und Aufbau.
+const _todayCardKey = ValueKey('training-today-card');
+
+/// Schlüssel des Titels (Planname bzw. laufendes Training).
+const _todayTitleKey = ValueKey('training-today-title');
+
 class _SetupButton extends StatelessWidget {
   const _SetupButton({required this.onSetup});
 
@@ -527,7 +530,7 @@ class _PlanStart extends StatelessWidget {
       children: [
         Text(
           name,
-          key: const ValueKey('training-today-title'),
+          key: _todayTitleKey,
           style: GainerTypography.titleLarge.copyWith(
             color: colors.primaryText,
           ),
@@ -588,7 +591,7 @@ class _CompactToday extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                key: const ValueKey('training-today-title'),
+                key: _todayTitleKey,
                 style: GainerTypography.headline.copyWith(
                   color: colors.primaryText,
                 ),
@@ -632,7 +635,7 @@ class _PanelResume extends StatelessWidget {
         children: [
           Text(
             running.title,
-            key: const ValueKey('training-today-title'),
+            key: _todayTitleKey,
             style: GainerTypography.titleLarge.copyWith(
               color: colors.primaryText,
             ),
