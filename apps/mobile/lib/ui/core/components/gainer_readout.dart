@@ -10,6 +10,9 @@ enum GainerReadoutSize {
   /// 44 pt: kcal übrig, Gewicht auf der Karte, Restpause.
   xl,
 
+  /// 36 pt: Leitzahl im Kalorienbogen.
+  l,
+
   /// 22 pt: eingetragene Satzwerte, Kacheln.
   m,
 
@@ -23,7 +26,7 @@ enum GainerReadoutSize {
 ///
 /// - Ziffer vor `,`, `.` und `:` und das Zeichen selbst rücken zusammen, sonst
 ///   stünde das Trennzeichen in einer ganzen Mono-Zelle („82 ,4“).
-/// - `hero`, `xl` und `m` wachsen höchstens auf das 1,3-Fache, die Einheit
+/// - `hero`, `xl`, `l` und `m` wachsen höchstens auf das 1,3-Fache, die Einheit
 ///   mit; `s` skaliert voll.
 /// - VoiceOver liest [semanticsLabel] als ein Element („82,4 Kilogramm“).
 /// - Ein neuer Wert blendet in 120 ms über, ohne Hochzählen. Timer, die jede
@@ -71,7 +74,7 @@ class GainerReadout extends StatelessWidget {
   /// Laufweite von Ziffer und Trennzeichen je pt skalierter Schriftgröße.
   static const separatorKerning = -0.16;
 
-  /// Höchste Textskalierung für `hero`, `xl` und `m`.
+  /// Höchste Textskalierung für `hero`, `xl`, `l` und `m`.
   static const maxTextScale = 1.3;
 
   /// Überblendung bei einem neuen Wert.
@@ -83,6 +86,7 @@ class GainerReadout extends StatelessWidget {
   static TextStyle styleOf(GainerReadoutSize size) => switch (size) {
     GainerReadoutSize.hero => GainerTypography.readoutHero,
     GainerReadoutSize.xl => GainerTypography.readoutXL,
+    GainerReadoutSize.l => GainerTypography.readoutL,
     GainerReadoutSize.m => GainerTypography.readoutM,
     GainerReadoutSize.s => GainerTypography.readoutS,
   };

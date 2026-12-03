@@ -10,10 +10,11 @@ Widget componentHarness({
   Brightness brightness = Brightness.light,
   double textScale = 1,
   bool highContrast = false,
+  GainerColorWorld world = GainerColorWorlds.standard,
 }) {
   return CupertinoApp(
     debugShowCheckedModeBanner: false,
-    theme: GainerTheme.forBrightness(brightness, highContrast: highContrast),
+    theme: GainerTheme.forWorld(world, brightness, highContrast: highContrast),
     home: Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
@@ -22,6 +23,7 @@ Widget componentHarness({
           highContrast: highContrast,
         ),
         child: GainerDesign(
+          colorWorld: world,
           // Die Seitenfarbe kommt aus der Palette unter `GainerDesign`.
           child: Builder(
             builder: (context) => ColoredBox(
@@ -80,6 +82,70 @@ const graphitGoldenVariants =
         highContrast: false,
       ),
     ];
+
+/// Golden-Varianten der R5-Bausteine: [graphitGoldenVariants] und
+/// zusätzlich Mitternacht dunkel (Stil „Tiefe“).
+final r5GoldenVariants =
+    <
+      ({
+        String suffix,
+        Brightness brightness,
+        double scale,
+        bool highContrast,
+        GainerColorWorld world,
+      })
+    >[
+      for (final variant in graphitGoldenVariants)
+        (
+          suffix: variant.suffix,
+          brightness: variant.brightness,
+          scale: variant.scale,
+          highContrast: variant.highContrast,
+          world: GainerColorWorlds.standard,
+        ),
+      (
+        suffix: 'mitternacht_dark',
+        brightness: Brightness.dark,
+        scale: 1,
+        highContrast: false,
+        world: GainerColorWorlds.mitternacht,
+      ),
+    ];
+
+/// Wie [expectGraphitGoldenVariants], aber mit [r5GoldenVariants].
+void expectR5GoldenVariants(
+  String name,
+  Widget Function() build, {
+  Size size = const Size(390, 844),
+}) {
+  for (final variant in r5GoldenVariants) {
+    testWidgets('$name ${variant.suffix}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: componentHarness(
+            child: build(),
+            brightness: variant.brightness,
+            textScale: variant.scale,
+            highContrast: variant.highContrast,
+            world: variant.world,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byKey(boundary),
+        matchesGoldenFile('goldens/${name}_${variant.suffix}.png'),
+      );
+      expect(tester.takeException(), isNull);
+    }, tags: ['golden']);
+  }
+}
 
 /// Wie [expectGoldenVariants], aber mit [graphitGoldenVariants].
 void expectGraphitGoldenVariants(

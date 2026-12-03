@@ -148,6 +148,7 @@ void main() {
   for (final (size, fontSize, capped) in [
     (GainerReadoutSize.hero, 64.0, true),
     (GainerReadoutSize.xl, 44.0, true),
+    (GainerReadoutSize.l, 36.0, true),
     (GainerReadoutSize.m, 22.0, true),
     (GainerReadoutSize.s, 17.0, false),
   ]) {
