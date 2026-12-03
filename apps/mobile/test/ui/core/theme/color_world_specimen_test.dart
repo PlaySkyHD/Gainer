@@ -195,7 +195,7 @@ void _specimenGoldens() {
     for (final world in GainerColorWorlds.all) {
       for (final variant in _variants) {
         testWidgets('${world.id} ${variant.suffix}', (tester) async {
-          tester.view.physicalSize = const Size(800, 740);
+          tester.view.physicalSize = const Size(1180, 860);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
@@ -330,6 +330,8 @@ class _SpecimenState extends State<_Specimen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Expanded(child: _depthColumn()),
+          const SizedBox(width: GainerSpacing.l),
           Expanded(child: _leftColumn()),
           const SizedBox(width: GainerSpacing.l),
           Expanded(child: _rightColumn()),
@@ -337,6 +339,55 @@ class _SpecimenState extends State<_Specimen> {
       ),
     );
   }
+
+  /// R5: Jetzt-Panel mit Glow, Kalorienbogen und farbige Makros.
+  Widget _depthColumn() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GainerNowPanel(
+        kicker: 'Heute · Training',
+        title: 'Ganzkörper A',
+        meta: 'Kniebeuge · Bankdrücken · Rudern',
+        action: GainerPillButton(
+          label: 'Training starten',
+          icon: CupertinoIcons.play_fill,
+          expand: true,
+          onPressed: () {},
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      const GainerCard(
+        header: GainerPanelHeader(kennung: 'Ernährung'),
+        child: GainerNutritionSummary(
+          eaten: '1.264',
+          target: '2.400',
+          remaining: '1.136',
+          progress: 0.527,
+          macros: [
+            GainerMacroValue(
+              name: 'Protein',
+              value: '105 / 165 g',
+              target: 105 / 165,
+              remaining: 'noch 60 g',
+            ),
+            GainerMacroValue(
+              name: 'Kohlenhydrate',
+              value: '161 / 260 g',
+              target: 161 / 260,
+              remaining: 'noch 99 g',
+            ),
+            GainerMacroValue(
+              name: 'Fett',
+              value: '87 / 75 g',
+              target: 87 / 75,
+              exceeded: true,
+              remaining: '12 g über Ziel',
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _leftColumn() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -407,6 +458,12 @@ class _SpecimenState extends State<_Specimen> {
           GainerSwitch(value: false, onChanged: (_) {}),
         ],
       ),
+      const SizedBox(height: GainerSpacing.s),
+      GainerSegmentedControl<int>(
+        options: const {0: 'Tagebuch', 1: 'Pläne', 2: 'Statistik'},
+        value: 1,
+        onChanged: (_) {},
+      ),
     ],
   );
 
@@ -445,10 +502,18 @@ class _SpecimenState extends State<_Specimen> {
           unit: WeightUnit.kg,
           showRir: false,
         ),
-        row(
-          0,
-          set: const LoggedSet(setId: 'a', weightKg: 95, repetitions: 8),
-          recorded: true,
+        Builder(
+          builder: (context) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: GainerDesign.colorsOf(context).doneTint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: row(
+              0,
+              set: const LoggedSet(setId: 'a', weightKg: 95, repetitions: 8),
+              recorded: true,
+            ),
+          ),
         ),
         const SizedBox(height: GainerSpacing.xs),
         row(1, set: const LoggedSet(setId: 'b'), current: true),
@@ -492,7 +557,7 @@ class _SpecimenState extends State<_Specimen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const GainerKennung('Pause'),
+                          const GainerKennung('Pause · von 3:00', kicker: true),
                           const GainerReadout(
                             value: '1:24',
                             size: GainerReadoutSize.xl,

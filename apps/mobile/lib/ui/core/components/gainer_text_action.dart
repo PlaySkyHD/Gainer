@@ -33,8 +33,11 @@ class GainerActionGlyph extends StatelessWidget {
 
 /// Aktion ohne Fläche (Spec 3.4): Zeilenaktion mit vorangestelltem
 /// [GainerActionGlyph] („Satz hinzufügen“) oder Verweis mit nachgestelltem
-/// Chevron („Alle anzeigen ›“). Beschriftung in Geist 600 und Textfarbe,
-/// keine Unterstreichung.
+/// Chevron („Alle anzeigen ›“). Beschriftung in Geist 500 (R5 E #6), leiser
+/// als Inhaltszeilen in 600; keine Unterstreichung. Zeilenaktionen stehen in
+/// Textfarbe, Verweise in Akzenttext (R5 D.4, in Graphit gleich der
+/// Textfarbe); die Form trägt die Aktion (Aktionsrahmen bzw. Chevron in
+/// Steuerfarbe).
 ///
 /// Die Trefferfläche ist mindestens 44 pt hoch und reicht in einer Spalte
 /// über die ganze Zeile. Ohne [onPressed] ist die Aktion blass und für
@@ -63,6 +66,7 @@ class GainerTextAction extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null;
     final tint = enabled ? colors.accent : colors.disabledText;
+    final labelColor = enabled && chevron ? colors.accentText : tint;
     final icon = glyph;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
@@ -75,8 +79,8 @@ class GainerTextAction extends StatelessWidget {
           child: Text(
             label,
             style: GainerTypography.body.copyWith(
-              color: tint,
-              fontWeight: FontWeight.w600,
+              color: labelColor,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
