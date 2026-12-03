@@ -116,7 +116,7 @@ Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einz
 
 ### Requirement: Edge leitet nur API und Health weiter
 
-Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API weiterleiten und `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`). Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST die Header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
+Der Edge-Container SHALL `/api/v1/*` und `/health/*` an die API weiterleiten, `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`) und unter `/accept-invitation` eine statische Hinweisseite ohne Script liefern. Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
 
 #### Scenario: Startseite
 - **GIVEN** der Edge-Container läuft
@@ -132,6 +132,11 @@ Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API wei
 - **GIVEN** Edge und API laufen
 - **WHEN** der Betreiber `GET /health/ready` über den Edge aufruft
 - **THEN** liefert der Edge die Antwort der API
+
+#### Scenario: Einladungsseite ohne App
+- **GIVEN** der Edge-Container läuft
+- **WHEN** ein Browser `GET /accept-invitation?token=geheim` aufruft
+- **THEN** antwortet der Edge mit 200, `text/html` und der CSP `default-src 'none'; frame-ancestors 'none'`, die Seite nennt die Gainer-App und enthält `geheim` nicht
 
 ### Requirement: Private Kernreise in der iOS-App
 

@@ -2,7 +2,7 @@
 
 ### Requirement: Edge leitet nur API und Health weiter
 
-Der Edge-Container SHALL `/api/v1/*` und `/health/*` unverändert an die API weiterleiten, `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`) und unter `/accept-invitation` eine statische HTML-Hinweisseite ohne Script ausliefern, die nichts aus der URL wiedergibt. Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST die Header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
+Der Edge-Container SHALL `/api/v1/*` und `/health/*` an die API weiterleiten, `/.well-known/apple-app-site-association` selbst beantworten (siehe `account-access`) und unter `/accept-invitation` eine statische Hinweisseite ohne Script liefern. Alle anderen Pfade MUST er mit 404 beantworten. Jede Antwort MUST `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` und `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` tragen.
 
 #### Scenario: Startseite
 - **GIVEN** der Edge-Container läuft
