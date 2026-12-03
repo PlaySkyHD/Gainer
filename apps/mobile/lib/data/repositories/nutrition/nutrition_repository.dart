@@ -587,33 +587,43 @@ class NutritionRepository {
   /// Ende derselben Mahlzeit am Tag [toDate]. Menge, Stück, Nährwerte, Marke
   /// und Quelle bleiben; ein manueller Eintrag bleibt manuell. Liest den
   /// Quelltag erst jetzt, damit die Kopie dem aktuellen Stand entspricht.
-  /// Liefert die Zahl der kopierten Einträge.
-  Future<int> copyMealFromDay({
+  /// Liefert die IDs der angelegten Kopien in ihrer Reihenfolge; Einträge,
+  /// die währenddessen ein Sync brachte, gehören nicht dazu.
+  Future<List<String>> copyMealFromDay({
     required String fromDate,
     required String toDate,
     required NutritionMeal meal,
   }) => _serializedDay(() async {
     final (row: _, day: source) = await _readDay(fromDate);
-    final copied = [
-      for (final entry in source.entries)
-        if (entry.meal == meal) entry,
-    ]..sort((a, b) => a.position.compareTo(b.position));
-    if (copied.isEmpty) return 0;
+    final copied = _mealEntries(source, meal);
+    if (copied.isEmpty) return const <String>[];
     final (row: dayRow, :day) = await _readDay(toDate);
     if (day.entries.length + copied.length > maxEntriesPerDay) {
       throw const NutritionValidationException({
         'entries': 'Ein Tag kann höchstens 200 Einträge haben.',
       });
     }
+    // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
+    final created = _copiesAtEnd(day, meal, copied);
+    await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
+    return [for (final entry in created) entry.entryId];
+  });
+
+  /// Kopien von [entries] mit neuen IDs, hinter den bisherigen Einträgen von
+  /// [meal] an [day].
+  List<NutritionEntry> _copiesAtEnd(
+    NutritionDay day,
+    NutritionMeal meal,
+    List<NutritionEntry> entries,
+  ) {
     var position = day.entries
         .where((item) => item.meal == meal)
         .fold<int>(
           0,
           (max, item) => item.position >= max ? item.position + 1 : max,
         );
-    final next = [
-      ...day.entries,
-      for (final entry in copied)
+    return [
+      for (final entry in entries)
         NutritionEntry(
           entryId: ids(),
           meal: meal,
@@ -627,9 +637,7 @@ class NutritionRepository {
           pieceCount: entry.pieceCount,
         ),
     ];
-    await _saveDay(day.withEntries(next), dayRow);
-    return copied.length;
-  });
+  }
 
   /// Hintereinander laufende Lesen-Ändern-Schreiben-Abläufe auf Ernährungstage.
   /// Zwei schnelle Aktionen auf denselben Tag lesen sonst denselben Stand, und
@@ -905,7 +913,10 @@ class NutritionRepository {
     );
   }
 
-  Future<void> copyReusableMealToDay({
+  /// Legt die Bestandteile des Gerichts [mealId] als Einträge am Ende von
+  /// [meal] an [localDate] an. Liefert die IDs der angelegten Einträge;
+  /// Einträge, die währenddessen ein Sync brachte, gehören nicht dazu.
+  Future<List<String>> copyReusableMealToDay({
     required String mealId,
     required String localDate,
     required NutritionMeal meal,
@@ -923,19 +934,21 @@ class NutritionRepository {
       });
     }
     final (row: dayRow, :day) = await _readDay(localDate);
-    final entries = [...day.entries];
     var position =
-        entries
+        day.entries
             .where((item) => item.meal == meal)
             .fold<int>(
               0,
               (max, item) => max > item.position ? max : item.position,
             ) +
         1;
-    for (final component in reusable.components) {
-      entries.add(_scaledEntry(component, meal, position++, scale));
-    }
-    await _saveDay(day.withEntries(entries), dayRow);
+    // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
+    final created = [
+      for (final component in reusable.components)
+        _scaledEntry(component, meal, position++, scale),
+    ];
+    await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
+    return [for (final entry in created) entry.entryId];
   });
 
   NutritionEntry _scaledEntry(

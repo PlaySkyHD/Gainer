@@ -88,8 +88,18 @@ Color _segmentFill(WidgetTester tester, String label) {
     of: find.text(label),
     matching: find.byType(AnimatedContainer),
   );
+  // Die Fläche liegt hinten; vorne liegt der Auswahlrahmen (R5 D.7).
   final box = tester.widget<DecoratedBox>(
-    find.descendant(of: face, matching: find.byType(DecoratedBox)).first,
+    find
+        .descendant(
+          of: face,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.background,
+          ),
+        )
+        .first,
   );
   return (box.decoration as BoxDecoration).color!;
 }

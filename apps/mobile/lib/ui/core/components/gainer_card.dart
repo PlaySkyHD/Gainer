@@ -61,7 +61,8 @@ class GainerCard extends StatelessWidget {
 /// Kopfzeile eines Panels: links die Kennung, rechts ein Chip, ein Wert, ein
 /// Chevron oder eine Werkzeugtaste („…“ als 36-pt-Fläche mit 44 pt
 /// Trefferfläche, `GainerMenuButton(plain: true)`). Ein Text, der die
-/// Kennungsregel nicht erfüllt, steht wie bei Abschnittsköpfen in Geist.
+/// Kennungsregel nicht erfüllt, fällt auf Geist `footnote` zurück
+/// (`gainerPanelKennung`).
 class GainerPanelHeader extends StatelessWidget {
   const GainerPanelHeader({required this.kennung, this.trailing, super.key});
 
@@ -73,7 +74,7 @@ class GainerPanelHeader extends StatelessWidget {
     final end = trailing;
     return Row(
       children: [
-        Expanded(child: gainerSectionTitle(context, kennung)),
+        Expanded(child: gainerPanelKennung(context, kennung)),
         if (end != null) ...[const SizedBox(width: GainerSpacing.xs), end],
       ],
     );

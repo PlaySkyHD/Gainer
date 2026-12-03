@@ -198,7 +198,7 @@ void main() {
       );
     });
 
-    testWidgets('Gruppe: Kopf als Kennung, Haarlinien in voller Breite, '
+    testWidgets('Gruppe: Kopf als Sans-Titel, Haarlinien in voller Breite, '
         'Fußnote in footnote', (tester) async {
       await tester.pumpWidget(
         componentHarness(
@@ -227,9 +227,13 @@ void main() {
       );
       expect(footer.style?.fontSize, GainerTypography.footnote.fontSize);
       expect(footer.style?.color, colors.secondaryText);
-      // Die Kennung steht auf der Flucht der Zeilentitel.
+      // Der Titel steht auf der Flucht der Zeilentitel (R5 D.3).
       expect(
-        tester.getTopLeft(find.text('VERBINDUNG')).dx,
+        tester.widget<Text>(find.text('Verbindung')).style?.fontSize,
+        GainerTypography.headline.fontSize,
+      );
+      expect(
+        tester.getTopLeft(find.text('Verbindung')).dx,
         tester.getTopLeft(find.text('Server')).dx,
       );
     });
@@ -276,9 +280,8 @@ void main() {
       expect(icon.size, 22);
     });
 
-    testWidgets('Aktionszeile ohne Symbol: Aktionsrahmen und Titel 600', (
-      tester,
-    ) async {
+    testWidgets('Aktionszeile ohne Symbol: Aktionsrahmen und Titel 500 '
+        '(R5 E #6)', (tester) async {
       await tester.pumpWidget(
         componentHarness(
           child: GainerListRow(
@@ -290,8 +293,34 @@ void main() {
       );
       expect(find.byType(GainerActionGlyph), findsOneWidget);
       final title = tester.widget<Text>(find.text('Ab heute starten'));
-      expect(title.style?.fontWeight, FontWeight.w600);
+      expect(title.style?.fontWeight, FontWeight.w500);
       expect(title.style?.color, GainerColors.light.accent);
+    });
+
+    testWidgets('Inhaltszeile prominent: Titel in headline 600 (R5 E #6)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: Column(
+            children: [
+              GainerListRow(
+                title: 'Ganzkörper A',
+                subtitle: '6 Übungen',
+                prominent: true,
+                onTap: () {},
+              ),
+              GainerListRow(title: 'Haferflocken', onTap: () {}),
+            ],
+          ),
+        ),
+      );
+      final title = tester.widget<Text>(find.text('Ganzkörper A'));
+      expect(title.style?.fontSize, GainerTypography.headline.fontSize);
+      expect(title.style?.fontWeight, FontWeight.w600);
+      expect(title.style?.color, GainerColors.light.primaryText);
+      final plain = tester.widget<Text>(find.text('Haferflocken'));
+      expect(plain.style?.fontWeight, GainerTypography.body.fontWeight);
     });
 
     testWidgets('Aktionszeile mit Symbol: Symbol im Aktionsrahmen', (

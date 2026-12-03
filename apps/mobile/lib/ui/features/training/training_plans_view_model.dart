@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_validation.dart';
@@ -16,6 +17,28 @@ class TrainingPlansViewModel extends ChangeNotifier {
 
   /// Vorschau des Rhythmus für heute; `schedule` ist null ohne Rhythmus.
   TrainingScheduleProjection? projection;
+
+  /// Übungen des Katalogs für die Übungszeile der Karte „Heute“; leer, bis
+  /// sie geladen sind oder wenn das Laden scheitert.
+  List<CatalogExercise> exercises = const [];
+
+  /// Übungen eines Plans für die Karte „Heute“ (R5 E #8), nach derselben
+  /// Regel wie in der Übersicht ([planExerciseNames]).
+  List<String> exerciseNamesOf(String planId) =>
+      planExerciseNames(projection?.plan(planId), exercises);
+
+  /// Plan, der als Nächstes dran ist, wie `get_training_today` ihn nennt:
+  /// das erste offene Training von heute, sonst das nächste geplante nach
+  /// heute. Ohne Rhythmus null.
+  String? get nextPlanId {
+    final current = projection;
+    if (current == null || current.schedule == null) return null;
+    final today = current.day(current.today).trainings;
+    for (final training in today) {
+      if (training.isOpen) return training.planId;
+    }
+    return current.nextPlannedAfter(current.today)?.planId;
+  }
 
   /// Pläne, die im Rhythmus vorkommen.
   Set<String> get scheduledPlanIds => {
@@ -36,9 +59,11 @@ class TrainingPlansViewModel extends ChangeNotifier {
     try {
       final loadedPlans = await repository.readPlans();
       final loadedProjection = await repository.schedule.readProjection();
+      final loadedExercises = await readExercisesForToday(repository);
       if (_disposed) return;
       plans = loadedPlans;
       projection = loadedProjection;
+      exercises = loadedExercises;
     } catch (_) {
       if (!_disposed) {
         errorMessage = 'Die Pläne konnten nicht geladen werden.';
@@ -113,6 +138,31 @@ class TrainingPlansViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     super.dispose();
+  }
+}
+
+/// Übungsnamen eines Plans in Planreihenfolge, ohne Doppelte, für die Zeile
+/// unter dem Plannamen der Karte „Heute“ (R5 E #8). Übungen, die der
+/// Katalog nicht kennt, fehlen; ohne Plan eine leere Liste. Dieselbe Regel
+/// wie `CalendarViewModel.exerciseNamesOf` in der Übersicht.
+List<String> planExerciseNames(
+  TrainingPlanModel? plan,
+  Iterable<CatalogExercise> exercises,
+) {
+  if (plan == null) return const [];
+  final names = {for (final exercise in exercises) exercise.id: exercise.name};
+  return {for (final entry in plan.entries) ?names[entry.exerciseId]}.toList();
+}
+
+/// Katalog für die Übungszeile der Karte „Heute“. Ein Fehler lässt die
+/// Zeile nur weg; Pläne und Tagebuch laden trotzdem.
+Future<List<CatalogExercise>> readExercisesForToday(
+  TrainingLogRepository repository,
+) async {
+  try {
+    return await repository.readExercisesOffline();
+  } catch (_) {
+    return const [];
   }
 }
 

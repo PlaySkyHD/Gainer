@@ -41,6 +41,32 @@ void main() {
       });
     }, tags: ['golden']);
 
+    // Zwei Fokuszahlen: Restzeit und „Als Nächstes“ (R5 E #5).
+    testWidgets('Pausenleiste laufend mit „Als Nächstes“ $name', (tester) {
+      return runRestTimerTest((fixture) async {
+        _phoneSize(tester);
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await advanceRestTimer(tester, fixture.clock, 96);
+        await _pumpBar(
+          tester,
+          controller,
+          brightness,
+          next: const RestTimerNextSet(
+            name: 'Kniebeuge · Satz 2',
+            values: '95 kg × 8',
+            spokenValues: '95 Kilogramm mal 8',
+          ),
+        );
+
+        await expectLater(
+          find.byType(RestTimerBar),
+          matchesGoldenFile('goldens/rest_timer_bar_next_$name.png'),
+        );
+      });
+    }, tags: ['golden']);
+
     testWidgets('Pausenleiste abgelaufen $name', (tester) {
       return runRestTimerTest((fixture) async {
         _phoneSize(tester);
@@ -92,15 +118,16 @@ void main() {
 Future<void> _pumpBar(
   WidgetTester tester,
   RestTimerController controller,
-  Brightness brightness,
-) async {
+  Brightness brightness, {
+  RestTimerNextSet? next,
+}) async {
   await tester.pumpWidget(
     trainingTestApp(
       brightness: brightness,
       home: CupertinoPageScaffold(
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: RestTimerBar(controller: controller),
+          child: RestTimerBar(controller: controller, next: next),
         ),
       ),
     ),

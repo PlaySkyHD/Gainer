@@ -435,16 +435,29 @@ void main() {
     });
 
     for (final scale in [1.3, 1.5, 2.0]) {
-      testWidgets('text size $scale keeps „+“ on the line of „Hinzufügen“', (
-        tester,
-      ) async {
+      // Die Mahlzeiten tragen „+“ im Kopf (R5 E #6); die Zeilenaktion mit
+      // Aktionssymbol bleibt für die Bestandteile eines Gerichts.
+      testWidgets('text size $scale keeps „+“ on the line of '
+          '„Bestandteil hinzufügen“', (tester) async {
         await _pump(
           tester,
           seed: _seedHistory,
           scale: scale,
           size: const Size(320, 2400),
         );
-        final add = find.byKey(const ValueKey('meal-add-dinner'));
+        await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
+        await tester.pumpAndSettle();
+        final planning = find.text('Gerichte und Vorlagen verwalten');
+        await tester.ensureVisible(planning);
+        await tester.pumpAndSettle();
+        await tester.tap(planning);
+        await tester.pumpAndSettle();
+        final create = find.text('Neues Gericht anlegen');
+        await tester.ensureVisible(create);
+        await tester.pumpAndSettle();
+        await tester.tap(create);
+        await tester.pumpAndSettle();
+        final add = find.byKey(const ValueKey('meal-component-add'));
         await tester.ensureVisible(add);
         await tester.pumpAndSettle();
 
@@ -452,7 +465,10 @@ void main() {
           find.descendant(of: add, matching: find.byIcon(CupertinoIcons.add)),
         );
         final label = tester.getRect(
-          find.descendant(of: add, matching: find.textContaining('Hinzufügen')),
+          find.descendant(
+            of: add,
+            matching: find.textContaining('Bestandteil hinzufügen'),
+          ),
         );
         // Symbol und Wort teilen sich die erste Zeile.
         expect(icon.top, greaterThanOrEqualTo(label.top - 0.5));

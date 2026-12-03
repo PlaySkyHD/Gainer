@@ -315,7 +315,7 @@ void main() {
         await _pump(tester, size: const Size(320, 568), textScale: scale);
         final scroll = find.byType(Scrollable).first;
         for (final target in [
-          findKennung('Heute'),
+          find.text('Heute noch nicht gewogen'),
           find.byKey(const ValueKey('body-today-empty')),
           findKennung('Körperziel'),
           findKennung('Verlauf'),

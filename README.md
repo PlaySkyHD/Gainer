@@ -58,7 +58,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 ### Konto und Sync
 
 - „Persönliche Daten“ unter Mehr an einer Stelle: Geburtsdatum, Größe, Geschlecht, Herzdaten für die Cardio-Zonen und Gewichtseinheit, synchronisiert auf alle Geräte
-- Erscheinungsbild unter „Mehr › Darstellung“: Automatisch, Hell oder Dunkel und die Farbwelt Signal, Mint oder Iris, nur auf dem Gerät gespeichert; der Modus gilt auch für Tastatur und Systemdialoge
+- Erscheinungsbild unter „Mehr › Darstellung“: Automatisch, Hell oder Dunkel und die Farbwelt Graphit, Mitternacht oder Iris, nur auf dem Gerät gespeichert; der Modus gilt auch für Tastatur und Systemdialoge
 - Einladungen statt öffentlicher Registrierung: Der Einladungslink öffnet die App, die Person legt nur ihr Passwort fest und ist angemeldet; Anmeldung mit Passwort oder Passkey
 - Kontoverwaltung für mehrere Admins: einladen, deaktivieren, Adminrechte vergeben und entziehen; mindestens ein aktiver Admin bleibt
 - Offline-first mit lokaler Datenbank (Drift) und Outbox; der Server ist führend

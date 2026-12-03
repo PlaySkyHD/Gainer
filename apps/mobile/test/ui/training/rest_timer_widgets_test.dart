@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
@@ -300,7 +301,7 @@ void main() {
     });
   });
 
-  group('„+15 s“ in der Leiste', () {
+  group('„−15 s“ und „+15 s“ in der Leiste', () {
     Future<void> pumpBar(
       WidgetTester tester,
       RestTimerController controller, {
@@ -349,6 +350,71 @@ void main() {
       });
     });
 
+    testWidgets('„−15 s“ steht links von „+15 s“ in gleicher Tastenform '
+        'und kürzt die laufende Pause', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await pumpBar(tester, controller);
+
+        final shorten = find.byKey(const ValueKey('rest-timer-bar-shorten'));
+        final extend = find.byKey(const ValueKey('rest-timer-bar-extend'));
+        expect(find.text('−15 s'), findsOneWidget);
+        expect(
+          tester.getRect(shorten).right,
+          lessThanOrEqualTo(tester.getRect(extend).left),
+        );
+        expect(tester.getSize(shorten), tester.getSize(extend));
+        expect(tester.getCenter(shorten).dy, tester.getCenter(extend).dy);
+
+        await tester.tap(find.bySemanticsLabel('15 Sekunden weniger'));
+        await tester.pump();
+
+        expect(controller.remainingSeconds, 165);
+        expect(controller.phase, RestTimerPhase.running);
+      });
+    });
+
+    testWidgets('„−15 s“ kürzt auch die angehaltene Pause', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await controller.stop();
+        await pumpBar(tester, controller);
+
+        await tester.tap(find.bySemanticsLabel('15 Sekunden weniger'));
+        await tester.pump();
+
+        expect(controller.remainingSeconds, 165);
+        expect(controller.phase, RestTimerPhase.paused);
+      });
+    });
+
+    for (final paused in [false, true]) {
+      testWidgets('„−15 s“ geht nie unter 0 '
+          '(${paused ? 'angehalten' : 'laufend'})', (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.start();
+          await advanceRestTimer(tester, fixture.clock, 170);
+          if (paused) await controller.stop();
+          await pumpBar(tester, controller);
+          expect(controller.remainingSeconds, 10);
+
+          await tester.tap(find.bySemanticsLabel('15 Sekunden weniger'));
+          await tester.pump();
+
+          expect(controller.remainingSeconds, 0);
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(find.text('−15 s'), findsNothing);
+          expect(find.text('+15 s'), findsNothing);
+        });
+      });
+    }
+
     testWidgets('fehlt, wenn die Pause abgelaufen ist', (tester) {
       return runRestTimerTest((fixture) async {
         final controller = fixture.controllerFor();
@@ -359,12 +425,13 @@ void main() {
 
         expect(controller.phase, RestTimerPhase.expired);
         expect(find.text('+15 s'), findsNothing);
+        expect(find.text('−15 s'), findsNothing);
         expect(findKennung('Pause vorbei'), findsOneWidget);
         expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
       });
     });
 
-    for (final scale in [1.4, 2.0]) {
+    for (final scale in [1.3, 1.4, 2.0]) {
       testWidgets('Leiste läuft bei Textgröße $scale nicht über', (tester) {
         return runRestTimerTest((fixture) async {
           tester.view.physicalSize = const Size(320, 844);
@@ -377,9 +444,24 @@ void main() {
           await pumpBar(tester, controller, textScale: scale);
 
           expect(tester.takeException(), isNull);
+          expect(find.text('−15 s'), findsOneWidget);
           expect(find.text('+15 s'), findsOneWidget);
           expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
           expect(find.text('3:00'), findsOneWidget);
+          // Die Restzeit bleibt lesbar: Sie schrumpft nicht unter ihre
+          // Größe bei Textgröße 1.
+          expect(
+            tester.getRect(find.text('3:00')).height,
+            greaterThanOrEqualTo(GainerTypography.readoutXL.fontSize!),
+          );
+          // Alle Tasten der Leiste liegen im Bild.
+          for (final key in [
+            find.byKey(const ValueKey('rest-timer-bar-shorten')),
+            find.byKey(const ValueKey('rest-timer-bar-extend')),
+            find.bySemanticsLabel('Pause beenden'),
+          ]) {
+            expect(tester.getRect(key).right, lessThanOrEqualTo(320));
+          }
         });
       });
     }

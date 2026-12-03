@@ -83,12 +83,14 @@ Future<UiDesignFixture> createUiDesignFixture({
   bool isActive() => true;
 
   final bodyRepository = BodyRepository(store: store);
+  // Mit richData läuft das Ziel seit vier Wochen mit Zieldatum, damit der
+  // Ziel-Fortschritt (R5 F.2) einen Trend und eine nötige Rate zeigt.
   await bodyRepository.activateGoal(
     kind: BodyGoalKind.cut,
     startWeightKg: 84,
     targetWeightKg: 78,
-    startDate: _date(DateTime.now()),
-    targetDate: null,
+    startDate: richData ? _richGoal.startDate : _date(DateTime.now()),
+    targetDate: richData ? _richGoal.targetDate : null,
   );
   await bodyRepository.saveCheckIn(
     DailyCheckInInput(
@@ -362,6 +364,13 @@ DateTime _today() {
   return DateTime(now.year, now.month, now.day);
 }
 
+/// Körperziel der reichen Daten: seit 28 Tagen, Zieldatum in 12 Wochen;
+/// lokal und im Dashboard gleich.
+({String startDate, String targetDate}) get _richGoal => (
+  startDate: _date(_today().subtract(const Duration(days: 28))),
+  targetDate: _date(_today().add(const Duration(days: 84))),
+);
+
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
@@ -442,12 +451,20 @@ class _FixtureApi extends ApiClient {
       bodyweightMissing: false,
     ),
     workoutsLast7Days: 3,
-    activeGoal: const ApiActiveGoalInsight(
-      kind: 'cut',
-      startWeightKg: 84,
-      targetWeightKg: 78,
-      startDate: '2026-09-15',
-    ),
+    activeGoal: rich
+        ? ApiActiveGoalInsight(
+            kind: 'Cut',
+            startWeightKg: 84,
+            targetWeightKg: 78,
+            startDate: _richGoal.startDate,
+            targetDate: _richGoal.targetDate,
+          )
+        : const ApiActiveGoalInsight(
+            kind: 'cut',
+            startWeightKg: 84,
+            targetWeightKg: 78,
+            startDate: '2026-09-15',
+          ),
     latestWeight: const ApiWeightPoint(date: '2026-10-14', weightKg: 82.4),
   );
 

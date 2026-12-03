@@ -10,8 +10,14 @@ final class AppearanceSettings {
     this.colorWorldId = defaultColorWorldId,
   });
 
-  /// Id der Standard-Farbwelt „Signal“. Ids werden nie umbenannt.
+  /// Id der Standard-Farbwelt „Graphit“. Ids werden nie umbenannt.
   static const defaultColorWorldId = 'signal';
+
+  /// Ersetzte Farbwelten (R5): Eine alte Id lädt als ihre Nachfolgerin, das
+  /// nächste Speichern schreibt die neue Id. Dieselbe Tabelle steht in
+  /// `GainerColorWorlds.legacyIds`, weil die Domain die Oberfläche nicht
+  /// importiert; ein Test hält beide gleich.
+  static const legacyColorWorldIds = {'mint': 'mitternacht'};
 
   final AppearanceMode mode;
 
@@ -42,7 +48,7 @@ final class AppearanceSettings {
         orElse: () => AppearanceMode.system,
       ),
       colorWorldId: world is String && world.isNotEmpty
-          ? world
+          ? legacyColorWorldIds[world] ?? world
           : defaultColorWorldId,
     );
   }

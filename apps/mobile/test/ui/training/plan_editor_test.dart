@@ -84,7 +84,7 @@ void main() {
   /// Speichert und lässt die kurze Bestätigung ablaufen; ob sie kam, steht
   /// in den VoiceOver-Ansagen.
   Future<void> save(WidgetTester tester) async {
-    await tester.tap(find.text('Speichern'));
+    await tester.tap(find.text('Sichern'));
     await settle(tester);
     await finishConfirmation(tester);
   }
@@ -132,7 +132,7 @@ void main() {
     );
   });
 
-  testWidgets('Doppeltipp auf Speichern legt den neuen Plan nur einmal an', (
+  testWidgets('Doppeltipp auf Sichern legt den neuen Plan nur einmal an', (
     tester,
   ) async {
     await tester.runAsync(() => seedExercise(harness, name: 'Bankdrücken'));
@@ -143,8 +143,8 @@ void main() {
     );
     await addExercise(tester, 'Bankdr', 'Bankdrücken');
 
-    await tester.tap(find.text('Speichern'));
-    await tester.tap(find.text('Speichern'));
+    await tester.tap(find.text('Sichern'));
+    await tester.tap(find.text('Sichern'));
     await settle(tester);
     await finishConfirmation(tester);
 
@@ -266,9 +266,7 @@ void main() {
     expect(find.text('Superset lösen'), findsNothing);
   });
 
-  testWidgets('Speichern ist beim Laden eines Plans deaktiviert', (
-    tester,
-  ) async {
+  testWidgets('Sichern ist beim Laden eines Plans deaktiviert', (tester) async {
     final plan = await seedThreeEntryPlan(tester);
     usePhoneSize(tester);
     await tester.pumpWidget(
@@ -281,17 +279,47 @@ void main() {
       ),
     );
 
-    expect(isEnabled(tester, 'Speichern'), isFalse);
+    expect(isEnabled(tester, 'Sichern'), isFalse);
     await settle(tester);
   });
 
-  testWidgets('Speichern ist nach einem Ladefehler deaktiviert', (
-    tester,
-  ) async {
+  testWidgets('„Sichern“ im Kopf: gesperrt ohne Fläche, mit Änderung als '
+      'Signaltaste', (tester) async {
+    final plan = await seedThreeEntryPlan(tester);
+    await pumpEditor(tester, planId: plan.planId);
+
+    final save = find.widgetWithText(GainerPillButton, 'Sichern');
+    expect(find.text('Speichern'), findsNothing);
+    // Kopftaste wie „Beenden“ im Training.
+    expect(
+      find.ancestor(of: save, matching: find.byType(GainerHeaderActionScope)),
+      findsOneWidget,
+    );
+    // Ohne Änderung gesperrt: keine Fläche, Text in `disabledText`, damit
+    // die Taste nicht wie eine tonale wirkt.
+    var button = tester.widget<GainerPillButton>(save);
+    expect(button.onPressed, isNull);
+    expect(button.variant, GainerPillVariant.plain);
+    expect(
+      find.descendant(of: save, matching: find.byType(GainerSignalSurface)),
+      findsNothing,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('plan-name-field')),
+      'Pull B',
+    );
+    await settle(tester);
+    button = tester.widget<GainerPillButton>(save);
+    expect(button.onPressed, isNotNull);
+    expect(button.variant, GainerPillVariant.filled);
+  });
+
+  testWidgets('Sichern ist nach einem Ladefehler deaktiviert', (tester) async {
     await pumpEditor(tester, planId: 'gibt-es-nicht');
 
     expect(find.text('Der Plan ist nicht verfügbar.'), findsOneWidget);
-    expect(isEnabled(tester, 'Speichern'), isFalse);
+    expect(isEnabled(tester, 'Sichern'), isFalse);
   });
 
   testWidgets('Summe aus Aufwärm- und Arbeitssätzen über 50 wird abgelehnt', (
@@ -446,7 +474,7 @@ void main() {
     expect(plans, isEmpty);
   });
 
-  testWidgets('Speichern beim Verlassen sichert Änderungen nach dem '
+  testWidgets('Sichern beim Verlassen sichert Änderungen nach dem '
       'laufenden Speichern', (tester) async {
     final slow = _SlowPlans(harness.repository);
     await tester.pumpWidget(
@@ -477,7 +505,7 @@ void main() {
 
     // Das Speichern hängt, während der Entwurf sich ändert und der Nutzer
     // zurückgeht.
-    await tester.tap(find.text('Speichern'));
+    await tester.tap(find.text('Sichern'));
     await tester.pump();
     expect(slow.createCalls, 1);
     await tester.enterText(name, 'Push 2');
@@ -487,7 +515,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
-    await tester.tap(find.text('Speichern').last);
+    await tester.tap(find.text('Sichern').last);
     await tester.pump();
     slow.gate.complete();
     await settle(tester);

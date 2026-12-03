@@ -169,7 +169,7 @@ void main() {
         )
         .first;
     final targets = <(String, Finder)>[
-      ('Meta-Chips', find.byKey(const ValueKey('workout-meta-start'))),
+      ('Titel', find.text('Ganzkörper A mit langem Titel')),
       ('Kniebeuge', find.text('Kniebeuge')),
       ('Langer Name', find.text('Kurzhantel-Schrägbankdrücken')),
       ('Satz 5', find.byType(SetRow).at(4)),
@@ -218,27 +218,47 @@ void main() {
     await revealAll(tester, 'ohne Pause');
   });
 
-  // „Als Nächstes“ zeigt die Werte nur unter 1,3 (Spec 9.3, Punkt 7).
-  for (final (scale, values) in [(1.2, true), (2.0, false)]) {
-    testWidgets('„Als Nächstes“ bei $scale ${values ? 'mit' : 'ohne'} Werte', (
-      tester,
-    ) async {
-      final id = await seedActive(tester);
-      await pumpWorkout(tester, id, scale);
-      await tester.runAsync(() => active.restTimer!.startShortcut(180));
-      await settle(tester);
+  // „Als Nächstes“ steht unter 1,3 als zweite Fokuszahl neben der Restzeit,
+  // mit Gewicht und Wiederholungen; ab 1,3 als Zeile unter der Restzeit ohne
+  // Werte (R5 E #5).
+  for (final (scale, beside) in [(1.29, true), (1.31, false), (2.0, false)]) {
+    testWidgets(
+      '„Als Nächstes“ bei $scale ${beside ? 'daneben' : 'darunter'}',
+      (tester) async {
+        final id = await seedActive(tester);
+        await pumpWorkout(tester, id, scale);
+        await tester.runAsync(() => active.restTimer!.startShortcut(180));
+        await settle(tester);
 
-      final next = find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics &&
-            (widget.properties.label ?? '').startsWith('Als Nächstes:'),
-      );
-      expect(next, findsOneWidget);
-      final label = tester.widget<Semantics>(next).properties.label!;
-      expect(label, contains('Kurzhantel-Schrägbankdrücken'));
-      expect(label.contains('kg'), values, reason: label);
-      _expectNoOverflow(tester, 'Als Nächstes');
-    });
+        final next = find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.properties.label ?? '').startsWith('Als Nächstes:'),
+        );
+        expect(next, findsOneWidget);
+        final label = tester.widget<Semantics>(next).properties.label!;
+        if (beside) {
+          expect(
+            label,
+            'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3, '
+            '102,5 Kilogramm mal 12',
+          );
+          expect(find.text('102,5 kg × 12'), findsOneWidget);
+        } else {
+          expect(label, 'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3');
+          expect(find.text('102,5 kg × 12'), findsNothing);
+        }
+        // Daneben: Beide Fokuszahlen beginnen in derselben Zeile; darunter
+        // steht die Zeile unter der Restzeit.
+        final countdown = tester.getRect(
+          find.byKey(const ValueKey('rest-timer-bar-open')),
+        );
+        final nextRect = tester.getRect(next);
+        expect(nextRect.top < countdown.bottom, beside, reason: '$nextRect');
+        expect(nextRect.left > countdown.right, beside, reason: '$nextRect');
+        _expectNoOverflow(tester, 'Als Nächstes');
+      },
+    );
   }
 
   for (final scale in [1.3, 2.0]) {

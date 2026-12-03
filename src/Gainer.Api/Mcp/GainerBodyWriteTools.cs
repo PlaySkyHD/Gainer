@@ -7,6 +7,7 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -22,12 +23,14 @@ public sealed class GainerBodyWriteTools(
     IConnectorWriter writer,
     IWaterIntakeQueries water,
     IBodyTrackingQueries body,
+    BodyGoalProgressReader goalProgress,
     IUserProfileQueries profiles,
     IStravaIntegrationService strava,
     ConnectorConfirmations confirmations,
     ConnectorWriteDeduplicator deduplicator,
     IUserContext userContext,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<GainerBodyWriteTools> logger)
 {
     private const string ConfirmHint = " Changing existing values needs the user's confirmation: the first call " +
         "changes nothing and returns a summary and a confirmationToken (unless the client asks the user itself); show " +
@@ -162,7 +165,11 @@ public sealed class GainerBodyWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Starts a new body weight goal (Bulk, Maintain or Cut) with target weight and optional target date; " +
         "the start weight defaults to the latest check-in and the start date to today. It replaces the active goal." +
-        ConfirmHint + " Without an active goal no confirmation is needed.")]
+        ConfirmHint + " Without an active goal no confirmation is needed. Once Done, result.progress shows how far the " +
+        "new goal is as of today, the same as progress in get_body_goals; null if it could not be read, the goal is " +
+        "saved all the same. Its verdict is InsufficientData while fewer than 3 days since the goal start have a " +
+        "weigh-in (a goal starting today has at most one), unless the target is already Reached: too little data, " +
+        "not a lack of progress.")]
     public async Task<WriteResult<GoalResult>> SetBodyGoal(
         RequestContext<CallToolRequestParams> request,
         [Description("Bulk, Maintain or Cut.")] BodyGoalKind kind,
@@ -192,12 +199,12 @@ public sealed class GainerBodyWriteTools(
         }
 
         ActiveBodyGoalExpectation? expected = active is null ? null : new ActiveBodyGoalExpectation(active.GoalId, active.Version);
-        return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
-        {
-            BodyGoalSnapshot saved = await session.ActivateBodyGoalAsync(Guid.NewGuid(), plan, expected, token);
-            return new WriteResult<GoalResult>(WriteStatus.Done, $"Ziel {Kind(saved.Kind)} gesetzt.",
-                Result: new GoalResult(saved.Kind.ToString(), saved.StartWeightKg, saved.TargetWeightKg, saved.TargetDate));
-        }, cancellationToken));
+        BodyGoalSnapshot saved = await McpWrites.RunAsync(() => writer.WriteAsync(
+            (session, token) => session.ActivateBodyGoalAsync(Guid.NewGuid(), plan, expected, token), cancellationToken));
+        BodyGoalProgressResult? savedProgress = await SavedGoalProgressAsync(saved, cancellationToken);
+        return new WriteResult<GoalResult>(WriteStatus.Done, $"Ziel {Kind(saved.Kind)} gesetzt.",
+            Result: new GoalResult(saved.Kind.ToString(), saved.StartWeightKg, saved.TargetWeightKg, saved.TargetDate,
+                savedProgress));
     }
 
     [McpServerTool(Name = "set_profile", Title = "Persönliche Daten speichern", ReadOnly = false, Destructive = true,
@@ -292,6 +299,26 @@ public sealed class GainerBodyWriteTools(
             $"Strava-Export: Cardio {OnOff(saved.ExportCardio)}, Krafttraining {OnOff(saved.ExportStrength)}.", Result: saved);
     }
 
+    /// <summary>
+    /// After the commit, for the goal just saved: the same figures get_body_goals reports from now on. Null when they
+    /// cannot be read, since the goal is saved; only the caller's cancellation ends the call.
+    /// </summary>
+    private async Task<BodyGoalProgressResult?> SavedGoalProgressAsync(
+        BodyGoalSnapshot saved,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await goalProgress.ReadAsync(saved, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException ||
+            !cancellationToken.IsCancellationRequested)
+        {
+            logger.SavedGoalProgressUnavailable(exception.GetType().Name);
+            return null;
+        }
+    }
+
     private Task<WriteResult<WaterDayResult>> SetWaterAsync(
         DateOnly day,
         long? confirmedVersion,
@@ -353,6 +380,16 @@ public sealed class GainerBodyWriteTools(
         BodyGoalKind.Cut => "Diät",
         _ => "Gewicht halten",
     };
+}
+
+internal static partial class GainerBodyWriteToolsLog
+{
+    /// <summary>Only the type: the message of a database error can name values of the user.</summary>
+    [LoggerMessage(
+        EventId = 3202,
+        Level = LogLevel.Warning,
+        Message = "The progress of the body goal just saved could not be read ({ExceptionType}); set_body_goal reports it as null")]
+    public static partial void SavedGoalProgressUnavailable(this ILogger logger, string exceptionType);
 }
 
 /// <summary>A check-in after a write.</summary>

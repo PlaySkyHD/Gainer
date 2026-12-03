@@ -303,4 +303,59 @@ void main() {
       isNotNull,
     );
   });
+
+  for (final (size, scale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(320, 568), 1.3),
+    (const Size(393, 852), 2.0),
+  ]) {
+    testWidgets('„Fertig“ steht ohne Scrollen fest unten '
+        '(${size.width.toInt()} pt, Textgröße $scale)', (tester) async {
+      final workout = await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Ganzkörper A',
+          start: DateTime.utc(2026, 10, 17, 8),
+          end: DateTime.utc(2026, 10, 17, 9),
+          blocks: [
+            _bench(const [
+              LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+              LoggedSet(setId: 's2', weightKg: 80, repetitions: 7),
+            ]),
+            _bench(const [
+              LoggedSet(setId: 'k1', weightKg: 100, repetitions: 5),
+            ], source: 'squat'),
+          ],
+        ),
+      );
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: scale,
+          home: WorkoutSummaryScreen(
+            repository: harness.repository,
+            workoutId: workout!.workoutId,
+          ),
+        ),
+      );
+      await settle(tester);
+
+      final done = find.byKey(const ValueKey('summary-done'));
+      expect(done.hitTestable(), findsOneWidget);
+      final rect = tester.getRect(done);
+      expect(rect.bottom, lessThanOrEqualTo(size.height));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      // Der Inhalt scrollt darüber; die Taste bleibt beim Scrollen stehen.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+      await settle(tester);
+      expect(tester.getRect(done), rect);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(done);
+      await settle(tester);
+      expect(find.byType(WorkoutSummaryScreen), findsNothing);
+    });
+  }
 }

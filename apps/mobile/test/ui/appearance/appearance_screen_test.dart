@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/appearance/appearance_screen.dart';
 import 'package:gainer_mobile/ui/features/appearance/color_world_panels.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
 import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
@@ -27,6 +28,7 @@ void main() {
     bool highContrast = false,
     Brightness brightness = Brightness.light,
     AppearanceSettings initial = const AppearanceSettings(),
+    GainerColorWorld world = GainerColorWorlds.standard,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -47,11 +49,13 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       CupertinoApp(
-        theme: GainerTheme.forBrightness(
+        theme: GainerTheme.forWorld(
+          world,
           brightness,
           highContrast: highContrast,
         ),
-        builder: (context, child) => GainerDesign(child: child!),
+        builder: (context, child) =>
+            GainerDesign(colorWorld: world, child: child!),
         home: AppearanceScreen(controller: controller),
       ),
     );
@@ -233,9 +237,9 @@ void main() {
       );
       expect(findKennung('Farbwelt'), findsOneWidget);
       for (final (id, name, summary) in [
-        ('signal', 'Signal', 'Signalgelb · Standard'),
-        ('mint', 'Mint', 'Mint wie das App-Symbol'),
-        ('iris', 'Iris', 'Violett'),
+        ('signal', 'Graphit', 'Limette · Standard'),
+        ('mitternacht', 'Mitternacht', 'Mint auf Blau wie das App-Symbol'),
+        ('iris', 'Iris', 'Lavendel'),
       ]) {
         expect(
           find.descendant(of: panel(id), matching: find.text(name)),
@@ -252,10 +256,10 @@ void main() {
       // Reihenfolge wie in der Registry.
       expect(
         tester.getTopLeft(panel('signal')).dy,
-        lessThan(tester.getTopLeft(panel('mint')).dy),
+        lessThan(tester.getTopLeft(panel('mitternacht')).dy),
       );
       expect(
-        tester.getTopLeft(panel('mint')).dy,
+        tester.getTopLeft(panel('mitternacht')).dy,
         lessThan(tester.getTopLeft(panel('iris')).dy),
       );
       expect(
@@ -268,7 +272,7 @@ void main() {
       );
       await tester.scrollUntilVisible(
         find.text(
-          'Widgets und Live Activity zeigen immer die Farbwelt Signal.',
+          'Widgets und Live Activity zeigen immer die Farbwelt Graphit.',
         ),
         80,
         scrollable: verticalList(),
@@ -279,12 +283,12 @@ void main() {
         'Auswahlquadrat als Umkehrung', (tester) async {
       await pumpScreen(
         tester,
-        initial: const AppearanceSettings(colorWorldId: 'mint'),
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
       );
       final colors = GainerColors.light;
 
-      for (final id in ['signal', 'mint', 'iris']) {
-        final selected = id == 'mint';
+      for (final id in ['signal', 'mitternacht', 'iris']) {
+        final selected = id == 'mitternacht';
         expect(
           tester.widget<ColorWorldPanel>(panel(id)).selected,
           selected,
@@ -308,6 +312,75 @@ void main() {
       }
     });
 
+    // Einzelauswahl (Council R4 S11): Leere Kästchen lasen sich als
+    // Mehrfachauswahl. Nicht gewählte Welten zeigen rechts nichts, der Platz
+    // bleibt aber frei, damit Name und Beschreibung beim Wechsel nicht
+    // springen.
+    testWidgets('nicht gewählte Welten zeigen kein leeres Kästchen', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
+      );
+
+      for (final id in ['signal', 'mitternacht', 'iris']) {
+        final selected = id == 'mitternacht';
+        final square = find.descendant(
+          of: panel(id),
+          matching: find.byType(ColorWorldSelectionSquare),
+        );
+        expect(square, findsOneWidget, reason: id);
+        expect(
+          tester.getSize(square),
+          const Size.square(ColorWorldSelectionSquare.size),
+          reason: id,
+        );
+        final drawn = tester.widgetList<DecoratedBox>(
+          find.descendant(of: square, matching: find.byType(DecoratedBox)),
+        );
+        expect(drawn, hasLength(selected ? 1 : 0), reason: id);
+      }
+    });
+
+    // Spec 8.3 gilt weiter: R5 D.7 nennt das Farbwelt-Panel nicht, seine
+    // Kante bleibt in jeder Welt die Textfarbe.
+    for (final (brightness, highContrast) in [
+      (Brightness.dark, false),
+      (Brightness.light, false),
+      (Brightness.dark, true),
+      (Brightness.light, true),
+    ]) {
+      testWidgets('Mitternacht ${brightness.name}'
+          '${highContrast ? ' HC' : ''}: Kante des gewählten Panels in '
+          'Textfarbe', (tester) async {
+        await pumpScreen(
+          tester,
+          brightness: brightness,
+          highContrast: highContrast,
+          world: GainerColorWorlds.mitternacht,
+          initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
+        );
+        final colors = GainerDesign.colorsOf(
+          tester.element(panel('mitternacht')),
+        );
+
+        expect(
+          _selectionBorder(tester, panel('mitternacht'))?.top.color,
+          colors.primaryText,
+        );
+        // Die Kante hält 3:1 gegen das Panel und die Seite.
+        expect(
+          contrastRatio(colors.primaryText, colors.surface),
+          greaterThanOrEqualTo(3),
+        );
+        expect(
+          contrastRatio(colors.primaryText, colors.background),
+          greaterThanOrEqualTo(3),
+        );
+      });
+    }
+
     testWidgets('ein Tipp wählt die Welt sofort mit Auswahl-Haptik; die '
         'gewählte Welt erneut tippen tut nichts', (tester) async {
       final haptics = recordHaptics(tester);
@@ -318,15 +391,18 @@ void main() {
         80,
         scrollable: verticalList(),
       );
-      await tester.tap(panel('mint'));
+      await tester.tap(panel('mitternacht'));
       await tester.pump();
 
-      expect(controller.value.colorWorldId, 'mint');
-      expect(tester.widget<ColorWorldPanel>(panel('mint')).selected, isTrue);
+      expect(controller.value.colorWorldId, 'mitternacht');
+      expect(
+        tester.widget<ColorWorldPanel>(panel('mitternacht')).selected,
+        isTrue,
+      );
       expect(tester.widget<ColorWorldPanel>(panel('signal')).selected, isFalse);
       expect(haptics, [hapticSelection]);
 
-      await tester.tap(panel('mint'));
+      await tester.tap(panel('mitternacht'));
       await tester.pump();
       expect(haptics, [hapticSelection]);
 
@@ -337,7 +413,7 @@ void main() {
       expect(haptics, [hapticSelection, hapticSelection]);
     });
 
-    testWidgets('eine unbekannte gespeicherte Welt zeigt Signal als gewählt', (
+    testWidgets('eine unbekannte gespeicherte Welt zeigt Graphit als gewählt', (
       tester,
     ) async {
       await pumpScreen(
@@ -353,7 +429,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpScreen(
         tester,
-        initial: const AppearanceSettings(colorWorldId: 'mint'),
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
       );
       await tester.scrollUntilVisible(
         panel('iris'),
@@ -366,9 +442,9 @@ void main() {
         isSemantics(label: 'Farbwelt', isHeader: true),
       );
       for (final (label, selected) in [
-        ('Signal, Signalgelb, Standard', false),
-        ('Mint, wie das App-Symbol', true),
-        ('Iris, Violett', false),
+        ('Graphit, Limette, Standard', false),
+        ('Mitternacht, Mint auf Blau wie das App-Symbol', true),
+        ('Iris, Lavendel', false),
       ]) {
         expect(
           tester.getSemantics(find.bySemanticsLabel(label)),
@@ -383,22 +459,25 @@ void main() {
         );
       }
       // Name und Kurzbeschreibung stehen nicht noch einmal einzeln da.
-      expect(find.bySemanticsLabel('Mint'), findsNothing);
-      expect(find.bySemanticsLabel('Mint wie das App-Symbol'), findsNothing);
+      expect(find.bySemanticsLabel('Mitternacht'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Mint auf Blau wie das App-Symbol'),
+        findsNothing,
+      );
       handle.dispose();
     });
 
     group('Vorschau', () {
       /// Rollen in der dunklen und der hellen Hälfte der Vorschau von [id].
       (GainerColors, GainerColors) halves(WidgetTester tester, String id) {
-        final scales = find.descendant(
+        final arcs = find.descendant(
           of: previewOf(id),
-          matching: find.byType(GainerScale),
+          matching: find.byType(ColorWorldMiniArc),
         );
-        expect(scales, findsNWidgets(2));
+        expect(arcs, findsNWidgets(2));
         return (
-          GainerDesign.colorsOf(tester.element(scales.first)),
-          GainerDesign.colorsOf(tester.element(scales.last)),
+          GainerDesign.colorsOf(tester.element(arcs.first)),
+          GainerDesign.colorsOf(tester.element(arcs.last)),
         );
       }
 
@@ -416,7 +495,7 @@ void main() {
           expect(dark, same(world.palettes(Brightness.dark).page));
           expect(light, same(world.palettes(Brightness.light).page));
         }
-        expect(tester.getSize(previewOf('mint')), const Size(104, 64));
+        expect(tester.getSize(previewOf('mitternacht')), const Size(104, 64));
       });
 
       testWidgets('mit „Kontrast erhöhen“ die HC-Paletten', (tester) async {
@@ -428,8 +507,8 @@ void main() {
         );
 
         final (dark, light) = halves(tester, 'iris');
-        expect(dark.signal, const Color(0xFFC6AAFF));
-        expect(light.signal, const Color(0xFFB894FF));
+        expect(dark.signal, const Color(0xFFD2C4FF));
+        expect(light.signal, const Color(0xFFD2C4FF));
         expect(
           dark,
           same(
@@ -438,6 +517,172 @@ void main() {
                 .page,
           ),
         );
+      });
+
+      // R5 D.9: je Hälfte Signaltaste 40 × 20, Mini-Bogen (28, Band 3,
+      // 270°, 60 %), drei Farbmarken 4 × 4 und erledigtes Haken-Quadrat 12.
+      testWidgets('jede Hälfte zeigt Taste, Mini-Bogen, drei Farbmarken und '
+          'Haken', (tester) async {
+        await pumpScreen(tester);
+        await tester.scrollUntilVisible(
+          panel('iris'),
+          80,
+          scrollable: verticalList(),
+        );
+
+        for (final world in GainerColorWorlds.all) {
+          Finder inPreview(Key key) => find.descendant(
+            of: previewOf(world.id),
+            matching: find.byKey(key),
+          );
+          final keys = inPreview(ColorWorldPreview.keyKey);
+          final arcs = inPreview(ColorWorldPreview.arcKey);
+          final checks = inPreview(ColorWorldPreview.checkKey);
+          expect(keys, findsNWidgets(2), reason: world.id);
+          expect(arcs, findsNWidgets(2), reason: world.id);
+          expect(checks, findsNWidgets(2), reason: world.id);
+          for (var half = 0; half < 2; half++) {
+            expect(tester.getSize(keys.at(half)), const Size(40, 20));
+            expect(tester.getSize(arcs.at(half)), const Size.square(28));
+            expect(tester.getSize(checks.at(half)), const Size.square(12));
+            final colors = GainerDesign.colorsOf(tester.element(arcs.at(half)));
+            final arc = tester.widget<ColorWorldMiniArc>(
+              find.descendant(
+                of: arcs.at(half),
+                matching: find.byType(ColorWorldMiniArc),
+              ),
+            );
+            expect(arc.progress, 0.6);
+            // Farbmarken in fester Reihenfolge Protein, Kohlenhydrate, Fett.
+            final rows = inPreview(ColorWorldPreview.macrosKey);
+            expect(rows, findsNWidgets(2), reason: world.id);
+            final marks = find.descendant(
+              of: rows.at(half),
+              matching: find.byType(DecoratedBox),
+            );
+            expect(marks, findsNWidgets(3), reason: world.id);
+            expect(
+              [
+                for (var i = 0; i < 3; i++)
+                  _fill(tester.widget<DecoratedBox>(marks.at(i))),
+              ],
+              [colors.protein, colors.carbohydrate, colors.fat],
+            );
+            for (var i = 0; i < 3; i++) {
+              expect(tester.getSize(marks.at(i)), const Size.square(4));
+            }
+          }
+        }
+      });
+
+      testWidgets('der Mini-Bogen trägt den Verlauf nur in Mitternacht '
+          'dunkel', (tester) async {
+        await pumpScreen(tester);
+        await tester.scrollUntilVisible(
+          panel('iris'),
+          80,
+          scrollable: verticalList(),
+        );
+
+        for (final world in GainerColorWorlds.all) {
+          final arcs = find.descendant(
+            of: previewOf(world.id),
+            matching: find.byType(ColorWorldMiniArc),
+          );
+          final (dark, light) = (arcs.first, arcs.last);
+          final shaded = world == GainerColorWorlds.mitternacht;
+          expect(_arcShaders(tester, dark), shaded ? 1 : 0, reason: world.id);
+          expect(_arcShaders(tester, light), 0, reason: world.id);
+        }
+      });
+
+      testWidgets('kein Glow auf der Seite, auch in Mitternacht dunkel', (
+        tester,
+      ) async {
+        await pumpScreen(
+          tester,
+          brightness: Brightness.dark,
+          world: GainerColorWorlds.mitternacht,
+          initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
+        );
+        expect(countGlows(tester), 0);
+        await tester.scrollUntilVisible(
+          panel('iris'),
+          80,
+          scrollable: verticalList(),
+        );
+        expect(countGlows(tester), 0);
+        expect(countSignalSurfaces(tester).keys, 0);
+      });
+    });
+
+    group('gespeichertes „mint“ (R5 B.6)', () {
+      for (final (label, settings) in [
+        ('im Speicher', const AppearanceSettings(colorWorldId: 'mint')),
+        (
+          'aus der Datei',
+          AppearanceSettings.fromJson(const {
+            'mode': 'system',
+            'colorWorldId': 'mint',
+          }),
+        ),
+      ]) {
+        testWidgets('zeigt Mitternacht als gewählt ($label)', (tester) async {
+          final handle = tester.ensureSemantics();
+          await pumpScreen(tester, initial: settings);
+          await tester.scrollUntilVisible(
+            panel('iris'),
+            80,
+            scrollable: verticalList(),
+          );
+
+          for (final id in ['signal', 'mitternacht', 'iris']) {
+            expect(
+              tester.widget<ColorWorldPanel>(panel(id)).selected,
+              id == 'mitternacht',
+              reason: id,
+            );
+          }
+          expect(
+            tester.getSemantics(
+              find.bySemanticsLabel(
+                'Mitternacht, Mint auf Blau wie das App-Symbol',
+              ),
+            ),
+            isSemantics(
+              label: 'Mitternacht, Mint auf Blau wie das App-Symbol',
+              isButton: true,
+              isSelected: true,
+              isInMutuallyExclusiveGroup: true,
+              hasTapAction: true,
+            ),
+          );
+          handle.dispose();
+        });
+      }
+
+      testWidgets('ein Tipp auf Mitternacht tut nichts, Graphit wählt um', (
+        tester,
+      ) async {
+        final haptics = recordHaptics(tester);
+        final controller = await pumpScreen(
+          tester,
+          initial: const AppearanceSettings(colorWorldId: 'mint'),
+        );
+        await tester.scrollUntilVisible(
+          panel('iris'),
+          80,
+          scrollable: verticalList(),
+        );
+
+        await tester.tap(panel('mitternacht'));
+        await tester.pump();
+        expect(haptics, isEmpty);
+
+        await tester.tap(panel('signal'));
+        await tester.pump();
+        expect(controller.value.colorWorldId, 'signal');
+        expect(haptics, [hapticSelection]);
       });
     });
   });
@@ -448,17 +693,17 @@ void main() {
           '${stacked ? 'über' : 'neben'} dem Text', (tester) async {
         await pumpScreen(tester, textScale: scale, size: const Size(320, 568));
         final name = find.descendant(
-          of: panel('mint'),
-          matching: find.text('Mint'),
+          of: panel('mitternacht'),
+          matching: find.text('Mitternacht'),
         );
         await tester.scrollUntilVisible(name, 80, scrollable: verticalList());
         await tester.scrollUntilVisible(
-          previewOf('mint'),
+          previewOf('mitternacht'),
           -80,
           scrollable: verticalList(),
         );
 
-        final preview = tester.getRect(previewOf('mint'));
+        final preview = tester.getRect(previewOf('mitternacht'));
         final text = tester.getRect(name);
         if (stacked) {
           expect(preview.bottom, lessThanOrEqualTo(text.top));
@@ -480,16 +725,16 @@ void main() {
           if (scale >= 1.5) find.text('Dunkel'),
           find.text('Automatisch folgt der Einstellung von iOS.'),
           findKennung('Farbwelt'),
-          for (final id in ['signal', 'mint', 'iris']) ...[
+          for (final id in ['signal', 'mitternacht', 'iris']) ...[
             previewOf(id),
             find.descendant(
               of: panel(id),
               matching: find.byType(ColorWorldSelectionSquare),
             ),
           ],
-          find.text('Signalgelb · Standard'),
-          find.text('Mint wie das App-Symbol'),
-          find.text('Violett'),
+          find.text('Limette · Standard'),
+          find.text('Mint auf Blau wie das App-Symbol'),
+          find.text('Lavendel'),
           find.textContaining('Kontrast erhöhen'),
           find.textContaining('Widgets und Live Activity'),
         ];
@@ -519,7 +764,15 @@ void main() {
       of: find.byType(ColorWorldPreview),
       matching: surfaces,
     );
+    // Der Mini-Bogen ist Fortschritt wie der echte Kalorienbogen.
+    expect(inPreviews, findsWidgets);
     expect(surfaces.evaluate().length, inPreviews.evaluate().length);
+    for (final element in inPreviews.evaluate()) {
+      expect(
+        (element.widget as GainerSignalSurface).kind,
+        GainerSignalKind.progress,
+      );
+    }
   });
 }
 
@@ -538,4 +791,26 @@ Border? _selectionBorder(WidgetTester tester, Finder panel) {
     }
   }
   return null;
+}
+
+/// Füllfarbe einer Farbmarke.
+Color? _fill(DecoratedBox box) => switch (box.decoration) {
+  BoxDecoration(:final color) => color,
+  _ => null,
+};
+
+/// Bögen mit Verlauf (Shader statt Farbe), die der Mini-Bogen unter [arc]
+/// zeichnet.
+int _arcShaders(WidgetTester tester, Finder arc) {
+  final finder = find.descendant(of: arc, matching: find.byType(CustomPaint));
+  final paint = tester.widget<CustomPaint>(finder.first);
+  final canvas = TestRecordingCanvas();
+  paint.painter!.paint(canvas, tester.getSize(finder.first));
+  return canvas.invocations
+      .where(
+        (call) =>
+            call.invocation.memberName == #drawArc &&
+            (call.invocation.positionalArguments[4] as Paint).shader != null,
+      )
+      .length;
 }

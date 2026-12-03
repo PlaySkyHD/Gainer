@@ -13,10 +13,11 @@ Widget displayHarness({
   double textScale = 1,
   bool disableAnimations = false,
   EdgeInsetsGeometry padding = const EdgeInsets.all(GainerSpacing.m),
+  GainerColorWorld world = GainerColorWorlds.standard,
 }) {
   return CupertinoApp(
     debugShowCheckedModeBanner: false,
-    theme: GainerTheme.forBrightness(brightness, highContrast: highContrast),
+    theme: GainerTheme.forWorld(world, brightness, highContrast: highContrast),
     builder: (context, navigator) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
         platformBrightness: brightness,
@@ -24,7 +25,7 @@ Widget displayHarness({
         disableAnimations: disableAnimations,
         textScaler: TextScaler.linear(textScale),
       ),
-      child: GainerDesign(child: navigator!),
+      child: GainerDesign(colorWorld: world, child: navigator!),
     ),
     home: Builder(
       builder: (context) => ColoredBox(

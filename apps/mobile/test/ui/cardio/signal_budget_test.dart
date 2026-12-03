@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
@@ -12,6 +13,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_offer_card.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../core/signal_budget.dart';
@@ -19,9 +21,9 @@ import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
 
 /// Signal-Zählung im Cardio-Bereich (Spec 12.1, Punkt 4): Jeder Screen
-/// zeigt höchstens vier Signalgruppen und höchstens eine Signaltaste. Die
-/// Live-Ansicht kommt ohne Signal aus: Der Zonenstatus ist Text mit Symbol,
-/// „Beenden“ ist rot und tonal.
+/// zeigt höchstens vier Signalgruppen und höchstens eine Signaltaste. In der
+/// Live-Ansicht trägt nur das Zielband Signal (Council R4 N3): Der
+/// Zonenstatus ist Text mit Symbol, „Beenden“ ist rot und tonal.
 void main() {
   late CardioHarness harness;
   final t0 = DateTime.utc(2026, 10, 18, 10);
@@ -68,7 +70,9 @@ void main() {
     });
   }
 
-  testWidgets('Live-Ansicht: kein Signal, keine Signaltaste', (tester) async {
+  testWidgets('Live-Ansicht: nur das Zielband, keine Signaltaste', (
+    tester,
+  ) async {
     await startRunning(tester);
     await openFrom(
       tester,
@@ -76,7 +80,8 @@ void main() {
     );
 
     final budget = countSignalSurfaces(tester);
-    expect(budget.groups, 0, reason: '$budget');
+    expect(budget.groups, 1, reason: '$budget');
+    expect(budget.progress, 1, reason: '$budget');
     expectSignalBudget(tester, maxKeys: 0);
   });
 
@@ -200,5 +205,81 @@ void main() {
     await pumpUi(tester);
 
     expectSignalBudget(tester);
+  });
+
+  // R5 H.1 Punkt 4: dieselben Grenzen in Graphit und Mitternacht dunkel,
+  // dazu höchstens ein Glow. Das Puls-Panel der Live-Ansicht ist ihre
+  // Jetzt-Karte und trägt den einen Glow (R5 C.5, Council R4 N3).
+  group('Graphit und Mitternacht dunkel', () {
+    Future<void> openIn(
+      WidgetTester tester,
+      GainerColorWorld world,
+      Future<void> Function(BuildContext context) open,
+    ) async {
+      phoneSize(tester);
+      await tester.pumpWidget(
+        cardioWorldApp(
+          world: world,
+          brightness: Brightness.dark,
+          home: Builder(
+            builder: (context) => CupertinoPageScaffold(
+              child: Center(
+                child: CupertinoButton(
+                  onPressed: () => open(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await pumpUi(tester);
+    }
+
+    for (final world in [
+      GainerColorWorlds.signal,
+      GainerColorWorlds.mitternacht,
+    ]) {
+      testWidgets('${world.name}: Live-Ansicht mit Zielband und einem Glow', (
+        tester,
+      ) async {
+        await startRunning(tester);
+        await openIn(
+          tester,
+          world,
+          (context) => openCardioLive(context, harness.feature),
+        );
+
+        expect(find.byKey(CardioZoneBar.lowLabelKey), findsOneWidget);
+        expect(countSignalSurfaces(tester).groups, 1);
+        expectSignalBudget(tester, maxKeys: 0);
+        expect(countGlows(tester), 1);
+        final glow = find.ancestor(
+          of: find.byKey(const ValueKey('cardio-live-bpm')),
+          matching: find.byType(GainerGlow),
+        );
+        expect(glow, findsOneWidget);
+        // Sichtbar nur in Mitternacht dunkel; Graphit hat keinen Glow.
+        final colors = GainerDesign.colorsOf(tester.element(glow));
+        expect(colors.style.glow, world == GainerColorWorlds.mitternacht);
+        // Vollbild auf der Seitenpalette, nicht im Sheet: Nur dort hält
+        // Rot („Zu hoch“) auf dem Glow-Hellpunkt 4,5:1 (R5 C.6 Regel 8).
+        expect(colors, same(world.palettes(Brightness.dark).page));
+      });
+
+      testWidgets('${world.name}: Start-Sheet mit einer Signaltaste, ohne '
+          'Glow', (tester) async {
+        await openIn(
+          tester,
+          world,
+          (context) => showCardioStartSheet(context, harness.feature),
+        );
+
+        expect(countSignalSurfaces(tester).keys, 1);
+        expectSignalBudget(tester);
+        expect(countGlows(tester), lessThanOrEqualTo(1));
+      });
+    }
   });
 }

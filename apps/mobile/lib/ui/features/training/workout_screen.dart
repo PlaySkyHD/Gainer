@@ -429,20 +429,18 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
-      // Wie ein iOS-Alert: Vorwerte übernehmen ist der Standard, ohne Werte
-      // zu beenden verwirft Eingaben und ist destruktiv, Weitertrainieren
-      // bricht ab.
+      // Wie ein iOS-Alert mit kurzer Frage: Die Aktionen nennen ihre Folge.
+      // Keine ist Signal (die Signalfläche gehört „Pause starten“): Mit
+      // Vorwerten zu beenden ist tonal, ohne Werte zu beenden verwirft
+      // Eingaben und ist destruktiv, Weitertrainieren bricht ab.
       final choice = await showGainerStackedDialog<_FinishChoice>(
         context: context,
-        title: missing.count == 1
-            ? '1 Satz ohne Werte'
-            : '${missing.count} Sätze ohne Werte',
-        message: _missingValuesMessage(missing),
+        title: 'Training beenden?',
+        message: _missingValuesMessage(missing.count),
         actions: const [
           GainerDialogAction(
-            label: 'Vorwerte übernehmen',
+            label: 'Mit Vorwerten beenden',
             value: _FinishChoice.previousValues,
-            isDefault: true,
           ),
           GainerDialogAction(
             label: 'Ohne Werte beenden',
@@ -565,6 +563,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     if (!mounted) return;
     switch (choice) {
+      case WorkoutMenuAction.startTime:
+        await editWorkoutStart(context, _viewModel, workout);
+      case WorkoutMenuAction.notes:
+        await editWorkoutNotes(context, _viewModel, workout);
       case WorkoutMenuAction.repeat:
         await showRepeatWorkoutSheet(
           context,
@@ -857,8 +859,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       return RestTimerBar(
         key: const ValueKey('rest-timer-bar'),
         controller: timer,
-        nextSet: next?.name,
-        nextSetValues: next?.values,
+        // Solange die Pause läuft, trägt das Pausenfenster den Glow.
+        glow: true,
+        next: next,
       );
     }
     if (timer == null || !quickStart) {
@@ -892,7 +895,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// „Bankdrücken · Satz 3“ und „75 kg × 8“ für „ALS NÄCHSTES“: eingetragene
   /// Werte oder sonst die Vorwerte; ohne beides nur der Name.
-  ({String name, String? values})? _nextSetLabel(Workout workout) {
+  RestTimerNextSet? _nextSetLabel(Workout workout) {
     final next = nextOpenSet(workout);
     if (next == null) return null;
     final block = next.block;
@@ -901,22 +904,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final previous =
         _viewModel.previousValues[block.workoutExerciseId] ?? const [];
     final before = index < previous.length ? previous[index] : null;
-    final unit = _viewModel.weightUnit;
-    final weight = set.weightKg ?? before?.weightKg;
-    final repetitions = set.repetitions ?? before?.repetitions;
-    final bodyweight =
-        block.exerciseTypeSnapshot == ExerciseKind.bodyweightOnly;
-    final String? values;
-    if (repetitions == null) {
-      values = null;
-    } else if (bodyweight || weight == null) {
-      values = '$repetitions Wdh.';
-    } else {
-      values = '${formatWeight(weight, unit)} ${unit.label} × $repetitions';
-    }
-    return (
+    final values = nextSetValues(
+      weightKg: set.weightKg ?? before?.weightKg,
+      repetitions: set.repetitions ?? before?.repetitions,
+      kind: block.exerciseTypeSnapshot,
+      unit: _viewModel.weightUnit,
+    );
+    return RestTimerNextSet(
       name: '${block.exerciseNameSnapshot} · Satz ${next.position}',
-      values: values,
+      values: values?.text,
+      spokenValues: values?.spoken,
     );
   }
 
@@ -926,6 +923,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   List<Widget> _content(Workout workout) {
+    // Bei großer Schrift rückt der erste Satz näher: knappere Abstände.
+    final compact =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        WorkoutBlockCard.compactTextScale;
+    final gap = compact ? GainerSpacing.xs : GainerSpacing.s;
     return [
       if (workout.isActive)
         ValueListenableBuilder<bool>(
@@ -941,7 +943,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         ),
       if (_titleInContent(workout))
         Padding(
-          padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          padding: EdgeInsets.only(bottom: gap),
           child: GainerPressable(
             onTap: () => _editTitle(workout),
             semanticLabel: 'Titel bearbeiten: ${workout.title}',
@@ -959,9 +961,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             ),
           ),
         ),
-      // Meta-Chips statt Metadatenkarte: Start, Ende und Notiz.
+      // Beendet: Meta-Chips für Start, Ende und Notiz. Laufend stehen
+      // Startzeit und Notiz im Menü „…“; eine Notiz bleibt als Zeile.
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
-      const SizedBox(height: GainerSpacing.m),
+      SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
@@ -1057,51 +1060,115 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     String? currentSetId,
   }) {
     final id = block.workoutExerciseId;
+    if (_isCollapsed(workout, block)) {
+      return KeyedSubtree(
+        key: _blockKeys.putIfAbsent(id, GlobalKey.new),
+        child: CompletedBlockCard(
+          block: block,
+          unit: _viewModel.weightUnit,
+          supersetLabel: supersetLabel,
+          onExpand: () => setState(() => _keptOpen.add(id)),
+        ),
+      );
+    }
+    // Nur die aktive Übung trägt den Glow, und nur ohne Pausenleiste
+    // (R5 C.5); sie hört deshalb auf den Pausentimer.
+    final active = block.sets.any((set) => set.setId == currentSetId);
+    final timer = active ? _restTimerFor(workout) : null;
     return KeyedSubtree(
       key: _blockKeys.putIfAbsent(id, GlobalKey.new),
-      child: _isCollapsed(workout, block)
-          ? CompletedBlockCard(
-              block: block,
-              unit: _viewModel.weightUnit,
-              supersetLabel: supersetLabel,
-              onExpand: () => setState(() => _keptOpen.add(id)),
-            )
-          : WorkoutBlockCard(
-              viewModel: _viewModel,
-              block: block,
-              fieldFocus: _fieldFocus,
-              supersetLabel: supersetLabel,
-              currentSetId: currentSetId,
-              onEditingChanged: _onEditingChanged,
-            ),
+      child: _RestWindowBuilder(
+        timer: timer,
+        builder: (context, restShown) => WorkoutBlockCard(
+          viewModel: _viewModel,
+          block: block,
+          fieldFocus: _fieldFocus,
+          supersetLabel: supersetLabel,
+          current: currentSetId == null
+              ? null
+              : (setId: currentSetId, glow: !restShown),
+          onEditingChanged: _onEditingChanged,
+        ),
+      ),
     );
   }
 }
 
-/// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
-const _missingExerciseLines = 4;
+/// Baut [builder] neu, sobald die Pausenleiste erscheint oder verschwindet
+/// (Phase nicht mehr „bereit“); das Ticken des Timers zählt nicht. Ohne
+/// [timer] gilt die Leiste als unsichtbar.
+class _RestWindowBuilder extends StatefulWidget {
+  const _RestWindowBuilder({required this.timer, required this.builder});
 
-/// Nachricht des Fehlwerte-Dialogs: nur je Übung die offenen Sätze. Die Zahl
-/// steht im Titel. Wer eine ganze Übung übersprungen hat, sieht so, dass
-/// Vorwerte sie erfinden würden.
-String _missingValuesMessage(MissingValueSummary missing) {
-  final blocks = missing.blocks;
-  final shown = blocks.take(_missingExerciseLines);
-  final hidden = blocks.length - shown.length;
-  // Geschützte Leerzeichen halten „alle 3 Sätze“ und „Satz 2, 3“ zusammen:
-  // Bei großer Schrift bricht die Zeile nach dem Doppelpunkt um, nicht
-  // mitten in der Angabe.
-  const nbsp = '\u00A0';
-  return [
-    for (final block in shown)
-      if (block.allMissing && block.setCount >= 2)
-        '${block.exerciseName}: alle$nbsp${block.setCount}${nbsp}Sätze'
-      else
-        '${block.exerciseName}: '
-            'Satz$nbsp${block.setLabels.join(',$nbsp')}',
-    if (hidden > 0) 'und $hidden weitere ${hidden == 1 ? 'Übung' : 'Übungen'}',
-  ].join('\n');
+  final RestTimerController? timer;
+  final Widget Function(BuildContext context, bool restShown) builder;
+
+  @override
+  State<_RestWindowBuilder> createState() => _RestWindowBuilderState();
 }
+
+class _RestWindowBuilderState extends State<_RestWindowBuilder> {
+  late bool _shown = _shownOf(widget.timer);
+
+  static bool _shownOf(RestTimerController? timer) =>
+      timer != null && timer.phase != RestTimerPhase.ready;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.timer?.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_RestWindowBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.timer, widget.timer)) return;
+    oldWidget.timer?.removeListener(_changed);
+    widget.timer?.addListener(_changed);
+    _shown = _shownOf(widget.timer);
+  }
+
+  @override
+  void dispose() {
+    widget.timer?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final shown = _shownOf(widget.timer);
+    if (shown != _shown && mounted) setState(() => _shown = shown);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _shown);
+}
+
+/// Werte des nächsten Satzes für „ALS NÄCHSTES“: „95 kg × 8“ und für
+/// VoiceOver „95 Kilogramm mal 8“; ohne Gewicht „8 Wdh.“ bzw. „8
+/// Wiederholungen“. Ohne Wiederholungen null.
+({String text, String spoken})? nextSetValues({
+  required double? weightKg,
+  required int? repetitions,
+  required ExerciseKind kind,
+  required WeightUnit unit,
+}) {
+  if (repetitions == null) return null;
+  if (kind == ExerciseKind.bodyweightOnly || weightKg == null) {
+    return (text: '$repetitions Wdh.', spoken: '$repetitions Wiederholungen');
+  }
+  final weight = formatWeight(weightKg, unit);
+  final spokenUnit = unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund';
+  return (
+    text: '$weight ${unit.label} × $repetitions',
+    spoken: '$weight $spokenUnit mal $repetitions',
+  );
+}
+
+/// Nachricht des Fehlwerte-Dialogs: ein kurzer Satz mit der Zahl der
+/// offenen Sätze, etwa „3 Sätze sind noch offen.“ Die Sätze selbst stehen
+/// im Training; der Dialog bleibt auch bei großer Schrift kurz.
+String _missingValuesMessage(int count) =>
+    count == 1 ? '1 Satz ist noch offen.' : '$count Sätze sind noch offen.';
 
 /// Kopfzeile: Titel und Untertitel liegen zwischen den Seitenaktionen und
 /// werden bei Platzmangel gekürzt. Ein Tipp auf den Titel ändert ihn.
@@ -1161,11 +1228,13 @@ class _Header extends StatelessWidget {
     );
     final tap = text == null ? null : onTitleTap;
     if (timeAtStart && text == null && sub != null) {
+      // Die laufende Trainingszeit ist ein Live-Wert: Akzenttext (R5 D.4),
+      // in Graphit hell und Iris gleich der Textfarbe.
       return _row(
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: DefaultTextStyle(
-            style: GainerTypography.timer.copyWith(color: colors.primaryText),
+            style: GainerTypography.timer.copyWith(color: colors.accentText),
             maxLines: 1,
             child: FittedBox(fit: BoxFit.scaleDown, child: sub),
           ),

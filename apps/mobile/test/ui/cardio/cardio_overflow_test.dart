@@ -12,6 +12,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../core/kennung_finder.dart';
@@ -146,6 +147,8 @@ void main() {
       );
       await expectRows(tester, [
         find.byKey(const ValueKey('cardio-live-bpm')),
+        find.byKey(CardioZoneBar.lowLabelKey),
+        find.byKey(CardioZoneBar.highLabelKey),
         find.byKey(const ValueKey('cardio-live-state')),
         find.byKey(const ValueKey('cardio-phase-title')),
         find.byKey(const ValueKey('cardio-phase-countdown')),
@@ -155,6 +158,38 @@ void main() {
         find.byKey(const ValueKey('cardio-live-sensor')),
         find.byKey(const ValueKey('cardio-finish')),
       ]);
+    });
+  }
+
+  // Ein schmales Band (5 bpm) bei großer Schrift: Die Grenzzahlen rücken
+  // auseinander, statt sich zu überlagern, und bleiben im Panel.
+  for (final scale in [1.29, 2.0]) {
+    testWidgets('Zonenbalken mit schmalem Band bei $scale', (tester) async {
+      await tester.runAsync(() async {
+        await harness.controller.start(
+          zone: const CardioTargetZone(lowBpm: 125, highBpm: 130),
+        );
+        harness.now = t0.add(const Duration(minutes: 3));
+        harness.platform.latestBpm = 128;
+        harness.platform.latestAt = harness.now;
+        await harness.controller.poll();
+      });
+      await openFrom(
+        tester,
+        scale,
+        (context) => openCardioLive(context, harness.feature),
+      );
+      final low = find.byKey(CardioZoneBar.lowLabelKey);
+      final high = find.byKey(CardioZoneBar.highLabelKey);
+      await expectRows(tester, [low, high]);
+
+      final bar = tester.getRect(find.byType(CardioZoneBar));
+      final lowRect = tester.getRect(low);
+      final highRect = tester.getRect(high);
+      expect(lowRect.right, lessThanOrEqualTo(highRect.left));
+      expect(lowRect.left, greaterThanOrEqualTo(bar.left));
+      expect(highRect.right, lessThanOrEqualTo(bar.right + 0.5));
+      expect(tester.takeException(), isNull);
     });
   }
 

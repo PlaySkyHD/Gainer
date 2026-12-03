@@ -37,7 +37,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('Mahlzeitköpfe sind Kennungen und lesen normale Schreibung', (
+  testWidgets('Mahlzeitköpfe sind Sans-Titel in normaler Schreibung (R5 D.3)', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -45,7 +45,7 @@ void main() {
 
     final breakfast = findKennung('Frühstück');
     expect(breakfast, findsOneWidget);
-    expect(find.text('FRÜHSTÜCK'), findsOneWidget);
+    expect(find.text('FRÜHSTÜCK'), findsNothing);
     // VoiceOver liest die normale Schreibung, nie Versalien.
     expect(find.bySemanticsLabel(RegExp('Frühstück')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('FRÜHSTÜCK')), findsNothing);

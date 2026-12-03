@@ -10,14 +10,26 @@ import 'screenshot_harness.dart';
 
 /// Szenarien für den Bereich Check-in.
 final checkinScenarios = <ScreenshotScenario>[
-  ScreenshotScenario('checkin', 'Tab Check-in oben: Ziel und heute', (d) async {
-    await d.tab('Check-in');
-  }),
+  ScreenshotScenario(
+    'checkin',
+    'Tab Check-in oben: Gewichtspanel mit der Kopfzeile „Heute erfasst“ '
+        '(Haken-Quadrat, „Bearbeiten“), das Gewicht nur einmal, darunter '
+        'Trend und Verlauf',
+    (d) async {
+      await d.tab('Check-in');
+      expect(
+        find.text('Heute erfasst'),
+        findsOneWidget,
+        reason: 'Die Kopfzeile „Heute erfasst“ fehlt.',
+      );
+    },
+  ),
   ScreenshotScenario(
     'checkin-today-empty',
-    'Tab Check-in morgens vor dem Wiegen: „Check-in eintragen“ als '
-        'Hauptaktion unter „Heute“ (heutiger Check-in für das Bild '
-        'ausgeblendet)',
+    'Tab Check-in morgens vor dem Wiegen: Panel „Heute noch nicht gewogen“ '
+        'mit dem letzten Gewicht und der Signaltaste „Check-in eintragen“ '
+        'ganz oben, erst darunter der Verlauf (heutiger Check-in für das '
+        'Bild ausgeblendet)',
     (d) async {
       await d.tab('Check-in');
       await _hideTodaysCheckIn(d);
@@ -53,18 +65,36 @@ final checkinScenarios = <ScreenshotScenario>[
       );
     },
   ),
+  ScreenshotScenario(
+    'checkin-goal-progress',
+    'Tab Check-in, Körperziel: Zielzeile, darunter Ziel-Fortschritt „noch '
+        '4,4 kg bis 78 kg“, Nebenskala mit „26 % geschafft“, „auf Kurs“ und '
+        'die Erklärung mit Trend seit Zielbeginn und nötiger Rate',
+    (d) async {
+      await d.tab('Check-in');
+      await d.scrollToKey('body-goal-progress');
+      // Die Zielzeile darüber mit ins Bild.
+      await d.scrollBy(-120);
+      expect(
+        find.text('auf Kurs'),
+        findsOneWidget,
+        reason: 'Der Ziel-Fortschritt zeigt keine Bewertung.',
+      );
+    },
+  ),
   ScreenshotScenario('checkin-history', 'Check-in weiter unten: Verlauf', (
     d,
   ) async {
     await d.tab('Check-in');
-    // Der Kopf „Verlauf“ steht als Kennung in Versalien.
+    // Der Kopf „Verlauf“ steht seit R5 als Sans-Titel (findKennung findet
+    // auch ihn).
     await d.scrollTo(findKennung('Verlauf'));
     await d.scrollBy(200);
   }),
   ScreenshotScenario(
     'checkin-goal-observed',
-    'Tab Check-in, Körperziel mit „Verbrauch (beobachtet)“ als Ablesung '
-        '(Wert ohne Server für das Bild gesetzt)',
+    'Tab Check-in, Körperziel mit Ziel-Fortschritt und „Verbrauch '
+        '(beobachtet)“ als Ablesung (Wert ohne Server für das Bild gesetzt)',
     (d) async {
       await d.tab('Check-in');
       final model = d.tester
@@ -75,9 +105,10 @@ final checkinScenarios = <ScreenshotScenario>[
       // Benachrichtigt den Tab; liest dabei nur den Rechner-Hinweis neu.
       await d.tester.runAsync(model.refreshRecalculationHint);
       await d.settle();
-      // Das ganze Körperziel ins Bild: vom Wert ein Stück zurück nach oben.
+      // Das ganze Körperziel ins Bild: vom Wert zurück nach oben, über den
+      // Ziel-Fortschritt hinweg bis zum Titel „Körperziel“.
       await d.scrollToKey('body-observed-expenditure');
-      await d.scrollBy(-160);
+      await d.scrollBy(-270);
       expect(
         find.byKey(const ValueKey('body-observed-expenditure')),
         findsOneWidget,

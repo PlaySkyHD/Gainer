@@ -3,9 +3,10 @@
 // - Literale in `GainerKennung('…')` und `kennung: '…'` erfüllen die Regel
 //   (höchstens zwei Wörter aus Buchstaben, höchstens 20 Zeichen) und stehen
 //   in normaler Schreibung; die Versalien setzt `GainerKennung`.
-// - Abschnittsköpfe (`header: '…'`, `GainerSectionHeader(title: '…')`), die
-//   die Regel nicht erfüllen, stehen in `kennung_exceptions.dart`. Die Liste
-//   darf nur schrumpfen.
+// - Abschnittsköpfe (`header: '…'`, `GainerSectionHeader(title: '…')`) sind
+//   seit R5 Sans-Titel (D.3) und fallen aus der Prüfung. Begründete
+//   Ausnahmen für Panelkennungen stehen in `kennung_exceptions.dart`; die
+//   Liste darf nur schrumpfen.
 //
 // Regel und Rückfall nutzen dieselbe Definition: `kennungFits`.
 import 'dart:io';
@@ -165,11 +166,6 @@ final _kennungPatterns = [
   RegExp(r'\bkennung:\s*'),
 ];
 
-final _headerPatterns = [
-  RegExp(r'\bheader:\s*'),
-  RegExp(r'\bGainerSectionHeader\(\s*(?:key:\s*[^,]+,\s*)?title:\s*'),
-];
-
 List<_Literal> _scan(List<RegExp> patterns) {
   final files =
       Directory('lib')
@@ -188,6 +184,10 @@ List<_Literal> _scan(List<RegExp> patterns) {
         ),
   ];
 }
+
+bool _listed(_Literal literal) => kennungExceptions.any(
+  (entry) => entry.file == literal.file && entry.text == literal.source,
+);
 
 String _describe(_Literal literal) =>
     "${literal.file}:${literal.line} '${literal.source}'";
@@ -241,7 +241,8 @@ void main() {
       final kennungen = _scan(_kennungPatterns);
       final tooLong = [
         for (final literal in kennungen)
-          if (!kennungFits(literal.fixed)) _describe(literal),
+          if (!kennungFits(literal.fixed) && !_listed(literal))
+            _describe(literal),
       ];
       expect(
         tooLong,
@@ -271,42 +272,16 @@ void main() {
     });
   });
 
-  group('Abschnittsköpfe in lib/', () {
-    final headers = _scan(_headerPatterns);
-    final violations = [
-      for (final header in headers)
-        if (!kennungFits(header.worst)) header,
-    ];
-    bool listed(_Literal header) => kennungExceptions.any(
-      (entry) => entry.file == header.file && entry.text == header.source,
-    );
-
-    test('findet Köpfe', () {
-      // Schutz gegen einen Leser, der nichts mehr findet.
-      expect(headers.length, greaterThan(100));
-    });
-
-    test('ein neuer zu langer Kopf steht in der Ausnahmeliste', () {
-      final unlisted = [
-        for (final header in violations)
-          if (!listed(header)) _describe(header),
-      ];
-      expect(
-        unlisted,
-        isEmpty,
-        reason:
-            'Diese Köpfe fallen auf Geist zurück. Kürzen (höchstens zwei '
-            'Wörter, 20 Zeichen) oder begründet in kennung_exceptions.dart '
-            'eintragen.',
-      );
-    });
-
-    test('die Ausnahmeliste enthält nur noch zu lange Köpfe', () {
+  group('Ausnahmen', () {
+    final kennungen = _scan(_kennungPatterns);
+    test('die Ausnahmeliste enthält nur noch zu lange Panelkennungen', () {
       final stale = [
         for (final entry in kennungExceptions)
-          if (!violations.any(
-            (header) =>
-                header.file == entry.file && header.source == entry.text,
+          if (!kennungen.any(
+            (literal) =>
+                literal.file == entry.file &&
+                literal.source == entry.text &&
+                !kennungFits(literal.fixed),
           ))
             '${entry.file}:${entry.line} ${entry.text}',
       ];

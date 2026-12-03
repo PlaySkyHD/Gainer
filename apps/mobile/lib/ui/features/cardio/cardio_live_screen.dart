@@ -13,6 +13,7 @@ import 'cardio_feature.dart';
 import 'cardio_format.dart';
 import 'cardio_session_controller.dart';
 import 'cardio_settings_screen.dart';
+import 'cardio_zone_bar.dart';
 import 'cardio_zone_fields.dart';
 
 /// Unter dieser Dauer fragt die App, ob die Einheit verworfen werden soll.
@@ -343,6 +344,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
         bpm: session.liveBpm,
         state: session.zoneState,
         hasSensor: session.sensorId != null,
+        zone: zone,
       ),
       if (session.hasTemplate) ...[
         const SizedBox(height: GainerSpacing.m),
@@ -368,8 +370,14 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
       _LiveStats(
         stats: [
-          // Laufende Uhr mit Beschriftung: ohne Einheit.
-          _LiveValue('Dauer', formatClockDuration(session.elapsed)),
+          // Laufende Uhr mit Beschriftung: ohne Einheit. Als Live-Wert in
+          // Akzenttext (R5 D.4), in Graphit hell und Iris gleich der
+          // Textfarbe.
+          _LiveValue(
+            'Dauer',
+            formatClockDuration(session.elapsed),
+            running: true,
+          ),
           if (average == null)
             const _LiveValue('Ø-Puls', '–')
           else
@@ -619,23 +627,34 @@ class _PhaseCard extends StatelessWidget {
 /// Ein laufender Wert: Beschriftung als Kennung, Zahl als Anzeige mit
 /// Einheit. [spoken] ist der Wert für VoiceOver, etwa „128,5 bpm“.
 class _LiveValue {
-  const _LiveValue(this.label, this.value, {this.unit, String? spoken})
-    : spoken = spoken ?? value;
+  const _LiveValue(
+    this.label,
+    this.value, {
+    this.unit,
+    String? spoken,
+    this.running = false,
+  }) : spoken = spoken ?? value;
 
   final String label;
   final String value;
   final String? unit;
   final String spoken;
 
-  Widget readout({TextAlign align = TextAlign.start}) => GainerReadout(
-    value: value,
-    unit: unit,
-    size: GainerReadoutSize.m,
-    semanticsLabel: spoken,
-    align: align,
-    // Die Werte wechseln laufend; Überblenden zöge die Ziffern nach.
-    animate: false,
-  );
+  /// Die laufende Zeit der Einheit: Live-Wert in `accentText` (R5 D.4).
+  /// Puls und Mittelwerte bleiben in Textfarbe.
+  final bool running;
+
+  Widget readout(BuildContext context, {TextAlign align = TextAlign.start}) =>
+      GainerReadout(
+        value: value,
+        unit: unit,
+        size: GainerReadoutSize.m,
+        semanticsLabel: spoken,
+        align: align,
+        color: running ? GainerDesign.colorsOf(context).accentText : null,
+        // Die Werte wechseln laufend; Überblenden zöge die Ziffern nach.
+        animate: false,
+      );
 }
 
 /// Laufende Werte nebeneinander wie auf einer Trainingsuhr; bei großer
@@ -655,11 +674,11 @@ class _LiveStats extends StatelessWidget {
         MediaQuery.sizeOf(context).width < 360;
     return GainerCard(
       key: const ValueKey('cardio-live-stats'),
-      child: stacked ? _column() : _row(),
+      child: stacked ? _column(context) : _row(),
     );
   }
 
-  Widget _column() => Column(
+  Widget _column(BuildContext context) => Column(
     children: [
       for (var i = 0; i < stats.length; i++) ...[
         if (i > 0) const SizedBox(height: GainerSpacing.xs),
@@ -678,7 +697,7 @@ class _LiveStats extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: stats[i].readout(align: TextAlign.end),
+                    child: stats[i].readout(context, align: TextAlign.end),
                   ),
                 ),
               ),
@@ -719,7 +738,7 @@ class _LiveStat extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: stat.readout(),
+            child: stat.readout(context),
           ),
         ],
       ),
@@ -728,27 +747,37 @@ class _LiveStat extends StatelessWidget {
 }
 
 /// Leitwert der Live-Ansicht: der Puls groß in Geist Mono, darunter der
-/// Zonenstatus mit Symbol und Wort (Spec 3.4, ohne Farbe erkennbar).
+/// Zonenbalken (R5 E #10) mit dem Zielband in Signalfarbe und der
+/// Zonenstatus mit Symbol und Wort (Spec 3.4, ohne Farbe erkennbar). Ohne
+/// Zielbereich entfällt der Balken. Außerhalb der Zone stehen Pulszahl und
+/// Panelkante in Warnfarbe (Council R4 N3/S6); Symbol und Wort bleiben.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.bpm,
     required this.state,
     required this.hasSensor,
+    required this.zone,
   });
 
   final int? bpm;
   final HeartRateZoneState state;
   final bool hasSensor;
+  final CardioTargetZone? zone;
 
   /// Größe der Pulszahl; größer als `readoutHero`, damit sie auf dem
   /// Ergometer aus einem Meter lesbar bleibt.
   static const fontSize = 96.0;
 
+  bool get _outside =>
+      state == HeartRateZoneState.above || state == HeartRateZoneState.below;
+
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final label = cardioZoneLabel(state, hasSensor: hasSensor);
-    return GainerCard(
-      header: const GainerPanelHeader(kennung: 'Puls'),
+    final outside = _outside;
+    return _LivePanel(
+      alert: outside,
       child: Semantics(
         label: bpm == null ? label : '${formatBpm(bpm!)}, $label',
         excludeSemantics: true,
@@ -766,14 +795,63 @@ class _Hero extends StatelessWidget {
               semanticsLabel: bpm == null ? label : formatBpm(bpm!),
               align: TextAlign.center,
               animate: false,
+              color: outside ? colors.warning : null,
             ),
             const SizedBox(height: GainerSpacing.s),
+            if (zone case final zone?) ...[
+              CardioZoneBar(zone: zone, bpm: bpm),
+              const SizedBox(height: GainerSpacing.s),
+            ],
             CardioZoneStatus(
               state: state,
               hasSensor: hasSensor,
               textKey: const ValueKey('cardio-live-state'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Puls-Panel der Live-Ansicht als ihre Jetzt-Karte (R5 C.5, D.5): Panel
+/// mit dem Kicker „PULS“ über der Anzeige und, in Mitternacht dunkel, dem
+/// einen Glow des Screens unter dem Inhalt. Mit [alert] (Puls außerhalb
+/// des Zielbereichs) trägt es statt der 1-px-Kante eine 2-pt-Kante in
+/// `warning`, innen gezeichnet, damit das Panel nicht wächst.
+class _LivePanel extends StatelessWidget {
+  const _LivePanel({required this.alert, required this.child});
+
+  final bool alert;
+  final Widget child;
+
+  /// Breite der Warnkante.
+  static const alertEdge = 2.0;
+
+  static const _radius = BorderRadius.all(Radius.circular(GainerRadii.panel));
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final edge = alert
+        ? Border.all(color: colors.warning, width: alertEdge)
+        : Border.all(color: colors.edge);
+    return Container(
+      key: const ValueKey('cardio-live-panel'),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: _radius),
+      foregroundDecoration: BoxDecoration(border: edge, borderRadius: _radius),
+      child: GainerGlow(
+        child: Padding(
+          padding: GainerSpacing.panelPadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const GainerKennung('Puls', kicker: true),
+              const SizedBox(height: GainerSpacing.xs),
+              child,
+            ],
+          ),
         ),
       ),
     );

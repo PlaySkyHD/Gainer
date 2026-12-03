@@ -95,7 +95,7 @@ void main() {
       });
       await pumpSection(tester);
 
-      expect(find.text('Heute: Pull'), findsOneWidget);
+      expect(findTodayPanel('Pull'), findsOneWidget);
       expect(find.text('0 Übungen · Im Rhythmus'), findsNWidgets(2));
       await tester.tap(find.byKey(const ValueKey('training-today-start')));
       await settle(tester);
@@ -309,7 +309,7 @@ void main() {
       expect(find.text('Überspringen'), findsNothing);
       await tester.tap(find.text('Aufheben'));
       await settle(tester);
-      expect(find.text('Heute: Push'), findsOneWidget);
+      expect(findTodayPanel('Push'), findsOneWidget);
     });
 
     testWidgets('Verschieben im Zyklus bietet Rhythmus und Einzeltermin', (
@@ -384,10 +384,10 @@ void main() {
       expect(schedule!.mode, TrainingScheduleMode.cycle);
       expect(schedule.slots.map((s) => s.isRest), [false, false, true]);
       expect(schedule.anchorDate, LocalDay(2026, 10, 16));
-      expect(find.text('Heute: Pull'), findsOneWidget);
+      expect(findTodayPanel('Pull'), findsOneWidget);
     });
 
-    testWidgets('Nur Ruhetage: Speichern ist deaktiviert und erklärt', (
+    testWidgets('Nur Ruhetage: Sichern ist deaktiviert und erklärt', (
       tester,
     ) async {
       await tester.runAsync(() => seedPlans(['Push']));

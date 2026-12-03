@@ -1,7 +1,10 @@
-// Signal-Zählung für Essen (Spec 1, Grundsatz 1; 9.4, 9.5; 12.1, Punkt 4).
+// Signal-Zählung für Essen (Spec 1, Grundsatz 1; 9.4, 9.5; 12.1, Punkt 4;
+// R5 E „Signalbudget nach R5“, H.1 Punkt 4).
 //
-// - Essen-Tag: „+“ im Kopf (Signaltaste) und Kalorienfüllung, also zwei
-//   Gruppen. Über dem Ziel trägt die Skala Warnfarbe statt Signal.
+// - Essen-Tag: „+“ in der Leiste (Signaltaste) und Kalorienbogen, also zwei
+//   Gruppen, kein Glow, in Graphit und Mitternacht dunkel. Die „+“ der
+//   Mahlzeitköpfe sind tonal. Über dem Ziel trägt der Bogen Warnfarbe statt
+//   Signal.
 // - Hinzufügen-Sheet: Startseite ohne Signal, im Modus „Mehrere“ nur
 //   „Fertig“, im Mengenschritt nur „Zum … hinzufügen“.
 //
@@ -58,17 +61,35 @@ NutritionEntry _entry(
 );
 
 void main() {
-  testWidgets('Essen-Tag: „+“ und Kalorienfüllung, eine Signaltaste', (
-    tester,
-  ) async {
-    await _pump(tester, kcalToday: 152);
+  for (final (label, world, brightness) in [
+    ('Graphit', GainerColorWorlds.signal, Brightness.light),
+    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
+  ]) {
+    testWidgets('$label: Essen-Tag mit „+“ und Kalorienbogen, kein Glow', (
+      tester,
+    ) async {
+      await _pump(tester, kcalToday: 152, world: world, brightness: brightness);
 
-    final budget = countSignalSurfaces(tester);
-    expect(budget.keys, 1, reason: '„+“ im Kopf ist die Signaltaste: $budget');
-    expect(budget.progress, 1, reason: 'Kalorienfüllung: $budget');
-    expect(budget.groups, 2, reason: '$budget');
-    expectSignalBudget(tester);
-  });
+      final budget = countSignalSurfaces(tester);
+      expect(budget.keys, 1, reason: '„+“ in der Leiste: $budget');
+      expect(budget.progress, 1, reason: 'Kalorienbogen: $budget');
+      expect(budget.groups, 2, reason: '$budget');
+      expect(countGlows(tester), 0);
+      expectSignalBudget(tester);
+
+      // Weiter unten: Die „+“ der Mahlzeiten sind tonal, kein Glow.
+      final snacks = find.byKey(const ValueKey('meal-add-snacks'));
+      await tester.scrollUntilVisible(
+        snacks,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(countSignalSurfaces(tester).keys, lessThanOrEqualTo(1));
+      expect(countGlows(tester), 0);
+      expectSignalBudget(tester);
+    });
+  }
 
   testWidgets('Essen-Tag über dem Ziel: nur noch „+“ in Signal', (
     tester,
@@ -160,6 +181,8 @@ Future<void> _pump(
   WidgetTester tester, {
   required double kcalToday,
   double grams = 100,
+  GainerColorWorld world = GainerColorWorlds.standard,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -200,7 +223,10 @@ Future<void> _pump(
   addTearDown(viewModel.dispose);
   await tester.pumpWidget(
     CupertinoApp(
-      builder: (context, child) => GainerDesign(child: child!),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+        child: GainerDesign(colorWorld: world, child: child!),
+      ),
       home: NutritionScreen(viewModel: viewModel),
     ),
   );

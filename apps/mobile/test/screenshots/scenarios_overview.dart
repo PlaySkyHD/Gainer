@@ -1,12 +1,18 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
 import 'screenshot_harness.dart';
 
 /// Szenarien für den Bereich Übersicht.
 final overviewScenarios = <ScreenshotScenario>[
-  ScreenshotScenario('overview', 'Tab Übersicht oben: Tag, Plan, Ernährung', (
-    d,
-  ) async {
-    await d.tab('Übersicht');
-  }),
+  ScreenshotScenario(
+    'overview',
+    'Tab Übersicht oben: Jetzt-Panel „Heute · Training“ mit Glow '
+        '(Mitternacht), Ernährung mit Kalorienbogen und farbigen Makros',
+    (d) async {
+      await d.tab('Übersicht');
+    },
+  ),
   ScreenshotScenario(
     'overview-other-day',
     'Übersicht für gestern: Datum im Tagesnavigator und als Kennung',
@@ -35,19 +41,24 @@ final overviewScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'overview-weight',
-    'Übersicht Mitte: Panel Gewicht mit Anzeige, Trend-Chip und Verlauf, '
-        'darunter die Kacheln',
+    'Übersicht Mitte: Panel Gewicht mit Anzeige, Trend-Chip, '
+        'Ziel-Fortschritt („noch 4,4 kg bis 78 kg“, auf Kurs) und Verlauf',
     (d) async {
       await d.tab('Übersicht');
       await d.scrollToKey('overview-weight');
       // Die Anzeige steht oben am Rand; Kennung und Chip mit ins Bild.
       await d.scrollBy(-90);
+      expect(
+        find.byKey(const ValueKey('body-goal-progress')),
+        findsOneWidget,
+        reason: 'Der Ziel-Fortschritt fehlt im Gewichtspanel.',
+      );
     },
   ),
   ScreenshotScenario(
     'overview-rest-day',
     'Heute übersprungen: Ernährung rückt nach oben, Training als kompakte '
-        'Zeile ohne Taste, nur die Kalorienskala in Signal',
+        'Zeile ohne Taste und ohne Glow, nur der Kalorienbogen in Signal',
     (d) async {
       await d.tab('Übersicht');
       await d.tapKey('training-today-actions');
@@ -57,7 +68,9 @@ final overviewScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'overview-running',
-    'Training läuft minimiert: Panel mit „Fortsetzen“ und Trainingszeit',
+    'Training läuft minimiert: Die Leiste über der Tableiste zeigt es mit '
+        'Zeit; die Übersicht nennt es nur als kurze Zeile „Ganzkörper A · '
+        'läuft“ ohne zweite Zeitanzeige, ohne Taste und ohne Glow',
     (d) async {
       await d.tab('Übersicht');
       await d.tapKey('training-today-start');

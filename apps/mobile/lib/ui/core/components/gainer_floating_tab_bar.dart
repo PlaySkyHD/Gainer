@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_glyphs.dart';
 import 'gainer_pressable.dart';
+import 'gainer_selection.dart';
 
 /// Ein Eintrag der schwebenden Tableiste.
 final class GainerTabItem {
@@ -17,13 +18,15 @@ final class GainerTabItem {
   final GainerGlyph? glyph;
 }
 
-/// Überblenden der Umkehrung beim Tabwechsel; die Fläche gleitet nicht.
+/// Überblenden der Auswahl beim Tabwechsel; die Fläche gleitet nicht.
 const _fade = Duration(milliseconds: 120);
 
 /// Schwebende Tableiste (Spec 6.2): 62 hoch, Radius 18, Panelfläche zu 94 %
 /// mit Unschärfe, 1-px-Kante und Schatten. Der gewählte Tab ist eine
-/// Umkehrung (66 × 50, Radius 12), die übrigen stehen in Sekundärtext. Die
-/// Beschriftungen sind dauerhaft sichtbar und wachsen nicht mit.
+/// Auswahlform (66 × 50, Radius 12, R5 D.7): Fläche `selectionFill`,
+/// Rahmen `selectionFrame`, Symbol in `accentText`, Beschriftung in
+/// Textfarbe 600. Die übrigen stehen in Sekundärtext. Die Beschriftungen
+/// sind dauerhaft sichtbar und wachsen nicht mit.
 class GainerFloatingTabBar extends StatelessWidget {
   const GainerFloatingTabBar({
     required this.items,
@@ -101,10 +104,10 @@ class _TabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final foreground = selected ? colors.onAccent : colors.secondaryText;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final duration = reduceMotion ? Duration.zero : _fade;
     const size = GainerSizes.tabSelection;
+    const radius = BorderRadius.all(Radius.circular(GainerRadii.tabSelection));
     return GainerPressable(
       semanticLabel: item.label,
       tooltip: item.label,
@@ -113,7 +116,7 @@ class _TabItem extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: ConstrainedBox(
-          // Bei schmalen Bildschirmen wird die Umkehrung schmaler statt
+          // Bei schmalen Bildschirmen wird die Auswahl schmaler statt
           // überzulaufen.
           constraints: BoxConstraints(maxWidth: size.width),
           child: AnimatedContainer(
@@ -123,42 +126,54 @@ class _TabItem extends StatelessWidget {
             height: size.height,
             decoration: BoxDecoration(
               // Nicht gewählt bleibt dieselbe Fläche, nur durchsichtig: so
-              // blendet die Umkehrung über, statt zu springen.
+              // blendet die Auswahl über, statt zu springen.
               color: selected
-                  ? colors.accent
-                  : colors.accent.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(GainerRadii.tabSelection),
+                  ? colors.selectionFill
+                  : colors.selectionFill.withValues(alpha: 0),
+              borderRadius: radius,
             ),
-            child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: foreground),
+            foregroundDecoration: GainerSelection.frame(
+              colors,
+              selected: selected,
+              radius: radius,
+            ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: selected ? 1 : 0),
               duration: duration,
               curve: Curves.easeOut,
-              builder: (context, color, _) => Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (item.glyph case final glyph?)
-                    GainerGlyphIcon(glyph, size: 23, color: color)
-                  else
-                    Icon(item.icon, size: 22, color: color),
-                  const SizedBox(height: 2),
-                  // Lange Beschriftungen schrumpfen statt ineinanderzulaufen.
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        item.label,
-                        maxLines: 1,
-                        style: GainerTypography.tabLabel.copyWith(color: color),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              builder: (context, shown, _) => _content(colors, shown),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Symbol und Beschriftung; [shown] blendet von frei (0) zu gewählt (1).
+  Widget _content(GainerColors colors, double shown) {
+    final icon = Color.lerp(colors.secondaryText, colors.accentText, shown);
+    final label = Color.lerp(colors.secondaryText, colors.primaryText, shown);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (item.glyph case final glyph?)
+          GainerGlyphIcon(glyph, size: 23, color: icon)
+        else
+          Icon(item.icon, size: 22, color: icon),
+        const SizedBox(height: 2),
+        // Lange Beschriftungen schrumpfen statt ineinanderzulaufen.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              item.label,
+              maxLines: 1,
+              style: GainerTypography.tabLabel.copyWith(color: label),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

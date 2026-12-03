@@ -71,6 +71,24 @@ SignalBudget countSignalSurfaces(WidgetTester tester) {
   return SignalBudget(Map.unmodifiable(counts));
 }
 
+/// Zählt die sichtbaren Glow-Flächen (`GainerGlow`) im aktuellen Bild
+/// (R5 C.5): höchstens eine je Screen. Gezählt wird die Markierung, auch
+/// in Welten ohne Glow, damit die Regel in Graphit und Mitternacht gleich
+/// gilt.
+int countGlows(WidgetTester tester) {
+  final view = tester.view;
+  final screen = Offset.zero & (view.physicalSize / view.devicePixelRatio);
+  var count = 0;
+  for (final element in find.byType(GainerGlow).evaluate()) {
+    final box = element.renderObject;
+    if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final visible = rect.intersect(screen);
+    if (visible.width > 0 && visible.height > 0) count++;
+  }
+  return count;
+}
+
 /// Prüft das Signal-Budget eines Haupt-Screens: höchstens [maxGroups]
 /// Signalgruppen und höchstens [maxKeys] Signaltasten.
 void expectSignalBudget(

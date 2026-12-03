@@ -27,6 +27,13 @@ Widget _tabBar({int current = 0}) => Align(
 );
 
 /// Fläche der Umkehrung bzw. des Daumens um [label].
+/// Auswahlrahmen einer Form (R5 D.7): Vordergrund mit 1,5 pt.
+BorderSide _frameOf(WidgetTester tester, Finder face) {
+  final widget = tester.widget<AnimatedContainer>(face);
+  final border = (widget.foregroundDecoration! as BoxDecoration).border!;
+  return (border as Border).top;
+}
+
 BoxDecoration _faceAround(WidgetTester tester, String label) =>
     tester
             .widget<AnimatedContainer>(
@@ -318,7 +325,7 @@ void main() {
     });
   });
 
-  testWidgets('GainerSectionHeader zeigt Titel als Kennung und Zusatz', (
+  testWidgets('GainerSectionHeader zeigt Titel in Geist und Zusatz (R5 D.3)', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -326,14 +333,13 @@ void main() {
         child: const GainerSectionHeader(title: 'Mahlzeiten', trailing: '3'),
       ),
     );
-    expect(find.text('MAHLZEITEN'), findsOneWidget);
+    expect(find.text('MAHLZEITEN'), findsNothing);
+    expect(find.text('Mahlzeiten'), findsOneWidget);
     expect(findKennung('Mahlzeiten'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
   });
 
-  testWidgets('ein zu langer Kopf fällt ohne Assert auf Geist zurück', (
-    tester,
-  ) async {
+  testWidgets('ein langer Kopf steht ohne Assert in Geist', (tester) async {
     await tester.pumpWidget(
       componentHarness(
         child: const GainerSectionHeader(title: 'Training & Gesundheit'),
@@ -342,9 +348,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(GainerKennung), findsNothing);
     final text = tester.widget<Text>(find.text('Training & Gesundheit'));
-    expect(text.style?.fontSize, GainerTypography.footnote.fontSize);
-    expect(text.style?.fontWeight, FontWeight.w500);
-    expect(text.style?.color, GainerColors.light.secondaryText);
+    expect(text.style?.fontSize, GainerTypography.headline.fontSize);
+    expect(text.style?.fontWeight, FontWeight.w600);
+    expect(text.style?.color, GainerColors.light.primaryText);
   });
 
   testWidgets('GainerGroupedSection zeigt die Fußnote unter der Karte', (
@@ -549,13 +555,13 @@ void main() {
       expect(fill.color, colors.surface.withValues(alpha: 0.94));
     });
 
-    testWidgets('gewählter Tab ist eine Umkehrung 66 × 50 mit Radius 12', (
+    testWidgets('gewählter Tab ist eine Auswahlform 66 × 50 mit Radius 12', (
       tester,
     ) async {
       await tester.pumpWidget(componentHarness(child: _tabBar(current: 1)));
       final colors = GainerColors.light;
       final chosen = _faceAround(tester, 'Training');
-      expect(chosen.color, colors.accent);
+      expect(chosen.color, colors.selectionFill);
       expect(
         chosen.borderRadius,
         BorderRadius.circular(GainerRadii.tabSelection),
@@ -567,13 +573,16 @@ void main() {
           )
           .first;
       expect(tester.getSize(face), GainerSizes.tabSelection);
+      final frame = _frameOf(tester, face);
+      expect(frame.width, 1.5);
+      expect(frame.color, colors.selectionFrame);
       final label = tester.widget<Text>(find.text('Training')).style!;
-      expect(label.color, colors.onAccent);
+      expect(label.color, colors.primaryText);
       expect(label.fontSize, GainerTypography.tabLabel.fontSize);
       expect(label.fontWeight, GainerTypography.tabLabel.fontWeight);
       expect(
         tester.widget<Icon>(find.byIcon(CupertinoIcons.flame)).color,
-        colors.onAccent,
+        colors.accentText,
       );
 
       expect(_faceAround(tester, 'Mehr').color?.a, 0);
@@ -585,7 +594,7 @@ void main() {
         tester.widget<Icon>(find.byIcon(CupertinoIcons.ellipsis)).color,
         colors.secondaryText,
       );
-      // Nie Signal: Auswahl ist Umkehrung.
+      // Nie Signal: Auswahl ist Fläche mit Rahmen.
       expect(chosen.color, isNot(colors.signal));
     });
 
@@ -624,7 +633,7 @@ void main() {
   });
 
   group('GainerSegmentedControl', () {
-    testWidgets('Spur Radius 10, Daumen Radius 8 mit Kante, gewähltes Label '
+    testWidgets('Spur Radius 10, Daumen Radius 8 mit Rahmen, gewähltes Label '
         '600 in Textfarbe, freie in Sekundärtext', (tester) async {
       await tester.pumpWidget(
         componentHarness(
@@ -646,7 +655,17 @@ void main() {
       final thumb = _faceAround(tester, 'Automatisch');
       expect(thumb.color, colors.segmentThumb);
       expect(thumb.borderRadius, BorderRadius.circular(8));
-      expect((thumb.border! as Border).top.color, colors.edge);
+      final thumbFrame = _frameOf(
+        tester,
+        find
+            .ancestor(
+              of: find.text('Automatisch'),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect(thumbFrame.color, colors.selectionFrame);
+      expect(thumbFrame.width, 1.5);
       expect(_faceAround(tester, 'Hell').color?.a, 0);
 
       final chosen = tester.widget<Text>(find.text('Automatisch')).style!;
@@ -740,36 +759,37 @@ void main() {
   });
 
   group('GainerCalendar', () {
-    testWidgets('heute ist eine Umkehrung, quadratisch 40 × 40 mit Radius 8', (
-      tester,
-    ) async {
+    testWidgets('heute: Zahl 600 mit Strich, keine Umkehrung, 40 × 40 mit '
+        'Radius 8', (tester) async {
       await tester.pumpWidget(componentHarness(child: _calendar()));
       final colors = GainerColors.light;
       final today = _dayFace(tester, 1);
-      expect(today.color, colors.accent);
+      expect(today.color?.a ?? 0, 0);
       expect(today.borderRadius, BorderRadius.circular(GainerRadii.chip));
       expect(today.shape, BoxShape.rectangle);
-      expect(
-        tester.getSize(
-          find.descendant(
-            of: _day(1),
-            matching: find.byType(AnimatedContainer),
-          ),
-        ),
-        const Size.square(40),
+      final face = find.descendant(
+        of: _day(1),
+        matching: find.byType(AnimatedContainer),
       );
+      expect(tester.getSize(face), const Size.square(40));
+      final number = tester.widget<Text>(
+        find.descendant(of: _day(1), matching: find.text('1')),
+      );
+      expect(number.style?.color, colors.primaryText);
+      expect(number.style?.fontWeight, FontWeight.w600);
+      final mark = find.descendant(
+        of: _day(1),
+        matching: find.byKey(const ValueKey('gainer-calendar-today-mark')),
+      );
+      expect(tester.getSize(mark), const Size(12, 2));
+      // Der Strich steht unter der Zahl.
       expect(
-        tester
-            .widget<Text>(
-              find.descendant(of: _day(1), matching: find.text('1')),
-            )
-            .style
-            ?.color,
-        colors.onAccent,
+        tester.getCenter(mark).dy,
+        greaterThan(tester.getCenter(find.text('1')).dy),
       );
     });
 
-    testWidgets('gewählt ist ein 1,5-pt-Rahmen in Textfarbe ohne Fläche', (
+    testWidgets('gewählt ist eine Auswahlform: Fläche und 1,5-pt-Rahmen', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -777,10 +797,13 @@ void main() {
       );
       final colors = GainerColors.light;
       final chosen = _dayFace(tester, 9);
-      expect(chosen.color?.a ?? 0, 0);
-      final frame = chosen.border! as Border;
-      expect(frame.top.width, 1.5);
-      expect(frame.top.color, colors.primaryText);
+      expect(chosen.color, colors.selectionFill);
+      final frame = _frameOf(
+        tester,
+        find.descendant(of: _day(9), matching: find.byType(AnimatedContainer)),
+      );
+      expect(frame.width, 1.5);
+      expect(frame.color, colors.selectionFrame);
       expect(
         tester
             .widget<Text>(
@@ -792,24 +815,29 @@ void main() {
       );
     });
 
-    testWidgets('heute und gewählt: Umkehrung mit Außenrahmen im Abstand 2', (
-      tester,
-    ) async {
+    testWidgets('heute und gewählt: Auswahlform mit Strich', (tester) async {
       await tester.pumpWidget(
         componentHarness(child: _calendar(value: DateTime(2026, 12, 1))),
       );
       final colors = GainerColors.light;
-      final outer = _dayFace(tester, 1);
-      expect((outer.border! as Border).top.width, 1.5);
-      expect((outer.border! as Border).top.color, colors.primaryText);
-      final inner = tester.widget<Container>(
+      expect(_dayFace(tester, 1).color, colors.selectionFill);
+      final frame = _frameOf(
+        tester,
+        find.descendant(of: _day(1), matching: find.byType(AnimatedContainer)),
+      );
+      expect(frame.width, 1.5);
+      expect(frame.color, colors.selectionFrame);
+      expect(
         find.descendant(
           of: _day(1),
-          matching: find.byKey(const ValueKey('gainer-calendar-today-fill')),
+          matching: find.byKey(const ValueKey('gainer-calendar-today-mark')),
         ),
+        findsOneWidget,
       );
-      expect((inner.decoration! as BoxDecoration).color, colors.accent);
-      expect(inner.margin, const EdgeInsets.all(2));
+      expect(
+        find.byKey(const ValueKey('gainer-calendar-today-fill')),
+        findsNothing,
+      );
     });
 
     testWidgets('Pfeile sind Werkzeugtasten', (tester) async {

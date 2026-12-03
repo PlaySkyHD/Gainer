@@ -349,6 +349,7 @@ class NutritionDayTemplateRow extends StatelessWidget {
           key: ValueKey('day-template-${template.name}'),
           title: template.name,
           subtitle: templateSummary(template),
+          prominent: true,
           showChevron: true,
         ),
       ),

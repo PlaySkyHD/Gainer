@@ -105,6 +105,35 @@ void main() {
     },
   );
 
+  // Council R4 S5: Läuft ein Training, zeigt es die minimierte Leiste mit
+  // Zeit; die Heute-Karte nennt es nur als kurze Zeile ohne zweite
+  // Zeitanzeige und ohne „Fortsetzen“. Ein Tipp öffnet es.
+  testWidgets('laufendes Training: kurze Zeile ohne Zeit, Tipp öffnet es', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Ganzkörper A');
+      await harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: [TrainingScheduleSlot(planId: push.planId)],
+      );
+      await harness.repository.startFromPlan(push.planId);
+      await activeWorkout.load();
+    });
+    await pumpSection(tester);
+
+    expect(find.text('Läuft: Ganzkörper A'), findsOneWidget);
+    expect(find.text('Fortsetzen'), findsNothing);
+    expect(find.textContaining('Trainingszeit'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d:\d\d')), findsNothing);
+    expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
+    expect(find.byType(GainerNowPanel), findsNothing);
+
+    await tester.tap(find.text('Läuft: Ganzkörper A'));
+    await settle(tester);
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+  });
+
   testWidgets('Pläne aus dem Rhythmus sind markiert', (tester) async {
     await tester.runAsync(() async {
       final push = await seedPlan(harness, name: 'Push');
@@ -119,7 +148,7 @@ void main() {
     });
     await pumpSection(tester);
 
-    expect(find.text('Heute: Push'), findsOneWidget);
+    expect(findTodayPanel('Push'), findsOneWidget);
     expect(find.text('0 Übungen · Im Rhythmus'), findsOneWidget);
     expect(find.text('0 Übungen'), findsOneWidget);
     expect(find.text('Rhythmus'), findsOneWidget);

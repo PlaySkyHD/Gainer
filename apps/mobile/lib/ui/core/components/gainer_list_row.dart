@@ -36,6 +36,7 @@ class GainerListRow extends StatelessWidget {
     this.onLongPress,
     this.longPressLabel = 'Optionen',
     this.expanded,
+    this.prominent = false,
     super.key,
   }) : assert(
          value == null || trailing == null,
@@ -58,10 +59,14 @@ class GainerListRow extends StatelessWidget {
   /// „Jetzt synchronisieren“ ohne Verbindung. Den Grund erklärt `subtitle`.
   final bool enabled;
 
-  /// Aktionszeile: Titel 600 in Textfarbe, davor [leadingIcon] im
+  /// Aktionszeile: Titel 500 in Textfarbe (R5 E #6), davor [leadingIcon] im
   /// Aktionsrahmen (ohne Symbol ein Pfeil), damit die Aktion ohne Farbe
   /// erkennbar ist.
   final bool isAction;
+
+  /// Inhaltszeile wie eine Speise oder ein Plan: Titel in `headline` (600),
+  /// lauter als Aktionen in 500 (R5 E #6).
+  final bool prominent;
 
   /// Rote Aktion wie „Abmelden“ oder „Verbindung trennen“.
   final bool isDestructive;
@@ -176,21 +181,24 @@ class GainerListRow extends StatelessWidget {
     ];
   }
 
+  TextStyle _titleStyle(GainerColors colors) {
+    if (prominent) {
+      return GainerTypography.headline.copyWith(
+        color: _tinted(colors, colors.primaryText),
+      );
+    }
+    return GainerTypography.body.copyWith(
+      color: _tinted(colors, isAction ? colors.accent : colors.primaryText),
+      fontWeight: isAction ? FontWeight.w500 : null,
+    );
+  }
+
   Widget _texts(GainerColors colors) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: GainerTypography.body.copyWith(
-            color: _tinted(
-              colors,
-              isAction ? colors.accent : colors.primaryText,
-            ),
-            fontWeight: isAction ? FontWeight.w600 : null,
-          ),
-        ),
+        Text(title, style: _titleStyle(colors)),
         if (subtitle case final text?)
           Text(
             text,

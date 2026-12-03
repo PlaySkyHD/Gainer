@@ -103,26 +103,21 @@ IconData? cardioZoneSymbol(HeartRateZoneState state) => switch (state) {
 /// Farbe des Zonenstatus. Normal ist neutral (Textfarbe), nur Abweichungen
 /// haben Farbe: „Zu hoch“ Rot, „Zu niedrig“ Stahlblau. Die Farbe trägt nie
 /// allein, dazu gehören [cardioZoneSymbol] und [cardioZoneLabel].
+///
+/// Alle Farben kommen aus [colors], der Palette im Kontext (R5 B.5): So
+/// gilt im Anzeigefenster die Fensterpalette und in jeder Farbwelt deren
+/// Textfarbe. [context] bleibt für Aufrufer anderer Bereiche in der
+/// Signatur.
 Color cardioZoneColor(
   BuildContext context,
   GainerColors colors,
   HeartRateZoneState state,
-) {
-  final brightness = MediaQuery.platformBrightnessOf(context);
-  final highContrast = MediaQuery.highContrastOf(context);
-  return switch (state) {
-    HeartRateZoneState.inZone => GainerStatusColors.success(
-      brightness,
-      highContrast: highContrast,
-    ),
-    HeartRateZoneState.above => colors.destructive,
-    HeartRateZoneState.below => GainerStatusColors.info(
-      brightness,
-      highContrast: highContrast,
-    ),
-    _ => colors.secondaryText,
-  };
-}
+) => switch (state) {
+  HeartRateZoneState.inZone => colors.primaryText,
+  HeartRateZoneState.above => colors.destructive,
+  HeartRateZoneState.below => colors.info,
+  _ => colors.secondaryText,
+};
 
 /// Zonenstatus als Symbol und Wort in der Statusfarbe, etwa „↑ Zu hoch“.
 /// VoiceOver liest nur das Wort; das Symbol wiederholt es für den Blick.

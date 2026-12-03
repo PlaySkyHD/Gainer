@@ -52,7 +52,7 @@ Future<CatalogHarness> _harness(WidgetTester tester) async {
   return harness;
 }
 
-/// Öffnet den Editor aus einer Host-Seite, damit „Speichern“ zurückpoppt.
+/// Öffnet den Editor aus einer Host-Seite, damit „Sichern“ zurückpoppt.
 Future<void> _openEditor(
   WidgetTester tester,
   CatalogHarness harness, {
@@ -100,7 +100,7 @@ void main() {
     await tester.pump();
     expect(slow.createCalls, 1);
 
-    // Zurück während des Speicherns: keine Rückfrage, deren „Speichern“ ein
+    // Zurück während des Speicherns: keine Rückfrage, deren „Sichern“ ein
     // zweites Anlegen starten würde.
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -237,7 +237,24 @@ void main() {
     },
   );
 
-  testWidgets('Speichern ist gesperrt, solange das Laden nicht gelang', (
+  testWidgets('„Sichern“ ist die Kopftaste des Editors', (tester) async {
+    final harness = await _harness(tester);
+    await _openEditor(tester, harness);
+
+    final save = find.byKey(const ValueKey('exercise-save'));
+    expect(find.descendant(of: save, matching: find.text('Sichern')), findsOne);
+    expect(find.text('Speichern'), findsNothing);
+    // Kopftaste wie „Beenden“ im Training, aktiv als Signaltaste.
+    expect(
+      find.ancestor(of: save, matching: find.byType(GainerHeaderActionScope)),
+      findsOneWidget,
+    );
+    final button = tester.widget<GainerPillButton>(save);
+    expect(button.onPressed, isNotNull);
+    expect(button.variant, GainerPillVariant.filled);
+  });
+
+  testWidgets('Sichern ist gesperrt, solange das Laden nicht gelang', (
     tester,
   ) async {
     final harness = await _harness(tester);
@@ -253,6 +270,9 @@ void main() {
       find.byKey(const ValueKey('exercise-save')),
     );
     expect(save.onPressed, isNull);
+    // Gesperrt ohne Fläche, Text in `disabledText`: Sie wirkt nicht wie
+    // eine tonale Taste.
+    expect(save.variant, GainerPillVariant.plain);
 
     final viewModel = ExerciseEditorViewModel(
       repository: harness.repository,

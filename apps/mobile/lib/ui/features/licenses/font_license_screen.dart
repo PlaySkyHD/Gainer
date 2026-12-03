@@ -135,11 +135,7 @@ class _LicenseText extends StatelessWidget {
                 height: block.heading ? GainerSpacing.l : GainerSpacing.s,
               ),
             if (block.heading)
-              Semantics(
-                header: true,
-                container: true,
-                child: gainerSectionTitle(context, block.text),
-              )
+              gainerSectionTitle(context, block.text)
             else
               Text(block.text, style: paragraph),
           ],

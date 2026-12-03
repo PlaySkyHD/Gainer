@@ -374,8 +374,11 @@ void main() {
     expect(find.byKey(const ValueKey('nutrition-add-food')), findsOneWidget);
     expect(find.text('Gerichte und Vorlagen verwalten'), findsNothing);
     expect(find.text('Noch nichts eingetragen'), findsNothing);
-    // „+ Hinzufügen“ je Mahlzeit; das „+“ steht im Text.
-    expect(find.textContaining('Hinzufügen'), findsNWidgets(4));
+    // „+“ je Mahlzeit im Kopf (R5 E #6); die Zeile „Hinzufügen“ entfällt.
+    expect(find.textContaining('Hinzufügen'), findsNothing);
+    for (final meal in NutritionMeal.values) {
+      expect(find.byKey(ValueKey('meal-add-${meal.name}')), findsOneWidget);
+    }
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(find.byKey(const ValueKey('meal-add-breakfast')), findsOneWidget);
 
@@ -1411,7 +1414,7 @@ void main() {
 
     // Ring: übrig in der Mitte, gegessen und Ziel daneben.
     expect(find.text('1.940'), findsOneWidget);
-    expect(find.text('übrig'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
     expect(find.text('2.000'), findsOneWidget);
     expect(find.text('Tagesziele festlegen'), findsNothing);

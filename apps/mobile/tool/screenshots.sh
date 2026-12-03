@@ -9,7 +9,7 @@
 #   tool/screenshots.sh --filter 'nutrition|goal' --theme dark
 #   tool/screenshots.sh --out /tmp/shots --scale 3 --text-scale 1.4
 #   tool/screenshots.sh --high-contrast        # „Kontrast erhöhen“ (iOS)
-#   tool/screenshots.sh --world mint           # Farbwelt: signal, mint, iris
+#   tool/screenshots.sh --world mitternacht    # Farbwelt: signal (Graphit), mitternacht, iris
 # Ergebnis: <out>/<theme>/<id>.png, Übersichtsbögen <out>/contact-*.png und
 # <out>/index.md mit Beschreibung und Fehlern. Standard-Ausgabe:
 # ../../artifacts/mobile/screenshots (nicht versioniert).
@@ -57,8 +57,8 @@ fi
 # Ids aus GainerColorWorlds.all; eine neue Welt braucht die Freigabe des
 # Besitzers und steht dann auch hier.
 case "$world" in
-  signal|mint|iris) ;;
-  *) echo "Unbekannte Farbwelt: $world (bekannt: signal, mint, iris)" >&2; exit 64 ;;
+  signal|mitternacht|iris) ;;
+  *) echo "Unbekannte Farbwelt: $world (bekannt: signal, mitternacht, iris)" >&2; exit 64 ;;
 esac
 
 mkdir -p "$out"

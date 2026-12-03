@@ -162,6 +162,15 @@ void main() {
         null,
       ),
       (
+        'readoutL',
+        GainerTypography.readoutL,
+        36.0,
+        36.0,
+        FontWeight.w600,
+        'GeistMono',
+        null,
+      ),
+      (
         'readoutM',
         GainerTypography.readoutM,
         22.0,

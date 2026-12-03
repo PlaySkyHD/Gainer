@@ -2,20 +2,22 @@ import 'package:flutter/painting.dart';
 
 import 'gainer_color_world.dart';
 import 'palettes/graphit.dart';
+import 'palettes/mitternacht.dart';
 
-/// Registry der Farbwelten (Spec 3.3). Eine neue Welt ist ein Eintrag mit
-/// vier Signalwerten; sie besteht dieselben Registry- und Kontrasttests und
-/// braucht eine Freigabe des Besitzers. Ids werden gespeichert und nie
-/// umbenannt.
+/// Registry der Farbwelten (Spec 3.3, R5 B.4). Eine neue Welt ist ein Eintrag
+/// mit Familie und vier Signalwerten; sie besteht dieselben Registry- und
+/// Kontrasttests und braucht eine Freigabe des Besitzers. Ids werden
+/// gespeichert und nie umbenannt; ersetzte Welten stehen in [legacyIds].
 ///
-/// Die Signalwerte stammen aus dem Prüfskript `graphit_palettes.py`;
-/// `graphit_expected_test.dart` gleicht sie 1:1 ab.
+/// Die Werte stammen aus dem Prüfskript `r5_palettes.py`;
+/// `color_worlds_expected_test.dart` gleicht sie 1:1 ab.
 abstract final class GainerColorWorlds {
-  /// Signalgelb, der Standard.
+  /// Graphit mit Limette, der Standard. Die Id bleibt `signal`.
   static const signal = GainerColorWorld(
     id: 'signal',
-    name: 'Signal',
-    summary: 'Signalgelb · Standard',
+    name: 'Graphit',
+    summary: 'Limette · Standard',
+    family: GainerPaletteFamily.graphit,
     signals: GainerSignalSet(
       dark: GraphitPalettes.signalDark,
       darkHighContrast: GraphitPalettes.signalDarkHighContrast,
@@ -24,42 +26,54 @@ abstract final class GainerColorWorlds {
     ),
   );
 
-  /// Das Mint des App-Symbols (OKLCH 0,85 / 0,183 / 158°).
-  static const mint = GainerColorWorld(
-    id: 'mint',
-    name: 'Mint',
-    summary: 'Mint wie das App-Symbol',
+  /// Mint auf Mitternachtsblau wie das App-Symbol, mit Stil „Tiefe“.
+  /// Ersetzt die frühere Welt „Mint“ (gespeichert `mint`).
+  static const mitternacht = GainerColorWorld(
+    id: 'mitternacht',
+    name: 'Mitternacht',
+    summary: 'Mint auf Blau wie das App-Symbol',
+    family: GainerPaletteFamily.mitternacht,
     signals: GainerSignalSet(
-      dark: Color(0xFF3DF2A0),
-      darkHighContrast: Color(0xFF6FF7BA),
-      light: Color(0xFF3DF2A0),
-      lightHighContrast: Color(0xFF3DF2A0),
+      dark: MitternachtPalettes.signalDark,
+      darkHighContrast: MitternachtPalettes.signalDarkHighContrast,
+      light: MitternachtPalettes.signalLight,
+      lightHighContrast: MitternachtPalettes.signalLightHighContrast,
     ),
   );
 
-  /// Violett (OKLCH 0,72 / 0,161 / 297°). Hell HC ist heller, damit Tinte
-  /// auch auf der gedrückten Taste 7:1 hält (Rev. 2).
+  /// Lavendel (OKLCH 0,852 / 0,082 / 295°) auf den Neutralen von Graphit, in
+  /// allen vier Stufen gleich.
   static const iris = GainerColorWorld(
     id: 'iris',
     name: 'Iris',
-    summary: 'Violett',
+    summary: 'Lavendel',
+    family: GainerPaletteFamily.graphit,
     signals: GainerSignalSet(
-      dark: Color(0xFFB08CFC),
-      darkHighContrast: Color(0xFFC6AAFF),
-      light: Color(0xFFB08CFC),
-      lightHighContrast: Color(0xFFB894FF),
+      dark: _lavender,
+      darkHighContrast: _lavender,
+      light: _lavender,
+      lightHighContrast: _lavender,
     ),
   );
+
+  static const _lavender = Color(0xFFD2C4FF);
 
   static const standard = signal;
 
   /// Alle wählbaren Welten in der Reihenfolge der Darstellungsseite.
-  static const all = <GainerColorWorld>[signal, mint, iris];
+  static const all = <GainerColorWorld>[signal, mitternacht, iris];
 
-  /// Welt mit [id]; unbekannte oder fehlende Ids ergeben [standard].
+  /// Ersetzte Ids und ihre Nachfolgerin. Dieselbe Tabelle steht in
+  /// `AppearanceSettings.legacyColorWorldIds` (die Domain importiert die
+  /// Oberfläche nicht); ein Test hält beide gleich.
+  static const legacyIds = {'mint': 'mitternacht'};
+
+  /// Welt mit [id]; alte Ids lösen erst über [legacyIds] auf, unbekannte
+  /// oder fehlende ergeben [standard].
   static GainerColorWorld byId(String? id) {
+    final resolved = legacyIds[id] ?? id;
     for (final world in all) {
-      if (world.id == id) return world;
+      if (world.id == resolved) return world;
     }
     return standard;
   }

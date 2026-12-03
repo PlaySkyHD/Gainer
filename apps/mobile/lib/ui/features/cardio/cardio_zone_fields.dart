@@ -233,13 +233,13 @@ class _ZoneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final name = selected ? colors.onAccent : colors.primaryText;
-    final range = selected ? colors.onAccent : colors.secondaryText;
+    final name = colors.primaryText;
+    final range = colors.secondaryText;
     final nameStyle = GainerTypography.label.copyWith(
       fontWeight: FontWeight.w600,
       color: name,
     );
-    // Auswahl als Umkehrung mit Häkchen wie ein Chip (Spec 3.4, 6.2), frei
+    // Auswahl mit Fläche und Rahmen und Häkchen wie ein Chip (R5 D.7), frei
     // Panelfläche mit 1-px-Kante. Nie Signal: Auswahl ist keine Aktion.
     return Semantics(
       inMutuallyExclusiveGroup: true,
@@ -249,8 +249,13 @@ class _ZoneChip extends StatelessWidget {
         semanticLabel:
             'Zone ${zone.number}, ${zone.lowBpm} bis ${zone.highBpm} bpm',
         effect: GainerPressEffect.press,
-        fill: selected ? colors.accent : colors.surface,
-        border: Border.all(color: selected ? colors.accent : colors.edge),
+        fill: selected ? colors.selectionFill : colors.surface,
+        border: selected
+            ? Border.all(
+                color: colors.selectionFrame,
+                width: GainerSelection.frameWidth,
+              )
+            : Border.all(color: colors.edge),
         borderRadius: BorderRadius.circular(GainerRadii.chip),
         onTap: onTap,
         child: Padding(

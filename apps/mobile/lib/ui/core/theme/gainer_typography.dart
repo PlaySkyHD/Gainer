@@ -182,6 +182,15 @@ abstract final class GainerTypography {
     fontWeight: FontWeight.w600,
   );
 
+  /// Leitzahl im Kalorienbogen („1.136“, R5 D.1).
+  static const readoutL = TextStyle(
+    inherit: false,
+    fontFamily: _mono,
+    fontSize: 36,
+    height: 1,
+    fontWeight: FontWeight.w600,
+  );
+
   /// Eingetragene Satzwerte, Kacheln.
   static const readoutM = TextStyle(
     inherit: false,

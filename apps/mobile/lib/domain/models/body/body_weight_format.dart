@@ -8,10 +8,17 @@ String formatBodyWeight(double kg, WeightUnit unit) =>
     '${formatGermanNumber(unit.fromKg(kg))} ${unit.label}';
 
 /// Wochentrend in der Kontoeinheit mit Vorzeichen, z. B. „+0,3 kg/Woche“.
-String formatBodyWeightTrend(double kgPerWeek, WeightUnit unit) {
+/// Der Ziel-Fortschritt zeigt Trend und nötige Rate mit [maxDecimals] 2
+/// („−0,29 kg/Woche“), weil kleine Raten sonst auf 0 fallen.
+String formatBodyWeightTrend(
+  double kgPerWeek,
+  WeightUnit unit, {
+  int maxDecimals = 1,
+}) {
   final value = unit.fromKg(kgPerWeek);
-  final sign = value > 0 && formatGermanNumber(value) != '0' ? '+' : '';
-  return '$sign${formatGermanNumber(value)} ${unit.label}/Woche';
+  final text = formatGermanNumber(value, maxDecimals: maxDecimals);
+  final sign = value > 0 && text != '0' ? '+' : '';
+  return '$sign$text ${unit.label}/Woche';
 }
 
 /// Eingabeeinheit des Check-ins zur Kontoeinheit.

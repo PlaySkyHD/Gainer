@@ -90,6 +90,9 @@ abstract final class GainerSizes {
   static const double needleWidth = 2;
   static const double needleHeight = 16;
   static const double needleHeightSmall = 12;
+
+  /// Zeiger der Makroskala: 6-pt-Spur mit 4 pt Überstand je Seite.
+  static const double needleHeightMacro = 14;
   static const double scaleNeedleHeight = 22;
 
   /// Mindestüberstand des Zeigers über die Spur je Seite.

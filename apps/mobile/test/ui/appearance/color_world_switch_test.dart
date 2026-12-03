@@ -27,47 +27,58 @@ void main() {
       )
       .last;
 
-  testWidgets('ein Tipp auf „Mint“ färbt die App sofort, die Seite bleibt '
-      'offen', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    final controller = AppearanceController.inMemory();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(GainerMobileApp(appearance: controller));
-    expect(GainerDesign.worldOf(home(tester)), same(GainerColorWorlds.signal));
+  testWidgets(
+    'ein Tipp auf „Mitternacht“ färbt die App sofort, die Seite bleibt '
+    'offen',
+    (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final controller = AppearanceController.inMemory();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(GainerMobileApp(appearance: controller));
+      expect(
+        GainerDesign.worldOf(home(tester)),
+        same(GainerColorWorlds.signal),
+      );
 
-    Navigator.of(home(tester)).push(
-      CupertinoPageRoute<void>(
-        builder: (_) => AppearanceScreen(controller: controller),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final screenState = tester.element(find.byType(AppearanceScreen));
-    await tester.scrollUntilVisible(
-      panel('iris'),
-      80,
-      scrollable: verticalList(),
-    );
+      Navigator.of(home(tester)).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => AppearanceScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final screenState = tester.element(find.byType(AppearanceScreen));
+      await tester.scrollUntilVisible(
+        panel('iris'),
+        80,
+        scrollable: verticalList(),
+      );
 
-    await tester.tap(panel('mint'));
-    await tester.pump();
+      await tester.tap(panel('mitternacht'));
+      await tester.pump();
 
-    final screen = tester.element(find.byType(AppearanceScreen));
-    // Dieselbe Seite, kein Neuaufbau der Route.
-    expect(screen, same(screenState));
-    final mintDark = GainerColorWorlds.mint.palettes(Brightness.dark);
-    expect(GainerDesign.worldOf(screen), same(GainerColorWorlds.mint));
-    expect(GainerDesign.colorsOf(screen), same(mintDark.page));
-    expect(GainerDesign.colorsOf(home(tester)).signal, const Color(0xFF3DF2A0));
+      final screen = tester.element(find.byType(AppearanceScreen));
+      // Dieselbe Seite, kein Neuaufbau der Route.
+      expect(screen, same(screenState));
+      final midnightDark = GainerColorWorlds.mitternacht.palettes(
+        Brightness.dark,
+      );
+      expect(GainerDesign.worldOf(screen), same(GainerColorWorlds.mitternacht));
+      expect(GainerDesign.colorsOf(screen), same(midnightDark.page));
+      expect(
+        GainerDesign.colorsOf(home(tester)).signal,
+        const Color(0xFF3DF2A0),
+      );
 
-    await tester.tap(panel('iris'));
-    await tester.pump();
-    expect(
-      GainerDesign.colorsOf(tester.element(find.byType(AppearanceScreen))),
-      same(GainerColorWorlds.iris.palettes(Brightness.dark).page),
-    );
-    expect(controller.value.colorWorldId, 'iris');
-  });
+      await tester.tap(panel('iris'));
+      await tester.pump();
+      expect(
+        GainerDesign.colorsOf(tester.element(find.byType(AppearanceScreen))),
+        same(GainerColorWorlds.iris.palettes(Brightness.dark).page),
+      );
+      expect(controller.value.colorWorldId, 'iris');
+    },
+  );
 
   testWidgets('die gespeicherte Welt gilt schon im ersten Bild', (
     tester,

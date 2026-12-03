@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_haptics.dart';
 import 'gainer_pressable.dart';
+import 'gainer_selection.dart';
 import 'gainer_toolbar_button.dart';
 
 /// Deutsche Monatsnamen, Januar zuerst.
@@ -391,10 +392,10 @@ class _GainerCalendarState extends State<GainerCalendar> {
   }
 }
 
-/// Ein Tag im Raster (Spec 3.4): quadratisch 40 × 40 mit Radius 8. Heute
-/// ist eine Umkehrung, ein gewählter Tag trägt einen 1,5-pt-Rahmen in
-/// Textfarbe; heute und gewählt zeigt die Umkehrung im Rahmen mit 2 pt
-/// Abstand.
+/// Ein Tag im Raster (R5 D.7): quadratisch 40 × 40 mit Radius 8. Ein
+/// gewählter Tag ist eine Auswahlform (Fläche `selectionFill`, 1,5-pt-Rahmen
+/// `selectionFrame`). Heute steht in Textfarbe 600 mit einem Strich 12 × 2
+/// darunter, auch wenn er gewählt ist; keine Umkehrung mehr.
 class _DayCell extends StatefulWidget {
   const _DayCell({
     required this.day,
@@ -415,29 +416,29 @@ class _DayCell extends StatefulWidget {
   State<_DayCell> createState() => _DayCellState();
 }
 
-/// Rahmen der Auswahl und Abstand der Umkehrung darin.
-const double _frame = 1.5;
-const double _frameGap = 2;
+/// Strich unter der Zahl von heute.
+const Size _todayMark = Size(12, 2);
 
-/// Schrift einer Zelle: gesperrt blass, auf der Umkehrung [onAccent],
-/// sonst in Textfarbe.
-Color _cellForeground(
-  GainerColors colors, {
-  required bool enabled,
-  required bool onAccent,
-}) {
-  if (!enabled) return colors.disabledText;
-  return onAccent ? colors.onAccent : colors.primaryText;
-}
+/// Abstand des Strichs vom unteren Rand der Zelle.
+const double _todayMarkBottom = 5;
+
+const BorderRadius _cellRadius = BorderRadius.all(
+  Radius.circular(GainerRadii.chip),
+);
+
+/// Schrift einer Zelle: gesperrt blass, sonst in Textfarbe.
+Color _cellForeground(GainerColors colors, {required bool enabled}) =>
+    enabled ? colors.primaryText : colors.disabledText;
 
 class _DayCellState extends State<_DayCell> {
   var _pressed = false;
 
-  /// Heute füllt die ganze Zelle, außer sie ist zugleich gewählt: Dann
-  /// steht die Umkehrung im Rahmen.
+  /// Gewählt die Auswahlfläche, gedrückt die gedrückte Zeile, sonst keine.
   Color _fill(GainerColors colors) {
-    if (widget.today && !widget.selected) return colors.accent;
-    return _pressed ? colors.highlight : colors.accent.withValues(alpha: 0);
+    if (widget.selected) return colors.selectionFill;
+    return _pressed
+        ? colors.highlight
+        : colors.selectionFill.withValues(alpha: 0);
   }
 
   @override
@@ -446,13 +447,7 @@ class _DayCellState extends State<_DayCell> {
     final day = widget.day;
     final today = widget.today;
     final selected = widget.selected;
-    final foreground = _cellForeground(
-      colors,
-      enabled: widget.enabled,
-      onAccent: today,
-    );
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final fill = _fill(colors);
     final label =
         '${_weekdayLong[day.weekday - 1]}, ${day.day}. '
         '${gainerMonthNames[day.month - 1]} ${day.year}'
@@ -464,7 +459,7 @@ class _DayCellState extends State<_DayCell> {
         style: GainerTypography.body.copyWith(
           fontSize: 19,
           fontWeight: selected || today ? FontWeight.w600 : FontWeight.w400,
-          color: foreground,
+          color: _cellForeground(colors, enabled: widget.enabled),
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -496,35 +491,44 @@ class _DayCellState extends State<_DayCell> {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(GainerRadii.chip),
-              border: Border.all(
-                color: selected
-                    ? colors.primaryText
-                    : colors.primaryText.withValues(alpha: 0),
-                width: _frame,
-              ),
+              color: _fill(colors),
+              borderRadius: _cellRadius,
             ),
-            child: today && selected
-                ? Container(
-                    key: const ValueKey('gainer-calendar-today-fill'),
-                    margin: const EdgeInsets.all(_frameGap),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.accent,
-                      borderRadius: BorderRadius.circular(
-                        GainerRadii.chip - _frame - _frameGap,
-                      ),
-                    ),
-                    child: number,
-                  )
-                : number,
+            foregroundDecoration: GainerSelection.frame(
+              colors,
+              selected: selected,
+              radius: _cellRadius,
+            ),
+            child: today ? _withTodayMark(colors, number) : number,
           ),
         ),
       ),
     );
   }
+
+  /// Der Stapel füllt die ganze Zelle, damit [_todayMarkBottom] vom
+  /// Zellenrand misst und der Strich unter der Zahl steht.
+  Widget _withTodayMark(GainerColors colors, Widget number) => Stack(
+    alignment: Alignment.center,
+    fit: StackFit.expand,
+    children: [
+      Center(child: number),
+      Positioned(
+        bottom: _todayMarkBottom,
+        child: Container(
+          key: const ValueKey('gainer-calendar-today-mark'),
+          width: _todayMark.width,
+          height: _todayMark.height,
+          color: colors.primaryText,
+        ),
+      ),
+    ],
+  );
 }
+
+const BorderRadius _choiceRadius = BorderRadius.all(
+  Radius.circular(GainerRadii.field),
+);
 
 /// Auswahlfeld für Jahr oder Monat.
 class _ChoiceCell extends StatelessWidget {
@@ -541,13 +545,13 @@ class _ChoiceCell extends StatelessWidget {
   final bool enabled;
   final VoidCallback onTap;
 
-  /// Fläche beim Druckanteil [pressed]: Die gewählte geht zum
-  /// Druckschatten, eine freie bekommt ihn als Fläche. Ohne Druck hat eine
-  /// freie keine Fläche, auch nicht deaktiviert.
+  /// Fläche beim Druckanteil [pressed]: Die gewählte Auswahlfläche geht
+  /// zum Druckschatten, eine freie bekommt ihn als Fläche. Ohne Druck hat
+  /// eine freie keine Fläche, auch nicht deaktiviert.
   Color? _fill(GainerColors colors, double pressed) {
     if (selected) {
       return GainerPressFeedback.pressedFill(
-        colors.accent,
+        colors.selectionFill,
         colors.pressShade,
         pressed,
       );
@@ -575,14 +579,26 @@ class _ChoiceCell extends StatelessWidget {
           enabled: enabled,
           builder: (context, pressed, child) => Transform.translate(
             offset: GainerPressFeedback.pressedOffset(context, pressed),
-            child: CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(44, 44),
-              pressedOpacity: null,
-              color: _fill(colors, pressed),
-              borderRadius: BorderRadius.circular(GainerRadii.field),
-              onPressed: enabled ? onTap : null,
-              child: child!,
+            // Gewählt als Auswahlform: der Rahmen liegt innen über der
+            // Fläche, die Taste behält ihre Größe.
+            child: Container(
+              decoration: BoxDecoration(
+                color: _fill(colors, pressed),
+                borderRadius: _choiceRadius,
+              ),
+              foregroundDecoration: GainerSelection.frame(
+                colors,
+                selected: selected,
+                radius: _choiceRadius,
+              ),
+              child: CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                pressedOpacity: null,
+                borderRadius: _choiceRadius,
+                onPressed: enabled ? onTap : null,
+                child: child!,
+              ),
             ),
           ),
           child: FittedBox(
@@ -591,11 +607,7 @@ class _ChoiceCell extends StatelessWidget {
               label,
               style: GainerTypography.body.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: _cellForeground(
-                  colors,
-                  enabled: enabled,
-                  onAccent: selected,
-                ),
+                color: _cellForeground(colors, enabled: enabled),
               ),
             ),
           ),

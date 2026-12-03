@@ -481,13 +481,7 @@ void main() {
       await seedRhythm(tester);
       await pumpHome(tester);
 
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('training-today-card')),
-          matching: find.text('Heute: Ganzkörper A'),
-        ),
-        findsOneWidget,
-      );
+      expect(findTodayPanel('Ganzkörper A'), findsOneWidget);
       expect(
         tester.getTopLeft(todayStart()).dy,
         lessThan(tester.getTopLeft(find.text('Legs 2')).dy),

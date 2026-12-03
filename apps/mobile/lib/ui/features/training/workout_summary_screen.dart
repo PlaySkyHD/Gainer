@@ -236,7 +236,33 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     _load();
   }
 
+  /// Inhalt als Liste, darunter fest „Fertig“: Die Abschlussaktion ist ohne
+  /// Scrollen erreichbar, auch bei großer Schrift.
   Widget _content(BuildContext context, _SummaryData data) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _list(context, data)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.xs,
+            GainerSpacing.m,
+            GainerSpacing.xs,
+          ),
+          child: GainerPillButton(
+            key: const ValueKey('summary-done'),
+            label: 'Fertig',
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).pop(WorkoutSummaryResult.done),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context, _SummaryData data) {
     final colors = GainerDesign.colorsOf(context);
     final summary = data.summary;
     final workout = data.workout;
@@ -246,7 +272,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         GainerSpacing.m,
         GainerSpacing.l,
         GainerSpacing.m,
-        GainerSpacing.l,
+        GainerSpacing.m,
       ),
       children: [
         Center(
@@ -266,11 +292,16 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
         ),
         const SizedBox(height: GainerSpacing.m),
-        Text(
-          'Stark gemacht!',
-          textAlign: TextAlign.center,
-          style: GainerTypography.largeTitle.copyWith(
-            color: colors.primaryText,
+        // Wie die übrigen Titel höchstens 1,5-fach: Bei 2,0 bräche
+        // „gemacht!“ auf 320 pt sonst mitten im Wort um.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: Text(
+            'Stark gemacht!',
+            textAlign: TextAlign.center,
+            style: GainerTypography.largeTitle.copyWith(
+              color: colors.primaryText,
+            ),
           ),
         ),
         const SizedBox(height: GainerSpacing.xxs),
@@ -400,12 +431,6 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
         ],
         const SizedBox(height: GainerSpacing.l),
-        GainerPillButton(
-          label: 'Fertig',
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(WorkoutSummaryResult.done),
-        ),
-        const SizedBox(height: GainerSpacing.s),
         if (_resumeError case final message?) ...[
           Text(
             message,

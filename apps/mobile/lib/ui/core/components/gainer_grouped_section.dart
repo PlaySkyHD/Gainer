@@ -9,9 +9,9 @@ import 'gainer_pressable.dart';
 import 'gainer_section_header.dart';
 
 /// Zeilen in einem gemeinsamen Panel, getrennt durch Haarlinien in voller
-/// Breite (Spec 6.2). `header` steht über dem Panel wie ein
-/// [GainerSectionHeader] (Kennung oder Rückfall auf Geist), `footer` als
-/// Fußnote in `footnote` darunter.
+/// Breite (Spec 6.2). `header` steht über dem Panel als
+/// [GainerSectionHeader] (Sans-Titel, R5 D.3), `footer` als Fußnote in
+/// `footnote` darunter.
 class GainerGroupedSection extends StatelessWidget {
   const GainerGroupedSection({
     required this.children,
@@ -37,7 +37,7 @@ class GainerGroupedSection extends StatelessWidget {
       children: [
         if (header case final text?)
           Padding(
-            // Mit dem Rand des Kopfs steht die Kennung auf der Flucht der
+            // Mit dem Rand des Kopfs steht der Titel auf der Flucht der
             // Zeilentitel (16 pt).
             padding: const EdgeInsets.fromLTRB(
               GainerSpacing.m - GainerSpacing.xxs,

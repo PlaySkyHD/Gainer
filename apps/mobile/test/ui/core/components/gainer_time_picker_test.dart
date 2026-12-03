@@ -69,7 +69,7 @@ void main() {
     );
 
     testWidgets('große Anzeige in Geist Mono 600, gewählter Teil als '
-        'Umkehrung', (tester) async {
+        'Auswahlform', (tester) async {
       await tester.pumpWidget(harnessPicker());
       final colors = GainerColors.light;
       final hour = find.byKey(const ValueKey('gainer-time-hour'));
@@ -79,7 +79,7 @@ void main() {
       expect(hourText.style?.fontFamily, GainerFonts.mono);
       expect(hourText.style?.fontWeight, FontWeight.w600);
       expect(hourText.style?.fontSize, GainerTypography.readoutXL.fontSize);
-      expect(hourText.style?.color, colors.onAccent);
+      expect(hourText.style?.color, colors.primaryText);
       final face =
           tester
                   .widget<AnimatedContainer>(
@@ -90,7 +90,9 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      expect(face.color, colors.accent);
+      expect(face.color, colors.selectionFill);
+      expect((face.border! as Border).top.color, colors.selectionFrame);
+      expect((face.border! as Border).top.width, 1.5);
       expect(face.borderRadius, BorderRadius.circular(GainerRadii.chip));
       final minuteText = tester.widget<Text>(
         find.descendant(
@@ -101,7 +103,7 @@ void main() {
       expect(minuteText.style?.color, colors.primaryText);
     });
 
-    testWidgets('Rasterzellen in Geist 600 mit tnum, gewählt als Umkehrung', (
+    testWidgets('Rasterzellen in Geist 600 mit tnum, gewählt als Auswahlform', (
       tester,
     ) async {
       await tester.pumpWidget(harnessPicker());
@@ -116,7 +118,7 @@ void main() {
         text.style?.fontFeatures,
         contains(const FontFeature.tabularFigures()),
       );
-      expect(text.style?.color, colors.onAccent);
+      expect(text.style?.color, colors.primaryText);
       final face =
           tester
                   .widget<AnimatedContainer>(
@@ -127,7 +129,7 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      expect(face.color, colors.accent);
+      expect(face.color, colors.selectionFill);
       expect(face.borderRadius, BorderRadius.circular(GainerRadii.chip));
       // Ohne Häkchen: Das Raster hat dafür keinen Platz.
       expect(
@@ -214,19 +216,19 @@ void main() {
       await tester.pump(kPressTimeout);
       await tester.pumpAndSettle();
       expect(face(minute), isSameColorAs(pressedMinute));
-      expect(face(hour), colors.accent);
+      expect(face(hour), colors.selectionFill);
 
       await gesture.cancel();
       await tester.pumpAndSettle();
       expect(face(minute), colors.elevatedSurface);
-      expect(face(hour), colors.accent);
+      expect(face(hour), colors.selectionFill);
 
       gesture = await tester.startGesture(tester.getCenter(minute));
       await tester.pump(kPressTimeout);
-      expect(face(hour), colors.accent);
+      expect(face(hour), colors.selectionFill);
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(face(minute), colors.accent);
+      expect(face(minute), colors.selectionFill);
       expect(face(hour), colors.elevatedSurface);
     });
 

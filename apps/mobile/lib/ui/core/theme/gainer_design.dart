@@ -4,6 +4,7 @@ import 'gainer_color_world.dart';
 import 'gainer_color_worlds.dart';
 import 'gainer_colors.dart';
 import 'gainer_cupertino_theme.dart';
+import 'gainer_world_style.dart';
 
 /// Ebene, deren Palette gerade gilt (Spec 3.7).
 enum GainerLayer {
@@ -32,6 +33,11 @@ class GainerDesign extends StatelessWidget {
 
   static GainerColors colorsOf(BuildContext context) =>
       _scopeOf(context)?.colors ?? _fallback(context).page;
+
+  /// Stil der Palette im Kontext (R5 B.3): im Sheet der der Sheet-Palette,
+  /// im Anzeigefenster der der Fensterpalette.
+  static GainerWorldStyle styleOf(BuildContext context) =>
+      colorsOf(context).style;
 
   /// Gewählte Farbwelt; ohne Vorfahr-Widget die Standardwelt.
   static GainerColorWorld worldOf(BuildContext context) =>
@@ -72,8 +78,8 @@ class GainerDesign extends StatelessWidget {
   /// dieselbe dunkle Palette, mit „Kontrast erhöhen“ die HC-Fassung.
   ///
   /// Setzt auch `CupertinoTheme` und `MediaQuery.platformBrightness` auf
-  /// dunkel, damit Statusfarben (`GainerStatusColors`, `cardioZoneColor`)
-  /// im Fenster die dunklen Werte wählen.
+  /// dunkel, damit Cupertino-Bausteine im Fenster dunkel zeichnen;
+  /// Statusfarben kommen aus der Fensterpalette (`GainerStatusColors.infoOf`).
   static Widget window({required BuildContext context, required Widget child}) {
     final scope = _scopeOf(context);
     final world = scope?.world ?? GainerColorWorlds.standard;

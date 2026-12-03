@@ -14,6 +14,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
@@ -361,3 +362,23 @@ void phoneSize(WidgetTester tester, {double height = 844}) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
+
+/// Test-App wie `trainingTestApp`, aber mit wählbarer Farbwelt (R5 H.1
+/// Punkt 4: Cardio wird in Graphit und in Mitternacht dunkel geprüft).
+Widget cardioWorldApp({
+  required Widget home,
+  GainerColorWorld world = GainerColorWorlds.standard,
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+}) => CupertinoApp(
+  debugShowCheckedModeBanner: false,
+  theme: GainerTheme.forWorld(world, brightness),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      platformBrightness: brightness,
+      textScaler: TextScaler.linear(textScale),
+    ),
+    child: GainerDesign(colorWorld: world, child: child!),
+  ),
+  home: home,
+);

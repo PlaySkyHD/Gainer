@@ -77,7 +77,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-u-finish',
-    'Beenden mit Fehlwerten: Dialog nennt Übungen und Sätze',
+    'Beenden mit offenen Sätzen: kurze Frage mit der Zahl, „Mit Vorwerten '
+        'beenden“ tonal, „Ohne Werte beenden“ destruktiv',
     (d) async {
       await _startPlanWorkout(d);
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
@@ -122,8 +123,8 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-summary',
-    'Zusammenfassung nach „Vorwerte übernehmen“: Panels mit Kennungen, '
-        '„Training fortsetzen“ als Verweis',
+    'Zusammenfassung nach „Mit Vorwerten beenden“: Panels mit Kennungen, '
+        '„Training fortsetzen“ als Verweis, „Fertig“ fest unten',
     (d) async {
       await _startPlanWorkout(d);
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
@@ -132,7 +133,7 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
         () => Future<void>.delayed(const Duration(milliseconds: 1100)),
       );
       await d.tapText('Beenden');
-      await d.tapText('Vorwerte übernehmen');
+      await d.tapText('Mit Vorwerten beenden');
     },
   ),
   ScreenshotScenario(

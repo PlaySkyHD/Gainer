@@ -1,19 +1,30 @@
 /// Die acht Paletten einer Farbwelt mit den Eigenschaften, nach denen die
-/// Prüfregeln aus Spec 3.5 unterscheiden. Namen wie im Prüfskript
-/// `graphit_palettes.py`.
+/// Prüfregeln aus Spec 3.5 und R5 C.6 unterscheiden. Namen wie im
+/// Prüfskript `r5_palettes.py`.
 library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 final class PaletteCase {
-  const PaletteCase(this.name, this.colors, {required this.highContrast});
+  const PaletteCase(
+    this.name,
+    this.colors, {
+    required this.highContrast,
+    required this.family,
+  });
 
   /// `dark`, `darkSheet`, `light`, `lightHC`, `darkHC`, `darkSheetHC`,
   /// `window` oder `windowHC`.
   final String name;
   final GainerColors colors;
   final bool highContrast;
+
+  /// Familie der Neutralen (`graphit` oder `mitternacht`).
+  final GainerPaletteFamily family;
+
+  /// Stil der Palette (R5 B.3).
+  GainerWorldStyle get style => colors.style;
 
   /// Dunkle Paletten und die immer dunklen Anzeigefenster.
   bool get darkish => !name.startsWith('light');
@@ -24,13 +35,8 @@ final class PaletteCase {
   bool get isPage =>
       const {'dark', 'light', 'lightHC', 'darkHC'}.contains(name);
 
-  /// Helligkeit, nach der Statusfarben gewählt werden: Sheets und Fenster
-  /// sind dunkel.
-  Brightness get statusBrightness =>
-      darkish ? Brightness.dark : Brightness.light;
-
   /// Signalwert der Welt für diese Palette: Sheet und Fenster übernehmen den
-  /// Dunkelwert ihrer Stufe (`SIGNAL_SLOT` im Skript).
+  /// Dunkelwert ihrer Stufe (`SLOT` im Skript).
   Color signalOf(GainerColorWorld world) => switch ((darkish, highContrast)) {
     (true, false) => world.signals.dark,
     (true, true) => world.signals.darkHighContrast,
@@ -49,29 +55,29 @@ final class PaletteCase {
 List<PaletteCase> paletteCases(GainerColorWorld world) {
   final dark = world.palettes(Brightness.dark);
   final darkHighContrast = world.palettes(Brightness.dark, highContrast: true);
+  PaletteCase of(String name, GainerColors colors, {required bool hc}) =>
+      PaletteCase(name, colors, highContrast: hc, family: world.family);
   return [
-    PaletteCase('dark', dark.page, highContrast: false),
-    PaletteCase('darkSheet', dark.sheet, highContrast: false),
-    PaletteCase(
-      'light',
-      world.palettes(Brightness.light).page,
-      highContrast: false,
-    ),
-    PaletteCase(
+    of('dark', dark.page, hc: false),
+    of('darkSheet', dark.sheet, hc: false),
+    of('light', world.palettes(Brightness.light).page, hc: false),
+    of(
       'lightHC',
       world.palettes(Brightness.light, highContrast: true).page,
-      highContrast: true,
+      hc: true,
     ),
-    PaletteCase('darkHC', darkHighContrast.page, highContrast: true),
-    PaletteCase('darkSheetHC', darkHighContrast.sheet, highContrast: true),
-    PaletteCase('window', world.window(), highContrast: false),
-    PaletteCase(
-      'windowHC',
-      world.window(highContrast: true),
-      highContrast: true,
-    ),
+    of('darkHC', darkHighContrast.page, hc: true),
+    of('darkSheetHC', darkHighContrast.sheet, hc: true),
+    of('window', world.window(), hc: false),
+    of('windowHC', world.window(highContrast: true), hc: true),
   ];
 }
+
+/// Alle Welten × alle acht Paletten.
+List<(GainerColorWorld, PaletteCase)> allPaletteCases() => [
+  for (final world in GainerColorWorlds.all)
+    for (final palette in paletteCases(world)) (world, palette),
+];
 
 /// Seite unter einem Anzeigefenster: (Fensterpalette, Seitenpalette).
 List<(PaletteCase, PaletteCase)> windowOverPages(GainerColorWorld world) {

@@ -92,6 +92,14 @@ void main() {
       )
       .first;
 
+  /// Jetzt-Panel „Als Nächstes“ der Heute-Karte im Trainings-Tab mit [name]
+  /// als Titel; die Planliste darunter nennt dieselben Namen.
+  Finder nextPanel(String name) => findTodayPanel(name, kicker: 'Als Nächstes');
+
+  /// Titel des Jetzt-Panels „Als Nächstes“, etwa für langes Drücken.
+  Finder nextTitle(String name) =>
+      find.descendant(of: nextPanel(name), matching: find.text(name));
+
   group('Heute-Karte in der Reihenfolge', () {
     testWidgets('Als Nächstes mit Starten startet den Plan', (tester) async {
       await tester.runAsync(() async {
@@ -105,7 +113,7 @@ void main() {
       });
       await pumpSection(tester);
 
-      expect(find.text('Als Nächstes: B'), findsOneWidget);
+      expect(nextPanel('B'), findsOneWidget);
       expect(find.text('Ruhetag'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('training-today-start')));
       await settle(tester);
@@ -175,7 +183,7 @@ void main() {
       });
       await pumpSection(tester);
 
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
       expect(find.text('Diese Woche: 2 von 3 Trainingstagen'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Diese Woche: 2 von 3 Trainingstagen'),
@@ -187,7 +195,7 @@ void main() {
     testWidgets('Ohne Wochenziel keine Zeile', (tester) async {
       await tester.runAsync(seedSequence);
       await pumpSection(tester);
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
       expect(find.textContaining('Diese Woche'), findsNothing);
     });
 
@@ -204,7 +212,7 @@ void main() {
         harness.now = DateTime.utc(2026, 10, 17, 9);
       });
       await pumpSection(tester);
-      expect(find.text('Als Nächstes: B'), findsOneWidget);
+      expect(nextPanel('B'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('training-today-actions')));
       await settle(tester);
@@ -227,7 +235,7 @@ void main() {
 
       await tester.tap(find.text('Überspringen'));
       await settle(tester);
-      expect(find.text('Als Nächstes: C'), findsOneWidget);
+      expect(nextPanel('C'), findsOneWidget);
       expect(find.byType(CupertinoMenuItem), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('training-today-actions')));
@@ -239,7 +247,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
 
       final schedule = await readSchedule(tester);
       expect(schedule!.validFrom, LocalDay(2026, 10, 17));
@@ -264,9 +272,9 @@ void main() {
         harness.now = DateTime.utc(2026, 10, 17, 9);
       });
       await pumpSection(tester);
-      expect(find.text('Als Nächstes: B'), findsOneWidget);
+      expect(nextPanel('B'), findsOneWidget);
 
-      await tester.longPress(find.text('Als Nächstes: B'));
+      await tester.longPress(nextTitle('B'));
       await settle(tester);
       expect(find.text('Überspringen'), findsOneWidget);
       expect(find.text('Danach: C'), findsOneWidget);
@@ -275,9 +283,9 @@ void main() {
 
       await tester.tap(find.text('Überspringen'));
       await settle(tester);
-      expect(find.text('Als Nächstes: C'), findsOneWidget);
+      expect(nextPanel('C'), findsOneWidget);
 
-      await tester.longPress(find.text('Als Nächstes: C'));
+      await tester.longPress(nextTitle('C'));
       await settle(tester);
       await tester.tap(find.text('Als Nächstes festlegen…'));
       await settle(tester);
@@ -285,7 +293,7 @@ void main() {
       expect(find.text('Ist gerade als Nächstes dran.'), findsOneWidget);
       await tester.tap(find.text('A').last);
       await settle(tester);
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
     });
 
     testWidgets('VoiceOver-Aktion „Tagesaktionen“ öffnet das Kontext-Sheet', (
@@ -294,12 +302,12 @@ void main() {
       final semantics = tester.ensureSemantics();
       await tester.runAsync(seedSequence);
       await pumpSection(tester);
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
 
       final node = tester.getSemantics(
         find
             .ancestor(
-              of: find.text('Als Nächstes: A'),
+              of: nextPanel('A'),
               matching: find.byWidgetPredicate(
                 (widget) =>
                     widget is Semantics &&
@@ -351,7 +359,8 @@ void main() {
       );
       await settle(tester);
 
-      expect(find.text('A'), findsOneWidget);
+      // Wie jedes Training von heute mit dem Kicker „Heute · Training“.
+      expect(findTodayPanel('A', kicker: 'Heute · Training'), findsOneWidget);
       expect(find.text('Diese Woche: 0 von 2 Trainingstagen'), findsOneWidget);
       expect(
         TrainingTodayCard.showsMainAction(projection, running: false),
@@ -389,7 +398,7 @@ void main() {
   }
 
   group('Rhythmus-Editor Reihenfolge', () {
-    testWidgets('Segment Reihenfolge, Hinweis und Speichern', (tester) async {
+    testWidgets('Segment Reihenfolge, Hinweis und Sichern', (tester) async {
       await tester.runAsync(() => seedPlans(['A', 'B', 'C']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -426,7 +435,7 @@ void main() {
       expect(schedule.slots, hasLength(3));
       expect(schedule.weeklyGoal, 3);
       expect(schedule.nextPlanId, isNull);
-      expect(find.text('Als Nächstes: A'), findsOneWidget);
+      expect(nextPanel('A'), findsOneWidget);
     });
 
     testWidgets('Plan entfernen, erneut hinzufügen, doppelt nicht wählbar', (
@@ -469,7 +478,7 @@ void main() {
       expect([for (final s in schedule!.slots) names[s.planId]], ['B', 'A']);
     });
 
-    testWidgets('Ohne Plan ist Speichern deaktiviert', (tester) async {
+    testWidgets('Ohne Plan ist Sichern deaktiviert', (tester) async {
       await tester.runAsync(() => seedPlans(['A']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -591,7 +600,7 @@ void main() {
 
       final schedule = await readSchedule(tester);
       expect(schedule!.nextPlanId, isNotNull);
-      expect(find.text('Als Nächstes: C'), findsOneWidget);
+      expect(nextPanel('C'), findsOneWidget);
     });
 
     for (final scale in [1.3, 1.5, 2.0]) {

@@ -116,3 +116,17 @@ void usePhoneSize(WidgetTester tester) {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 }
+
+/// Karte „Heute“ als Jetzt-Panel (R5 E #8) mit dem Planname [title] als
+/// Titel. Der [kicker] ist im Trainings-Tab „Heute“, in der Reihenfolge „Als
+/// Nächstes“ und in der Übersicht „Heute · Training“.
+Finder findTodayPanel(String title, {String kicker = 'Heute'}) =>
+    find.descendant(
+      of: find.byKey(const ValueKey('training-today-card')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is GainerNowPanel &&
+            widget.kicker == kicker &&
+            widget.title == title,
+      ),
+    );

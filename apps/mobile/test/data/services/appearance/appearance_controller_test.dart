@@ -152,10 +152,12 @@ void main() {
       final controller = AppearanceController(store: store, platform: platform);
       addTearDown(controller.dispose);
 
-      await controller.setColorWorld('mint');
+      await controller.setColorWorld('mitternacht');
 
-      expect(controller.value.colorWorldId, 'mint');
-      expect(store.saved, [const AppearanceSettings(colorWorldId: 'mint')]);
+      expect(controller.value.colorWorldId, 'mitternacht');
+      expect(store.saved, [
+        const AppearanceSettings(colorWorldId: 'mitternacht'),
+      ]);
       expect(platform.styles, isEmpty);
     });
 

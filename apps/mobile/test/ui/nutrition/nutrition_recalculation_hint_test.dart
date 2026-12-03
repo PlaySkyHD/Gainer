@@ -319,6 +319,9 @@ void main() {
       final harness = await _pump(tester, observed: _missed);
 
       await tester.scrollUntilVisible(_apply, 120, scrollable: _page());
+      // Der Kalorienbogen (R5 D.1) ist höher; ganz ins Bild holen.
+      await tester.ensureVisible(_apply);
+      await tester.pumpAndSettle();
       await tester.tap(_apply);
       await tester.pump();
       await tester.pump();
@@ -344,6 +347,9 @@ void main() {
     ) async {
       final harness = await _pump(tester, observed: _missed);
       await tester.scrollUntilVisible(_apply, 120, scrollable: _page());
+      // Der Kalorienbogen (R5 D.1) ist höher; ganz ins Bild holen.
+      await tester.ensureVisible(_apply);
+      await tester.pumpAndSettle();
 
       // Die Zielphase von heute wird ersetzt, bevor „Anpassen“ greift.
       await harness.repository.saveTargets(

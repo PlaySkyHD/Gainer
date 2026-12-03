@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
+import '../../../domain/models/body/body_goal_progress.dart';
+import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -10,6 +12,7 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart'
     show formatGermanDate, formatGermanLongDate;
 import '../../core/theme.dart';
+import '../body/body_goal_progress_view.dart';
 import '../training/training_format.dart';
 import 'bodyweight_missing_hint.dart';
 import 'progress_view_model.dart';
@@ -29,11 +32,17 @@ class TodayWeightOverview extends StatelessWidget {
     required this.weightUnit,
     this.onTap,
     this.checkInIsMainAction = false,
+    this.checkIn,
     super.key,
   });
 
   final ProgressViewModel viewModel;
   final DateTime today;
+
+  /// Gewichtspanel im Check-in-Tab statt in der Übersicht: ohne
+  /// Ziel-Fortschritt und, wenn heute gewogen, mit der Kopfzeile „Heute
+  /// erfasst“ ([WeightPanelInCheckIn]).
+  final WeightPanelInCheckIn? checkIn;
 
   /// Zielgewicht des lokal gespeicherten aktiven Körperziels. Es ersetzt
   /// wie [todayWeightKg] den Dashboard-Wert, damit ein gerade geändertes
@@ -88,10 +97,87 @@ class TodayWeightOverview extends StatelessWidget {
             unit: weightUnit,
             onTap: onTap,
             checkInIsMainAction: checkInIsMainAction,
+            checkIn: checkIn,
           ),
       ],
     );
   }
+}
+
+/// Gewichtspanel im Check-in-Tab ([TodayWeightOverview.checkIn]):
+///
+/// - Der Ziel-Fortschritt fehlt; er steht dort unter „Körperziel“.
+/// - Ist heute gewogen, ersetzt [recordedHeader] („Heute erfasst“ mit
+///   „Bearbeiten“) die Kennung „GEWICHT“, damit das Gewicht nicht in einem
+///   eigenen Panel darüber noch einmal steht (Council R4 N4). Das Alter
+///   „Heute“ unter der Anzeige entfällt, der Trend-Chip rückt an seine
+///   Stelle. Die Kopfzeile liest das Gewicht vor, die Anzeige schweigt.
+@immutable
+final class WeightPanelInCheckIn {
+  const WeightPanelInCheckIn({this.recordedHeader});
+
+  /// Kopfzeile, wenn heute gewogen ist; ohne Eintrag null.
+  final Widget? recordedHeader;
+}
+
+/// Ziel-Fortschritt des Gewichtspanels aus dem Ziel und dem Verlauf des
+/// Dashboards. Ein lokal gesichertes Gewicht von heute ([todayWeightKg])
+/// ersetzt den Tageswert des Dashboards, auch wenn es niedriger ist. Weicht
+/// das lokal gesicherte Zielgewicht ([localGoalKg]) vom Dashboard ab, ist
+/// dessen Ziel veraltet: dann null bis zum nächsten Abruf, statt eines
+/// falschen Fortschritts.
+({BodyGoalProgress progress, BodyGoalTarget goal})? overviewGoalProgress(
+  ApiDashboardInsights data, {
+  required DateTime today,
+  double? todayWeightKg,
+  double? localGoalKg,
+}) {
+  final active = data.activeGoal;
+  final goal = active == null ? null : _dashboardGoal(active);
+  if (goal == null || !_sameWeight(localGoalKg ?? goal.targetWeightKg, goal)) {
+    return null;
+  }
+  final todayIso = _isoDate(today);
+  final progress = BodyGoalProgress.evaluate(
+    goal: goal,
+    weights: [
+      for (final point in data.weightSeries)
+        if (_dayPart(point.date) case final day?
+            when todayWeightKg == null || day != todayIso)
+          (date: day, weightKg: point.weightKg),
+      if (todayWeightKg case final kg?) (date: todayIso, weightKg: kg),
+    ],
+    today: todayIso,
+  );
+  return progress == null ? null : (progress: progress, goal: goal);
+}
+
+/// Ziel des Dashboards als Eingabe der Rechnung; die Art kommt je nach
+/// Server groß oder klein geschrieben. Null bei unbekannter Art.
+BodyGoalTarget? _dashboardGoal(ApiActiveGoalInsight active) {
+  final kind = BodyGoalKind.values
+      .where((value) => value.name == active.kind.toLowerCase())
+      .firstOrNull;
+  if (kind == null) return null;
+  return (
+    kind: kind,
+    startWeightKg: active.startWeightKg,
+    targetWeightKg: active.targetWeightKg,
+    startDate: active.startDate,
+    targetDate: active.targetDate,
+  );
+}
+
+/// Gleiches Zielgewicht auf Hundertstel kg.
+bool _sameWeight(double kg, BodyGoalTarget goal) =>
+    (kg * 100).round() == (goal.targetWeightKg * 100).round();
+
+/// Datumsteil `YYYY-MM-DD` eines Messpunkts, ohne Uhrzeit und Versatz wie
+/// im Verlauf; null, wenn das Datum nicht lesbar ist.
+String? _dayPart(String date) {
+  if (date.length < 10) return null;
+  final day = date.substring(0, 10);
+  return DateTime.tryParse(day) == null ? null : day;
 }
 
 /// Trainingsübersicht der letzten Tage mit Hinweisen zum Dashboard-Stand.
@@ -186,10 +272,15 @@ class _OverviewPanel extends StatelessWidget {
     required this.onTap,
     required this.children,
     this.chip,
+    this.header,
   });
 
   final String kennung;
   final Widget? chip;
+
+  /// Eigene Kopfzeile statt der Kennung (etwa „Heute erfasst“); der Chip
+  /// steht dann nicht im Kopf.
+  final Widget? header;
 
   /// Ohne Ziel ist das Panel reine Anzeige: kein Pfeil, kein Button.
   final VoidCallback? onTap;
@@ -205,6 +296,26 @@ class _OverviewPanel extends StatelessWidget {
     final chevron = onTap == null
         ? null
         : Icon(CupertinoIcons.chevron_forward, size: 16, color: colors.control);
+    if (header case final head?) {
+      // Kopfzeile zuerst: Der übrige Inhalt ist ein eigener Knoten, sonst
+      // liest VoiceOver ihn vor der Kopfzeile.
+      return GainerCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head,
+            const SizedBox(height: GainerSpacing.s),
+            Semantics(
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final panel = GainerCard(
       header: GainerPanelHeader(
         kennung: kennung,
@@ -325,6 +436,7 @@ class _WeightCard extends StatelessWidget {
     required this.unit,
     required this.onTap,
     required this.checkInIsMainAction,
+    required this.checkIn,
     this.todayWeightKg,
     this.todayBodyFatPercent,
     this.todayLeanBodyMassKg,
@@ -333,6 +445,7 @@ class _WeightCard extends StatelessWidget {
 
   final ApiDashboardInsights data;
   final DateTime today;
+  final WeightPanelInCheckIn? checkIn;
   final double? todayWeightKg;
 
   /// Lokales Zielgewicht; ersetzt das des Dashboards.
@@ -356,10 +469,17 @@ class _WeightCard extends StatelessWidget {
         tap != null && (latest == null || latest.date != _isoDate(today))
         ? _CheckInButton(mainAction: checkInIsMainAction, onPressed: tap)
         : null;
+    final chip = latest == null || trend == null
+        ? null
+        : _TrendChip(trend, unit);
+    // Im Check-in-Tab und heute gewogen: „Heute erfasst“ als Kopfzeile, der
+    // Chip statt des Alters unter der Anzeige.
+    final recorded = local == null ? null : checkIn?.recordedHeader;
     return _OverviewPanel(
       kennung: 'Gewicht',
       onTap: tap,
-      chip: latest == null || trend == null ? null : _TrendChip(trend, unit),
+      header: recorded,
+      chip: recorded == null ? chip : null,
       children: [
         if (latest == null)
           const _SecondaryText('Noch kein Gewicht')
@@ -369,15 +489,37 @@ class _WeightCard extends StatelessWidget {
             latest: latest,
             today: today,
             unit: unit,
-            goalKg: goalWeightKg ?? data.activeGoal?.targetWeightKg,
-            todayBodyFatPercent: todayBodyFatPercent,
-            todayLeanBodyMassKg: todayLeanBodyMassKg,
+            goal: (
+              kg: goalWeightKg ?? data.activeGoal?.targetWeightKg,
+              progress: checkIn == null ? _goalProgress() : null,
+            ),
+            todayComposition: (
+              fatPercent: todayBodyFatPercent,
+              leanKg: todayLeanBodyMassKg,
+            ),
+            recordedTrend: recorded == null ? null : (chip: chip),
           ),
         if (invite != null) ...[
           const SizedBox(height: GainerSpacing.s),
           SizedBox(width: double.infinity, child: invite),
         ],
       ],
+    );
+  }
+
+  /// Ziel-Fortschritt unter Anzeige und Alter; null ohne Ziel.
+  Widget? _goalProgress() {
+    final result = overviewGoalProgress(
+      data,
+      today: today,
+      todayWeightKg: todayWeightKg,
+      localGoalKg: goalWeightKg,
+    );
+    if (result == null) return null;
+    return BodyGoalProgressView(
+      progress: result.progress,
+      goal: result.goal,
+      unit: unit,
     );
   }
 }
@@ -413,58 +555,81 @@ class _WeightValues extends StatelessWidget {
     required this.latest,
     required this.today,
     required this.unit,
-    required this.goalKg,
-    required this.todayBodyFatPercent,
-    required this.todayLeanBodyMassKg,
+    required this.goal,
+    required this.todayComposition,
+    required this.recordedTrend,
   });
 
   final ApiDashboardInsights data;
   final ApiWeightPoint latest;
+
+  /// Zielgewicht für Verlauf und Ziellinie und der Ziel-Fortschritt
+  /// zwischen Alter und Verlauf (R5 F.2).
+  final ({double? kg, Widget? progress}) goal;
   final DateTime today;
   final WeightUnit unit;
-  final double? goalKg;
-  final double? todayBodyFatPercent;
-  final double? todayLeanBodyMassKg;
+
+  /// Lokal gespeicherte Waagenwerte von heute.
+  final ({double? fatPercent, double? leanKg}) todayComposition;
+
+  /// Heute gewogen unter der Kopfzeile „Heute erfasst“: Die Anzeige
+  /// schweigt für VoiceOver (die Kopfzeile liest das Gewicht), und statt
+  /// des Alters steht der Trend-Chip darunter. Sonst null.
+  final ({Widget? chip})? recordedTrend;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final value = formatGermanNumber(unit.fromKg(latest.weightKg));
-    final goal = goalKg;
+    final goalKg = goal.kg;
     final series = data.weightSeries.length > 1;
+    final recorded = recordedTrend;
+    final readout = GainerReadout(
+      key: const ValueKey('overview-weight'),
+      value: value,
+      unit: unit.label,
+      size: GainerReadoutSize.xl,
+      semanticsLabel: _spokenWeight(value, unit),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GainerReadout(
-          key: const ValueKey('overview-weight'),
-          value: value,
-          unit: unit.label,
-          size: GainerReadoutSize.xl,
-          semanticsLabel: _spokenWeight(value, unit),
-        ),
-        const SizedBox(height: GainerSpacing.xxs),
-        _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
+        if (recorded == null) ...[
+          readout,
+          const SizedBox(height: GainerSpacing.xxs),
+          _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
+        ] else ...[
+          ExcludeSemantics(child: readout),
+          if (recorded.chip case final chip?) ...[
+            const SizedBox(height: GainerSpacing.xs),
+            Align(alignment: AlignmentDirectional.centerStart, child: chip),
+          ],
+        ],
+        if (goal.progress case final progress?) ...[
+          const SizedBox(height: GainerSpacing.m),
+          progress,
+        ],
         if (series) ...[
           const SizedBox(height: GainerSpacing.s),
           _WeightChart(
             points: data.weightSeries,
             unit: unit,
-            goalKg: goal,
+            goalKg: goalKg,
             today: today,
           ),
         ],
         _BodyCompositionLines(
           data: data.bodyComposition,
           todayIso: _isoDate(today),
-          todayBodyFatPercent: todayBodyFatPercent,
-          todayLeanBodyMassKg: todayLeanBodyMassKg,
+          todayBodyFatPercent: todayComposition.fatPercent,
+          todayLeanBodyMassKg: todayComposition.leanKg,
           unit: unit,
         ),
         // Mit Verlauf steht das Ziel an der Grafik.
-        if (goal != null && !series) ...[
+        if (goalKg != null && !series) ...[
           const SizedBox(height: GainerSpacing.xs),
           Text(
-            'Ziel ${formatBodyWeight(goal, unit)}',
+            'Ziel ${formatBodyWeight(goalKg, unit)}',
             style: GainerTypography.footnote.copyWith(
               color: colors.secondaryText,
             ),

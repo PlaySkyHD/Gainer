@@ -17,6 +17,7 @@ public sealed class GainerMcpTools(
     IExerciseCatalogQueries catalog,
     IExerciseResolver exercises,
     IMobilityCatalogQueries mobility,
+    BodyGoalProgressReader goalProgress,
     TimeProvider timeProvider)
 {
     private const int MaximumWorkouts = 50;
@@ -31,7 +32,8 @@ public sealed class GainerMcpTools(
         "(body fat in percent and lean body mass in kg: latest value with its day, change from the period's first to " +
         "its latest measurement, and the series of measured days; null without any measurement in the period), " +
         "average daily nutrition and strength training (workouts, workouts in the period's last 7 days, volume, best " +
-        "set). Weights in kg, volume in kg × repetitions. Call twice with endDaysAgo to compare periods.")]
+        "set). Weights in kg, volume in kg × repetitions. Call twice with endDaysAgo to compare periods. " +
+        "goal.progress is always as of today, whatever the period.")]
     public async Task<OverviewResult> GetOverview(
         [Description("Length of the period in days: 7, 30 or 90.")] int days = 30,
         [Description("How many days before today the period ends; 0 ends today.")] int endDaysAgo = 0,
@@ -53,7 +55,12 @@ public sealed class GainerMcpTools(
             data.From,
             data.Through,
             data.ActiveGoal is { } goal
-                ? new GoalResult(goal.Kind.ToString(), goal.StartWeightKg, goal.TargetWeightKg, goal.TargetDate)
+                ? new GoalResult(
+                    goal.Kind.ToString(),
+                    goal.StartWeightKg,
+                    goal.TargetWeightKg,
+                    goal.TargetDate,
+                    await goalProgress.ReadAsync(cancellationToken))
                 : null,
             new WeightResult(
                 data.LatestWeight?.WeightKg,
@@ -313,7 +320,16 @@ public sealed record BodyCompositionValueResult(DateOnly Date, decimal Latest, d
 
 public sealed record BodyCompositionPointResult(DateOnly Date, decimal? BodyFatPercent, decimal? LeanBodyMassKg);
 
-public sealed record GoalResult(string Kind, decimal StartWeightKg, decimal TargetWeightKg, DateOnly? TargetDate);
+/// <summary>
+/// The active goal. <see cref="Progress"/> is always as of today: in get_overview whatever the period, in set_body_goal
+/// for the goal just saved.
+/// </summary>
+public sealed record GoalResult(
+    string Kind,
+    decimal StartWeightKg,
+    decimal TargetWeightKg,
+    DateOnly? TargetDate,
+    BodyGoalProgressResult? Progress = null);
 
 public sealed record WeightResult(
     decimal? LatestKg,

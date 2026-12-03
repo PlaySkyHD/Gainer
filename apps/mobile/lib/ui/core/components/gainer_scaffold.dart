@@ -398,9 +398,10 @@ class _ListTitle extends StatelessWidget {
               opacity: eyebrowOpacity,
               child: KeyedSubtree(
                 key: eyebrowKey,
-                // Ein zu langer Text fällt wie ein Abschnittskopf auf Geist
-                // zurück, statt im Debug-Build am Assert zu scheitern.
-                child: gainerSectionTitle(context, eyebrow),
+                // Kicker über dem Titel (R5 D.3). Ein zu langer Text fällt
+                // auf Geist zurück, statt im Debug-Build am Assert zu
+                // scheitern.
+                child: gainerPanelKennung(context, eyebrow, kicker: true),
               ),
             ),
             const SizedBox(height: _eyebrowGap),

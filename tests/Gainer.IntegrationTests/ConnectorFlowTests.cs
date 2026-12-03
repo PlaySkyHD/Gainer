@@ -1837,7 +1837,8 @@ public sealed partial class ConnectorFlowTests
         await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
-    private async Task<WebApplication> CreateApplicationAsync()
+    /// <param name="configureServices">Replaces services after the API registered them, e.g. to inject a failure.</param>
+    private async Task<WebApplication> CreateApplicationAsync(Action<IServiceCollection>? configureServices = null)
     {
         connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
@@ -1854,6 +1855,7 @@ public sealed partial class ConnectorFlowTests
         builder.AddGainerIdentity();
         // The food catalog answers from memory: no Open Food Facts call in tests.
         builder.Services.AddSingleton<IExternalFoodCatalog, FakeFoodCatalog>();
+        configureServices?.Invoke(builder.Services);
         var app = builder.Build();
         app.MapGainerApi();
         await app.StartAsync(TestContext.CancellationToken);

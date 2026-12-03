@@ -40,6 +40,7 @@ class GainerKennung extends StatelessWidget {
     this.semanticsLabel,
     this.color,
     this.textAlign,
+    this.kicker = false,
     super.key,
   });
 
@@ -49,8 +50,13 @@ class GainerKennung extends StatelessWidget {
   /// Ersetzt die gesprochene Fassung von [text].
   final String? semanticsLabel;
 
-  /// Standard ist `secondaryText`.
+  /// Standard ist `secondaryText`, als [kicker] die Rolle `kicker`.
   final Color? color;
+
+  /// Kicker direkt über einem Hero-Titel bzw. einer Hero-Anzeige (R5 D.3):
+  /// Eyebrow der Übersicht, Kopf des Jetzt-Panels, „PAUSE · VON 3:00“. In
+  /// Mitternacht farbig (Akzenttext), sonst `secondaryText`.
+  final bool kicker;
 
   final TextAlign? textAlign;
 
@@ -69,7 +75,7 @@ class GainerKennung extends StatelessWidget {
           kennungCase(text),
           textAlign: textAlign,
           style: GainerTypography.kennung.copyWith(
-            color: color ?? colors.secondaryText,
+            color: color ?? (kicker ? colors.kicker : colors.secondaryText),
           ),
         ),
       ),
