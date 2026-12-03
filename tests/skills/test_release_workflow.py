@@ -1,4 +1,5 @@
 """Structure of release.yml and the reusable deploy.yml/mobile.yml, read as text without PyYAML."""
+import json
 import os
 from pathlib import Path
 import re
@@ -53,7 +54,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("\nconcurrency:\n  group: release\n  cancel-in-progress: false\n", self.source)
 
     def test_job_order(self):
-        self.assertEqual(["validate", "backend", "ios", "publish"], list(self.jobs))
+        self.assertEqual(["validate", "backend", "ios", "testflight-notes", "publish"], list(self.jobs))
         self.assertNotIn("needs:", self.jobs["validate"])
         self.assertIn("    needs: validate\n", self.jobs["backend"])
         self.assertIn("    needs: [validate, backend]\n", self.jobs["ios"])
@@ -64,6 +65,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(["validate", "publish"], writers)
         self.assertEqual({"contents": "read", "packages": "write"}, permissions(self.jobs["backend"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["ios"]))
+        self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-notes"]))
 
     def test_validate_requires_main_and_runs_guard(self):
         validate = self.jobs["validate"]
@@ -88,6 +90,31 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("build_number", ios)
         self.assertNotIn("environment:", ios)
 
+    def test_validate_exposes_app_notes(self):
+        validate = self.jobs["validate"]
+        self.assertIn("      app_notes: ${{ steps.guard.outputs.app_notes }}\n", validate)
+        self.assertIn("      has_app_notes: ${{ steps.guard.outputs.has_app_notes }}\n", validate)
+        self.assertIn("      release_notes: ${{ needs.validate.outputs.app_notes }}\n", self.jobs["ios"])
+
+    def test_testflight_notes_job(self):
+        job = self.jobs["testflight-notes"]
+        self.assertIn("    needs: [validate, ios]\n", job)
+        self.assertIn("    if: ${{ needs.validate.outputs.has_app_notes == 'true' }}\n", job)
+        self.assertIn("    environment: ios-beta\n", job)
+        self.assertIn("    runs-on: ubuntu-latest\n", job)
+        self.assertIn("    timeout-minutes: 60\n", job)
+        self.assertIn("          ref: main\n          fetch-depth: 1\n", job)
+        self.assertIn("      APP_BUILD_NUMBER: ${{ needs.ios.outputs.build_number }}\n".replace("      ", "          ", 1), job)
+        self.assertIn("        run: python3 scripts/testflight_whats_new.py\n", job)
+
+    def test_publish_does_not_wait_for_testflight_notes(self):
+        self.assertNotIn("testflight-notes", self.jobs["publish"])
+
+    def test_secrets_and_notes_only_in_env(self):
+        for name, job in self.jobs.items():
+            for run in re.findall(r"(?ms)^        run: (.*?)(?=^      - name:|\Z)", job):
+                self.assertNotIn("${{", run, name)
+
     def test_publish_uses_guard_publish_mode(self):
         self.assertIn("--publish --release-id", self.jobs["publish"])
 
@@ -107,6 +134,9 @@ class ReusableWorkflowTests(unittest.TestCase):
         for name in ("build_signed_ipa", "upload_testflight", "build_number", "marketing_version"):
             self.assertIn(f"      {name}:\n", dispatch)
             self.assertIn(f"      {name}:\n", call)
+        # Only the release call passes notes; manual runs bundle the checked-in {}.
+        self.assertIn("      release_notes:\n", call)
+        self.assertNotIn("release_notes", dispatch)
         # A manual run cannot name a commit: only the release call passes its validated SHA.
         self.assertIn("      ref:\n", call)
         self.assertNotIn("      ref:\n", dispatch)
@@ -124,6 +154,66 @@ class ReusableWorkflowTests(unittest.TestCase):
         self.assertEqual(["ios-simulator", "flutter-checks", "flutter-tests"],
                          re.search(r"needs: \[([^\]]+)\]", mobile["signed-ipa"]).group(1).split(", "))
         self.assertIn('--is-ancestor "$(git rev-parse HEAD)" FETCH_HEAD', mobile["signed-ipa"])
+
+
+    def test_mobile_returns_build_number_of_signed_ipa(self):
+        source = text("mobile.yml")
+        call = section(source, "\n  workflow_call:\n", "\npermissions:")
+        self.assertIn("    outputs:\n      build_number:\n", call)
+        self.assertIn("value: ${{ jobs.signed-ipa.outputs.build_number }}", call)
+        self.assertIn("    outputs:\n      build_number: ${{ steps.build-version.outputs.build_number }}\n",
+                      jobs(source)["signed-ipa"])
+
+    def test_release_notes_bundled_before_build_and_only_via_env(self):
+        signed = jobs(text("mobile.yml"))["signed-ipa"]
+        steps = re.findall(r"(?m)^      - name: (.+)$", signed)
+        self.assertEqual(steps.index("Build and export signed IPA") - 1, steps.index("Bundle release notes"))
+        step = signed.split("      - name: Bundle release notes\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("        if: ${{ inputs.release_notes }}\n", step)
+        self.assertIn("          RELEASE_NOTES: ${{ inputs.release_notes }}\n", step)
+        self.assertNotIn("${{", step.split("        run: |\n", 1)[1])
+        self.assertNotIn("${{ inputs.release_notes }}", step_run(jobs(text("mobile.yml"))["signed-ipa"],
+                                                                 "Build and export signed IPA"))
+
+    def test_checked_in_asset_is_empty_and_bundled(self):
+        mobile = ROOT / "apps/mobile"
+        self.assertEqual("{}", (mobile / "assets/release_notes/release_notes.json").read_text().strip())
+        self.assertIn("    - assets/release_notes/\n", (mobile / "pubspec.yaml").read_text())
+
+
+class BundleReleaseNotesStepTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.asset = self.root / "apps/mobile/assets/release_notes/release_notes.json"
+        self.asset.parent.mkdir(parents=True)
+        self.asset.write_text("{}\n")
+        self.script = step_run(jobs(text("mobile.yml"))["signed-ipa"], "Bundle release notes")
+
+    def bundle(self, notes, version="0.3.0"):
+        result = subprocess.run(["bash", "--noprofile", "--norc", "-c", self.script], cwd=self.root, text=True,
+                                capture_output=True,
+                                env=dict(os.environ, RELEASE_NOTES=notes, APP_MARKETING_VERSION=version))
+        return result.returncode, self.asset.read_text(), result.stdout + result.stderr
+
+    def test_valid_notes_are_written(self):
+        notes = '{"version":"0.3.0","sections":[{"title":"Neu und verbessert","items":["Heatmap $(id) `x`"]}]}'
+        code, asset, out = self.bundle(notes)
+        self.assertEqual(0, code, out)
+        self.assertEqual(json.loads(notes), json.loads(asset))
+
+    def test_invalid_json_fails(self):
+        code, asset, out = self.bundle("{nope")
+        self.assertNotEqual(0, code)
+        self.assertIn("not valid JSON", out)
+        self.assertEqual("{}\n", asset)
+
+    def test_other_version_fails(self):
+        code, asset, out = self.bundle('{"version":"0.2.0","sections":[]}')
+        self.assertNotEqual(0, code)
+        self.assertIn("another version", out)
+        self.assertEqual("{}\n", asset)
 
 
 class RefGuardStepTests(unittest.TestCase):

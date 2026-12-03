@@ -78,7 +78,20 @@ class ValidateTests(unittest.TestCase):
             self.addCleanup(os.environ.pop, "GITHUB_OUTPUT", None)
             code, out = run_guard(FakeApi())
             self.assertEqual(0, code, out)
-            self.assertEqual("marketing_version=0.3.0\nrelease_id=7\n", output.read_text())
+            app_notes = '{"version":"0.3.0","sections":[{"title":"Neu und verbessert","items":["Etwas Neues."]}]}'
+            self.assertEqual(f"marketing_version=0.3.0\nrelease_id=7\napp_notes={app_notes}\nhas_app_notes=true\n",
+                             output.read_text())
+
+    def test_internal_only_notes_have_no_app_notes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "out"
+            os.environ["GITHUB_OUTPUT"] = str(output)
+            self.addCleanup(os.environ.pop, "GITHUB_OUTPUT", None)
+            code, out = run_guard(FakeApi(releases=[draft(body=MARKER + "\n\n## Intern\n\n- Nur intern.\n")]))
+            self.assertEqual(0, code, out)
+            lines = output.read_text().splitlines()
+            self.assertIn('app_notes={"version":"0.3.0","sections":[]}', lines)
+            self.assertIn("has_app_notes=false", lines)
 
     def test_missing_draft(self):
         self.assert_rejected(FakeApi(releases=[]), "skill 'release'")

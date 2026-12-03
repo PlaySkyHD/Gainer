@@ -34,6 +34,8 @@ flutter:
   assets:
     - assets/sounds/
     - assets/food/
+    # Release Notes des Builds; der Release-Workflow ersetzt die leere Fassung.
+    - assets/release_notes/
     # Lizenz der gebündelten Geist-Schriften (SIL OFL 1.1), für die
     # LicenseRegistry; die TTFs stehen unter fonts.
     - assets/fonts/geist/OFL.txt
