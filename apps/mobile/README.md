@@ -12,7 +12,8 @@ See the repository [README](../../README.md) for the feature overview.
 archive SHA-256 values, iOS deployment target and pinned macOS/Xcode runner. The
 Windows SDK is cached under the repository's ignored `artifacts/flutter-sdk`
 directory and is deliberately separate from any preinstalled Flutter SDK.
-CI runs on GitHub's `macos-15` runner, currently an Apple Silicon ARM64 image,
+CI runs on GitHub's `xcode-27` runner with pinned Xcode 27.1 (iOS 27 SDK, as App
+Store Connect requires from April 2027), an Apple Silicon ARM64 image,
 and downloads the official ARM64 archive for the same Flutter 3.47.7 revision
 and Dart 3.13.5 used by the Windows SDK. It verifies the archive SHA-256 and
 checks the runner architecture before use, avoiding Rosetta translation. The
@@ -68,9 +69,9 @@ document a possible first-boot failure after a macOS upgrade and recommend
 generating the dyld shared cache before boot. For a single selected runtime,
 the CI mitigation uses the targeted update form also used by
 [Chromium's iOS simulator setup](https://chromium.googlesource.com/chromium/src/+/93b31d4424cb0fddb7cb5a901f21eb9859270658/ios/build/bots/scripts/iossim_util.py).
-It runs on pinned Xcode 26.3; applicability to this run is not confirmed. The
-change retains the full XCTest suite and uploads its result bundle when one is
-produced.
+That run used the then-pinned Xcode 26.3 on `macos-15`; applicability is not
+confirmed. The change retains the full XCTest suite and uploads its result
+bundle when one is produced.
 
 The iOS simulator gate captures the five fixture-backed tabs and exercise trend
 chart in light and dark appearance. It also captures check-in and nutrition editors in
