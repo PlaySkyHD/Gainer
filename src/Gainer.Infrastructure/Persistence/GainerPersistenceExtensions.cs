@@ -17,6 +17,8 @@ using Gainer.Infrastructure.Training;
 using Gainer.Infrastructure.Catalog;
 using Gainer.Infrastructure.Http;
 using Gainer.Infrastructure.Nutrition;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -42,6 +44,9 @@ public static class GainerPersistenceExtensions
         builder.Services.Configure<DeviceSessionOptions>(
             builder.Configuration.GetSection(DeviceSessionOptions.SectionName));
         builder.Services.AddScoped<IDeviceSessionService, DeviceSessionService>();
+        // The account services see only the Identity tables of the same scoped context, never fitness data.
+        builder.Services.AddScoped<IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>>(
+            services => services.GetRequiredService<AppDbContext>());
         builder.Services.AddScoped<IAccountStatusService, AccountStatusService>();
         builder.Services.AddScoped<IAccountDirectoryService, AccountDirectoryService>();
         builder.Services.AddScoped<IBodyGoalMutationHandler, BodyGoalMutationHandler>();

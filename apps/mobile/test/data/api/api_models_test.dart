@@ -3,6 +3,57 @@ import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 
 void main() {
+  test('account summary reads role and status, older servers fall back', () {
+    final current = ApiAccountSummary.fromJson({
+      'accountId': 'a',
+      'email': 'pending@example.test',
+      'isActive': false,
+      'isAccountOperator': false,
+      'status': 'pending',
+    });
+    expect(current.status, ApiAccountStatus.pending);
+    expect(current.isAccountOperator, isFalse);
+
+    final admin = ApiAccountSummary.fromJson({
+      'accountId': 'b',
+      'email': 'admin@example.test',
+      'isActive': true,
+      'isAccountOperator': true,
+      'status': 'active',
+    });
+    expect(admin.isAccountOperator, isTrue);
+    expect(admin.status, ApiAccountStatus.active);
+
+    final older = ApiAccountSummary.fromJson({
+      'accountId': 'c',
+      'email': 'old@example.test',
+      'isActive': false,
+    });
+    expect(older.isAccountOperator, isFalse);
+    expect(older.status, ApiAccountStatus.deactivated);
+  });
+
+  test('invitation acceptance asks for a session only when wanted', () {
+    expect(
+      const ApiAcceptInvitationRequest(token: 't', password: 'p').toJson(),
+      {'token': 't', 'password': 'p'},
+    );
+    expect(
+      const ApiAcceptInvitationRequest(
+        token: 't',
+        password: 'p',
+        startSession: true,
+        deviceName: 'Gainer iPhone',
+      ).toJson(),
+      {
+        'token': 't',
+        'password': 'p',
+        'startSession': true,
+        'deviceName': 'Gainer iPhone',
+      },
+    );
+  });
+
   test('token response and login request match the backend DTOs', () {
     final tokens = ApiTokenResponse.fromJson({
       'accessToken': 'access-token',

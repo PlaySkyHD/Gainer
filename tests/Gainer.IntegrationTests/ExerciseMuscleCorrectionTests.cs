@@ -3,6 +3,7 @@ using Gainer.Api.Composition;
 using Gainer.Api.Operations;
 using Gainer.Api.Security;
 using Gainer.Contracts.Sync;
+using Gainer.Core.Access;
 using Gainer.Core.Mutations;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
@@ -189,6 +190,20 @@ public sealed class ExerciseMuscleCorrectionTests
     }
 
     [TestMethod]
+    public async Task AdminWithoutOperatorRoleIsRejected()
+    {
+        await using Scenario scenario = await CreateScenarioAsync();
+        const string admin = "admin@example.test";
+        await CreateUserAsync(scenario.App, admin, AccountRoles.Operator);
+
+        (int exitCode, string output) = await RunAsync(scenario, Payload(admin, apply: true));
+
+        Assert.AreEqual(1, exitCode, output);
+        Assert.Contains("not the operator account", output);
+        AssertNoPersonalData(output);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task PendingHandoverStopsDryRunAndApply(bool apply)
@@ -246,7 +261,7 @@ public sealed class ExerciseMuscleCorrectionTests
     {
         await using Scenario scenario = await CreateScenarioAsync();
         const string fresh = "fresh@example.test";
-        Guid freshId = await CreateUserAsync(scenario.App, fresh, AccountOperatorAuthorization.RoleName);
+        Guid freshId = await CreateUserAsync(scenario.App, fresh, AccountRoles.Owner);
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(scenario.ConnectionString, freshId))
         {
             context.Exercises.Add(new Exercise
@@ -321,7 +336,7 @@ public sealed class ExerciseMuscleCorrectionTests
         string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
 
         WebApplication app = CreateApplication(connectionString);
-        Guid ownerId = await CreateUserAsync(app, Owner, AccountOperatorAuthorization.RoleName);
+        Guid ownerId = await CreateUserAsync(app, Owner, AccountRoles.Owner);
         Guid otherId = await CreateUserAsync(app, Other);
         Guid ownerClient = await RegisterActiveClientAsync(connectionString, ownerId);
         Guid otherClient = await RegisterActiveClientAsync(connectionString, otherId);

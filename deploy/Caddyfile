@@ -20,10 +20,31 @@
         ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
     }
 
-    # Lets iOS bind passkeys of the app to this domain (webcredentials).
+    # Lets iOS bind passkeys (webcredentials) and invitation links (applinks) of the app to this domain.
+    # Apple fetches this file through its CDN and caches it: deploy the edge before an app build that needs it.
     handle /.well-known/apple-app-site-association {
         header Content-Type application/json
-        respond `{"webcredentials":{"apps":["{$GAINER_APPLE_APP_ID:Q7GTYQ282F.xyz.markfort.gainer}"]}}` 200
+        respond `{"applinks":{"details":[{"appIDs":["{$GAINER_APPLE_APP_ID:Q7GTYQ282F.xyz.markfort.gainer}"],"components":[{"/":"/accept-invitation"}]}]},"webcredentials":{"apps":["{$GAINER_APPLE_APP_ID:Q7GTYQ282F.xyz.markfort.gainer}"]}}` 200
+    }
+
+    # Invitation links open the app as a universal link. Without the app, the browser lands here. The token sits in
+    # the URL fragment, which browsers never send, and this page repeats nothing from the URL.
+    handle /accept-invitation {
+        header Content-Type "text/html; charset=utf-8"
+        respond <<HTML
+            <!doctype html>
+            <html lang="de">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Gainer-Einladung</title>
+            </head>
+            <body>
+            <h1>Gainer-Einladung</h1>
+            <p>Öffne diesen Link auf dem iPhone mit installierter Gainer-App (TestFlight).</p>
+            </body>
+            </html>
+            HTML 200
     }
 
     # OAuth discovery for connected assistants (RFC 8414, RFC 9728) lives at the root of the issuer.

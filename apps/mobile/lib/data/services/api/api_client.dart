@@ -544,13 +544,23 @@ class ApiClient {
     clearTokens();
   }
 
-  Future<void> acceptInvitation(ApiAcceptInvitationRequest request) async {
-    await _request(
+  /// Nimmt eine Einladung an. Mit `startSession` startet der Server eine
+  /// Geräte-Session, deren Tokens dieser Client danach verwendet; antwortet
+  /// ein älterer Server nur mit 204, ist das Ergebnis null.
+  Future<ApiTokenResponse?> acceptInvitation(
+    ApiAcceptInvitationRequest request,
+  ) async {
+    clearTokens();
+    final response = await _request(
       'POST',
       '/api/v1/auth/invitations/accept',
       body: request.toJson(),
       auth: _RequestAuth.anonymous,
     );
+    if (response.statusCode == 204 || !request.startSession) return null;
+    final tokens = ApiTokenResponse.fromJson(_asObject(response.data));
+    _applyTokens(tokens);
+    return tokens;
   }
 
   Future<List<ApiAccountSummary>> listAccounts() async {
@@ -573,6 +583,15 @@ class ApiClient {
       body: {'email': email},
     );
     return ApiInvitation.fromJson(_asObject(response.data));
+  }
+
+  Future<void> setAccountRole(String accountId, bool isAccountOperator) async {
+    _validateIdentifier(accountId, 'accountId');
+    await _mutate(
+      'PUT',
+      '/api/v1/account-operator/accounts/$accountId/role',
+      body: {'isAccountOperator': isAccountOperator},
+    );
   }
 
   Future<void> setAccountStatus(String accountId, bool isActive) async {

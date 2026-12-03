@@ -16,6 +16,13 @@ public enum AccountInvitationAcceptanceResult
     InvalidPassword,
 }
 
+/// <summary>Outcome of an invitation acceptance and, when accepted, the activated account.</summary>
+public sealed record AccountInvitationAcceptance(AccountInvitationAcceptanceResult Result, Guid? AccountId = null)
+{
+    /// <summary>The neutral failure for unknown, expired or used tokens.</summary>
+    public static AccountInvitationAcceptance Invalid { get; } = new(AccountInvitationAcceptanceResult.InvalidInvitation);
+}
+
 /// <summary>Creates and consumes account invitations without exposing persistence details.</summary>
 public interface IAccountInvitationService
 {
@@ -23,7 +30,7 @@ public interface IAccountInvitationService
     Task<IssuedAccountInvitation> IssueAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>Atomically consumes a token and activates its account.</summary>
-    Task<AccountInvitationAcceptanceResult> AcceptAsync(
+    Task<AccountInvitationAcceptance> AcceptAsync(
         string token,
         string password,
         CancellationToken cancellationToken = default);

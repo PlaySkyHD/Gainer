@@ -68,8 +68,72 @@ public sealed class InvitationApiTests
             "/api/v1/auth/invitations/accept",
             new AcceptInvitationRequest(token, InviteePassword));
         Assert.AreEqual(HttpStatusCode.NoContent, activation.StatusCode);
+        // Without startSession, as older apps send it, no device session starts.
+        await using (AsyncServiceScope scope = test.App.Services.CreateAsyncScope())
+        {
+            AppDbContext database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Guid inviteeId = await database.Users
+                .Where(user => user.NormalizedEmail == "INVITEE@EXAMPLE.TEST")
+                .Select(user => user.Id)
+                .SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(
+                0,
+                await database.DeviceSessions.CountAsync(item => item.UserId == inviteeId, TestContext.CancellationToken));
+        }
 
         await LoginAsync(client, inviteeAuth, "invitee@example.test", InviteePassword);
+    }
+
+    [TestMethod]
+    public async Task AcceptWithStartSessionSignsTheInviteeInOnceAndOnlyOnce()
+    {
+        await using TestApplication test = await CreateApplicationAsync();
+        await CreateOperatorAsync(test.App);
+        using HttpClient client = CreateClient(test.App);
+        var operatorAuth = new TestSession();
+        await LoginAsync(client, operatorAuth, OperatorEmail, OperatorPassword);
+        InvitationResponse invitation = await IssueInvitationAsync(client, operatorAuth, "direct@example.test");
+        // The token travels in the fragment, which browsers never send to a server.
+        Assert.StartsWith("/accept-invitation#token=", invitation.ActivationPath);
+        string token = ExtractToken(invitation.ActivationPath);
+
+        var anonymousAuth = new TestSession();
+        using HttpResponseMessage accepted = await SendMutationAsync(
+            client,
+            anonymousAuth,
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, InviteePassword, StartSession: true, DeviceName: "Test iPhone"));
+        Assert.AreEqual(
+            HttpStatusCode.OK,
+            accepted.StatusCode,
+            await accepted.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        TokenResponse tokens = await accepted.Content.ReadFromJsonAsync<TokenResponse>(TestContext.CancellationToken)
+            ?? throw new InvalidOperationException("The acceptance response was empty.");
+
+        var inviteeAuth = new TestSession { AccessToken = tokens.AccessToken };
+        using HttpResponseMessage session = await SendGetAsync(client, inviteeAuth, "/api/v1/auth/session");
+        Assert.AreEqual(HttpStatusCode.OK, session.StatusCode);
+        SessionResponse account = await session.Content.ReadFromJsonAsync<SessionResponse>(TestContext.CancellationToken)
+            ?? throw new InvalidOperationException("The session response was empty.");
+        Assert.AreEqual("direct@example.test", account.Email);
+        Assert.IsFalse(account.IsAccountOperator);
+        using HttpResponseMessage refreshed = await BearerTestClient.RefreshAsync(client, tokens.RefreshToken);
+        Assert.AreEqual(HttpStatusCode.OK, refreshed.StatusCode);
+
+        using HttpResponseMessage reused = await SendMutationAsync(
+            client,
+            anonymousAuth,
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, InviteePassword, StartSession: true));
+        Assert.AreEqual(HttpStatusCode.BadRequest, reused.StatusCode);
+        using JsonDocument problem = JsonDocument.Parse(await reused.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        Assert.AreEqual("invalid_invitation", problem.RootElement.GetProperty("code").GetString());
+
+        await using AsyncServiceScope scope = test.App.Services.CreateAsyncScope();
+        AppDbContext database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.AreEqual(
+            1,
+            await database.DeviceSessions.CountAsync(item => item.UserId == account.UserId, TestContext.CancellationToken));
     }
 
     [TestMethod]

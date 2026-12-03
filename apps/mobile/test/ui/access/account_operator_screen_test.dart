@@ -16,13 +16,16 @@ import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
 
 const _operatorId = '10000000-0000-4000-8000-000000000001';
 const _memberId = '20000000-0000-4000-8000-000000000002';
-const _inviteLink = 'https://api.example.test/accept-invitation?token=abc123';
+const _pendingId = '30000000-0000-4000-8000-000000000003';
+const _inviteLink = 'https://api.example.test/accept-invitation#token=abc123';
 
 final _configuration = MobileAppConfiguration(
   api: Uri.parse('https://api.example.test'),
 );
 
 void main() {
+  _roleTests();
+
   testWidgets('signed-out operator screen reports accounts as unavailable', (
     tester,
   ) async {
@@ -61,7 +64,8 @@ void main() {
 
     expect(find.text('operator@example.test'), findsOneWidget);
     expect(find.text('member@example.test'), findsOneWidget);
-    expect(find.text('Aktiv'), findsNWidgets(2));
+    expect(find.text('Admin · Aktiv'), findsOneWidget);
+    expect(find.text('Aktiv'), findsOneWidget);
     // Graphit: Schalter sind `GainerSwitch` (Umkehrung, kein Signal).
     final switches = tester
         .widgetList<GainerSwitch>(find.byType(GainerSwitch))
@@ -81,7 +85,7 @@ void main() {
 
     expect(directory.statusChanges, [(_memberId, false)]);
     expect(find.text('Deaktiviert'), findsOneWidget);
-    expect(find.text('Aktiv'), findsOneWidget);
+    expect(find.text('Admin · Aktiv'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -99,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(directory.statusChanges, isEmpty);
-    expect(find.text('Aktiv'), findsNWidgets(2));
+    expect(find.text('Aktiv'), findsOneWidget);
   });
 
   testWidgets('failed status change keeps the account state and shows error', (
@@ -121,7 +125,7 @@ void main() {
     );
     expect(directory.statusChanges, isEmpty);
     expect(find.text('Deaktiviert'), findsNothing);
-    expect(find.text('Aktiv'), findsNWidgets(2));
+    expect(find.text('Aktiv'), findsOneWidget);
   });
 
   testWidgets('invitation is issued for a trimmed address and copied', (
@@ -145,7 +149,9 @@ void main() {
     expect(find.text(_inviteLink), findsOneWidget);
     expect(find.textContaining('Gültig bis'), findsOneWidget);
     expect(
-      find.text('Diesen Link einmalig sicher an die Person weitergeben.'),
+      find.text(
+        'Diesen Link einmalig sicher an die Person weitergeben. Auf dem iPhone öffnet er Gainer direkt.',
+      ),
       findsOneWidget,
     );
     expect(directory.listCalls, 2);
@@ -328,6 +334,178 @@ void main() {
   });
 }
 
+void _roleTests() {
+  testWidgets('pending accounts show their status but no switch or role', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      ..accounts.add(
+        const ApiAccountSummary(
+          accountId: _pendingId,
+          email: 'pending@example.test',
+          isActive: false,
+          status: ApiAccountStatus.pending,
+        ),
+      );
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+
+    expect(find.text('Ausstehend'), findsOneWidget);
+    expect(find.byType(GainerSwitch), findsNWidgets(2));
+    await tester.tap(find.text('pending@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zum Admin machen'), findsNothing);
+  });
+
+  testWidgets('admin rights are granted from the context sheet', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final platform = _ClipboardRecorder()..install();
+    addTearDown(platform.uninstall);
+    final directory = _OperatorDirectory();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adminrechte entziehen'), findsNothing);
+    await tester.tap(find.text('Zum Admin machen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.roleChanges, [(_memberId, true)]);
+    expect(find.text('Admin · Aktiv'), findsNWidgets(2));
+    expect(
+      tester.takeAnnouncements().map((item) => item.message),
+      contains('Adminrechte vergeben'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('revoking admin rights asks first and can be cancelled', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory().._promoteMember();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adminrechte entziehen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Adminrechte von member@example.test entziehen?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(directory.roleChanges, isEmpty);
+
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adminrechte entziehen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entziehen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.roleChanges, [(_memberId, false)]);
+    expect(find.text('Admin · Aktiv'), findsOneWidget);
+    expect(find.text('Aktiv'), findsOneWidget);
+  });
+
+  testWidgets('the only active admin cannot give up their rights', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('operator@example.test'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Adminrechte abgeben'), findsOneWidget);
+    expect(
+      find.text('Es muss mindestens ein aktiver Admin bleiben.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Adminrechte abgeben'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Adminrechte abgeben?'), findsNothing);
+    expect(directory.roleChanges, isEmpty);
+  });
+
+  testWidgets('a refused revocation explains the last-admin rule', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      .._promoteMember()
+      ..roleFailure = 'last_account_operator';
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adminrechte entziehen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entziehen'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Es muss mindestens ein aktiver Admin bleiben.'),
+      findsOneWidget,
+    );
+    expect(find.text('Admin · Aktiv'), findsNWidgets(2));
+  });
+
+  testWidgets('losing the role closes an open sheet and the screen', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final controller = await _signedInOperator(tester, _OperatorDirectory());
+    await _pumpPushedScreen(tester, controller);
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zum Admin machen'), findsOneWidget);
+
+    // Another admin revoked the role; the foreground refresh reports it.
+    controller.account!.accountOperator.value = false;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zum Admin machen'), findsNothing);
+    expect(find.byType(AccountOperatorScreen), findsNothing);
+    expect(find.text('Öffnen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('giving up the own rights closes the account management', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory().._promoteMember();
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpPushedScreen(tester, controller);
+    await tester.tap(find.text('operator@example.test'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adminrechte abgeben'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adminrechte abgeben?'), findsOneWidget);
+    await tester.tap(find.text('Abgeben'));
+    await tester.pumpAndSettle();
+
+    expect(directory.roleChanges, [(_operatorId, false)]);
+    expect(controller.account?.accountOperator.value, isFalse);
+    expect(find.byType(AccountOperatorScreen), findsNothing);
+    expect(find.text('Öffnen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
 void _useTallView(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
@@ -345,6 +523,30 @@ Future<void> _pumpScreen(
       home: AccountOperatorScreen(controller: controller),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// Opens the screen from a home route, as „Mehr“ does, so it can close.
+Future<void> _pumpPushedScreen(
+  WidgetTester tester,
+  MobileAuthController controller,
+) async {
+  await tester.pumpWidget(
+    CupertinoApp(
+      theme: GainerTheme.light,
+      home: Builder(
+        builder: (context) => CupertinoButton(
+          onPressed: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (_) => AccountOperatorScreen(controller: controller),
+            ),
+          ),
+          child: const Text('Öffnen'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Öffnen'));
   await tester.pumpAndSettle();
 }
 
@@ -378,6 +580,7 @@ class _OperatorDirectory {
       accountId: _operatorId,
       email: 'operator@example.test',
       isActive: true,
+      isAccountOperator: true,
     ),
     const ApiAccountSummary(
       accountId: _memberId,
@@ -387,12 +590,25 @@ class _OperatorDirectory {
   ];
   final invitationEmails = <String>[];
   final statusChanges = <(String, bool)>[];
+  final roleChanges = <(String, bool)>[];
   int listCalls = 0;
   int listFailures = 0;
   bool createFails = false;
   bool statusFails = false;
+  String? roleFailure;
   Completer<void>? createGate;
   Completer<void>? statusGate;
+}
+
+extension on _OperatorDirectory {
+  void _promoteMember() {
+    accounts[1] = const ApiAccountSummary(
+      accountId: _memberId,
+      email: 'member@example.test',
+      isActive: true,
+      isAccountOperator: true,
+    );
+  }
 }
 
 class _OperatorApi extends ApiClient {
@@ -412,11 +628,14 @@ class _OperatorApi extends ApiClient {
         refreshToken: 'refresh',
       );
 
+  /// Die Rolle folgt der Liste, wie auf dem Server.
   @override
-  Future<ApiSession?> getSession() async => const ApiSession(
+  Future<ApiSession?> getSession() async => ApiSession(
     userId: _operatorId,
     email: 'operator@example.test',
-    isAccountOperator: true,
+    isAccountOperator: directory.accounts
+        .firstWhere((account) => account.accountId == _operatorId)
+        .isAccountOperator,
   );
 
   @override
@@ -452,7 +671,7 @@ class _OperatorApi extends ApiClient {
       );
     }
     return ApiInvitation(
-      activationPath: '/accept-invitation?token=abc123',
+      activationPath: '/accept-invitation#token=abc123',
       expiresAt: DateTime.utc(2026, 10, 20, 12),
     );
   }
@@ -476,6 +695,26 @@ class _OperatorApi extends ApiClient {
       accountId: current.accountId,
       email: current.email,
       isActive: isActive,
+      isAccountOperator: current.isAccountOperator,
+    );
+  }
+
+  @override
+  Future<void> setAccountRole(String accountId, bool isAccountOperator) async {
+    if (directory.roleFailure case final code?) {
+      throw ApiException(statusCode: 409, code: code, message: 'refused');
+    }
+    directory.roleChanges.add((accountId, isAccountOperator));
+    final index = directory.accounts.indexWhere(
+      (account) => account.accountId == accountId,
+    );
+    final current = directory.accounts[index];
+    directory.accounts[index] = ApiAccountSummary(
+      accountId: current.accountId,
+      email: current.email,
+      isActive: current.isActive,
+      isAccountOperator: isAccountOperator,
+      status: current.status,
     );
   }
 }

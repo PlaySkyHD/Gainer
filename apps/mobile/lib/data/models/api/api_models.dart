@@ -1014,12 +1014,33 @@ class ApiAcceptInvitationRequest {
   const ApiAcceptInvitationRequest({
     required this.token,
     required this.password,
+    this.startSession = false,
+    this.deviceName,
   });
 
   final String token;
   final String password;
 
-  Map<String, Object?> toJson() => {'token': token, 'password': password};
+  /// Mit `true` antwortet der Server mit dem Token-Paar einer neuen
+  /// Geräte-Session, die Person ist danach direkt angemeldet.
+  final bool startSession;
+  final String? deviceName;
+
+  Map<String, Object?> toJson() => {
+    'token': token,
+    'password': password,
+    if (startSession) 'startSession': true,
+    'deviceName': ?deviceName,
+  };
+}
+
+/// Lebenszyklus eines Kontos in der Kontoverwaltung.
+enum ApiAccountStatus {
+  active,
+
+  /// Einladung noch nicht angenommen.
+  pending,
+  deactivated,
 }
 
 class ApiAccountSummary {
@@ -1027,17 +1048,33 @@ class ApiAccountSummary {
     required this.accountId,
     required this.email,
     required this.isActive,
-  });
+    this.isAccountOperator = false,
+    ApiAccountStatus? status,
+  }) : status =
+           status ??
+           (isActive ? ApiAccountStatus.active : ApiAccountStatus.deactivated);
 
   final String accountId;
   final String email;
   final bool isActive;
+
+  /// Admin der Kontoverwaltung.
+  final bool isAccountOperator;
+  final ApiAccountStatus status;
 
   factory ApiAccountSummary.fromJson(Map<String, dynamic> json) =>
       ApiAccountSummary(
         accountId: _requiredString(json, 'accountId'),
         email: _requiredString(json, 'email'),
         isActive: _requiredBool(json, 'isActive'),
+        // Ältere Server liefern Rolle und Status nicht.
+        isAccountOperator: json['isAccountOperator'] == true,
+        status: switch (json['status']) {
+          'active' => ApiAccountStatus.active,
+          'pending' => ApiAccountStatus.pending,
+          'deactivated' => ApiAccountStatus.deactivated,
+          _ => null,
+        },
       );
 }
 
