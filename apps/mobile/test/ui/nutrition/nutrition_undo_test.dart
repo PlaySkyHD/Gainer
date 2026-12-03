@@ -371,6 +371,38 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('scheitert das Entfernen, lässt sich Rückgängig erneut '
+        'einlösen', (tester) async {
+      final vm = await _pump(tester, seed: _seedHistory);
+      vm.selectMeal(NutritionMeal.snacks);
+      await vm.addFood(
+        const NutritionFood(
+          name: 'Apfel',
+          brand: null,
+          per100Grams: NutritionTotals(kilocalories: 52),
+          source: _bls,
+        ),
+        amountGrams: 150,
+        feedback: const NutritionAddFeedback(undoable: true),
+      );
+      final token = vm.statusUndo!;
+      var failed = false;
+      vm.repository.beforeDayCommitForTesting = () async {
+        if (failed) return;
+        failed = true;
+        throw StateError('Speicher nicht verfügbar.');
+      };
+
+      expect(await vm.undoAdded(token), isFalse);
+      expect(namesIn(vm, NutritionMeal.snacks), ['Apfel']);
+      expect(vm.errorOperation, NutritionErrorOperation.diary);
+
+      expect(await vm.undoAdded(token), isTrue);
+      expect(namesIn(vm, NutritionMeal.snacks), isEmpty);
+      expect(vm.statusMessage, 'Eintrag entfernt.');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('ohne Wunsch nach Rückgängig trägt die Meldung keins', (
       tester,
     ) async {
