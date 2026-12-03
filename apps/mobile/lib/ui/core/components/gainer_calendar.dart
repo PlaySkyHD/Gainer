@@ -182,11 +182,12 @@ class _GainerCalendarState extends State<GainerCalendar> {
   }
 
   Widget _header(GainerColors colors) {
-    final title = _view == _CalendarView.years
-        ? 'Jahr wählen'
-        : _view == _CalendarView.months
-        ? '${_month.year}'
-        : '${gainerMonthNames[_month.month - 1]} ${_month.year}';
+    final title = switch (_view) {
+      _CalendarView.years => 'Jahr wählen',
+      _CalendarView.months => '${_month.year}',
+      _CalendarView.days =>
+        '${gainerMonthNames[_month.month - 1]} ${_month.year}',
+    };
     final expanded = _view != _CalendarView.days;
     return Row(
       children: [
@@ -418,8 +419,26 @@ class _DayCell extends StatefulWidget {
 const double _frame = 1.5;
 const double _frameGap = 2;
 
+/// Schrift einer Zelle: gesperrt blass, auf der Umkehrung [onAccent],
+/// sonst in Textfarbe.
+Color _cellForeground(
+  GainerColors colors, {
+  required bool enabled,
+  required bool onAccent,
+}) {
+  if (!enabled) return colors.disabledText;
+  return onAccent ? colors.onAccent : colors.primaryText;
+}
+
 class _DayCellState extends State<_DayCell> {
   var _pressed = false;
+
+  /// Heute füllt die ganze Zelle, außer sie ist zugleich gewählt: Dann
+  /// steht die Umkehrung im Rahmen.
+  Color _fill(GainerColors colors) {
+    if (widget.today && !widget.selected) return colors.accent;
+    return _pressed ? colors.highlight : colors.accent.withValues(alpha: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -427,19 +446,13 @@ class _DayCellState extends State<_DayCell> {
     final day = widget.day;
     final today = widget.today;
     final selected = widget.selected;
-    final foreground = !widget.enabled
-        ? colors.disabledText
-        : today
-        ? colors.onAccent
-        : colors.primaryText;
+    final foreground = _cellForeground(
+      colors,
+      enabled: widget.enabled,
+      onAccent: today,
+    );
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    // Heute füllt die ganze Zelle, außer sie ist zugleich gewählt: Dann
-    // steht die Umkehrung im Rahmen.
-    final fill = today && !selected
-        ? colors.accent
-        : _pressed
-        ? colors.highlight
-        : colors.accent.withValues(alpha: 0);
+    final fill = _fill(colors);
     final label =
         '${_weekdayLong[day.weekday - 1]}, ${day.day}. '
         '${gainerMonthNames[day.month - 1]} ${day.year}'
@@ -528,6 +541,22 @@ class _ChoiceCell extends StatelessWidget {
   final bool enabled;
   final VoidCallback onTap;
 
+  /// Fläche beim Druckanteil [pressed]: Die gewählte geht zum
+  /// Druckschatten, eine freie bekommt ihn als Fläche. Ohne Druck hat eine
+  /// freie keine Fläche, auch nicht deaktiviert.
+  Color? _fill(GainerColors colors, double pressed) {
+    if (selected) {
+      return GainerPressFeedback.pressedFill(
+        colors.accent,
+        colors.pressShade,
+        pressed,
+      );
+    }
+    return pressed > 0
+        ? GainerPressFeedback.pressedOverlay(colors.pressShade, pressed)
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -550,19 +579,7 @@ class _ChoiceCell extends StatelessWidget {
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 44),
               pressedOpacity: null,
-              color: selected
-                  ? GainerPressFeedback.pressedFill(
-                      colors.accent,
-                      colors.pressShade,
-                      pressed,
-                    )
-                  // Ohne Druck keine Fläche, auch nicht deaktiviert.
-                  : pressed > 0
-                  ? GainerPressFeedback.pressedOverlay(
-                      colors.pressShade,
-                      pressed,
-                    )
-                  : null,
+              color: _fill(colors, pressed),
               borderRadius: BorderRadius.circular(GainerRadii.field),
               onPressed: enabled ? onTap : null,
               child: child!,
@@ -574,11 +591,11 @@ class _ChoiceCell extends StatelessWidget {
               label,
               style: GainerTypography.body.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: !enabled
-                    ? colors.disabledText
-                    : selected
-                    ? colors.onAccent
-                    : colors.primaryText,
+                color: _cellForeground(
+                  colors,
+                  enabled: enabled,
+                  onAccent: selected,
+                ),
               ),
             ),
           ),

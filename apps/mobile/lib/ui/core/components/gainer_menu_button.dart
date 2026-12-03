@@ -90,29 +90,29 @@ class GainerMenuButton extends StatelessWidget {
     ),
   ].where((section) => section.items.isNotEmpty).toList();
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final groups = _resolvedSections;
-    Widget entry(GainerMenuItem item) => CupertinoMenuItem(
+  /// Eintrag im Menü: destruktiv mit rotem Symbol.
+  Widget _entry(GainerMenuItem item, GainerColors colors) {
+    final iconColor = item.destructive ? colors.destructive : null;
+    return CupertinoMenuItem(
       key: item.key,
       onPressed: item.onPressed,
       isDestructiveAction: item.destructive,
       subtitle: item.subtitle == null ? null : Text(item.subtitle!),
-      trailing: item.icon == null
-          ? null
-          : Icon(
-              item.icon,
-              color: item.destructive ? colors.destructive : null,
-            ),
+      trailing: item.icon == null ? null : Icon(item.icon, color: iconColor),
       child: Text(item.label),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final groups = _resolvedSections;
     return CupertinoMenuAnchor(
       menuChildren: [
         for (final (index, group) in groups.indexed) ...[
           if (index > 0) const CupertinoMenuDivider(),
           if (group.title case final title?) _GainerMenuSectionTitle(title),
-          for (final item in group.items) entry(item),
+          for (final item in group.items) _entry(item, colors),
         ],
       ],
       builder: (context, controller, _) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/physics.dart';
 
@@ -148,11 +150,11 @@ class _GainerScaleState extends State<GainerScale>
     final emphasis = widget.emphasis;
     final exceeded = widget.progress > 1;
     final lead = emphasis == GainerScaleEmphasis.lead;
-    final fill = exceeded
-        ? colors.warning
-        : emphasis == GainerScaleEmphasis.secondary
-        ? colors.macro
-        : colors.signal;
+    final fill = switch (emphasis) {
+      _ when exceeded => colors.warning,
+      GainerScaleEmphasis.secondary => colors.macro,
+      _ => colors.signal,
+    };
     final signal = !exceeded && emphasis != GainerScaleEmphasis.secondary;
     final geometry = _ScaleGeometry.of(emphasis);
     Widget scale = SizedBox(
@@ -266,12 +268,8 @@ class _ScaleGeometry {
   /// Oberkante der Teilstriche, 2 pt unter der Spur.
   double get tickTop => trackBottom + GainerSizes.tickGap;
 
-  double get height => ticks
-      ? [
-          needle,
-          tickTop + GainerSizes.tick.height,
-        ].reduce((a, b) => a > b ? a : b)
-      : needle;
+  double get height =>
+      ticks ? math.max(needle, tickTop + GainerSizes.tick.height) : needle;
 
   @override
   bool operator ==(Object other) =>

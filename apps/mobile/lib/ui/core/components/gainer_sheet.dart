@@ -63,6 +63,10 @@ class GainerSheetFrame extends StatelessWidget {
       GainerSheetSurface.sheet => GainerDesign.elevated,
       GainerSheetSurface.window => GainerDesign.window,
     };
+    // Vor der SafeArea messen: Darin ist der untere Rand schon abgezogen,
+    // und ein hohes Sheet reichte um ihn in die Statusleiste.
+    final height = factor == null ? null : gainerSheetHeight(context, factor);
+    final maxHeight = gainerSheetMaxHeight(context);
     return GainerKeyboardInset(
       child: SafeArea(
         top: false,
@@ -72,12 +76,8 @@ class GainerSheetFrame extends StatelessWidget {
             builder: (context) {
               final colors = GainerDesign.colorsOf(context);
               return Container(
-                height: factor == null
-                    ? null
-                    : gainerSheetHeight(context, factor),
-                constraints: BoxConstraints(
-                  maxHeight: gainerSheetMaxHeight(context),
-                ),
+                height: height,
+                constraints: BoxConstraints(maxHeight: maxHeight),
                 margin: const EdgeInsets.all(GainerSpacing.xs),
                 decoration: BoxDecoration(
                   color: colors.background,
@@ -107,7 +107,8 @@ class GainerSheetFrame extends StatelessWidget {
 }
 
 /// Höchste Sheet-Höhe: unter der Statusleiste bleibt ein Rand, damit Griff
-/// und Schließen-Knopf nie unter Uhrzeit und Akku liegen.
+/// und Schließen-Knopf nie unter Uhrzeit und Akku liegen. [context] liegt
+/// außerhalb der SafeArea des Sheets, sonst fehlt der untere Rand.
 double gainerSheetMaxHeight(BuildContext context) {
   final media = MediaQuery.of(context);
   final available =
@@ -417,47 +418,9 @@ class _RenderSheetHeader extends RenderBox
       0.0,
       width - leadingSize.width - leadingGap - trailingSize.width - trailingGap,
     );
-
-    var scale = 1.0;
-    var titleSize = Size.zero;
-    if (title != null) {
-      // Mittig, wenn der Titel symmetrisch Platz findet; sonst nutzt er den
-      // ganzen Raum zwischen den Knöpfen.
-      final natural = title.getMaxIntrinsicWidth(double.infinity);
-      final available = natural <= symmetric ? symmetric : between;
-      // Längstes Wort: so breit muss eine Zeile mindestens sein, damit
-      // nichts mitten im Wort umbricht.
-      final longestWord = title.getMinIntrinsicWidth(double.infinity);
-      if (longestWord > available && longestWord > 0) {
-        scale = available / longestWord;
-      }
-      // Höchstens zwei Zeilen: sonst bis zum Mindestmaß verkleinern. Reicht
-      // auch das nicht, wird der Kopf höher, abgeschnitten wird nichts.
-      final oneLine = title.getMaxIntrinsicHeight(natural);
-      int lines(double s) => oneLine <= 0
-          ? 1
-          : (title.getMaxIntrinsicHeight(available / s) / oneLine).round();
-      if (available > 0 && lines(scale) > 2 && scale > minTitleScale) {
-        var fits = minTitleScale;
-        var tooBig = scale;
-        if (lines(fits) <= 2) {
-          for (var i = 0; i < 10; i++) {
-            final mid = (fits + tooBig) / 2;
-            if (lines(mid) <= 2) {
-              fits = mid;
-            } else {
-              tooBig = mid;
-            }
-          }
-          scale = fits;
-        }
-      }
-      final unscaled = layoutChild(
-        title,
-        BoxConstraints(maxWidth: scale == 0 ? 0 : available / scale),
-      );
-      titleSize = unscaled * scale;
-    }
+    final (titleSize, scale) = title == null
+        ? (Size.zero, 1.0)
+        : _layoutTitle(title, symmetric, between, layoutChild);
 
     final height = constraints.constrainHeight(
       [
@@ -486,6 +449,65 @@ class _RenderSheetHeader extends RenderBox
       ),
       scale: scale,
     );
+  }
+
+  /// Legt den Titel aus und liefert seine sichtbare Größe und Verkleinerung.
+  /// Mittig, wenn er symmetrisch Platz findet; sonst nutzt er den ganzen
+  /// Raum zwischen den Knöpfen.
+  (Size, double) _layoutTitle(
+    RenderBox title,
+    double symmetric,
+    double between,
+    Size Function(RenderBox child, BoxConstraints constraints) layoutChild,
+  ) {
+    final natural = title.getMaxIntrinsicWidth(double.infinity);
+    final available = natural <= symmetric ? symmetric : between;
+    final scale = _titleScaleFor(title, natural, available);
+    final unscaled = layoutChild(
+      title,
+      BoxConstraints(maxWidth: scale == 0 ? 0 : available / scale),
+    );
+    return (unscaled * scale, scale);
+  }
+
+  /// Verkleinerung des Titels in der Breite [available]: Sein längstes Wort
+  /// passt in eine Zeile, und er bleibt bis zum Mindestmaß auf höchstens
+  /// zwei Zeilen. Reicht auch das nicht, wird der Kopf höher, abgeschnitten
+  /// wird nichts.
+  double _titleScaleFor(RenderBox title, double natural, double available) {
+    var scale = 1.0;
+    // Längstes Wort: so breit muss eine Zeile mindestens sein, damit
+    // nichts mitten im Wort umbricht.
+    final longestWord = title.getMinIntrinsicWidth(double.infinity);
+    if (longestWord > available && longestWord > 0) {
+      scale = available / longestWord;
+    }
+    final oneLine = title.getMaxIntrinsicHeight(natural);
+    int lines(double s) => oneLine <= 0
+        ? 1
+        : (title.getMaxIntrinsicHeight(available / s) / oneLine).round();
+    if (available > 0 && lines(scale) > 2 && scale > minTitleScale) {
+      scale = _twoLineScale(lines, scale) ?? scale;
+    }
+    return scale;
+  }
+
+  /// Größte Verkleinerung zwischen [minTitleScale] und [tooBig], bei der
+  /// [lines] höchstens zwei Zeilen ergibt; null, wenn der Titel selbst beim
+  /// Mindestmaß mehr braucht.
+  double? _twoLineScale(int Function(double scale) lines, double tooBig) {
+    var fits = minTitleScale;
+    if (lines(fits) > 2) return null;
+    var upper = tooBig;
+    for (var i = 0; i < 10; i++) {
+      final mid = (fits + upper) / 2;
+      if (lines(mid) <= 2) {
+        fits = mid;
+      } else {
+        upper = mid;
+      }
+    }
+    return fits;
   }
 
   double _naturalWidth(double height) {

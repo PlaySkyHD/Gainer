@@ -50,6 +50,11 @@ class GainerTimeOfDayPicker extends StatefulWidget {
 class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
   var _editingHour = true;
 
+  /// Teil der großen Anzeige, auf dem gerade ein Finger liegt.
+  Key? _pressedSegment;
+
+  void _press(Key? segment) => setState(() => _pressedSegment = segment);
+
   int get _hour => widget.minuteOfDay ~/ 60;
   int get _minute => widget.minuteOfDay % 60;
 
@@ -182,9 +187,17 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     );
   }
 
+  /// Ziffern der großen Anzeige: ein Vorschlag blass, die Umkehrung in
+  /// [GainerColors.onAccent], sonst in Textfarbe.
+  Color _segmentText(GainerColors colors, {required bool inverted}) {
+    if (widget.suggestion) return colors.placeholderText;
+    return inverted ? colors.onAccent : colors.primaryText;
+  }
+
   /// Stunde oder Minute der großen Anzeige in Geist Mono (`readoutXL`). Der
   /// gewählte Teil ist eine Umkehrung; ein blasser Vorschlag zeigt ihn
-  /// stattdessen mit 1,5-pt-Rahmen.
+  /// stattdessen mit 1,5-pt-Rahmen. Beim Aufsetzen liegt der Druckschatten
+  /// auf der Fläche, gewechselt wird erst beim Loslassen.
   Widget _segment(
     GainerColors colors, {
     required Key key,
@@ -196,6 +209,10 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     final inverted = active && !widget.suggestion;
     final framed = active && widget.suggestion;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final pressed = GainerPressFeedback.pressedOverlay(
+      colors.pressShade,
+      _pressedSegment == key ? 1 : 0,
+    );
     return Semantics(
       button: true,
       selected: active,
@@ -205,6 +222,9 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
       child: GestureDetector(
         key: key,
         behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _press(key),
+        onTapCancel: () => _press(null),
+        onTapUp: (_) => _press(null),
         onTap: () {
           GainerHaptics.selection();
           onTap();
@@ -219,7 +239,10 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
             vertical: GainerSpacing.xs,
           ),
           decoration: BoxDecoration(
-            color: inverted ? colors.accent : colors.elevatedSurface,
+            color: Color.alphaBlend(
+              pressed,
+              inverted ? colors.accent : colors.elevatedSurface,
+            ),
             border: Border.all(
               color: framed
                   ? colors.primaryText
@@ -231,11 +254,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
           child: Text(
             text,
             style: GainerTypography.readoutXL.copyWith(
-              color: widget.suggestion
-                  ? colors.placeholderText
-                  : inverted
-                  ? colors.onAccent
-                  : colors.primaryText,
+              color: _segmentText(colors, inverted: inverted),
             ),
           ),
         ),
@@ -408,21 +427,26 @@ class GainerDurationPicker extends StatelessWidget {
   }
 
   void _shift(int direction) {
-    final next = value + step * direction;
-    final clamped = next < minimum
-        ? minimum
-        : next > maximum
-        ? maximum
-        : next;
+    var clamped = value + step * direction;
+    if (clamped < minimum) {
+      clamped = minimum;
+    } else if (clamped > maximum) {
+      clamped = maximum;
+    }
     if (clamped != value) onChanged(clamped);
+  }
+
+  /// Schrittweite für VoiceOver, etwa „15 Sekunden“ oder „1 Minute“.
+  String get _stepLabel {
+    if (step.inSeconds % 60 != 0) return '${step.inSeconds} Sekunden';
+    final minutes = step.inMinutes;
+    return '$minutes Minute${minutes == 1 ? '' : 'n'}';
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final stepLabel = step.inSeconds % 60 == 0
-        ? '${step.inMinutes} Minute${step.inMinutes == 1 ? '' : 'n'}'
-        : '${step.inSeconds} Sekunden';
+    final stepLabel = _stepLabel;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.6,
       child: Column(

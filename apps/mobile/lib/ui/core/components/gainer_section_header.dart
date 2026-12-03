@@ -52,11 +52,9 @@ class GainerSectionHeader extends StatelessWidget {
       child: extra == null
           ? row()
           : LayoutBuilder(
-              builder: (context, constraints) => row(
-                trailingMaxWidth: constraints.hasBoundedWidth
-                    ? constraints.maxWidth / 2
-                    : null,
-              ),
+              // Ohne Breitengrenze bleibt auch die Hälfte unbegrenzt.
+              builder: (context, constraints) =>
+                  row(trailingMaxWidth: constraints.maxWidth / 2),
             ),
     );
   }

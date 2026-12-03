@@ -118,14 +118,18 @@ class GainerFieldFrame extends StatelessWidget {
   /// Breite des Fokusrands.
   static const focusWidth = 2.0;
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final border = focused
-        ? Border.all(color: colors.primaryText, width: focusWidth)
-        : colors.fieldBorder.a > 0
+  Border? _border(GainerColors colors) {
+    if (focused) {
+      return Border.all(color: colors.primaryText, width: focusWidth);
+    }
+    return colors.fieldBorder.a > 0
         ? Border.all(color: colors.fieldBorder)
         : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final border = _border(GainerDesign.colorsOf(context));
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(border: border, borderRadius: borderRadius),

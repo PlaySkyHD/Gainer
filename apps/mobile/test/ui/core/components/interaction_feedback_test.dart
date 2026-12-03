@@ -82,6 +82,18 @@ Future<void> _pressed(WidgetTester tester) async {
   await tester.pump(GainerPressFeedback.pressIn);
 }
 
+/// Fläche des Segments mit [label], wie sie gerade gezeichnet wird.
+Color _segmentFill(WidgetTester tester, String label) {
+  final face = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(AnimatedContainer),
+  );
+  final box = tester.widget<DecoratedBox>(
+    find.descendant(of: face, matching: find.byType(DecoratedBox)).first,
+  );
+  return (box.decoration as BoxDecoration).color!;
+}
+
 double _opacityIn(WidgetTester tester, Finder of) {
   final opacities = tester.widgetList<Opacity>(
     find.descendant(of: of, matching: find.byType(Opacity)),
@@ -393,6 +405,74 @@ void main() {
       expect(_highlightAlpha(tester), 1);
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+
+    group('Segment-Steuerung', () {
+      Widget control(List<int> selections) => GainerSegmentedControl<int>(
+        options: const {0: 'Tagebuch', 1: 'Pläne'},
+        value: 0,
+        onChanged: selections.add,
+      );
+
+      testWidgets('Segment zeigt den Druckschatten beim Aufsetzen und wählt '
+          'erst beim Loslassen; Abbrechen nimmt ihn ohne Wahl zurück', (
+        tester,
+      ) async {
+        final selections = <int>[];
+        await tester.pumpWidget(componentHarness(child: control(selections)));
+        final colors = GainerColors.light;
+        expect(_segmentFill(tester, 'Pläne').a, 0);
+
+        var gesture = await tester.startGesture(
+          tester.getCenter(find.text('Pläne')),
+        );
+        await tester.pump(kPressTimeout);
+        await tester.pumpAndSettle();
+        expect(
+          _segmentFill(tester, 'Pläne'),
+          isSameColorAs(
+            GainerPressFeedback.pressedOverlay(colors.pressShade, 1),
+          ),
+        );
+        expect(selections, isEmpty);
+
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        expect(_segmentFill(tester, 'Pläne').a, 0);
+        expect(selections, isEmpty);
+
+        gesture = await tester.startGesture(
+          tester.getCenter(find.text('Pläne')),
+        );
+        await tester.pump(kPressTimeout);
+        expect(selections, isEmpty);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(selections, [1]);
+        expect(_segmentFill(tester, 'Pläne').a, 0);
+      });
+
+      testWidgets('bei reduzierter Bewegung steht der Druck sofort', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          componentHarness(child: _reducedMotion(control([]))),
+        );
+        final colors = GainerColors.light;
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Pläne')),
+        );
+        // Ein Bild nach dem Aufsetzen, ohne Zwischenstufen.
+        await tester.pump(kPressTimeout);
+        expect(
+          _segmentFill(tester, 'Pläne'),
+          isSameColorAs(
+            GainerPressFeedback.pressedOverlay(colors.pressShade, 1),
+          ),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
     });
   });
 

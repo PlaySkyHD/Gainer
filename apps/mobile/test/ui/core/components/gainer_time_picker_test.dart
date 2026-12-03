@@ -182,6 +182,54 @@ void main() {
       expect(style.fontSize, 52);
     });
 
+    testWidgets('Stunde und Minute zeigen den Druck beim Aufsetzen und '
+        'wechseln erst beim Loslassen; Abbrechen nimmt ihn zurück', (
+      tester,
+    ) async {
+      await tester.pumpWidget(harnessPicker());
+      final colors = GainerColors.light;
+      final hour = find.byKey(const ValueKey('gainer-time-hour'));
+      final minute = find.byKey(const ValueKey('gainer-time-minute'));
+      // Gezeichnete Fläche der großen Anzeige.
+      Color face(Finder part) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: part,
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+      final pressedMinute = Color.alphaBlend(
+        GainerPressFeedback.pressedOverlay(colors.pressShade, 1),
+        colors.elevatedSurface,
+      );
+      expect(face(minute), colors.elevatedSurface);
+
+      var gesture = await tester.startGesture(tester.getCenter(minute));
+      await tester.pump(kPressTimeout);
+      await tester.pumpAndSettle();
+      expect(face(minute), isSameColorAs(pressedMinute));
+      expect(face(hour), colors.accent);
+
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(face(minute), colors.elevatedSurface);
+      expect(face(hour), colors.accent);
+
+      gesture = await tester.startGesture(tester.getCenter(minute));
+      await tester.pump(kPressTimeout);
+      expect(face(hour), colors.accent);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(face(minute), colors.accent);
+      expect(face(hour), colors.elevatedSurface);
+    });
+
     testWidgets('gedrückte Werkzeugtaste dunkelt zum Druckschatten ab', (
       tester,
     ) async {

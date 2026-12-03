@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_haptics.dart';
+import 'gainer_pressable.dart';
 
 /// Rand über und unter der Spur: Er gehört zur Trefferfläche (44 pt), die
 /// Spur selbst ist 40 pt hoch.
@@ -21,7 +22,9 @@ const double _trackInset = 2;
 /// - VoiceOver: jedes Segment ist ein Button in einer exklusiven Gruppe mit
 ///   „ausgewählt“. Mit [semanticsGroupLabel] steht der Name der Gruppe vor
 ///   jedem Segment („Erscheinungsbild, Automatisch, ausgewählt“).
-class GainerSegmentedControl<T extends Object> extends StatelessWidget {
+/// - Beim Aufsetzen liegt der Druckschatten auf dem Segment unter dem
+///   Finger; gewählt wird erst beim Loslassen.
+class GainerSegmentedControl<T extends Object> extends StatefulWidget {
   const GainerSegmentedControl({
     required this.options,
     required this.value,
@@ -43,10 +46,40 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
   /// seinen Namen.
   final String? semanticsGroupLabel;
 
+  @override
+  State<GainerSegmentedControl<T>> createState() =>
+      _GainerSegmentedControlState<T>();
+}
+
+class _GainerSegmentedControlState<T extends Object>
+    extends State<GainerSegmentedControl<T>> {
+  /// Segment, auf dem gerade ein Finger liegt.
+  T? _pressed;
+
   void _select(T option) {
-    if (option == value) return;
+    if (option == widget.value) return;
     GainerHaptics.selection();
-    onChanged(option);
+    widget.onChanged(option);
+  }
+
+  /// Segment unter [position]; der Tipp zählt auf der ganzen Breite und im
+  /// Rand über und unter der Spur.
+  T? _optionAt(
+    BuildContext context,
+    BoxConstraints constraints,
+    Offset position,
+  ) {
+    final keys = widget.options.keys.toList();
+    final width = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : (context.size?.width ?? 0);
+    if (keys.isEmpty || width <= 0) return null;
+    final segment = (width - 2 * _trackInset) / keys.length;
+    final index = ((position.dx - _trackInset) / segment).floor().clamp(
+      0,
+      keys.length - 1,
+    );
+    return keys[index];
   }
 
   @override
@@ -54,24 +87,21 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final keys = options.keys.toList();
+    final options = widget.options;
     return LayoutBuilder(
       builder: (context, constraints) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         // Die Segmente melden sich einzeln bei VoiceOver.
         excludeFromSemantics: true,
-        // Der Tipp zählt auf der ganzen Breite und im Rand über und unter
-        // der Spur.
+        onTapDown: (details) => setState(
+          () =>
+              _pressed = _optionAt(context, constraints, details.localPosition),
+        ),
+        onTapCancel: () => setState(() => _pressed = null),
         onTapUp: (details) {
-          final width = constraints.hasBoundedWidth
-              ? constraints.maxWidth
-              : (context.size?.width ?? 0);
-          if (keys.isEmpty || width <= 0) return;
-          final segment = (width - 2 * _trackInset) / keys.length;
-          final index = ((details.localPosition.dx - _trackInset) / segment)
-              .floor()
-              .clamp(0, keys.length - 1);
-          _select(keys[index]);
+          setState(() => _pressed = null);
+          final option = _optionAt(context, constraints, details.localPosition);
+          if (option != null) _select(option);
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: _hitMargin),
@@ -85,12 +115,13 @@ class GainerSegmentedControl<T extends Object> extends StatelessWidget {
             ),
             child: Row(
               children: [
-                for (final option in keys)
+                for (final option in options.keys)
                   Expanded(
                     child: _Segment(
                       label: options[option]!,
-                      semanticsGroupLabel: semanticsGroupLabel,
-                      selected: option == value,
+                      semanticsGroupLabel: widget.semanticsGroupLabel,
+                      selected: option == widget.value,
+                      pressed: option == _pressed,
                       highContrast: highContrast,
                       duration: reduceMotion
                           ? Duration.zero
@@ -112,6 +143,7 @@ class _Segment extends StatelessWidget {
     required this.label,
     required this.semanticsGroupLabel,
     required this.selected,
+    required this.pressed,
     required this.highContrast,
     required this.duration,
     required this.onTap,
@@ -120,6 +152,7 @@ class _Segment extends StatelessWidget {
   final String label;
   final String? semanticsGroupLabel;
   final bool selected;
+  final bool pressed;
   final bool highContrast;
   final Duration duration;
   final VoidCallback onTap;
@@ -145,11 +178,17 @@ class _Segment extends StatelessWidget {
           vertical: GainerSpacing.xxs,
         ),
         // Nicht gewählt bleibt derselbe Daumen, nur durchsichtig: so blendet
-        // die Auswahl über.
+        // die Auswahl über. Gedrückt liegt der Druckschatten darüber.
         decoration: BoxDecoration(
-          color: selected
-              ? colors.segmentThumb
-              : colors.segmentThumb.withValues(alpha: 0),
+          color: Color.alphaBlend(
+            GainerPressFeedback.pressedOverlay(
+              colors.pressShade,
+              pressed ? 1 : 0,
+            ),
+            selected
+                ? colors.segmentThumb
+                : colors.segmentThumb.withValues(alpha: 0),
+          ),
           border: Border.all(
             color: selected ? colors.edge : colors.edge.withValues(alpha: 0),
           ),

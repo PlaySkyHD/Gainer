@@ -194,14 +194,17 @@ class _GroupRow<T> extends StatelessWidget {
 
   final GainerSheetAction<T> action;
 
+  /// Farbe für Symbol und Titel: deaktiviert blass, destruktiv rot, sonst
+  /// [normal].
+  Color _tint(GainerColors colors, Color normal) {
+    if (!action.enabled) return colors.disabledText;
+    return action.destructive ? colors.destructive : normal;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final tint = !action.enabled
-        ? colors.disabledText
-        : action.destructive
-        ? colors.destructive
-        : colors.accent;
+    final tint = _tint(colors, colors.accent);
     return GainerPressable(
       semanticLabel: action.label,
       semanticHint: action.hint,
@@ -231,11 +234,7 @@ class _GroupRow<T> extends StatelessWidget {
                     Text(
                       action.label,
                       style: GainerTypography.body.copyWith(
-                        color: !action.enabled
-                            ? colors.disabledText
-                            : action.destructive
-                            ? colors.destructive
-                            : colors.primaryText,
+                        color: _tint(colors, colors.primaryText),
                       ),
                     ),
                     if (action.hint case final hint?)

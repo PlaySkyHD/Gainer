@@ -438,6 +438,71 @@ void main() {
     expect(field.bottom, lessThanOrEqualTo(844 - 336));
   });
 
+  group('Hohe Sheets enden unter der Statusleiste', () {
+    // iPhone mit Dynamic Island: 59 pt Statusleiste, 34 pt Home-Indikator.
+    const statusBar = 59.0;
+    const homeIndicator = 34.0;
+
+    Future<void> openTallSheet(
+      WidgetTester tester, {
+      required double? heightFactor,
+    }) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(
+        top: statusBar,
+        bottom: homeIndicator,
+      );
+      tester.view.viewPadding = const FakeViewPadding(
+        top: statusBar,
+        bottom: homeIndicator,
+      );
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => showGainerSheet<void>(
+                context: context,
+                heightFactor: heightFactor,
+                builder: (_) =>
+                    ListView(children: const [SizedBox(height: 2000)]),
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+    }
+
+    /// Gerundete Sheet-Fläche ohne ihren Außenrand.
+    Rect sheetRect(WidgetTester tester) => tester
+        .getRect(
+          find
+              .descendant(
+                of: find.byType(GainerSheetFrame),
+                matching: find.byType(Container),
+              )
+              .first,
+        )
+        .deflate(GainerSpacing.xs);
+
+    for (final factor in [0.92, null]) {
+      testWidgets('heightFactor $factor', (tester) async {
+        await openTallSheet(tester, heightFactor: factor);
+        final sheet = sheetRect(tester);
+        expect(sheet.top, greaterThanOrEqualTo(statusBar));
+        // Unten bleibt der Home-Indikator frei.
+        expect(sheet.bottom, lessThanOrEqualTo(852 - homeIndicator));
+      });
+    }
+  });
+
   testWidgets('Feste Sheet-Höhe schrumpft um die Tastatur', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
