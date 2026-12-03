@@ -165,26 +165,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       context: context,
       title: account.email,
       groups: [
-        [
-          if (!account.isAccountOperator)
-            const GainerSheetAction(
-              label: 'Zum Admin machen',
-              icon: CupertinoIcons.person_badge_plus,
-              value: _RoleAction.grant,
-              hint: 'Darf danach Konten einladen und verwalten',
-            )
-          else
-            GainerSheetAction(
-              label: own ? 'Adminrechte abgeben' : 'Adminrechte entziehen',
-              icon: CupertinoIcons.person_badge_minus,
-              value: _RoleAction.revoke,
-              destructive: true,
-              enabled: !own || _hasOtherActiveAdmin(account),
-              hint: own && !_hasOtherActiveAdmin(account)
-                  ? _lastAdminMessage
-                  : null,
-            ),
-        ],
+        [_roleSheetAction(account, own: own)],
       ],
     );
     if (action == null || !mounted || _busy) return;
@@ -204,6 +185,31 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         ),
       );
     }
+  }
+
+  /// Vergeben für Konten ohne Rolle, sonst Entziehen; das eigene Konto gibt
+  /// die Rechte nur ab, solange ein anderer aktiver Admin bleibt.
+  GainerSheetAction<_RoleAction> _roleSheetAction(
+    ApiAccountSummary account, {
+    required bool own,
+  }) {
+    if (!account.isAccountOperator) {
+      return const GainerSheetAction(
+        label: 'Zum Admin machen',
+        icon: CupertinoIcons.person_badge_plus,
+        value: _RoleAction.grant,
+        hint: 'Darf danach Konten einladen und verwalten',
+      );
+    }
+    final lastAdmin = own && !_hasOtherActiveAdmin(account);
+    return GainerSheetAction(
+      label: own ? 'Adminrechte abgeben' : 'Adminrechte entziehen',
+      icon: CupertinoIcons.person_badge_minus,
+      value: _RoleAction.revoke,
+      destructive: true,
+      enabled: !lastAdmin,
+      hint: lastAdmin ? _lastAdminMessage : null,
+    );
   }
 
   Future<bool> _confirmRevoke(ApiAccountSummary account, bool own) async {
@@ -312,14 +318,18 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       // Rollen gibt es nur für aktive Konten; ausstehende haben noch kein
       // Passwort, Aktivieren bewirkt bei ihnen nichts.
       onTap: active && !_busy ? () => _showRoleActions(account) : null,
-      trailing: account.status == ApiAccountStatus.pending
-          ? null
-          : GainerSwitch(
-              value: account.isActive,
-              onChanged: _isOwnAccount(account) || _busy
-                  ? null
-                  : (value) => _setStatus(account, value),
-            ),
+      trailing: _statusSwitch(account),
+    );
+  }
+
+  /// Ausstehende Konten haben keinen Schalter; das eigene lässt sich nicht
+  /// deaktivieren.
+  Widget? _statusSwitch(ApiAccountSummary account) {
+    if (account.status == ApiAccountStatus.pending) return null;
+    final locked = _isOwnAccount(account) || _busy;
+    return GainerSwitch(
+      value: account.isActive,
+      onChanged: locked ? null : (value) => _setStatus(account, value),
     );
   }
 
