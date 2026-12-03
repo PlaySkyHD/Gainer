@@ -6,7 +6,8 @@
 # restores it into a separate database. It also checks retention, that restore.sh refuses the
 # source database and invalid names, that backup.sh refuses every backend except s3: and invalid
 # BACKUP_EXTRA_TAG values, and that a pre-migration backup carries both tags.
-# Everything runs in Docker on its own network and is removed on exit.
+# Everything runs in Docker on its own network and is removed on exit. Containers, network and
+# image tags are unique per run, so parallel runs from several worktrees do not test each other's code.
 #
 # Usage: scripts/Test-BackupRestoreDrill.sh (needs Docker with Compose and python3).
 set -euo pipefail
@@ -14,8 +15,9 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_file="${repo_root}/deploy/compose.yaml"
 postgres_image="$(awk '/image: postgres:/ { print $2; exit }' "${compose_file}")"
-backup_image=gainer-backup:local
-migrator_image=gainer-migrator:local
+# Per-run tags: a fixed tag would let a parallel build from another worktree replace this run's image.
+backup_image="gainer-backup:drill-$$"
+migrator_image="gainer-migrator:drill-$$"
 source_database=gainer_drill_source
 restore_database=gainer_restore_drill
 backup_uid=1654
@@ -33,6 +35,8 @@ scratch="$(mktemp -d)"
 cleanup() {
     docker rm --force --volumes "${postgres_container}" "${s3_container}" >/dev/null 2>&1 || true
     docker network rm "${network}" >/dev/null 2>&1 || true
+    # Removes only this run's tags; the layers stay in the build cache for the next run.
+    docker image rm "${backup_image}" "${migrator_image}" >/dev/null 2>&1 || true
     rm -rf "${scratch}"
 }
 trap cleanup EXIT
@@ -47,8 +51,10 @@ random_secret() {
 }
 
 echo "==> Building backup and migrator images"
-# Compose needs these values only to render the file; the drill uses none of them.
-env -u GAINER_BACKUP_IMAGE -u GAINER_MIGRATOR_IMAGE \
+# The image variables set this run's tags. Compose needs the other values only to render the file;
+# the drill uses none of them.
+GAINER_BACKUP_IMAGE="${backup_image}" \
+GAINER_MIGRATOR_IMAGE="${migrator_image}" \
 GAINER_SECRETS_DIR="${scratch}/unused" \
 RESTIC_REPOSITORY=s3:http://unused/unused \
 OPENFOODFACTS_CONTACT_EMAIL=drill@example.invalid \
