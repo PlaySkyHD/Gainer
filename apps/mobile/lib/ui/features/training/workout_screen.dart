@@ -565,6 +565,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     if (!mounted) return;
     switch (choice) {
+      case WorkoutMenuAction.startTime:
+        await editWorkoutStart(context, _viewModel, workout);
+      case WorkoutMenuAction.notes:
+        await editWorkoutNotes(context, _viewModel, workout);
       case WorkoutMenuAction.repeat:
         await showRepeatWorkoutSheet(
           context,
@@ -954,7 +958,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             ),
           ),
         ),
-      // Meta-Chips statt Metadatenkarte: Start, Ende und Notiz.
+      // Beendet: Meta-Chips für Start, Ende und Notiz. Laufend stehen
+      // Startzeit und Notiz im Menü „…“; eine Notiz bleibt als Zeile.
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
       const SizedBox(height: GainerSpacing.m),
       if (workout.exercises.isEmpty)

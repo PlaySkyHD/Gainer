@@ -208,8 +208,9 @@ final trainingScenarios = <ScreenshotScenario>[
     'Startzeit des Trainings ändern',
     (d) async {
       await _startPlanWorkout(d);
-      // Start, Ende und Notiz stehen als Chips unter dem Titel.
-      await d.tapKey('workout-meta-start');
+      // Im laufenden Training steht „Startzeit ändern“ im Menü „…“.
+      await d.tapSemantics('Weitere Aktionen');
+      await d.tapKey('workout-menu-start-time');
       await d.tapKey('workout-time-clock');
     },
   ),

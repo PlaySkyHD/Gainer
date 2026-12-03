@@ -8,6 +8,8 @@ import 'workout_view_model.dart';
 /// Aktionen aus dem Trainingsmenü, die das Sheet schließen. Schalter wirken
 /// direkt im Sheet und liefern nichts.
 enum WorkoutMenuAction {
+  startTime,
+  notes,
   repeat,
   savePlan,
   reorder,
@@ -96,6 +98,22 @@ class _WorkoutMenuSheet extends StatelessWidget {
     return GainerGroupedSection(
       header: 'Aktionen',
       children: [
+        // Im laufenden Training stehen Startzeit und Notiz hier statt als
+        // Meta-Chips über den Übungen (R5 E #4).
+        if (workout.isActive) ...[
+          GainerListRow(
+            key: const ValueKey('workout-menu-start-time'),
+            title: 'Startzeit ändern',
+            trailing: _icon(colors, CupertinoIcons.clock),
+            onTap: () => choose(WorkoutMenuAction.startTime),
+          ),
+          GainerListRow(
+            key: const ValueKey('workout-menu-notes'),
+            title: 'Notiz',
+            trailing: _icon(colors, CupertinoIcons.text_bubble),
+            onTap: () => choose(WorkoutMenuAction.notes),
+          ),
+        ],
         if (!workout.isActive)
           GainerListRow(
             title: 'Training wiederholen',

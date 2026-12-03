@@ -169,7 +169,7 @@ void main() {
         )
         .first;
     final targets = <(String, Finder)>[
-      ('Meta-Chips', find.byKey(const ValueKey('workout-meta-start'))),
+      ('Titel', find.text('Ganzkörper A mit langem Titel')),
       ('Kniebeuge', find.text('Kniebeuge')),
       ('Langer Name', find.text('Kurzhantel-Schrägbankdrücken')),
       ('Satz 5', find.byType(SetRow).at(4)),
