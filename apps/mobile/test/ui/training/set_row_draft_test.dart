@@ -62,7 +62,7 @@ BoxDecoration _setNumberFace(WidgetTester tester, String label) {
     (widget) =>
         widget is Semantics &&
         widget.properties.label == 'Satzmenü' &&
-        widget.properties.hint == 'Satz $label',
+        (widget.properties.hint ?? '').startsWith('Satz $label:'),
   );
   final face = tester.widget<Container>(
     find
@@ -215,7 +215,7 @@ void main() {
           (widget) =>
               widget is Semantics &&
               widget.properties.label == 'Satzmenü' &&
-              widget.properties.hint == 'Satz 2',
+              (widget.properties.hint ?? '').startsWith('Satz 2:'),
         ),
         matching: find.text('2'),
       ),

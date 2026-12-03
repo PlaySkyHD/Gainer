@@ -122,13 +122,7 @@ class WorkoutBlockCard extends StatelessWidget {
           ),
         ),
       if (notes != null && notes.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: GainerSpacing.xxs),
-          child: Text(
-            notes,
-            style: GainerTypography.label.copyWith(color: colors.primaryText),
-          ),
-        ),
+        _BlockNote(notes: notes, onTap: () => _editBlockNotes(context)),
       const SizedBox(height: GainerSpacing.xxs),
       if (block.sets.isEmpty)
         Padding(
@@ -155,10 +149,10 @@ class WorkoutBlockCard extends StatelessWidget {
         ),
       for (var index = 0; index < block.sets.length; index++)
         _buildSetRow(context, index, labels, previous),
-      GainerTextAction(
-        label: 'Satz hinzufügen',
-        glyph: CupertinoIcons.add,
-        onPressed: () => viewModel.addSet(block.workoutExerciseId),
+      _BlockActions(
+        blockId: block.workoutExerciseId,
+        onAddSet: () => viewModel.addSet(block.workoutExerciseId),
+        onNote: () => _editBlockNotes(context),
       ),
     ];
   }
@@ -505,16 +499,7 @@ class WorkoutBlockCard extends StatelessWidget {
       case _BlockAction.delete:
         await _confirmDelete(context);
       case _BlockAction.note:
-        final text = await showWorkoutTextSheet(
-          context: context,
-          title: 'Notiz zur Übung',
-          initialText: block.notes ?? '',
-          placeholder: 'Notiz nur für dieses Training',
-          multiline: true,
-        );
-        if (text != null) {
-          await viewModel.setBlockNotes(blockId, text);
-        }
+        await _editBlockNotes(context);
       case _BlockAction.editExercise:
         final changed = await openExerciseEditorById(
           context,
@@ -537,6 +522,22 @@ class WorkoutBlockCard extends StatelessWidget {
           await openPersonalData(context, personalData, rootNavigator: true);
         }
       case null:
+    }
+  }
+
+  /// Notiz der Übung nur für dieses Training. Öffnen lässt sie sich über
+  /// die Zeilenaktion „Notiz“, die Notiz unter dem Namen und das Übungsmenü;
+  /// die Stammnotiz aus dem Katalog bleibt lesend.
+  Future<void> _editBlockNotes(BuildContext context) async {
+    final text = await showWorkoutTextSheet(
+      context: context,
+      title: 'Notiz zur Übung',
+      initialText: block.notes ?? '',
+      placeholder: 'Notiz nur für dieses Training',
+      multiline: true,
+    );
+    if (text != null) {
+      await viewModel.setBlockNotes(block.workoutExerciseId, text);
     }
   }
 
@@ -623,10 +624,9 @@ class WorkoutBlockCard extends StatelessWidget {
           ),
       ],
       [
+        // Eindeutig neben der Übungsnotiz: Die Notiz gilt nur diesem Satz.
         GainerMenuItem(
-          label: (set.notes?.trim().isNotEmpty ?? false)
-              ? 'Notiz bearbeiten'
-              : 'Notiz hinzufügen',
+          label: _setNoteTitle,
           icon: CupertinoIcons.text_bubble,
           onPressed: () => _editSetNotes(context, set),
         ),
@@ -678,9 +678,9 @@ class WorkoutBlockCard extends StatelessWidget {
   Future<void> _editSetNotes(BuildContext context, LoggedSet set) async {
     final text = await showWorkoutTextSheet(
       context: context,
-      title: 'Notiz zum Satz',
+      title: _setNoteTitle,
       initialText: set.notes ?? '',
-      placeholder: 'Notiz zum Satz',
+      placeholder: _setNoteTitle,
       multiline: true,
     );
     if (text != null) {
@@ -688,6 +688,9 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 }
+
+/// Eintrag im Satzmenü und Titel des Editors einer Satznotiz.
+const _setNoteTitle = 'Notiz zum Satz';
 
 String _setTypeLabel(SetType type) => switch (type) {
   SetType.normal => 'Normaler Satz',
@@ -757,6 +760,77 @@ class _ActiveExercisePanel extends StatelessWidget {
 }
 
 const _panelRadius = BorderRadius.all(Radius.circular(GainerRadii.panel));
+
+/// Notiz der Übung für dieses Training unter dem Namen; ein Tipp öffnet sie
+/// zum Bearbeiten.
+class _BlockNote extends StatelessWidget {
+  const _BlockNote({required this.notes, required this.onTap});
+
+  final String notes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return GainerPressable(
+      onTap: onTap,
+      semanticLabel: 'Notiz zur Übung: $notes',
+      effect: GainerPressEffect.dim,
+      minSize: 32,
+      child: Padding(
+        padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            notes,
+            style: GainerTypography.label.copyWith(color: colors.primaryText),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Zeilenaktionen am Ende der Übungskarte: „Satz hinzufügen“ und daneben
+/// gleichrangig „Notiz“ (Sprechblase), beide leise in 500. Passen sie nicht
+/// nebeneinander (320 pt, große Schrift), steht „Notiz“ darunter.
+class _BlockActions extends StatelessWidget {
+  const _BlockActions({
+    required this.blockId,
+    required this.onAddSet,
+    required this.onNote,
+  });
+
+  final String blockId;
+  final VoidCallback onAddSet;
+  final VoidCallback onNote;
+
+  @override
+  Widget build(BuildContext context) {
+    // Jede Aktion so breit wie ihr Inhalt; sonst füllt die erste die Zeile
+    // und die Leiste stapelt immer.
+    return OverflowBar(
+      spacing: GainerSpacing.l,
+      children: [
+        IntrinsicWidth(
+          child: GainerTextAction(
+            label: 'Satz hinzufügen',
+            glyph: CupertinoIcons.add,
+            onPressed: onAddSet,
+          ),
+        ),
+        IntrinsicWidth(
+          child: GainerTextAction(
+            key: ValueKey('workout-block-note-$blockId'),
+            label: 'Notiz',
+            glyph: CupertinoIcons.text_bubble,
+            onPressed: onNote,
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
 /// bietet das Eintragen an.

@@ -437,7 +437,9 @@ const _rowHeight = GainerSizes.setRow;
 /// und die Ziffer in Textfarbe, kein Signal (R5 E #4): Signal bleibt für die
 /// Haken und die Pause. Ein Tipp öffnet das Satzmenü als Pull-down direkt
 /// an der Nummer, mit Satzart, Notiz, Duplizieren, Verschieben und
-/// Entfernen.
+/// Entfernen. Ein kleiner Pfeil in Steuerfarbe rechts neben dem Quadrat
+/// zeigt das Menü wie bei einem Pull-down-Knopf; VoiceOver nennt den
+/// Inhalt als Hinweis.
 class _SetNumber extends StatelessWidget {
   const _SetNumber({
     required this.label,
@@ -472,17 +474,41 @@ class _SetNumber extends StatelessWidget {
             onTap: () =>
                 controller.isOpen ? controller.close() : controller.open(),
             semanticLabel: 'Satzmenü',
-            semanticHint: 'Satz $label',
+            semanticHint: 'Satz $label: Art, Notiz, Duplizieren, Entfernen',
             effect: GainerPressEffect.dim,
-            child: SizedBox.square(
-              dimension: GainerSizes.setLabelHit,
-              child: Center(child: _face()),
+            child: SizedBox(
+              width: SetGrid.sideWidth,
+              height: GainerSizes.setLabelHit,
+              child: Center(child: _faceWithCaret()),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// Quadrat mittig unter „SATZ“, der Pfeil rechts daneben; ein gleich
+  /// breiter Abstand links hält die Nummer in der Mitte.
+  Widget _faceWithCaret() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox(width: _caretGap + _caretSize),
+      _face(),
+      const SizedBox(width: _caretGap),
+      ExcludeSemantics(
+        child: Icon(
+          CupertinoIcons.chevron_down,
+          size: _caretSize,
+          color: colors.control,
+        ),
+      ),
+    ],
+  );
+
+  /// Pfeil des Satzmenüs: fest 9 pt, damit Quadrat und Pfeil auch bei
+  /// großer Schrift in die 52 pt breite Spalte passen.
+  static const double _caretSize = 9;
+  static const double _caretGap = 2;
 
   Widget _face() {
     return Container(

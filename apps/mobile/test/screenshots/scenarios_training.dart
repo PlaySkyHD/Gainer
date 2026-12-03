@@ -85,11 +85,11 @@ final trainingScenarios = <ScreenshotScenario>[
               (widget) =>
                   widget is Semantics &&
                   widget.properties.label == 'Satzmenü' &&
-                  widget.properties.hint == 'Satz 3',
+                  (widget.properties.hint ?? '').startsWith('Satz 3:'),
             )
             .first,
       );
-      await d.tapText('Notiz hinzufügen');
+      await d.tapText('Notiz zum Satz');
       await d.enterText(
         find.byType(CupertinoTextField),
         'Letzte Wdh. mit Hilfe',
