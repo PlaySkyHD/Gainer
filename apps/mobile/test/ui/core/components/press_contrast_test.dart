@@ -62,19 +62,33 @@ void main() {
         }
         // Inhalt jenseits von `highlight` bleibt unverändert; das Signal
         // verschiebt sich hell nur während des Drucks (80–120 ms) leicht.
+        // Mitternacht hat ein blaues `highlight` (#1E2A40 …): Dort hebt das
+        // Aufhellen den Blaukanal der Warnung (#FF7A3D) während des Drucks
+        // um höchstens 5 Stufen; sie bleibt lesbar (R5).
+        final tolerance = palette.family.id == 'mitternacht' ? 5 : 0;
         for (final role in [
           colors.primaryText,
           colors.secondaryText,
           colors.placeholderText,
           colors.control,
           colors.macro,
-          colors.warning,
-          colors.destructive,
+          // Das Anzeigefenster hat keine Listenzeilen mit Warn- oder
+          // Fehlertext (Spec 3.5).
+          if (!palette.isWindow) ...[colors.warning, colors.destructive],
           colors.needle,
         ]) {
+          final blended = _blend(role, colors.highlight, mode);
+          final shift = [
+            for (final (i, channel) in _channels(blended).indexed)
+              (channel - _channels(role)[i]).abs(),
+          ];
+          expect(shift, everyElement(lessThanOrEqualTo(tolerance)));
+        }
+        if (!palette.isWindow) {
+          final warning = _blend(colors.warning, colors.highlight, mode);
           expect(
-            _channels(_blend(role, colors.highlight, mode)),
-            _channels(role),
+            contrast(warning, colors.highlight),
+            greaterThanOrEqualTo(4.5),
           );
         }
       });

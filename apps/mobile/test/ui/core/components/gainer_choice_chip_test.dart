@@ -18,6 +18,16 @@ BoxDecoration _chipFace(WidgetTester tester, String label) {
   return box.decoration! as BoxDecoration;
 }
 
+BoxDecoration _chipFrame(WidgetTester tester, String label) {
+  final box = tester.widget<AnimatedContainer>(
+    find.ancestor(
+      of: find.text(label),
+      matching: find.byType(AnimatedContainer),
+    ),
+  );
+  return box.foregroundDecoration! as BoxDecoration;
+}
+
 Widget _dateChips({String? selected}) => Wrap(
   spacing: GainerSpacing.xs,
   runSpacing: GainerSpacing.xs,
@@ -42,7 +52,7 @@ Widget _dateChips({String? selected}) => Wrap(
 
 void main() {
   testWidgets('frei: Panelfläche mit Kante und Text in Textfarbe; gewählt: '
-      'Umkehrung mit führendem Häkchen', (tester) async {
+      'Auswahlform mit führendem Häkchen (R5 D.7)', (tester) async {
     await tester.pumpWidget(
       componentHarness(child: _dateChips(selected: 'Heute')),
     );
@@ -59,10 +69,13 @@ void main() {
     );
 
     final chosen = _chipFace(tester, 'Heute');
-    expect(chosen.color, colors.accent);
+    expect(chosen.color, colors.selectionFill);
+    final frame = (_chipFrame(tester, 'Heute').border! as Border).top;
+    expect(frame.color, colors.selectionFrame);
+    expect(frame.width, 1.5);
     expect(
       tester.widget<Text>(find.text('Heute')).style?.color,
-      colors.onAccent,
+      colors.primaryText,
     );
     final check = find.descendant(
       of: find.ancestor(
@@ -72,12 +85,12 @@ void main() {
       matching: find.byIcon(CupertinoIcons.checkmark_alt),
     );
     expect(check, findsOneWidget);
-    expect(tester.widget<Icon>(check).color, colors.onAccent);
+    expect(tester.widget<Icon>(check).color, colors.primaryText);
     expect(
       tester.getTopLeft(check).dx,
       lessThan(tester.getTopLeft(find.text('Heute')).dx),
     );
-    // Nie Signal: Auswahl ist Umkehrung.
+    // Nie Signal: Auswahl ist Fläche mit Rahmen.
     expect(chosen.color, isNot(colors.signal));
   });
 

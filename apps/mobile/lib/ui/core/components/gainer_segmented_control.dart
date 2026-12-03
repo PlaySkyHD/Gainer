@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 import 'gainer_haptics.dart';
 import 'gainer_pressable.dart';
+import 'gainer_selection.dart';
 
 /// Rand über und unter der Spur: Er gehört zur Trefferfläche (44 pt), die
 /// Spur selbst ist 40 pt hoch.
@@ -14,8 +15,9 @@ const double _trackInset = 2;
 /// Segment-Steuerung (Spec 6.2), etwa „Tagebuch | Pläne | Statistik“.
 ///
 /// - Spur `segmentTrack` mit Radius 10, 40 pt hoch, Trefferfläche 44 pt.
-/// - Daumen `segmentThumb` mit Radius 8 und 1-px-Kante; er blendet beim
-///   Wechsel in 120 ms über, statt zu gleiten.
+/// - Daumen als Auswahlform (R5 D.7): mit Tönung `selectionFill`, sonst
+///   `segmentThumb`, Radius 8 und 1,5-pt-Rahmen `selectionFrame`; er blendet
+///   beim Wechsel in 120 ms über, statt zu gleiten.
 /// - Gewähltes Label in Textfarbe 600; freie Labels in Sekundärtext 400,
 ///   mit „Kontrast erhöhen“ in Textfarbe 400 (Sekundärtext erreicht auf der
 ///   HC-Spur nicht 4,5:1). Die Auswahl erkennt man dort am Daumen.
@@ -157,6 +159,12 @@ class _Segment extends StatelessWidget {
   final Duration duration;
   final VoidCallback onTap;
 
+  static const _radius = BorderRadius.all(Radius.circular(8));
+
+  /// Fläche des Daumens: getönt, wo die Welt Auswahlflächen tönt.
+  static Color _thumb(GainerColors colors) =>
+      colors.style.selectionTint ? colors.selectionFill : colors.segmentThumb;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -185,14 +193,14 @@ class _Segment extends StatelessWidget {
               colors.pressShade,
               pressed ? 1 : 0,
             ),
-            selected
-                ? colors.segmentThumb
-                : colors.segmentThumb.withValues(alpha: 0),
+            selected ? _thumb(colors) : _thumb(colors).withValues(alpha: 0),
           ),
-          border: Border.all(
-            color: selected ? colors.edge : colors.edge.withValues(alpha: 0),
-          ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: _radius,
+        ),
+        foregroundDecoration: GainerSelection.frame(
+          colors,
+          selected: selected,
+          radius: _radius,
         ),
         // Mittig, ohne in der Höhe zu wachsen.
         child: Center(

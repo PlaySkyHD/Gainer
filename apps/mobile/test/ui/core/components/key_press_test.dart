@@ -427,34 +427,44 @@ void main() {
       await tester.pump();
       await tester.pump(GainerPressFeedback.pressIn);
       expect(tester.getRect(label).top, closeTo(rest + 1, 0.01));
-      final button = tester.widget<CupertinoButton>(
-        find.descendant(of: cell, matching: find.byType(CupertinoButton)),
-      );
-      expect(button.color, expected);
+      expect(_choiceFill(tester, cell), expected);
       // Wegziehen bricht ab: keine Wahl, der Druck endet.
       await gesture.moveBy(const Offset(0, 300));
       await gesture.up();
       await tester.pumpAndSettle();
       expect(tester.getRect(label).top, rest);
       expect(
-        tester
-            .widget<CupertinoButton>(
-              find.descendant(of: cell, matching: find.byType(CupertinoButton)),
-            )
-            .color,
-        year == '2026' ? colors.accent : isNull,
+        _choiceFill(tester, cell),
+        year == '2026' ? colors.selectionFill : isNull,
       );
     }
 
-    // Frei: der Druckschatten wird zur Fläche; gewählt: die Umkehrung geht
-    // zum Druckschatten.
+    // Frei: der Druckschatten wird zur Fläche; gewählt: die Auswahlfläche
+    // geht zum Druckschatten (R5 D.7).
     await press(
       '2025',
       GainerPressFeedback.pressedOverlay(colors.pressShade, 1),
     );
     await press(
       '2026',
-      GainerPressFeedback.pressedFill(colors.accent, colors.pressShade, 1),
+      GainerPressFeedback.pressedFill(
+        colors.selectionFill,
+        colors.pressShade,
+        1,
+      ),
     );
   });
+}
+
+/// Fläche einer Monats- oder Jahreszelle: der Container um die Taste.
+Color? _choiceFill(WidgetTester tester, Finder cell) {
+  final container = tester.widget<Container>(
+    find
+        .ancestor(
+          of: find.descendant(of: cell, matching: find.byType(CupertinoButton)),
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+  return (container.decoration! as BoxDecoration).color;
 }

@@ -32,6 +32,7 @@ export 'gainer_scale.dart';
 export 'gainer_search_field.dart';
 export 'gainer_section_header.dart';
 export 'gainer_segmented_control.dart';
+export 'gainer_selection.dart';
 export 'gainer_sheet.dart';
 export 'gainer_sheet_discard_guard.dart';
 export 'gainer_signal_surface.dart';

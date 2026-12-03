@@ -198,7 +198,7 @@ void main() {
       );
     });
 
-    testWidgets('Gruppe: Kopf als Kennung, Haarlinien in voller Breite, '
+    testWidgets('Gruppe: Kopf als Sans-Titel, Haarlinien in voller Breite, '
         'Fußnote in footnote', (tester) async {
       await tester.pumpWidget(
         componentHarness(
@@ -227,9 +227,13 @@ void main() {
       );
       expect(footer.style?.fontSize, GainerTypography.footnote.fontSize);
       expect(footer.style?.color, colors.secondaryText);
-      // Die Kennung steht auf der Flucht der Zeilentitel.
+      // Der Titel steht auf der Flucht der Zeilentitel (R5 D.3).
       expect(
-        tester.getTopLeft(find.text('VERBINDUNG')).dx,
+        tester.widget<Text>(find.text('Verbindung')).style?.fontSize,
+        GainerTypography.headline.fontSize,
+      );
+      expect(
+        tester.getTopLeft(find.text('Verbindung')).dx,
         tester.getTopLeft(find.text('Server')).dx,
       );
     });

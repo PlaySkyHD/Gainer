@@ -85,6 +85,9 @@ void main() {
     await tester.pumpAndSettle();
     expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
 
+    // Die Sans-Titel (R5 D.3) sind höher; die Zeile liegt unter dem Bild.
+    await tester.ensureVisible(find.byKey(const ValueKey('licenses-geist')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('licenses-geist')));
     await tester.pumpAndSettle();
     expect(find.byType(FontLicenseScreen), findsOneWidget);

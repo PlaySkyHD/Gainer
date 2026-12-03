@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
 import 'gainer_pressable.dart';
+import 'gainer_selection.dart';
 
 /// Breite von Häkchen bzw. führendem Symbol samt Abstand, damit Raster mit
 /// gleich breiten Chips (`GainerDateShortcuts`, Dauer-Vorgaben) die
@@ -21,8 +22,9 @@ const double _border = 1;
 /// Auswahl-Chip (Spec 6.2): 36 pt Fläche in einer 44 pt Trefferfläche,
 /// Radius 8, Schrift `buttonCompact`.
 ///
-/// - **Gewählt:** Umkehrung (`accent`-Fläche, Inhalt in `onAccent`) mit
-///   führendem Häkchen; das unterscheidet ihn von einer Taste.
+/// - **Gewählt:** Auswahlform (R5 D.7: Fläche `selectionFill`, Rahmen
+///   1,5 pt `selectionFrame`, Inhalt in Textfarbe) mit führendem Häkchen;
+///   das unterscheidet ihn von einer Taste.
 /// - **Frei:** Panelfläche mit 1-px-Kante, Text in Textfarbe.
 /// - [selected] `null`: kein Auswahl-Chip, sondern eine Taste mit Symbol
 ///   (etwa die Meta-Chips im Training).
@@ -30,7 +32,7 @@ const double _border = 1;
 ///   zeigt (etwa die Tagesart); gleiche Fläche, keine Taste.
 ///
 /// Einsatz: Datums-Chips im Check-in, Schnellwahl im Pausentimer,
-/// Dauer-Vorgaben, Filter. Nie Signal: Auswahl ist Umkehrung.
+/// Dauer-Vorgaben, Filter. Nie Signal: Auswahl ist Fläche mit Rahmen.
 class GainerChoiceChip extends StatelessWidget {
   const GainerChoiceChip({
     required this.label,
@@ -74,7 +76,7 @@ class GainerChoiceChip extends StatelessWidget {
 
   Color _foreground(GainerColors colors) {
     if (_interactive && onTap == null) return colors.disabledText;
-    return _chosen ? colors.onAccent : colors.primaryText;
+    return colors.primaryText;
   }
 
   @override
@@ -128,12 +130,18 @@ class GainerChoiceChip extends StatelessWidget {
         width: expand ? double.infinity : null,
         constraints: const BoxConstraints(minHeight: GainerSizes.chip),
         decoration: BoxDecoration(
-          color: _chosen ? colors.accent : colors.surface,
+          color: _chosen ? colors.selectionFill : colors.surface,
           border: Border.all(
-            color: _chosen ? colors.accent : colors.edge,
+            color: _chosen ? colors.selectionFill : colors.edge,
             width: _border,
           ),
           borderRadius: BorderRadius.circular(GainerRadii.chip),
+        ),
+        // Der Rahmen liegt innen über der Kante: Die Form behält ihre Größe.
+        foregroundDecoration: GainerSelection.frame(
+          colors,
+          selected: _chosen,
+          radius: BorderRadius.circular(GainerRadii.chip),
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(

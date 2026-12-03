@@ -9,6 +9,7 @@ import 'gainer_haptics.dart';
 import 'gainer_pill_button.dart';
 import 'gainer_pressable.dart';
 import 'gainer_segmented_control.dart';
+import 'gainer_selection.dart';
 
 // Bisher lag der Chip hier; Dateien, die nur diese Datei importieren,
 // finden ihn weiter.
@@ -187,17 +188,22 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     );
   }
 
-  /// Ziffern der großen Anzeige: ein Vorschlag blass, die Umkehrung in
-  /// [GainerColors.onAccent], sonst in Textfarbe.
-  Color _segmentText(GainerColors colors, {required bool inverted}) {
-    if (widget.suggestion) return colors.placeholderText;
-    return inverted ? colors.onAccent : colors.primaryText;
+  /// Ziffern der großen Anzeige: ein Vorschlag blass, sonst in Textfarbe.
+  Color _segmentText(GainerColors colors) =>
+      widget.suggestion ? colors.placeholderText : colors.primaryText;
+
+  /// Rahmen der großen Anzeige: gewählt `selectionFrame`, als blasser
+  /// Vorschlag Textfarbe, sonst durchsichtig.
+  Color _segmentFrame(GainerColors colors, {required bool active}) {
+    if (!active) return colors.selectionFrame.withValues(alpha: 0);
+    return widget.suggestion ? colors.primaryText : colors.selectionFrame;
   }
 
   /// Stunde oder Minute der großen Anzeige in Geist Mono (`readoutXL`). Der
-  /// gewählte Teil ist eine Umkehrung; ein blasser Vorschlag zeigt ihn
-  /// stattdessen mit 1,5-pt-Rahmen. Beim Aufsetzen liegt der Druckschatten
-  /// auf der Fläche, gewechselt wird erst beim Loslassen.
+  /// gewählte Teil ist eine Auswahlform (R5 D.7); ein blasser Vorschlag
+  /// zeigt ihn auf dem Feld mit 1,5-pt-Rahmen in Textfarbe. Beim Aufsetzen
+  /// liegt der Druckschatten auf der Fläche, gewechselt wird erst beim
+  /// Loslassen.
   Widget _segment(
     GainerColors colors, {
     required Key key,
@@ -206,8 +212,7 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
     required bool active,
     required VoidCallback onTap,
   }) {
-    final inverted = active && !widget.suggestion;
-    final framed = active && widget.suggestion;
+    final chosen = active && !widget.suggestion;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final pressed = GainerPressFeedback.pressedOverlay(
       colors.pressShade,
@@ -241,20 +246,18 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
           decoration: BoxDecoration(
             color: Color.alphaBlend(
               pressed,
-              inverted ? colors.accent : colors.elevatedSurface,
+              chosen ? colors.selectionFill : colors.elevatedSurface,
             ),
             border: Border.all(
-              color: framed
-                  ? colors.primaryText
-                  : colors.primaryText.withValues(alpha: 0),
-              width: 1.5,
+              color: _segmentFrame(colors, active: active),
+              width: GainerSelection.frameWidth,
             ),
             borderRadius: BorderRadius.circular(GainerRadii.chip),
           ),
           child: Text(
             text,
             style: GainerTypography.readoutXL.copyWith(
-              color: _segmentText(colors, inverted: inverted),
+              color: _segmentText(colors),
             ),
           ),
         ),
@@ -299,7 +302,8 @@ class _GainerTimeOfDayPickerState extends State<GainerTimeOfDayPicker> {
   }
 }
 
-/// Stunde oder Minute im Raster: Feld mit Radius 8, gewählt als Umkehrung.
+/// Stunde oder Minute im Raster: Feld mit Radius 8, gewählt als
+/// Auswahlform (R5 D.7).
 /// Ohne Häkchen, weil sechs Spalten auf 320 pt dafür keinen Platz lassen;
 /// die Ziffern stehen unter 17 pt in Geist 600 mit fester Breite.
 class _GridCell extends StatelessWidget {
@@ -346,8 +350,15 @@ class _GridCell extends StatelessWidget {
                 width: double.infinity,
                 height: GainerSizes.chip,
                 decoration: BoxDecoration(
-                  color: selected ? colors.accent : colors.elevatedSurface,
+                  color: selected
+                      ? colors.selectionFill
+                      : colors.elevatedSurface,
                   borderRadius: BorderRadius.circular(GainerRadii.chip),
+                ),
+                foregroundDecoration: GainerSelection.frame(
+                  colors,
+                  selected: selected,
+                  radius: BorderRadius.circular(GainerRadii.chip),
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -364,9 +375,7 @@ class _GridCell extends StatelessWidget {
                         label,
                         style: GainerTypography.buttonCompact.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: selected
-                              ? colors.onAccent
-                              : colors.primaryText,
+                          color: colors.primaryText,
                         ),
                       ),
                     ),
