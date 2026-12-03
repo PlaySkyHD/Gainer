@@ -315,16 +315,26 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   void _onBlockEdited(String blockId) {
     final workout = _viewModel.workout;
     if (!mounted || workout == null || !workout.isActive) return;
-    final collapsing = workout.exercises.any(
+    final collapsing = workout.exercises.where(
       (block) =>
           block.workoutExerciseId != blockId &&
           _keptOpen.contains(block.workoutExerciseId) &&
           isBlockComplete(block),
     );
-    if (!collapsing) {
+    if (collapsing.isEmpty) {
       _keptOpen
         ..clear()
         ..add(blockId);
+      return;
+    }
+    // Ein Feld mit Fokus verschwände beim Zuklappen, ohne den Fokus
+    // abzugeben: Die Zahlenleiste bliebe stehen, ein halb getippter Wert ginge
+    // verloren. Erst gibt das Feld den Fokus ab und speichert seinen Wert,
+    // dann klappt die Übung zu. Die Fokusänderung gilt erst im nächsten
+    // Microtask.
+    if (collapsing.any(_hasFieldFocus)) {
+      _unfocus();
+      scheduleMicrotask(() => _onBlockEdited(blockId));
       return;
     }
     final before = _topOfBlock(blockId);
@@ -346,6 +356,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       );
     });
   }
+
+  /// Ob ein Zahlenfeld der Übung den Fokus hat.
+  bool _hasFieldFocus(WorkoutBlock block) =>
+      block.sets.any((set) => _fieldFocus.hasFocusIn(set.setId));
 
   /// Oberkante der Übung auf dem Bildschirm; null, solange sie nicht gebaut ist.
   double? _topOfBlock(String blockId) {

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_block_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
@@ -380,6 +381,41 @@ void main() {
     await scrollToTop(tester);
     expect(_collapsed('Kniebeuge'), findsOneWidget);
   });
+
+  testWidgets(
+    'klappt eine Übung mit Fokus im Feld zu, gibt sie den Fokus ab und '
+    'speichert den getippten Wert',
+    (tester) async {
+      final id = await open(tester, [
+        _block('Kniebeuge', sets: 2, done: 1),
+        _block('Rudern', sets: 2),
+      ]);
+      await type(tester, _fieldOf('Kniebeuge', 1, 0), '95');
+      await type(tester, _fieldOf('Kniebeuge', 1, 1), '8');
+      // Halb getippt: „97,“ ist noch kein Wert und wird erst beim Verlassen
+      // des Feldes übernommen. Der Fokus bleibt im Feld, denn ein Tipp
+      // daneben nimmt ihn unter iOS nicht weg.
+      await type(tester, _fieldOf('Kniebeuge', 1, 0), '97,');
+      expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
+
+      final rudern = find.ancestor(
+        of: find.text('Rudern'),
+        matching: find.byType(WorkoutBlockCard),
+      );
+      await tester.ensureVisible(rudern);
+      await tester.tap(
+        find.descendant(of: rudern, matching: find.text('Satz hinzufügen')),
+      );
+      await settle(tester);
+
+      expect(_collapsed('Kniebeuge'), findsOneWidget);
+      expect(find.byType(GainerNumericAccessoryBar), findsNothing);
+      final stored = (await storedWorkout(tester, harness, id))!;
+      expect(stored.exercises.first.sets[1].weightKg, 97);
+      expect(stored.exercises.last.sets, hasLength(3));
+      await finishConfirmation(tester);
+    },
+  );
 
   group('Wiederöffnen', () {
     Future<void> minimizeAndReopen(WidgetTester tester) async {
