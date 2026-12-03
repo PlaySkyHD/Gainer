@@ -171,6 +171,57 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('Titel ist ein eigener Knoten: Wert, Aktion und Zeilen ohne '
+        'Tippaktion verschmelzen nicht in die Überschrift', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        componentHarness(
+          child: Semantics(
+            container: true,
+            child: Column(
+              children: [
+                GainerSectionHeader(
+                  title: 'Frühstück',
+                  trailing: '380 kcal',
+                  action: GainerToolbarButton(
+                    key: const ValueKey('add'),
+                    icon: CupertinoIcons.add,
+                    semanticLabel: 'Zu Frühstück hinzufügen',
+                    onPressed: () {},
+                  ),
+                ),
+                const GainerGroupedSection(
+                  header: 'Zuletzt verwendet',
+                  children: [Text('Haferflocken')],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (final title in ['Frühstück', 'Zuletzt verwendet']) {
+        expect(
+          tester.getSemantics(find.text(title)),
+          matchesSemantics(label: title, isHeader: true),
+          reason: title,
+        );
+      }
+      for (final text in ['380 kcal', 'Haferflocken']) {
+        final node = tester.getSemantics(find.text(text));
+        expect(node.label, text, reason: text);
+        expect(node.flagsCollection.isHeader, isFalse, reason: text);
+      }
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('add'))),
+        isSemantics(
+          label: 'Zu Frühstück hinzufügen',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('Aktion steht ganz rechts', (tester) async {
       await tester.pumpWidget(
         componentHarness(

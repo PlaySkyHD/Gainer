@@ -64,11 +64,17 @@ void main() {
       find.descendant(of: header, matching: find.text('152 kcal')),
       findsOneWidget,
     );
-    // Titel und Kalorien sind eine Überschrift; die Taste ist ein eigenes
-    // Element und keine Überschrift.
+    // Nur der Titel ist Überschrift; Kalorien und Taste sind eigene
+    // Elemente und keine Überschrift.
     expect(
       tester.getSemantics(find.text('Frühstück')),
-      isSemantics(label: 'Frühstück\n152 kcal', isHeader: true),
+      isSemantics(label: 'Frühstück', isHeader: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.descendant(of: header, matching: find.text('152 kcal')),
+      ),
+      isSemantics(label: '152 kcal', isHeader: false),
     );
     expect(
       tester.getSemantics(find.text('Frühstück')),

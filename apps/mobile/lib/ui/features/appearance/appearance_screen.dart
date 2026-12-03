@@ -146,7 +146,7 @@ class _Header extends StatelessWidget {
         GainerSpacing.m - GainerSpacing.xxs,
         GainerSpacing.xs,
       ),
-      child: Semantics(header: true, child: GainerSectionHeader(title: title)),
+      child: GainerSectionHeader(title: title),
     );
   }
 }

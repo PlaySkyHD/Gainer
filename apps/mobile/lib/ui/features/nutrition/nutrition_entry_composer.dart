@@ -437,11 +437,9 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = actionLabel;
     // Titel und Verweis sind eigene Knoten; sonst läse VoiceOver eine
-    // Überschrift, die zugleich Taste ist.
-    final heading = Semantics(
-      container: true,
-      child: GainerSectionTitle(title),
-    );
+    // Überschrift, die zugleich Taste ist. Den Titel trennt
+    // [GainerSectionTitle] selbst ab.
+    final heading = GainerSectionTitle(title);
     final action = label == null
         ? null
         : Semantics(

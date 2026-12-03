@@ -51,7 +51,9 @@ class GainerSectionHeader extends StatelessWidget {
               children: [
                 Expanded(child: heading),
                 const SizedBox(width: GainerSpacing.xs),
-                end,
+                // Eigener Knoten: Die Taste verschmilzt weder mit dem Wert
+                // noch mit Zeilen ohne eigene Tippaktion.
+                Semantics(container: true, child: end),
               ],
             ),
     );
@@ -81,12 +83,16 @@ class _Heading extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: valueMaxWidth ?? double.infinity,
             ),
-            child: Text(
-              extra,
-              textAlign: TextAlign.end,
-              style: GainerTypography.meta.copyWith(
-                color: colors.secondaryText,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            // Eigener Knoten nach dem Titel, keine Überschrift.
+            child: Semantics(
+              container: true,
+              child: Text(
+                extra,
+                textAlign: TextAlign.end,
+                style: GainerTypography.meta.copyWith(
+                  color: colors.secondaryText,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
@@ -105,6 +111,9 @@ Widget gainerSectionTitle(BuildContext context, String title) =>
 /// normaler Schreibung, für VoiceOver eine Überschrift (R5 D.3). Steht in
 /// [GainerSectionHeader] und überall, wo ein Abschnitt ohne Kopfzeile einen
 /// Titel braucht.
+///
+/// Der Titel ist ein eigener Knoten: Wert, Aktion und folgende Zeilen ohne
+/// eigene Tippaktion verschmelzen nicht in die Überschrift.
 class GainerSectionTitle extends StatelessWidget {
   const GainerSectionTitle(this.title, {super.key});
 
@@ -112,6 +121,7 @@ class GainerSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     header: true,
     child: Text(
       title,

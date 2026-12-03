@@ -4266,8 +4266,8 @@ enum _MealHeaderLayout {
 /// Name bei großer Schrift nicht mitten im Wort. Gemessen wird mit der
 /// aktuellen Textgröße.
 ///
-/// VoiceOver liest Name und Kalorien als eine Überschrift, die Taste als
-/// eigenes Element.
+/// VoiceOver liest den Namen als Überschrift, Kalorien und Taste als eigene
+/// Elemente.
 class _MealHeader extends StatelessWidget {
   const _MealHeader({required this.title, required this.value, this.action});
 
@@ -4331,11 +4331,16 @@ class _MealHeader extends StatelessWidget {
     return width;
   }
 
-  Widget _value(BuildContext context) => Text(
-    value,
-    style: GainerTypography.meta
-        .merge(_valueStyle)
-        .copyWith(color: GainerDesign.colorsOf(context).secondaryText),
+  /// Kalorien als eigener Knoten nach dem Titel, keine Überschrift (wie in
+  /// [GainerSectionHeader]).
+  Widget _value(BuildContext context) => Semantics(
+    container: true,
+    child: Text(
+      value,
+      style: GainerTypography.meta
+          .merge(_valueStyle)
+          .copyWith(color: GainerDesign.colorsOf(context).secondaryText),
+    ),
   );
 
   /// Name und darunter die Kalorien, die Taste rechts mittig daneben.
@@ -4346,12 +4351,9 @@ class _MealHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              container: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [GainerSectionTitle(title), _value(context)],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [GainerSectionTitle(title), _value(context)],
             ),
           ),
           if (end != null) ...[const SizedBox(width: GainerSpacing.xs), end],
@@ -4365,23 +4367,20 @@ class _MealHeader extends StatelessWidget {
     final end = action;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
-      child: Semantics(
-        container: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GainerSectionTitle(title),
-            Row(
-              children: [
-                Expanded(child: _value(context)),
-                if (end != null) ...[
-                  const SizedBox(width: GainerSpacing.xs),
-                  end,
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GainerSectionTitle(title),
+          Row(
+            children: [
+              Expanded(child: _value(context)),
+              if (end != null) ...[
+                const SizedBox(width: GainerSpacing.xs),
+                end,
               ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
