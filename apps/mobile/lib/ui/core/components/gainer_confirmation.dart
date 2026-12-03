@@ -268,7 +268,9 @@ class _GainerHudState extends State<_GainerHud>
   void _dismiss() {
     if (!mounted) return;
     _visibility.reverse().whenCompleteOrCancel(() {
-      if (mounted) widget.onDone();
+      // Holt ein Tipp die Kapsel zurück ([_trigger]), bricht das das
+      // Ausblenden ab; sie bleibt dann stehen.
+      if (mounted && _visibility.isDismissed) widget.onDone();
     });
   }
 
@@ -279,6 +281,8 @@ class _GainerHudState extends State<_GainerHud>
     if (_used || _running || action == null) return;
     _running = true;
     _hold?.cancel();
+    // Ein Tipp während des Ausblendens holt die Kapsel zurück.
+    _visibility.forward();
     var done = false;
     try {
       done = await action.onPressed();

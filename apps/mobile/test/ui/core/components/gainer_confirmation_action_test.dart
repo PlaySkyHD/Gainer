@@ -184,6 +184,47 @@ void main() {
       expect(find.text(message), findsNothing);
     });
 
+    testWidgets('ein Tipp beim Ausblenden holt die Kapsel zurück; greift die '
+        'Aktion nicht, bleibt die Taste sichtbar', (tester) async {
+      final context = await _pumpPage(tester);
+      var calls = 0;
+      showGainerConfirmation(
+        context,
+        message,
+        action: GainerConfirmationAction(
+          label: 'Rückgängig',
+          onPressed: () async {
+            calls++;
+            return false;
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      // Die Wartezeit läuft ab, die Kapsel blendet in 150 ms aus.
+      await tester.pump(gainerConfirmationActionDuration);
+      await tester.pump(const Duration(milliseconds: 50));
+      double opacity() => tester
+          .widget<Opacity>(
+            find.ancestor(of: undoKey, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      expect(opacity(), lessThan(1));
+
+      await tester.tap(undoKey);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(calls, 1);
+      expect(find.text(message), findsOneWidget);
+      expect(undoKey.hitTestable(), findsOneWidget);
+      expect(opacity(), moreOrLessEquals(1));
+
+      // Die Wartezeit beginnt neu; danach blendet sie wie gewohnt aus.
+      await tester.pump(gainerConfirmationActionDuration);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsNothing);
+    });
+
     testWidgets('ein Tipp, während die Aktion läuft, löst sie nicht erneut '
         'aus', (tester) async {
       final context = await _pumpPage(tester);
