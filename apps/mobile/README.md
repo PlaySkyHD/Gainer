@@ -111,8 +111,11 @@ non-secret GitHub variable
 `https://gainer.markfort.xyz`; it must be an HTTPS origin without
 credentials, paths, queries or fragments. The workflow passes it as a Dart
 define, and missing or mismatched signing data
-fails before archiving. Runner and widget share the marketing version from
-`pubspec.yaml` and a default build number from the workflow run and attempt.
+fails before archiving. Runner and widget share the marketing version (the
+`marketing_version` input, else the highest `v*` release tag, else
+`pubspec.yaml`) and a default build number from the workflow run and attempt.
+Regular releases upload through the `Release` workflow instead (see
+`deploy/RUNBOOK.md`, section "Release").
 The `ios-beta` environment currently requires manual review by `PlaySkyHD` and
 is limited to `main`. Dispatching either signed mode from another branch fails
 right away in the `dispatch-guard` job; use `--ref main`. Signed-IPA-only mode creates an Actions artifact that is

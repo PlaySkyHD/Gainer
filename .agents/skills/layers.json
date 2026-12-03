@@ -361,6 +361,13 @@
       ],
       "scripts": []
     },
+    "release": {
+      "layer": 1,
+      "calls": [],
+      "scripts": [
+        ".agents/skills/release/scripts/collect_release_changes.py"
+      ]
+    },
     "retro": {
       "layer": 3,
       "calls": [

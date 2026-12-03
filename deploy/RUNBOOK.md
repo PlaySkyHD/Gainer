@@ -103,6 +103,20 @@ Do not use `preload` until every subdomain is permanently HTTPS-only.
 
 Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. The account gets two Identity roles: `AccountOwner` (the operator of server and infrastructure; only this command grants it) and `AccountOperator` (admin of the account management). Invite colleagues in the app; an admin can make other active accounts admins there. Neither role grants access to fitness data. The migration `AddAccountOwnerRole` gives every account that was `AccountOperator` before it also `AccountOwner`, so an existing operator keeps the server command below.
 
+### Release
+
+A release is a named version `vX.Y.Z` of one commit on `main`: the backend is deployed and the app is uploaded to TestFlight from exactly that commit. Start it with the agent skill `release`, not by hand:
+
+1. The skill collects the OpenSpec changes archived since the last `v*` tag and the merged PRs without a change, proposes the version and writes German release notes. The first line of the notes is the marker `<!-- gainer-release-notes: vX.Y.Z sha=<sha> -->`.
+2. You approve version, commit and notes. Only then the skill creates (or updates) the draft release `vX.Y.Z` and dispatches `Release` with `version` and `sha` from `main`.
+3. `Release` runs `validate` → `backend` (the `Deploy production` workflow) → `ios` (the `Mobile CI` gates and the signed TestFlight upload with `CFBundleShortVersionString = X.Y.Z`) → `publish`.
+
+`validate` fails, and nothing is deployed, uploaded or tagged, when the run is not dispatched from `main`, the SHA is not a full SHA reachable from `main`, the version is malformed, already tagged or not greater than the highest `v*` tag (`0.1.0` before the first release), or when there is not exactly one draft release for the version whose notes start with the matching marker and contain more than the marker. API errors count as failures.
+
+`publish` creates the tag and publishes the draft only after deploy and upload succeeded. If anything fails earlier, the release stays a draft without a tag: fix the cause and dispatch `Release` again with the same version and SHA. Deploying the same SHA again is safe, and the TestFlight build number grows with the run number and attempt. If `publish` fails after creating the tag, publish the draft by hand (`gh release edit vX.Y.Z --draft=false`) once the tag points at the SHA.
+
+Rollback stays a manual `Deploy production` dispatch with an older commit (see "Monitoring, incidents, and rollback"); it creates no tag or release. The manual `Deploy production` and `Mobile CI` dispatches keep working. A manual TestFlight upload takes the `marketing_version` input, else the highest `v*` tag, else the `pubspec.yaml` version.
+
 ### Invitation links (universal links)
 
 Invitation links have the form `https://gainer.markfort.xyz/accept-invitation#token=…`. The token sits in the fragment, which browsers never send, so it reaches neither host Caddy nor the edge. With the app installed, iOS opens the link in Gainer; without it the edge answers `/accept-invitation` with a static hint page.
