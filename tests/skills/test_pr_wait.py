@@ -109,7 +109,7 @@ class EvaluateTests(unittest.TestCase):
         verdict, report = pr_wait.evaluate(snapshot(runs=runs))
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual(["Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
-                          " --ref main -f pr_number=7 (pull_request_target run did not start)"], report.pending)
+                          " --ref main -f pr_number=7 (PR run did not start)"], report.pending)
         checks = [check("Build and test"), check("Issue linkage")]
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=runs, checks=checks))[0])
 

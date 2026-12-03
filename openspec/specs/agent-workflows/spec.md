@@ -220,19 +220,29 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **THEN** verifiziert link das Issue über userLinkedOnly; check --publish veröffentlicht den Nachweis am aktuellen Head.
 
 #### Scenario: Nachprüfung nach der Verknüpfung
-- **GIVEN** der `pull_request_target`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
+- **GIVEN** der `pull_request`-Lauf des aktuellen Heads lief vor der Verknüpfung oder wurde abgebrochen
 - **WHEN** create-pull-request den Metadaten-Check nach der Link-Änderung neu auswertet
 - **THEN** wartet es diesen Lauf ab und startet ihn bei einem anderen Ergebnis als `success` neu; ein Dispatch, der den PR-Lauf über die gemeinsame Concurrency-Gruppe abbrechen würde, kommt nur zum Einsatz, wenn für den Head kein PR-Lauf existiert oder keiner einen Job gestartet hat.
 
 #### Scenario: PR-Lauf mit Startfehler
-- **GIVEN** der `pull_request_target`-Lauf des aktuellen Heads endet mit `startup_failure`, ohne Job und ohne Check-Run am Head, und GitHub lehnt einen Rerun ab
+- **GIVEN** der `pull_request`-Lauf des aktuellen Heads endet mit `startup_failure`, ohne Job und ohne Check-Run am Head, und GitHub lehnt einen Rerun ab
 - **WHEN** create-pull-request oder file-pr den Check nachprüft
 - **THEN** stößt es den Check per `gh workflow run issue-linkage.yml --ref main -f pr_number=<pr>` an, statt einen Rerun oder Body-Edit zu versuchen, und wiederholt das nach jedem weiteren Push am neuen Head, solange der PR-Lauf so endet.
 
 #### Scenario: Unvertrauenswürdiger PR-Code
-- **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
+- **GIVEN** ein PR verändert Skripte, etwa `issue_linkage.py` oder `github_api.py`
 - **WHEN** der Metadaten-Workflow läuft
-- **THEN** führt er ausschließlich Code aus dem vertrauenswürdigen Default-Branch aus.
+- **THEN** lädt er diese Helfer ausschließlich vom vertrauenswürdigen Default-Branch und checkt den PR-Head nie aus. Die Workflow-Datei selbst kommt bei `pull_request` aus dem PR-Branch; das ist akzeptiert, weil nur Collaborators mit Schreibrecht Branches im Repository anlegen.
+
+#### Scenario: Trigger in einem öffentlichen Repository
+- **GIVEN** GitHub blockiert `pull_request_target` in öffentlichen Repositories standardmäßig
+- **WHEN** ein PR aus einem Branch des Repositorys geöffnet oder aktualisiert wird
+- **THEN** startet `issue-linkage.yml` über `pull_request` ohne `startup_failure` und veröffentlicht den Check „Issue linkage“ am Head, ohne Dispatch.
+
+#### Scenario: PR aus einem Fork
+- **GIVEN** ein PR kommt aus einem Fork und der `pull_request`-Lauf erhält nur einen Lesetoken
+- **WHEN** der Metadaten-Workflow den Check veröffentlichen will
+- **THEN** scheitert der Lauf sichtbar, statt einen grünen Check zu erzeugen.
 
 ### Requirement: Designphase und belegte Refinement-Bereitschaft
 Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung, Entscheidungen, Verträgen und Umsetzungs-/Prüfplan veröffentlichen. Delivery und direkte Issue-Implementierung SHALL diese aktuelle Evidenz in beiden Modi vor Umsetzung prüfen. Status oder Label allein SHALL nicht genügen. Fehlende materielle Planung SHALL zurück ins Refinement führen, ohne Exploration innerhalb von Delivery.
@@ -689,7 +699,7 @@ Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Is
 #### Scenario: Startfehler ohne Check
 - **GIVEN** alle Checks am Head sind grün, jeder Lauf von `issue-linkage.yml` endete mit `startup_failure` und es gibt keinen Check „Issue linkage“
 - **WHEN** ein Agent `python3 scripts/pr_wait.py <pr> --once` ausführt
-- **THEN** lautet das Ergebnis `pending` statt `ready`, und die Meldung nennt den Dispatch-Befehl mit dem Zusatz `(pull_request_target run did not start)`.
+- **THEN** lautet das Ergebnis `pending` statt `ready`, und die Meldung nennt den Dispatch-Befehl mit dem Zusatz `(PR run did not start)`.
 
 #### Scenario: Gestarteter oder laufender PR-Lauf
 - **GIVEN** am Head endete ein Lauf von `issue-linkage.yml` mit `failure` oder `cancelled`, oder ein Lauf am Head oder ein Dispatch-Lauf des Workflows ist noch nicht abgeschlossen, und es gibt keinen Check „Issue linkage“

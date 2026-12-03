@@ -284,7 +284,7 @@ def issue_linkage_line(snapshot, checks, report):
         report.pending.append(f"{missing}; run gh run rerun {newest_id(started)} --repo {repo}")
     else:
         report.pending.append(f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
-                              f" -f pr_number={snapshot.number} (pull_request_target run did not start)")
+                              f" -f pr_number={snapshot.number} (PR run did not start)")
 
 
 def location(finding):
