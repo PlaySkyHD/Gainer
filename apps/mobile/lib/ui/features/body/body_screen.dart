@@ -392,13 +392,16 @@ class _BodyScreenState extends State<BodyScreen> {
   Widget _hero(BodyViewModel model) {
     final today = _todayEntry(model);
     final unit = model.weightUnit.value;
+    // Öffnet den Check-in von heute zum Bearbeiten; beim Sichern gesperrt.
+    final VoidCallback? edit = model.isSaving
+        ? null
+        : () => _openCheckIn(model);
     final recorded = today == null
         ? null
         : CheckInRecordedHeader(
             weightKg: today.weightKg,
             unit: unit,
-            // Öffnet den Check-in von heute zum Bearbeiten.
-            onEdit: model.isSaving ? null : () => _openCheckIn(model),
+            onEdit: edit,
           );
     if (widget.overview case final overview? when overview.dashboard != null) {
       return TodayWeightOverview(
