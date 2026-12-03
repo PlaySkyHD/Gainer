@@ -142,6 +142,68 @@ void main() {
         );
       }
     });
+
+    // R5 B.5: Erfolg ist die Textfarbe, „Zu niedrig“ die Infofarbe der
+    // Palette im Kontext, also auch die der gewählten Welt (Mitternacht hat
+    // eigene Textfarben).
+    for (final world in GainerColorWorlds.all) {
+      for (final MapEntry(key: name, value: (brightness, highContrast))
+          in pagePalettes.entries) {
+        testWidgets('Statusfarben aus der Palette: ${world.id} $name', (
+          tester,
+        ) async {
+          late GainerColors colors;
+          final shown = <HeartRateZoneState, Color>{};
+          await tester.pumpWidget(
+            inPalette(
+              Builder(
+                builder: (context) {
+                  colors = GainerDesign.colorsOf(context);
+                  for (final state in HeartRateZoneState.values) {
+                    shown[state] = cardioZoneColor(context, colors, state);
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+              brightness: brightness,
+              highContrast: highContrast,
+              world: world,
+            ),
+          );
+
+          expect(shown[HeartRateZoneState.inZone], colors.primaryText);
+          expect(shown[HeartRateZoneState.below], colors.info);
+          expect(shown[HeartRateZoneState.above], colors.destructive);
+          expect(shown[HeartRateZoneState.noSignal], colors.secondaryText);
+        });
+      }
+    }
+
+    testWidgets('Mitternacht dunkel: „Im Zielbereich“ in ihrer Textfarbe', (
+      tester,
+    ) async {
+      late Color inZone;
+      await tester.pumpWidget(
+        inPalette(
+          Builder(
+            builder: (context) {
+              inZone = cardioZoneColor(
+                context,
+                GainerDesign.colorsOf(context),
+                HeartRateZoneState.inZone,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+          brightness: Brightness.dark,
+          highContrast: false,
+          world: GainerColorWorlds.mitternacht,
+        ),
+      );
+
+      // Nicht Graphit #F2F0EA.
+      expect(inZone, const Color(0xFFF2F5FA));
+    });
   });
 
   group('Live-Ansicht', () {
