@@ -66,6 +66,7 @@ class BodyGoalSummary extends StatelessWidget {
     required this.targetWeight,
     required this.unit,
     this.period,
+    this.progress = const [],
     super.key,
   });
 
@@ -79,6 +80,10 @@ class BodyGoalSummary extends StatelessWidget {
 
   /// Zeitraum bis zum Zieldatum, z. B. „12 Wochen“.
   final String? period;
+
+  /// Fortschritt des Entwurfs gegen das aktuelle Gewicht (R5 F.2), etwa
+  /// „noch 4,4 kg“ und „nötig −0,51 kg/Woche“; je eine Kapsel.
+  final List<String> progress;
 
   bool get _maintain => kind == BodyGoalKind.maintain;
 
@@ -99,7 +104,7 @@ class BodyGoalSummary extends StatelessWidget {
     final change = !_maintain && hint == null && start != null && target != null
         ? formatWeightChange(start, target, unit)
         : null;
-    final details = [?change, ?hint, ?period];
+    final details = [?change, ?hint, ?period, ...progress];
     return Semantics(
       container: true,
       label: [_summaryLabel(), ...details].join(', '),
@@ -175,11 +180,11 @@ class BodyGoalSummary extends StatelessWidget {
           ];
   }
 
-  /// Unter der großen Zeile: Veränderung und Zeitraum als Kapseln oder,
-  /// solange ein Gewicht fehlt, die Bitte, es einzutragen.
+  /// Unter der großen Zeile: Veränderung, Zeitraum und Fortschritt als
+  /// Kapseln oder, solange ein Gewicht fehlt, die Bitte, es einzutragen.
   List<Widget> _footer(GainerColors colors, String? change) {
     final period = this.period;
-    if (change != null || period != null) {
+    if (change != null || period != null || progress.isNotEmpty) {
       return [
         const SizedBox(height: GainerSpacing.xs),
         Wrap(
@@ -190,6 +195,8 @@ class BodyGoalSummary extends StatelessWidget {
             if (change != null) _Capsule(text: change, color: colors.accent),
             if (period != null)
               _Capsule(text: period, color: colors.secondaryText),
+            for (final text in progress)
+              _Capsule(text: text, color: colors.primaryText),
           ],
         ),
       ];

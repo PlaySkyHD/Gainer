@@ -16,6 +16,7 @@ import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/body/body_goal_summary.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
@@ -758,6 +759,95 @@ void main() {
       await tester.pumpAndSettle();
       return goal;
     }
+
+    group('Rest und nötige Rate des Entwurfs (R5 F.2)', () {
+      final capsules = find.descendant(
+        of: find.byType(BodyGoalSummary),
+        matching: find.byType(Text),
+      );
+
+      List<String> shown(WidgetTester tester) => [
+        for (final text in tester.widgetList<Text>(capsules)) ?text.data,
+      ];
+
+      testWidgets('gegen das aktuelle Gewicht, mit Zieldatum auch die Rate', (
+        tester,
+      ) async {
+        await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+
+        // Zieldatum 12. Oktober liegt zwei Tage zurück: auf einen Tag
+        // gerechnet (F.1 Punkt 7).
+        expect(
+          shown(tester),
+          containsAll(['−6 kg', 'noch 4,4 kg', 'nötig −30,8 kg/Woche']),
+        );
+        expect(
+          tester.getSemantics(find.byType(BodyGoalSummary)).label,
+          contains('noch 4,4 kg, nötig −30,8 kg/Woche'),
+        );
+
+        // Der Entwurf zählt, nicht das gespeicherte Ziel.
+        await tester.enterText(targetField, '80');
+        await tester.pump();
+        expect(shown(tester), contains('noch 2,4 kg'));
+      });
+
+      testWidgets('ohne Gewicht in 30 Tagen keine Kapseln dazu', (
+        tester,
+      ) async {
+        await _pump(tester, checkIns: {40: 82.4}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+
+        expect(shown(tester).where((text) => text.startsWith('noch')), isEmpty);
+        expect(
+          shown(tester).where((text) => text.startsWith('nötig')),
+          isEmpty,
+        );
+      });
+
+      testWidgets('falsche Richtung zum Start: nur der Hinweis', (
+        tester,
+      ) async {
+        await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+        await tester.enterText(targetField, '86');
+        await tester.pump();
+
+        expect(shown(tester).where((text) => text.startsWith('noch')), isEmpty);
+        expect(
+          shown(tester).where((text) => text.startsWith('nötig')),
+          isEmpty,
+        );
+      });
+
+      testWidgets('Halten zeigt weder Rest noch Rate', (tester) async {
+        await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
+        await openGoal(tester);
+        await chooseKind(tester, 'Halten');
+
+        expect(shown(tester).where((text) => text.startsWith('noch')), isEmpty);
+        expect(
+          shown(tester).where((text) => text.startsWith('nötig')),
+          isEmpty,
+        );
+      });
+
+      testWidgets('in der Einheit des Editors (lbs)', (tester) async {
+        await _pump(
+          tester,
+          checkIns: {1: 82.4},
+          goal: BodyGoalKind.cut,
+          unit: WeightUnit.lbs,
+        );
+        await openGoal(tester);
+
+        expect(
+          shown(tester),
+          containsAll(['noch 9,7 lbs', 'nötig −67,9 lbs/Woche']),
+        );
+      });
+    });
 
     testWidgets('Halten zeigt ein Gewicht ohne Pfeil und Differenz', (
       tester,

@@ -10,6 +10,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
+import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
@@ -1229,6 +1230,47 @@ class _BodyScreenState extends State<BodyScreen> {
     });
   }
 
+  /// Rest und nötige Rate des Entwurfs gegen das aktuelle Gewicht (R5 F.2)
+  /// in der Einheit des Editors: „noch 4,4 kg“, mit Zieldatum „nötig −0,51
+  /// kg/Woche“. Leer für „Halten“, eine unpassende Richtung oder ohne
+  /// Gewicht in den letzten 30 Tagen.
+  List<String> _draftProgress() {
+    final start = _positiveWeight(_startWeight);
+    final target = _positiveWeight(_targetWeight);
+    if (start == null ||
+        target == null ||
+        _kind == BodyGoalKind.maintain ||
+        goalDirectionHint(_kind, start, target) != null) {
+      return const [];
+    }
+    final targetDate = _targetDate;
+    final progress = BodyGoalProgress.evaluate(
+      goal: (
+        kind: _kind,
+        startWeightKg: weightToKilograms(start, _unit),
+        targetWeightKg: weightToKilograms(target, _unit),
+        startDate: _dateOnly(_startDate),
+        targetDate: targetDate == null ? null : _dateOnly(targetDate),
+      ),
+      weights: [
+        for (final item in widget.viewModel.snapshot?.checkIns ?? const [])
+          (date: item.value.localDate, weightKg: item.value.weightKg),
+      ],
+      today: _dateOnly(_now()),
+    );
+    final remaining = progress?.remainingKg;
+    final required = progress?.rate.requiredKgPerWeek;
+    final unit = _unit == BodyWeightUnit.kilograms
+        ? WeightUnit.kg
+        : WeightUnit.lbs;
+    return [
+      if (remaining != null && remaining > 0)
+        'noch ${formatGermanNumber(unit.fromKg(remaining))} ${unit.label}',
+      if (required != null)
+        'nötig ${formatBodyWeightTrend(required, unit, maxDecimals: 2)}',
+    ];
+  }
+
   /// Körperziel: Zusammenfassung oben, darunter Art, Gewichte und Zeitraum.
   /// „Halten“ fragt nur das eine Gewicht ab, das gehalten wird.
   Widget _goalFields(StateSetter rebuild, Map<String, String> errors) {
@@ -1249,6 +1291,7 @@ class _BodyScreenState extends State<BodyScreen> {
             period: target == null
                 ? null
                 : formatGoalPeriod(_startDate, target),
+            progress: _draftProgress(),
           ),
         ),
         const SizedBox(height: GainerSpacing.m),
