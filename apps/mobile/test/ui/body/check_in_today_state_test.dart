@@ -266,8 +266,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
 
-      expect(find.text('noch 4,4 kg bis 78 kg'), findsOneWidget);
-      expect(find.text('26 % geschafft'), findsOneWidget);
+      expect(findPlainText('noch 4,4 kg bis 78 kg'), findsOneWidget);
+      expect(findPlainText('26 % geschafft'), findsOneWidget);
       expect(find.text('auf Kurs'), findsOneWidget);
       expect(
         findPlainText(

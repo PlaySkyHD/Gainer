@@ -44,6 +44,11 @@ Mit aktivem Körperziel SHALL die App den Ziel-Fortschritt nach `body-goal-progr
 - **WHEN** VoiceOver den Fortschritt liest
 - **THEN** hört der Nutzer ein Element „Körperziel: noch 9,7 Pfund bis 172 Pfund, 26 Prozent geschafft, auf Kurs“
 
+#### Scenario: Einheit bricht nicht allein um
+- **GIVEN** die Textgröße ist 200 % und das Ziel ist auf Kurs
+- **WHEN** „noch 4,4 kg bis 78 kg“ über zwei Zeilen läuft
+- **THEN** stehen „4,4 kg“, „78 kg“ und „26 % geschafft“ jeweils mit ihrer Einheit in einer Zeile
+
 ## MODIFIED Requirements
 
 ### Requirement: Check-in eintragen als Hauptaktion
