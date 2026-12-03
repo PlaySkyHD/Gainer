@@ -250,14 +250,11 @@ void main() {
           expect(target, findsOneWidget);
           expect(tester.takeException(), isNull);
         }
-        // Passen beide nicht nebeneinander, steht „Notiz“ darunter.
+        // Auf 320 pt passen beide ab 1,3 nicht nebeneinander: „Notiz“ steht
+        // darunter.
         final add = tester.getRect(_addSet('bench'));
         final note = tester.getRect(_noteAction('bench'));
-        expect(
-          note.top >= add.bottom || note.left >= add.right,
-          isTrue,
-          reason: '$add / $note',
-        );
+        expect(note.top, greaterThanOrEqualTo(add.bottom), reason: '$add');
         expect(note.right, lessThanOrEqualTo(320));
       });
     }
