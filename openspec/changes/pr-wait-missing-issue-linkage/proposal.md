@@ -7,8 +7,8 @@ Seit 2026-12-02 endet der `pull_request_target`-Lauf von `issue-linkage.yml` reg
 ## What Changes
 
 - `scripts/pr_wait.py` liest die Workflow-Läufe des Heads mit Pfad und Ergebnis statt nur der Pfadmenge.
-- Gibt es einen abgeschlossenen Lauf von `.github/workflows/issue-linkage.yml`, aber keinen Check „Issue linkage“ am Head, meldet das Skript `pending` mit dem Dispatch-Befehl `gh workflow run issue-linkage.yml --repo <repo> --ref main -f pr_number=<n>`; bei `startup_failure` mit dem Zusatz `(pull_request_target run did not start)`.
-- Offline-Tests in `tests/skills/test_pr_wait.py` decken fehlenden und vorhandenen Check ab.
+- Gibt es einen Lauf von `.github/workflows/issue-linkage.yml`, aber keinen Check „Issue linkage“ am Head, meldet das Skript `pending` mit der Reparatur nach `create-pull-request` (Schritte 2–4): unfertiger Lauf → warten, kein Dispatch (ein Dispatch bricht ihn über die Concurrency-Gruppe ab); gestarteter Lauf mit `failure`/`cancelled` → `gh run rerun <id> --repo <repo>` des jüngsten; nur wenn alle Läufe `startup_failure` haben → `gh workflow run issue-linkage.yml --repo <repo> --ref main -f pr_number=<n>` mit dem Zusatz `(pull_request_target run did not start)`.
+- Offline-Tests in `tests/skills/test_pr_wait.py` decken alle drei Reparaturwege und den vorhandenen Check ab.
 
 Non-Goals: Ursache des Startfehlers untersuchen oder beheben; automatisch dispatchen. Keine Security-Auswirkung (nur lesende GitHub-Aufrufe, die schon bestehen). Kein Breaking Change. Keine API, kein Datenmodell, kein Backend betroffen; Agent-Werkzeug außerhalb der Produkt-Journey.
 

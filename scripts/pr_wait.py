@@ -211,7 +211,7 @@ def fetch_snapshot(repo, number, since=None):
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
     snapshot.runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}",
-                             ".workflow_runs[] | {path, conclusion} | tojson")
+                             ".workflow_runs[] | {id, path, status, conclusion} | tojson")
     workflows = {run["path"] for run in snapshot.runs}
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
@@ -253,18 +253,28 @@ def check_lines(snapshot, report):
     issue_linkage_line(snapshot, checks, report)
 
 
+def newest_id(runs):
+    return max(run.get("id") or 0 for run in runs)
+
+
 def issue_linkage_line(snapshot, checks, report):
-    """A pull_request_target run that never started leaves no Issue linkage check; name the dispatch."""
-    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW and run.get("conclusion")]
+    """A missing Issue linkage check names its repair: wait, rerun the PR run, or dispatch (create-pull-request)."""
+    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW]
     if not runs or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
         return
     match = PR_URL.match(url_of(snapshot.pr))
     repo = match.group(1) if match else DEFAULT_REPO
-    line = (f"{ISSUE_LINKAGE_CHECK} missing on the head; run gh workflow run issue-linkage.yml"
-            f" --repo {repo} --ref main -f pr_number={snapshot.number}")
-    if any(run.get("conclusion") == "startup_failure" for run in runs):
-        line += " (pull_request_target run did not start)"
-    report.pending.append(line)
+    missing = f"{ISSUE_LINKAGE_CHECK} missing on the head"
+    unfinished = [run for run in runs if status_of(run) != COMPLETED]
+    started = [run for run in runs if run.get("conclusion") != "startup_failure"]
+    if unfinished:
+        report.pending.append(f"{missing}; issue-linkage.yml run {newest_id(unfinished)} still running,"
+                              " wait for it, do not dispatch")
+    elif started:
+        report.pending.append(f"{missing}; run gh run rerun {newest_id(started)} --repo {repo}")
+    else:
+        report.pending.append(f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
+                              f" -f pr_number={snapshot.number} (pull_request_target run did not start)")
 
 
 def location(finding):
