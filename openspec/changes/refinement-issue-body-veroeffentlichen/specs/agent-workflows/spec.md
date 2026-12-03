@@ -17,3 +17,11 @@ Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish
 - **GIVEN** der nach dem PATCH zurückgelesene Body gleicht nach `rstrip()` nicht der Datei
 - **WHEN** das Skript vergleicht
 - **THEN** meldet es `mismatch` und endet mit Exit 1
+
+### Requirement: Erlaubte Dateipfade für das Body-Skript
+`publish_issue_body.py` SHALL `--body-file` und `--base-body-file` nur lesen, wenn sie nach `realpath` im Arbeitsverzeichnis oder im System-Temp-Verzeichnis liegen, damit ein Agent darüber keine beliebigen Dateien veröffentlicht.
+
+#### Scenario: Entwurfsdatei außerhalb erlaubter Verzeichnisse
+- **GIVEN** `--body-file` zeigt nach `realpath` weder ins Arbeitsverzeichnis noch ins Temp-Verzeichnis
+- **WHEN** der Agent das Skript ausführt
+- **THEN** liest es die Datei nicht, sendet keine Anfrage und endet mit Exit 1

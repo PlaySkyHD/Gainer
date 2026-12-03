@@ -3,10 +3,12 @@
 import argparse
 import difflib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import request
@@ -18,6 +20,20 @@ class Conflict(Exception):
 
 class Mismatch(Exception):
     """The body read back after the write differs from the draft."""
+
+
+def safe_path(path):
+    """Only read files below the working directory or the system temp directory (Sonar S8707)."""
+    resolved = os.path.realpath(path)
+    for base in {os.path.realpath(os.getcwd()), os.path.realpath(tempfile.gettempdir())}:
+        if resolved == base or resolved.startswith(base + os.sep):
+            return resolved
+    raise ValueError(f"path {path!r} is outside the working and temp directories")
+
+
+def read_text(path):
+    with open(safe_path(path), encoding="utf-8") as handle:
+        return handle.read()
 
 
 def same(left, right):
@@ -62,13 +78,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--issue", required=True, type=int)
-    parser.add_argument("--body-file", required=True, type=Path, help="refined body to publish")
-    parser.add_argument("--base-body-file", required=True, type=Path, help="body the draft is based on (last read)")
+    parser.add_argument("--body-file", required=True, help="refined body to publish (below cwd or temp dir)")
+    parser.add_argument("--base-body-file", required=True, help="body the draft is based on (last read)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     try:
-        body = args.body_file.read_text(encoding="utf-8")
-        base = args.base_body_file.read_text(encoding="utf-8")
+        body = read_text(args.body_file)
+        base = read_text(args.base_body_file)
         result = publish_issue_body(args.repo, args.issue, body, base, args.dry_run)
     except Conflict as error:
         report, diff = error.args

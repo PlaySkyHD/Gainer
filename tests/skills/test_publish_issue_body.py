@@ -101,6 +101,19 @@ class PublishIssueBodyTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Publishing the issue body failed", err)
 
+    def test_file_outside_working_and_temp_directories_is_rejected(self):
+        argv = ["publish_issue_body.py", "--repo", "acme/demo", "--issue", "7",
+                "--body-file", __file__, "--base-body-file", __file__]
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sys, "argv", argv), \
+                patch.object(helper.os, "getcwd", return_value=tmp), \
+                patch.object(helper.tempfile, "gettempdir", return_value=tmp), \
+                patch.object(helper, "request") as api, patch("sys.stderr", err):
+            code = helper.main()
+        self.assertEqual(code, 1)
+        self.assertIn("outside the working and temp directories", err.getvalue())
+        api.assert_not_called()
+
     def test_successful_main_prints_json_and_exits_zero(self):
         code, out, _, _ = main_exit([issue(BASE), None, issue(DRAFT)])
         self.assertEqual(code, 0)
