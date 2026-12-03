@@ -764,13 +764,23 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }
 
   /// Schaltet „Wasser erfassen“ um. Ausschalten blendet nur die Karte aus;
-  /// die Bestätigung sagt, dass die Mengen bleiben.
+  /// die Bestätigung sagt, dass die Mengen bleiben. Lehnt der lokale
+  /// Speicher ab, steht der Fehler über dem Tagebuch.
   Future<void> _toggleWater() async {
-    final preferences = widget.viewModel.repository.preferences;
-    final enabled = !widget.viewModel.preferences.waterEnabled;
-    await preferences.update(
-      (current) => current.copyWith(waterEnabled: enabled),
-    );
+    final vm = widget.viewModel;
+    final enabled = !vm.preferences.waterEnabled;
+    try {
+      await vm.repository.preferences.update(
+        (current) => current.copyWith(waterEnabled: enabled),
+      );
+    } on Object {
+      vm.reportInputError(
+        '„Wasser erfassen“ ließ sich nicht umstellen. Bitte versuche es '
+        'erneut.',
+        operation: NutritionErrorOperation.diary,
+      );
+      return;
+    }
     if (!mounted) return;
     unawaited(
       showGainerConfirmation(

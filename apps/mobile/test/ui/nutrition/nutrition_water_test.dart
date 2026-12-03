@@ -16,11 +16,28 @@ import '../core/kennung_finder.dart';
 const _accountId = '00000000-0000-4000-8000-000000000091';
 const _day = '2026-10-25';
 
+/// Lokaler Speicher, der auf Wunsch das Schreiben der Ernährungs-
+/// Einstellungen ablehnt (Tagesziel, „Wasser erfassen“).
+class _FlakyStore extends LocalSyncStore {
+  _FlakyStore(LocalDatabase database)
+    : super(database: database, accountId: _accountId);
+
+  bool failPreferences = false;
+
+  @override
+  Future<void> writeSyncMetadata(String key, Object? value) {
+    if (failPreferences && key == 'nutritionPreferences') {
+      throw StateError('Speicher nicht verfügbar');
+    }
+    return super.writeSyncMetadata(key, value);
+  }
+}
+
 class _Harness {
   _Harness(this.database, this.store, this.repository, this.viewModel);
 
   final LocalDatabase database;
-  final LocalSyncStore store;
+  final _FlakyStore store;
   final NutritionRepository repository;
   final NutritionViewModel viewModel;
 }
@@ -38,7 +55,7 @@ Future<_Harness> _pump(
   addTearDown(tester.view.resetDevicePixelRatio);
   final database = LocalDatabase(NativeDatabase.memory());
   addTearDown(database.close);
-  final store = LocalSyncStore(database: database, accountId: _accountId);
+  final store = _FlakyStore(database);
   var next = 300;
   final repository = NutritionRepository(
     store: store,
@@ -289,6 +306,104 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WaterAmountSheet), findsNothing);
     expect(_valueText(tester), '900 / 2.500 ml');
+  });
+
+  testWidgets('scheitert das Tagesziel, bleibt das Sheet offen und zeigt '
+      'den Fehler', (tester) async {
+    final harness = await _pump(tester, waterMl: 600);
+    harness.store.failPreferences = true;
+
+    await tester.tap(_amount);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-goal')),
+      '3000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WaterAmountSheet), findsOneWidget);
+    expect(
+      tester
+          .widget<GainerErrorText>(
+            find.byKey(const ValueKey('nutrition-water-save-error')),
+          )
+          .message,
+      'Tagesziel nicht gesichert. Bitte versuche es erneut.',
+    );
+    expect(
+      tester
+          .widget<GainerPillButton>(
+            find.byKey(const ValueKey('nutrition-water-save')),
+          )
+          .isLoading,
+      isFalse,
+    );
+    expect(harness.repository.preferences.values.value.waterGoalMl, 2500);
+    expect(await harness.repository.water.read(_day), 600);
+
+    // Ein zweiter Versuch gelingt und schließt das Sheet.
+    harness.store.failPreferences = false;
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaterAmountSheet), findsNothing);
+    expect(_valueText(tester), '600 / 3.000 ml');
+  });
+
+  testWidgets('scheitert das Tagesziel, bleibt auch die Menge unverändert', (
+    tester,
+  ) async {
+    final harness = await _pump(tester, waterMl: 600);
+    harness.store.failPreferences = true;
+
+    await tester.tap(_amount);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-field')),
+      '900',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-goal')),
+      '3000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WaterAmountSheet), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('nutrition-water-save-error')),
+      findsOneWidget,
+    );
+    expect(await harness.repository.water.read(_day), 600);
+    expect(harness.repository.preferences.values.value.waterGoalMl, 2500);
+  });
+
+  testWidgets('scheitert „Wasser erfassen“, zeigt das Tagebuch den Fehler', (
+    tester,
+  ) async {
+    final harness = await _pump(tester, waterEnabled: false);
+    harness.store.failPreferences = true;
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuWater);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Wasser wird erfasst.'), findsNothing);
+    expect(
+      find.text(
+        '„Wasser erfassen“ ließ sich nicht umstellen. Bitte versuche es '
+        'erneut.',
+      ),
+      findsOneWidget,
+    );
+    expect(harness.viewModel.errorOperation, NutritionErrorOperation.diary);
+    await tester.pumpAndSettle();
+    expect(_amount, findsNothing);
+    expect((await harness.repository.preferences.read()).waterEnabled, isFalse);
   });
 
   testWidgets('the card fits at text size 2', (tester) async {

@@ -197,8 +197,26 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
       : 'Erlaubt sind ${formatWaterMl(WaterIntakeLimits.minGoalMl)} bis '
             '${formatWaterMl(WaterIntakeLimits.maxGoalMl)} ml.';
 
+  /// Speichert ein geändertes, gültiges Tagesziel. Liefert false, wenn der
+  /// lokale Speicher es ablehnt; dann steht der Fehler im Sheet.
+  Future<bool> _saveGoal(int goal) async {
+    try {
+      await widget.onGoalSave?.call(goal);
+      return true;
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = 'Tagesziel nicht gesichert. Bitte versuche es erneut.';
+        });
+      }
+      return false;
+    }
+  }
+
   /// Speichert die Tagesmenge [value] und mit [withGoal] ein geändertes,
-  /// gültiges Tagesziel.
+  /// gültiges Tagesziel. Scheitert das Ziel, bleibt auch die Menge
+  /// unverändert.
   Future<void> _save(int value, {bool withGoal = true}) async {
     setState(() {
       _saving = true;
@@ -208,14 +226,12 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
     // gleich, wird sie nicht erneut gespeichert: Sonst entstünde eine
     // Sync-Mutation nur für das Ziel.
     final goal = _goalValue;
-    final saveGoal = widget.onGoalSave;
     if (withGoal &&
         _showsGoal &&
         _goalValid &&
         goal != widget.goalMl &&
         goal != null) {
-      await saveGoal?.call(goal);
-      if (!mounted) return;
+      if (!await _saveGoal(goal) || !mounted) return;
       if (value == widget.currentMl) {
         Navigator.of(context).pop();
         unawaited(showGainerConfirmation(context, 'Tagesziel gesichert.'));
