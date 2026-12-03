@@ -21,7 +21,7 @@ Langes Drücken auf „+“ im Kopf einer Mahlzeit oder auf das Plus der Ernähr
 
 ### Requirement: Gegliederte Startseite
 
-Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswahl, darunter das Suchfeld „Lebensmittel oder Marke“ mit Barcode-Knopf, dann gleich breite Schnellaktionen „Barcode“, „KI-Schätzung“, „Etikett scannen“ und „Manuell“. Es folgen der Titel „Zuletzt verwendet“, ruhige Zeilen „Gespeicherte Gerichte“ und „Salz“ und zuletzt „Mehrere hinzufügen“. Speisen stehen in 600, Aktionen und Verweise in 500. Eine Unterseite SHALL oben beginnen, auch wenn die Startseite gescrollt war.
+Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswahl, darunter das Suchfeld „Lebensmittel oder Marke“ mit Barcode-Knopf rechts, dann gleich breite Schnellaktionen „Barcode“, „KI-Schätzung“, „Etikett scannen“ und „Manuell“. Direkt danach folgt der Titel „Zuletzt verwendet“ (Speisen in 600), dann ruhige Zeilen „Gespeicherte Gerichte“ und „Salz“, zuletzt der Schalter „Mehrere hinzufügen“. Eine Unterseite SHALL oben beginnen, auch wenn die Startseite gescrollt war.
 
 #### Scenario: Reihenfolge
 - **GIVEN** das Sheet „Hinzufügen“ ist offen und es gibt zuletzt verwendete Lebensmittel
