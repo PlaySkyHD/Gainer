@@ -5,9 +5,10 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'color_math.dart';
 import 'palette_cases.dart';
 
-/// Graphit grenzt Gruppen über eine Kante ab, nicht über eine Flächenstufe
-/// wie iOS, und seine Neutralen sind warm (Spec 3.6). Die Regel gilt für
-/// spätere Änderungen, etwa wenn Prüfpunkt 1 die Chroma anhebt.
+/// Neutrale je Familie (Spec 3.6, R5 C.6 Regel 12). Graphit grenzt Gruppen
+/// über eine Kante ab, nicht über eine Flächenstufe wie iOS, und ist warm.
+/// Mitternacht ist kühl, darf dunkel eine Stufe tiefer gehen (Stil „Tiefe“)
+/// und hält dunkel Abstand zum iOS-Grau.
 void main() {
   // iOS-Systemgrau (Seite, Karte, Feld, gedrückt) in Dunkel und Hell.
   const iosGrays = [
@@ -21,62 +22,83 @@ void main() {
     Color(0xFFD1D1D6),
   ];
 
-  for (final palette in paletteCases(GainerColorWorlds.standard)) {
-    final c = palette.colors;
-    group(palette.name, () {
-      test('Panel liegt höchstens 1,06:1 über der Seite', () {
-        expect(contrast(c.surface, c.background), lessThanOrEqualTo(1.06));
-      });
-
-      test('die Kante grenzt das Panel ab (mindestens 1,3:1)', () {
-        expect(contrast(c.edge, c.background), greaterThanOrEqualTo(1.3));
-      });
-
-      test('Bedienbares hebt sich stärker ab als Gruppen', () {
-        expect(
-          contrast(c.elevatedSurface, c.surface),
-          greaterThan(contrast(c.surface, c.background)),
-        );
-      });
-
-      test('Seite, Panel und Feld sind warm', () {
-        for (final (role, color) in [
-          ('background', c.background),
-          ('surface', c.surface),
-          ('elevatedSurface', c.elevatedSurface),
-        ]) {
-          final lch = oklch(color);
+  for (final family in [
+    (
+      world: GainerColorWorlds.signal,
+      hue: (60.0, 95.0),
+      chroma: 0.007,
+      iosDistance: (PaletteCase c) => c.isPage,
+    ),
+    (
+      world: GainerColorWorlds.mitternacht,
+      hue: (255.0, 275.0),
+      chroma: 0.005,
+      // Hell ist bewusst kühles Papier (R5 A.2).
+      iosDistance: (PaletteCase c) => c.name == 'dark' || c.name == 'darkHC',
+    ),
+  ]) {
+    final id = family.world.family.id;
+    for (final palette in paletteCases(family.world)) {
+      final c = palette.colors;
+      group('$id/${palette.name}', () {
+        test('Panel liegt höchstens style.maxSurfaceStep über der Seite', () {
           expect(
-            lch.hue,
-            inInclusiveRange(60, 95),
-            reason: '$role ${hex(color)}: Farbton',
+            contrast(c.surface, c.background),
+            lessThanOrEqualTo(palette.style.maxSurfaceStep),
           );
-          expect(
-            lch.chroma,
-            greaterThanOrEqualTo(0.007),
-            reason: '$role ${hex(color)}: Chroma',
-          );
-        }
-      });
+          if (id == 'graphit') {
+            expect(contrast(c.surface, c.background), lessThanOrEqualTo(1.06));
+          }
+        });
 
-      // Seitenpaletten stehen neben iOS-Apps; Sheet und Fenster liegen
-      // eine Stufe heller und näher an iOS-Grau, unterscheiden sich aber
-      // über Farbton und Chroma (oben).
-      if (palette.isPage) {
-        test('Seite, Panel und Feld sind kein iOS-Systemgrau', () {
-          for (final color in [c.background, c.surface, c.elevatedSurface]) {
-            final nearest = iosGrays
-                .map((gray) => deltaE(color, gray))
-                .reduce((a, b) => a < b ? a : b);
+        test('die Kante grenzt das Panel ab (mindestens 1,3:1)', () {
+          expect(contrast(c.edge, c.background), greaterThanOrEqualTo(1.3));
+        });
+
+        test('Bedienbares hebt sich stärker ab als Gruppen', () {
+          expect(
+            contrast(c.elevatedSurface, c.surface),
+            greaterThan(contrast(c.surface, c.background)),
+          );
+        });
+
+        test('Seite, Panel und Feld im Farbton der Familie', () {
+          final (low, high) = family.hue;
+          for (final (role, color) in [
+            ('background', c.background),
+            ('surface', c.surface),
+            ('elevatedSurface', c.elevatedSurface),
+          ]) {
+            final lch = oklch(color);
             expect(
-              nearest,
-              greaterThanOrEqualTo(0.015),
-              reason: '${hex(color)}: ΔE zum nächsten iOS-Grau',
+              lch.hue,
+              inInclusiveRange(low, high),
+              reason: '$role ${hex(color)}: Farbton',
+            );
+            expect(
+              lch.chroma,
+              greaterThanOrEqualTo(family.chroma),
+              reason: '$role ${hex(color)}: Chroma',
             );
           }
         });
-      }
-    });
+
+        if (family.iosDistance(palette)) {
+          test('Seite, Panel und Feld sind kein iOS-Systemgrau', () {
+            for (final color in [c.background, c.surface, c.elevatedSurface]) {
+              final nearest = iosGrays
+                  .map((gray) => deltaE(color, gray))
+                  .reduce((a, b) => a < b ? a : b);
+              expect(
+                nearest,
+                greaterThanOrEqualTo(0.015),
+                reason: '${hex(color)}: ΔE zum nächsten iOS-Grau',
+              );
+            }
+          });
+        }
+      });
+    }
   }
 
   test('iOS grenzt über die Fläche ab, Graphit nicht', () {

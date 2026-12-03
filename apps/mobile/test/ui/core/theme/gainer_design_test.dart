@@ -267,4 +267,74 @@ void main() {
       expect(primary, GainerColors.lightHighContrast.accent);
     });
   });
+
+  group('Status und Stil aus dem Kontext (R5 B.5)', () {
+    Widget inWorld(
+      GainerColorWorld world,
+      Brightness brightness,
+      Widget Function(BuildContext context) builder,
+    ) => MediaQuery(
+      data: MediaQueryData(platformBrightness: brightness),
+      child: GainerDesign(
+        colorWorld: world,
+        child: Builder(builder: builder),
+      ),
+    );
+
+    testWidgets('Mitternacht dunkel: Erfolg ist die eigene Textfarbe', (
+      tester,
+    ) async {
+      late Color success;
+      late Color info;
+      late GainerWorldStyle style;
+      await tester.pumpWidget(
+        inWorld(GainerColorWorlds.mitternacht, Brightness.dark, (context) {
+          success = GainerStatusColors.successOf(context);
+          info = GainerStatusColors.infoOf(context);
+          style = GainerDesign.styleOf(context);
+          return const SizedBox.shrink();
+        }),
+      );
+      expect(success, const Color(0xFFF2F5FA));
+      expect(success, isNot(GainerColors.dark.primaryText));
+      expect(info, const Color(0xFFA6BED6));
+      expect(style, GainerWorldStyle.depthDark);
+    });
+
+    testWidgets('im Fenster bei heller Plattform gilt die Fenster-Info', (
+      tester,
+    ) async {
+      late Color info;
+      late Color success;
+      await tester.pumpWidget(
+        inWorld(
+          GainerColorWorlds.signal,
+          Brightness.light,
+          (context) => GainerDesign.window(
+            context: context,
+            child: Builder(
+              builder: (context) {
+                info = GainerStatusColors.infoOf(context);
+                success = GainerStatusColors.successOf(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(info, const Color(0xFFA6BED6));
+      expect(success, GainerColors.window.primaryText);
+    });
+
+    testWidgets('Statusfassade zeigt auf die Standardwelt', (tester) async {
+      expect(
+        GainerStatusColors.info(Brightness.dark, highContrast: true),
+        const Color(0xFFC4EAFC),
+      );
+      expect(
+        GainerStatusColors.success(Brightness.light),
+        GainerColors.light.primaryText,
+      );
+    });
+  });
 }

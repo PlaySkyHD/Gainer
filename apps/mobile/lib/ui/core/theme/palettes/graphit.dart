@@ -1,25 +1,68 @@
-/// Graphit Signal: alle acht Neutralpaletten mit dem Signal der Standardwelt
-/// (Spec 3.2). Nur hier stehen Hexwerte der Neutralen; Farbwelten tauschen
-/// per `GainerColors.withSignal` genau eine Rolle.
+/// Graphit: alle acht Paletten der Familie Graphit mit dem Signal der
+/// Standardwelt (Limette, R5 C.3). Iris nutzt dieselben Neutralen und tauscht
+/// per `GainerColors.withSignal` nur das Signal.
 ///
-/// Quelle aller Werte ist das Prüfskript `graphit_palettes.py`;
-/// `graphit_expected_test.dart` gleicht jede Rolle 1:1 ab. Wer einen Wert
-/// ändert, ändert ihn zuerst im Skript und lässt es grün laufen.
+/// Quelle aller Werte ist das Prüfskript `r5_palettes.py`;
+/// `color_worlds_expected_test.dart` gleicht jede Rolle 1:1 ab. Wer einen
+/// Wert ändert, ändert ihn zuerst im Skript und lässt es grün laufen.
 library;
 
 import 'package:flutter/cupertino.dart';
 
 import '../gainer_colors.dart';
+import '../gainer_world_style.dart';
 
-/// Neutralpaletten der Standardwelt Signal.
+/// Paletten der Familie Graphit mit dem Signal der Standardwelt.
 abstract final class GraphitPalettes {
-  /// Signal der Standardwelt: dunkel, Sheet und Fenster.
-  static const signalDark = Color(0xFFFFC81F);
+  /// Signal der Standardwelt (Limette): dunkel, Sheet und Fenster.
+  static const signalDark = Color(0xFFCCF82F);
 
   /// Signal mit „Kontrast erhöhen“ im Dunkeln (auch Sheet und Fenster).
-  static const signalDarkHighContrast = Color(0xFFFFD23F);
-  static const signalLight = Color(0xFFFFC81F);
-  static const signalLightHighContrast = Color(0xFFFFC81F);
+  static const signalDarkHighContrast = Color(0xFFE6FF7A);
+
+  /// Hell mit Tintenkontur (`signalEdge`).
+  static const signalLight = Color(0xFFBAFF3F);
+  static const signalLightHighContrast = Color(0xFFBAFF3F);
+
+  /// Stahlblau „zu niedrig“ (`GainerColors.info`), fest in allen Welten;
+  /// Sheets und Fenster nehmen den Dunkelwert ihrer Stufe. Makros sind
+  /// Domänenfarben, ebenfalls fest; Mitternacht nutzt dieselben Konstanten.
+  static const infoDark = Color(0xFFA6BED6);
+  static const infoDarkHighContrast = Color(0xFFC4EAFC);
+  static const infoLight = Color(0xFF2D4A66);
+  static const infoLightHighContrast = Color(0xFF1F3550);
+  static const proteinDark = Color(0xFF6EA0FF);
+  static const carbohydrateDark = Color(0xFFFFC247);
+  static const fatDark = Color(0xFFE879D9);
+  static const macrosDark = GainerMacroColors(
+    protein: proteinDark,
+    carbohydrate: carbohydrateDark,
+    fat: fatDark,
+  );
+  static const proteinDarkHighContrast = Color(0xFF8DB5FF);
+  static const carbohydrateDarkHighContrast = Color(0xFFFFCF6B);
+  static const fatDarkHighContrast = Color(0xFFF294E2);
+  static const macrosDarkHighContrast = GainerMacroColors(
+    protein: proteinDarkHighContrast,
+    carbohydrate: carbohydrateDarkHighContrast,
+    fat: fatDarkHighContrast,
+  );
+  static const proteinLight = Color(0xFF2F6BDB);
+  static const carbohydrateLight = Color(0xFFA86A00);
+  static const fatLight = Color(0xFFC8336B);
+  static const macrosLight = GainerMacroColors(
+    protein: proteinLight,
+    carbohydrate: carbohydrateLight,
+    fat: fatLight,
+  );
+  static const proteinLightHighContrast = Color(0xFF1F55B8);
+  static const carbohydrateLightHighContrast = Color(0xFF806000);
+  static const fatLightHighContrast = Color(0xFFA3214F);
+  static const macrosLightHighContrast = GainerMacroColors(
+    protein: proteinLightHighContrast,
+    carbohydrate: carbohydrateLightHighContrast,
+    fat: fatLightHighContrast,
+  );
 
   static const dark = GainerColors(
     background: Color(0xFF0E0C09),
@@ -50,6 +93,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF576D),
     destructiveFill: Color(0xFFC8313A),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDark,
+    macros: macrosDark,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFF2F0EA),
+      kicker: Color(0xFFADA99F),
+      doneTint: Color(0xFF14110E),
+      selectionFill: Color(0xFF24211D),
+      selectionFrame: Color(0xFFF2F0EA),
+      gradientStart: signalDark,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   /// Dunkle Sheets liegen eine Stufe heller als die Seite.
@@ -82,6 +136,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF576D),
     destructiveFill: Color(0xFFC8313A),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDark,
+    macros: macrosDark,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFF2F0EA),
+      kicker: Color(0xFFB2AEA4),
+      doneTint: Color(0xFF1F1C19),
+      selectionFill: Color(0xFF2E2B27),
+      selectionFrame: Color(0xFFF2F0EA),
+      gradientStart: signalDark,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   /// Hell: Papier, auch für Sheets. Signalflächen tragen eine Tintenkontur.
@@ -114,6 +179,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFF912634),
     destructiveFill: Color(0xFF912634),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoLight,
+    macros: macrosLight,
+    depth: GainerDepthColors(
+      accentText: Color(0xFF16150F),
+      kicker: Color(0xFF57544B),
+      doneTint: Color(0xFFF7F3EB),
+      selectionFill: Color(0xFFE7E3DA),
+      selectionFrame: Color(0xFF16150F),
+      gradientStart: signalLight,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   /// „Kontrast erhöhen“ hell: Kanten, Trenner und Feldkonturen 3:1.
@@ -146,6 +222,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFF781A32),
     destructiveFill: Color(0xFF781A32),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoLightHighContrast,
+    macros: macrosLightHighContrast,
+    depth: GainerDepthColors(
+      accentText: Color(0xFF0B0A07),
+      kicker: Color(0xFF3B3832),
+      doneTint: Color(0xFFF7F3EB),
+      selectionFill: Color(0xFFE7E3DA),
+      selectionFrame: Color(0xFF0B0A07),
+      gradientStart: signalLightHighContrast,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   /// „Kontrast erhöhen“ dunkel: Signalflächen mit weißer Kontur.
@@ -178,6 +265,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF758A),
     destructiveFill: Color(0xFFB3261E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDarkHighContrast,
+    macros: macrosDarkHighContrast,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFFFFFFF),
+      kicker: Color(0xFFD2CEC5),
+      doneTint: Color(0xFF14110E),
+      selectionFill: Color(0xFF24211D),
+      selectionFrame: Color(0xFFFFFFFF),
+      gradientStart: signalDarkHighContrast,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   static const darkSheetHighContrast = GainerColors(
@@ -209,6 +307,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF758A),
     destructiveFill: Color(0xFFB3261E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDarkHighContrast,
+    macros: macrosDarkHighContrast,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFFFFFFF),
+      kicker: Color(0xFFD6D2C9),
+      doneTint: Color(0xFF1F1C19),
+      selectionFill: Color(0xFF2E2B27),
+      selectionFrame: Color(0xFFFFFFFF),
+      gradientStart: signalDarkHighContrast,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   /// Anzeigefenster (Pausenleiste, Pausentimer, minimiertes Training,
@@ -242,6 +351,17 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF576D),
     destructiveFill: Color(0xFFC8313A),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDark,
+    macros: macrosDark,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFF2F0EA),
+      kicker: Color(0xFFB0ACA2),
+      doneTint: Color(0xFF221F1B),
+      selectionFill: Color(0xFF2F2C27),
+      selectionFrame: Color(0xFFF2F0EA),
+      gradientStart: signalDark,
+    ),
+    style: GainerWorldStyle.flat,
   );
 
   static const windowHighContrast = GainerColors(
@@ -273,14 +393,18 @@ abstract final class GraphitPalettes {
     destructive: Color(0xFFFF758A),
     destructiveFill: Color(0xFFB3261E),
     onDestructiveFill: Color(0xFFFFFFFF),
+    info: infoDarkHighContrast,
+    macros: macrosDarkHighContrast,
+    depth: GainerDepthColors(
+      accentText: Color(0xFFFFFFFF),
+      kicker: Color(0xFFD6D2C9),
+      doneTint: Color(0xFF221F1B),
+      selectionFill: Color(0xFF2F2C27),
+      selectionFrame: Color(0xFFFFFFFF),
+      gradientStart: signalDarkHighContrast,
+    ),
+    style: GainerWorldStyle.flat,
   );
-
-  /// Stahlblau „zu niedrig“ (`GainerStatusColors.info`), fest in allen
-  /// Welten; Sheets und Fenster nehmen den Dunkelwert ihrer Stufe.
-  static const infoDark = Color(0xFFA6BED6);
-  static const infoDarkHighContrast = Color(0xFFC3D5E8);
-  static const infoLight = Color(0xFF2D4A66);
-  static const infoLightHighContrast = Color(0xFF1F3550);
 }
 
 /// Schatten schwebender Elemente (Tableiste, Anzeigefenster). Panels haben

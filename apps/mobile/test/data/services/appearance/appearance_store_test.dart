@@ -29,7 +29,7 @@ void main() {
     () async {
       const settings = AppearanceSettings(
         mode: AppearanceMode.dark,
-        colorWorldId: 'mint',
+        colorWorldId: 'iris',
       );
 
       await storeIn(directory).save(settings);
@@ -38,6 +38,20 @@ void main() {
       expect(settingsFile().existsSync(), isTrue);
     },
   );
+
+  test('gespeichertes „mint“ lädt als „mitternacht“ (R5 B.6)', () async {
+    await settingsFile().writeAsString(
+      '{"mode": "dark", "colorWorldId": "mint"}',
+    );
+
+    expect(
+      await storeIn(directory).load(),
+      const AppearanceSettings(
+        mode: AppearanceMode.dark,
+        colorWorldId: 'mitternacht',
+      ),
+    );
+  });
 
   test('schreibt atomar: keine temporäre Datei bleibt liegen', () async {
     final store = storeIn(directory);

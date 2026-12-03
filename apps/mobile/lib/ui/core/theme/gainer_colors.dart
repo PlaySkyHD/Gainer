@@ -1,15 +1,105 @@
 import 'package:flutter/cupertino.dart';
 
 import 'gainer_color_worlds.dart';
+import 'gainer_world_style.dart';
 import 'palettes/graphit.dart';
 
-/// Farbrollen der App (Graphit Signal, Spec 3.2). Widgets lesen nur Rollen,
-/// nie Hex-Werte. Die Werte stehen in `palettes/graphit.dart`; eine Farbwelt
-/// ändert davon nur [signal].
+/// Domänenfarben der Makros (R5 D.2): nur Farbmarke und Balkenfüllung in
+/// Ernährungsansichten, nie Aktion, Auswahl, Status oder Text. In allen
+/// Welten je Stufe gleich.
+@immutable
+final class GainerMacroColors {
+  const GainerMacroColors({
+    required this.protein,
+    required this.carbohydrate,
+    required this.fat,
+  });
+
+  final Color protein;
+  final Color carbohydrate;
+  final Color fat;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GainerMacroColors &&
+      other.protein == protein &&
+      other.carbohydrate == carbohydrate &&
+      other.fat == fat;
+
+  @override
+  int get hashCode => Object.hash(protein, carbohydrate, fat);
+}
+
+/// Rollen des Stils „Tiefe“ (R5 B.2), je Palette fertig aufgelöst: Ist das
+/// Stilmerkmal aus, trägt die Rolle ihre neutrale Rückfallfarbe, Widgets
+/// verzweigen also nie nach Welt.
+@immutable
+final class GainerDepthColors {
+  const GainerDepthColors({
+    required this.accentText,
+    required this.kicker,
+    required this.doneTint,
+    required this.selectionFill,
+    required this.selectionFrame,
+    required this.gradientStart,
+  });
+
+  /// Akzenttext (D.4); Rückfall `primaryText`.
+  final Color accentText;
+
+  /// Mono-Kicker über einem Hero-Titel; Rückfall `secondaryText`.
+  final Color kicker;
+
+  /// Fläche der erledigten Satzzeile; Rückfall `surface`.
+  final Color doneTint;
+
+  /// Fläche der Auswahl (D.7); Rückfall `elevatedSurface`.
+  final Color selectionFill;
+
+  /// 1,5-pt-Rahmen der Auswahl, immer gleich [accentText].
+  final Color selectionFrame;
+
+  /// Anfang des Verlaufs (Ende ist `signal`); Rückfall `signal`.
+  final Color gradientStart;
+
+  GainerDepthColors _withGradientStart(Color value) => GainerDepthColors(
+    accentText: accentText,
+    kicker: kicker,
+    doneTint: doneTint,
+    selectionFill: selectionFill,
+    selectionFrame: selectionFrame,
+    gradientStart: value,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is GainerDepthColors &&
+      other.accentText == accentText &&
+      other.kicker == kicker &&
+      other.doneTint == doneTint &&
+      other.selectionFill == selectionFill &&
+      other.selectionFrame == selectionFrame &&
+      other.gradientStart == gradientStart;
+
+  @override
+  int get hashCode => Object.hash(
+    accentText,
+    kicker,
+    doneTint,
+    selectionFill,
+    selectionFrame,
+    gradientStart,
+  );
+}
+
+/// Farbrollen der App (Graphit, Spec 3.2, R5 B). Widgets lesen nur Rollen,
+/// nie Hex-Werte. Die Werte stehen in `palettes/graphit.dart` und
+/// `palettes/mitternacht.dart`; innerhalb einer Familie ändert eine Welt
+/// nur das Signal (Iris), Mitternacht hat eigene Neutrale.
 ///
 /// Alle Paletten erfüllen WCAG 2.2 AA (Text 4,5:1, Grafiken 3:1) und die
-/// Graphit-Regeln aus Spec 3.5; geprüft in `gainer_contrast_test.dart` über
-/// alle Farbwelten und alle acht Paletten.
+/// Regeln aus Spec 3.5 und R5 C.6; geprüft in `gainer_contrast_test.dart`
+/// über alle Farbwelten und alle acht Paletten.
 @immutable
 final class GainerColors {
   const GainerColors({
@@ -41,6 +131,10 @@ final class GainerColors {
     required this.destructive,
     required this.destructiveFill,
     required this.onDestructiveFill,
+    required this.info,
+    required this.macros,
+    required this.depth,
+    required this.style,
   });
 
   /// Seite: warm, dunkel fast schwarz, hell Papier.
@@ -106,7 +200,8 @@ final class GainerColors {
   /// Textfarbe, sonst gleich [signal] (unsichtbar).
   final Color signalEdge;
 
-  /// Füllung der Makroskalen, einfarbig (= [secondaryText]).
+  /// Wasser und neutrale Nebenskalen (= [secondaryText]). Makros haben
+  /// eigene Domänenfarben ([macros]).
   final Color macro;
 
   /// Druckschatten der Tasten: gedrückt ist
@@ -128,6 +223,42 @@ final class GainerColors {
   final Color destructiveFill;
   final Color onDestructiveFill;
 
+  /// Stahlblau: „Zu niedrig“, Ruhepuls-Linie, Info-Hinweise; in allen Welten
+  /// je Stufe gleich. Erfolg ist [primaryText].
+  final Color info;
+
+  /// Domänenfarben der Makros (Protein, Kohlenhydrate, Fett).
+  final GainerMacroColors macros;
+
+  /// Rollen des Stils „Tiefe“, je Palette aufgelöst.
+  final GainerDepthColors depth;
+
+  /// Stil dieser Palette.
+  final GainerWorldStyle style;
+
+  Color get protein => macros.protein;
+  Color get carbohydrate => macros.carbohydrate;
+  Color get fat => macros.fat;
+
+  /// Akzenttext (R5 D.4): in Graphit und Iris gleich [primaryText].
+  Color get accentText => depth.accentText;
+
+  /// Kicker über einem Hero-Titel: farbig wie [accentText], sonst
+  /// [secondaryText].
+  Color get kicker => depth.kicker;
+
+  /// Fläche der erledigten Satzzeile; ohne Tönung [surface].
+  Color get doneTint => depth.doneTint;
+
+  /// Fläche der Auswahl; ohne Tönung [elevatedSurface].
+  Color get selectionFill => depth.selectionFill;
+
+  /// Rahmen der Auswahl, gleich [accentText].
+  Color get selectionFrame => depth.selectionFrame;
+
+  /// Anfang des Verlaufs; ohne Verlauf [signal].
+  Color get gradientStart => depth.gradientStart;
+
   /// Signal der Farbwelt (= [accentFill]).
   Color get signal => accentFill;
 
@@ -137,11 +268,17 @@ final class GainerColors {
   /// Zeiger der Skalen (= [primaryText]).
   Color get needle => primaryText;
 
-  /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur folgt
-  /// dem Signal nur dort, wo sie unsichtbar ist (dunkel ohne „Kontrast
-  /// erhöhen“). Unverändertes Signal liefert dieselbe Instanz.
+  /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur und
+  /// der Verlaufsanfang folgen dem Signal nur dort, wo sie ihm gleich sind
+  /// (Kontur dunkel ohne „Kontrast erhöhen“, Verlauf flach). Unverändertes
+  /// Signal liefert dieselbe Instanz; ein anderes nur für flache Paletten
+  /// (Iris), weil Tönungen in Tiefe-Paletten aus dem Signal gemischt sind.
   GainerColors withSignal(Color value) {
     if (value == accentFill) return this;
+    assert(
+      style == GainerWorldStyle.flat,
+      'withSignal gilt nur für flache Paletten (R5 B.2).',
+    );
     return GainerColors(
       background: background,
       surface: surface,
@@ -171,10 +308,16 @@ final class GainerColors {
       destructive: destructive,
       destructiveFill: destructiveFill,
       onDestructiveFill: onDestructiveFill,
+      info: info,
+      macros: macros,
+      depth: depth.gradientStart == accentFill
+          ? depth._withGradientStart(value)
+          : depth,
+      style: style,
     );
   }
 
-  // Statische Fassade: die Paletten der Standardwelt Signal. Neue Widgets
+  // Statische Fassade: die Paletten der Standardwelt Graphit. Neue Widgets
   // lesen Rollen über `GainerDesign.colorsOf(context)`.
   static const dark = GraphitPalettes.dark;
 

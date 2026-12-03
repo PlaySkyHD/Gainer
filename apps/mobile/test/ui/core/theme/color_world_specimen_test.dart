@@ -20,7 +20,7 @@ void main() {
 
     Future<void> pumpPreview(
       WidgetTester tester, {
-      GainerColorWorld world = GainerColorWorlds.mint,
+      GainerColorWorld world = GainerColorWorlds.mitternacht,
       Brightness brightness = Brightness.dark,
       bool highContrast = false,
       Widget Function(Widget child)? wrapInside,
@@ -62,10 +62,12 @@ void main() {
     ) async {
       await pumpPreview(tester);
 
-      final mintDark = GainerColorWorlds.mint.palettes(Brightness.dark);
-      expect(GainerDesign.colorsOf(inside), same(mintDark.page));
+      final midnightDark = GainerColorWorlds.mitternacht.palettes(
+        Brightness.dark,
+      );
+      expect(GainerDesign.colorsOf(inside), same(midnightDark.page));
       expect(GainerDesign.colorsOf(inside).signal, const Color(0xFF3DF2A0));
-      expect(GainerDesign.worldOf(inside), same(GainerColorWorlds.mint));
+      expect(GainerDesign.worldOf(inside), same(GainerColorWorlds.mitternacht));
       expect(GainerDesign.layerOf(inside), GainerLayer.page);
     });
 
@@ -82,7 +84,10 @@ void main() {
       );
       expect(
         DefaultTextStyle.of(inside).style.color,
-        GainerColorWorlds.mint.palettes(Brightness.dark).page.primaryText,
+        GainerColorWorlds.mitternacht
+            .palettes(Brightness.dark)
+            .page
+            .primaryText,
       );
     });
 
@@ -93,7 +98,7 @@ void main() {
       expect(
         colors,
         same(
-          GainerColorWorlds.mint
+          GainerColorWorlds.mitternacht
               .palettes(Brightness.dark, highContrast: true)
               .page,
         ),
@@ -114,7 +119,7 @@ void main() {
         colors,
         same(GainerColorWorlds.iris.palettes(Brightness.light).page),
       );
-      expect(colors.signal, const Color(0xFFB08CFC));
+      expect(colors.signal, const Color(0xFFD2C4FF));
       // Hell trägt das Signal eine Tintenkontur.
       expect(colors.signalEdge, colors.primaryText);
       expect(MediaQuery.platformBrightnessOf(inside), Brightness.light);
@@ -156,11 +161,11 @@ void main() {
 
       expect(
         GainerDesign.colorsOf(sheet),
-        same(GainerColorWorlds.mint.palettes(Brightness.dark).sheet),
+        same(GainerColorWorlds.mitternacht.palettes(Brightness.dark).sheet),
       );
       expect(
         GainerDesign.colorsOf(window),
-        same(GainerColorWorlds.mint.window()),
+        same(GainerColorWorlds.mitternacht.window()),
       );
     });
 
