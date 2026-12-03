@@ -6,6 +6,9 @@ import '../../core/components/components.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
+/// Beschriftung der Aktion „Überspringen“ in Menü und Kontext-Sheet.
+const _skipLabel = 'Überspringen';
+
 /// Tagesaktion eines geplanten Trainings, wie sie das Menü „…“ der Karte
 /// „Heute“ und das Kontext-Sheet anbieten.
 enum ScheduledTrainingChoice { move, skip, catchUp, continueFromToday, undo }
@@ -93,7 +96,7 @@ List<GainerMenuSection> sequenceMenuSections(
         items: [
           GainerMenuItem(
             key: const ValueKey('sequence-skip'),
-            label: 'Überspringen',
+            label: _skipLabel,
             icon: CupertinoIcons.forward_end,
             subtitle: 'Danach: ${projection.planName(skipTarget)}',
             onPressed: () => onAction(SequenceAction.skip(current)),
@@ -138,7 +141,7 @@ Future<SequenceAction?> chooseSequenceAction(
       [
         if (skipTarget != null)
           GainerSheetAction(
-            label: 'Überspringen',
+            label: _skipLabel,
             icon: CupertinoIcons.forward_end,
             value: _SequenceChoice.skip,
             hint: 'Danach: ${projection.planName(skipTarget)}',
@@ -265,7 +268,7 @@ List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
         ),
       if (has(ScheduleActionKind.skip))
         const GainerSheetAction(
-          label: 'Überspringen',
+          label: _skipLabel,
           icon: CupertinoIcons.forward_end,
           value: ScheduledTrainingChoice.skip,
           hint: 'Alle anderen Tage bleiben, wie sie sind.',

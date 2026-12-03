@@ -94,43 +94,15 @@ class TrainingScheduleRepository {
     String? nextPlanId,
     int? weeklyGoal,
   }) async {
-    final plans = await _readAllPlans();
-    final active = {
-      for (final plan in plans)
-        if (!plan.isArchived) plan.planId,
-    };
-    final message = validateScheduleSlots(mode, slots, active);
-    if (message != null) {
-      throw WorkoutValidationException({'slots': message});
-    }
+    _validateRhythm(
+      plans: await _readAllPlans(),
+      mode: mode,
+      slots: slots,
+      todaySlotIndex: todaySlotIndex,
+      nextPlanId: nextPlanId,
+      weeklyGoal: weeklyGoal,
+    );
     final sequence = mode == TrainingScheduleMode.sequence;
-    if (sequence) {
-      final extras = validateSequenceExtras(
-        slots: slots,
-        nextPlanId: nextPlanId,
-        weeklyGoal: weeklyGoal,
-      );
-      if (extras != null) {
-        throw WorkoutValidationException({'slots': extras});
-      }
-      if (nextPlanId != null && !active.contains(nextPlanId)) {
-        throw const WorkoutValidationException({
-          'slots': 'Der Plan „als Nächstes“ ist archiviert.',
-        });
-      }
-    }
-    final known = {for (final plan in plans) plan.planId};
-    if (slots.any(
-      (slot) => slot.planId != null && !known.contains(slot.planId),
-    )) {
-      throw const WorkoutValidationException({
-        'slots': 'Der Rhythmus enthält einen unbekannten Plan.',
-      });
-    }
-    if (mode == TrainingScheduleMode.cycle &&
-        (todaySlotIndex < 0 || todaySlotIndex >= slots.length)) {
-      throw ArgumentError.value(todaySlotIndex, 'todaySlotIndex');
-    }
 
     final day = today();
     final row = await _row();
@@ -144,16 +116,13 @@ class TrainingScheduleRepository {
           todaySlotIndex: todaySlotIndex,
         )) {
       if (!sequence) return live;
-      var updated = live.weeklyGoal == weeklyGoal
-          ? live
-          : live.copyWith(weeklyGoal: () => weeklyGoal);
-      // Auch derselbe Plan wird neu festgelegt: Eine ältere Festlegung kann
-      // durch ein späteres Training abgelöst sein.
-      if (nextPlanId != null) {
-        updated = updated.withNextPlan(nextPlanId, now);
-      }
-      if (identical(updated, live)) return live;
-      return _commit(updated, row!.envelope);
+      return _saveSequenceExtras(
+        row!,
+        live,
+        nextPlanId: nextPlanId,
+        weeklyGoal: weeklyGoal,
+        now: now,
+      );
     }
     final kept = live != null && sequence
         ? live.withRhythm(mode: mode, slots: slots, today: day)
@@ -170,6 +139,89 @@ class TrainingScheduleRepository {
       weeklyGoal: weeklyGoal,
     );
     return _commit(schedule, row?.envelope);
+  }
+
+  /// Prüft Slots, Zusatzangaben der Reihenfolge und den heutigen Slot gegen
+  /// [plans]; wirft bei ungültigem Rhythmus.
+  void _validateRhythm({
+    required List<TrainingPlanModel> plans,
+    required TrainingScheduleMode mode,
+    required List<TrainingScheduleSlot> slots,
+    required int todaySlotIndex,
+    required String? nextPlanId,
+    required int? weeklyGoal,
+  }) {
+    final active = {
+      for (final plan in plans)
+        if (!plan.isArchived) plan.planId,
+    };
+    final message = validateScheduleSlots(mode, slots, active);
+    if (message != null) {
+      throw WorkoutValidationException({'slots': message});
+    }
+    if (mode == TrainingScheduleMode.sequence) {
+      _validateSequenceExtras(
+        slots: slots,
+        active: active,
+        nextPlanId: nextPlanId,
+        weeklyGoal: weeklyGoal,
+      );
+    }
+    final known = {for (final plan in plans) plan.planId};
+    if (slots.any(
+      (slot) => slot.planId != null && !known.contains(slot.planId),
+    )) {
+      throw const WorkoutValidationException({
+        'slots': 'Der Rhythmus enthält einen unbekannten Plan.',
+      });
+    }
+    if (mode == TrainingScheduleMode.cycle &&
+        (todaySlotIndex < 0 || todaySlotIndex >= slots.length)) {
+      throw ArgumentError.value(todaySlotIndex, 'todaySlotIndex');
+    }
+  }
+
+  /// Prüft Wochenziel und den Plan „als Nächstes“ der Reihenfolge.
+  void _validateSequenceExtras({
+    required List<TrainingScheduleSlot> slots,
+    required Set<String> active,
+    required String? nextPlanId,
+    required int? weeklyGoal,
+  }) {
+    final extras = validateSequenceExtras(
+      slots: slots,
+      nextPlanId: nextPlanId,
+      weeklyGoal: weeklyGoal,
+    );
+    if (extras != null) {
+      throw WorkoutValidationException({'slots': extras});
+    }
+    if (nextPlanId != null && !active.contains(nextPlanId)) {
+      throw const WorkoutValidationException({
+        'slots': 'Der Plan „als Nächstes“ ist archiviert.',
+      });
+    }
+  }
+
+  /// Reihenfolge mit effektiv gleichem Rhythmus: übernimmt nur Wochenziel
+  /// und Festlegung „als Nächstes“; ohne Änderung bleibt [live] unverändert.
+  Future<TrainingSchedule> _saveSequenceExtras(
+    _ScheduleRow row,
+    TrainingSchedule live, {
+    required String? nextPlanId,
+    required int? weeklyGoal,
+    required DateTime now,
+  }) async {
+    var updated = live.weeklyGoal == weeklyGoal
+        ? live
+        : live.copyWith(weeklyGoal: () => weeklyGoal);
+    // Auch derselbe Plan wird neu festgelegt: Eine ältere Festlegung kann
+    // durch ein späteres Training abgelöst sein.
+    if (nextPlanId != null) {
+      updated = updated.withNextPlan(nextPlanId, now);
+    }
+    if (identical(updated, live)) return live;
+    return _commit(updated, row.envelope);
   }
 
   /// Tagesaktion der Reihenfolge. „Als Nächstes“ wird aus allen Trainings

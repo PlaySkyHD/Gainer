@@ -316,7 +316,7 @@ class TrainingTodayCard extends StatelessWidget {
         if (open.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.s),
           GainerPillButton(
-            key: const ValueKey('training-today-start'),
+            key: _todayStartKey,
             label: 'Starten',
             icon: CupertinoIcons.play_fill,
             expand: true,
@@ -475,6 +475,9 @@ const _todayCardKey = ValueKey('training-today-card');
 /// Schlüssel des Titels (Planname bzw. laufendes Training).
 const _todayTitleKey = ValueKey('training-today-title');
 
+/// Schlüssel der Start-Schaltfläche der Karte „Heute“, auf den Tests zugreifen.
+const _todayStartKey = ValueKey('training-today-start');
+
 class _SetupButton extends StatelessWidget {
   const _SetupButton({required this.onSetup});
 
@@ -590,7 +593,7 @@ class _PlanStart extends StatelessWidget {
         ],
         const SizedBox(height: GainerSpacing.m),
         GainerPillButton(
-          key: const ValueKey('training-today-start'),
+          key: _todayStartKey,
           label: 'Training starten',
           icon: CupertinoIcons.play_fill,
           expand: true,
@@ -917,7 +920,7 @@ class _SequenceNext extends StatelessWidget {
         ],
         const SizedBox(height: GainerSpacing.s),
         GainerPillButton(
-          key: const ValueKey('training-today-start'),
+          key: _todayStartKey,
           label: 'Starten',
           icon: CupertinoIcons.play_fill,
           expand: true,

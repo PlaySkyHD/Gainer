@@ -10,6 +10,9 @@ import '../../core/theme.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
+/// Hinweis an Zeilen, deren Plan archiviert ist.
+const _archivedHint = 'Plan archiviert';
+
 /// Öffnet den Rhythmus-Editor (D6). Liefert true, wenn der Rhythmus
 /// gespeichert oder gelöscht wurde.
 Future<bool> showTrainingScheduleSheet(
@@ -104,6 +107,19 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   }
 
   void _initDraft(TrainingSchedule? schedule) {
+    _initCycleDraft(schedule);
+    if (schedule != null &&
+        schedule.mode == TrainingScheduleMode.weekly &&
+        schedule.slots.length == 7) {
+      _mode = TrainingScheduleMode.weekly;
+      _weekly = [for (final slot in schedule.slots) slot.planId];
+    }
+    _initSequenceDraft(schedule);
+    _dirty = schedule == null;
+  }
+
+  /// Übernimmt einen gespeicherten Zyklus, sonst den Vorschlag.
+  void _initCycleDraft(TrainingSchedule? schedule) {
     if (schedule != null && schedule.isCycle) {
       _mode = TrainingScheduleMode.cycle;
       _cycle = [
@@ -114,12 +130,10 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     } else {
       _suggestCycle();
     }
-    if (schedule != null &&
-        schedule.mode == TrainingScheduleMode.weekly &&
-        schedule.slots.length == 7) {
-      _mode = TrainingScheduleMode.weekly;
-      _weekly = [for (final slot in schedule.slots) slot.planId];
-    }
+  }
+
+  /// Übernimmt eine gespeicherte Reihenfolge, sonst den Vorschlag.
+  void _initSequenceDraft(TrainingSchedule? schedule) {
     if (schedule != null && schedule.isSequence) {
       _mode = TrainingScheduleMode.sequence;
       _sequence = [
@@ -134,7 +148,6 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
           _Slot(_nextKey++, plan.planId),
       ];
     }
-    _dirty = schedule == null;
   }
 
   /// Vorschlag: alle aktiven Pläne nacheinander, danach ein Ruhetag.
@@ -594,7 +607,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final subtitle = [
       'Tag ${index + 1}',
       if (slot.key == _todayKey) 'heute',
-      if (archived) 'Plan archiviert',
+      if (archived) _archivedHint,
     ].join(' · ');
     return Padding(
       key: ValueKey('slot-${slot.key}'),
@@ -815,7 +828,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final name = _slotName(slot.planId);
     final subtitle = [
       'Position ${index + 1}',
-      if (_isArchived(slot.planId)) 'Plan archiviert',
+      if (_isArchived(slot.planId)) _archivedHint,
     ].join(' · ');
     return Padding(
       key: ValueKey('sequence-${slot.key}'),
@@ -870,7 +883,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
             title: scheduleWeekdayLong(i),
             subtitle: [
               if (_today.weekday - 1 == i) 'heute',
-              if (_isArchived(_weekly[i])) 'Plan archiviert',
+              if (_isArchived(_weekly[i])) _archivedHint,
             ].join(' · ').nullIfEmpty,
             value: _slotName(_weekly[i]),
             showChevron: true,
