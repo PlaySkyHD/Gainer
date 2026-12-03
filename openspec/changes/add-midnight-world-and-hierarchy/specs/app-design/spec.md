@@ -175,6 +175,25 @@ Ausgewählte Zustände SHALL als Auswahlform erscheinen: Auswahlfläche mit 1,5-
 - **WHEN** er angezeigt wird
 - **THEN** ist seine Spur in Textfarbe und nicht in der Signalfarbe
 
+### Requirement: Bestätigung, Fehler und Haptik
+
+Das Ergebnis einer Aktion SHALL kurz bestätigt werden (dunkle Bestätigung im Anzeigefenster oben, Haptik, VoiceOver-Ansage), Fehler MUST sichtbar und angesagt werden. Haptik SHALL nur für bedeutsame Momente erfolgen: Auswahl, Bestätigen, Löschen, Erfolg, Warnung und Fehler. Eine Bestätigung DARF eine Aktion wie „Rückgängig“ tragen: tonale Text-Taste mit mindestens 44 pt, mindestens 5 Sekunden sichtbar, löst höchstens einmal aus, und die Ansage nennt sie. Ohne Aktion bleibt die Bestätigung nicht antippbar.
+
+#### Scenario: Bestätigung einer Aktion
+- **GIVEN** eine Aktion ist erfolgreich abgeschlossen
+- **WHEN** der Screen sie bestätigt
+- **THEN** erscheint oben kurz eine dunkle Bestätigung mit Haken-Quadrat und Text, in Hell und Dunkel gleich, das Gerät gibt eine leichte Haptik, VoiceOver sagt den Text an und die Bestätigung verschwindet nach etwa 1,6 Sekunden von selbst
+
+#### Scenario: Fehler wird angesagt
+- **GIVEN** VoiceOver ist aktiv
+- **WHEN** eine Fehlermeldung erscheint
+- **THEN** sagt VoiceOver sie sofort an und das Gerät gibt die Fehler-Haptik
+
+#### Scenario: Bestätigung mit Rückgängig
+- **GIVEN** der Nutzer hat Skyr über „+“ in „Zuletzt verwendet“ zu den Snacks hinzugefügt
+- **WHEN** die Bestätigung erscheint und er zweimal schnell auf „Rückgängig“ tippt
+- **THEN** steht rechts in der Kapsel (bei großer Schrift darunter) die Taste „Rückgängig“, VoiceOver hört „… Rückgängig möglich.“, die Aktion läuft genau einmal, und ohne Tipp verschwindet die Kapsel frühestens nach 5 Sekunden
+
 ## ADDED Requirements
 
 ### Requirement: Tiefe in der Farbwelt Mitternacht

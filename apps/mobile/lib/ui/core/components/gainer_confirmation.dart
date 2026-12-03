@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme.dart';
 import 'gainer_display_window.dart';
 import 'gainer_glyphs.dart';
 import 'gainer_haptics.dart';
+import 'gainer_pill_button.dart';
 import 'gainer_sheet.dart';
 import 'gainer_signal_surface.dart';
 
@@ -42,6 +43,32 @@ enum GainerConfirmationKind {
 /// Wie lange eine Bestätigung stehen bleibt, bevor sie ausblendet.
 const gainerConfirmationDuration = Duration(milliseconds: 1600);
 
+/// Mindestdauer einer Bestätigung mit Aktion: Zeit genug, die Taste zu
+/// treffen.
+const gainerConfirmationActionDuration = Duration(seconds: 5);
+
+/// Ab dieser Textgröße steht die Aktion unter dem Text statt daneben.
+const gainerConfirmationActionStackFrom = 1.3;
+
+/// Schlüssel der Aktionstaste in der Bestätigung (Tests, Szenarien).
+const gainerConfirmationActionKey = ValueKey<String>(
+  'gainer-confirmation-action',
+);
+
+/// Aktion in einer Bestätigung, etwa „Rückgängig“ nach schnellem
+/// Hinzufügen. [onPressed] läuft höchstens einmal.
+@immutable
+class GainerConfirmationAction {
+  const GainerConfirmationAction({
+    required this.label,
+    required this.onPressed,
+  });
+
+  /// Beschriftung der Text-Taste, etwa „Rückgängig“.
+  final String label;
+  final VoidCallback onPressed;
+}
+
 _GainerHudHandle? _activeHud;
 
 /// Kurze Rückmeldung für eine abgeschlossene Aktion: spürbar (Haptik nach
@@ -58,24 +85,42 @@ _GainerHudHandle? _activeHud;
 ///
 /// Mit `showHud: false` bleibt es bei Haptik und Ansage, etwa wenn die Zeile
 /// den Zustand schon selbst zeigt (siehe `GainerCopyRow`).
+///
+/// Mit [action] trägt die Kapsel rechts (ab Textgröße
+/// [gainerConfirmationActionStackFrom] darunter) eine tonale Text-Taste mit
+/// mindestens 44 pt Trefferfläche, steht mindestens
+/// [gainerConfirmationActionDuration] und blendet nach dem Tipp aus; die
+/// Aktion löst höchstens einmal aus. Nur die Taste nimmt Tipps an, der Rest
+/// der Kapsel bleibt durchlässig. VoiceOver hört „… Rückgängig möglich.“ und
+/// findet die Taste.
 Future<void> showGainerConfirmation(
   BuildContext context,
   String message, {
   GainerConfirmationKind kind = GainerConfirmationKind.success,
   Duration duration = gainerConfirmationDuration,
   bool showHud = true,
+  GainerConfirmationAction? action,
 }) {
+  assert(action == null || showHud, 'Eine Aktion braucht die Kapsel.');
   final haptic = switch (kind) {
     GainerConfirmationKind.success => GainerHaptics.confirm(),
     GainerConfirmationKind.deleted => GainerHaptics.delete(),
     GainerConfirmationKind.error => GainerHaptics.error(),
   };
   if (showHud) {
-    _showHud(context, message: message, kind: kind, duration: duration);
+    _showHud(
+      context,
+      message: message,
+      kind: kind,
+      duration: action == null || duration > gainerConfirmationActionDuration
+          ? duration
+          : gainerConfirmationActionDuration,
+      action: action,
+    );
   }
   final announcement = gainerAnnounce(
     context,
-    message,
+    action == null ? message : '$message ${action.label} möglich.',
     assertive: kind == GainerConfirmationKind.error,
   );
   return Future.wait([haptic, announcement]).then((_) {});
@@ -86,6 +131,7 @@ void _showHud(
   required String message,
   required GainerConfirmationKind kind,
   required Duration duration,
+  required GainerConfirmationAction? action,
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
@@ -98,6 +144,7 @@ void _showHud(
       kind: kind,
       duration: duration,
       placement: placement,
+      action: action,
       onDone: () => handle.remove(),
     ),
   );
@@ -156,6 +203,7 @@ class _GainerHud extends StatefulWidget {
     required this.kind,
     required this.duration,
     required this.placement,
+    required this.action,
     required this.onDone,
   });
 
@@ -163,6 +211,7 @@ class _GainerHud extends StatefulWidget {
   final GainerConfirmationKind kind;
   final Duration duration;
   final _HudPlacement placement;
+  final GainerConfirmationAction? action;
   final VoidCallback onDone;
 
   @override
@@ -183,16 +232,14 @@ class _GainerHudState extends State<_GainerHud>
   );
   Timer? _hold;
 
+  /// Die Aktion hat ausgelöst; ein zweiter Tipp bleibt ohne Wirkung.
+  bool _used = false;
+
   @override
   void initState() {
     super.initState();
     _visibility.forward();
-    _hold = Timer(widget.duration, () {
-      if (!mounted) return;
-      _visibility.reverse().whenCompleteOrCancel(() {
-        if (mounted) widget.onDone();
-      });
-    });
+    _hold = Timer(widget.duration, _dismiss);
   }
 
   @override
@@ -202,42 +249,40 @@ class _GainerHudState extends State<_GainerHud>
     super.dispose();
   }
 
+  void _dismiss() {
+    if (!mounted) return;
+    _visibility.reverse().whenCompleteOrCancel(() {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  /// Löst die Aktion genau einmal aus und blendet die Kapsel aus.
+  void _trigger() {
+    final action = widget.action;
+    if (_used || action == null) return;
+    setState(() => _used = true);
+    _hold?.cancel();
+    action.onPressed();
+    _dismiss();
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final hasAction = widget.action != null;
     // Kapsel im Anzeigefenster: dunkel auch auf heller Seite (Spec 6.1).
     final pill = GainerDisplayWindow(
       radius: GainerRadii.panel,
       margin: EdgeInsets.zero,
       // Oben fällt der Schatten nach unten, unten nach oben.
       top: widget.placement is! _HudBottom,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      // Mit Aktion steht die Taste mit eigener Trefferfläche nah am Rand.
+      padding: EdgeInsets.only(left: 14, right: hasAction ? 4 : 14),
       child: Builder(
-        builder: (context) {
-          final colors = GainerDesign.colorsOf(context);
-          return ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _GainerHudMark(kind: widget.kind, colors: colors),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Text(
-                      widget.message,
-                      textAlign: TextAlign.center,
-                      style: GainerTypography.headline.copyWith(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+        builder: (context) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
+          child: _content(context),
+        ),
       ),
     );
     final animated = AnimatedBuilder(
@@ -251,56 +296,168 @@ class _GainerHudState extends State<_GainerHud>
         return Transform.scale(scale: 0.95 + 0.05 * t, child: faded);
       },
     );
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: switch (widget.placement) {
-          _HudTop() => SafeArea(
+    final placed = _placed(context, animated);
+    // Ohne Aktion ganz durchlässig und still (VoiceOver hört die Ansage);
+    // mit Aktion nimmt nur die Taste Tipps an.
+    if (!hasAction) {
+      return IgnorePointer(child: ExcludeSemantics(child: placed));
+    }
+    return _ActionOnlyHits(child: placed);
+  }
+
+  /// Zeichen und Text; mit Aktion die Taste daneben oder ab
+  /// [gainerConfirmationActionStackFrom] darunter.
+  Widget _content(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final action = widget.action;
+    final line = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: _GainerHudMark(kind: widget.kind, colors: colors),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              widget.message,
+              textAlign: action == null ? TextAlign.center : TextAlign.start,
+              style: GainerTypography.headline.copyWith(
+                color: colors.primaryText,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (action == null) return line;
+    final key = _ActionKey(
+      label: action.label,
+      onPressed: _used ? null : _trigger,
+    );
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        gainerConfirmationActionStackFrom;
+    if (stacked) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.only(right: 10), child: line),
+          Align(alignment: AlignmentDirectional.centerEnd, child: key),
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: line),
+        const SizedBox(width: GainerSpacing.xs),
+        key,
+      ],
+    );
+  }
+
+  /// Stellt die Kapsel oben, unter einen Sheet-Kopf oder an den unteren Rand.
+  Widget _placed(BuildContext context, Widget animated) =>
+      switch (widget.placement) {
+        _HudTop() => SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GainerDisplayWindow.edgeMargin,
+                GainerSpacing.xs,
+                GainerDisplayWindow.edgeMargin,
+                0,
+              ),
+              child: animated,
+            ),
+          ),
+        ),
+        // Unter dem Sheet-Kopf: X und „Fertig“ bleiben sichtbar.
+        _HudBelow(:final y) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            GainerDisplayWindow.edgeMargin,
+            y + GainerSpacing.xs,
+            GainerDisplayWindow.edgeMargin,
+            0,
+          ),
+          child: Align(alignment: Alignment.topCenter, child: animated),
+        ),
+        // Über Tastatur und Home-Indikator am unteren Rand.
+        _HudBottom() => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SafeArea(
             child: Align(
-              alignment: Alignment.topCenter,
+              alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   GainerDisplayWindow.edgeMargin,
-                  GainerSpacing.xs,
-                  GainerDisplayWindow.edgeMargin,
                   0,
+                  GainerDisplayWindow.edgeMargin,
+                  GainerSpacing.m,
                 ),
                 child: animated,
               ),
             ),
           ),
-          // Unter dem Sheet-Kopf: X und „Fertig“ bleiben sichtbar.
-          _HudBelow(:final y) => Padding(
-            padding: EdgeInsets.fromLTRB(
-              GainerDisplayWindow.edgeMargin,
-              y + GainerSpacing.xs,
-              GainerDisplayWindow.edgeMargin,
-              0,
-            ),
-            child: Align(alignment: Alignment.topCenter, child: animated),
-          ),
-          // Über Tastatur und Home-Indikator am unteren Rand.
-          _HudBottom() => Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    GainerDisplayWindow.edgeMargin,
-                    0,
-                    GainerDisplayWindow.edgeMargin,
-                    GainerSpacing.m,
-                  ),
-                  child: animated,
-                ),
-              ),
-            ),
-          ),
-        },
+        ),
+      };
+}
+
+/// Markiert die Aktionstaste für [_ActionOnlyHits].
+const _actionHitTag = Object();
+
+/// Text-Taste der Bestätigung: tonale Kopftaste (36 pt Fläche in 44 pt
+/// Trefferfläche), nie Signal. Die Beschriftung bricht nicht um.
+class _ActionKey extends StatelessWidget {
+  const _ActionKey({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => MetaData(
+    key: gainerConfirmationActionKey,
+    metaData: _actionHitTag,
+    behavior: HitTestBehavior.opaque,
+    child: GainerHeaderActionScope(
+      child: GainerPillButton(
+        label: label,
+        variant: GainerPillVariant.tonal,
+        onPressed: onPressed,
       ),
-    );
+    ),
+  );
+}
+
+/// Lässt Tipps nur auf die Aktionstaste durch. Daneben bleibt die Kapsel
+/// durchlässig wie ohne Aktion, damit Inhalte darunter (etwa die Suche im
+/// Hinzufügen-Sheet) bedienbar bleiben.
+class _ActionOnlyHits extends SingleChildRenderObjectWidget {
+  const _ActionOnlyHits({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderActionOnlyHits();
+}
+
+class _RenderActionOnlyHits extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    // Erst prüfen, ob der Tipp die Taste trifft; nur dann zählt er.
+    final probe = BoxHitTestResult();
+    if (!super.hitTest(probe, position: position)) return false;
+    final onAction = probe.path.any((entry) {
+      final target = entry.target;
+      return target is RenderMetaData &&
+          identical(target.metaData, _actionHitTag);
+    });
+    return onAction && super.hitTest(result, position: position);
   }
 }
 
