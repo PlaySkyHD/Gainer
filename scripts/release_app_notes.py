@@ -13,8 +13,8 @@ ELLIPSIS = "…"
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 # Only level-1/2 headings switch sections; "###" lines inside a section are ignored.
-_HEADING = re.compile(r"#{1,2}\s+(.*?)\s*#*\s*")
-_BULLET = re.compile(r"[-*]\s+(.*)")
+_HEADING = re.compile(r"#{1,2}\s+(\S.*)")
+_BULLET = re.compile(r"[-*]\s+(\S.*)")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _EMPHASIS = re.compile(r"\*\*|__|`")
 
@@ -31,7 +31,7 @@ def _collect(lines):
     for line in lines:
         heading = _HEADING.fullmatch(line.strip())
         if heading:
-            current = heading.group(1).strip()
+            current = heading.group(1).rstrip("#").strip()
             items = sections.setdefault(current, []) if current in SECTIONS else None
             continue
         if items is None or not line.strip():
