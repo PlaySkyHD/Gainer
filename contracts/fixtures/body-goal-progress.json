@@ -1,0 +1,1443 @@
+{
+  "algorithmVersion": "body-goal-progress-v1",
+  "windowDays": 30,
+  "minWeighInDays": 3,
+  "rules": [
+    "Ziel-Fortschritt des aktiven Körperziels (BodyGoalProgress in Dart, BodyGoalProgressCalculator in C#). Ohne aktives Ziel ist das Ergebnis null.",
+    "Alle Gewichte in ganzen Hundertsteln kg (gespeichert mit 2 Nachkommastellen); jede Rechnung ganzzahlig, Rundung halb weg von null.",
+    "Messpunkte: ein Wert je Tag (der höchste), Gewicht > 0. Aktuelles Gewicht: jüngster Messpunkt in [today−29, today]. Trendfenster: [max(today−29, startDate), today]; weighInDays zählt dessen Messpunkte.",
+    "Trend (trendKgPerWeek): nur ab 3 Messpunkten im Trendfenster. x = Tage seit dem ersten Punkt, w = Hundertstel; num = n·Σxw − Σx·Σw, den = n·Σx² − (Σx)²; Trend = round(7·num / den) Hundertstel je Woche.",
+    "Halten: Art Maintain oder Start gleich Ziel. offsetFromTargetKg = aktuell − Ziel; remainingKg, achievedPercent und requiredKgPerWeek sind immer null, auch mit Zieldatum. OnTrack, wenn 400·|t| ≤ c oder der Trend zum Ziel zurückführt; sonst WrongDirection; ohne Trend InsufficientData.",
+    "Aufbau/Abnehmen: Richtung = Vorzeichen(Ziel − Start). r = (Ziel − aktuell)·Richtung; remainingKg = max(r, 0). achievedPercent = 100 bei r ≤ 0, sonst max(0, ⌊100·(aktuell − Start)·Richtung / |Ziel − Start|⌋).",
+    "requiredKgPerWeek (nur mit Zieldatum und r > 0): D = max(Zieldatum − today, 1) Tage; Richtung·round(7·r / D) Hundertstel je Woche.",
+    "Status in dieser Reihenfolge: kein aktuelles Gewicht → InsufficientData; r ≤ 0 → Reached; kein Trend → InsufficientData; v = t·Richtung; 400·v < −c → WrongDirection; mit Zieldatum: falls 1400·r ≥ D·c, OnTrack bei 2·D·v ≥ 7·r, sonst OnTrack bei 400·D·v ≥ 2800·r − D·c, sonst TooSlow; ohne Zieldatum: OnTrack bei 400·v ≥ c, sonst TooSlow.",
+    "Toleranz mit Zieldatum (wie RateMissHints): max(halbe nötige Rate, 0,25 % des aktuellen Gewichts je Woche); OnTrack, wenn das Tempo in Zielrichtung ≥ nötige Rate − Toleranz. Die beiden Zweige oben sind genau diese Bedingung ganzzahlig. Rauschgrenze 0,25 % des aktuellen Gewichts je Woche.",
+    "Server: get_body_goals.progress und get_overview.goal.progress rechnen immer für heute, unabhängig von days und endDaysAgo."
+  ],
+  "cases": [
+    {
+      "name": "noGoal",
+      "note": "ohne aktives Ziel: kein Fortschritt (null)",
+      "today": "2026-12-03",
+      "goal": null,
+      "weights": [
+        {
+          "date": "2026-11-20",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 81.8
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 81.6
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "cutOnTrack",
+      "note": "Abnehmen mit Zieldatum, Trend reicht",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 83.6
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 83.4
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 83.3
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 83.1
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.9
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.6
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.4,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 26,
+        "trendKgPerWeek": -0.29,
+        "requiredKgPerWeek": -0.51,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutTooSlow",
+      "note": "Abnehmen mit Zieldatum, Trend unter der halben nötigen Rate",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.95
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.9
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.9
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.85
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.75
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 82.75,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.75,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 20,
+        "trendKgPerWeek": -0.06,
+        "requiredKgPerWeek": -0.55,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutWrongDirection",
+      "note": "Abnehmen, Gewicht steigt deutlich",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.4
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.6
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 83.4
+        }
+      ],
+      "expected": {
+        "status": "WrongDirection",
+        "currentWeightKg": 83.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": 5.4,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 10,
+        "trendKgPerWeek": 0.35,
+        "requiredKgPerWeek": -0.63,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutReachedOvershoot",
+      "note": "Ziel unterschritten: erreicht, 100 %, Rest 0",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-20",
+          "weightKg": 78.4
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 78.0
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 77.6
+        }
+      ],
+      "expected": {
+        "status": "Reached",
+        "currentWeightKg": 77.6,
+        "currentDate": "2026-11-22",
+        "remainingKg": 0.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 100,
+        "trendKgPerWeek": -2.8,
+        "requiredKgPerWeek": null,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "cutCurrentEqualsStart",
+      "note": "aktuelles Gewicht gleich Start: 0 % geschafft",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-25",
+          "weightKg": 84.2
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 84.1
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 84.0
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 84.0,
+        "currentDate": "2026-11-27",
+        "remainingKg": 6.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 0,
+        "trendKgPerWeek": -0.7,
+        "requiredKgPerWeek": -0.7,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "cutAboveStart",
+      "note": "aktuelles Gewicht über Start: 0 %, nicht negativ",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-25",
+          "weightKg": 84.6
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 84.8
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 85.0
+        }
+      ],
+      "expected": {
+        "status": "WrongDirection",
+        "currentWeightKg": 85.0,
+        "currentDate": "2026-11-27",
+        "remainingKg": 7.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 0,
+        "trendKgPerWeek": 1.4,
+        "requiredKgPerWeek": -0.82,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "cutNoTargetDateOnTrack",
+      "note": "ohne Zieldatum: auf Kurs ab 0,25 % des Gewichts je Woche in Zielrichtung",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 83.6
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 83.4
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 83.3
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 83.1
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.9
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.6
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.4,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 26,
+        "trendKgPerWeek": -0.29,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutNoTargetDateStalled",
+      "note": "ohne Zieldatum, kaum Bewegung: TooSlow",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 82.5
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.5
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.45
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.5
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.45
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.45
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.4
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.45
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 82.45,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.45,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 25,
+        "trendKgPerWeek": -0.02,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutTargetDatePassed",
+      "note": "Zieldatum vorbei, Ziel offen: nötige Rate auf einen Tag gerechnet, zu langsam",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2026-11-30"
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 80.4
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 80.2
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 80.0
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 79.8
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 79.6
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 79.5
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 79.3
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 79.1
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 79.1,
+        "currentDate": "2026-12-03",
+        "remainingKg": 1.1,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 81,
+        "trendKgPerWeek": -0.32,
+        "requiredKgPerWeek": -7.7,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "cutTargetDateToday",
+      "note": "Zieldatum heute: ein Tag Rest",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2026-12-03"
+      },
+      "weights": [
+        {
+          "date": "2026-11-25",
+          "weightKg": 78.6
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 78.4
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 78.2
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 78.2,
+        "currentDate": "2026-11-27",
+        "remainingKg": 0.2,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 96,
+        "trendKgPerWeek": -1.4,
+        "requiredKgPerWeek": -1.4,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "bulkOnTrackNoDate",
+      "note": "Aufbau ohne Zieldatum, steigt über 0,25 % je Woche",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Bulk",
+        "startWeightKg": 72.0,
+        "targetWeightKg": 76.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-06",
+          "weightKg": 72.8
+        },
+        {
+          "date": "2026-11-11",
+          "weightKg": 73.0
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 73.2
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 73.4
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 73.6
+        },
+        {
+          "date": "2026-12-01",
+          "weightKg": 73.8
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 73.8,
+        "currentDate": "2026-12-01",
+        "remainingKg": 2.2,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 45,
+        "trendKgPerWeek": 0.28,
+        "requiredKgPerWeek": null,
+        "weighInDays": 6
+      }
+    },
+    {
+      "name": "bulkInsufficient",
+      "note": "nur zwei Messungen seit Zielbeginn: Rest und Anteil ja, Bewertung nein",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Bulk",
+        "startWeightKg": 72.0,
+        "targetWeightKg": 76.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-30",
+          "weightKg": 73.0
+        },
+        {
+          "date": "2026-12-01",
+          "weightKg": 73.2
+        }
+      ],
+      "expected": {
+        "status": "InsufficientData",
+        "currentWeightKg": 73.2,
+        "currentDate": "2026-12-01",
+        "remainingKg": 2.8,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 30,
+        "trendKgPerWeek": null,
+        "requiredKgPerWeek": null,
+        "weighInDays": 2
+      }
+    },
+    {
+      "name": "noCurrentWeight",
+      "note": "keine Messung in 30 Tagen: nur Status",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-10-01",
+          "weightKg": 84.0
+        },
+        {
+          "date": "2026-10-06",
+          "weightKg": 83.5
+        },
+        {
+          "date": "2026-10-11",
+          "weightKg": 83.0
+        }
+      ],
+      "expected": {
+        "status": "InsufficientData",
+        "currentWeightKg": null,
+        "currentDate": null,
+        "remainingKg": null,
+        "offsetFromTargetKg": null,
+        "achievedPercent": null,
+        "trendKgPerWeek": null,
+        "requiredKgPerWeek": null,
+        "weighInDays": 0
+      }
+    },
+    {
+      "name": "windowIgnoresOld",
+      "note": "Messungen vor today−29 zählen nicht",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-10-30",
+          "weightKg": 90.0
+        },
+        {
+          "date": "2026-11-04",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.9
+        },
+        {
+          "date": "2026-11-14",
+          "weightKg": 82.7
+        },
+        {
+          "date": "2026-11-19",
+          "weightKg": 82.5
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 82.5,
+        "currentDate": "2026-11-19",
+        "remainingKg": 4.5,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 25,
+        "trendKgPerWeek": -0.24,
+        "requiredKgPerWeek": -0.53,
+        "weighInDays": 4
+      }
+    },
+    {
+      "name": "trendSinceGoalStart",
+      "note": "Trend nur seit Zielbeginn, aktuelles Gewicht aus 30 Tagen",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-11-20",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-08",
+          "weightKg": 80.0
+        },
+        {
+          "date": "2026-11-12",
+          "weightKg": 81.0
+        },
+        {
+          "date": "2026-11-16",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-22",
+          "weightKg": 83.6
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 83.4
+        },
+        {
+          "date": "2026-11-30",
+          "weightKg": 83.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 83.0
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 83.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 5.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 16,
+        "trendKgPerWeek": -0.38,
+        "requiredKgPerWeek": -0.58,
+        "weighInDays": 4
+      }
+    },
+    {
+      "name": "cutLongHorizonFloor",
+      "note": "fernes Zieldatum: Schwelle nötige Rate minus 0,25 % (Untergrenze), Stillstand gilt als auf Kurs",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-06-21"
+      },
+      "weights": [
+        {
+          "date": "2026-11-19",
+          "weightKg": 82.4
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 82.4
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.4,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 26,
+        "trendKgPerWeek": 0.0,
+        "requiredKgPerWeek": -0.15,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "duplicateDayHighest",
+      "note": "zwei Werte am selben Tag: der höchste zählt",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-27",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-30",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.6
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.6,
+        "currentDate": "2026-12-03",
+        "remainingKg": 4.6,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 23,
+        "trendKgPerWeek": -0.47,
+        "requiredKgPerWeek": -0.54,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "maintainStable",
+      "note": "Halten, Trend innerhalb 0,25 % je Woche",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Maintain",
+        "startWeightKg": 82.0,
+        "targetWeightKg": 82.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.1
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.3
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.1
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.3
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": null,
+        "offsetFromTargetKg": 0.4,
+        "achievedPercent": null,
+        "trendKgPerWeek": 0.04,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "maintainDrifting",
+      "note": "Halten, über dem Haltegewicht und steigend",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Maintain",
+        "startWeightKg": 82.0,
+        "targetWeightKg": 82.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.4
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.6
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 83.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 83.4
+        }
+      ],
+      "expected": {
+        "status": "WrongDirection",
+        "currentWeightKg": 83.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": null,
+        "offsetFromTargetKg": 1.4,
+        "achievedPercent": null,
+        "trendKgPerWeek": 0.35,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "maintainReturning",
+      "note": "Halten, über dem Haltegewicht und fallend: auf Kurs",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Maintain",
+        "startWeightKg": 82.0,
+        "targetWeightKg": 82.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 84.0
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 83.8
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 83.6
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 83.4
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 83.2
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 83.0
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.8
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.6
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.6,
+        "currentDate": "2026-12-03",
+        "remainingKg": null,
+        "offsetFromTargetKg": 0.6,
+        "achievedPercent": null,
+        "trendKgPerWeek": -0.35,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "bulkEqualStartTarget",
+      "note": "Aufbau mit Ziel gleich Start rechnet wie Halten",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Bulk",
+        "startWeightKg": 72.0,
+        "targetWeightKg": 72.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-25",
+          "weightKg": 72.1
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 72.0
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 72.1
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 72.1,
+        "currentDate": "2026-11-27",
+        "remainingKg": null,
+        "offsetFromTargetKg": 0.1,
+        "achievedPercent": null,
+        "trendKgPerWeek": 0.0,
+        "requiredKgPerWeek": null,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "maintainWithTargetDate",
+      "note": "Halten mit Zieldatum: Rest, Anteil und nötige Rate bleiben null",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Maintain",
+        "startWeightKg": 82.0,
+        "targetWeightKg": 82.0,
+        "startDate": "2026-09-01",
+        "targetDate": "2027-03-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-05",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-09",
+          "weightKg": 82.1
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 82.3
+        },
+        {
+          "date": "2026-11-17",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-11-21",
+          "weightKg": 82.1
+        },
+        {
+          "date": "2026-11-25",
+          "weightKg": 82.3
+        },
+        {
+          "date": "2026-11-29",
+          "weightKg": 82.2
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-03",
+        "remainingKg": null,
+        "offsetFromTargetKg": 0.4,
+        "achievedPercent": null,
+        "trendKgPerWeek": 0.04,
+        "requiredKgPerWeek": null,
+        "weighInDays": 8
+      }
+    },
+    {
+      "name": "maintainInsufficient",
+      "note": "Halten mit zwei Messungen: Abstand ja, Bewertung nein",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Maintain",
+        "startWeightKg": 82.0,
+        "targetWeightKg": 82.0,
+        "startDate": "2026-09-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-30",
+          "weightKg": 82.3
+        },
+        {
+          "date": "2026-12-01",
+          "weightKg": 82.4
+        }
+      ],
+      "expected": {
+        "status": "InsufficientData",
+        "currentWeightKg": 82.4,
+        "currentDate": "2026-12-01",
+        "remainingKg": null,
+        "offsetFromTargetKg": 0.4,
+        "achievedPercent": null,
+        "trendKgPerWeek": null,
+        "requiredKgPerWeek": null,
+        "weighInDays": 2
+      }
+    },
+    {
+      "name": "bulkWithTargetDateTooSlow",
+      "note": "Aufbau mit Zieldatum, Trend unter der halben nötigen Rate",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Bulk",
+        "startWeightKg": 72.0,
+        "targetWeightKg": 76.0,
+        "startDate": "2026-09-01",
+        "targetDate": "2027-01-15"
+      },
+      "weights": [
+        {
+          "date": "2026-11-08",
+          "weightKg": 72.9
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 72.9
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 72.95
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 73.0
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 72.95
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 73.0
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 73.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 3.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 25,
+        "trendKgPerWeek": 0.03,
+        "requiredKgPerWeek": 0.49,
+        "weighInDays": 6
+      }
+    },
+    {
+      "name": "bulkWithTargetDateWrongDirection",
+      "note": "Aufbau mit Zieldatum, Gewicht fällt deutlich",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Bulk",
+        "startWeightKg": 72.0,
+        "targetWeightKg": 76.0,
+        "startDate": "2026-09-01",
+        "targetDate": "2027-01-15"
+      },
+      "weights": [
+        {
+          "date": "2026-11-08",
+          "weightKg": 73.8
+        },
+        {
+          "date": "2026-11-13",
+          "weightKg": 73.6
+        },
+        {
+          "date": "2026-11-18",
+          "weightKg": 73.45
+        },
+        {
+          "date": "2026-11-23",
+          "weightKg": 73.3
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 73.15
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 73.0
+        }
+      ],
+      "expected": {
+        "status": "WrongDirection",
+        "currentWeightKg": 73.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 3.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 25,
+        "trendKgPerWeek": -0.22,
+        "requiredKgPerWeek": 0.49,
+        "weighInDays": 6
+      }
+    },
+    {
+      "name": "goalStartsToday",
+      "note": "Ziel beginnt heute: Trendfenster leer, aktuelles Gewicht aus 30 Tagen",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-12-03",
+        "targetDate": "2027-02-01"
+      },
+      "weights": [
+        {
+          "date": "2026-11-25",
+          "weightKg": 83.4
+        },
+        {
+          "date": "2026-11-28",
+          "weightKg": 83.2
+        },
+        {
+          "date": "2026-12-01",
+          "weightKg": 83.0
+        }
+      ],
+      "expected": {
+        "status": "InsufficientData",
+        "currentWeightKg": 83.0,
+        "currentDate": "2026-12-01",
+        "remainingKg": 5.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 16,
+        "trendKgPerWeek": null,
+        "requiredKgPerWeek": -0.58,
+        "weighInDays": 0
+      }
+    },
+    {
+      "name": "boundaryOnTrackHalfRate",
+      "note": "genau halbe nötige Rate: noch auf Kurs",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2026-12-10"
+      },
+      "weights": [
+        {
+          "date": "2026-11-19",
+          "weightKg": 82.0
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 81.0
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 80.0
+        }
+      ],
+      "expected": {
+        "status": "OnTrack",
+        "currentWeightKg": 80.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 2.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 66,
+        "trendKgPerWeek": -1.0,
+        "requiredKgPerWeek": -2.0,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "boundaryBelowHalfRate",
+      "note": "eine Hundertstel unter der halben nötigen Rate: zu langsam",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": "2026-12-10"
+      },
+      "weights": [
+        {
+          "date": "2026-11-19",
+          "weightKg": 81.98
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 80.99
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 80.0
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 80.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 2.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 66,
+        "trendKgPerWeek": -0.99,
+        "requiredKgPerWeek": -2.0,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "boundaryNoiseFloor",
+      "note": "Anstieg genau 0,25 % je Woche: noch nicht falsche Richtung",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-19",
+          "weightKg": 79.6
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 79.8
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 80.0
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 80.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 2.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 66,
+        "trendKgPerWeek": 0.2,
+        "requiredKgPerWeek": null,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "boundaryAboveNoiseFloor",
+      "note": "Anstieg über 0,25 % je Woche: falsche Richtung",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-11-19",
+          "weightKg": 79.58
+        },
+        {
+          "date": "2026-11-26",
+          "weightKg": 79.79
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 80.0
+        }
+      ],
+      "expected": {
+        "status": "WrongDirection",
+        "currentWeightKg": 80.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 2.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 66,
+        "trendKgPerWeek": 0.21,
+        "requiredKgPerWeek": null,
+        "weighInDays": 3
+      }
+    },
+    {
+      "name": "trendRoundsHalfAwayFromZero",
+      "note": "7·num/den = −3,5 Hundertstel rundet auf −0,04 (nicht −0,03)",
+      "today": "2026-12-03",
+      "goal": {
+        "kind": "Cut",
+        "startWeightKg": 84.0,
+        "targetWeightKg": 78.0,
+        "startDate": "2026-10-01",
+        "targetDate": null
+      },
+      "weights": [
+        {
+          "date": "2026-12-01",
+          "weightKg": 80.01
+        },
+        {
+          "date": "2026-12-02",
+          "weightKg": 80.0
+        },
+        {
+          "date": "2026-12-03",
+          "weightKg": 80.0
+        }
+      ],
+      "expected": {
+        "status": "TooSlow",
+        "currentWeightKg": 80.0,
+        "currentDate": "2026-12-03",
+        "remainingKg": 2.0,
+        "offsetFromTargetKg": null,
+        "achievedPercent": 66,
+        "trendKgPerWeek": -0.04,
+        "requiredKgPerWeek": null,
+        "weighInDays": 3
+      }
+    }
+  ]
+}
