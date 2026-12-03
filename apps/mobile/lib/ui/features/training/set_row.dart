@@ -346,8 +346,8 @@ class SetRow extends StatelessWidget {
             _CurrentSetFooter(
               setId: set.setId,
               lastTime: previousSetText(previous, kind, unit),
-              // Mit Notiz steht die Notiz selbst darunter und öffnet sich.
-              onNoteTap: notes.isEmpty ? onNotesTap : null,
+              hasNote: notes.isNotEmpty,
+              onNoteTap: onNotesTap,
             ),
           if (notes.isNotEmpty) _SetNote(notes: notes, onTap: onNotesTap),
         ],
@@ -767,6 +767,7 @@ class _CurrentSetFooter extends StatelessWidget {
   const _CurrentSetFooter({
     required this.setId,
     required this.lastTime,
+    required this.hasNote,
     required this.onNoteTap,
   });
 
@@ -775,15 +776,18 @@ class _CurrentSetFooter extends StatelessWidget {
   /// „95 × 8“; ohne Vorwert null.
   final String? lastTime;
 
-  /// Öffnet die Satznotiz; null, wenn der Satz schon eine hat.
-  final VoidCallback? onNoteTap;
+  /// Der Satz hat schon eine Notiz: Sie steht selbst unter der Zeile und
+  /// öffnet sich per Tipp, die Aktion entfällt.
+  final bool hasNote;
+
+  /// Öffnet die Satznotiz.
+  final VoidCallback onNoteTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final text = lastTime;
-    final onTap = onNoteTap;
-    if (text == null && onTap == null) return const SizedBox.shrink();
+    if (text == null && hasNote) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(left: SetGrid.sideWidth + SetGrid.gap),
       child: OverflowBar(
@@ -799,7 +803,7 @@ class _CurrentSetFooter extends StatelessWidget {
                 ),
               ),
             ),
-          if (onTap != null)
+          if (!hasNote)
             // So breit wie ihr Inhalt; sonst füllte sie die Zeile und die
             // Leiste stapelte immer.
             IntrinsicWidth(
@@ -807,7 +811,7 @@ class _CurrentSetFooter extends StatelessWidget {
                 key: ValueKey('set-note-$setId'),
                 label: setNoteTitle,
                 glyph: CupertinoIcons.text_bubble,
-                onPressed: onTap,
+                onPressed: onNoteTap,
               ),
             ),
         ],
