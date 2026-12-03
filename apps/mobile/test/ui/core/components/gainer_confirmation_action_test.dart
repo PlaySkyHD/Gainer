@@ -344,6 +344,17 @@ void main() {
           tester.getSize(label).height,
           lessThan(2 * GainerTypography.buttonCompact.fontSize! * scale),
         );
+        // Die feste Kopftaste schneidet die Beschriftung nicht ab.
+        final labelText = tester.renderObject<RenderParagraph>(label);
+        expect(labelText.didExceedMaxLines, isFalse);
+        expect(
+          labelText.size.height,
+          greaterThanOrEqualTo(labelText.textSize.height - 0.5),
+        );
+        expect(
+          labelText.size.width,
+          greaterThanOrEqualTo(labelText.textSize.width - 0.5),
+        );
         // Die Meldung bricht nur zwischen Wörtern um.
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(message),

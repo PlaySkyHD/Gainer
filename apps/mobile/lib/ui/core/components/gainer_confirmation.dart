@@ -52,6 +52,11 @@ const gainerConfirmationActionDuration = Duration(seconds: 5);
 /// schmalen Geräten schon früher, wenn sonst ein Wort umbräche.
 const gainerConfirmationActionStackFrom = 1.3;
 
+/// Bis zu dieser Textgröße wächst die Beschriftung der Aktionstaste mit;
+/// darüber bliebe in der festen 36-pt-Kopftaste kein Platz (wie im
+/// Sheet-Kopf).
+const _actionKeyMaxTextScale = 1.3;
+
 /// Schlüssel der Aktionstaste in der Bestätigung (Tests, Szenarien).
 const gainerConfirmationActionKey = ValueKey<String>(
   'gainer-confirmation-action',
@@ -399,11 +404,11 @@ class _GainerHudState extends State<_GainerHud>
   bool _stacks(BuildContext context, double maxWidth, String label) {
     final scaler = MediaQuery.textScalerOf(context);
     if (scaler.scale(1) >= gainerConfirmationActionStackFrom) return true;
-    double widthOf(String text, TextStyle style) {
+    double widthOf(String text, TextStyle style, TextScaler textScaler) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
         textDirection: TextDirection.ltr,
-        textScaler: scaler,
+        textScaler: textScaler,
         maxLines: 1,
       )..layout();
       final width = painter.width;
@@ -412,14 +417,19 @@ class _GainerHudState extends State<_GainerHud>
     }
 
     // Kopftaste: Beschriftung mit 10 pt Innenabstand je Seite, mindestens
-    // 44 pt breit.
+    // 44 pt breit; gemessen mit derselben Deckelung wie in [_ActionKey].
     final keyWidth = math.max(
-      widthOf(label, GainerTypography.buttonCompact) + 20,
+      widthOf(
+            label,
+            GainerTypography.buttonCompact,
+            scaler.clamp(maxScaleFactor: _actionKeyMaxTextScale),
+          ) +
+          20,
       GainerSizes.minHit,
     );
     final longestWord = widget.message
         .split(' ')
-        .map((word) => widthOf(word, GainerTypography.headline))
+        .map((word) => widthOf(word, GainerTypography.headline, scaler))
         .fold<double>(0, math.max);
     // Zeichen 20, Abstand 10, Abstand zur Taste.
     final textWidth = maxWidth - 30 - GainerSpacing.xs - keyWidth;
@@ -480,7 +490,9 @@ class _GainerHudState extends State<_GainerHud>
 const _actionHitTag = Object();
 
 /// Text-Taste der Bestätigung: tonale Kopftaste (36 pt Fläche in 44 pt
-/// Trefferfläche), nie Signal. Die Beschriftung bricht nicht um.
+/// Trefferfläche), nie Signal. Die Beschriftung bricht nicht um und wächst
+/// nur bis Textgröße [_actionKeyMaxTextScale], damit die feste Taste sie
+/// nicht abschneidet.
 class _ActionKey extends StatelessWidget {
   const _ActionKey({required this.label, required this.onPressed});
 
@@ -492,11 +504,14 @@ class _ActionKey extends StatelessWidget {
     key: gainerConfirmationActionKey,
     metaData: _actionHitTag,
     behavior: HitTestBehavior.opaque,
-    child: GainerHeaderActionScope(
-      child: GainerPillButton(
-        label: label,
-        variant: GainerPillVariant.tonal,
-        onPressed: onPressed,
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _actionKeyMaxTextScale,
+      child: GainerHeaderActionScope(
+        child: GainerPillButton(
+          label: label,
+          variant: GainerPillVariant.tonal,
+          onPressed: onPressed,
+        ),
       ),
     ),
   );
