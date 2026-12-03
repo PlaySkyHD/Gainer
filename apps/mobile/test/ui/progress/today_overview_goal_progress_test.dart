@@ -98,7 +98,7 @@ Future<void> _pump(
   ApiDashboardInsights insights, {
   double? todayWeightKg,
   double? goalWeightKg,
-  bool showGoalProgress = true,
+  WeightPanelInCheckIn? checkIn,
   WeightUnit unit = WeightUnit.kg,
 }) async {
   tester.view.physicalSize = const Size(393, 1400);
@@ -121,7 +121,7 @@ Future<void> _pump(
             todayWeightKg: todayWeightKg,
             goalWeightKg: goalWeightKg,
             weightUnit: unit,
-            showGoalProgress: showGoalProgress,
+            checkIn: checkIn,
           ),
         ),
       ),
@@ -181,7 +181,7 @@ void main() {
   testWidgets('im Check-in steht er im Abschnitt „Körperziel“, nicht hier', (
     tester,
   ) async {
-    await _pump(tester, _insights(), showGoalProgress: false);
+    await _pump(tester, _insights(), checkIn: const WeightPanelInCheckIn());
 
     expect(_progress, findsNothing);
   });

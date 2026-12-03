@@ -84,30 +84,48 @@ void main() {
 
   group('Zustand von heute', () {
     for (final scale in _scales) {
-      for (final today in [null, 182.4]) {
-        testWidgets('Textgröße $scale, heute ${today ?? 'leer'}: kein '
-            'Überlauf', (tester) async {
-          await _pump(
-            tester,
-            scale,
-            CheckInTodayPanel(
-              todayWeightKg: today,
-              latest: (date: '2026-11-25', weightKg: 182.5),
-              now: DateTime(2026, 12, 3),
-              unit: WeightUnit.lbs,
-              onOpen: () {},
-            ),
-          );
+      testWidgets('Textgröße $scale, heute leer: kein Überlauf', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          scale,
+          CheckInTodayPanel(
+            latest: (date: '2026-11-25', weightKg: 182.5),
+            now: DateTime(2026, 12, 3),
+            unit: WeightUnit.lbs,
+            onOpen: () {},
+          ),
+        );
 
-          expect(tester.takeException(), isNull);
-          expect(
-            find.byKey(
-              ValueKey(today == null ? 'body-today-empty' : 'body-today-edit'),
-            ),
-            findsOneWidget,
-          );
-        });
-      }
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('body-today-empty')), findsOneWidget);
+      });
+
+      // Kopfzeile des Gewichtspanels; bis 1,29 steht „Bearbeiten“ rechts
+      // daneben, ab 1,3 darunter.
+      testWidgets('Textgröße $scale, heute erfasst: kein Überlauf', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          scale,
+          CheckInRecordedHeader(
+            weightKg: 182.4,
+            unit: WeightUnit.lbs,
+            onEdit: () {},
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        final title = tester.getRect(find.text('Heute erfasst'));
+        final edit = tester.getRect(find.byKey(CheckInRecordedHeader.editKey));
+        if (scale < CheckInRecordedHeader.stackFrom) {
+          expect(edit.left, greaterThanOrEqualTo(title.right));
+        } else {
+          expect(edit.top, greaterThanOrEqualTo(title.bottom));
+        }
+      });
     }
   });
 

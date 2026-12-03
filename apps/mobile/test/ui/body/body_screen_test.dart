@@ -699,13 +699,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Panel „Heute erfasst“ oben, Gewichtskarte (Anzeige, gelesen als
-    // „77,2 Kilogramm“) und Verlaufszeile zeigen dasselbe Gewicht.
+    // Gewichtskarte mit der Kopfzeile „Heute erfasst“ (gelesen als „Heute
+    // erfasst, 77,2 Kilogramm“; die Anzeige darunter liest es nicht noch
+    // einmal) und Verlaufszeile zeigen dasselbe Gewicht.
     expect(
       find.bySemanticsLabel('Heute erfasst, 77,2 Kilogramm'),
       findsOneWidget,
     );
-    expect(find.bySemanticsLabel('77,2 Kilogramm'), findsOneWidget);
+    expect(find.bySemanticsLabel('77,2 Kilogramm'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is GainerReadout && widget.value == '77,2',
+      ),
+      findsOneWidget,
+    );
     final scroll = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('8.000'),
@@ -1020,8 +1027,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 80 kg = 176,4 lbs in Gewichtskarte und Verlauf, ohne „kg“.
-    expect(find.bySemanticsLabel('176,4 Pfund'), findsOneWidget);
+    // 80 kg = 176,4 lbs in Gewichtskarte (Kopfzeile „Heute erfasst“) und
+    // Verlauf, ohne „kg“.
+    expect(find.bySemanticsLabel('Heute erfasst, 176,4 Pfund'), findsOneWidget);
     expect(find.text('176,4 lbs'), findsOneWidget);
     expect(find.textContaining(' kg'), findsNothing);
 

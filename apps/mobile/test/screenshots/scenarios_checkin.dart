@@ -12,14 +12,15 @@ import 'screenshot_harness.dart';
 final checkinScenarios = <ScreenshotScenario>[
   ScreenshotScenario(
     'checkin',
-    'Tab Check-in oben: Panel „Heute erfasst“ mit Haken-Quadrat, Gewicht und '
-        '„Bearbeiten“, darunter der Gewichtsverlauf',
+    'Tab Check-in oben: Gewichtspanel mit der Kopfzeile „Heute erfasst“ '
+        '(Haken-Quadrat, „Bearbeiten“), das Gewicht nur einmal, darunter '
+        'Trend und Verlauf',
     (d) async {
       await d.tab('Check-in');
       expect(
         find.text('Heute erfasst'),
         findsOneWidget,
-        reason: 'Das Panel „Heute erfasst“ fehlt.',
+        reason: 'Die Kopfzeile „Heute erfasst“ fehlt.',
       );
     },
   ),

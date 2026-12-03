@@ -14,7 +14,9 @@ import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'plain_text_finder.dart';
 
@@ -249,10 +251,70 @@ void main() {
       expect(_sansTitle('Heute'), findsOneWidget);
       expect(find.text('8.460'), findsOneWidget);
       expect(
-        tester.getRect(_panel).bottom,
+        tester.getRect(find.text('Heute erfasst')).bottom,
         lessThan(tester.getRect(_sansTitle('Heute')).top),
       );
     });
+
+    // Council R4 N4: Das Gewicht stand doppelt, im Panel „Heute erfasst“ und
+    // im Gewichtspanel darunter. Jetzt ist „Heute erfasst“ mit „Bearbeiten“
+    // die Kopfzeile des Gewichtspanels; ein eigenes Panel gibt es nur noch
+    // ohne Eintrag.
+    for (final dashboard in [true, false]) {
+      final label = dashboard ? 'mit Dashboard' : 'ohne Dashboard';
+      testWidgets('$label: „Heute erfasst“ ist die Kopfzeile des '
+          'Gewichtspanels, das Gewicht steht einmal', (tester) async {
+        await _pump(tester, checkIns: {0: 82.4, 1: 82.5}, dashboard: dashboard);
+
+        expect(_panel, findsNothing);
+        final weightPanel = dashboard
+            ? find.byType(TodayWeightOverview)
+            : find.byKey(const ValueKey('body-weight-hero'));
+        expect(weightPanel, findsOneWidget);
+        final header = find.descendant(
+          of: weightPanel,
+          matching: find.text('Heute erfasst'),
+        );
+        expect(header, findsOneWidget);
+        expect(
+          find.descendant(of: weightPanel, matching: _edit),
+          findsOneWidget,
+        );
+        final readout = find.byWidgetPredicate(
+          (widget) => widget is GainerReadout && widget.value == '82,4',
+        );
+        expect(readout, findsOneWidget);
+        // Die Kopfzeile steht über der Anzeige; die Kennung „GEWICHT“
+        // entfällt, das Alter „Heute“ unter der Anzeige auch.
+        expect(
+          tester.getRect(header).bottom,
+          lessThanOrEqualTo(tester.getRect(readout).top),
+        );
+        expect(findKennung('Gewicht'), findsNothing);
+        expect(
+          find.descendant(of: weightPanel, matching: find.text('Heute')),
+          findsNothing,
+        );
+      });
+
+      testWidgets('$label: VoiceOver liest „Heute erfasst, 82,4 Kilogramm“, '
+          'dann „Bearbeiten“, und das Gewicht nicht noch einmal', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await _pump(tester, checkIns: {0: 82.4, 1: 82.5}, dashboard: dashboard);
+
+        final labels = [
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            node.label,
+        ];
+        final summary = labels.indexOf('Heute erfasst, 82,4 Kilogramm');
+        expect(summary, isNonNegative, reason: '$labels');
+        expect(labels[summary + 1], 'Bearbeiten', reason: '$labels');
+        expect(labels, isNot(contains('82,4 Kilogramm')));
+        semantics.dispose();
+      });
+    }
   });
 
   group('Körperziel', () {

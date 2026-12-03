@@ -6,36 +6,48 @@ import 'package:gainer_mobile/ui/features/body/check_in_today_panel.dart';
 
 import '../training/training_test_support.dart';
 
-/// Zustand von heute oben im Check-in (R5 E #9).
+/// Zustand von heute oben im Check-in (R5 E #9): ohne Eintrag das Panel
+/// „Heute noch nicht gewogen“, mit Eintrag die Kopfzeile „Heute erfasst“
+/// des Gewichtspanels (Council R4 N4).
 final _now = DateTime(2026, 12, 3, 7, 30);
 
-Future<void> _pump(
-  WidgetTester tester, {
-  double? todayKg,
-  ({String date, double weightKg})? latest,
-  WeightUnit unit = WeightUnit.kg,
-  VoidCallback? onOpen,
-}) async {
+Future<void> _pumpChild(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
     trainingTestApp(
       home: CupertinoPageScaffold(
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: CheckInTodayPanel(
-              todayWeightKg: todayKg,
-              latest: latest,
-              now: _now,
-              unit: unit,
-              onOpen: onOpen ?? () {},
-            ),
-          ),
+          child: Padding(padding: const EdgeInsets.all(16), child: child),
         ),
       ),
     ),
   );
   await tester.pump();
 }
+
+Future<void> _pump(
+  WidgetTester tester, {
+  ({String date, double weightKg})? latest,
+  WeightUnit unit = WeightUnit.kg,
+  VoidCallback? onOpen,
+}) => _pumpChild(
+  tester,
+  CheckInTodayPanel(
+    latest: latest,
+    now: _now,
+    unit: unit,
+    onOpen: onOpen ?? () {},
+  ),
+);
+
+Future<void> _pumpRecorded(
+  WidgetTester tester, {
+  required double todayKg,
+  WeightUnit unit = WeightUnit.kg,
+  VoidCallback? onEdit,
+}) => _pumpChild(
+  tester,
+  CheckInRecordedHeader(weightKg: todayKg, unit: unit, onEdit: onEdit ?? () {}),
+);
 
 final _empty = find.byKey(const ValueKey('body-today-empty'));
 final _edit = find.byKey(const ValueKey('body-today-edit'));
@@ -90,19 +102,17 @@ void main() {
     });
   });
 
-  group('mit Eintrag heute', () {
-    testWidgets('Haken-Quadrat, Anzeige und tonale Taste, kein Signal', (
-      tester,
-    ) async {
+  group('Kopfzeile „Heute erfasst“', () {
+    testWidgets('Haken-Quadrat und tonale Taste, kein Signal und keine '
+        'eigene Anzeige', (tester) async {
       var opened = 0;
-      await _pump(tester, todayKg: 82.4, onOpen: () => opened++);
+      await _pumpRecorded(tester, todayKg: 82.4, onEdit: () => opened++);
 
       expect(find.text('Heute erfasst'), findsOneWidget);
-      expect(find.byKey(CheckInTodayPanel.doneMarkKey), findsOneWidget);
-      final readout = tester.widget<GainerReadout>(find.byType(GainerReadout));
-      expect(readout.value, '82,4');
-      expect(readout.unit, 'kg');
-      expect(readout.size, GainerReadoutSize.m);
+      expect(find.byKey(CheckInRecordedHeader.doneMarkKey), findsOneWidget);
+      // Das Gewicht zeigt die Anzeige des Gewichtspanels darunter.
+      expect(find.byType(GainerReadout), findsNothing);
+      expect(find.byType(GainerCard), findsNothing);
       final button = tester.widget<GainerPillButton>(_edit);
       expect(button.label, 'Bearbeiten');
       expect(button.variant, GainerPillVariant.tonal);
@@ -116,10 +126,10 @@ void main() {
     testWidgets('VoiceOver liest Zustand und Gewicht als ein Element', (
       tester,
     ) async {
-      await _pump(tester, todayKg: 82.4);
+      await _pumpRecorded(tester, todayKg: 82.4);
 
       expect(
-        tester.getSemantics(find.byKey(CheckInTodayPanel.summaryKey)),
+        tester.getSemantics(find.byKey(CheckInRecordedHeader.summaryKey)),
         matchesSemantics(label: 'Heute erfasst, 82,4 Kilogramm'),
       );
       expect(
@@ -129,10 +139,10 @@ void main() {
     });
 
     testWidgets('in lbs mit „Pfund“ für VoiceOver', (tester) async {
-      await _pump(tester, todayKg: 82.4, unit: WeightUnit.lbs);
+      await _pumpRecorded(tester, todayKg: 82.4, unit: WeightUnit.lbs);
 
       expect(
-        tester.getSemantics(find.byKey(CheckInTodayPanel.summaryKey)).label,
+        tester.getSemantics(find.byKey(CheckInRecordedHeader.summaryKey)).label,
         'Heute erfasst, 181,7 Pfund',
       );
     });
@@ -144,7 +154,6 @@ void main() {
     await tester.pumpWidget(
       trainingTestApp(
         home: CheckInTodayPanel(
-          todayWeightKg: null,
           latest: null,
           now: _now,
           unit: WeightUnit.kg,
