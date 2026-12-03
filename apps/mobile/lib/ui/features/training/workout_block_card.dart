@@ -427,7 +427,7 @@ class WorkoutBlockCard extends StatelessWidget {
     return [
       [
         const GainerSheetAction(
-          label: 'Notiz bearbeiten',
+          label: 'Übungsnotiz bearbeiten',
           icon: CupertinoIcons.doc_text,
           value: _BlockAction.note,
         ),
@@ -526,8 +526,8 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Notiz der Übung nur für dieses Training. Öffnen lässt sie sich über
-  /// die Zeilenaktion „Notiz“, die Notiz unter dem Namen und das Übungsmenü;
-  /// die Stammnotiz aus dem Katalog bleibt lesend.
+  /// die Zeilenaktion „Übungsnotiz“, die Notiz unter dem Namen und das
+  /// Übungsmenü; die Stammnotiz aus dem Katalog bleibt lesend.
   Future<void> _editBlockNotes(BuildContext context) async {
     final text = await showWorkoutTextSheet(
       context: context,
@@ -626,7 +626,8 @@ class WorkoutBlockCard extends StatelessWidget {
       [
         // Eindeutig neben der Übungsnotiz: Die Notiz gilt nur diesem Satz.
         GainerMenuItem(
-          label: _setNoteTitle,
+          key: const ValueKey('set-menu-note'),
+          label: setNoteTitle,
           icon: CupertinoIcons.text_bubble,
           onPressed: () => _editSetNotes(context, set),
         ),
@@ -678,9 +679,9 @@ class WorkoutBlockCard extends StatelessWidget {
   Future<void> _editSetNotes(BuildContext context, LoggedSet set) async {
     final text = await showWorkoutTextSheet(
       context: context,
-      title: _setNoteTitle,
+      title: setNoteTitle,
       initialText: set.notes ?? '',
-      placeholder: _setNoteTitle,
+      placeholder: setNoteTitle,
       multiline: true,
     );
     if (text != null) {
@@ -688,9 +689,6 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 }
-
-/// Eintrag im Satzmenü und Titel des Editors einer Satznotiz.
-const _setNoteTitle = 'Notiz zum Satz';
 
 String _setTypeLabel(SetType type) => switch (type) {
   SetType.normal => 'Normaler Satz',
@@ -792,8 +790,9 @@ class _BlockNote extends StatelessWidget {
 }
 
 /// Zeilenaktionen am Ende der Übungskarte: „Satz hinzufügen“ und daneben
-/// gleichrangig „Notiz“ (Sprechblase), beide leise in 500. Passen sie nicht
-/// nebeneinander (320 pt, große Schrift), steht „Notiz“ darunter.
+/// gleichrangig „Übungsnotiz“ (Sprechblase), beide leise in 500. Der Name
+/// grenzt sie von „Notiz zum Satz“ am aktuellen Satz ab. Passen sie nicht
+/// nebeneinander (320 pt, große Schrift), steht „Übungsnotiz“ darunter.
 class _BlockActions extends StatelessWidget {
   const _BlockActions({
     required this.blockId,
@@ -822,7 +821,7 @@ class _BlockActions extends StatelessWidget {
         IntrinsicWidth(
           child: GainerTextAction(
             key: ValueKey('workout-block-note-$blockId'),
-            label: 'Notiz',
+            label: 'Übungsnotiz',
             glyph: CupertinoIcons.text_bubble,
             onPressed: onNote,
           ),

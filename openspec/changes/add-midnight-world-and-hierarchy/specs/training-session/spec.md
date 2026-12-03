@@ -64,7 +64,7 @@ Unter dem Titel eines beendeten Trainings SHALL eine Reihe Meta-Chips stehen: �
 
 ### Requirement: Übungskarte
 
-Jeder Übungsblock SHALL eine Karte sein mit Übungsname, darunter der Übungsnotiz in kleinem Sekundärtext, rechts einem „…“-Menü, einer Spaltenüberschrift, den Satzzeilen und am Ende den gleichrangigen Zeilenaktionen „+ Satz hinzufügen“ und „Notiz“ (Sprechblase, 500). „Notiz“ öffnet die Notiz der Übung für dieses Training; eine vorhandene steht unter dem Namen und öffnet sich per Tipp. Passen beide Aktionen nicht nebeneinander, steht „Notiz“ darunter. Verlauf, Graph und Rekorde stehen im „…“-Menü. Die aktive Übung ist die Jetzt-Karte: Kante in Textfarbe, Kicker „SATZ 3 VON 4“, Name groß als Überschrift und, solange keine Pause läuft, der Glow. Supersets bilden eine zusammenhängende Gruppe mit Buchstaben A/B.
+Jeder Übungsblock SHALL eine Karte sein mit Name, Stammnotiz in kleinem Sekundärtext, „…“-Menü (Verlauf, Graph, Rekorde), Spaltenüberschrift, Satzzeilen und am Ende den gleichrangigen Zeilenaktionen „+ Satz hinzufügen“ und „Übungsnotiz“ (Sprechblase, 500). „Übungsnotiz“ öffnet die Notiz der Übung für dieses Training; eine vorhandene steht unter dem Namen und öffnet sich per Tipp. Passen beide nicht nebeneinander, steht „Übungsnotiz“ darunter. Supersets bilden eine Gruppe mit A/B.
 
 #### Scenario: Fußzeilenaktionen
 - **GIVEN** eine Übungskarte „Beinbeuger“
@@ -73,27 +73,17 @@ Jeder Übungsblock SHALL eine Karte sein mit Übungsname, darunter der Übungsno
 
 #### Scenario: Notiz zur Übung ohne Umweg
 - **GIVEN** eine Übungskarte „Bankdrücken“ ohne Notiz auf 390 pt
-- **WHEN** der Nutzer rechts neben „Satz hinzufügen“ „Notiz“ tippt, „Schulter zwickt“ einträgt und „Fertig“ tippt
+- **WHEN** der Nutzer rechts neben „Satz hinzufügen“ „Übungsnotiz“ tippt, „Schulter zwickt“ einträgt und „Fertig“ tippt
 - **THEN** ist die Notiz nur für dieses Training gespeichert und steht unter „Bankdrücken“; ein Tipp darauf öffnet sie wieder, die Stammnotiz des Katalogs bleibt unverändert
 
 #### Scenario: Notiz-Aktion bei großer Schrift
 - **GIVEN** dieselbe Karte auf 320 pt bei Textgröße 1,3 oder 2,0
 - **WHEN** das Training angezeigt wird
-- **THEN** steht „Notiz“ unter „Satz hinzufügen“, und nichts läuft über
-
-#### Scenario: Aktive Übung als Jetzt-Karte
-- **GIVEN** die Farbwelt Mitternacht im Dunkelmodus und Bankdrücken mit drei Sätzen, Satz 1 erledigt
-- **WHEN** keine Pause läuft
-- **THEN** steht über „Bankdrücken“ der Kicker „SATZ 2 VON 3“ in Mint, die Karte trägt den einzigen Glow des Screens, und VoiceOver liest „Satz 2 von 3“ und „Bankdrücken“ als Überschrift
-
-#### Scenario: Glow wandert ins Pausenfenster
-- **GIVEN** die aktive Übung trägt den Glow
-- **WHEN** eine Pause startet
-- **THEN** trägt die Pausenleiste den Glow und die Übungskarte keinen mehr; nach dem Ende der Pause kehrt er auf die Karte zurück
+- **THEN** steht „Übungsnotiz“ unter „Satz hinzufügen“, und nichts läuft über
 
 ### Requirement: Satzzeile
 
-Über den Sätzen einer Übung SHALL einmal die Spaltenköpfe „Satz“, „Kg“, „Wdh.“ (und „RIR“) als Kennungen stehen. Eine Satzzeile zeigt links die Satznummer im Quadrat (26 pt, Radius 6) auf dem Feld, beim aktuellen Satz mit 1,5-pt-Rahmen und Ziffer in Textfarbe ohne Signal, dann die Eingabefelder und rechts das Statusfeld (40 pt). Ein Tipp auf die Nummer öffnet das Satzmenü mit Satzart, „Notiz zum Satz“, Duplizieren, Verschieben und Entfernen. Ein kleiner Pfeil in Steuerfarbe neben der Nummer zeigt das Menü, VoiceOver nennt es mit dem Hinweis „Satz 1: Art, Notiz, Duplizieren, Entfernen“. Eine Satznotiz steht nur, wenn es eine gibt, darunter. Spalten richten sich nach dem Übungstyp.
+Über den Sätzen einer Übung SHALL einmal die Spaltenköpfe „Satz“, „Kg“, „Wdh.“ (und „RIR“) als Kennungen stehen. Eine Satzzeile zeigt links die Satznummer als Pull-down-Taste (Feld mit Ziffer und Menüpfeil; beim aktuellen Satz 1,5-pt-Rahmen und Ziffer in Textfarbe, ohne Signal), dann die Eingabefelder und rechts das Statusfeld (40 pt). Eine Satznotiz steht nur, wenn es eine gibt, unter der Zeile. Spalten richten sich nach dem Übungstyp.
 
 #### Scenario: Zeile mit Vorwert und Eintrag
 - **GIVEN** Satz 1 ist mit 20 kg × 6 eingetragen, Satz 2 ist der aktuelle und Satz 3 zeigt den Vorwert 15 × 7
@@ -109,11 +99,6 @@ Jeder Übungsblock SHALL eine Karte sein mit Übungsname, darunter der Übungsno
 - **GIVEN** eine Übung mit fünf Sätzen, von denen vier erledigt sind, und keine Pause läuft
 - **WHEN** das Training angezeigt wird
 - **THEN** steht die Nummer des fünften Satzes auf dem Feld mit Rahmen in Textfarbe, Signal tragen nur die vier Haken (eine Gruppe) und „Pause starten“
-
-#### Scenario: Satzmenü erkennbar mit Notiz zum Satz
-- **GIVEN** Satz 1 von Bankdrücken ohne Notiz
-- **WHEN** der Nutzer die Nummer mit dem kleinen Pfeil tippt und „Notiz zum Satz“ wählt
-- **THEN** öffnet sich der Editor „Notiz zum Satz“, und die gespeicherte Notiz steht unter der Zeile von Satz 1
 
 ### Requirement: Vollständiger Satz wird bestätigt
 
@@ -133,3 +118,57 @@ Wird ein Satz durch eine Eingabe vollständig, MUST die App leichte Haptik geben
 - **GIVEN** die Farbwelt Mitternacht im Dunkelmodus, auch mit „Kontrast erhöhen“, und ein erfasster Satz
 - **WHEN** der Nutzer in sein Gewichtsfeld „abc“ eingibt
 - **THEN** steht „Kein gültiges Gewicht“ mit Fehlersymbol auf der Tönung der Zeile und erreicht mindestens 4,5:1
+
+## ADDED Requirements
+
+### Requirement: Aktive Übung als Jetzt-Karte
+
+Die Übung mit dem aktuellen Satz (erster offener Satz des laufenden Trainings) SHALL die Jetzt-Karte sein: Kante in Textfarbe, darüber der Kicker „SATZ 3 VON 4“, der Name groß als Überschrift und, solange keine Pause läuft, der Glow. Läuft eine Pause, trägt die Pausenleiste den Glow.
+
+#### Scenario: Aktive Übung als Jetzt-Karte
+- **GIVEN** die Farbwelt Mitternacht im Dunkelmodus und Bankdrücken mit drei Sätzen, Satz 1 erledigt
+- **WHEN** keine Pause läuft
+- **THEN** steht über „Bankdrücken“ der Kicker „SATZ 2 VON 3“ in Mint, die Karte trägt den einzigen Glow des Screens, und VoiceOver liest „Satz 2 von 3“ und „Bankdrücken“ als Überschrift
+
+#### Scenario: Glow wandert ins Pausenfenster
+- **GIVEN** die aktive Übung trägt den Glow
+- **WHEN** eine Pause startet
+- **THEN** trägt die Pausenleiste den Glow und die Übungskarte keinen mehr; nach dem Ende der Pause kehrt er auf die Karte zurück
+
+### Requirement: Satzmenü an der Satznummer
+
+Ein Tipp auf die Satznummer SHALL das Satzmenü mit Satzart, „Notiz zum Satz“, Duplizieren, Verschieben und Entfernen öffnen. Die Taste MUST mindestens 44 × 44 pt Trefferfläche haben; Ziffer und Menüpfeil wachsen mit der Textgröße bis zum 1,5-fachen. VoiceOver nennt sie „Satzmenü“ mit dem Hinweis „Satz 1: Art, Notiz, Duplizieren, Entfernen“. Ein Satz mit Notiz trägt oben rechts an der Taste ein kleines Notiz-Symbol, der Hinweis endet dann mit „mit Notiz“.
+
+#### Scenario: Satzmenü erkennbar mit Notiz zum Satz
+- **GIVEN** Satz 1 von Bankdrücken ohne Notiz
+- **WHEN** der Nutzer die Nummer mit dem Menüpfeil tippt und „Notiz zum Satz“ wählt
+- **THEN** öffnet sich der Editor „Notiz zum Satz“, und die gespeicherte Notiz steht unter der Zeile von Satz 1
+
+#### Scenario: Menüpfeil wächst mit der Schrift
+- **GIVEN** ein laufendes Training bei Textgröße 2,0
+- **WHEN** die Satzzeilen erscheinen
+- **THEN** ist der Menüpfeil 1,5-mal so groß wie bei Textgröße 1, die Trefferfläche der Satznummer mindestens 44 × 44 pt, und nichts läuft über
+
+#### Scenario: Satz mit Notiz
+- **GIVEN** Satz 2 von Bankdrücken hat die Notiz „Griff eng“
+- **WHEN** das Training angezeigt wird
+- **THEN** trägt die Nummer von Satz 2 das Notiz-Symbol, Satz 1 nicht, und VoiceOver hört bei Satz 2 „mit Notiz“
+
+### Requirement: Notiz zum aktuellen Satz
+
+Unter dem aktuellen Satz SHALL neben „zuletzt 95 × 8“ die leise Zeilenaktion „Notiz zum Satz“ (Sprechblase, 500) stehen, ohne Vorwert allein; passt sie nicht daneben, steht sie darunter. Sie öffnet den Editor der Satznotiz. Hat der Satz schon eine Notiz, MUST die Aktion fehlen: Die Notiz steht unter der Zeile und öffnet sich per Tipp. Andere Sätze erreichen ihre Notiz über das Satzmenü.
+
+#### Scenario: Satznotiz ohne Umweg
+- **GIVEN** ein laufendes Training, Satz 1 von Bankdrücken ist der aktuelle und hat keine Notiz
+- **WHEN** der Nutzer unter der Zeile „Notiz zum Satz“ tippt, „Letzte Wdh. mit Hilfe“ einträgt und „Fertig“ tippt
+- **THEN** ist die Notiz an Satz 1 gespeichert und steht unter seiner Zeile, und die Aktion „Notiz zum Satz“ entfällt
+
+#### Scenario: Nur am aktuellen Satz
+- **GIVEN** Bankdrücken mit zwei offenen Sätzen
+- **WHEN** das Training angezeigt wird
+- **THEN** trägt nur Satz 1 die Aktion „Notiz zum Satz“, rechts neben „zuletzt 95 × 8“
+
+#### Scenario: Notiz zum Satz bei großer Schrift
+- **GIVEN** ein laufendes Training auf 320 pt bei Textgröße 1,3 oder 2,0
+- **WHEN** der aktuelle Satz erscheint
+- **THEN** ist „Notiz zum Satz“ vollständig im Bild, und nichts läuft über
