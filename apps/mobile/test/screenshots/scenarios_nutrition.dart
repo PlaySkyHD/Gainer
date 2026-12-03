@@ -217,7 +217,7 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Leeres Abendessen heute mit „Wie gestern“ (Lachsfilet)',
     (d) async {
       await d.tab('Essen');
-      await d.scrollToKey('meal-add-dinner');
+      await d.scrollToKey('meal-copy-dinner');
     },
   ),
   ScreenshotScenario(
@@ -225,7 +225,7 @@ final nutritionScenarios = <ScreenshotScenario>[
     'Abendessen nach „Übernehmen“: Einträge in der Karte, Bestätigung',
     (d) async {
       await d.tab('Essen');
-      await d.scrollToKey('meal-add-dinner');
+      await d.scrollToKey('meal-copy-dinner');
       await d.tapKey('nutrition-copy-meal');
     },
   ),
