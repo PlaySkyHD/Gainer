@@ -34,6 +34,7 @@ class CalendarDayView extends StatelessWidget {
     required this.onStart,
     required this.onSetup,
     required this.onActions,
+    this.onSequenceAction,
     required this.onOpenWorkout,
     required this.onOpenNutrition,
     required this.onOpenCheckIn,
@@ -69,6 +70,9 @@ class CalendarDayView extends StatelessWidget {
   /// Tagesaktionen für ein geplantes Training; `choice` kommt aus dem Menü
   /// „…“ der Karte „Heute“.
   final ScheduledTrainingActionsCallback onActions;
+
+  /// Tagesaktionen der Reihenfolge auf der Karte von heute.
+  final ValueChanged<SequenceAction>? onSequenceAction;
   final ValueChanged<Workout> onOpenWorkout;
   final ValueChanged<CardioSession>? onOpenCardio;
   final VoidCallback onOpenNutrition;
@@ -165,6 +169,7 @@ class CalendarDayView extends StatelessWidget {
       onStart: onStart,
       onSetup: onSetup,
       onActions: onActions,
+      onSequenceAction: onSequenceAction,
       activeWorkout: activeWorkout,
       onResume: onResume,
       layout: TrainingTodayLayout.panel,

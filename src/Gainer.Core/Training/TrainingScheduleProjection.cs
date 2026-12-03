@@ -3,14 +3,23 @@ using Gainer.Core.Nutrition;
 
 namespace Gainer.Core.Training;
 
-/// <summary>The stored rhythm as the projection needs it; slots, shifts and exceptions in their stored order.</summary>
+/// <summary>
+/// The stored rhythm as the projection needs it; slots, shifts and exceptions in their stored order. The pointer to
+/// the next plan and the weekly goal belong to a sequence only.
+/// </summary>
 public sealed record ScheduleProjectionInput(
     TrainingScheduleMode Mode,
     DateOnly? AnchorDate,
     DateOnly ValidFrom,
     IReadOnlyList<Guid?> SlotPlanIds,
     IReadOnlyList<ScheduleShiftInput> Shifts,
-    IReadOnlyList<ScheduleExceptionInput> Exceptions);
+    IReadOnlyList<ScheduleExceptionInput> Exceptions,
+    Guid? NextPlanId = null,
+    DateTime? NextSetAtUtc = null,
+    int? WeeklyGoal = null);
+
+/// <summary>Training days of the local week (Monday through today) against the weekly goal of a sequence.</summary>
+public sealed record ScheduleWeekProgress(int Done, int Goal, DateOnly WeekStart);
 
 /// <summary>From <paramref name="FromDate"/> on the cycle lies <paramref name="Days"/> days later; the freed days are paused.</summary>
 public sealed record ScheduleShiftInput(DateOnly FromDate, int Days)
@@ -128,6 +137,7 @@ public sealed class TrainingScheduleProjection
 
     private readonly Dictionary<Guid, SchedulePlanInput> plans;
     private readonly Dictionary<DateOnly, List<ScheduleWorkoutInput>> finishedByDay;
+    private readonly List<ScheduleWorkoutInput> finished;
 
     public TrainingScheduleProjection(
         ScheduleProjectionInput? schedule,
@@ -144,9 +154,11 @@ public sealed class TrainingScheduleProjection
         this.plans = new Dictionary<Guid, SchedulePlanInput>();
         foreach (SchedulePlanInput plan in plans) this.plans[plan.PlanId] = plan;
         finishedByDay = [];
+        finished = [];
         foreach (ScheduleWorkoutInput workout in workouts)
         {
             if (workout.EndedAtUtc is null || workout.DeletedAtUtc is not null) continue;
+            finished.Add(workout);
             DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, timeZone);
             if (!finishedByDay.TryGetValue(day, out List<ScheduleWorkoutInput>? list))
             {
@@ -163,6 +175,8 @@ public sealed class TrainingScheduleProjection
     public DateOnly Today { get; }
 
     public bool IsCycle => Schedule?.Mode == TrainingScheduleMode.Cycle;
+
+    public bool IsSequence => Schedule?.Mode == TrainingScheduleMode.Sequence;
 
     /// <summary>The plan with this ID, archived or not; null when the user has no such plan.</summary>
     public SchedulePlanInput? Plan(Guid planId) => plans.GetValueOrDefault(planId);
@@ -281,6 +295,88 @@ public sealed class TrainingScheduleProjection
         return HasFinishedOn(day.Date) || !day.IsFree ? NutritionDayKind.Training : NutritionDayKind.Rest;
     }
 
+    /// <summary>
+    /// Plan due next in a sequence; null for other modes or without an active plan in the list. After the last finished
+    /// workout <c>W</c> from a plan of the list comes the next active plan (cyclic); a chosen next plan applies while
+    /// it is active and was chosen after <c>W</c>; without <c>W</c> the first active plan. Needs the workout <c>W</c>
+    /// among the workouts, however old.
+    /// </summary>
+    public Guid? NextInSequence()
+    {
+        if (Schedule is not { Mode: TrainingScheduleMode.Sequence } active) return null;
+        ScheduleWorkoutInput? last = LastSequenceWorkout(active);
+        if (active.NextPlanId is { } chosen && IsActivePlan(chosen) &&
+            (last is null || active.NextSetAtUtc > last.EndedAtUtc))
+        {
+            return chosen;
+        }
+
+        int start = 0;
+        if (last is not null)
+        {
+            start = IndexOfSlot(active, last.SourcePlanId) + 1;
+        }
+        return FirstActiveFrom(active, start);
+    }
+
+    /// <summary>
+    /// Days from Monday of the week of <see cref="Today"/> through today with a finished strength workout, against the
+    /// weekly goal; null for other modes or without a goal.
+    /// </summary>
+    public ScheduleWeekProgress? WeekProgress()
+    {
+        if (Schedule is not { Mode: TrainingScheduleMode.Sequence, WeeklyGoal: { } goal }) return null;
+        DateOnly weekStart = Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7));
+        int done = 0;
+        for (DateOnly date = weekStart; date <= Today; date = date.AddDays(1))
+        {
+            if (HasFinishedOn(date)) done++;
+        }
+        return new ScheduleWeekProgress(done, goal, weekStart);
+    }
+
+    /// <summary>Latest finished workout from a plan of the list (archived included); ties go to the larger ID.</summary>
+    private ScheduleWorkoutInput? LastSequenceWorkout(ScheduleProjectionInput active)
+    {
+        HashSet<Guid> listed = active.SlotPlanIds.OfType<Guid>().ToHashSet();
+        ScheduleWorkoutInput? last = null;
+        foreach (ScheduleWorkoutInput workout in finished)
+        {
+            if (workout.SourcePlanId is not { } planId || !listed.Contains(planId)) continue;
+            if (last is null || IsLater(workout, last)) last = workout;
+        }
+        return last;
+    }
+
+    /// <summary>Later end; on the same end the larger ID as lower-case text, as in the app.</summary>
+    private static bool IsLater(ScheduleWorkoutInput workout, ScheduleWorkoutInput other)
+    {
+        int byEnd = Nullable.Compare(workout.EndedAtUtc, other.EndedAtUtc);
+        return byEnd > 0 || (byEnd == 0 &&
+            string.CompareOrdinal(workout.WorkoutId.ToString(), other.WorkoutId.ToString()) > 0);
+    }
+
+    private static int IndexOfSlot(ScheduleProjectionInput active, Guid? planId)
+    {
+        for (int index = 0; index < active.SlotPlanIds.Count; index++)
+        {
+            if (active.SlotPlanIds[index] == planId) return index;
+        }
+        return -1;
+    }
+
+    /// <summary>First active plan from slot <paramref name="start"/> on, wrapping around; null without one.</summary>
+    private Guid? FirstActiveFrom(ScheduleProjectionInput active, int start)
+    {
+        int count = active.SlotPlanIds.Count;
+        for (int offset = 0; offset < count; offset++)
+        {
+            Guid? planId = active.SlotPlanIds[(start + offset) % count];
+            if (IsActivePlan(planId)) return planId;
+        }
+        return null;
+    }
+
     private ScheduledTraining Training(
         Entry entry,
         DateOnly date,
@@ -341,7 +437,8 @@ public sealed class TrainingScheduleProjection
     private static RawSlot RawSlotOn(ScheduleProjectionInput active, DateOnly date)
     {
         int count = active.SlotPlanIds.Count;
-        if (date < active.ValidFrom || count == 0) return RawSlot.None;
+        // A sequence plans no day: every day behaves as without rhythm.
+        if (active.Mode == TrainingScheduleMode.Sequence || date < active.ValidFrom || count == 0) return RawSlot.None;
         if (active.Mode == TrainingScheduleMode.Weekly)
         {
             // Position 0 is Monday.

@@ -56,6 +56,66 @@ public sealed class TrainingScheduleFixtureTests
             Assert.AreEqual(Describe(wantDays[i]), Describe(days[i], projection, names), Iso(days[i].Date));
             Assert.AreEqual(days[i].IsFree, days[i].EffectiveTrainings().Length == 0, Iso(days[i].Date));
         }
+
+        JsonElement wantSequence = expected.GetProperty("nextInSequence");
+        Assert.AreEqual(
+            wantSequence.ValueKind == JsonValueKind.Null ? null : wantSequence.GetString(),
+            projection.NextInSequence() is { } nextInSequence ? names.NameOf(nextInSequence) : null,
+            "nextInSequence");
+        JsonElement wantProgress = expected.GetProperty("weekProgress");
+        ScheduleWeekProgress? progress = projection.WeekProgress();
+        Assert.AreEqual(
+            wantProgress.ValueKind == JsonValueKind.Null
+                ? null
+                : $"{wantProgress.GetProperty("done").GetInt32()}/{wantProgress.GetProperty("goal").GetInt32()}@{wantProgress.GetProperty("weekStart").GetString()}",
+            progress is null ? null : $"{progress.Done}/{progress.Goal}@{Iso(progress.WeekStart)}",
+            "weekProgress");
+    }
+
+    [TestMethod]
+    public void SequencePlansNoDayAndLeavesOtherModesWithoutNextOrProgress()
+    {
+        Guid push = Guid.NewGuid();
+        Guid pull = Guid.NewGuid();
+        SchedulePlanInput[] plans = [new(push, "Push", false), new(pull, "Pull", false)];
+        var sequence = new TrainingScheduleProjection(
+            new ScheduleProjectionInput(TrainingScheduleMode.Sequence, null, Today, [push, pull], [], [], null, null, 3),
+            plans, [], Today, Berlin);
+        var cycle = new TrainingScheduleProjection(
+            new ScheduleProjectionInput(TrainingScheduleMode.Cycle, Today, Today, [push, pull], [], []), plans, [], Today, Berlin);
+
+        Assert.IsTrue(sequence.IsSequence);
+        Assert.IsNull(sequence.BasePlanOn(Today));
+        Assert.IsNull(sequence.NextPlannedAfter(Today));
+        Assert.IsNull(sequence.EffectiveCycleIndex(Today));
+        Assert.AreEqual(NutritionDayKind.Rest, sequence.AutomaticDayKind(Today));
+        Assert.AreEqual(push, sequence.NextInSequence());
+        Assert.AreEqual(new ScheduleWeekProgress(0, 3, new DateOnly(2026, 10, 19)), sequence.WeekProgress());
+        Assert.IsFalse(cycle.IsSequence);
+        Assert.IsNull(cycle.NextInSequence());
+        Assert.IsNull(cycle.WeekProgress());
+    }
+
+    [TestMethod]
+    public void SequenceBreaksATieOfEndTimesByTheLargerWorkoutId()
+    {
+        Guid push = Guid.NewGuid();
+        Guid pull = Guid.NewGuid();
+        Guid legs = Guid.NewGuid();
+        var ended = new DateTime(2026, 10, 20, 17, 0, 0, DateTimeKind.Utc);
+        Guid small = Guid.Parse("00000000-0000-0000-0000-00000000000a");
+        Guid large = Guid.Parse("f0000000-0000-0000-0000-000000000000");
+        var projection = new TrainingScheduleProjection(
+            new ScheduleProjectionInput(TrainingScheduleMode.Sequence, null, Today, [push, pull, legs], [], []),
+            [new(push, "Push", false), new(pull, "Pull", false), new(legs, "Legs", false)],
+            [
+                new ScheduleWorkoutInput(large, ended.AddHours(-1), ended, null, pull),
+                new ScheduleWorkoutInput(small, ended.AddHours(-1), ended, null, push),
+            ],
+            Today,
+            Berlin);
+
+        Assert.AreEqual(legs, projection.NextInSequence());
     }
 
     [TestMethod]
@@ -127,7 +187,10 @@ public sealed class TrainingScheduleFixtureTests
                     Date(exception.GetProperty("date")),
                     names.Of(exception.GetProperty("planId")),
                     exception.GetProperty("movedToDate").ValueKind == JsonValueKind.Null ? null : Date(exception.GetProperty("movedToDate"))))
-                .ToArray());
+                .ToArray(),
+            json.TryGetProperty("nextPlanId", out JsonElement next) ? OptionalName(next, names) : null,
+            OptionalUtc(json, "nextSetAtUtc"),
+            json.TryGetProperty("weeklyGoal", out JsonElement goal) && goal.ValueKind == JsonValueKind.Number ? goal.GetInt32() : null);
     }
 
     private static Guid? OptionalName(JsonElement value, FixtureNames names) =>

@@ -32,15 +32,61 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
             .ThenBy(item => item.Id)
             .Select(item => new SchedulePlanInput(item.Id, item.Name, item.IsArchived))
             .ToListAsync(cancellationToken);
-        List<ScheduleWorkoutInput> workouts = await context.Workouts.AsNoTracking()
+        List<ScheduleWorkoutInput> workouts = await FinishedWorkoutsAsync(fromUtc, beforeUtc, cancellationToken);
+        if (schedule is { Mode: TrainingScheduleMode.Sequence })
+        {
+            workouts = await WithSequenceWorkoutsAsync(workouts, schedule, today, timeZone, cancellationToken);
+        }
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return new TrainingScheduleProjection(schedule, plans, workouts, today, timeZone);
+    }
+
+    private Task<List<ScheduleWorkoutInput>> FinishedWorkoutsAsync(
+        DateTime fromUtc,
+        DateTime beforeUtc,
+        CancellationToken cancellationToken) =>
+        context.Workouts.AsNoTracking()
             .Where(item => item.EndedAtUtc != null && item.DeletedAtUtc == null)
             .Where(item => item.StartedAtUtc >= fromUtc && item.StartedAtUtc < beforeUtc)
             .OrderBy(item => item.StartedAtUtc)
             .ThenBy(item => item.Id)
             .Select(item => new ScheduleWorkoutInput(item.Id, item.StartedAtUtc, item.EndedAtUtc, item.DeletedAtUtc, item.SourcePlanId))
             .ToListAsync(cancellationToken);
-        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return new TrainingScheduleProjection(schedule, plans, workouts, today, timeZone);
+
+    /// <summary>
+    /// A sequence also needs the latest finished workout from a plan of its list, however old, for the plan due next,
+    /// and the finished workouts of today's week for the weekly goal. Extra workouts do not change the days of the
+    /// range, because the projection groups workouts by day.
+    /// </summary>
+    private async Task<List<ScheduleWorkoutInput>> WithSequenceWorkoutsAsync(
+        List<ScheduleWorkoutInput> workouts,
+        ScheduleProjectionInput schedule,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
+    {
+        Guid[] listed = schedule.SlotPlanIds.OfType<Guid>().Distinct().ToArray();
+        // Latest end first; on the same end the larger ID, as the projection decides (PostgreSQL orders UUIDs like their text).
+        List<ScheduleWorkoutInput> latest = await context.Workouts.AsNoTracking()
+            .Where(item => item.EndedAtUtc != null && item.DeletedAtUtc == null)
+            .Where(item => item.SourcePlanId != null && listed.Contains(item.SourcePlanId.Value))
+            .OrderByDescending(item => item.EndedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Take(1)
+            .Select(item => new ScheduleWorkoutInput(item.Id, item.StartedAtUtc, item.EndedAtUtc, item.DeletedAtUtc, item.SourcePlanId))
+            .ToListAsync(cancellationToken);
+        DateOnly weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        List<ScheduleWorkoutInput> week = await FinishedWorkoutsAsync(
+            LocalDays.StartOfDayUtc(weekStart, timeZone),
+            LocalDays.StartOfDayUtc(today.AddDays(1), timeZone),
+            cancellationToken);
+        HashSet<Guid> known = workouts.Select(item => item.WorkoutId).ToHashSet();
+        List<ScheduleWorkoutInput> merged = [.. workouts];
+        foreach (ScheduleWorkoutInput workout in latest.Concat(week))
+        {
+            if (known.Add(workout.WorkoutId)) merged.Add(workout);
+        }
+        return merged;
     }
 
     public async Task<StoredTrainingSchedule?> GetStoredAsync(CancellationToken cancellationToken = default)
@@ -76,6 +122,9 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
                 slots,
                 shifts,
                 exceptions,
+                schedule.NextPlanId,
+                schedule.NextSetAtUtc,
+                schedule.WeeklyGoal,
                 schedule.UpdatedAtUtc,
                 schedule.Version),
             schedule.DeletedAtUtc is not null);
@@ -103,6 +152,15 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
             .OrderBy(item => item.Position)
             .Select(item => new ScheduleExceptionInput(item.Date, item.PlanId, item.MovedToDate))
             .ToArrayAsync(cancellationToken);
-        return new ScheduleProjectionInput(schedule.Mode, schedule.AnchorDate, schedule.ValidFrom, slots, shifts, exceptions);
+        return new ScheduleProjectionInput(
+            schedule.Mode,
+            schedule.AnchorDate,
+            schedule.ValidFrom,
+            slots,
+            shifts,
+            exceptions,
+            schedule.NextPlanId,
+            schedule.NextSetAtUtc,
+            schedule.WeeklyGoal);
     }
 }

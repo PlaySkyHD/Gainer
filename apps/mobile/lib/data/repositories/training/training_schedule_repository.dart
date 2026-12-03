@@ -82,18 +82,42 @@ class TrainingScheduleRepository {
   /// Gültig-ab auf heute und verwirft Verschiebungen und Ausnahmen. Ist der
   /// Rhythmus effektiv gleich (gleiche Slots, heute derselbe Slot), bleibt
   /// alles unverändert, auch Verschiebungen und Ausnahmen.
+  ///
+  /// Nur in der Reihenfolge: [weeklyGoal] (null = aus) und [nextPlanId], ein
+  /// ausdrücklich gewählter Plan „als Nächstes“ (null = abgeleitet lassen,
+  /// eine bestehende Festlegung bleibt, solange der Plan in der Liste
+  /// steht). Ändern sich nur diese, bleibt Gültig-ab unverändert.
   Future<TrainingSchedule> saveRhythm({
     required TrainingScheduleMode mode,
     required List<TrainingScheduleSlot> slots,
     int todaySlotIndex = 0,
+    String? nextPlanId,
+    int? weeklyGoal,
   }) async {
     final plans = await _readAllPlans();
-    final message = validateScheduleSlots(mode, slots, {
+    final active = {
       for (final plan in plans)
         if (!plan.isArchived) plan.planId,
-    });
+    };
+    final message = validateScheduleSlots(mode, slots, active);
     if (message != null) {
       throw WorkoutValidationException({'slots': message});
+    }
+    final sequence = mode == TrainingScheduleMode.sequence;
+    if (sequence) {
+      final extras = validateSequenceExtras(
+        slots: slots,
+        nextPlanId: nextPlanId,
+        weeklyGoal: weeklyGoal,
+      );
+      if (extras != null) {
+        throw WorkoutValidationException({'slots': extras});
+      }
+      if (nextPlanId != null && !active.contains(nextPlanId)) {
+        throw const WorkoutValidationException({
+          'slots': 'Der Plan „als Nächstes“ ist archiviert.',
+        });
+      }
     }
     final known = {for (final plan in plans) plan.planId};
     if (slots.any(
@@ -111,6 +135,7 @@ class TrainingScheduleRepository {
     final day = today();
     final row = await _row();
     final live = row?.live;
+    final now = _clock().toUtc();
     if (live != null &&
         live.hasSameRhythm(
           mode: mode,
@@ -118,8 +143,21 @@ class TrainingScheduleRepository {
           today: day,
           todaySlotIndex: todaySlotIndex,
         )) {
-      return live;
+      if (!sequence) return live;
+      var updated = live.weeklyGoal == weeklyGoal
+          ? live
+          : live.copyWith(weeklyGoal: () => weeklyGoal);
+      // Auch derselbe Plan wird neu festgelegt: Eine ältere Festlegung kann
+      // durch ein späteres Training abgelöst sein.
+      if (nextPlanId != null) {
+        updated = updated.withNextPlan(nextPlanId, now);
+      }
+      if (identical(updated, live)) return live;
+      return _commit(updated, row!.envelope);
     }
+    final kept = live != null && sequence
+        ? live.withRhythm(mode: mode, slots: slots, today: day)
+        : null;
     // Nur ohne jede lokale Zeile entsteht eine neue ID.
     final schedule = TrainingSchedule.create(
       scheduleId: row?.envelope.aggregateId ?? _ids(),
@@ -127,8 +165,49 @@ class TrainingScheduleRepository {
       slots: slots,
       today: day,
       todaySlotIndex: todaySlotIndex,
+      nextPlanId: nextPlanId ?? kept?.nextPlanId,
+      nextSetAtUtc: nextPlanId != null ? now : kept?.nextSetAtUtc,
+      weeklyGoal: weeklyGoal,
     );
     return _commit(schedule, row?.envelope);
+  }
+
+  /// Tagesaktion der Reihenfolge. „Als Nächstes“ wird aus allen Trainings
+  /// neu bestimmt; weicht es von dem beim Öffnen ab oder ist der Plan nicht
+  /// mehr wählbar, wird nichts geschrieben. Gültig-ab bleibt unverändert.
+  Future<ScheduleActionResult> applySequenceAction(
+    SequenceAction action,
+  ) async {
+    final row = await _row();
+    final schedule = row?.live;
+    if (row == null || schedule == null || !schedule.isSequence) {
+      return const ScheduleActionResult.notPossible();
+    }
+    final projection = TrainingScheduleProjection(
+      schedule: schedule,
+      plans: await _readAllPlans(),
+      workouts: await _readWorkouts(),
+      today: today(),
+    );
+    final now = _clock().toUtc();
+    final TrainingSchedule next;
+    if (action.expectedNext case final expected?) {
+      if (projection.nextInSequence() != expected ||
+          projection.sequenceSkipTarget() == null) {
+        return const ScheduleActionResult.notPossible();
+      }
+      next = projection.skipInSequence(now);
+    } else {
+      final planId = action.planId!;
+      if (!projection.sequencePlans.contains(planId)) {
+        return const ScheduleActionResult.notPossible();
+      }
+      if (projection.nextInSequence() == planId) {
+        return ScheduleActionResult.applied(schedule);
+      }
+      next = projection.setNextInSequence(planId, now);
+    }
+    return ScheduleActionResult.applied(await _commit(next, row.envelope));
   }
 
   /// Wendet eine Tagesaktion an. Das Training wird im aktuellen Stand neu

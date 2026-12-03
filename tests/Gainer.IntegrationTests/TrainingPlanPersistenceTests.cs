@@ -232,7 +232,10 @@ public sealed class TrainingPlanPersistenceTests
         new DateOnly(2026, 10, 21),
         [.. planIds.Select(id => new TrainingScheduleSlotValues(id)), new TrainingScheduleSlotValues(null)],
         [],
-        []);
+        [],
+        null,
+        null,
+        null);
 
     private static async Task<Guid> CreatePlanAsync(string connectionString, Guid userId, Guid exerciseId, string name)
     {

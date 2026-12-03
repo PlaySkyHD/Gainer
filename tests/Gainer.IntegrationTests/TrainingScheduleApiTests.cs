@@ -322,6 +322,182 @@ public sealed class TrainingScheduleApiTests
     }
 
     [TestMethod]
+    public async Task SequenceIsSavedReadBackAndSwitchedWithoutLosingWorkouts()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Device owner = await SignInDeviceAsync(app, OwnerEmail);
+        Device intruder = await SignInDeviceAsync(app, IntruderEmail);
+        Guid a = await CreatePlanAsync(owner, "A");
+        Guid b = await CreatePlanAsync(owner, "B");
+        Guid c = await CreatePlanAsync(owner, "C");
+        Guid scheduleId = Guid.NewGuid();
+
+        PushMutationResponse created = await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0,
+            Sequence(scheduleId, 0, [a, b, c], next: c, weeklyGoal: 3));
+        JsonElement snapshot = created.Resources.Single().Snapshot!.Value;
+        Assert.AreEqual("sequence", snapshot.GetProperty("mode").GetString());
+        Assert.AreEqual(JsonValueKind.Null, snapshot.GetProperty("anchorDate").ValueKind);
+        Assert.AreEqual(c, snapshot.GetProperty("nextPlanId").GetGuid());
+        Assert.AreEqual(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), snapshot.GetProperty("nextSetAtUtc").GetDateTime().ToUniversalTime());
+        Assert.AreEqual(3, snapshot.GetProperty("weeklyGoal").GetInt32());
+        Assert.AreEqual(b, snapshot.GetProperty("slots")[1].GetProperty("planId").GetGuid());
+
+        // Another device of the owner receives the same state; the intruder receives nothing.
+        SyncChangeResponse pulled = (await PullAsync(owner)).Batches.SelectMany(batch => batch.Changes)
+            .Single(change => change.ResourceType == "TrainingSchedule");
+        Assert.AreEqual(c, pulled.Snapshot!.Value.GetProperty("nextPlanId").GetGuid());
+        Assert.AreEqual(3, pulled.Snapshot!.Value.GetProperty("weeklyGoal").GetInt32());
+        Assert.AreEqual(0, (await PullAsync(intruder)).Batches.SelectMany(batch => batch.Changes)
+            .Count(change => change.ResourceType == "TrainingSchedule"));
+
+        // Switching to a cycle drops the next plan and the weekly goal.
+        PushMutationResponse cycle = await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 1, Cycle(scheduleId, 1, a, null));
+        JsonElement cycleSnapshot = cycle.Resources.Single().Snapshot!.Value;
+        Assert.AreEqual(JsonValueKind.Null, cycleSnapshot.GetProperty("nextPlanId").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, cycleSnapshot.GetProperty("weeklyGoal").ValueKind);
+        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString, owner.UserId);
+        Gainer.Core.Training.TrainingSchedule stored = await check.TrainingSchedules.SingleAsync(TestContext.CancellationToken);
+        Assert.AreEqual(Gainer.Core.Training.TrainingScheduleMode.Cycle, stored.Mode);
+        Assert.IsNull(stored.NextPlanId);
+        Assert.IsNull(stored.NextSetAtUtc);
+        Assert.IsNull(stored.WeeklyGoal);
+    }
+
+    [TestMethod]
+    public async Task InvalidSequencesAndForeignNextPlansAreRejectedAndNothingIsStored()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Device owner = await SignInDeviceAsync(app, OwnerEmail);
+        Device intruder = await SignInDeviceAsync(app, IntruderEmail);
+        Guid a = await CreatePlanAsync(owner, "A");
+        Guid b = await CreatePlanAsync(owner, "B");
+        Guid foreign = await CreatePlanAsync(intruder, "Fremd");
+        Guid scheduleId = Guid.NewGuid();
+
+        (object Payload, string Field)[] cases =
+        [
+            (Sequence(scheduleId, 0, []), "Slots"),
+            (Sequence(scheduleId, 0, [a, a]), "Slots"),
+            (Sequence(scheduleId, 0, [a, null]), "Slots"),
+            (Sequence(scheduleId, 0, [a, foreign]), "Slots"),
+            (Sequence(scheduleId, 0, [a, b], next: foreign), "NextPlanId"),
+            (Mutate(Sequence(scheduleId, 0, [a, b], next: b), node => node["nextSetAtUtc"] = null), "NextPlanId"),
+            (Sequence(scheduleId, 0, [a], next: b), "NextPlanId"),
+            (Sequence(scheduleId, 0, [a, b], weeklyGoal: 0), "WeeklyGoal"),
+            (Sequence(scheduleId, 0, [a, b], weeklyGoal: 8), "WeeklyGoal"),
+            (Mutate(Sequence(scheduleId, 0, [a]), node => node["anchorDate"] = "2026-10-20"), "AnchorDate"),
+            (Mutate(Sequence(scheduleId, 0, [a]), node => node["shifts"] = Nodes(new[] { new { fromDate = "2026-10-23", days = 1 } })), "Shifts"),
+            (Mutate(Sequence(scheduleId, 0, [a]), node => node["exceptions"] = Nodes(new[]
+            {
+                new { date = "2026-10-22", planId = a, movedToDate = (string?)null },
+            })), "Exceptions"),
+            (Mutate(Cycle(scheduleId, 0, a), node => node["weeklyGoal"] = 3), "WeeklyGoal"),
+            (Mutate(Cycle(scheduleId, 0, a), node =>
+            {
+                node["nextPlanId"] = a;
+                node["nextSetAtUtc"] = "2026-10-21T08:00:00Z";
+            }), "NextPlanId"),
+        ];
+        foreach ((object payload, string field) in cases)
+        {
+            using HttpResponseMessage response = await PushAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0, payload);
+            string body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.UnprocessableEntity, response.StatusCode, body);
+            using JsonDocument problem = JsonDocument.Parse(body);
+            Assert.AreEqual("validation_failed", problem.RootElement.GetProperty("code").GetString(), body);
+            Assert.IsTrue(problem.RootElement.GetProperty("errors").TryGetProperty(field, out _), $"{field}: {body}");
+            Assert.DoesNotContain(foreign.ToString(), body);
+        }
+
+        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString, owner.UserId);
+        Assert.AreEqual(0, await check.TrainingSchedules.CountAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task AppsBeforeProtocolElevenMustUpdateForTheSchedule()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Device owner = await SignInDeviceAsync(app, OwnerEmail);
+        Guid a = await CreatePlanAsync(owner, "A");
+        Guid scheduleId = Guid.NewGuid();
+        const int oldProtocol = SyncProtocol.SequenceScheduleVersion - 1;
+
+        using (HttpResponseMessage old = await PushAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0,
+                   Cycle(scheduleId, 0, a), protocolVersion: oldProtocol))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode, await old.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
+        }
+
+        await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0, Sequence(scheduleId, 0, [a]));
+        // The plans reach the old app; the schedule stops its pull with upgrade_required.
+        long cursor = 0;
+        string? code = null;
+        for (int page = 0; page < 5 && code is null; page++)
+        {
+            using var pull = new HttpRequestMessage(
+                HttpMethod.Get, $"/api/v1/sync/changes?after={cursor}&limit=200&protocolVersion={oldProtocol}");
+            owner.Session.Apply(pull);
+            using HttpResponseMessage pulled = await owner.Client.SendAsync(pull, TestContext.CancellationToken);
+            string body = await pulled.Content.ReadAsStringAsync(TestContext.CancellationToken);
+            Assert.DoesNotContain("TrainingSchedule", body);
+            if (pulled.StatusCode != HttpStatusCode.OK)
+            {
+                code = JsonDocument.Parse(body).RootElement.GetProperty("code").GetString();
+                break;
+            }
+
+            cursor = JsonSerializer.Deserialize<PullChangesResponse>(body, JsonOptions)!.NextCursor;
+        }
+
+        Assert.AreEqual("upgrade_required", code);
+
+        Guid oldDevice = Guid.NewGuid();
+        using var register = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/sync/clients/{oldDevice}")
+        {
+            Content = JsonContent.Create(new RegisterSyncClientRequest(oldDevice, "Altes iPhone", oldProtocol, false)),
+        };
+        owner.Session.Apply(register);
+        using HttpResponseMessage registered = await owner.Client.SendAsync(register, TestContext.CancellationToken);
+        Assert.AreNotEqual(HttpStatusCode.OK, registered.StatusCode);
+        Assert.AreEqual("upgrade_required", await ProblemCodeAsync(registered));
+    }
+
+    [TestMethod]
+    public async Task DatabaseRejectsSequenceFieldsThatBreakTheModeRules()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Device owner = await SignInDeviceAsync(app, OwnerEmail);
+        DateTime now = new(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc);
+        (Gainer.Core.Training.TrainingScheduleMode Mode, Guid? NextPlanId, DateTime? NextSetAtUtc, int? WeeklyGoal, string Constraint)[] invalid =
+        [
+            (Gainer.Core.Training.TrainingScheduleMode.Weekly, null, null, 3, "CK_training_schedules_sequence_fields"),
+            (Gainer.Core.Training.TrainingScheduleMode.Weekly, Guid.NewGuid(), now, null, "CK_training_schedules_sequence_fields"),
+            (Gainer.Core.Training.TrainingScheduleMode.Sequence, Guid.NewGuid(), null, null, "CK_training_schedules_next_plan"),
+            (Gainer.Core.Training.TrainingScheduleMode.Sequence, null, null, 8, "CK_training_schedules_weekly_goal"),
+        ];
+        foreach ((Gainer.Core.Training.TrainingScheduleMode mode, Guid? next, DateTime? setAt, int? goal, string constraint) in invalid)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner.UserId);
+            context.TrainingSchedules.Add(new Gainer.Core.Training.TrainingSchedule
+            {
+                Id = Guid.NewGuid(),
+                Mode = mode,
+                ValidFrom = new DateOnly(2026, 10, 21),
+                NextPlanId = next,
+                NextSetAtUtc = setAt,
+                WeeklyGoal = goal,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                Version = 1,
+            });
+
+            DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+            Assert.Contains(constraint, error.InnerException!.Message, constraint);
+        }
+    }
+
+    [TestMethod]
     public async Task WorkoutRotationMutationsAreRejectedAsUnknownOperations()
     {
         await using WebApplication app = await CreateApplicationAsync();
@@ -351,6 +527,21 @@ public sealed class TrainingScheduleApiTests
         slots = planIds.Select(planId => new { planId }).ToArray(),
         shifts = Array.Empty<object>(),
         exceptions = Array.Empty<object>(),
+    };
+
+    private static object Sequence(Guid scheduleId, long baseVersion, Guid?[] planIds, Guid? next = null, int? weeklyGoal = null) => new
+    {
+        scheduleId,
+        baseVersion,
+        mode = "sequence",
+        anchorDate = (string?)null,
+        validFrom = "2026-10-21",
+        slots = planIds.Select(planId => new { planId }).ToArray(),
+        shifts = Array.Empty<object>(),
+        exceptions = Array.Empty<object>(),
+        nextPlanId = next,
+        nextSetAtUtc = next is null ? null : "2026-10-21T08:00:00Z",
+        weeklyGoal,
     };
 
     private static System.Text.Json.Nodes.JsonObject WithIdentity(object payload, Guid scheduleId, long baseVersion) =>
@@ -417,7 +608,8 @@ public sealed class TrainingScheduleApiTests
         Guid resourceId,
         long baseVersion,
         object payload,
-        string resourceType = "TrainingSchedule")
+        string resourceType = "TrainingSchedule",
+        int protocolVersion = SyncProtocol.CurrentVersion)
     {
         // A replayed mutation must repeat the client sequence of its first attempt.
         if (!device.Sequences.TryGetValue(mutationId, out long sequence))
@@ -426,7 +618,7 @@ public sealed class TrainingScheduleApiTests
             device.Sequences[mutationId] = sequence;
         }
         var body = new PushMutationRequest(
-            SyncProtocol.CurrentVersion,
+            protocolVersion,
             device.ClientId,
             sequence,
             operation,
@@ -443,7 +635,7 @@ public sealed class TrainingScheduleApiTests
 
     private async Task<PullChangesResponse> PullAsync(Device device)
     {
-        // Training schedules need protocol 4; a pull without a version counts as protocol 3.
+        // Training schedules need protocol 11; a pull without a version counts as protocol 3.
         using var request = new HttpRequestMessage(
             HttpMethod.Get, $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.CurrentVersion}");
         device.Session.Apply(request);

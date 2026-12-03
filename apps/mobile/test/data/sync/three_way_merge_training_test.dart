@@ -478,6 +478,107 @@ void main() {
     });
   });
 
+  group('Reihenfolge', () {
+    Map<String, Object?> sequence({
+      List<String> slots = const ['plan-1', 'plan-2', 'plan-3'],
+      String? next,
+      String? setAt,
+      int? goal,
+    }) => {
+      'scheduleId': 'schedule-1',
+      'mode': 'sequence',
+      'anchorDate': null,
+      'validFrom': '2026-11-30',
+      'slots': [
+        for (final slot in slots) {'planId': slot},
+      ],
+      'shifts': const <Object?>[],
+      'exceptions': const <Object?>[],
+      'nextPlanId': next,
+      'nextSetAtUtc': setAt,
+      'weeklyGoal': goal,
+      'updatedAtUtc': '2026-11-30T08:00:00Z',
+    };
+    Map<String, Object?>? merge(
+      Map<String, Object?> base,
+      Map<String, Object?> ours,
+      Map<String, Object?> theirs,
+    ) => threeWayMerge(
+      base: base,
+      ours: ours,
+      theirs: theirs,
+      aggregateType: 'training-schedule',
+    );
+
+    test('eigenes Überspringen und fremdes Wochenziel gehen zusammen', () {
+      final merged = merge(
+        sequence(),
+        sequence(next: 'plan-3', setAt: '2026-12-01T08:00:00.000Z'),
+        sequence(goal: 3),
+      );
+      expect(merged!['nextPlanId'], 'plan-3');
+      expect(merged['nextSetAtUtc'], '2026-12-01T08:00:00.000Z');
+      expect(merged['weeklyGoal'], 3);
+    });
+
+    test('beide Seiten legen verschieden fest: Konflikt', () {
+      expect(
+        merge(
+          sequence(),
+          sequence(next: 'plan-3', setAt: '2026-12-01T08:00:00.000Z'),
+          sequence(next: 'plan-1', setAt: '2026-12-01T09:00:00.000Z'),
+        ),
+        isNull,
+      );
+    });
+
+    test('gleicher Plan zu anderem Zeitpunkt ist ebenfalls ein Konflikt', () {
+      expect(
+        merge(
+          sequence(),
+          sequence(next: 'plan-3', setAt: '2026-12-01T08:00:00.000Z'),
+          sequence(next: 'plan-3', setAt: '2026-12-01T09:00:00.000Z'),
+        ),
+        isNull,
+      );
+    });
+
+    test('Wochenziel auf beiden Seiten verschieden: Konflikt', () {
+      expect(merge(sequence(), sequence(goal: 2), sequence(goal: 4)), isNull);
+    });
+
+    test('fremder Moduswechsel gegen eigenes Festlegen: Konflikt', () {
+      expect(
+        merge(
+          sequence(),
+          sequence(next: 'plan-2', setAt: '2026-12-01T08:00:00.000Z'),
+          _schedule(),
+        ),
+        isNull,
+      );
+    });
+
+    test('fremd neue Reihenfolge gegen eigenes Festlegen: Konflikt', () {
+      expect(
+        merge(
+          sequence(),
+          sequence(next: 'plan-2', setAt: '2026-12-01T08:00:00.000Z'),
+          sequence(slots: ['plan-3', 'plan-1', 'plan-2']),
+        ),
+        isNull,
+      );
+    });
+
+    test('alter Stand ohne die neuen Felder führt zusammen', () {
+      final base = sequence()
+        ..remove('nextPlanId')
+        ..remove('nextSetAtUtc')
+        ..remove('weeklyGoal');
+      final merged = merge(base, base, sequence(goal: 5));
+      expect(merged!['weeklyGoal'], 5);
+    });
+  });
+
   group('Eigene Übung', () {
     test('fremde Muskeln und eigener Name gehen zusammen', () {
       final merged = threeWayMerge(

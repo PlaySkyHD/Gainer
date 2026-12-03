@@ -75,6 +75,71 @@ bool _allows(
   };
 }
 
+/// Pull-down-Abschnitte der Reihenfolge (Spec „Überspringen und als
+/// Nächstes festlegen“): „Überspringen“ mit dem dann folgenden Plan als
+/// Untertitel, sofern es einen anderen gibt, und „Als Nächstes festlegen“
+/// mit den aktiven Plänen der Liste, der aktuelle mit Haken. Leer, wenn
+/// nichts dran ist. Verschieben und Nachholen gibt es hier nicht.
+List<GainerMenuSection> sequenceMenuSections(
+  TrainingScheduleProjection projection,
+  ValueChanged<SequenceAction> onAction,
+) {
+  final current = projection.nextInSequence();
+  if (current == null) return const [];
+  final skipTarget = projection.sequenceSkipTarget();
+  return [
+    if (skipTarget != null)
+      GainerMenuSection(
+        items: [
+          GainerMenuItem(
+            key: const ValueKey('sequence-skip'),
+            label: 'Überspringen',
+            icon: CupertinoIcons.forward_end,
+            subtitle: 'Danach: ${projection.planName(skipTarget)}',
+            onPressed: () => onAction(SequenceAction.skip(current)),
+          ),
+        ],
+      ),
+    GainerMenuSection(
+      title: 'Als Nächstes festlegen',
+      items: [
+        for (final planId in projection.sequencePlans)
+          GainerMenuItem(
+            key: ValueKey('sequence-next-$planId'),
+            label: projection.planName(planId),
+            checked: planId == current,
+            onPressed: () => onAction(SequenceAction.setNext(planId)),
+          ),
+      ],
+    ),
+  ];
+}
+
+/// Führt eine Tagesaktion der Reihenfolge sofort aus, ohne weiteres Sheet.
+/// Hat sich „als Nächstes“ seit dem Öffnen geändert, erklärt ein Hinweis,
+/// dass nichts geändert wurde. Liefert true, wenn neu geladen werden soll.
+Future<bool> applySequenceAction(
+  BuildContext context, {
+  required TrainingLogRepository repository,
+  required SequenceAction action,
+}) async {
+  try {
+    final result = await repository.schedule.applySequenceAction(action);
+    if (!result.applied && context.mounted) {
+      await _showNotChanged(context, result.message!);
+    }
+    return true;
+  } catch (error) {
+    if (context.mounted) {
+      await _showNotChanged(
+        context,
+        planErrorMessage(error, 'Der Rhythmus konnte nicht geändert werden.'),
+      );
+    }
+    return false;
+  }
+}
+
 /// Tagesaktionen für ein geplantes Training (D7). Ohne vorab gewählte Aktion
 /// zeigt es ein Kontext-Sheet (langes Drücken, VoiceOver); hat das Menü „…“
 /// sie schon gewählt ([choice]), wird sie nach erneuter Prüfung direkt

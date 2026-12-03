@@ -33,7 +33,7 @@ Ask at most two or three questions per turn, offer choices instead of open quest
 1. Health screen: a short yes/no checklist (chest pain, fainting, known heart, metabolic or kidney disease, current symptoms, pregnancy, medication that affects exercise). Any yes: stop planning and refer to a doctor; plan nothing more intense than light activity until they have been cleared.
 2. Experience: months of consistent strength training, time since the last regular training.
 3. Goal and motive: muscle, strength, health, sport performance, fat loss; and why.
-4. Time: realistic days per week, minutes per session, fixed days.
+4. Time: realistic days per week, minutes per session, and whether the user has fixed training days or trains whenever time allows.
 5. Equipment and place.
 6. Injuries, pain and limits; ask what hurts or is restricted, never name a cause.
 7. Liked and disliked exercises; other sports and their days.
@@ -49,7 +49,7 @@ Summarise the needs in two or three sentences, then propose:
 - the split for the available days (full body for 2–3 days, upper/lower for 4, hybrids or push/pull/legs for 5–6; the user's preference wins over the default);
 - one Gainer plan per workout type ("Ganzkörper A", "Ganzkörper B"), each with exercises in order (multi-joint and priority first), warm-up and working sets, and the rep range and RIR in the entry notes ("8–12 Wdh., 2 RIR"), because plans have no field for them;
 - weekly sets per muscle (10–20 as the standard, fewer when time is short), checked against the user's limits and other sports;
-- the training rhythm: weekly with fixed weekdays, or a cycle (for example A, rest, B, rest), with hard sessions for the same muscle about 48 hours apart;
+- the training rhythm: weekly with fixed weekdays, or a cycle (for example A, rest, B, rest), with hard sessions for the same muscle about 48 hours apart; without fixed training days propose a sequence ("Reihenfolge": the plans in order, no dates, Gainer shows only which plan is next), optionally with a weekly goal of training days;
 - how to progress (double progression) and when to review (after about 4–6 weeks, from `get_training_analysis`);
 - a minimal version for busy weeks.
 
@@ -60,7 +60,7 @@ Show it as a compact table per workout. Name exercises the user can find: check 
 When the user agrees to the concrete plan (write tools needed; without them give the plan as text and point to the Gainer app):
 
 1. Create each plan with `save_training_plan` (name, entries by exercise name or ID, warm-up sets, working sets, notes). Changing an existing plan or replacing its entries needs the confirmation token flow; keep entries by their EntryId from `get_training_plan`.
-2. Set the rhythm with `save_training_schedule` (Weekly: seven slots from Monday; Cycle: 1 to 28 slots; a slot is a plan or a rest day). Replacing a rhythm needs confirmation and drops all moved or skipped workouts of the old one; say so before.
+2. Set the rhythm with `save_training_schedule` (Weekly: seven slots from Monday; Cycle: 1 to 28 slots, a slot is a plan or a rest day; Sequence: 1 to 28 different plans in order, no rest days, optional `weeklyGoal` of 1 to 7 training days). Replacing a rhythm needs confirmation and drops all moved or skipped workouts of the old one; say so before. In a sequence there are no dates to move or shift; to skip a plan or choose the next one, call `save_training_schedule` again with `nextPlanId`.
 3. If old plans are no longer needed, offer `archive_training_plan` (confirmation needed); never archive without asking.
 4. Check the result with `get_training_schedule` and report what the tool results confirm, with dates. Status `Done` means saved; anything else means nothing changed.
 5. Offer to save the agreed split, days and review date in the memory.

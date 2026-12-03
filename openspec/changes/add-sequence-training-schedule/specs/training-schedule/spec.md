@@ -77,10 +77,10 @@ In der Reihenfolge SHALL die Heute-Karte genau die Tagesaktionen „Überspringe
 - **WHEN** der Nutzer auf der Heute-Karte „…“ tippt und „Überspringen“ wählt
 - **THEN** nennt der Untertitel vorher „Danach: C“, die Karte zeigt sofort „Als Nächstes: C“, und nach dem Sync zeigt ein anderes Gerät ebenfalls C
 
-#### Scenario: Festlegen über das Untermenü
+#### Scenario: Festlegen im Menü
 - **GIVEN** die Reihenfolge A, B, C und B ist als Nächstes dran
-- **WHEN** der Nutzer auf der Heute-Karte „…“ tippt und „Als Nächstes festlegen“ öffnet
-- **THEN** zeigt das Untermenü A, B und C mit Haken bei B, keine Aktion „Verschieben“ oder „Nachholen“, und die Wahl von A wirkt sofort
+- **WHEN** der Nutzer auf der Heute-Karte „…“ tippt
+- **THEN** zeigt das Menü unter der Überschrift „Als Nächstes festlegen“ A, B und C mit Haken bei B, keine Aktion „Verschieben“ oder „Nachholen“, und die Wahl von A wirkt sofort
 
 #### Scenario: Festlegung abgelöst
 - **GIVEN** die Reihenfolge A, B, C und der Nutzer hat C als Nächstes festgelegt
@@ -98,7 +98,7 @@ In der Reihenfolge MUST der Rhythmus keinem Tag ein Training zuordnen: kein gepl
 
 ### Requirement: Wochenziel
 
-Mit Wochenziel SHALL die Heute-Karte im Trainings-Tab und in der Übersicht die Zeile „Diese Woche: <n> von <Ziel> Trainingstagen“ zeigen, ab Erreichen mit Haken, und VoiceOver MUST denselben Text lesen. <n> MUST die lokalen Tage der laufenden Woche von Montag bis Sonntag zählen, an denen mindestens ein Krafttraining beendet wurde, aus beliebigem oder ohne Plan; mehrere Trainings an einem Tag zählen einmal, Cardio zählt nicht. Ohne Wochenziel MUST die Zeile fehlen.
+Mit Wochenziel SHALL die Heute-Karte im Trainings-Tab und in der Übersicht die Zeile „Diese Woche: <n> von <Ziel> Trainingstagen“ (bei Ziel 1 „Trainingstag“) zeigen, ab Erreichen mit Haken, und VoiceOver MUST denselben Text lesen. <n> MUST die lokalen Tage der laufenden Woche von Montag bis Sonntag zählen, an denen mindestens ein Krafttraining beendet wurde, aus beliebigem oder ohne Plan; mehrere Trainings an einem Tag zählen einmal, Cardio zählt nicht. Ohne Wochenziel MUST die Zeile fehlen.
 
 #### Scenario: Fortschritt
 - **GIVEN** das Wochenziel 3 und in dieser Woche je ein Training am Montag und zwei am Mittwoch, dazu Cardio am Dienstag
