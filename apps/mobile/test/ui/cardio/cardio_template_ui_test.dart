@@ -342,6 +342,42 @@ void main() {
       expect(result!.phases.last.target, const CardioBpmTarget(150, 160));
     });
 
+    // Zwei schnelle Tipps öffnen die Phase nur einmal: Der innere Navigator
+    // schluckt weitere Zeiger im selben Frame, danach deckt die neue Route ab.
+    for (final (label, key) in [
+      ('Phase', 'cardio-template-phase-0'),
+      ('Phase hinzufügen', 'cardio-template-add-phase'),
+    ]) {
+      for (final gap in [Duration.zero, const Duration(milliseconds: 30)]) {
+        testWidgets('Doppeltipp auf „$label“ (${gap.inMilliseconds} ms) '
+            'öffnet eine Seite', (tester) async {
+          await openFrom(
+            tester,
+            (context) => showCardioTemplateEditor(
+              context,
+              template: CardioTemplate.zone2.copyWith(id: 'x', name: 'Kopie'),
+            ),
+            height: 1200,
+          );
+          final editors = find.byType(CardioPhaseEditor, skipOffstage: false);
+          final target = find.byKey(ValueKey(key));
+
+          await tester.tap(target);
+          if (gap > Duration.zero) await tester.pump(gap);
+          await tester.tap(target, warnIfMissed: false);
+          await pumpUi(tester);
+          expect(editors, findsOneWidget);
+
+          // Ein Zurück führt direkt zur Vorlage.
+          await tester.tap(find.bySemanticsLabel('Zurück'));
+          await pumpUi(tester);
+          await pumpUi(tester);
+          expect(editors, findsNothing);
+          expect(find.text('Kopie'), findsOneWidget);
+        });
+      }
+    }
+
     testWidgets('mehr als 30 Phasen sind nicht möglich', (tester) async {
       final template = CardioTemplate(
         id: 'x',
