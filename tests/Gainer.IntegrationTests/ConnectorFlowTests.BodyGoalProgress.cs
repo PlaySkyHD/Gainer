@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Gainer.Api.Mcp;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
 using Gainer.Infrastructure.Persistence;
@@ -149,6 +150,51 @@ public sealed partial class ConnectorFlowTests
         Assert.IsEmpty(leaked, string.Join("\n", leaked));
     }
 
+    [TestMethod]
+    public async Task SetBodyGoalStaysDoneWhenTheProgressOfTheSavedGoalCannotBeRead()
+    {
+        // The progress is read after the commit; a failure there, such as a lost connection, must not turn the saved
+        // goal into a tool error.
+        await using WebApplication app = await CreateApplicationAsync(services => services.AddScoped(provider =>
+            new BodyGoalProgressReader(new FailingBodyTracking(), provider.GetRequiredService<TimeProvider>())));
+        var logs = new ProgressLogCollector();
+        app.Services.GetRequiredService<ILoggerFactory>().AddProvider(logs);
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        using (JsonDocument saved = await CallMatchingOutputSchemaAsync(mcp, SetBodyGoalTool, new()
+        {
+            ["kind"] = "Cut",
+            ["targetWeightKg"] = 78m,
+            ["startWeightKg"] = 84m,
+        }))
+        {
+            Assert.AreEqual("Done", saved.RootElement.GetProperty("status").GetString(), saved.RootElement.GetRawText());
+            JsonElement result = saved.RootElement.GetProperty("result");
+            Assert.AreEqual("Cut", result.GetProperty("kind").GetString());
+            Assert.AreEqual(JsonValueKind.Null, result.GetProperty(ProgressProperty).ValueKind);
+        }
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+        BodyGoal goal = await context.BodyGoals.SingleAsync(TestContext.CancellationToken);
+        Assert.AreEqual(BodyGoalKind.Cut, goal.Kind);
+        Assert.AreEqual(78m, goal.TargetWeightKg);
+        // Only the type of the failure reaches the logs: its message names a weight.
+        Assert.Contains(
+            message => message.Contains("ExceptionType=InvalidOperationException", StringComparison.Ordinal),
+            logs.Messages,
+            string.Join("\n", logs.Messages));
+        string[] leaked = logs.Messages.Where(message => FitnessValuePattern().IsMatch(message)).ToArray();
+        Assert.IsEmpty(leaked, string.Join("\n", leaked));
+    }
+
     private static string SavedGoalProgress(JsonDocument saved)
     {
         Assert.AreEqual("Done", saved.RootElement.GetProperty("status").GetString(), saved.RootElement.GetRawText());
@@ -210,6 +256,27 @@ public sealed partial class ConnectorFlowTests
     /// <summary>A seeded weight (82.4 or 83.4 kg) as a whole number, or a progress field or verdict by name.</summary>
     [GeneratedRegex(@"(?<![\d.,])8[23][.,]4(?!\d)|remainingKg|achievedPercent|trendKgPerWeek|OnTrack|WrongDirection")]
     private static partial Regex FitnessValuePattern();
+
+    /// <summary>Body queries that fail like a lost connection, with a message that names a weight of the user.</summary>
+    private sealed class FailingBodyTracking : IBodyTrackingQueries
+    {
+        public Task<BodyGoalSnapshot?> GetActiveGoalAsync(CancellationToken cancellationToken = default) =>
+            throw Failure();
+
+        public Task<IReadOnlyList<BodyGoalSnapshot>> GetGoalHistoryAsync(CancellationToken cancellationToken = default) =>
+            throw Failure();
+
+        public Task<IReadOnlyList<DailyCheckInSnapshot>> GetCheckInsAsync(
+            int offset, int limit, CancellationToken cancellationToken = default) => throw Failure();
+
+        public Task<DailyCheckInSnapshot?> GetLatestCheckInAsync(
+            DateOnly through, CancellationToken cancellationToken = default) => throw Failure();
+
+        public Task<IReadOnlyList<DailyCheckInSnapshot>> GetCheckInsBetweenAsync(
+            DateOnly from, DateOnly through, CancellationToken cancellationToken = default) => throw Failure();
+
+        private static InvalidOperationException Failure() => new("The check-in with 82.4 kg could not be read.");
+    }
 
     /// <summary>Collects every log message with its structured values and scopes, at the levels the host enables.</summary>
     private sealed class ProgressLogCollector : ILoggerProvider
