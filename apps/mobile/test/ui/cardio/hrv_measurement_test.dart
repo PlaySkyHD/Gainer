@@ -68,9 +68,10 @@ void main() {
         atUtc: t0.toUtc().add(Duration(seconds: i)),
         bpm: 57 + (i % 3),
         rrIntervalsMs: [
-          noisyEvery != null && i % noisyEvery == 0
-              ? 1500
-              : (i.isEven ? 800 : 820),
+          if (noisyEvery != null && i % noisyEvery == 0)
+            1500
+          else
+            i.isEven ? 800 : 820,
         ],
       ),
   ];

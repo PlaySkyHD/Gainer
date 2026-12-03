@@ -419,11 +419,11 @@ void main() {
           final colors = brightness == Brightness.dark
               ? GainerColors.dark
               : GainerColors.light;
-          final expected = warning
-              ? colors.warning
-              : destructive
-              ? colors.destructive
-              : colors.secondaryText;
+          final expected = switch ((warning, destructive)) {
+            (true, _) => colors.warning,
+            (_, true) => colors.destructive,
+            _ => colors.secondaryText,
+          };
           expect(tester.widget<Text>(finder).style?.color, expected);
           expect(_chartLabel('Letztes Gewicht: $label'), findsOneWidget);
         });

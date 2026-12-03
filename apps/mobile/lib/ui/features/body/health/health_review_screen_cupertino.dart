@@ -152,17 +152,18 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     BuildContext context,
     HealthReviewViewModel vm,
     HealthWeightReview? review,
-  ) => review == null
-      ? [
-          const SizedBox(height: GainerSpacing.m),
-          GainerPillButton(
-            key: const ValueKey('health-load'),
-            label: 'Gewichte laden',
-            expand: true,
-            onPressed: vm.isLoading ? null : () => _prepare(vm),
-          ),
-        ]
-      : _reviewChildren(context, vm, review);
+  ) {
+    if (review != null) return _reviewChildren(context, vm, review);
+    return [
+      const SizedBox(height: GainerSpacing.m),
+      GainerPillButton(
+        key: const ValueKey('health-load'),
+        label: 'Gewichte laden',
+        expand: true,
+        onPressed: vm.isLoading ? null : () => _prepare(vm),
+      ),
+    ];
+  }
 
   /// Ergebnisse, Fehler, Workout-Export und Ladezustand.
   List<Widget> _statusChildren(
