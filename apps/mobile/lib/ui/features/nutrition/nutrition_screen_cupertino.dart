@@ -2619,9 +2619,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
       ),
       for (final meal in NutritionMeal.values) ...[
         const SizedBox(height: GainerSpacing.l),
-        GainerSectionHeader(
+        _MealHeader(
           title: _mealName(meal),
-          trailing: '${_fmtKcal(draft.kilocaloriesOf(meal))} kcal',
+          value: '${_fmtKcal(draft.kilocaloriesOf(meal))} kcal',
         ),
         const SizedBox(height: GainerSpacing.xs),
         GainerGroupedSection(
@@ -4246,6 +4246,147 @@ class _AddGlyph extends StatelessWidget {
   );
 }
 
+/// Anordnung eines Mahlzeitkopfs, je nachdem, was nebeneinander passt.
+enum _MealHeaderLayout {
+  /// Name, Kalorien und Taste in einer Zeile ([GainerSectionHeader]).
+  inline,
+
+  /// Kalorien unter dem Namen, die Taste rechts daneben.
+  valueBelow,
+
+  /// Name allein in der ersten Zeile, darunter Kalorien und Taste.
+  stacked,
+}
+
+/// Kopf einer Mahlzeit (R5 D.3, E #1, E #6): Name als Sans-Titel, rechts
+/// die Kalorien in `meta` mit Ziffern fester Breite und ganz rechts die
+/// optionale [action] („+“). Passen Name und Kalorien nicht neben die
+/// Taste, rücken die Kalorien unter den Namen; passt auch der Name allein
+/// nicht, stehen Kalorien und Taste in einer Zeile darunter. So bricht der
+/// Name bei großer Schrift nicht mitten im Wort. Gemessen wird mit der
+/// aktuellen Textgröße.
+///
+/// VoiceOver liest Name und Kalorien als eine Überschrift, die Taste als
+/// eigenes Element.
+class _MealHeader extends StatelessWidget {
+  const _MealHeader({required this.title, required this.value, this.action});
+
+  final String title;
+
+  /// „380 kcal“.
+  final String value;
+
+  /// Werkzeugtaste ganz rechts (44 × 44).
+  final Widget? action;
+
+  static const _valueStyle = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        switch (_layoutFor(context, constraints.maxWidth)) {
+          _MealHeaderLayout.inline => GainerSectionHeader(
+            title: title,
+            trailing: value,
+            action: action,
+          ),
+          _MealHeaderLayout.valueBelow => _valueBelow(context),
+          _MealHeaderLayout.stacked => _stacked(context),
+        },
+  );
+
+  /// Wählt die Anordnung für die Breite [width] wie [GainerSectionHeader]:
+  /// Der Wert nimmt dort höchstens die halbe Breite neben der Taste.
+  _MealHeaderLayout _layoutFor(BuildContext context, double width) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final titleWidth = _width(title, GainerTypography.headline, scaler);
+    final valueWidth = _width(
+      value,
+      GainerTypography.meta.merge(_valueStyle),
+      scaler,
+    );
+    final keyWidth = action == null
+        ? 0.0
+        : GainerSizes.toolKey + GainerSpacing.xs;
+    final beside = width - 2 * GainerSpacing.xxs - keyWidth;
+    final inline =
+        valueWidth <= beside / 2 &&
+        titleWidth + GainerSpacing.xs + valueWidth <= beside;
+    if (inline) return _MealHeaderLayout.inline;
+    if (titleWidth <= beside) return _MealHeaderLayout.valueBelow;
+    return _MealHeaderLayout.stacked;
+  }
+
+  static double _width(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  Widget _value(BuildContext context) => Text(
+    value,
+    style: GainerTypography.meta
+        .merge(_valueStyle)
+        .copyWith(color: GainerDesign.colorsOf(context).secondaryText),
+  );
+
+  /// Name und darunter die Kalorien, die Taste rechts mittig daneben.
+  Widget _valueBelow(BuildContext context) {
+    final end = action;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [GainerSectionTitle(title), _value(context)],
+              ),
+            ),
+          ),
+          if (end != null) ...[const SizedBox(width: GainerSpacing.xs), end],
+        ],
+      ),
+    );
+  }
+
+  /// Name allein in der ersten Zeile, darunter Kalorien und Taste.
+  Widget _stacked(BuildContext context) {
+    final end = action;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+      child: Semantics(
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GainerSectionTitle(title),
+            Row(
+              children: [
+                Expanded(child: _value(context)),
+                if (end != null) ...[
+                  const SizedBox(width: GainerSpacing.xs),
+                  end,
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// „+“ im Kopf einer Mahlzeit (R5 E #6): tonale Werkzeugtaste 44 × 44 mit
 /// Radius 12, Feld `elevatedSurface`, Plus in Textfarbe, mit „Kontrast
 /// erhöhen“ die Feldkontur. Keine Signalfläche: Die eine Signaltaste des
@@ -5129,9 +5270,9 @@ class _MealSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GainerSectionHeader(
+        _MealHeader(
           title: _mealName(meal),
-          trailing: '${_fmtKcal(calories)} kcal',
+          value: '${_fmtKcal(calories)} kcal',
           action: _MealAddKey(
             key: ValueKey('meal-add-${meal.name}'),
             semanticLabel: _addToMealLabel(meal),
