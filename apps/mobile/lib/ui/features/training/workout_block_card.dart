@@ -41,7 +41,9 @@ enum _WarmupAction { enter }
 /// Supersets.
 ///
 /// Enthält die Übung den aktuellen Satz ([currentSetId]), ist sie die aktive
-/// Übung: Kante 1,5 pt in Textfarbe und im Kopf die Kennung „SATZ 3 VON 3“.
+/// Übung und die Jetzt-Karte des Trainings (R5 D.5, C.5): Kante 1,5 pt in
+/// Textfarbe, darüber der Kicker „SATZ 3 VON 4“, der Name groß in
+/// `titleLarge` und, solange keine Pause läuft ([glow]), der Glow.
 class WorkoutBlockCard extends StatelessWidget {
   const WorkoutBlockCard({
     required this.viewModel,
@@ -49,6 +51,7 @@ class WorkoutBlockCard extends StatelessWidget {
     required this.fieldFocus,
     this.supersetLabel,
     this.currentSetId,
+    this.glow = true,
     this.onEditingChanged,
     super.key,
   });
@@ -62,105 +65,108 @@ class WorkoutBlockCard extends StatelessWidget {
   /// liegt; sonst null.
   final String? currentSetId;
 
+  /// Ob die aktive Übung den Glow trägt. Läuft die Pause, trägt ihn das
+  /// Pausenfenster, nicht die Karte (R5 C.5: höchstens ein Glow je Screen).
+  final bool glow;
+
   /// Meldet, ob ein Zahlenfeld dieser Übung den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final current = block.sets.indexWhere((set) => set.setId == currentSetId);
+    final active = current >= 0;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (active) ...[
+          // Kicker direkt über dem Namen (R5 D.3): in Mitternacht farbig.
+          GainerKennung(
+            'Satz ${current + 1} von ${block.sets.length}',
+            kicker: true,
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+        ],
+        _buildHeader(context, colors, active: active),
+        ..._body(context, colors),
+      ],
+    );
+    if (!active) return GainerCard(child: content);
+    return _ActiveExercisePanel(glow: glow, child: content);
+  }
+
+  /// Notizen, Aufwärmhinweis, Spaltenköpfe, Satzzeilen und „Satz
+  /// hinzufügen“.
+  List<Widget> _body(BuildContext context, GainerColors colors) {
     final labels = setLabels(block.sets);
     final previous =
         viewModel.previousValues[block.workoutExerciseId] ?? const [];
     final stammnotiz = viewModel.exerciseNoteFor(block);
     final notes = block.notes;
-    final complete = isBlockComplete(block);
     final warmupHint = viewModel.warmupHintFor(block, previous);
-    final current = block.sets.indexWhere((set) => set.setId == currentSetId);
-    final card = GainerCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(
-            context,
-            colors,
-            complete: complete,
-            position: current < 0 ? null : current + 1,
+    return [
+      if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+          child: Text(
+            stammnotiz,
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
           ),
-          if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: GainerSpacing.xxs),
-              child: Text(
-                stammnotiz,
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-            ),
-          if (notes != null && notes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: GainerSpacing.xxs),
-              child: Text(
-                notes,
-                style: GainerTypography.label.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
-            ),
-          const SizedBox(height: GainerSpacing.xxs),
-          if (block.sets.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-              child: Text(
-                'Noch keine Sätze.',
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-            ),
-          if (warmupHint != null)
-            _WarmupHintRow(
-              text: formatWarmupHint(
-                warmupHint,
-                viewModel.weightUnit,
-                showRepetitions: viewModel.warmupSettings.showRepetitions,
-              ),
-              onTap: () => _showWarmupMenu(context),
-            ),
-          if (block.sets.isNotEmpty)
-            SetGridHeader(
-              kind: block.exerciseTypeSnapshot,
-              unit: viewModel.weightUnit,
-              showRir: viewModel.showRir,
-            ),
-          for (var index = 0; index < block.sets.length; index++)
-            _buildSetRow(context, index, labels, previous),
-          GainerTextAction(
-            label: 'Satz hinzufügen',
-            glyph: CupertinoIcons.add,
-            onPressed: () => viewModel.addSet(block.workoutExerciseId),
+        ),
+      if (notes != null && notes.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+          child: Text(
+            notes,
+            style: GainerTypography.label.copyWith(color: colors.primaryText),
           ),
-        ],
+        ),
+      const SizedBox(height: GainerSpacing.xxs),
+      if (block.sets.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+          child: Text(
+            'Noch keine Sätze.',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+        ),
+      if (warmupHint != null)
+        _WarmupHintRow(
+          text: formatWarmupHint(
+            warmupHint,
+            viewModel.weightUnit,
+            showRepetitions: viewModel.warmupSettings.showRepetitions,
+          ),
+          onTap: () => _showWarmupMenu(context),
+        ),
+      if (block.sets.isNotEmpty)
+        SetGridHeader(
+          kind: block.exerciseTypeSnapshot,
+          unit: viewModel.weightUnit,
+          showRir: viewModel.showRir,
+        ),
+      for (var index = 0; index < block.sets.length; index++)
+        _buildSetRow(context, index, labels, previous),
+      GainerTextAction(
+        label: 'Satz hinzufügen',
+        glyph: CupertinoIcons.add,
+        onPressed: () => viewModel.addSet(block.workoutExerciseId),
       ),
-    );
-    if (current < 0) return card;
-    // Die aktive Übung hebt sich durch ihre Kante ab, nicht durch Farbe.
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(GainerRadii.panel),
-        border: Border.all(color: colors.primaryText, width: 1.5),
-      ),
-      child: card,
-    );
+    ];
   }
 
+  /// Kopfzeile: Superset-Buchstabe, Name (aktiv groß in `titleLarge`),
+  /// Haken-Quadrat einer vollständigen Übung und das Übungsmenü „…“.
   Widget _buildHeader(
     BuildContext context,
     GainerColors colors, {
-    required bool complete,
-    required int? position,
+    required bool active,
   }) {
-    final count = block.sets.length;
+    final complete = isBlockComplete(block);
+    final title = active
+        ? GainerTypography.titleLarge
+        : GainerTypography.titleMedium;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -169,20 +175,12 @@ class WorkoutBlockCard extends StatelessWidget {
           const SizedBox(width: GainerSpacing.xs),
         ],
         Expanded(
-          child: Wrap(
-            spacing: GainerSpacing.xs,
-            runSpacing: GainerSpacing.xxs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                block.exerciseNameSnapshot,
-                style: GainerTypography.titleMedium.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
-              if (position != null)
-                _SetCountTag(text: 'Satz $position von $count'),
-            ],
+          child: Semantics(
+            header: active,
+            child: Text(
+              block.exerciseNameSnapshot,
+              style: title.copyWith(color: colors.primaryText),
+            ),
           ),
         ),
         if (complete)
@@ -722,28 +720,34 @@ class _SupersetLetter extends StatelessWidget {
   }
 }
 
-/// Kennung „SATZ 3 VON 3“ im 1-px-Rahmen neben dem Namen der aktiven Übung.
-class _SetCountTag extends StatelessWidget {
-  const _SetCountTag({required this.text});
+/// Aktive Übung als Jetzt-Karte (R5 D.5, C.5): Panelfläche mit 1,5-pt-Kante
+/// in Textfarbe statt Farbe, darunter der Glow (nur Mitternacht dunkel), der
+/// auf die Rundung geschnitten unter dem Inhalt liegt.
+class _ActiveExercisePanel extends StatelessWidget {
+  const _ActiveExercisePanel({required this.glow, required this.child});
 
-  final String text;
+  final bool glow;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: GainerSpacing.xs - 2,
-        vertical: 3,
-      ),
+    final content = Padding(padding: GainerSpacing.panelPadding, child: child);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
       decoration: BoxDecoration(
-        border: Border.all(color: colors.control),
-        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+        borderRadius: _panelRadius,
+        border: Border.all(color: colors.primaryText, width: 1.5),
       ),
-      child: GainerKennung(text, color: colors.primaryText),
+      child: GainerCard(
+        padding: EdgeInsets.zero,
+        child: glow ? GainerGlow(child: content) : content,
+      ),
     );
   }
 }
+
+const _panelRadius = BorderRadius.all(Radius.circular(GainerRadii.panel));
 
 /// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
 /// bietet das Eintragen an.

@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/compact_training_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_block_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
@@ -29,9 +31,17 @@ WorkoutBlock _bench({required int sets, required int done}) => WorkoutBlock(
   ],
 );
 
-/// Signal-Zählung im Training (Spec 1, 9.3, 12.1 Punkt 4): höchstens vier
-/// Signalgruppen und eine Signaltaste. Die erledigten Haken einer Übung
-/// zählen als eine Gruppe.
+/// Graphit hell und Mitternacht dunkel (R5 H.1 Punkt 4).
+const _worlds = [
+  ('Graphit', GainerColorWorlds.standard, Brightness.light),
+  ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
+];
+
+/// Signal-Zählung im Training (Spec 1, 9.3, 12.1 Punkt 4; R5 E #4): höchstens
+/// vier Signalgruppen und eine Signaltaste, im laufenden Training höchstens
+/// zwei (Haken der aktiven Übung, Pausenbalken oder „Pause starten“). Die
+/// erledigten Haken einer Übung zählen als eine Gruppe. Höchstens ein Glow
+/// je Screen (R5 C.5).
 void main() {
   late TrainingHarness harness;
   late RestTimerFixture fixture;
@@ -60,14 +70,22 @@ void main() {
   }
 
   /// Hoch genug, dass alle fünf Satzzeilen und die Pausenleiste im Bild
-  /// liegen.
-  Future<void> pump(WidgetTester tester, String workoutId) async {
+  /// liegen. [world] und [brightness] wählen die Farbwelt (R5 H.1 Punkt 4:
+  /// Graphit und Mitternacht dunkel).
+  Future<void> pump(
+    WidgetTester tester,
+    String workoutId, {
+    GainerColorWorld world = GainerColorWorlds.standard,
+    Brightness brightness = Brightness.light,
+  }) async {
     tester.view.physicalSize = const Size(393, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       trainingTestApp(
+        world: world,
+        brightness: brightness,
         home: WorkoutScreen(
           repository: harness.repository,
           activeWorkout: active,
@@ -78,54 +96,84 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('frisch gestartet: nur die Satznummer, keine Signaltaste', (
-    tester,
-  ) async {
-    final id = await tester.runAsync(() => seed([_bench(sets: 3, done: 0)]));
-    await pump(tester, id!);
+  /// Glow-Flächen in der aktiven Übungskarte bzw. in der Pausenleiste.
+  Finder glowIn(Type type) =>
+      find.descendant(of: find.byType(type), matching: find.byType(GainerGlow));
 
-    final budget = countSignalSurfaces(tester);
-    expect(budget.running, 1, reason: '$budget');
-    expect(budget.keys, 0, reason: '„Pause starten“ ist noch tonal');
-    expectSignalBudget(tester);
-  });
+  for (final (name, world, brightness) in _worlds) {
+    group(name, () {
+      testWidgets('frisch gestartet: kein Signal, Glow auf der Übung', (
+        tester,
+      ) async {
+        final id = await tester.runAsync(
+          () => seed([_bench(sets: 3, done: 0)]),
+        );
+        await pump(tester, id!, world: world, brightness: brightness);
 
-  testWidgets('nach einem Satz: Haken, Satznummer und „Pause starten“', (
-    tester,
-  ) async {
-    final id = await tester.runAsync(() => seed([_bench(sets: 3, done: 2)]));
-    // Ein Satz ist seit der letzten Pause erfasst: „Pause starten“ ist die
-    // Signaltaste.
-    active.rememberRestSuggested(id!, true);
-    await pump(tester, id);
+        // Die aktuelle Satznummer trägt kein Signal mehr (R5 E #4).
+        final budget = countSignalSurfaces(tester);
+        expect(budget.groups, 0, reason: '$budget');
+        expect(budget.keys, 0, reason: '„Pause starten“ ist noch tonal');
+        expectSignalBudget(tester);
+        // Genau ein Glow: die aktuelle Übung ist die Jetzt-Karte (C.5).
+        expect(countGlows(tester), 1);
+        expect(glowIn(WorkoutBlockCard), findsOneWidget);
+      });
 
-    final budget = countSignalSurfaces(tester);
-    expect(budget.groups, 3, reason: '$budget');
-    expect(budget.keys, 1, reason: '$budget');
-    expectSignalBudget(tester);
-  });
+      testWidgets('nach einem Satz: Haken und „Pause starten“', (tester) async {
+        final id = await tester.runAsync(
+          () => seed([_bench(sets: 3, done: 2)]),
+        );
+        // Ein Satz ist seit der letzten Pause erfasst: „Pause starten“ ist
+        // die Signaltaste.
+        active.rememberRestSuggested(id!, true);
+        await pump(tester, id, world: world, brightness: brightness);
 
-  testWidgets('5 Sätze, 4 erledigt, mit Pause: 3 Gruppen, keine Taste', (
-    tester,
-  ) async {
-    final id = await tester.runAsync(() => seed([_bench(sets: 5, done: 4)]));
-    await pump(tester, id!);
-    await tester.runAsync(() => active.restTimer!.startShortcut(180));
-    await settle(tester);
-    expect(find.byType(RestTimerBar), findsOneWidget);
+        final budget = countSignalSurfaces(tester);
+        expect(budget.groups, 2, reason: '$budget');
+        expect(budget.keys, 1, reason: '$budget');
+        expectSignalBudget(tester);
+        expect(countGlows(tester), 1);
+      });
 
-    // Alle vier Haken sind sichtbar und zählen als eine Gruppe.
-    final checks = find.byWidgetPredicate(
-      (widget) => widget is GainerSignalSurface && widget.group == 'sets-bench',
-    );
-    expect(checks, findsNWidgets(4));
-    final budget = countSignalSurfaces(tester);
-    expect(budget.groups, 3, reason: '$budget');
-    expect(budget.progress, 1, reason: 'Pausenbalken');
-    expect(budget.running, 2, reason: 'Haken und Satznummer');
-    expect(budget.keys, 0, reason: 'Während der Pause keine Signaltaste');
-    expectSignalBudget(tester);
-  });
+      testWidgets(
+        '5 Sätze, 4 erledigt, mit Pause: 2 Gruppen, Glow im Fenster',
+        (tester) async {
+          final id = await tester.runAsync(
+            () => seed([_bench(sets: 5, done: 4)]),
+          );
+          await pump(tester, id!, world: world, brightness: brightness);
+          await tester.runAsync(() => active.restTimer!.startShortcut(180));
+          await settle(tester);
+          expect(find.byType(RestTimerBar), findsOneWidget);
+
+          // Alle vier Haken sind sichtbar und zählen als eine Gruppe.
+          final checks = find.byWidgetPredicate(
+            (widget) =>
+                widget is GainerSignalSurface && widget.group == 'sets-bench',
+          );
+          expect(checks, findsNWidgets(4));
+          final budget = countSignalSurfaces(tester);
+          expect(budget.groups, 2, reason: '$budget');
+          expect(budget.progress, 1, reason: 'Pausenbalken');
+          expect(budget.running, 1, reason: 'Haken der aktiven Übung');
+          expect(budget.keys, 0, reason: 'Während der Pause keine Signaltaste');
+          expectSignalBudget(tester);
+          // Läuft die Pause, trägt das Pausenfenster den Glow, nicht die Karte.
+          expect(countGlows(tester), 1);
+          expect(glowIn(RestTimerBar), findsOneWidget);
+          expect(glowIn(WorkoutBlockCard), findsNothing);
+
+          // Pause beendet: Der Glow kehrt auf die Übung zurück.
+          await tester.runAsync(() => active.restTimer!.close());
+          await settle(tester);
+          expect(find.byType(RestTimerBar), findsNothing);
+          expect(countGlows(tester), 1);
+          expect(glowIn(WorkoutBlockCard), findsOneWidget);
+        },
+      );
+    });
+  }
 
   testWidgets('Trainings-Tab: Tagebuch ohne Signalfläche', (tester) async {
     await tester.runAsync(

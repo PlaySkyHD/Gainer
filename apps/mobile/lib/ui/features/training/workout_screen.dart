@@ -857,6 +857,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       return RestTimerBar(
         key: const ValueKey('rest-timer-bar'),
         controller: timer,
+        // Solange die Pause läuft, trägt das Pausenfenster den Glow.
+        glow: true,
         nextSet: next?.name,
         nextSetValues: next?.values,
       );
@@ -1066,16 +1068,73 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               supersetLabel: supersetLabel,
               onExpand: () => setState(() => _keptOpen.add(id)),
             )
-          : WorkoutBlockCard(
-              viewModel: _viewModel,
-              block: block,
-              fieldFocus: _fieldFocus,
-              supersetLabel: supersetLabel,
-              currentSetId: currentSetId,
-              onEditingChanged: _onEditingChanged,
+          : _RestWindowBuilder(
+              // Nur die aktive Übung trägt den Glow, und nur ohne
+              // Pausenleiste (R5 C.5).
+              timer: block.sets.any((set) => set.setId == currentSetId)
+                  ? _restTimerFor(workout)
+                  : null,
+              builder: (context, restShown) => WorkoutBlockCard(
+                viewModel: _viewModel,
+                block: block,
+                fieldFocus: _fieldFocus,
+                supersetLabel: supersetLabel,
+                currentSetId: currentSetId,
+                glow: !restShown,
+                onEditingChanged: _onEditingChanged,
+              ),
             ),
     );
   }
+}
+
+/// Baut [builder] neu, sobald die Pausenleiste erscheint oder verschwindet
+/// (Phase nicht mehr „bereit“); das Ticken des Timers zählt nicht. Ohne
+/// [timer] gilt die Leiste als unsichtbar.
+class _RestWindowBuilder extends StatefulWidget {
+  const _RestWindowBuilder({required this.timer, required this.builder});
+
+  final RestTimerController? timer;
+  final Widget Function(BuildContext context, bool restShown) builder;
+
+  @override
+  State<_RestWindowBuilder> createState() => _RestWindowBuilderState();
+}
+
+class _RestWindowBuilderState extends State<_RestWindowBuilder> {
+  late bool _shown = _shownOf(widget.timer);
+
+  static bool _shownOf(RestTimerController? timer) =>
+      timer != null && timer.phase != RestTimerPhase.ready;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.timer?.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_RestWindowBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.timer, widget.timer)) return;
+    oldWidget.timer?.removeListener(_changed);
+    widget.timer?.addListener(_changed);
+    _shown = _shownOf(widget.timer);
+  }
+
+  @override
+  void dispose() {
+    widget.timer?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final shown = _shownOf(widget.timer);
+    if (shown != _shown && mounted) setState(() => _shown = shown);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _shown);
 }
 
 /// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.

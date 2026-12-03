@@ -43,6 +43,7 @@ class RestTimerBar extends StatefulWidget {
     this.trainingTimeSide = RestTimerTrainingTimeSide.left,
     this.nextSet,
     this.nextSetValues,
+    this.glow = false,
     super.key,
   });
 
@@ -61,6 +62,11 @@ class RestTimerBar extends StatefulWidget {
   /// Werte des nächsten Satzes, etwa „75 kg × 8“; ab Textgröße 1,3
   /// entfallen sie.
   final String? nextSetValues;
+
+  /// Glow im Fenster (R5 C.5, nur Mitternacht dunkel): Läuft die Pause im
+  /// Training, trägt die Leiste den einen Glow des Screens statt der
+  /// Übungskarte.
+  final bool glow;
 
   /// Ab dieser Textgröße entfallen die Werte in „ALS NÄCHSTES“.
   static const valuesTextScaleLimit = 1.3;
@@ -164,31 +170,38 @@ class _RestTimerBarState extends State<RestTimerBar>
           GainerDisplayWindow.edgeMargin,
           GainerSpacing.xs,
         ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GainerSpacing.s,
-                GainerSpacing.s,
-                GainerSpacing.s,
-                GainerSpacing.s,
-              ),
-              // Wie eine Navigationsleiste wächst die Leiste nur bis 1,3;
-              // die Restzeit ist eine Anzeige und ohnehin bei 1,3 gekappt.
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: RestTimerBar.valuesTextScaleLimit,
-                child: AnimatedBuilder(
-                  animation: controller,
-                  builder: (context, _) => _content(context),
+        child: _glow(
+          Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  GainerSpacing.s,
+                  GainerSpacing.s,
+                  GainerSpacing.s,
+                  GainerSpacing.s,
+                ),
+                // Wie eine Navigationsleiste wächst die Leiste nur bis 1,3;
+                // die Restzeit ist eine Anzeige und ohnehin bei 1,3 gekappt.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: RestTimerBar.valuesTextScaleLimit,
+                  child: AnimatedBuilder(
+                    animation: controller,
+                    builder: (context, _) => _content(context),
+                  ),
                 ),
               ),
-            ),
-            Positioned.fill(child: _ExpiryFlash(animation: _flash)),
-          ],
+              Positioned.fill(child: _ExpiryFlash(animation: _flash)),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// Der Glow liegt im Fenster, damit er dessen Palette und Stil liest.
+  Widget _glow(Widget child) => widget.glow
+      ? GainerGlow(borderRadius: _windowRadius, child: child)
+      : child;
 
   Widget _content(BuildContext context) {
     final controller = widget.controller;
@@ -330,6 +343,8 @@ class _RestTimerBarState extends State<RestTimerBar>
     );
   }
 }
+
+const _windowRadius = BorderRadius.all(Radius.circular(GainerRadii.window));
 
 /// Breite von „+15 s“: fest, damit die Restzeit auch auf 320 pt Platz hat.
 const _extendWidth = 64.0;

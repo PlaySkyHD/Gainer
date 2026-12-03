@@ -143,11 +143,13 @@ Future<void> finishConfirmation(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Hülle für Widget-Tests mit Gainer-Farbrollen in der gewünschten Helligkeit.
+/// Hülle für Widget-Tests mit Gainer-Farbrollen in der gewünschten Helligkeit
+/// und Farbwelt ([world], Standard Graphit; Mitternacht für Tönung und Glow).
 Widget trainingTestApp({
   required Widget home,
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  GainerColorWorld world = GainerColorWorlds.standard,
 }) => CupertinoApp(
   debugShowCheckedModeBanner: false,
   theme: GainerTheme.forBrightness(brightness),
@@ -156,7 +158,7 @@ Widget trainingTestApp({
       platformBrightness: brightness,
       textScaler: TextScaler.linear(textScale),
     ),
-    child: GainerDesign(child: child!),
+    child: GainerDesign(colorWorld: world, child: child!),
   ),
   home: home,
 );
