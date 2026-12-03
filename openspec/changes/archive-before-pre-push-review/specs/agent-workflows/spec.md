@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Archivierung vor dem Review vor dem Push
-`implement-issue` SHALL den fertigen Change mit Sync in die Hauptspecs als eigenen Commit archivieren und `openspec validate --specs --strict` bestehen, bevor das Review vor dem Push läuft. Ändert eine Nacharbeit Proposal, Design, Spec-Deltas oder Tasks, SHALL es den Archiv-Commit per `git revert` zurücknehmen, den aktiven Change ändern und vor dem nächsten Review erneut archivieren. Reine Codekorrekturen SHALL das Archiv belassen. `pr-delivery` SHALL dies nur prüfen.
+`implement-issue` SHALL nach dem Implementierungs-Commit den Change mit Sync in die Hauptspecs als eigenen Commit archivieren und `openspec validate --specs --strict` bestehen, bevor das Review vor dem Push läuft. Ändert eine Nacharbeit Proposal, Design, Spec-Deltas oder Tasks, SHALL es den Archiv-Commit per `git revert` zurücknehmen, den Change ändern und vor dem nächsten Review neu archivieren. Reine Codekorrekturen SHALL das Archiv belassen. `pr-delivery` SHALL nur Fehlendes nachholen.
 
 #### Scenario: Review vor dem Push
 - **GIVEN** ein Agent hat einen Change über `implement-issue` vollständig umgesetzt

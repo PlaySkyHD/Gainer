@@ -4,9 +4,9 @@ Bei #535 (PR #555) lief das unabhängige Review vor dem Push, während der OpenS
 
 ## What Changes
 
-- `implement-issue` archiviert den fertigen Change samt Sync in die Hauptspecs als eigenen Commit und validiert `--specs --strict`, bevor das Review vor dem Push über `code-review` läuft.
+- `implement-issue` committet die Umsetzung und archiviert danach den fertigen Change samt Sync in die Hauptspecs als eigenen Commit und validiert `--specs --strict`, bevor das Review vor dem Push über `code-review` läuft.
 - Verlangt eine Nacharbeit Änderungen an Proposal, Design, Spec-Deltas oder Tasks, nimmt `implement-issue` Archivierung und Sync per `git revert` des Archiv-Commits zurück, ändert den aktiven Change und archiviert danach erneut vor dem nächsten Review. Reine Codekorrekturen innerhalb bestehender Tasks lassen das Archiv unverändert. Diese Regel ersetzt den bisherigen Satz zur Nacharbeit auf archivierten Changes.
-- `pr-delivery` Schritt 1 prüft nur noch Archivierung und Sync und holt sie andernfalls nach `implement-issue` nach; `deliver-issue` Schritt 5 benennt das entsprechend.
+- `pr-delivery` Schritt 1 prüft Archivierung und Sync und holt nur Fehlendes nach, etwa nach einem Animationsplan; Schritt 2 übernimmt bereits vorhandene Commits; `deliver-issue` Schritt 5 benennt das entsprechend.
 - Die Archivierungsregel in `code-review.instructions.md` bleibt unverändert und gilt für jedes Review, auch vor dem Push.
 
 Non-Goals: keine Ausnahme im Reviewer-Brief; keine Änderung an `implement-animation-plan`, dessen Archivierung weiterhin der Aufrufer festlegt; keine Änderung an den generierten `openspec-*`-Skills.
