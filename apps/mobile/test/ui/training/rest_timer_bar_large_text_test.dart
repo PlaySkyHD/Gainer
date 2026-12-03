@@ -111,7 +111,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.3, 1.5, 2.0]) {
+  for (final scale in [1.29, 1.3, 1.5, 2.0]) {
     testWidgets('auf 320 pt bei $scale ohne Überlauf, die Bedienzeile '
         'teilt sich bei Bedarf auf', (tester) {
       return runRestTimerTest((fixture) async {

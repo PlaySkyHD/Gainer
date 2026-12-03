@@ -13,6 +13,7 @@ import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
 import '../core/real_fonts.dart';
+import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
 
@@ -155,15 +156,34 @@ void main() {
   });
 
   testWidgets('bei 2,0 auf 320 pt steht der aktuelle Satz samt „Notiz zum '
-      'Satz“ im ersten Bild', (tester) async {
+      'Satz“ über „Pause starten“ im ersten Bild', (tester) async {
+    // Mit Pausentimer, damit unten „Pause starten“ steht wie im Training.
+    final fixture = RestTimerFixture();
+    addTearDown(fixture.disposeControllers);
+    active.dispose();
+    active = activeWorkoutWithTimers(harness, fixture);
     await pumpWorkout(tester, size: const Size(320, 568), textScale: 2);
 
     final note = tester.getRect(find.byKey(const ValueKey('set-note-s1')));
-    expect(note.bottom, lessThanOrEqualTo(568));
+    final pause = tester.getRect(
+      find.byKey(const ValueKey('rest-timer-quick-start')),
+    );
+    expect(note.bottom, lessThanOrEqualTo(pause.top));
     expect(
       tester.getRect(find.byType(CupertinoTextField).first).top,
       greaterThan(0),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('knapp unter der Schwelle (1,29, 320 pt) bleibt der '
+      'Aufwärmhinweis vollständig, nichts läuft über', (tester) async {
+    await pumpWorkout(tester, size: const Size(320, 568), textScale: 1.29);
+
+    final text = tester.widget<Text>(_hintText);
+    expect(text.data, 'Aufwärmen 47,5 kg · 75 kg');
+    expect(text.maxLines, isNull);
+    expect(find.byKey(const ValueKey('set-note-s1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
