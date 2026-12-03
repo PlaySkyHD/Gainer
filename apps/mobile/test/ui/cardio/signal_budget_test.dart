@@ -21,9 +21,9 @@ import '../training/training_test_support.dart' hide testId;
 import 'cardio_test_support.dart';
 
 /// Signal-Zählung im Cardio-Bereich (Spec 12.1, Punkt 4): Jeder Screen
-/// zeigt höchstens vier Signalgruppen und höchstens eine Signaltaste. Die
-/// Live-Ansicht kommt ohne Signal aus: Der Zonenstatus ist Text mit Symbol,
-/// „Beenden“ ist rot und tonal.
+/// zeigt höchstens vier Signalgruppen und höchstens eine Signaltaste. In der
+/// Live-Ansicht trägt nur das Zielband Signal (Council R4 N3): Der
+/// Zonenstatus ist Text mit Symbol, „Beenden“ ist rot und tonal.
 void main() {
   late CardioHarness harness;
   final t0 = DateTime.utc(2026, 10, 18, 10);
@@ -70,7 +70,9 @@ void main() {
     });
   }
 
-  testWidgets('Live-Ansicht: kein Signal, keine Signaltaste', (tester) async {
+  testWidgets('Live-Ansicht: nur das Zielband, keine Signaltaste', (
+    tester,
+  ) async {
     await startRunning(tester);
     await openFrom(
       tester,
@@ -78,7 +80,8 @@ void main() {
     );
 
     final budget = countSignalSurfaces(tester);
-    expect(budget.groups, 0, reason: '$budget');
+    expect(budget.groups, 1, reason: '$budget');
+    expect(budget.progress, 1, reason: '$budget');
     expectSignalBudget(tester, maxKeys: 0);
   });
 
@@ -205,8 +208,8 @@ void main() {
   });
 
   // R5 H.1 Punkt 4: dieselben Grenzen in Graphit und Mitternacht dunkel,
-  // dazu höchstens ein Glow. Cardio hat kein Jetzt-Panel, also keinen Glow
-  // (R5 C.5).
+  // dazu höchstens ein Glow. Das Puls-Panel der Live-Ansicht ist ihre
+  // Jetzt-Karte und trägt den einen Glow (R5 C.5, Council R4 N3).
   group('Graphit und Mitternacht dunkel', () {
     Future<void> openIn(
       WidgetTester tester,
@@ -238,7 +241,7 @@ void main() {
       GainerColorWorlds.signal,
       GainerColorWorlds.mitternacht,
     ]) {
-      testWidgets('${world.name}: Live-Ansicht ohne Signal und ohne Glow', (
+      testWidgets('${world.name}: Live-Ansicht mit Zielband und einem Glow', (
         tester,
       ) async {
         await startRunning(tester);
@@ -249,9 +252,17 @@ void main() {
         );
 
         expect(find.byKey(CardioZoneBar.lowLabelKey), findsOneWidget);
-        expect(countSignalSurfaces(tester).groups, 0);
+        expect(countSignalSurfaces(tester).groups, 1);
         expectSignalBudget(tester, maxKeys: 0);
-        expect(countGlows(tester), 0);
+        expect(countGlows(tester), 1);
+        final glow = find.ancestor(
+          of: find.byKey(const ValueKey('cardio-live-bpm')),
+          matching: find.byType(GainerGlow),
+        );
+        expect(glow, findsOneWidget);
+        // Sichtbar nur in Mitternacht dunkel; Graphit bleibt flach.
+        final colors = GainerDesign.colorsOf(tester.element(glow));
+        expect(colors.style.glow, world == GainerColorWorlds.mitternacht);
       });
 
       testWidgets('${world.name}: Start-Sheet mit einer Signaltaste, ohne '

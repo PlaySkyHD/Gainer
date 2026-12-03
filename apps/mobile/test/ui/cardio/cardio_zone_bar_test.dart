@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
@@ -9,8 +10,9 @@ import '../core/theme/palette_cases.dart';
 import '../training/contrast_test_support.dart';
 
 /// Zonenbalken im Cardio-Live (R5 E #10): Spur über Zielbereich ± 20 bpm,
-/// Zielband in Sekundärtext, Zeiger am Puls (am Rand mit Pfeil, wenn der
-/// Puls die Spur verlässt), Grenzen als Beschriftung an den Bandkanten.
+/// Zielband in Signalfarbe (Council R4 N3; hell und HC mit Tintenkontur),
+/// Zeiger am Puls (am Rand mit Pfeil, wenn der Puls die Spur verlässt),
+/// Grenzen als Beschriftung an den Bandkanten.
 void main() {
   const zone = CardioTargetZone(lowBpm: 120, highBpm: 140);
 
@@ -127,7 +129,7 @@ void main() {
       );
     }
 
-    testWidgets('Spur 8 pt, Band in Sekundärtext, Zeiger 2 × 16 am Puls', (
+    testWidgets('Spur 8 pt, Band in Signalfarbe, Zeiger 2 × 16 am Puls', (
       tester,
     ) async {
       await pumpBar(tester, bpm: 132);
@@ -139,7 +141,7 @@ void main() {
       expect(track.height, 8);
       expect(track.top, 4);
 
-      final band = drawing.filled(colors.secondaryText).single;
+      final band = drawing.filled(colors.signal).single;
       expect(band.left, closeTo(width / 3, 0.01));
       expect(band.right, closeTo(width * 2 / 3, 0.01));
       expect(band.top, track.top);
@@ -158,6 +160,38 @@ void main() {
       expect(cutout.center.dx, closeTo(needle.center.dx, 0.01));
       expect(cutout.top, track.top);
       expect(cutout.bottom, track.bottom);
+      // Hell trägt das Band wie jede Signalfläche die Tintenkontur.
+      final edge = drawing.stroked(colors.signalEdge).single;
+      expect(colors.signalEdge, isNot(colors.signal));
+      expect(edge.left, greaterThanOrEqualTo(band.left));
+      expect(edge.right, lessThanOrEqualTo(band.right));
+      expect(edge.top, greaterThanOrEqualTo(track.top));
+      expect(edge.bottom, lessThanOrEqualTo(track.bottom));
+    });
+
+    testWidgets('das Band ist eine Signalfläche', (tester) async {
+      await pumpBar(tester, bpm: 132);
+
+      final surface = find.ancestor(
+        of: find.descendant(
+          of: find.byType(CardioZoneBar),
+          matching: find.byType(CustomPaint),
+        ),
+        matching: find.byType(GainerSignalSurface),
+      );
+      expect(surface, findsOneWidget);
+      expect(
+        tester.widget<GainerSignalSurface>(surface).kind,
+        GainerSignalKind.progress,
+      );
+      // Die Grenzzahlen gehören nicht dazu.
+      expect(
+        find.ancestor(
+          of: find.byKey(CardioZoneBar.lowLabelKey),
+          matching: find.byType(GainerSignalSurface),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('ohne Puls nur Spur und Band', (tester) async {
@@ -165,7 +199,7 @@ void main() {
       final colors = _colors(tester);
       final drawing = _draw(tester);
 
-      expect(drawing.filled(colors.secondaryText), hasLength(1));
+      expect(drawing.filled(colors.signal), hasLength(1));
       expect(drawing.filled(colors.needle), isEmpty);
       expect(drawing.paths, isEmpty);
     });
@@ -241,7 +275,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('Mitternacht dunkel: Farben aus ihrer Palette, ohne Signal', (
+    testWidgets('Mitternacht dunkel: Band in Mint, ohne Kontur und Verlauf', (
       tester,
     ) async {
       await pumpBar(
@@ -255,8 +289,11 @@ void main() {
 
       expect(colors.track, const Color(0xFF1E2A40));
       expect(drawing.filled(colors.track), hasLength(1));
-      expect(drawing.filled(colors.secondaryText), hasLength(1));
-      expect(drawing.filled(colors.signal), isEmpty);
+      expect(drawing.filled(colors.signal), hasLength(1));
+      expect(drawing.filled(colors.secondaryText), isEmpty);
+      // Dunkel ist die Kontur gleich dem Signal und entfällt; der Verlauf
+      // gehört nur Kalorienbogen und Pausenbalken (R5 D.8).
+      expect(drawing.stroked(colors.signalEdge), isEmpty);
       expect(drawing.shaded(), isEmpty);
     });
   });
@@ -265,13 +302,13 @@ void main() {
     for (final (world, palette) in allPaletteCases()) {
       final c = palette.colors;
       final reason = '${world.id} $palette';
-      // Das Band grenzt sich gegen die Spur ab, der Zeiger mit seinem
+      // Das Band grenzt sich gegen die Spur ab: dunkel mit dem Signal
+      // selbst, hell und HC mit seiner Tintenkontur; der Zeiger mit seinem
       // Überstand gegen die Fläche und auf der Spur.
-      expect(
-        contrastRatio(c.secondaryText, c.track),
-        greaterThanOrEqualTo(3),
-        reason: reason,
-      );
+      final band = c.signalEdge == c.signal
+          ? contrastRatio(c.signal, c.track)
+          : contrastRatio(c.signalEdge, c.track);
+      expect(band, greaterThanOrEqualTo(3), reason: reason);
       expect(
         contrastRatio(c.needle, c.surface),
         greaterThanOrEqualTo(3),
@@ -313,6 +350,14 @@ class _Drawing {
     for (final (rect, paint) in _shapes())
       if (paint.style == PaintingStyle.fill &&
           paint.shader == null &&
+          paint.color.toARGB32() == color.toARGB32())
+        rect,
+  ];
+
+  /// Konturen (Strich statt Fläche) in [color].
+  List<Rect> stroked(Color color) => [
+    for (final (rect, paint) in _shapes())
+      if (paint.style == PaintingStyle.stroke &&
           paint.color.toARGB32() == color.toARGB32())
         rect,
   ];

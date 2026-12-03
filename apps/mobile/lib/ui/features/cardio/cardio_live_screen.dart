@@ -746,8 +746,10 @@ class _LiveStat extends StatelessWidget {
 }
 
 /// Leitwert der Live-Ansicht: der Puls groß in Geist Mono, darunter der
-/// Zonenbalken (R5 E #10) und der Zonenstatus mit Symbol und Wort (Spec 3.4,
-/// ohne Farbe erkennbar). Ohne Zielbereich entfällt der Balken.
+/// Zonenbalken (R5 E #10) mit dem Zielband in Signalfarbe und der
+/// Zonenstatus mit Symbol und Wort (Spec 3.4, ohne Farbe erkennbar). Ohne
+/// Zielbereich entfällt der Balken. Außerhalb der Zone stehen Pulszahl und
+/// Panelkante in Warnfarbe (Council R4 N3/S6); Symbol und Wort bleiben.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.bpm,
@@ -765,11 +767,16 @@ class _Hero extends StatelessWidget {
   /// Ergometer aus einem Meter lesbar bleibt.
   static const fontSize = 96.0;
 
+  bool get _outside =>
+      state == HeartRateZoneState.above || state == HeartRateZoneState.below;
+
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final label = cardioZoneLabel(state, hasSensor: hasSensor);
-    return GainerCard(
-      header: const GainerPanelHeader(kennung: 'Puls'),
+    final outside = _outside;
+    return _LivePanel(
+      alert: outside,
       child: Semantics(
         label: bpm == null ? label : '${formatBpm(bpm!)}, $label',
         excludeSemantics: true,
@@ -787,6 +794,7 @@ class _Hero extends StatelessWidget {
               semanticsLabel: bpm == null ? label : formatBpm(bpm!),
               align: TextAlign.center,
               animate: false,
+              color: outside ? colors.warning : null,
             ),
             const SizedBox(height: GainerSpacing.s),
             if (zone case final zone?) ...[
@@ -799,6 +807,50 @@ class _Hero extends StatelessWidget {
               textKey: const ValueKey('cardio-live-state'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Puls-Panel der Live-Ansicht als ihre Jetzt-Karte (R5 C.5, D.5): Panel
+/// mit dem Kicker „PULS“ über der Anzeige und, in Mitternacht dunkel, dem
+/// einen Glow des Screens unter dem Inhalt. Mit [alert] (Puls außerhalb
+/// des Zielbereichs) trägt es statt der 1-px-Kante eine 2-pt-Kante in
+/// `warning`, innen gezeichnet, damit das Panel nicht wächst.
+class _LivePanel extends StatelessWidget {
+  const _LivePanel({required this.alert, required this.child});
+
+  final bool alert;
+  final Widget child;
+
+  /// Breite der Warnkante.
+  static const alertEdge = 2.0;
+
+  static const _radius = BorderRadius.all(Radius.circular(GainerRadii.panel));
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final edge = alert
+        ? Border.all(color: colors.warning, width: alertEdge)
+        : Border.all(color: colors.edge);
+    return Container(
+      key: const ValueKey('cardio-live-panel'),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: _radius),
+      foregroundDecoration: BoxDecoration(border: edge, borderRadius: _radius),
+      child: GainerGlow(
+        child: Padding(
+          padding: GainerSpacing.panelPadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const GainerKennung('Puls', kicker: true),
+              const SizedBox(height: GainerSpacing.xs),
+              child,
+            ],
+          ),
         ),
       ),
     );
