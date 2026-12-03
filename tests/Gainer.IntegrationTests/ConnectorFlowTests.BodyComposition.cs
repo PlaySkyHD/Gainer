@@ -97,7 +97,12 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, foreign.Version);
     }
 
-    private async Task AssertMatchesOutputSchemaAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    private async Task AssertMatchesOutputSchemaAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments) =>
+        (await CallMatchingOutputSchemaAsync(mcp, tool, arguments)).Dispose();
+
+    /// <summary>Calls a tool, checks its structured result against the output schema the tool advertises and returns it.</summary>
+    private async Task<JsonDocument> CallMatchingOutputSchemaAsync(
+        McpClient mcp, string tool, Dictionary<string, object?> arguments)
     {
         McpClientTool definition = (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken))
             .Single(item => item.Name == tool);
@@ -105,10 +110,11 @@ public sealed partial class ConnectorFlowTests
         CallToolResult result = await CallAsync(mcp, tool, arguments);
         Assert.IsFalse(result.IsError ?? false, $"{tool}: {Text(result)}");
         Assert.IsNotNull(result.StructuredContent, tool);
-        using JsonDocument content = JsonDocument.Parse(result.StructuredContent.Value.GetRawText());
+        JsonDocument content = JsonDocument.Parse(result.StructuredContent.Value.GetRawText());
         var errors = new List<string>();
         OutputSchemaChecker.Check(schema, schema, content.RootElement, tool, errors);
         Assert.IsEmpty(errors, string.Join("\n", errors));
+        return content;
     }
 
     private async Task SeedBodyCompositionAsync(
