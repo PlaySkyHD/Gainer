@@ -18,9 +18,12 @@ Die Xcode-Auswahl liest `xcode.version` aus `apps/mobile/tool/toolchain.json` un
 - **Xcode 27.1 auf `xcode-27`.** Default des Images, kein Beta-Build, erfüllt Apples Vorgabe. 27.2 wäre zulässig, ist aber erst kurz auf dem Image; ein späteres Anheben ist ein eigenes Thema. Verworfen: `macos-26` (kein Xcode 27), Selbstinstallation über `xcodes` (langsam, Apple-ID nötig), `xcode-27-xlarge` (kostenpflichtig).
 - **Diagnose-Workflow mitziehen.** Er prüft den P12-Import in einen Keychain und soll dieselbe macOS-Version wie `signed-ipa` abbilden.
 - **Flutter 3.47.7 bleibt.** Die 3.47-Linie enthält die bekannten Xcode-27-Korrekturen. Bricht der Build nachweislich an Flutter, wird nachgefragt statt still aktualisiert.
+- **Zeitlimits an das langsamere Image anpassen.** Im ersten PR-Lauf auf `xcode-27` war der Simulator-Build erfolgreich, brauchte aber 728 s statt 267–434 s auf `macos-15`; jeder Teilschritt war langsamer (PowerShell-Start 90 s statt 27 s, Vorbereitung 291 s statt 96 s, Xcode-Build 287 s statt 179 s). Der Schritt überschritt damit sein Limit von 12 Minuten. Build- und XCTest-Schritt erhalten 20 Minuten, der Job 60 statt 45 Minuten. Das Skript setzt für diese Befehle keine eigenen Limits.
 - **Keine Codeänderung an der Xcode-Auswahl.** Ein Versionswechsel in `toolchain.json` genügt; die vorhandene Prüfung belegt die Version im Log.
 
 ## Risks / Trade-offs
+
+- [Langsameres Image verlängert die CI-Dauer] → längere Zeitlimits statt Abbruch; ein hängender Build fällt weiterhin spätestens nach 20 Minuten auf.
 
 - [Neues SDK bricht Swift-Code der App oder Widget-Extension] → PR-Lauf des Simulator-Jobs; nur build- oder testbrechende Fehler minimal beheben.
 - [OpenSSL 4.1 als Standard auf dem Image] → Signieren und Diagnose bevorzugen bereits `openssl@3`; die P12-Normalisierung bleibt unverändert.

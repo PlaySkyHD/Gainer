@@ -120,7 +120,7 @@ jobs:
   ios-simulator:
     name: iOS Simulator build and XCTest
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -239,7 +239,7 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
 
       - name: iOS Simulator app build
-        timeout-minutes: 12
+        timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -254,7 +254,7 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
       - name: Run complete native XCTest suite
-        timeout-minutes: 12
+        timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
